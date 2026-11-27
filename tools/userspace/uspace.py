@@ -738,6 +738,84 @@ def c2_c0_s(s):
     return "\n".join(z), n
 
 
+_REVCC = {"eq": "ne", "ne": "eq", "ge": "lt", "lt": "ge", "gt": "le", "le": "gt", "uge": "c", "c": "uge", "ugt": "ule", "ule": "ugt", "pl": "mi", "mi": "pl"}
+_CMPMEM = re.compile(r"cp\t([^,@]+),#[^,]+$")
+
+
+def _knoten(t):
+    """Nodes of c2 for one text line, R4 view: a word `cp MEM,#k` is two (the `ld r0,MEM` the old c2 had from the start)."""
+    m = _CMPMEM.match(t)
+    return 2 if m and not re.match(r"(r[hlqr]?\d+|sp|fp)$", m.group(1), re.I) else 1
+
+
+def c2_r4fenster(z):
+    """W10ak2 (R4 window, MODEL of the old c2; counterpart of c2x x4cnt in codemove): the loop inversion of c2 (`codemove`, ivloop) moves a block
+    `cp M,#k2 ; jcc Lt ; body ; jr Ltop` behind its chain head (`cp M,#k1 ; jlt Lt` -> `jge Lb`) only when the head's branch is at most 15 nodes behind
+    the loop test (n = 16).  The old c2 had the `ld r0,MEM` of every `cp MEM,#k` from the start, so each such compare counts twice; the shipped c2
+    moves more blocks (passwd: the third chain `c >= '0' && c <= '9'` stays inline).  Undoes the moves the old c2 does not make (from the first
+    overflowing head on: later chains then see the whole inline block) and renumbers the L90nn labels (an undone move consumes two numbers).
+    Looks only at a run of heads right behind a loop-body label Ls (target of the bottom branch); returns the new line list."""
+    repl, skip, removed = {}, set(), []
+    alt = "|".join(_REVCC)
+    for i0, a in enumerate(z):
+        if not re.match(r"L90\d\d:$", a):
+            continue
+        ls = a[:-1]
+        tb = [k for k, t in enumerate(z) if re.match(r"jr\t[a-z]+\t%s$" % ls, t)]
+        if len(tb) != 1 or tb[0] < i0:
+            continue
+        heads, k, cnt = [], i0 + 1, 0
+        while k + 1 < len(z):
+            if re.match(r"L\d+:$", z[k]):
+                cnt += 1
+                k += 1
+                continue
+            m = re.match(r"jr\t(%s)\t(L90\d\d)$" % alt, z[k + 1])
+            if not _CMPMEM.match(z[k]) or not m:
+                break
+            heads.append((k, m.group(1), m.group(2), cnt))
+            cnt += 1 + _knoten(z[k])
+            k += 2
+        blocks = []
+        for (kh, cc, lb, c0) in heads:
+            j = z.index(lb + ":") if (lb + ":") in z else -1
+            e = j
+            while 0 <= e < len(z) and not re.match(r"jr\tL\d+$", z[e]):
+                e += 1
+            if j < 0 or e >= len(z) or j > i0:
+                blocks = None
+                break
+            blocks.append((j, e))
+        if not heads or not blocks:
+            continue
+        ltop = z[blocks[0][1]].split("\t")[1] + ":"
+        if ltop not in z or z.index(ltop) > tb[0]:
+            continue
+        lt = z.index(ltop)
+        test = sum(_knoten(z[t]) for t in range(lt + 1, tb[0] + 1))
+        for h, (kh, cc, lb, c0) in enumerate(heads):
+            if test + c0 + 1 + _knoten(z[kh]) <= 15:
+                continue
+            for h2 in range(h, len(heads)):
+                kh2, cc2, lb2, _ = heads[h2]
+                j, e = blocks[h2]
+                lt2 = next((z[q][:-1] for q in range(kh2 + 2, len(z)) if re.match(r"L\d+:$", z[q])), None)
+                if lt2 is None:
+                    return z
+                repl[kh2 + 1] = ["jr\t%s\t%s" % (_REVCC[cc2], lt2)] + z[j + 1:e + 1]
+                skip.update(range(j, e + 1))
+                removed.append(int(lb2[1:]))
+            break
+    if not repl:
+        return z
+    res = []
+    for q, t in enumerate(z):
+        if q in skip:
+            continue
+        res += repl.get(q, [t])
+    return [re.sub(r"\bL(90\d\d)\b", lambda m: "L%d" % (int(m.group(1)) - 2 * sum(1 for r in removed if r < int(m.group(1)))), t) for t in res]
+
+
 def c2_emu_s(s, aus=(), mkfs=False, ed=False, tar=False, cc=False, c0=False):
     """Rewrite a `cc -O -S` assembler source so that it reads as the ORIGINAL (older) c2 would have emitted it -- inverse
     of c2_kanon on the .s text (as dialect, hex numbers with %):
@@ -766,6 +844,8 @@ def c2_emu_s(s, aus=(), mkfs=False, ed=False, tar=False, cc=False, c0=False):
     if c0:
         return c2_c0_s(s)
     z = s.split("\n")
+    if "R4" not in aus:
+        z = c2_r4fenster(z)       # W10ak2: loop-inversion window of the old c2 (counts the R4 `ld r0,MEM` nodes)
     out, n = [], {"R1": 0, "R2": 0, "R3": 0, "R4": 0, "R5": 0, "R6": 0, "R7": 0, "R8": 0, "R9": 0, "R10": 0, "R30": 0, "R11": 0, "R12": 0, "R13": 0, "R14": 0, "R16": 0,
          "R32": 0, "R33": 0, "R34": 0, "R35": 0, "R36": 0, "R37": 0, "R38": 0, "R39": 0, "R42": 0, "R43": 0, "R45": 0, "R46": 0, "R47": 0, "R48": 0, "R60": 0, "R61": 0, "R62": 0, "R63": 0, "R64": 0, "R65": 0, "R66": 0, "R67": 0, "R68": 0, "R69": 0, "R70": 0, "R71": 0, "R77": 0}
     i = 0
@@ -987,7 +1067,7 @@ def c2_emu_s(s, aus=(), mkfs=False, ed=False, tar=False, cc=False, c0=False):
         #      (passwd 1x -- the second strcmp of passwd keeps its short `jr eq`; MODEL of the old c2, gated on this context incl. the label L21)
         m69 = re.match(r"jr\teq\t(L\d+)$", a)
         if (m69 and "R69" not in aus and len(out) >= 3 and out[-1] == "test\tr2" and out[-2] == "inc\tSP,#%4" and out[-3] == "call\t_strcmp"
-                and re.match(r"push\t@SP,#L\d+$", b) and z[i + 2] == "jr\tL9015" and m69.group(1) == "L21"):
+                and re.match(r"push\t@SP,#L\d+$", b) and re.match(r"jr\tL90\d\d$", z[i + 2]) and m69.group(1) == "L21"):
             out.append("jp\teq\t" + m69.group(1))
             n["R69"] += 1
             i += 1

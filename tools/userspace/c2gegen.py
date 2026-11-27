@@ -323,12 +323,17 @@ def auswerten(namen):
             print("%s\t%d\t%d\t%d" % (op, h["s0"], h["s"], h["model"]))
 
 
+# W10ak2: model rules without a c2x letter that a program's xpush comparison needs.  R69 (passwd, `call _strcmp ; test r2 ; jr eq L21`): the original has
+# `jp eq` there; c2x reaches it by itself (toofar sees the R4 `ld r0,MEM` nodes), the model only through R69.  Without it xpush passwd differs (W10ak).
+PROGRAMM_MODELLREGELN = {"passwd": {"R69"}}
+
+
 def regelsatz(name, regeln, extra=()):
     """W10n: host rule set the real build of program NAME uses for the switch groups under test: (regeln + program-bound extra)
     minus the program's own C2_AUS (pipeline.c2_aus).  Programs built plain (KEIN_MODELL) get no rule."""
     if name in KEIN_MODELL:
         return set()
-    return (set(regeln) | set(extra)) - set(P.c2_aus(name))
+    return (set(regeln) | set(extra) | PROGRAMM_MODELLREGELN.get(name, set())) - set(P.c2_aus(name))
 
 
 def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
