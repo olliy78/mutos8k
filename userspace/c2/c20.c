@@ -1323,6 +1323,10 @@ ivloop:
 	do {
 		if ((p3 = p3->forw) == 0 || p3==p1 || --n==0)
 			return(p1);
+#ifdef C2X
+		if (x4cnt(p3) && --n==0)	/* -xc: the older c2 counted the `ld r0,MEM` of a cp MEM,#k */
+			return(p1);
+#endif
 	} while ((p3->op && p3->op>CBR) || p3->labno!=p1->forw->labno);
 	do
 		if ((p1 = p1->back) == 0)
