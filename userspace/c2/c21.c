@@ -1344,6 +1344,21 @@ char sz;
 
 /* Not V7 */
 #ifdef C2X
+/* c2x -xc (W10ak2): would rmove put an `ld r0,MEM` in front of this node (same test as the insertion in rmove)?  The older c2 had that node
+   from the start, so the 16-node window of codemove()'s loop inversion (n = 16) counted it; c2x inserts it only in rmove, i.e. after the first
+   iterate rounds.  codemove() counts the node virtually (passwd: the third `c >= '0' && c <= '9'` block stays in line in the original). */
+x4cnt(ap)
+struct node *ap;
+{
+	register struct node *p;
+
+	p = ap;
+	if (!(xfl & XR4) || p->op != CMP || (p->subop & (BYTE | LONG | FLTF)))
+		return(0);
+	dualop(p);
+	return(regs[RT2][0] == '#' && regs[RT1][0] != '@' && isreg(regs[RT1]) < 0);
+}
+
 /* c2x -xcmpmem (W10l, R38): late pass after shortjmp: `ld r0,MEM [X4MARK] ; cp r0,.. ; jr cc ; ld rN,MEM` -> `ld rN,r0`, only when the branch is a
    short jr (CBRS).  A label or any other node in between breaks the pattern. */
 char	rt0buf[8];
