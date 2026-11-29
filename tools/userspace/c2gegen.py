@@ -112,9 +112,10 @@ VARIANTEN = {"c2x": ("C2X",),                                   # base variant: 
              "c2xcv": ("C2X", "C2X_CV"),                        # W10ak: convert (V)
              "c2xed": ("C2X", "C2X_ED"),                        # W10al2: ed (E), the ed-only rules R80-R89/R91
              "c2xcpp": ("C2X", "C2X_CPP"),                      # W10am: cpp (P), the cpp-only rules R101-R109, R111, R112
+             "c2xhz": ("C2X", "C2X_HZ"),                        # W10am2: c2 (c21), late insertion of the xorb behind a jr cc (R3, R10, R32; no letter of its own)
              "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
 GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E", "C2X_CPP": "P"}
-PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp"}
+PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz"}
 
 
 def c2x_variante(name):
@@ -371,6 +372,7 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
                 y, _c3 = U.c2_ld_s(y)
             if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
                 y, _c3 = U.c2_cpp_s(y, False)
+                y, _c3 = U.c2_cpp_hz(y)   # W10am2: R117, the third member of a compare chain keeps its xorb (c2x -xP in rmove)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
             if spezial and n == "ed":
                 # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
@@ -454,6 +456,11 @@ def var(name, defs):
         open(os.path.join(d, "c23.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_cpp", "c23.c"), encoding="latin-1").read())
     elif os.path.exists(os.path.join(d, "c23.c")):
         os.remove(os.path.join(d, "c23.c"))
+    # W10am2: likewise the late xorb insertion of c2xhz in its own module c24.c (c21.c has no room left either: "symbol table overflow" measured)
+    if "C2X_HZ" in defs:
+        open(os.path.join(d, "c24.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_hz", "c24.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c24.c")):
+        os.remove(os.path.join(d, "c24.c"))
     print(d, "defines:", " ".join(defs) or "(none)")
 
 

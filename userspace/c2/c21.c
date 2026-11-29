@@ -247,7 +247,13 @@ rmove()
 				if (rsz[r] == 'h' && equstr(cregs[r], "#0"))
 					goto del;
 			}
+#ifdef C2X_CPP
+			/* Differs from V7 (reconstructed from the MUTOS cpp binary, doc/userspace/wk_w10am2.md): c2x -xP (cpp): the c2 that compiled
+			 * cpp does not drop an `xorb rhN,rhN` behind a byte load `ldb rlN,..` for the high half known to be zero (4 sites, 0E8E 0FB4 16CE 2094) */
+			if (rsz[r] == 'l' && rsz[RT1] == 'h' && equstr(cregs[r], "#0") && (xfl3 & XRCP) == 0)
+#else
 			if (rsz[r] == 'l' && rsz[RT1] == 'h' && equstr(cregs[r], "#0"))
+#endif
 				goto del;
 			if (rsz[r] == 'h' && rsz[RT1] == 'l' && equstr(regs[r], "#0"))
 				goto del;

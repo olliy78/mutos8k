@@ -227,6 +227,23 @@ register struct node *p;
 	return(0);
 }
 
+/* Differs from V7 (reconstructed from the MUTOS cpp binary, listing 249E): R116: `add r2,#_ARRAY ; cp @r2,#k` -> `add r2,#_ARRAY ; ld r0,@r2 ; cp r0,#k` (the older c2 loads R0 first also for an indexed array element: cpy.c yyparse,
+ * yychk[yyact[yyn]] == YYERRCODE, 1 site; elsewhere R4 leaves `cp @rN,#k` alone (adb, tar)) */
+struct node *
+xq116(p)
+register struct node *p;
+{
+	register struct node *q;
+
+	if (p->op == CMP && p->subop == 0 && p->code && xg(p->code, "@r2,#~") && (q = p->back) && q->op == ADD && q->subop == 0 && q->code
+	    && xg(q->code, "r2,#_~")) {
+		p->code = xqjn("r0", xcomma(p->code));
+		xins(q, "r0,@r2");
+		return(p);
+	}
+	return(0);
+}
+
 /* R108: `sla r4,#1 ; sub r2,r4` -> `sla r4,#1 ; ld r3,r4 ; sub r2,r3` */
 struct node *
 xq108(p)
@@ -488,7 +505,7 @@ xqpass()
 			continue;
 		}
 		if ((q = xq111(p)) || (q = xq112(p)) || (q = xq106(p)) || (q = xq105(p)) || (q = xq113(p)) || (q = xq114(p)) || (q = xq115(p)) || (q = xq108(p)) || (q = xq109(p)) || (q = xq107(p))
-		    || (q = xq107b(p)) || (q = xq103(p)) || (q = xq101(p)) || (q = xq101b(p)) || (q = xq104(p)) || (q = xq102(p))) {
+		    || (q = xq116(p)) || (q = xq107b(p)) || (q = xq103(p)) || (q = xq101(p)) || (q = xq101b(p)) || (q = xq104(p)) || (q = xq102(p))) {
 			p = q;
 			continue;
 		}

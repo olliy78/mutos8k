@@ -683,6 +683,10 @@ char **argv;
 		if (xfl & XR2)
 			hzpass();	/* c2x -xhzero: late deletion of dead xorb (rule R2) */
 #endif
+#ifdef C2X_HZ
+		if (xfl & (XR3 | XR10 | XR32))
+			hzins();	/* c2x -x3/-xt/-xr: late insertion of the xorb behind a jr cc (R3, R10, R32; c21, W10am2) */
+#endif
 #ifdef C2X
 		if ((xfl & (XR5 | XR42 | XR64 | XR63C)) || (xfl2 & ~XR_SH))
 			r5pass();	/* c2x -x5/-x4/-x6: R5, R42, R64 (W10t) */
