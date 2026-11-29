@@ -240,15 +240,6 @@ register struct node *p;
  * test `p->op == CBRS` is followed by a jump that must stay short, else the model of the older c2 (R77: `ldb rl2,@r13 ; xorb ; cp r2,#%1 ;
  * jp ne` becomes `jr ne`, a rule of ps) would turn a long jp into a jr that the assembler refuses (measured, W10al2). */
 struct node *
-xe85(p)
-register struct node *p;
-{
-	if (p->op != CBRS || (p->subop != JEQ && p->subop != JNE))
-		return(0);
-	return(xe85b(p));
-}
-
-struct node *
 xe85b(p)
 register struct node *p;
 {
@@ -265,6 +256,15 @@ register struct node *p;
 		return(p);
 	}
 	return(0);
+}
+
+struct node *
+xe85(p)
+register struct node *p;
+{
+	if (p->op != CBRS || (p->subop != JEQ && p->subop != JNE))
+		return(0);
+	return(xe85b(p));
 }
 
 /* R86: `cp rN,MEM` while r0 holds MEM -> `cp rN,r0`;  R81: `ld rA,rB ; cp rB,X` -> `cp rA,X` */
