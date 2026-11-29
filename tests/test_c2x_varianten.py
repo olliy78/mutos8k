@@ -61,7 +61,7 @@ def test_program_gets_variant_with_its_letters():
 
 def test_variant_source_has_group_code_only_when_selected():
     g = _g()
-    marken = {"C2X_LD": '"rh3,rh3"', "C2X_CC": "xccpass()", "C2X_C0": '"r2,#%16"', "C2X_CV": "xcvpass()", "C2X_ED": "xedpass()", "C2X_CPP": "xqpass()"}   # a text only the group's code contains
+    marken = {"C2X_LD": '"rh3,rh3"', "C2X_CC": "xccpass()", "C2X_C0": '"r2,#%16"', "C2X_CV": "xcvpass()", "C2X_ED": "xedpass()", "C2X_CPP": "xqpass()", "C2X_HZ": "hzins()"}   # a text only the group's code contains
     for v, defs in g.VARIANTEN.items():
         t = _cpp(defs)
         for grp, m in marken.items():

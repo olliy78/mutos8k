@@ -247,7 +247,12 @@ rmove()
 				if (rsz[r] == 'h' && equstr(cregs[r], "#0"))
 					goto del;
 			}
+#ifdef C2X_CPP
+			/* c2x -xP (cpp): the older c2 does not drop the xorb behind a byte load */
+			if (rsz[r] == 'l' && rsz[RT1] == 'h' && equstr(cregs[r], "#0") && (xfl3 & XRCP) == 0)
+#else
 			if (rsz[r] == 'l' && rsz[RT1] == 'h' && equstr(cregs[r], "#0"))
+#endif
 				goto del;
 			if (rsz[r] == 'h' && rsz[RT1] == 'l' && equstr(regs[r], "#0"))
 				goto del;
@@ -1520,6 +1525,44 @@ hzpass()
 				delnode(p);
 		}
 }
+
+#ifdef C2X_HZ
+/*
+ * c2x -x3 / -xt / -xr (R3, R10, R32), late part (W10am2): `xorb rhN,rhN ; cp rN,.. ; jr cc L ; add rN,.. | cp rN,.. | jr M` gets its second xorb behind the
+ * jr cc also where the pattern exists only after the jump optimisation (c21: `ldb ; xorb ; jp L180`, the block at L180 `cp ; jr ugt ; add` is copied into the
+ * jump, so hzkeep could not see it in rmove).  Same conditions as hzkeep: the first xorb does not follow a jr cc itself (no third member of a chain).
+ * Run after hzpass; a second xorb that rmove kept is already there (the node behind the jr cc is an XOR then).
+ */
+hzins()
+{
+	register struct node *p, *q, *j, *n;
+	register r;
+
+	for (p = first.forw; p != 0; p = p->forw) {
+		if (p->op != XOR || (q = p->forw) == 0 || q->op != CMP || (j = q->forw) == 0 || (j->op != CBR && j->op != CBRS)
+		 || (n = j->forw) == 0 || p->back->op == CBR || p->back->op == CBRS)
+			continue;
+		dualop(p);
+		if (rsz[RT1] != 'h' || (r = isreg(regs[RT1])) < 0 || !equstr(regs[RT1], regs[RT2]))
+			continue;
+		dualop(q);
+		if (isreg(regs[RT1]) != r || rsz[RT1] != 0)
+			continue;
+		if (n->op == JBR || n->op == JMP)
+			r = xfl & XR3;
+		else if (n->op == ADD || n->op == CMP) {
+			dualop(n);
+			r = (isreg(regs[RT1]) == r && rsz[RT1] == 0) ? (xfl & (n->op == ADD ? XR10 : XR32)) : 0;
+		} else
+			r = 0;
+		if (r) {
+			xins(j, p->code);
+			j->forw->op = XOR;
+			j->forw->subop = BYTE;
+		}
+	}
+}
+#endif
 
 /*
  * c2x -x5 / -xT / -x4 / -x6 (W10t): last pass before output (after hzpass), peepholes of the older c2 that the shipped c2 does not make.  Each is the

@@ -558,12 +558,13 @@ def c2_cpp_s(s, r110=True):
       R113  `ldb rl0,rlN ; cpb rlN,X`  ->  `cpb rl0,X`   (strdex `while (*p != c)`: the register the character was copied to is compared, 1 site; W10am)
       R114  `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr|jp eq|ne L`  ->  `test rN` before the jump (the ed rule R85; subst `if ((c = *p) ...)`, 1 site; W10am)
       R115  `ld r2,#ADDR ; ld _M,r2 ; add r2,#k`  ->  `ld r2,_M` after the store (main `pbuf = (pbeg = buffer+8) + BUFSIZ`: the older c2 reloads, 1 site; W10am)
+      R116  `add r2,#_ARRAY ; cp @r2,#k`  ->  `add r2,#_ARRAY ; ld r0,@r2 ; cp r0,#k`  (yyparse `yychk[yyact[yyn]] == YYERRCODE`: R4 for an indexed array element, 1 site; W10am2)
       R112  `call _strdex ; inc SP,#4 ; ld rV,r2 ; test rV` -> `test r2` (main, `if (p = strdex(*cp2, '='))`; the read() result in refill keeps `test r10`, 1 site)
       R110  in cotoken: the FIRST `Lx: inc r13,#1 ; jr Ly` -> `jp Ly` (1 site: the original's layout puts the target further away, its c2 chose JP; the same shape
             in main/slookup stays `jr`; without this the assembler rejects the jr after R104 grew the code)
       R103  switch jump on a char value, `ld r2,r3 ; cp r2,#k ; jp ugt L ; add r2,r3 ; ld r1,Ltab(r2)`  ->  `add r2,r2` (as for an int switch)"""
     z = s.split("\n")
-    n = {"R101": 0, "R102": 0, "R103": 0, "R104": 0, "R105": 0, "R106": 0, "R107": 0, "R108": 0, "R109": 0, "R110": 0, "R111": 0, "R112": 0, "R113": 0, "R114": 0, "R115": 0}
+    n = {"R101": 0, "R102": 0, "R103": 0, "R104": 0, "R105": 0, "R106": 0, "R107": 0, "R108": 0, "R109": 0, "R110": 0, "R111": 0, "R112": 0, "R113": 0, "R114": 0, "R115": 0, "R116": 0}
     out = []
     i = 0
     g = r"_\w+$"
@@ -620,6 +621,11 @@ def c2_cpp_s(s, r110=True):
         if m and out and out[-1].startswith("ld\tr2,#") and i + 1 < len(z) and z[i + 1].startswith("add\tr2,#"):
             out += [a, "ld\tr2," + m.group(1)]
             n["R115"] += 1
+            i += 1
+            continue
+        if a.startswith("cp\t@r2,#") and out and out[-1].startswith("add\tr2,#_"):
+            out += ["ld\tr0,@r2", "cp\tr0," + a.split(",", 1)[1]]
+            n["R116"] += 1
             i += 1
             continue
         if a == "sub\tr2,r4" and out and out[-1] == "sla\tr4,#%1":

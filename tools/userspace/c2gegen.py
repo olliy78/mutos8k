@@ -112,9 +112,10 @@ VARIANTEN = {"c2x": ("C2X",),                                   # base variant: 
              "c2xcv": ("C2X", "C2X_CV"),                        # W10ak: convert (V)
              "c2xed": ("C2X", "C2X_ED"),                        # W10al2: ed (E), the ed-only rules R80-R89/R91
              "c2xcpp": ("C2X", "C2X_CPP"),                      # W10am: cpp (P), the cpp-only rules R101-R109, R111, R112
+             "c2xhz": ("C2X", "C2X_HZ"),                        # W10am2: c2 (c21), late insertion of the xorb behind a jr cc (R3, R10, R32; no letter of its own)
              "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
 GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E", "C2X_CPP": "P"}
-PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp"}
+PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz"}
 
 
 def c2x_variante(name):

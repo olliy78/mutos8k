@@ -350,13 +350,13 @@ case 22:
 {yyval = yypvt[-0];} break;
 case 23:
 # line 66 "cpy.y"
-{yyval = -yypvt[-1];} break;
+{yyval = -yypvt[-0];} break;
 case 24:
 # line 68 "cpy.y"
-{yyval = !yypvt[-1];} break;
+{yyval = !yypvt[-0];} break;
 case 25:
 # line 70 "cpy.y"
-{yyval = ~yypvt[-1];} break;
+{yyval = ~yypvt[-0];} break;
 case 26:
 # line 72 "cpy.y"
 {yyval = yypvt[-1];} break;
