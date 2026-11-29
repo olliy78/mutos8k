@@ -538,8 +538,8 @@ def c2_cc_s(s):
     return "\n".join(out), n
 
 
-def c2_cpp_s(s):
-    """Rules R101-R129 for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
+def c2_cpp_s(s, r110=True):
+    """Rules R101-R129 (R113 since W10am) for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
       R101  two consecutive stores of one register variable to globals, `ld M1,rV ; ld M2,rV` (V7 `outp = inp = p;`), and the form the
             standard model makes of it, `ld r2,rV ; ld M1,r2 ; ld M2,rV`  ->  `ld r2,rV ; ld M1,r2 ; ld M2,r2` (both stores through r2)
       R102  byte store of an immediate, `ldb DST,#k`  ->  the constant is loaded first: `ldk rT,#k ; ldb DST,rlT` (`ld` instead of `ldk`
@@ -555,12 +555,15 @@ def c2_cpp_s(s):
       R108  `sla r4,#1 ; sub r2,r4`  ->  `sla r4,#1 ; ld r3,r4 ; sub r2,r3`   (yyparse `yypv -= yyr2[yyn]`, 2 sites)
       R109  `ld r13,r9 ; ld r2,r13`  ->  `ld r13,r9 ; ld r2,r9`   (yyparse `yyps = yyp`-like copy; the standard model's R1 form is wrong here, 1 site)
       R111  `ld r2,r10 ; ld r3,r2` -> `ld r3,r10` (lookup `c %= symsiz` hash; the standard model's R5 form is wrong here, 1 site)
+      R113  `ldb rl0,rlN ; cpb rlN,X`  ->  `cpb rl0,X`   (strdex `while (*p != c)`: the register the character was copied to is compared, 1 site; W10am)
+      R114  `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr|jp eq|ne L`  ->  `test rN` before the jump (the ed rule R85; subst `if ((c = *p) ...)`, 1 site; W10am)
+      R115  `ld r2,#ADDR ; ld _M,r2 ; add r2,#k`  ->  `ld r2,_M` after the store (main `pbuf = (pbeg = buffer+8) + BUFSIZ`: the older c2 reloads, 1 site; W10am)
       R112  `call _strdex ; inc SP,#4 ; ld rV,r2 ; test rV` -> `test r2` (main, `if (p = strdex(*cp2, '='))`; the read() result in refill keeps `test r10`, 1 site)
       R110  in cotoken: the FIRST `Lx: inc r13,#1 ; jr Ly` -> `jp Ly` (1 site: the original's layout puts the target further away, its c2 chose JP; the same shape
             in main/slookup stays `jr`; without this the assembler rejects the jr after R104 grew the code)
       R103  switch jump on a char value, `ld r2,r3 ; cp r2,#k ; jp ugt L ; add r2,r3 ; ld r1,Ltab(r2)`  ->  `add r2,r2` (as for an int switch)"""
     z = s.split("\n")
-    n = {"R101": 0, "R102": 0, "R103": 0, "R104": 0, "R105": 0, "R106": 0, "R107": 0, "R108": 0, "R109": 0, "R110": 0, "R111": 0, "R112": 0}
+    n = {"R101": 0, "R102": 0, "R103": 0, "R104": 0, "R105": 0, "R106": 0, "R107": 0, "R108": 0, "R109": 0, "R110": 0, "R111": 0, "R112": 0, "R113": 0, "R114": 0, "R115": 0}
     out = []
     i = 0
     g = r"_\w+$"
@@ -581,7 +584,7 @@ def c2_cpp_s(s):
             n["R112"] += 1
             i += 1
             continue
-        if (fn == "cotoken" and n["R110"] == 0 and re.match(r"jr\tL\d+$", a) and i >= 2 and z[i - 1] == "inc\tr13,#%1" and re.match(r"L\d+:$", z[i - 2])):
+        if (r110 and fn == "cotoken" and n["R110"] == 0 and re.match(r"jr\tL\d+$", a) and i >= 2 and z[i - 1] == "inc\tr13,#%1" and re.match(r"L\d+:$", z[i - 2])):
             out.append("jp" + a[2:])
             n["R110"] += 1
             i += 1
@@ -596,6 +599,27 @@ def c2_cpp_s(s):
                 and a.split(",")[0] == "cp\t" + z[i - 2].split(",")[1]):
             out.append("cp\tr2," + a.split(",", 1)[1])
             n["R105"] += 1
+            i += 1
+            continue
+        m = re.match(r"cpb\t(rl[1-9]\d*),(.+)$", a)
+        if m and out and out[-1] == "ldb\trl0," + m.group(1):
+            out.append("cpb\trl0," + m.group(2))
+            n["R113"] += 1
+            i += 1
+            continue
+        m = re.match(r"j[rp]\t(?:eq|ne)\tL\w+$", a)
+        m2 = re.match(r"ld\t[^r,][^,]*,(r\d+)$", out[-1]) if out else None
+        if (m and m2 and len(out) >= 3 and out[-2].startswith("ld\t" + m2.group(1) + ",r")
+                and out[-3].startswith("and\t" + out[-2].split(",")[1] + ",#")):
+            out.insert(len(out) - 0, "test\t" + m2.group(1))
+            out.append(a)
+            n["R114"] += 1
+            i += 1
+            continue
+        m = re.match(r"ld\t(_\w+),r2$", a)
+        if m and out and out[-1].startswith("ld\tr2,#") and i + 1 < len(z) and z[i + 1].startswith("add\tr2,#"):
+            out += [a, "ld\tr2," + m.group(1)]
+            n["R115"] += 1
             i += 1
             continue
         if a == "sub\tr2,r4" and out and out[-1] == "sla\tr4,#%1":

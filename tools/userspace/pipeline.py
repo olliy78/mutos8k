@@ -94,7 +94,7 @@ PROGRAMME = {
 # (measured, doc/userspace/sh.md); only the small rules R11-R14 remain.
 # ld: R32 (1 site, symreloc) and R43 (1 site, getfile) would add an XORB the original does not have (measured, doc/userspace/wk_w13.md)
 C2_AUS = {"ld": {"R32", "R43"},
-          "cpp": {"R42"},       # one site in dodef keeps `test r3`, doc/userspace/wk_w2.md
+          "cpp": {"R42", "R2"},       # one site in dodef keeps `test r3`, doc/userspace/wk_w2.md; W10am: R2 (late deletion of a dead xorb) is off: the original keeps all 18 (xorb count 142 = model without R2)
           "c1": {"R5", "R5T", "R45", "R4"},  # match x2, sdelay, rcexpr keep `ld r13,r2 ; test r2`; rcexpr hash switch keeps `xor r2,r2` (doc/userspace/wk_w6.md part 5); cexpr keeps `CP mem,#k` in chains (no R0 reuse, part 6)
          "sh": {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R30", "R31", "R32", "R42", "R45", "R70"},
          # od: R3 would put an XORB before the `jr` into the switch dispatch (`switch(*p++)` after `*p == '-'`); the original has none (1 site, measured)
@@ -142,11 +142,13 @@ C2_NUR_CC = {"R93", "R94", "R95", "R96"}
 C2_NUR_CV = {"R72", "R73", "R74", "R75", "R76"}
 # W10al2: R80 stands for the ed-only rules R80-R89/R91 (c2_ed_s, c2x letter E): off for every other program
 C2_NUR_ED = {"R80"}
+# W10am: R101 stands for the cpp-only rules R101-R109, R111, R112 (c2_cpp_s, c2x letter P): off for every other program (R110 has no letter)
+C2_NUR_CPP = {"R101"}
 
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP)
 
 
 def pfad(name, *teile):

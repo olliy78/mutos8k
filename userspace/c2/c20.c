@@ -592,6 +592,10 @@ register char *s;
 		if (c == 'E')
 			xfl3 |= XRED;
 #endif
+#ifdef C2X_CPP
+		if (c == 'P')
+			xfl3 |= XRCP;
+#endif
 	}
 }
 #endif
@@ -649,6 +653,10 @@ char **argv;
 	putchar('\n');
 	do {
 		isend = input();
+#ifdef C2X_CPP
+		if (xfl3 & XRCP)
+			xqpre();	/* c2x -xP, early part: R102 on the input (cpp, W10am) */
+#endif
 		niter = 0;
 		/* Differs from V7: no movedat(), no jumpsw(); retopt(); shortjmp() loop */
 		do {
@@ -691,6 +699,10 @@ char **argv;
 #ifdef C2X_ED
 		if (xfl3 & XRED)
 			xedpass();	/* c2x -xE: R80-R89, R91 (ed, W10al2) */
+#endif
+#ifdef C2X_CPP
+		if (xfl3 & XRCP)
+			xqpass();	/* c2x -xP: R101-R109, R111, R112 (cpp, W10am) */
 #endif
 #endif
 		output();

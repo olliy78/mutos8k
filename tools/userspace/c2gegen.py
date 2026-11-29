@@ -88,7 +88,7 @@ def verfuegbar(namen):
 
 
 # W10o: c2x run-time flag letters (userspace/c2/c2.h) per rule of the older c2
-FLAGBUCHSTABE = {"R1": "p", "R4": "c", "R38": "m", "R2": "z", "R30": "k", "R63": "wW", "R43": "s", "R7": "7", "R3": "3", "R10": "t", "R32": "r", "R5": "5", "R42": "4", "R64": "6", "R45": "e", "R71": "a", "R34": "n", "R6": "d", "R65": "g", "R60": "o", "R70": "q", "R77": "u", "R92": "v", "R97": "f", "R98": "h", "R99": "i", "R100": "j", "R130": "b", "R131": "l", "R132": "", "R133": "", "R93": "y", "R94": "", "R95": "", "R96": "", "R72": "V", "R73": "", "R74": "", "R75": "", "R76": "", "R80": "E"}   # W10ak: R72-R76 (convert) share the letter V; W10ag: R130 b, R131-R133 share the bit/letter l (R132/R133 no letter of their own); W10ah: R93-R96 (cc) share the letter y; W10al2: R80 (ed, the ed-only rules R80-R89/R91 of c2_ed_s) is the letter E
+FLAGBUCHSTABE = {"R1": "p", "R4": "c", "R38": "m", "R2": "z", "R30": "k", "R63": "wW", "R43": "s", "R7": "7", "R3": "3", "R10": "t", "R32": "r", "R5": "5", "R42": "4", "R64": "6", "R45": "e", "R71": "a", "R34": "n", "R6": "d", "R65": "g", "R60": "o", "R70": "q", "R77": "u", "R92": "v", "R97": "f", "R98": "h", "R99": "i", "R100": "j", "R130": "b", "R131": "l", "R132": "", "R133": "", "R93": "y", "R94": "", "R95": "", "R96": "", "R72": "V", "R73": "", "R74": "", "R75": "", "R76": "", "R80": "E", "R101": "P"}   # W10ak: R72-R76 (convert) share the letter V; W10ag: R130 b, R131-R133 share the bit/letter l (R132/R133 no letter of their own); W10ah: R93-R96 (cc) share the letter y; W10al2: R80 (ed, the ed-only rules R80-R89/R91 of c2_ed_s) is the letter E
 
 
 def c2x_flags(name, regeln, extra=()):
@@ -111,9 +111,10 @@ VARIANTEN = {"c2x": ("C2X",),                                   # base variant: 
              "c2xc0": ("C2X", "C2X_C0"),
              "c2xcv": ("C2X", "C2X_CV"),                        # W10ak: convert (V)
              "c2xed": ("C2X", "C2X_ED"),                        # W10al2: ed (E), the ed-only rules R80-R89/R91
+             "c2xcpp": ("C2X", "C2X_CPP"),                      # W10am: cpp (P), the cpp-only rules R101-R109, R111, R112
              "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
-GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E"}
-PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed"}
+GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E", "C2X_CPP": "P"}
+PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp"}
 
 
 def c2x_variante(name):
@@ -368,6 +369,8 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
             y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), spezial and n == "mkfs", spezial and n == "ed", n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
             if n == "ld":   # W10af: R97-R100 are model rules of ld only (c2_ld_s), applied after c2_emu_s
                 y, _c3 = U.c2_ld_s(y)
+            if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
+                y, _c3 = U.c2_cpp_s(y, False)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
             if spezial and n == "ed":
                 # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
@@ -446,6 +449,11 @@ def var(name, defs):
         open(os.path.join(d, "c22.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_ed", "c22.c"), encoding="latin-1").read())
     elif os.path.exists(os.path.join(d, "c22.c")):
         os.remove(os.path.join(d, "c22.c"))
+    # W10am: likewise the cpp group in its own module c23.c
+    if "C2X_CPP" in defs:
+        open(os.path.join(d, "c23.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_cpp", "c23.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c23.c")):
+        os.remove(os.path.join(d, "c23.c"))
     print(d, "defines:", " ".join(defs) or "(none)")
 
 

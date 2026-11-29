@@ -655,7 +655,7 @@ dodef(p) char *p; {/* process '#define' */
 	oldsavch=psav=savch;
 	for (;;) {/* accumulate definition until linefeed */
 		outp=inp=p; p=cotoken(p); pin=inp;
-		if (*pin=='\\' && pin[1]=='\n') continue;	/* ignore escaped lf */
+		if (*pin=='\\' && pin[1]=='\n') {putc('\n',fout); continue;}	/* Differs from V7: emits the escaped lf as System III cpp does (measured W10am: MUTOS cpp binary has this putc) */
 		if (*pin=='\n') break;
 		if (params) {/* mark the appearance of formals in the definiton */
 			if ((toktyp+COFF)[*pin]==IDENT) {
