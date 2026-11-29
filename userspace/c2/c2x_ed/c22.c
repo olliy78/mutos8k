@@ -236,16 +236,27 @@ register struct node *p;
 	return(0);
 }
 
-/* R85: `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr eq|ne` -> `test rN` before the jump */
+/* R85: `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr eq|ne` -> `test rN` before the jump.  xe85 only looks at the jump; the rest is xe85b: the
+ * test `p->op == CBRS` is followed by a jump that must stay short, else the model of the older c2 (R77: `ldb rl2,@r13 ; xorb ; cp r2,#%1 ;
+ * jp ne` becomes `jr ne`, a rule of ps) would turn a long jp into a jr that the assembler refuses (measured, W10al2). */
 struct node *
 xe85(p)
+register struct node *p;
+{
+	if (p->op != CBRS || (p->subop != JEQ && p->subop != JNE))
+		return(0);
+	return(xe85b(p));
+}
+
+struct node *
+xe85b(p)
 register struct node *p;
 {
 	register struct node *q, *b2, *b3;
 	register char *d;
 	int i, j;
 
-	if (p->op == CBRS && (p->subop == JEQ || p->subop == JNE) && (q = p->back) && (b2 = q->back) && (b3 = b2->back)
+	if ((q = p->back) && (b2 = q->back) && (b3 = b2->back)
 	    && XN(q, MOV, 0) && q->code[0] != 'r' && (d = xcomma(q->code)) && (j = xernum(d, 0)) >= 0 && xcomma(d) == 0
 	    && XN(b2, MOV, 0) && xernum(b2->code, 0) == j && (d = xcomma(b2->code)) && (i = xernum(d, 0)) >= 0 && xcomma(d) == 0
 	    && b3->op == BIC && b3->subop == 0 && xernum(b3->code, 0) == i && (d = xcomma(b3->code)) && d[0] == '#') {
