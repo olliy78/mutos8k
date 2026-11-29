@@ -88,7 +88,7 @@ def verfuegbar(namen):
 
 
 # W10o: c2x run-time flag letters (userspace/c2/c2.h) per rule of the older c2
-FLAGBUCHSTABE = {"R1": "p", "R4": "c", "R38": "m", "R2": "z", "R30": "k", "R63": "wW", "R43": "s", "R7": "7", "R3": "3", "R10": "t", "R32": "r", "R5": "5", "R42": "4", "R64": "6", "R45": "e", "R71": "a", "R34": "n", "R6": "d", "R65": "g", "R60": "o", "R70": "q", "R77": "u", "R92": "v", "R97": "f", "R98": "h", "R99": "i", "R100": "j", "R130": "b", "R131": "l", "R132": "", "R133": "", "R93": "y", "R94": "", "R95": "", "R96": "", "R72": "V", "R73": "", "R74": "", "R75": "", "R76": ""}   # W10ak: R72-R76 (convert) share the letter V; W10ag: R130 b, R131-R133 share the bit/letter l (R132/R133 no letter of their own); W10ah: R93-R96 (cc) share the letter y
+FLAGBUCHSTABE = {"R1": "p", "R4": "c", "R38": "m", "R2": "z", "R30": "k", "R63": "wW", "R43": "s", "R7": "7", "R3": "3", "R10": "t", "R32": "r", "R5": "5", "R42": "4", "R64": "6", "R45": "e", "R71": "a", "R34": "n", "R6": "d", "R65": "g", "R60": "o", "R70": "q", "R77": "u", "R92": "v", "R97": "f", "R98": "h", "R99": "i", "R100": "j", "R130": "b", "R131": "l", "R132": "", "R133": "", "R93": "y", "R94": "", "R95": "", "R96": "", "R72": "V", "R73": "", "R74": "", "R75": "", "R76": "", "R80": "E"}   # W10ak: R72-R76 (convert) share the letter V; W10ag: R130 b, R131-R133 share the bit/letter l (R132/R133 no letter of their own); W10ah: R93-R96 (cc) share the letter y; W10al2: R80 (ed, the ed-only rules R80-R89/R91 of c2_ed_s) is the letter E
 
 
 def c2x_flags(name, regeln, extra=()):
@@ -110,9 +110,10 @@ VARIANTEN = {"c2x": ("C2X",),                                   # base variant: 
              "c2xcc": ("C2X", "C2X_CC"),
              "c2xc0": ("C2X", "C2X_C0"),
              "c2xcv": ("C2X", "C2X_CV"),                        # W10ak: convert (V)
+             "c2xed": ("C2X", "C2X_ED"),                        # W10al2: ed (E), the ed-only rules R80-R89/R91
              "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
-GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V"}
-PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv"}
+GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E"}
+PROGRAMM_VARIANTE = {"ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed"}
 
 
 def c2x_variante(name):
