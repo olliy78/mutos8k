@@ -77,13 +77,14 @@ Alle uebrigen 50 Funktionen des eigenen Codes sind gleich gross, Befehlsfolge la
 ## Abnahme (gemessen)
 * `bau c2 --xcc --libc alt` + `vergleich c2 --ist neu_x`: **nicht bytegleich**, 18964 B (Original 18960), Text 16964 (16976), Bytes an gleicher Stelle 9462 (vorher 3593; durch die Verschiebung der Daten um 12 B nur grobe Zahl), Funktionsgroessen bis auf toofar/equop gleich; 3 Bauten (Ausgang 194 s, C2_AUS 190 s, adrlen 183 s).
 * `c2xhz`: Bild 25802 B (Text 21398, Daten 2136, BSS 2268; vorher 25796, +6).  Grundvariante `c2x` unveraendert 25460 B (nicht neu gebaut).
-* 65-Module-Lauf (Kommando wie `wk_w10am2.md`, 5 Teilaufrufe, **Binaries c2xall/c2xcv/c2xed/c2xcpp aus W10am2, c2 mit dem neuen c2xhz**, Module des Programms c2 mit frisch erzeugter c1-Ausgabe ohne `--s0`): ERGEBNIS65
+* 65-Module-Lauf (Kommando wie `wk_w10am2.md`, 5 Teilaufrufe, **Binaries c2xall/c2xcv/c2xed/c2xcpp aus W10am2, c2 mit dem neuen c2xhz**, Module des Programms c2 mit frisch erzeugter c1-Ausgabe ohne `--s0`): **ohne Schalter 65/65 SAME** (gleich dem ausgelieferten c2; 59 Module mit `c2xall`, convert/ed/cpp je mit der eigenen Variante, c20/c21 mit `c2xhz`); `xpush`: **63/65** gleich (Rest wie in W10am2: `cpp.cpp`, Zeile 259, Schleifenlage R102; `ed.ed` nur mit `--spezial`).
+  Nebenbefund: der erste c2-Teilaufruf **ohne `--s0`** brauchte 1383 s allein fuer c20 (c1 auf `c20.c`) und lief in das Zeitlimit; seine `.sn`-Dateien waren Reste der Schalterversuche (`X/Y/Z`) und taeuschten `c21 DIFFERS` vor.  Wiederholt mit `--s0` (c1-Ausgabe aus dem ersten Lauf): c20 und c21 `no-flag SAME`, `xpush` EQUAL.
 * `c2gegen.py tokcheck`: OK (`c20.c f52f21b0...`, `c21.c ae824f8b...` neu).
 * `pytest -q -m "not gast"`: 217 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`, Umgebung), 4 uebersprungen.
-* `xccalle`-Stichprobe: STICHPROBE
+* `xccalle --nur echo,passwd,ed,ld,cc,c0,convert,tar,cpp`: **9 von 9 BYTE-IDENTICAL** (echo, passwd 9124, ed 11456, ld 10710, cc 6520, c0 26810, convert 4586, tar 16984, cpp 16366); die c2x-Binaries dieser Programme sind die aus W10am2 (siehe oben).  Voller `xccalle` nicht wiederholt (keine Grundvariante im Verhalten geaendert, nur Quellumbau).
 
 ## Budget
-c2x-Baeue 2 (c2xhz mit den Experimentschaltern, c2xhz endgueltig); `c2 --xcc` 3 (plus 1 Fehlstart durch ein verdoppeltes `neu_s`-Verzeichnis beim Kopieren, kein Gastlauf); 65-Module-Lauf 1; `c2gegen lauf c2` 5 (Flags ohne R4, ohne R2/R4, `X`, `Y`, `Z`);
+c2x-Baeue 2 (c2xhz mit den Experimentschaltern, c2xhz endgueltig); `c2 --xcc` 3 (plus 1 Fehlstart durch ein verdoppeltes `neu_s`-Verzeichnis beim Kopieren, kein Gastlauf); 65-Module-Lauf 1 (plus Wiederholung des c2-Teilaufrufs mit `--s0`); `c2gegen lauf c2` 6 (Flags ohne R4, ohne R2/R4, `X`, `Y`, `Z`);
 Kleinmodule im Gast 3 (adrlen/toofar/equop-Varianten, dann addsob-Varianten) (je ca. 40 s); Stichprobe `xccalle` 1.
 
 ## Offen / naechster Schritt
