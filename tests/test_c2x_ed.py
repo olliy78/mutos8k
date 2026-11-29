@@ -1,4 +1,4 @@
-"""c2x flag E (W10al2): the node-level pass xedpass() of userspace/c2/c20.c against the host model uspace.c2_ed_s, without the guest.
+"""c2x flag E (W10al2): the node-level pass xedpass() of userspace/c2/c2x_ed/c22.c against the host model uspace.c2_ed_s, without the guest.
 The real C text of the pass is cut out of c20.c, compiled with gcc against a stub node list (tests/c2x_ed_harness.c) and run over the
 shipped-c2 text of ed (userspace/c2/work/gegen/ed/ed.s, not committed; the test skips without it).  Result must equal the model's
 output except for R90 (the loop of main(): done by x4cnt in codemove, not by this pass)."""
@@ -69,11 +69,9 @@ def test_xedpass_equals_model_without_r90(tmp_path):
     import pipeline as P
     import uspace as U
     import xcc
-    src = open(os.path.join(C2DIR, "c20.c"), encoding="latin-1").read()
-    a = src.index("/* c2x flag E (W10al2)")
-    a = src.rindex("#ifdef C2X_ED\n", 0, a)
-    b = src.index("\n#endif\n", a) + len("\n#endif\n")
-    (tmp_path / "xed_body.c").write_text(src[a:b], encoding="latin-1")
+    src = open(os.path.join(C2DIR, "c2x_ed", "c22.c"), encoding="latin-1").read()
+    a = src.index("#ifdef C2X_ED\n")
+    (tmp_path / "xed_body.c").write_text(src[a:], encoding="latin-1")
     for f in ("c2.h",):
         shutil.copy(os.path.join(C2DIR, f), tmp_path / f)
     shutil.copy(os.path.join(ROOT, "tests", "c2x_ed_harness.c"), tmp_path / "harness.c")

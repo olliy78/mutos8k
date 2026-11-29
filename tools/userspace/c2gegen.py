@@ -424,7 +424,7 @@ C2_FILES = ("c20.c", "c21.c")
 
 
 def var(name, defs):
-    """Write userspace/c2/work/var/NAME/{c20.c,c21.c,c2.h}; both modules get the #define lines (hzpass lives in c21.c, its call in c20.c)."""
+    """Write userspace/c2/work/var/NAME/{c20.c,c21.c,c2.h} (+ c22.c from c2x_ed/ for a variant with C2X_ED); both modules get the #define lines (hzpass lives in c21.c, its call in c20.c)."""
     d = os.path.join(C2DIR, "work", "var", name)
     os.makedirs(d, exist_ok=True)
     defs = [y for x in defs for y in (VARIANTEN[x] if x in VARIANTEN else (x,))]   # W10aj: a variant name stands for its defines
@@ -432,6 +432,11 @@ def var(name, defs):
     for f in C2_FILES:
         open(os.path.join(d, f), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, f), encoding="latin-1").read())
     open(os.path.join(d, "c2.h"), "wb").write(open(os.path.join(C2DIR, "c2.h"), "rb").read())
+    # W10al2: a variant with the ed group gets its own module c22.c (c20.c has no room left in the symbol table of `as`); no other variant has it
+    if "C2X_ED" in defs:
+        open(os.path.join(d, "c22.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_ed", "c22.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c22.c")):
+        os.remove(os.path.join(d, "c22.c"))
     print(d, "defines:", " ".join(defs) or "(none)")
 
 
