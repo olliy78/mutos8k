@@ -190,6 +190,7 @@ extern int xfl3;	/* third flag word (xfl2 is full, W10ah) */
 #define	XRCV	0x2	/* V  (xfl3) R72-R76: the five single sites of convert (c20.c xcvpass, W10ak) */
 #define	XRED	0x4	/* E  (xfl3) R80-R89, R91: the ed-only rules of the older c2 (c20.c xedpass, W10al2) */
 #define	XRCP	0x8	/* P  (xfl3) R101-R109, R111, R112: the cpp-only rules of the older c2 (c2x_cpp/c23.c xqpass, W10am) */
+#define	XRC1	0x10	/* 1  (xfl3) R48, R62: the two single sites of c1 (c20.c xc1pass, W10ao) */
 #define	XR93	0x1	/* y  (xfl3) R93-R96: the mirror-of-r2 forms of the old c2 for cc (c20.c xccpass, W10ah) */
 #define	XR1	0x1	/* p  inc SP,#n+2 ; push stays unmerged */
 #define	XR4	0x2	/* c  cp MEM,#k -> ld r0,MEM ; cp r0,#k */

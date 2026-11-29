@@ -510,6 +510,37 @@ xcvpass()
 }
 #endif
 
+#ifdef C2X_C1
+/* c2x flag 1 (W10ao): R62 and R48, the two single sites of c1 (uspace.c2_emu_s, measured with the shipped c2 on c11.c / c12.c), a last pass before output.
+   R62 `pop r2,@SP ; Lx: ld rN,r3 ; ld r2,X` (join of the getc() macro, r2 dead afterwards): the older c2 keeps the dead copy, `ld r2,r3 ; ld rN,r2` (c11; cmp has the same site).
+   R48 `ld MEM,r2 ; pop r0,@SP ; cp r2,r0 ; jr cc ; ld r0,r2 ; cp r2,X` -> the older c2 reloads the stored variable: `ld r0,MEM ; cp r0,X` (c12; icheck has the same form). */
+int	xc1t[] = {
+	XRC1, 2, XP(POP, XSA), "r2,@SP", XP(LABEL, XSA), 0, XP(MOV, 0), "r*,r3", XP(MOV, 0), "r2,~", 0,
+	XRC1, 4, XP(MOV, 0), "-*,r2", XP(POP, XSA), "r0,@SP", XP(CMP, 0), "r2,r0", XP(CBRS, XSA), 0, XP(MOV, 0), "r0,r2", XP(CMP, 0), "r2,~", 0,
+	0};
+
+xc1pass()
+{
+	register struct node *p;
+	register char *c;
+
+	for (p = first.forw; p != 0; p = p->forw)
+		switch (xmt(p, xc1t, xfl3)) {
+		case 1:
+			if (equstr(p->code, "r2,r3"))
+				break;
+			c = xhead(p->code, 0);
+			p->code = "r2,r3";
+			xins(p, copy(2, c, ",r2"));
+			break;
+		case 2:
+			xw[4]->code = copy(2, "r0,", xhead(xw[0]->code, 0));
+			xw[5]->code = copy(2, "r0,", xcomma(xw[5]->code));
+			break;
+		}
+}
+#endif
+
 /* c2x: parse the letters of one `-x<letters>` argument (or a group name) into xfl */
 /* the letters of the flag bits: bit i of xfl / xfl2 is letter i of the string (c2.h order); `y` is bit 0 of xfl3 */
 char	xl1[] = "pcmzkws73tr5T46W";
@@ -587,6 +618,10 @@ register char *s;
 #ifdef C2X_CV
 		if (c == 'V')
 			xfl3 |= XRCV;
+#endif
+#ifdef C2X_C1
+		if (c == '1')
+			xfl3 |= XRC1;
 #endif
 #ifdef C2X_ED
 		if (c == 'E')
@@ -699,6 +734,10 @@ char **argv;
 #ifdef C2X_CV
 		if (xfl3 & XRCV)
 			xcvpass();	/* c2x -xV: R72-R76 (convert, W10ak) */
+#endif
+#ifdef C2X_C1
+		if (xfl3 & XRC1)
+			xc1pass();	/* c2x -x1: R62, R48 (c1, W10ao) */
 #endif
 #ifdef C2X_ED
 		if (xfl3 & XRED)

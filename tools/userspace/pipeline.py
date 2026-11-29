@@ -147,11 +147,14 @@ C2_NUR_CV = {"R72", "R73", "R74", "R75", "R76"}
 C2_NUR_ED = {"R80"}
 # W10am: R101 stands for the cpp-only rules R101-R109, R111, R112 (c2_cpp_s, c2x letter P): off for every other program (R110 has no letter)
 C2_NUR_CPP = {"R101"}
+# W10ao: R48 and R62 fire only in c1, cmp and icheck (xccgap, W10u); c2x letter 1 (variant c2xc1): off for every other program
+C2_NUR_C1 = {"R48", "R62"}
+C2_MIT_C1 = ("c1", "cmp", "icheck")
 
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1)
 
 
 def pfad(name, *teile):
