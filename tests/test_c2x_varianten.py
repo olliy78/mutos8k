@@ -77,3 +77,11 @@ def test_deny_letters_match_missing_groups():
         verlangt = "".join(g.GRUPPENBUCHSTABEN[x] for x in g.GRUPPENBUCHSTABEN if x not in defs and x not in KEIN_XDENY)
         gef = "".join(re.findall(r"c == '(\w)'", "".join(re.findall(r"if \(c == '\w'[^)]*\)\s*xdeny\(c\);", t))))
         assert sorted(gef) == sorted(verlangt), (v, gef, verlangt)
+
+
+def test_c2_program_takes_no_rule_letter():
+    """W10an: the program c2 itself is built by the plain `cc -O` (every host rule R1-R133 is off for it: R1, R2, R3, R4, R10, R32 ... all made it
+    worse against the original, doc/userspace/wk_w10an.md); so no c2x letter is ever passed for it."""
+    import xcc
+    g = _g()
+    assert g.c2x_flags("c2", xcc.REGELN, ("R3",)) == ""
