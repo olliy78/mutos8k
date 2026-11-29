@@ -63,11 +63,11 @@ e:	  e '*' e
 		={$$ = $1;}
 term:
 	  '-' term %prec UMINUS
-		={$ = -;}
+		={$$ = -$2;}	/* Differs from V7 ($1, the operator token): $2 as in System III cpy.y (measured W10am2: MUTOS cpp binary) */
 	| '!' term
-		={$ = !;}
+		={$$ = !$2;}	/* Differs from V7 ($1, the operator token): $2 as in System III cpy.y (measured W10am2: MUTOS cpp binary) */
 	| '~' term
-		={$ = ~;}
+		={$$ = ~$2;}	/* Differs from V7 ($1, the operator token): $2 as in System III cpy.y (measured W10am2: MUTOS cpp binary) */
 	| '(' e ')'
 		={$$ = $2;}
 	| DEFINED '(' number ')'
