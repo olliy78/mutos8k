@@ -4,6 +4,7 @@
   python3 -I tools/userspace/pipeline.py karte   NAME [--ablegen]          # map + listing + libc names + strings
   python3 -I tools/userspace/pipeline.py bau     NAME [--quelle V=FILE]... [--flags "-O -s"] [--asm] [--c2emu] [--xcc] [--libc alt]   (guest, minutes)
   python3 -I tools/userspace/pipeline.py vergleich NAME [--ist VARIANTE]   # report against the original
+  python3 -I tools/userspace/pipeline.py xccalle [--nur A,B] [--ausgabe FILE]   # W10al: xcc regression over all xcc-identical programs
   python3 -I tools/userspace/pipeline.py alles   NAME [--quelle V=FILE]... # holen, karte, bau, vergleich
   python3 -I tools/userspace/pipeline.py --check [NAME]                    # host-side self test (no guest run)
 
@@ -375,6 +376,51 @@ def cmd_xccgap(a):
         print("%-10s %-14s %s" % (n, art, " ".join("%s(%d)" % (k, g[k]) for k in sorted(g, key=lambda x: int(x[1:]) if x[1:].isdigit() else 0)) or "ready"))
 
 
+# W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
+# `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
+XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd").split()
+XCC_STICHPROBE = ("as",)
+
+
+def xcc_zeile(name, text, rc):
+    """Parse the output of `vergleich` into (name, equal bytes, total bytes, identical).  None counts if the line is missing."""
+    m = re.search(r"bytes\s+(\d+) of (\d+) equal", text)
+    return (name, int(m.group(1)) if m else None, int(m.group(2)) if m else None, "BYTE-IDENTICAL" in text and rc == 0)
+
+
+def xcc_tabelle(zeilen):
+    """Text table for the rows of xcc_zeile plus a summary line."""
+    t = ["program   bytes equal / total   BYTE-IDENTICAL"]
+    for n, g, s, ok in zeilen:
+        t.append("%-9s %s   %s" % (n, "-- (no result)" if g is None else "%d / %d" % (g, s), "yes" if ok else "no"))
+    t.append("identical: %d of %d" % (sum(1 for z in zeilen if z[3]), len(zeilen)))
+    return "\n".join(t)
+
+
+def cmd_xccalle(a):
+    """W10al: `pipeline.py xccalle [--nur A,B,..] [--ausgabe FILE]`: rebuild every program of XCC_GLEICH (+ the as sample) with
+    `bau --xcc --libc alt`, compare with `vergleich --ist neu_x`, print and write a table.  Each step is a child process, so a
+    failing build is recorded and the run goes on (one background run, one timeout around the whole thing)."""
+    import subprocess
+    namen = a.nur.split(",") if a.nur else list(XCC_GLEICH) + list(XCC_STICHPROBE)
+    zeilen = []
+    for n in namen:
+        base = [sys.executable, "-I", os.path.abspath(__file__)]
+        b = subprocess.run(base + ["bau", n, "--xcc", "--libc", "alt"], capture_output=True, text=True)
+        print("== bau %s rc=%d\n%s" % (n, b.returncode, (b.stdout + b.stderr)[-600:]), flush=True)
+        v = subprocess.run(base + ["vergleich", n, "--ist", "neu_x"], capture_output=True, text=True)
+        z = xcc_zeile(n, v.stdout, v.returncode if b.returncode == 0 else 1)
+        zeilen.append(z)
+        print("== %s: %s" % (n, z[1:]), flush=True)
+    tab = xcc_tabelle(zeilen)
+    print(tab)
+    if a.ausgabe:
+        with open(a.ausgabe, "w") as f:
+            f.write(tab + "\n")
+    return 0 if all(z[3] for z in zeilen if z[0] not in XCC_STICHPROBE) else 1
+
+
 def cmd_bau(name, a):
     ar = arbeit_von(name, a)
     v, koepfe = quellen_lesen(name, a)
@@ -508,7 +554,7 @@ ERWARTET = {"init": ("signal", "setjmp", "open", "close", "kill", "wait", "alarm
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["holen", "karte", "bau", "vergleich", "alles", "xccgap"])
+    ap.add_argument("cmd", nargs="?", choices=["holen", "karte", "bau", "vergleich", "alles", "xccgap", "xccalle"])
     ap.add_argument("name", nargs="?", default="init")
     ap.add_argument("--check", nargs="?", const="init", metavar="NAME", help="host-side self test (default init); exit 77 without the emulator")
     ap.add_argument("--arbeit")
@@ -530,6 +576,8 @@ def main(argv=None):
     ap.add_argument("--karte-extra-beide", action="store_true", help="apply karte_extra.txt (ohne/code lines) to the built image too (same layout only)")
     ap.add_argument("--variante", default="neu", help="name of the default build variant (work/bau/NAME.*); use a speaking name per source state")
     ap.add_argument("--ohne-c2", action="store_true", help="compare without the c2 model (c2_kanon)")
+    ap.add_argument("--nur", help="xccalle: comma separated program names instead of the full list")
+    ap.add_argument("--ausgabe", help="xccalle: file for the result table")
     ap.add_argument("--voll", action="store_true", help="print the full report")
     a = ap.parse_args(argv)
     if a.xcc and a.variante == "neu":
@@ -541,6 +589,8 @@ def main(argv=None):
             cmd_holen(a.name, a)
         elif a.cmd == "karte":
             cmd_karte(a.name, a)
+        elif a.cmd == "xccalle":
+            return cmd_xccalle(a)
         elif a.cmd == "xccgap":
             cmd_xccgap(a)
         elif a.cmd == "bau":
