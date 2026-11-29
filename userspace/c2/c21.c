@@ -669,15 +669,17 @@ register struct node *p;
 	}
 }
 
-/* Not V7: extra bytes of an operand (register 0, immediate/address/indexed 2) */
+/*
+ * Not V7: extra bytes of an operand (register 0, immediate/address/indexed 2).
+ * W10an: the r, f and SP tests are ONE condition, as in the original (its code tests *s against 'r', 'f' and 'S' without reloading, and the
+ * original keeps the first `xor r2,r2 ; jp` of the zero returns); with separate ifs the shipped c2 keeps the last one.
+ */
 adrlen(s)
 register char *s;
 {
 	if (*s == 0)
 		return(0);
-	if (*s == 'r' || *s == 'f')
-		return(0);
-	if (*s == 'S' && s[1] == 'P')
+	if (*s == 'r' || *s == 'f' || (*s == 'S' && s[1] == 'P'))
 		return(0);
 	if (*s == '(' && (s[1] == 'r' || s[1] == 'F'))
 		return(0);

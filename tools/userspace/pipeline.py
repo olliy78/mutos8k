@@ -124,7 +124,10 @@ C2_AUS = {"ld": {"R32", "R43"},
          "ed": {"R42", "R45"},
          # c2: the shipped c2 itself is built with the older stand.  R5 (`test`/`ld` forms), R7 (an `xorb` between `ldb` and `cp`), R32 (a repeated `xorb` in char range tests)
          # and R45 (`exts` before the output() hash switch) would each differ from the original (doc/userspace/wk_w5.md)
-         "c2": {"R5", "R7", "R32", "R45"},
+         # W10an: ALL c2 rules off.  The shipped c2's own output (cc -O) differs from the c2 listing only in the block layout of 4 functions (12 regions, mnemonic
+         # comparison of c20.s/c21.s with c2.lst); every rule that was on made it worse: R1 (21 sites: the c2 merges `inc SP,#n ; push` everywhere), R2 (16 sites: it keeps
+         # `xorb` before `ldb @rN,rlN`), R4 (`cp %4(R14),#1` stays), R3/R10/R32 (3 inserted `xorb` the original lacks), R7/R5/R45 as before (doc/userspace/wk_w10an.md)
+         "c2": {"R%d" % k for k in range(1, 134)},
          # as: the yylex hash switch (`DIV RR2,#5`) keeps `xor r2,r2` as in c1/ed (doc/userspace/wk_w7f.md, wk_w7g.md)
          # W7i: R1 (`inc sp,#k ; ld @sp,x`), R2 (XORB before a byte store) and R4 (`cp MEM,#k` -> `ld r0,MEM ; cp r0,#k`) are not the
          # form of the original as: its listing keeps `inc r15,#2 ; ld @r15,x`, `xorb ; ldb @r2,rl4` and `cp MEM,#k` (doc/userspace/wk_w7i.md)
