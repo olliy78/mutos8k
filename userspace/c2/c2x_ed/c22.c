@@ -175,33 +175,276 @@ register struct node *p;
 	return(p->op == LABEL || p->op == CALL || p->op == JMP || p->op == CBR || p->op == JBR || (p->op == 0 && c && c[0] == 'e' && c[1] == 'n' && c[2] == 'd'));
 }
 
+
+/* The rules, one function each (a short function keeps every jr inside the 254-byte range after the model's rewrite of the build, W10al2).
+ * Each returns the node to go on behind (the last node it handled) or 0 when it did not apply.  State between the lines: */
+struct node *xelc = 0;	/* the `ld rA,rB` of the line before (R81) */
+int	xels = -1;	/* its source register number rB, -1 = none */
+int	xecs = -1;	/* the same, as seen by the current line */
+char	*xer3m = 0;	/* R87: memory operand r3 has to be reloaded from before its next read */
+
+/* R87 (second half): a pending reload of r3 is cancelled at a jump/label or by a write of r3, else done in front of the first read of r3 */
+xer3(p)
+register struct node *p;
+{
+	register char *c;
+
+	c = p->code;
+	if (xeedge(p) || p->op == CBRS || (XN(p, MOV, 0) && c && xernum(c, 0) == 3))
+		xer3m = 0;
+	else if (c && p->op != 0 && xerd3(c)) {
+		xins(p->back, xejoin("r3", xer3m));
+		xemm[3] = xer3m;
+		xemo[3] = 1;
+		xer3m = 0;
+	}
+}
+
+/* R82: `ld r3,rX ; xor r2,r2 ; div rr2,#k ; ex r2,r3` -> `ld r2,rX ; ld r3,r2 ; ...` */
+struct node *
+xe82(p)
+register struct node *p;
+{
+	register struct node *q;
+	register char *c, *d;
+
+	c = p->code;
+	if (XN(p, MOV, 0) && xernum(c, 0) == 3 && (d = xcomma(c)) && xernum(d, 0) >= 0 && xcomma(d) == 0 && p->forw && XN(p->forw, XOR, 0)
+	    && equstr(p->forw->code, "r2,r2") && (q = p->forw->forw) && XN(q, DIV, 0) && xg(q->code, "rr2,#~")
+	    && (q = q->forw) && XN(q, EX, 0) && equstr(q->code, "r2,r3")) {
+		p->code = xejoin("r2", d);
+		xins(p, "r3,r2");
+		xeclr();
+		return(q);
+	}
+	return(0);
+}
+
+/* R84: `ld r3,r5 | div rr4,#k ; add|sub r2,r5` -> the difference is taken from r3 */
+struct node *
+xe84(p)
+register struct node *p;
+{
+	if ((p->op == ADD || p->op == SUB) && p->subop == 0 && equstr(p->code, "r2,r5")
+	    && ((XN(p->back, MOV, 0) && equstr(p->back->code, "r3,r5")) || (XN(p->back, DIV, 0) && xg(p->back->code, "rr4,#~")))) {
+		if (p->back->op == DIV)
+			xins(p->back, "r3,r5");
+		p->code = "r2,r3";
+		xekill(12);
+		return(p);
+	}
+	return(0);
+}
+
+/* R85: `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr eq|ne` -> `test rN` before the jump */
+struct node *
+xe85(p)
+register struct node *p;
+{
+	register struct node *q, *b2, *b3;
+	register char *d;
+	int i, j;
+
+	if (p->op == CBRS && (p->subop == JEQ || p->subop == JNE) && (q = p->back) && (b2 = q->back) && (b3 = b2->back)
+	    && XN(q, MOV, 0) && q->code[0] != 'r' && (d = xcomma(q->code)) && (j = xernum(d, 0)) >= 0 && xcomma(d) == 0
+	    && XN(b2, MOV, 0) && xernum(b2->code, 0) == j && (d = xcomma(b2->code)) && (i = xernum(d, 0)) >= 0 && xcomma(d) == 0
+	    && b3->op == BIC && b3->subop == 0 && xernum(b3->code, 0) == i && (d = xcomma(b3->code)) && d[0] == '#') {
+		xins(q, xcomma(q->code));
+		q->forw->op = TST;
+		return(p);
+	}
+	return(0);
+}
+
+/* R86: `cp rN,MEM` while r0 holds MEM -> `cp rN,r0`;  R81: `ld rA,rB ; cp rB,X` -> `cp rA,X` */
+struct node *
+xecp(p)
+register struct node *p;
+{
+	register char *c, *d;
+	register j;
+
+	c = p->code;
+	if (XN(p, CMP, 0) && (j = xernum(c, 0)) >= 0 && (d = xcomma(c))) {
+		if (j != 0 && xeismem(d) && xemm[0] && xhdeq(xemm[0], d)) {
+			p->code = xejoin(c, "r0");
+			return(p);
+		}
+		if (xecs >= 0 && j == xecs) {
+			p->code = xejoin(xelc->code, d);
+			return(p);
+		}
+	}
+	return(0);
+}
+
+/* R88: `ldb rl2,X ; [xorb rh2,rh2] ; ld rV,r2` (V = 8..13) goes through r0 */
+struct node *
+xe88(p)
+register struct node *p;
+{
+	register struct node *q, *b2;
+	register char *c;
+	register j;
+
+	c = p->code;
+	if (XN(p, MOV, BYTE) && c[0] == 'r' && c[1] == 'l' && c[2] == '2' && c[3] == ',' && c[4] != 'r' && c[4]) {
+		q = p->forw;
+		b2 = q;
+		if (XN(q, XOR, BYTE) && equstr(q->code, "rh2,rh2"))
+			b2 = q->forw;
+		else
+			q = 0;
+		if (XN(b2, MOV, 0) && (j = xernum(b2->code, 0)) >= 8 && j <= 13 && (c = xcomma(b2->code)) && equstr(c, "r2")) {
+			p->code = xejoin("rl0", xcomma(p->code));
+			if (q)
+				q->code = "rh0,rh0";
+			else {
+				xins(p, "rh0,rh0");
+				p->forw->op = XOR;
+				p->forw->subop = BYTE;
+			}
+			b2->code = xejoin(b2->code, "r0");
+			xekill(1 | 1 << j);
+			return(b2);
+		}
+	}
+	return(0);
+}
+
+/* R89: `ldb rlN,X ; inc rN,#k ; ldb Y,rlN` keeps the `xorb rhN` behind the load */
+struct node *
+xe89(p)
+register struct node *p;
+{
+	register struct node *q, *b2;
+	register char *c, *d;
+
+	c = p->code;
+	if (XN(p, MOV, BYTE) && c[0] == 'r' && c[1] == 'l' && c[2] >= '0' && c[2] <= '9' && c[3] == ',' && c[4]
+	    && (q = p->forw) && q->op == INC && q->subop == 0 && q->code[0] == 'r' && q->code[1] == c[2] && q->code[2] == ',' && q->code[3] == '#'
+	    && (b2 = q->forw) && XN(b2, MOV, BYTE) && (d = xcomma(b2->code)) && d - b2->code > 1 && d[0] == 'r' && d[1] == 'l' && d[2] == c[2] && d[3] == 0) {
+		xeb[2] = xeb[6] = c[2];
+		xins(p, copy(1, xeb));
+		p->forw->op = XOR;
+		p->forw->subop = BYTE;
+		xekill(1 << (c[2] - '0'));
+		return(p->forw);
+	}
+	return(0);
+}
+
+/* R87: `div rr2,.. | ldl rr2,rr4 ; ld -%X(FP),r3` -> `ld r2,r3 ; ld MEM,r2`, the next read of r3 reloads it */
+struct node *
+xe87(p)
+register struct node *p;
+{
+	register char *c, *d, *m;
+
+	c = p->code;
+	if (XN(p, MOV, 0) && c[0] == '-' && xeismem(c) && (d = xcomma(c)) && equstr(d, "r3")
+	    && ((XN(p->back, DIV, 0) && xg(p->back->code, "rr2,~")) || (XN(p->back, MOV, LONG) && equstr(p->back->code, "rr2,rr4")))) {
+		m = xejoin(c, "r2");
+		xins(p, m);
+		p->code = "r2,r3";
+		xekmem(m);
+		xekill(12);
+		xemm[2] = m;
+		xemo[2] = 2;
+		xer3m = m;
+		return(p->forw);
+	}
+	return(0);
+}
+
+/* R80 and the bookkeeping behind it: `ld rB,rA` where rA holds MEM becomes `ld rB,MEM` */
+struct node *
+xeld(p)
+register struct node *p;
+{
+	register struct node *q;
+	register char *c, *d;
+	char *m;
+	int k, dr, sr;
+
+	c = p->code;
+	if (!(p->op == MOV && (p->subop == 0 || p->subop == LONG) && (d = xcomma(c)) && xcomma(d) == 0))
+		return(0);
+	k = p->subop ? 16 : 0;
+	sr = xernum(d, k != 0);
+	dr = xernum(c, k != 0);
+	if (sr >= 0 && dr >= 0 && sr != dr) {
+		if (k == 0) {
+			xelc = p;
+			xels = sr;
+		}
+		m = xemm[k + sr];
+		if (m && !((q = p->forw) && q->op == INC && q->subop == 0 && xhdeq(q->code, d))
+		    && ((xemo[k + sr] == 1 && (m[0] != '_' || dr < 8)) || xemo[k + sr] == 2)) {
+			p->code = xejoin(c, m);
+			d = xcomma(p->code);
+			sr = -1;
+		}
+	}
+	if (dr >= 0) {
+		xekill(xeregs(c));
+		if (xeismem(d)) {
+			xemm[k + dr] = d;
+			xemo[k + dr] = 1;
+		} else if (sr >= 0 && xemm[k + sr]) {
+			xemm[k + dr] = xemm[k + sr];
+			xemo[k + dr] = xemo[k + sr];
+		}
+	} else if (xeismem(c)) {
+		xekmem(c);
+		if (sr >= 0 && xemm[k + sr] == 0) {
+			xemm[k + sr] = c;
+			xemo[k + sr] = XN(p->back, XOR, BYTE) ? 3 : 2;
+		}
+	} else
+		xeclr();
+	return(p);
+}
+
+/* any other instruction: forget what it writes */
+xewrt(p)
+register struct node *p;
+{
+	register char *c, *d;
+	register i;
+
+	c = p->code;
+	if (xewr(p->op)) {
+		if (i = xeregs(c)) {
+			xekill(i);
+			if (p->op == EX && (d = xcomma(c)))
+				xekill(xeregs(d));
+		} else if (xeismem(c))
+			xekmem(c);
+		else {
+			for (d = c; !XEND(*d) && *d != '('; d++)
+				;
+			if (c[0] == '@' || *d == '(')
+				xeclr();
+		}
+	}
+}
+
 xedpass()
 {
 	register struct node *p, *q;
-	register char *c, *d;
-	struct node *lc, *b2, *b3;
-	char *m, *r3m;
-	int i, j, k, dr, sr, cs, ls, hx;
+	register char *c;
+	register i;
 
 	xeclr();
-	r3m = 0;
-	ls = -1;
-	lc = 0;
+	xer3m = 0;
+	xels = -1;
 	for (p = first.forw; p != 0; p = p->forw) {
-		cs = ls;			/* the model's `copy`: the register copy made by the line before */
-		ls = -1;
+		xecs = xels;			/* the model's `copy`: the register copy made by the line before */
+		xels = -1;
 		c = p->code;
-		/* R87: a pending reload of r3 */
-		if (r3m) {
-			if (xeedge(p) || p->op == CBRS || (XN(p, MOV, 0) && c && xernum(c, 0) == 3))
-				r3m = 0;
-			else if (c && p->op != 0 && xerd3(c)) {
-				xins(p->back, xejoin("r3", r3m));
-				xemm[3] = r3m;
-				xemo[3] = 1;
-				r3m = 0;
-			}
-		}
+		if (xer3m)
+			xer3(p);
 		/* R91: a `jp eq` behind `cp r2,#%1FFF` fits a jr */
 		if (p->op == CBR && p->subop == JEQ && XN(p->back, CMP, 0) && equstr(p->back->code, "r2,#%1FFF")) {
 			p->op = CBRS;
@@ -217,146 +460,17 @@ xedpass()
 				xekill(1 << i);
 			continue;
 		}
-		/* R85: `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr eq|ne` -> `test rN` before the jump */
-		if (p->op == CBRS && (p->subop == JEQ || p->subop == JNE) && (q = p->back) && (b2 = q->back) && (b3 = b2->back)
-		    && XN(q, MOV, 0) && q->code[0] != 'r' && (d = xcomma(q->code)) && (j = xernum(d, 0)) >= 0 && xcomma(d) == 0
-		    && XN(b2, MOV, 0) && xernum(b2->code, 0) == j && (d = xcomma(b2->code)) && (i = xernum(d, 0)) >= 0 && xcomma(d) == 0
-		    && b3->op == BIC && b3->subop == 0 && xernum(b3->code, 0) == i && (d = xcomma(b3->code)) && d[0] == '#') {
-			xins(q, xcomma(q->code));
-			q->forw->op = TST;
+		if (q = xe85(p)) {
+			p = q;
 			continue;
 		}
 		if (c == 0)
 			continue;
-		/* R82: `ld r3,rX ; xor r2,r2 ; div rr2,#k ; ex r2,r3` -> `ld r2,rX ; ld r3,r2 ; ...` */
-		if (XN(p, MOV, 0) && xernum(c, 0) == 3 && (d = xcomma(c)) && xernum(d, 0) >= 0 && xcomma(d) == 0 && p->forw && XN(p->forw, XOR, 0)
-		    && equstr(p->forw->code, "r2,r2") && (q = p->forw->forw) && XN(q, DIV, 0) && xg(q->code, "rr2,#~")
-		    && (q = q->forw) && XN(q, EX, 0) && equstr(q->code, "r2,r3")) {
-			p->code = xejoin("r2", d);
-			xins(p, "r3,r2");
-			xeclr();
+		if ((q = xe82(p)) || (q = xe84(p)) || (q = xecp(p)) || (q = xe88(p)) || (q = xe89(p)) || (q = xe87(p)) || (q = xeld(p))) {
 			p = q;
 			continue;
 		}
-		/* R84: `ld r3,r5 | div rr4,#k ; add|sub r2,r5` -> the difference is taken from r3 */
-		if ((p->op == ADD || p->op == SUB) && p->subop == 0 && equstr(c, "r2,r5")
-		    && ((XN(p->back, MOV, 0) && equstr(p->back->code, "r3,r5")) || (XN(p->back, DIV, 0) && xg(p->back->code, "rr4,#~")))) {
-			if (p->back->op == DIV)
-				xins(p->back, "r3,r5");
-			p->code = "r2,r3";
-			xekill(12);
-			continue;
-		}
-		if (XN(p, CMP, 0) && (j = xernum(c, 0)) >= 0 && (d = xcomma(c))) {
-			/* R86: while r0 holds the memory operand, compare with r0 */
-			if (j != 0 && xeismem(d) && xemm[0] && xhdeq(xemm[0], d)) {
-				p->code = xejoin(c, "r0");
-				continue;
-			}
-			/* R81: `ld rA,rB ; cp rB,X` -> `cp rA,X` */
-			if (cs >= 0 && j == cs) {
-				p->code = xejoin(lc->code, d);
-				continue;
-			}
-		}
-		/* R88: `ldb rl2,X ; [xorb rh2,rh2] ; ld rV,r2` (V = 8..13) goes through r0 */
-		if (XN(p, MOV, BYTE) && c[0] == 'r' && c[1] == 'l' && c[2] == '2' && c[3] == ',' && c[4] != 'r' && c[4]) {
-			q = p->forw;
-			hx = XN(q, XOR, BYTE) && equstr(q->code, "rh2,rh2");
-			b2 = hx ? q->forw : q;
-			if (XN(b2, MOV, 0) && (j = xernum(b2->code, 0)) >= 8 && j <= 13 && (d = xcomma(b2->code)) && equstr(d, "r2")) {
-				p->code = xejoin("rl0", xcomma(c));
-				if (hx)
-					q->code = "rh0,rh0";
-				else {
-					xins(p, "rh0,rh0");
-					p->forw->op = XOR;
-					p->forw->subop = BYTE;
-				}
-				b2->code = xejoin(b2->code, "r0");
-				xekill(1 | 1 << j);
-				p = b2;
-				continue;
-			}
-		}
-		/* R89: `ldb rlN,X ; inc rN,#k ; ldb Y,rlN` keeps the `xorb rhN` behind the load */
-		if (XN(p, MOV, BYTE) && c[0] == 'r' && c[1] == 'l' && c[2] >= '0' && c[2] <= '9' && c[3] == ',' && c[4]
-		    && (q = p->forw) && q->op == INC && q->subop == 0 && q->code[0] == 'r' && q->code[1] == c[2] && q->code[2] == ',' && q->code[3] == '#'
-		    && (b2 = q->forw) && XN(b2, MOV, BYTE) && (d = xcomma(b2->code)) && d - b2->code > 1 && d[0] == 'r' && d[1] == 'l' && d[2] == c[2] && d[3] == 0) {
-			xeb[2] = xeb[6] = c[2];
-			xins(p, copy(1, xeb));
-			p->forw->op = XOR;
-			p->forw->subop = BYTE;
-			xekill(1 << (c[2] - '0'));
-			p = p->forw;
-			continue;
-		}
-		/* R87: `div rr2,.. | ldl rr2,rr4 ; ld -%X(FP),r3` -> `ld r2,r3 ; ld MEM,r2`, the next read of r3 reloads it */
-		if (XN(p, MOV, 0) && c[0] == '-' && xeismem(c) && (d = xcomma(c)) && equstr(d, "r3")
-		    && ((XN(p->back, DIV, 0) && xg(p->back->code, "rr2,~")) || (XN(p->back, MOV, LONG) && equstr(p->back->code, "rr2,rr4")))) {
-			m = xejoin(c, "r2");
-			xins(p, m);
-			p->code = "r2,r3";
-			xekmem(m);
-			xekill(12);
-			xemm[2] = m;
-			xemo[2] = 2;
-			r3m = m;
-			p = p->forw;
-			continue;
-		}
-		/* R80 and the bookkeeping behind it: `ld rB,rA` where rA holds MEM becomes `ld rB,MEM` */
-		if (p->op == MOV && (p->subop == 0 || p->subop == LONG) && (d = xcomma(c)) && xcomma(d) == 0) {
-			k = p->subop ? 16 : 0;
-			sr = xernum(d, k != 0);
-			dr = xernum(c, k != 0);
-			if (sr >= 0 && dr >= 0 && sr != dr) {
-				if (k == 0) {
-					lc = p;
-					ls = sr;
-				}
-				m = xemm[k + sr];
-				if (m && !((q = p->forw) && q->op == INC && q->subop == 0 && xhdeq(q->code, d))
-				    && ((xemo[k + sr] == 1 && (m[0] != '_' || dr < 8)) || xemo[k + sr] == 2)) {
-					p->code = xejoin(c, m);
-					d = xcomma(p->code);
-					sr = -1;
-				}
-			}
-			if (dr >= 0) {
-				xekill(xeregs(c));
-				if (xeismem(d)) {
-					xemm[k + dr] = d;
-					xemo[k + dr] = 1;
-				} else if (sr >= 0 && xemm[k + sr]) {
-					xemm[k + dr] = xemm[k + sr];
-					xemo[k + dr] = xemo[k + sr];
-				}
-			} else if (xeismem(c)) {
-				xekmem(c);
-				if (sr >= 0 && xemm[k + sr] == 0) {
-					xemm[k + sr] = c;
-					xemo[k + sr] = XN(p->back, XOR, BYTE) ? 3 : 2;
-				}
-			} else
-				xeclr();
-			continue;
-		}
-		/* any other instruction: forget what it writes */
-		if (xewr(p->op)) {
-			if (i = xeregs(c)) {
-				xekill(i);
-				if (p->op == EX && (d = xcomma(c)))
-					xekill(xeregs(d));
-			} else if (xeismem(c))
-				xekmem(c);
-			else {
-				for (d = c; !XEND(*d) && *d != '('; d++)
-					;
-				if (c[0] == '@' || *d == '(')
-					xeclr();
-			}
-		}
+		xewrt(p);
 	}
 }
 #endif
