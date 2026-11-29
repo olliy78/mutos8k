@@ -10,7 +10,7 @@
 
 char	*xcomma();
 #ifdef C2X_CPP
-/* c2x flag P (W10am): R101-R109, R111, R112, the cpp-only rules of the older c2 (host model uspace.c2_cpp_s, same conditions, same order), a last
+/* c2x flag P (W10am): R101-R109, R111-R115, the cpp-only rules of the older c2 (host model uspace.c2_cpp_s, same conditions, same order), a last
  * pass before output.  The model walks the text of the shipped c2; here the walk is over the nodes and `out[-1]` is p->back (already rewritten).
  * R110 (`jr` -> `jp` at one place of cotoken) is not here: the layout of c2x decides that jump (doc/userspace/wk_w10am.md).
  * State: the constant that the last R102 store loaded into r2/r3 (xqt = register number, xqk = value), xqt = -1: none. */
@@ -173,6 +173,56 @@ register struct node *p;
 	    && xqrr(p->back->back, 2, n)) {
 		p->code = xqjn("r2", xcomma(p->code));
 		return(p);
+	}
+	return(0);
+}
+
+/* R113: `ldb rl0,rlN ; cpb rlN,X` -> `cpb rl0,X` (strdex) */
+struct node *
+xq113(p)
+register struct node *p;
+{
+	register struct node *q;
+	register char *c, *d;
+
+	if (p->op == CMP && p->subop == BYTE && (c = p->code) && c[0] == 'r' && c[1] == 'l' && c[2] > '0' && c[2] <= '9' && (d = xcomma(c))
+	    && (q = p->back) && q->op == MOV && q->subop == BYTE && q->code && xg(q->code, "rl0,rl~") && xhdeq(q->code + 4, c)
+	    && xcomma(q->code + 4) == 0) {
+		p->code = xqjn("rl0", d);
+		return(p);
+	}
+	return(0);
+}
+
+/* R114: `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr|jp eq|ne L` -> `test rN` before the jump (the rule R85 of ed, W10al2, for the long jump too) */
+struct node *
+xq114(p)
+register struct node *p;
+{
+	register struct node *q;
+	register char *d;
+	register i, j;
+
+	if ((p->op == CBR || p->op == CBRS) && (p->subop == JEQ || p->subop == JNE) && (q = p->back) && q->op == MOV && q->subop == 0 && q->code
+	    && q->code[0] != 'r' && (d = xcomma(q->code)) && (i = xqn(d)) >= 0 && *xqe == 0 && (q = q->back) && q->op == MOV && q->subop == 0
+	    && q->code && xqn(q->code) == i && *xqe == ',' && (j = xqn(xqe + 1)) >= 0 && *xqe == 0 && (q = q->back) && q->op == BIC
+	    && q->subop == 0 && q->code && xqn(q->code) == j && xqe[0] == ',' && xqe[1] == '#') {
+		xins(p->back, d);
+		p->back->op = TST;
+		return(p);
+	}
+	return(0);
+}
+
+/* R115: `ld r2,#ADDR ; ld _M,r2 ; add r2,#k` -> `ld r2,_M` behind the store (the older c2 reloads the stored value) */
+struct node *
+xq115(p)
+register struct node *p;
+{
+	if (xqst(p, "r2") && p->back && p->back->op == MOV && p->back->subop == 0 && p->back->code && xg(p->back->code, "r2,#~")
+	    && (p->forw && p->forw->op == ADD && p->forw->subop == 0 && p->forw->code && xg(p->forw->code, "r2,#~"))) {
+		xins(p, xqjn("r2", p->code));
+		return(p->forw);
 	}
 	return(0);
 }
@@ -432,11 +482,12 @@ xqpass()
 
 	xqt = -1;
 	for (p = first.forw; p != 0; p = p->forw) {
-		if (p->code == 0) {
-			xqt = -1;
+		if (p->code == 0) {		/* a label or a jump: no other rule applies, R114 does not touch the constant of R102 */
+			if (xq114(p) == 0)
+				xqt = -1;
 			continue;
 		}
-		if ((q = xq111(p)) || (q = xq112(p)) || (q = xq106(p)) || (q = xq105(p)) || (q = xq108(p)) || (q = xq109(p)) || (q = xq107(p))
+		if ((q = xq111(p)) || (q = xq112(p)) || (q = xq106(p)) || (q = xq105(p)) || (q = xq113(p)) || (q = xq114(p)) || (q = xq115(p)) || (q = xq108(p)) || (q = xq109(p)) || (q = xq107(p))
 		    || (q = xq107b(p)) || (q = xq103(p)) || (q = xq101(p)) || (q = xq101b(p)) || (q = xq104(p)) || (q = xq102(p))) {
 			p = q;
 			continue;
