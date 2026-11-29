@@ -56,8 +56,8 @@ Bild = Text + Daten + BSS aus dem a.out-Kopf (Byte):
   **ohne Schalter 65/65 SAME** (gleich dem ausgelieferten c2); `xpush`: **63/65** gleich; abweichend `cpp.cpp` (Zeile 259, Schleifenlage: das Modell wendet R102 hinter, c2x vor der Sprungoptimierung an, wie in `wk_w10am.md`) und `ed.ed` (nur mit `--spezial` gleich, W10al2).
   c20 und c21 EQUAL, `cpp.cpy` EQUAL (R117).
 * `c2gegen.py tokcheck`: OK (`c20.c f52f21b02fdae2ae42eddeec87e3387e`, `c21.c b23c00a08787ab9eab630537f28f479d`).
-* `pytest -q -m "not gast"`: siehe Ende der Sitzung (Umgebungsfehler `test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`).
-* Stichprobe je Variante (`pipeline.py xccalle --nur echo,passwd,ed,ld,cc,c0,convert,tar`): siehe Ergebniszeile unten.
+* `pytest -q -m "not gast"`: 217 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`, Umgebung), 4 uebersprungen.
+* Stichprobe je Variante (`pipeline.py xccalle --nur echo,passwd,ed,ld,cc,c0,convert,tar`; c2x, c2x, c2xed, c2xld, c2xcc, c2xc0, c2xcv, c2x): **8 von 8 BYTE-IDENTICAL** (echo 2152, passwd 9124, ed 11456, ld 10710, cc 6520, c0 26810, convert 4586, tar 16984).  Voller `xccalle` (41/42) nicht wiederholt: keine Grundvariante geaendert.
 
 ## Budget
 c2x-Baeue 5 (c2xcpp mit `ldb`-Zweig; c2xcpp + R116; c2xhz mit `hzins` in c21.c = **Fehlschlag** `symbol table overflow`; c2xhz in `c24.c` zu weit gefasst (auch `jp`, `jr`-Form im Modell nicht) = Befund `xpush` 2 Zeilen; c2xhz endgueltig); `cpp --xcc` 2 (Ausgang, Endstand);
