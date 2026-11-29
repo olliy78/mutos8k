@@ -337,6 +337,12 @@ def regelsatz(name, regeln, extra=()):
     return (set(regeln) | set(extra) | PROGRAMM_MODELLREGELN.get(name, set())) - set(P.c2_aus(name))
 
 
+def relabel(t):
+    """Text with every label L<n> renamed by order of first appearance (compare two texts that differ only in label numbers)."""
+    m = {}
+    return re.sub(r"\bL\d+\b", lambda x: m.setdefault(x.group(0), "M%d" % len(m)), t)
+
+
 def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
     """W10f: acceptance of c2x -xpush.  For every module under WORK/NAME with MOD.sn (output of c2x built with -DXPUSH, from `lauf --c2x
     c2x_c2.bin --s0`) check  MOD.sn == host rules applied to MOD.s (shipped c2 output); the rules are uspace.c2_emu_s with all others off.
@@ -363,6 +369,9 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
             if n == "ld":   # W10af: R97-R100 are model rules of ld only (c2_ld_s), applied after c2_emu_s
                 y, _c3 = U.c2_ld_s(y)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
+            if spezial and n == "ed":
+                # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
+                y, sn = relabel(y), relabel(sn)
             if y == sn:
                 ok += 1
                 print("%-10s %-10s EQUAL    %s" % (n, f[:-3], tag))
