@@ -227,7 +227,7 @@ register struct node *p;
 	return(0);
 }
 
-/* R116: `add r2,#_ARRAY ; cp @r2,#k` -> `add r2,#_ARRAY ; ld r0,@r2 ; cp r0,#k` (the older c2 loads R0 first also for an indexed array element: cpy.c yyparse,
+/* Differs from V7 (reconstructed from the MUTOS cpp binary, listing 249E): R116: `add r2,#_ARRAY ; cp @r2,#k` -> `add r2,#_ARRAY ; ld r0,@r2 ; cp r0,#k` (the older c2 loads R0 first also for an indexed array element: cpy.c yyparse,
  * yychk[yyact[yyn]] == YYERRCODE, 1 site; elsewhere R4 leaves `cp @rN,#k` alone (adb, tar)) */
 struct node *
 xq116(p)

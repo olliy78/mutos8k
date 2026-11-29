@@ -372,6 +372,7 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
                 y, _c3 = U.c2_ld_s(y)
             if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
                 y, _c3 = U.c2_cpp_s(y, False)
+                y, _c3 = U.c2_cpp_hz(y)   # W10am2: R117, the third member of a compare chain keeps its xorb (c2x -xP in rmove)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
             if spezial and n == "ed":
                 # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
@@ -455,6 +456,11 @@ def var(name, defs):
         open(os.path.join(d, "c23.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_cpp", "c23.c"), encoding="latin-1").read())
     elif os.path.exists(os.path.join(d, "c23.c")):
         os.remove(os.path.join(d, "c23.c"))
+    # W10am2: likewise the late xorb insertion of c2xhz in its own module c24.c (c21.c has no room left either: "symbol table overflow" measured)
+    if "C2X_HZ" in defs:
+        open(os.path.join(d, "c24.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_hz", "c24.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c24.c")):
+        os.remove(os.path.join(d, "c24.c"))
     print(d, "defines:", " ".join(defs) or "(none)")
 
 

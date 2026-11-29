@@ -538,6 +538,25 @@ def c2_cc_s(s):
     return "\n".join(out), n
 
 
+def c2_cpp_hz(s):
+    """R117 (W10am2, model of c2x `-xP` in rmove; applied by `c2gegen xpush` after c2_cpp_s, not by the host build): the c2 that compiled cpp keeps the xorb
+    behind a byte load, so the THIRD member of a compare chain also gets it:  `xorb rhN ; cp rN,.. ; jr cc L ; xorb rhN ; cp rN,.. ; jr cc L ; add|cp rN,..`
+    -> xorb before the last instruction (cpy.c yylex-style char range test, 1 site; cpp.c formtxt `)` `,` toktyp chain, 1 site).  The model sees only the text of the
+    shipped c2, which has lost the other kept xorbs (after `ldb rlN,M` without a jump, 16CE; behind a `test`, 0FB4): c2x is ahead of the model there."""
+    z = s.split("\n")
+    out = []
+    n = 0
+    for a in z:
+        m = re.match(r"(?:add|cp)\tr(\d+),", a)
+        if (m and len(out) >= 6 and re.match(r"jr\t\w+\tL\d+$", out[-1]) and out[-2].startswith("cp\tr%s," % m.group(1))
+                and out[-3] == "xorb\trh%s,rh%s" % (m.group(1), m.group(1)) and re.match(r"jr\t\w+\tL\d+$", out[-4])
+                and out[-5].startswith("cp\tr%s," % m.group(1)) and out[-6] == out[-3]):
+            out.append(out[-3])
+            n += 1
+        out.append(a)
+    return "\n".join(out), {"R117": n}
+
+
 def c2_cpp_s(s, r110=True):
     """Rules R101-R129 (R113 since W10am) for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
       R101  two consecutive stores of one register variable to globals, `ld M1,rV ; ld M2,rV` (V7 `outp = inp = p;`), and the form the
