@@ -61,10 +61,20 @@ Die Grundvariante und die fuenf anderen Binaries sind **nicht neu gebaut** (Quel
 + 23 Funktionen); das 64-KB-Segment reicht fuer ed (groesste Funktion), `as_code` nutzt `c2x`, nicht `c2xed`.
 
 ## Abnahme (gemessen)
-@@ABNAHME@@
+* `bau ed --xcc --libc alt` + `vergleich ed --ist neu_x`: **vorher** (c2x Grundvariante, `-XpcmzkwWs73tr56andgoquv`) Text 11178 statt 11222 B, 3167 von 3212 Befehlen, **35 Bloecke**, 1001 von 11456 B gleich;
+  **nachher** (`c2xed`, `-X...uvE`) **11456 von 11456 B BYTE-IDENTICAL**, Text 11222, 0 Bloecke (144-170 s je Bau).
+* Bild `c2xed`: 30340 B (Text 25640, Daten 2384, BSS 2316), Datei 28040 B.  Grundvariante und die anderen fuenf Varianten: Quelle tokengleich zum Stand cdd41fc (`cpp -P` je Variante, `c20.c` und `c21.c`),
+  also dieselben Binaries und Groessen wie in `wk_w10ak2.md` (25460 / 25942 / 26282 / 25652 / 26590 / 26956) -- **nicht gewachsen**.
+* 65-Module-Lauf (`c2gegen lauf ... --kurz --s0 --auto --null`, c2xall fuer alle ausser convert = c2xcv und ed = c2xed): **ohne Schalter 65/65 SAME** (gleich dem ausgelieferten c2).
+  `xpush --extra R3,R33,R39` (ohne `--spezial`, wie in W10ak2): **62/65**, abweichend c21 (spaete `xorb`-Einfuegung), cpp (R101-R112), ed (das Modell ohne R80-R91 kennt die ed-Regeln nicht).
+  `xpush ed --spezial` (Modell mit R80-R91): **EQUAL**; der Text von c2xed und das Modell unterscheiden sich nur in den Schleifenlabelnummern (L12 gegen L9003 im Modell-R90, gemessen: gleiche
+  Befehlsfolge nach Umnummerierung); `xpush --spezial` vergleicht ed deshalb jetzt nach `relabel()`.  (mkfs hat mit `--spezial` weiter seine Luecke, wie in W10ag.)
+* `xccalle` (alle 41: die 40 aus W10al plus ed, dann `as`): **41 von 41 BYTE-IDENTICAL**, `as` (mit `S`) 4140 von 5891 Befehlen, 725 Bloecke -- unveraendert.  Einzelwerte: ed 11456/11456.
+* `c2gegen.py tokcheck` OK (c20.c f52f21b0..., c21.c b23c00a0...).  `pytest -q -m "not gast"`: 216 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`, Umgebung),
+  4 uebersprungen.
 
 ## Budget
-c2x-Baeue: 4 (davon 3 Fehlschlaege: Symboltabelle, 2x `jr` durch R77), keine Neubaeue der anderen Varianten (Quelle tokengleich).  `ed --xcc`: 2 (Ausgang 35 Bloecke, Ergebnis 0).  65-Module-Lauf 1,
+c2x-Baeue: 4 (davon 3 Fehlschlaege: Symboltabelle, 2x `jr` durch R77), keine Neubaeue der anderen Varianten (Quelle tokengleich).  `ed --xcc`: 2 (Ausgang 35 Bloecke, Ergebnis 0; ein dritter Bau im `xccalle`).  65-Module-Lauf 1,
 `xccalle` 1.  Zusaetzlich Host: gcc-Harness (kein Gast).
 
 ## Offen
