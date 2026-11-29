@@ -30,7 +30,7 @@ def _cpp(defs):
 
 
 # groups whose letter the variants without it do not refuse inside c2x (see the module docstring)
-KEIN_XDENY = ("C2X_ED", "C2X_CPP")
+KEIN_XDENY = ("C2X_ED", "C2X_CPP", "C2X_C1")
 
 
 def test_program_gets_variant_with_its_letters():
@@ -57,11 +57,14 @@ def test_program_gets_variant_with_its_letters():
     assert not any("E" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME if n != "ed")
     assert "P" in g.c2x_flags("cpp", xcc.REGELN, ("R3",))           # W10am: the cpp-only rules R101-R109, R111, R112
     assert not any("P" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME if n != "cpp")
+    assert "1" in g.c2x_flags("c1", xcc.REGELN, ("R3",))            # W10ao: R48 + R62 (c1; cmp, icheck have the same sites)
+    assert g.c2x_variante("c1") == "c2xc1"
+    assert not any("1" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME if g.c2x_variante(n) != "c2xc1")
 
 
 def test_variant_source_has_group_code_only_when_selected():
     g = _g()
-    marken = {"C2X_LD": '"rh3,rh3"', "C2X_CC": "xccpass()", "C2X_C0": '"r2,#%16"', "C2X_CV": "xcvpass()", "C2X_ED": "xedpass()", "C2X_CPP": "xqpass()", "C2X_HZ": "hzins()"}   # a text only the group's code contains
+    marken = {"C2X_LD": '"rh3,rh3"', "C2X_CC": "xccpass()", "C2X_C0": '"r2,#%16"', "C2X_CV": "xcvpass()", "C2X_ED": "xedpass()", "C2X_CPP": "xqpass()", "C2X_C1": "xc1pass()", "C2X_HZ": "hzins()"}   # a text only the group's code contains
     for v, defs in g.VARIANTEN.items():
         t = _cpp(defs)
         for grp, m in marken.items():
