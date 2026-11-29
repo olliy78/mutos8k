@@ -39,6 +39,7 @@ xins(p, s) register struct node *p; char *s;
 	np->op = MOV; np->subop = 0; np->labno = 0; np->ref = 0; np->refc = 0;
 	np->code = s; np->forw = p->forw; np->back = p; p->forw->back = np; p->forw = np;
 }
+delnode(p) register struct node *p; { p->back->forw = p->forw; p->forw->back = p->back; nchange++; }
 #include "xcpp_body.c"
 int main()
 {

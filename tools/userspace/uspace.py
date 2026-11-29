@@ -538,7 +538,7 @@ def c2_cc_s(s):
     return "\n".join(out), n
 
 
-def c2_cpp_s(s):
+def c2_cpp_s(s, r110=True):
     """Rules R101-R129 for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
       R101  two consecutive stores of one register variable to globals, `ld M1,rV ; ld M2,rV` (V7 `outp = inp = p;`), and the form the
             standard model makes of it, `ld r2,rV ; ld M1,r2 ; ld M2,rV`  ->  `ld r2,rV ; ld M1,r2 ; ld M2,r2` (both stores through r2)
@@ -581,7 +581,7 @@ def c2_cpp_s(s):
             n["R112"] += 1
             i += 1
             continue
-        if (fn == "cotoken" and n["R110"] == 0 and re.match(r"jr\tL\d+$", a) and i >= 2 and z[i - 1] == "inc\tr13,#%1" and re.match(r"L\d+:$", z[i - 2])):
+        if (r110 and fn == "cotoken" and n["R110"] == 0 and re.match(r"jr\tL\d+$", a) and i >= 2 and z[i - 1] == "inc\tr13,#%1" and re.match(r"L\d+:$", z[i - 2])):
             out.append("jp" + a[2:])
             n["R110"] += 1
             i += 1

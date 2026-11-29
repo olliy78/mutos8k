@@ -653,6 +653,10 @@ char **argv;
 	putchar('\n');
 	do {
 		isend = input();
+#ifdef C2X_CPP
+		if (xfl3 & XRCP)
+			xqpre();	/* c2x -xP, early part: R102 on the input (cpp, W10am) */
+#endif
 		niter = 0;
 		/* Differs from V7: no movedat(), no jumpsw(); retopt(); shortjmp() loop */
 		do {

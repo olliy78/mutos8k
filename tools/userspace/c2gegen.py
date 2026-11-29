@@ -369,6 +369,8 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
             y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), spezial and n == "mkfs", spezial and n == "ed", n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
             if n == "ld":   # W10af: R97-R100 are model rules of ld only (c2_ld_s), applied after c2_emu_s
                 y, _c3 = U.c2_ld_s(y)
+            if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
+                y, _c3 = U.c2_cpp_s(y, False)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
             if spezial and n == "ed":
                 # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names

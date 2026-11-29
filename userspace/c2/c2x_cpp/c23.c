@@ -306,41 +306,54 @@ register struct node *p;
 	return(0);
 }
 
+/* q starts the store of a constant through a pointer in r2: `ldb @r2,#k`, or the form of R102, `ldk|ld r3,#k ; ldb @r2,rl3` */
+xqpst(q)
+register struct node *q;
+{
+	register char *c;
+
+	if (q == 0 || q->code == 0)
+		return(0);
+	c = q->code;
+	if (q->op == MOV && q->subop == BYTE && xg(c, "@r2,#%~") && c[6]) {
+		for (c += 6; (*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'F'); c++)
+			;
+		return(*c == 0);
+	}
+	return((q->op == LDK || (q->op == MOV && q->subop == 0)) && xg(c, "r3,#%~") && q->forw && q->forw->op == MOV && q->forw->subop == BYTE
+	    && q->forw->code && equstr(q->forw->code, "@r2,rl3"));
+}
+
 /* R104: `inc rV,#1 ; ldb @r2,#k` (post-increment store) where r2 was not loaded from rV right before: `ld r2,rV` goes in front of the inc */
 struct node *
 xq104(p)
 register struct node *p;
 {
-	register struct node *q;
 	register char *c;
 	register n;
 
-	if (p->op == INC && p->subop == 0 && (n = xqrv(p->code)) >= 0 && (c = xcomma(p->code)) && equstr(c, "#%1")
-	    && (q = p->forw) && q->op == MOV && q->subop == BYTE && (c = q->code) && xg(c, "@r2,#%~") && c[6]) {
-		for (c += 6; (*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'F'); c++)
-			;
-		if (*c == 0 && !xqrr(p->back, 2, n)) {
-			xins(p->back, xqjn("r2", p->code));
-			return(p);
-		}
+	if (p->op == INC && p->subop == 0 && (n = xqrv(p->code)) >= 0 && (c = xcomma(p->code)) && equstr(c, "#%1") && xqpst(p->forw)
+	    && !xqrr(p->back, 2, n)) {
+		xins(p->back, xqjn("r2", p->code));
+		return(p);
 	}
 	return(0);
 }
 
-/* R102: `ldb DST,#k` -> the constant is loaded first, `ldk rT,#k ; ldb DST,rlT` (`ld` for k > 15), unless the last R102 store left the same constant
- * in rT; T = 3 when DST uses r2 (`@r2`), else 2 */
-struct node *
-xq102(p)
+/* R102: `ldb DST,#k` -> the constant is loaded first, `ldk rT,#k ; ldb DST,rlT` (`ld` for k > 15); T = 3 when DST uses r2 (`@r2`), else 2.
+ * The later passes of c2 see the loaded constant: it is the form in which the older c2 optimised cpp (its tail merging of `ldb @r2,rl3`, jump
+ * distances and loop windows follow from it), so xqunf() runs on the input of every function (xqpre) and not behind the optimiser. */
+xqunf(p)
 register struct node *p;
 {
 	register char *c, *d;
-	register k, t;
+	register t;
 	char rt[4];
 
 	if (p->op != MOV || p->subop != BYTE || (d = xcomma(p->code)) == 0 || d[0] != '#' || d[1] != '%' || d[2] == 0)
 		return(0);
-	for (k = 0, c = d + 2; (*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'F'); c++)
-		k = k*16 + (*c <= '9' ? *c - '0' : *c - 'A' + 10);
+	for (c = d + 2; (*c >= '0' && *c <= '9') || (*c >= 'A' && *c <= 'F'); c++)
+		;
 	if (*c)
 		return(0);
 	t = 2;
@@ -350,18 +363,56 @@ register struct node *p;
 	rt[0] = 'r';
 	rt[1] = '0' + t;
 	rt[2] = 0;
-	if (xqt != t || xqk != k) {
-		xins(p->back, xqjn(rt, d));
-		if (k <= 15)
-			p->back->op = LDK;
-	}
+	xins(p->back, xqjn(rt, d));
+	if (xhex(d + 2) <= 15)
+		p->back->op = LDK;
 	rt[1] = 'l';
 	rt[2] = '0' + t;
 	rt[3] = 0;
 	p->code = xqjn(p->code, rt);
-	xqt = t;
-	xqk = k;
-	return(p);
+	return(t);
+}
+
+/* the value of the hexadecimal digits at s */
+xhex(s)
+register char *s;
+{
+	register k;
+
+	for (k = 0; (*s >= '0' && *s <= '9') || (*s >= 'A' && *s <= 'F'); s++)
+		k = k*16 + (*s <= '9' ? *s - '0' : *s - 'A' + 10);
+	return(k);
+}
+
+/* late form of R102 (host model, same conditions): the constant is not loaded again when the last store left it in rT */
+struct node *
+xq102(p)
+register struct node *p;
+{
+	register char *d;
+	register k, t;
+
+	if (p->op != MOV || p->subop != BYTE || (d = xcomma(p->code)) == 0 || d[0] != '#' || d[1] != '%')
+		return(0);
+	k = xhex(d + 2);
+	if (t = xqunf(p)) {
+		if (xqt == t && xqk == k)
+			delnode(p->back);
+		xqt = t;
+		xqk = k;
+		return(p);
+	}
+	return(0);
+}
+
+/* c2x flag P, early part: R102 on the input of one function (see xqunf) */
+xqpre()
+{
+	register struct node *p;
+
+	for (p = first.forw; p != 0; p = p->forw)
+		if (p->code && p->op == MOV && p->subop == BYTE)
+			xqunf(p);
 }
 
 /* every other node: the constant of R102 stays valid only across `ld r2,rN` and `inc rN,#1` */
