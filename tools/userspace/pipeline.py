@@ -140,11 +140,13 @@ C2_NUR_C0 = {"R130", "R131", "R132", "R133"}
 C2_NUR_CC = {"R93", "R94", "R95", "R96"}
 # W10ak: R72-R76 were measured on convert only (c2_convert_s): off for every other program (c2x letter V)
 C2_NUR_CV = {"R72", "R73", "R74", "R75", "R76"}
+# W10al2: R80 stands for the ed-only rules R80-R89/R91 (c2_ed_s, c2x letter E): off for every other program
+C2_NUR_ED = {"R80"}
 
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED)
 
 
 def pfad(name, *teile):
@@ -379,7 +381,7 @@ def cmd_xccgap(a):
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
 # `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd").split()
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed").split()   # W10al2: + ed (c2xed)
 XCC_STICHPROBE = ("as",)
 
 

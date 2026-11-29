@@ -588,6 +588,10 @@ register char *s;
 		if (c == 'V')
 			xfl3 |= XRCV;
 #endif
+#ifdef C2X_ED
+		if (c == 'E')
+			xfl3 |= XRED;
+#endif
 	}
 }
 #endif
@@ -683,6 +687,10 @@ char **argv;
 #ifdef C2X_CV
 		if (xfl3 & XRCV)
 			xcvpass();	/* c2x -xV: R72-R76 (convert, W10ak) */
+#endif
+#ifdef C2X_ED
+		if (xfl3 & XRED)
+			xedpass();	/* c2x -xE: R80-R89, R91 (ed, W10al2) */
 #endif
 #endif
 		output();
