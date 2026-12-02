@@ -627,6 +627,10 @@ register char *s;
 		if (c == 'E')
 			xfl3 |= XRED;
 #endif
+#ifdef C2X_K
+		if (c == 'K')
+			xfl3 |= XRK;
+#endif
 #ifdef C2X_CPP
 		if (c == 'P')
 			xfl3 |= XRCP;
@@ -738,6 +742,10 @@ char **argv;
 #ifdef C2X_C1
 		if (xfl3 & XRC1)
 			xc1pass();	/* c2x -x1: R62, R48 (c1, W10ao) */
+#endif
+#ifdef C2X_K
+		if (xfl3 & XRK)
+			xkpass();	/* c2x -xK: K1-K6 (kernel, c2x_k/c25.c, W10ap) */
 #endif
 #ifdef C2X_ED
 		if (xfl3 & XRED)

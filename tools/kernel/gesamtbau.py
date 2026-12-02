@@ -790,6 +790,9 @@ def main(argv=None):
     ap.add_argument("--natuerlich", action="store_true", help="make im Gast: alle 29 C-Dateien mit cc, dazu low/bss/shim/abs")
     ap.add_argument("--c2modell", action="store_true",
                     help="nach dem Uebersetzen die Module mit Regeln von c2_modell.py neu bauen (Modell des aelteren Kernel-c2, Plan 43 section 15)")
+    ap.add_argument("--xcc", action="store_true",
+                    help="W10ap: --uebersetzen with `xcc -XK` and the c2xk variant of c2x in the guest (rules K1-K6 inside c2x, nothing patched on the host); "
+                         "replaces --c2modell, same objects expected (doc/userspace/wk_w10ap.md)")
     ap.add_argument("--status", action="store_true",
                     help="Status je Funktion (GLEICH/ABW/LAENGE/RELOC, falsche Relokationen) und Abgleich mit rundlauf_soll.txt; baut nichts")
     ap.add_argument("--boot", action="store_true", help="den gebundenen Kernel auf eine Ladediskette und booten + Arbeitstests")
@@ -799,6 +802,17 @@ def main(argv=None):
     import rundlauf_gast
     arbeit = os.path.abspath(a.arbeit)
     os.makedirs(arbeit, exist_ok=True)
+    if a.xcc:
+        if a.c2modell:
+            sys.exit("--xcc replaces --c2modell")
+        wz = os.path.join(WURZEL, "userspace")
+        os.environ["XCC_BIN"] = os.path.join(wz, "cc", "work", "bau", "xcc_c2_s.bin")
+        os.environ["C2X_BIN"] = os.path.join(wz, "c2", "work", "bau", "c2xk_c2.bin")
+        os.environ["XCC_FLAGS"] = "K"
+        for f in ("XCC_BIN", "C2X_BIN"):
+            if not os.path.isfile(os.environ[f]):
+                print("fehlt:", os.environ[f])
+                return 77
     if a.uebersetzen:
         uebersetzen(arbeit)
     objdir = a.objekte or os.path.join(arbeit, "obj")

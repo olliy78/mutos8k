@@ -109,7 +109,7 @@ die programmeigenen Gruppen `ld` (`fhij`, ~1 KB), `cc` (`y`, ~1,2 KB) und `c0` (
 * Schutz: verlangt ein Aufruf einen Schalter, den die Variante nicht enthaelt, bricht `c2x` mit Meldung ab;
 * Abnahme: Grundvariante messbar kleiner, `bau as --xcc` mit as_code moeglichst **ohne** Schalter `S`; ld/cc/c0 bytegleich wie bisher;
   Regression 65/65 und `xpush` 60/65.
-W10ak erledigt (convert, passwd G mit xcc).  W10am erledigt (cpp G mit xcc, c21 im Modell gleich).  W10an erledigt (c2 mit xcc 4615/4717 Befehle, 3 Funktionen offen).  W10ao erledigt (R48/R62 in c2x, Variante `c2xc1`; c1 mit xcc 7069/7970, Rest liegt in der c1-Quelle wie beim Normalbau, ebenso bei as 4155/5891 -- beides Quellarbeit, W6/W7 fortsetzen).  **W10ap (naechstes):** Kernel K1-K6 als c2x-Schalter (Kernelbau im Gast mit xcc), danach Quellstand c1/as; danach W9, W11 (Herkunftsbefunde System III in cpp sammeln).
+W10ak erledigt (convert, passwd G mit xcc).  W10am erledigt (cpp G mit xcc, c21 im Modell gleich).  W10an erledigt (c2 mit xcc 4615/4717 Befehle, 3 Funktionen offen).  W10ao erledigt (R48/R62 in c2x, Variante `c2xc1`; c1 mit xcc 7069/7970, Rest liegt in der c1-Quelle wie beim Normalbau, ebenso bei as 4155/5891 -- beides Quellarbeit, W6/W7 fortsetzen).  **W10ap erledigt (`wk_w10ap.md`, Variante `c2xk`, 7 Kernelmodule mit xcc bytegleich; Ganzkernelbau offen), danach:** Kernel K1-K6 als c2x-Schalter (Kernelbau im Gast mit xcc), danach Quellstand c1/as; danach W9, W11 (Herkunftsbefunde System III in cpp sammeln).
 Danach: sync `libc_alt`, Kernel K1-K6, dann W9, W11.  Nebenfrage: warum as_code ohne `S` nicht laeuft (Halde messen).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)
