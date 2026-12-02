@@ -12,6 +12,12 @@ HIER=$(cd "$(dirname "$0")" && pwd)
 W=$(realpath -m "${1:?Arbeitsordner}"); shift
 rm -rf "$W"; mkdir -p "$W/cp" "$W/src" "$W/out"
 for d in usr_mfm root_mfm boot_udos_k5601; do cp "$(gdisk a5120_mutos8000_$d.hfe)" "$W/cp/"; done
+# W10ap: XCC_BIN=<xcc> C2X_BIN=<c2x variant> [XCC_FLAGS=K]: compile with `xcc -X<flags>` (c2x instead of c2, no host rewriting) instead of `cc`
+CC=cc; CCX=""
+if [ -n "$XCC_BIN" ]; then
+  python3 -I "$HIER/xcc_installieren.py" "$W/cp/a5120_mutos8000_usr_mfm.hfe" "$XCC_BIN" "$C2X_BIN" || exit 1
+  CC=xcc; CCX="-X${XCC_FLAGS:-K}\\s"
+fi
 DATEIEN=""
 for q in "$@"; do
   n=$(basename "$q" .c)
@@ -58,9 +64,9 @@ for n in $DATEIEN; do
     [ -n "$NUR_O" ] && [ -z "$v" ] && continue
     o=""; [ -n "$v" ] && o="-O\s"
     if [ -z "$KEIN_S" ]; then
-    echo "keys cc\s${o}-S\s$n$v.c\s>err_S_$n$v\s2>&1;cat\sfertig$i\r"; echo "gscreen \"ENDE$i\" 4000000000"; i=$((i+1))
+    echo "keys $CC\s${o}${CCX}-S\s$n$v.c\s>err_S_$n$v\s2>&1;cat\sfertig$i\r"; echo "gscreen \"ENDE$i\" 4000000000"; i=$((i+1))
     fi
-    echo "keys cc\s${o}-c\s$n$v.c\s>err_c_$n$v\s2>&1;cat\sfertig$i\r"; echo "gscreen \"ENDE$i\" 4000000000"; i=$((i+1))
+    echo "keys $CC\s${o}${CCX}-c\s$n$v.c\s>err_c_$n$v\s2>&1;cat\sfertig$i\r"; echo "gscreen \"ENDE$i\" 4000000000"; i=$((i+1))
   done
 done
 echo "keys sync;sync;cat\sfertig$((NSTEP+1))\r"; echo "gscreen \"ENDE$((NSTEP+1))\" 400000000"; echo "keys sync\r"; echo "g 100000000"; echo "keys ls\s-l\r"; echo "g 50000000"; echo screen; echo q
