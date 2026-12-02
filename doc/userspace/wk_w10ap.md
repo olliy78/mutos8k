@@ -41,3 +41,9 @@ c2x-Bau 1 (c2xk, kein Fehlschlag), Kernelgastlaeufe 2 (Referenz plain, xcc), kei
 * Ganzkernelbau `gesamtbau.py --uebersetzen --xcc --stufe 1 --boot` (230/230 und Boot) -- Option vorhanden, nicht gelaufen.
 * Die 20 Module ohne Regelfunktion mit c2x ohne Regel gegen den ausgelieferten c2 pruefen (sollte gleich sein, nicht gemessen).
 * `c2xk_c2.bin` liegt (ignoriert) in `userspace/c2/work/bau/`; nach dem Merge ins Hauptverzeichnis kopieren.
+
+## Nachtrag Hauptsitzung (2026-12-02, gemessen): Ganzkernelbau mit xcc
+`timeout 7200 python3 -I tools/kernel/gesamtbau.py --arbeit <scratch>/kxcc --uebersetzen --xcc --stufe 1 --boot`: alle C-Module in sechs
+Gastlaeufen mit `xcc -O -XK -c` (29 verschiedene `xcc`-Aufrufe in `g1..g6.log`), kein Host-Patch.  Ergebnis: **230 von 230 C-Funktionen,
+Text 34650 / Daten 1638 B wie das Original, Kernel Gesamt BYTEGLEICH (0 Byte ungleich)**; Boot + Arbeitstests (date, cat, cc, cc -O, ps, /dev/lp) ok.
+Damit gilt auch fuer die 20 Module ohne Regelfunktion: c2x mit `-xK` = ausgelieferter Kernel-c2.
