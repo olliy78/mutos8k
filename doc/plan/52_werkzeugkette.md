@@ -114,7 +114,7 @@ Weiter: Abschnitt 5c.
 
 ### 5c. Abschluss W10 und naechste Schritte (Entscheidung Projektinhaber 2026-12-03)
 
-**W10 ist mit W10aq abgeschlossen (2026-12-03).**  Stand (gemessen): `xcc` + c2x-Varianten bauen im Gast ohne Host-Patch
+**W10 ist mit W10aq im c2x-Kern abgeschlossen (2026-12-03); offen bleiben 12 von 55 Programmen (Punkte 1-3).**  Stand (gemessen): `xcc` + c2x-Varianten bauen im Gast ohne Host-Patch
 **43 Programme bytegleich** (`XCC_GLEICH`, mit c2 selbst, `wk_w10aq.md`) und den **ganzen Kernel bytegleich** (`gesamtbau.py --xcc`,
 230/230, bootet, `wk_w10ap.md`); c2x ohne Schalter 65/65 gleich dem ausgelieferten c2.  Was offen bleibt, ist keine c2x-Arbeit mehr
 (c1, as: auch der Normalbau erreicht das Original nicht) oder Kleinkram; beides geht in eigene Pakete.
@@ -125,19 +125,23 @@ Reihenfolge danach:
    fehlende `BIT`-Umsetzung in `unoptim` (494C), fremdes `atof`.  Ziel: c1 mit xcc bytegleich (`XCC_GLEICH`).
 2. **W7-Fortsetzung: as-Quelle.**  as mit xcc 4140/5891, Normalbau 4155/5891 (`wk_w10ac.md`); as_code nur mit c2x-Schalter `S`.
    Ziel: as mit xcc bytegleich.
-3. **Kleinkram (Restliste W10):**
+3. **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
+   Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:
+   cmp (R61/R62), dcheck (R35-R38), dd (R66/R67), getty (R8/R9), icheck (R46-R48), mkfs (R49-R59), mt (ohne Modell gebaut), sh (`xsh`-Gruppe), sync.
+   Vorgehen wie W10ak-W10aq: Abstand mit `pipeline.py xccgap` messen, fehlende Regeln als c2x-Gruppe/Variante, Abnahme am echten `bau X --xcc`
+   gegen das Original, dann in `XCC_GLEICH`.
+   **Gesamtziel:** alle 55 Programme in `PROGRAMME` mit xcc bytegleich (Stand 2026-12-03: 43; offen c1, as, adb und diese 9).
+   adb ist noch nicht rekonstruiert (Z8000-Disassembler ohne Quelle, `cmd_s5.md`) und braucht zuerst eine Quellrekonstruktion.
+4. **Kleinkram (Restliste W10):**
    * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
    * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
    * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
    * as_code ohne `S`: Ursache des 64-KB-Ueberlaufs messen (Halde);
    * `xpush`-Modell: cpp.cpp (Reihenfolge R102) und ed.ed (nur mit `--spezial`) gleichziehen (63/65 -> 65/65);
    * sync `libc_alt`.
-   * **9 Programme sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, mit xcc aber noch nicht versucht bzw. ohne c2x-Regeln:** cmp (R61/R62),
-     dcheck (R35-R38), dd (R66/R67), getty (R8/R9), icheck (R46-R48), mkfs (R49-R59), mt (ohne Modell), sh (`xsh`-Gruppe), sync -- Abstand je Programm mit
-     `pipeline.py xccgap` messen, fehlende Regeln als c2x-Gruppen nachziehen (Stand 2026-12-03: 55 Programme in `PROGRAMME`, 43 in `XCC_GLEICH`, dazu c1, as, adb).
-4. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
+5. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
-5. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
+6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)
 
