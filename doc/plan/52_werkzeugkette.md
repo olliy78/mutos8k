@@ -132,6 +132,9 @@ Reihenfolge danach:
    * as_code ohne `S`: Ursache des 64-KB-Ueberlaufs messen (Halde);
    * `xpush`-Modell: cpp.cpp (Reihenfolge R102) und ed.ed (nur mit `--spezial`) gleichziehen (63/65 -> 65/65);
    * sync `libc_alt`.
+   * **9 Programme sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, mit xcc aber noch nicht versucht bzw. ohne c2x-Regeln:** cmp (R61/R62),
+     dcheck (R35-R38), dd (R66/R67), getty (R8/R9), icheck (R46-R48), mkfs (R49-R59), mt (ohne Modell), sh (`xsh`-Gruppe), sync -- Abstand je Programm mit
+     `pipeline.py xccgap` messen, fehlende Regeln als c2x-Gruppen nachziehen (Stand 2026-12-03: 55 Programme in `PROGRAMME`, 43 in `XCC_GLEICH`, dazu c1, as, adb).
 4. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
 5. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
