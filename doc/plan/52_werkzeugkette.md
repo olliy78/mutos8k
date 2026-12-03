@@ -110,7 +110,31 @@ die programmeigenen Gruppen `ld` (`fhij`, ~1 KB), `cc` (`y`, ~1,2 KB) und `c0` (
 * Abnahme: Grundvariante messbar kleiner, `bau as --xcc` mit as_code moeglichst **ohne** Schalter `S`; ld/cc/c0 bytegleich wie bisher;
   Regression 65/65 und `xpush` 60/65.
 W10ak erledigt (convert, passwd G mit xcc).  W10am erledigt (cpp G mit xcc, c21 im Modell gleich).  W10an erledigt (c2 mit xcc 4615/4717 Befehle, 3 Funktionen offen).  W10ao erledigt (R48/R62 in c2x, Variante `c2xc1`; c1 mit xcc 7069/7970, Rest liegt in der c1-Quelle wie beim Normalbau, ebenso bei as 4155/5891 -- beides Quellarbeit, W6/W7 fortsetzen).  **W10ap erledigt (`wk_w10ap.md`, Variante `c2xk`, 7 Kernelmodule mit xcc bytegleich; Ganzkernelbau mit `gesamtbau.py --uebersetzen --xcc --boot` **bytegleich**, 230/230, bootet).  **Naechstes:** c2-Reste (toofar, equop, addsob), Quellstand c1/as; danach W9, W11 (Herkunftsbefunde System III in cpp sammeln).
-Danach: sync `libc_alt`, Kernel K1-K6, dann W9, W11.  Nebenfrage: warum as_code ohne `S` nicht laeuft (Halde messen).
+Weiter: Abschnitt 5c.
+
+### 5c. Abschluss W10 und naechste Schritte (Entscheidung Projektinhaber 2026-12-03)
+
+**W10 wird mit der Abnahme von W10aq abgeschlossen.**  Stand dann (gemessen): `xcc` + c2x-Varianten bauen im Gast ohne Host-Patch
+**43 Programme bytegleich** (`XCC_GLEICH`, mit c2 selbst, `wk_w10aq.md`) und den **ganzen Kernel bytegleich** (`gesamtbau.py --xcc`,
+230/230, bootet, `wk_w10ap.md`); c2x ohne Schalter 65/65 gleich dem ausgelieferten c2.  Was offen bleibt, ist keine c2x-Arbeit mehr
+(c1, as: auch der Normalbau erreicht das Original nicht) oder Kleinkram; beides geht in eigene Pakete.
+
+Reihenfolge danach:
+1. **W6-Fortsetzung: c1-Quelle.**  c1 mit xcc 7069/7970 Befehle, 86 Bloecke; Normalbau auf gleichem Niveau (W6m 7057/7970).
+   Rest laut `wk_w10ao.md`: 8 fehlende BSS-Bytes (verschieben ~23 Datenadressen), Blocklage in `cexpr`, `cbranch`, `getree`,
+   fehlende `BIT`-Umsetzung in `unoptim` (494C), fremdes `atof`.  Ziel: c1 mit xcc bytegleich (`XCC_GLEICH`).
+2. **W7-Fortsetzung: as-Quelle.**  as mit xcc 4140/5891, Normalbau 4155/5891 (`wk_w10ac.md`); as_code nur mit c2x-Schalter `S`.
+   Ziel: as mit xcc bytegleich.
+3. **Kleinkram (Restliste W10):**
+   * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
+   * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
+   * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
+   * as_code ohne `S`: Ursache des 64-KB-Ueberlaufs messen (Halde);
+   * `xpush`-Modell: cpp.cpp (Reihenfolge R102) und ed.ed (nur mit `--spezial`) gleichziehen (63/65 -> 65/65);
+   * sync `libc_alt`.
+4. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
+   Kette fuer den Rest.
+5. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)
 
