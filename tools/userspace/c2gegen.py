@@ -435,7 +435,7 @@ def bauen(namen):
 
 
 C2DIR = os.path.join(U.REPO, "userspace", "c2")
-C2_BASE_REV = "052fef1"     # W10an: first commit with the corrected adrlen (c21.c); before: "705e611^" = last commit before the first c2x define (W10f -xpush)
+C2_BASE_REV = "516e7b1"     # W10aq: first commit with toofar/equop/addsob/findrand as in the original (c21.c); W10an: "052fef1" = corrected adrlen; before: "705e611^" = last commit before the first c2x define (W10f -xpush)
 C2_FILES = ("c20.c", "c21.c")
 
 

@@ -542,10 +542,13 @@ addsob()
 				default:
 					;
 				}
+				/* W10aq: an explicit goto (not the fall-through into case COM) puts the stub jump of the switch behind the COM block, where the original has it */
+				goto com;
 			case COM:
 			case INC:
 			case DEC:
 			case NEG:
+			com:
 				if (equstr(p->code, p1->code)) {
 					delnode(p1);
 					nrtst++;
@@ -600,12 +603,11 @@ struct node *ap;
 		p1 = p->ref;
 	}
 	len = 0;
-	for (;;) {
-		p = p->forw;
-		if (p == 0 || p == p1)
-			return(len >= 254);
+	/* W10aq: the loop test in the for header (and not in the body) makes the shipped c2 share `return(1)` of the flag branch with the
+	 * loop exit, as in the original (measured: small-module runs in the guest) */
+	for (p = p->forw; p != 0 && p != p1; p = p->forw)
 		len += ilen(p);
-	}
+	return(len >= 254);
 }
 
 /* Not V7: length in bytes of one instruction (Z8000 encoding) */
@@ -704,6 +706,9 @@ register struct node *p2;
 	register struct node *p1;
 
 	p1 = ap1;
+	/* W10aq: the original tests op/subop twice in a row (two identical ifs; one test gives 14 bytes less; measured against the original's code) */
+	if (p1->op!=p2->op || p1->subop!=p2->subop)
+		return(0);
 	if (p1->op!=p2->op || p1->subop!=p2->subop)
 		return(0);
 	if (p1->op>0 && p1->op<MOV)
@@ -937,11 +942,10 @@ register flt;
 		return(-1);
 	if ((i = isreg(as)) >= 0) {
 		if ((j = isreg(regs[i+flt])) >= 0) {
-			if (j <= i)
-				return(-1);
-			if (rsz[j] != rsz[i])
-				return(-1);
-			return(j);
+			/* W10aq: one condition and one return(-1), as the original's return block layout needs (jp cret behind return(i)) */
+			if (j > i && rsz[j] == rsz[i])
+				return(j);
+			return(-1);
 		}
 	}
 	for (i = flt; i < (flt ? 8 : 0) + FREG; i++) {
