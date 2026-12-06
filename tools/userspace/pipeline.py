@@ -148,8 +148,8 @@ C2_NUR_ED = {"R80"}
 # W10am: R101 stands for the cpp-only rules R101-R109, R111, R112 (c2_cpp_s, c2x letter P): off for every other program (R110 has no letter)
 C2_NUR_CPP = {"R101"}
 # W10ao: R48 and R62 fire only in c1, cmp and icheck (xccgap, W10u); c2x letter 1 (variant c2xc1): off for every other program
-C2_NUR_C1 = {"R48", "R62"}
-C2_MIT_C1 = ("c1", "cmp", "icheck")
+C2_NUR_C1 = {"R48", "R62", "R61", "R35", "R36", "R37", "R46", "R47", "R66", "R67", "R8", "R9"}
+C2_MIT_C1 = ("c1", "cmp", "icheck", "dcheck", "dd", "getty")
 
 
 def c2_aus(name):
@@ -389,7 +389,7 @@ def cmd_xccgap(a):
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
 # `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
 XCC_STICHPROBE = ("as",)
 
 

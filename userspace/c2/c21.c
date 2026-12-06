@@ -562,6 +562,11 @@ addsob()
 			nrtst++;
 			continue;
 		}
+#ifdef C2X_C1
+		/* W10ar R66 (dd): the older c2 makes no djnz behind `ldb @r2,rl3` (`do { ..; *ip++ = a; } while (--c)`) */
+		if (p->op == DEC && (xfl3 & XRC1) && p->back->op == MOV && p->back->subop == BYTE && equstr(p->back->code, "@r2,rl3"))
+			continue;
+#endif
 		if (p->op == DEC && isreg(p->code) >= 0
 		 && p1->op == CBR && p1->subop == JNE) {
 			if (p->refc < p1->ref->refc)
