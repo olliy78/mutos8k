@@ -172,9 +172,11 @@ register int m;
 	register struct obj *r11;
 	register struct obj *r10;
 
-	if (m == 16 || m == 34) {
+	switch (m) {
+	case 16:
+	case 34:
 		r10 = (struct obj *)a;
-		r10->o_t = m;
+		((struct obj *)a)->o_t = m;
 		return (a);
 	}
 	r10 = getobj();
@@ -187,13 +189,13 @@ register int m;
 		a = 1 << a;
 		r10->o_val = a;
 	case 256:
-		if (g90de != 0) {
-			r11 = (struct obj *)g90b0[g90de - 1];
-			if (r11->o_t == m) {
-				r11->o_val |= a;
-				g90de--;
-				return ((int)r11);
-			}
+		if (g90de == 0)
+			return ((int)r10);
+		r11 = (struct obj *)g90b0[g90de - 1];
+		if (r11->o_t == m) {
+			r11->o_val |= a;
+			g90de--;
+			return ((int)r11);
 		}
 	}
 	return ((int)r10);
@@ -269,21 +271,21 @@ register int m;
 		r9 = (struct obj *)a;
 		r10 = b;
 		break;
+	case 1024:
+		r9 = (struct obj *)b;
+		r10 = a;
+		break;
 	case 512:
 		r9 = getobj();
 		r9->o_val = a;
 		r10 = b;
-		break;
-	case 1024:
-		r9 = (struct obj *)b;
-		r10 = a;
 		break;
 	default:
 		prmsg("fatal error: opxba: wrong =Q= ");
 		fatal();
 	}
 	r9->o_t = m;
-	r9->o_val = r9->o_val & 65535L;
+	r9->o_val &= 0xFFFFL;
 	r9->o_val |= (long)r10 << 16;
 	return ((int)r9);
 }

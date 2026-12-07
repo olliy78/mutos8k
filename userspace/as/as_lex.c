@@ -431,7 +431,8 @@ register char *a, *b;
 	n = 8;
 	while (n--) {
 		c = *b++ & 0x7f;
-		if ((d = *a++ & 0x7f) != c)
+		d = *a++ & 0x7f;
+		if (d != c)
 			return (0);
 		if (d == 0)
 			break;
