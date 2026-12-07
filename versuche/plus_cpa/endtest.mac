@@ -1,0 +1,189 @@
+; endtest.mac -- BIOS READ behind the end of a floppy, repeated (doc/plus/gastbau.md 9)
+;
+;
+; ENDTEST d [I] t s [t s ...]  d = drive letter; every pair (BIOS track, record) is one SELDSK/SETTRK/SETSEC/SETDMA/READ.
+; The pair "0 n" reads nothing but sends n times BEL (07H) to BIOS CONOUT: error lamp of the keyboard, as after a disk error.
+; I = like ISR_TAKT of mutoscpa: an interrupt (CTC 0DH, vector F7FAH) calls BIOS CONST/CONIN; here every 1 ms instead of
+; every 20 ms, so that the rare race (the interrupt takes the keyboard's lamp answer away from the BIOS) shows quickly.
+; Prints "tt ss r=aa" (hex) per pair and "ENDTEST DONE" at the end.  The first SELDSK logs in (E=0), later ones use E=1,
+; as mutoscpa does.  A READ that never returns leaves the line without "r=".
+	.Z80
+	CSEG
+BDOS	EQU	5
+
+START:	LD	SP,3F00H
+	LD	HL,0081H
+	CALL	SKIP
+	LD	A,(HL)
+	AND	5FH
+	SUB	'A'
+	LD	(DRV),A
+	INC	HL
+	CALL	SKIP
+	LD	A,(HL)
+	AND	5FH
+	CP	'I'
+	JR	NZ,NEXT
+	INC	HL
+	DI
+	PUSH	HL
+	LD	HL,ISR
+	LD	(0F7FAH),HL
+	POP	HL
+	LD	A,0A7H		; timer, prescaler 256, interrupt, time constant follows
+	OUT	(0DH),A
+	LD	A,10		; 10 * 256 / 2.4576 MHz = 1 ms
+	OUT	(0DH),A
+	EI
+NEXT:	CALL	SKIP
+	LD	A,(HL)
+	OR	A
+	JP	Z,FIN
+	CALL	NUM
+	LD	(TRK),A
+	CALL	SKIP
+	CALL	NUM
+	LD	(SEC),A
+	LD	(PTR),HL
+	LD	A,(TRK)
+	CALL	PHEX
+	LD	A,' '
+	CALL	PUTC
+	LD	A,(SEC)
+	CALL	PHEX
+	LD	A,' '
+	CALL	PUTC
+	LD	A,(TRK)
+	OR	A
+	JR	NZ,RD
+BEL:	LD	C,7
+	LD	A,09H		; CONOUT
+	CALL	BCALL
+	LD	HL,SEC
+	DEC	(HL)
+	JR	NZ,BEL
+	XOR	A
+	JR	RES
+RD:	LD	A,(DRV)
+	LD	C,A
+	LD	A,(LOGIN)
+	LD	E,A
+	LD	A,1
+	LD	(LOGIN),A
+	LD	A,18H		; SELDSK (offsets from the WBOOT address)
+	CALL	BCALL
+	LD	A,(TRK)
+	LD	C,A
+	LD	B,0
+	LD	A,1BH		; SETTRK
+	CALL	BCALL
+	LD	A,(SEC)
+	LD	C,A
+	LD	B,0
+	LD	A,1EH		; SETSEC
+	CALL	BCALL
+	LD	BC,BUF
+	LD	A,21H		; SETDMA
+	CALL	BCALL
+	LD	A,24H		; READ
+	CALL	BCALL
+RES:	PUSH	AF
+	LD	A,'r'
+	CALL	PUTC
+	LD	A,'='
+	CALL	PUTC
+	POP	AF
+	CALL	PHEX
+	LD	A,13
+	CALL	PUTC
+	LD	A,10
+	CALL	PUTC
+	LD	HL,(PTR)
+	JP	NEXT
+FIN:	LD	A,03H		; interrupt channel off (reset)
+	OUT	(0DH),A
+	LD	DE,TDONE
+	LD	C,9
+	CALL	BDOS
+	JP	0
+
+ISR:	PUSH	AF
+	PUSH	BC
+	PUSH	DE
+	PUSH	HL
+	PUSH	IY
+	LD	A,03H		; CONST
+	CALL	BCALL
+	OR	A
+	LD	A,06H		; CONIN
+	CALL	NZ,BCALL
+	POP	IY
+	POP	HL
+	POP	DE
+	POP	BC
+	POP	AF
+	EI
+	RETI
+
+BCALL:	PUSH	DE
+	LD	HL,(0001H)
+	LD	E,A
+	LD	D,0
+	ADD	HL,DE
+	POP	DE
+	JP	(HL)
+SKIP:	LD	A,(HL)
+	CP	' '
+	RET	NZ
+	INC	HL
+	JR	SKIP
+NUM:	LD	B,0		; decimal at HL -> A
+NUM1:	LD	A,(HL)
+	SUB	'0'
+	CP	10
+	JR	NC,NUM2
+	LD	C,A
+	LD	A,B
+	ADD	A,A
+	LD	B,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,B
+	ADD	A,C
+	LD	B,A
+	INC	HL
+	JR	NUM1
+NUM2:	LD	A,B
+	RET
+PHEX:	PUSH	AF
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	CALL	PNIB
+	POP	AF
+PNIB:	AND	0FH
+	ADD	A,90H
+	DAA
+	ADC	A,40H
+	DAA
+PUTC:	PUSH	HL
+	PUSH	DE
+	PUSH	BC
+	LD	E,A
+	LD	C,2
+	CALL	BDOS
+	POP	BC
+	POP	DE
+	POP	HL
+	RET
+
+TDONE:	DEFM	'ENDTEST DONE'
+	DEFB	13,10,'$'
+DRV:	DEFB	0
+LOGIN:	DEFB	0
+TRK:	DEFB	0
+SEC:	DEFB	0
+PTR:	DEFW	0
+BUF:	DEFS	128
+	END	START

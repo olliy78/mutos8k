@@ -6,8 +6,8 @@ Guest (`gast`), over CP/A; needs K1520_PLUS_KERNEL=<mutos_1216 built by tools/pl
     mutoscpa learns format 1 in K6.2, so EIO is expected), block 1440 -> ENXIO, unit 2 stays at 608;
 (c) the marker "M8KCFG1\\0" is in the kernel image.
 The raw device is read by a small program (errno is the measured value); the block numbers are watched at the mailbox (D53CH).
-Keep the probe of block 607 before the one of block 400: in the order 400, 607 the U880 side once did not come back from the BIOS read
-(unreadable sector behind the end of the 26 x 128 disk, doc/plus/gastbau.md 9).
+The order 400, 607 once hung in the BIOS (lamp answer of the keyboard taken away by mutoscpa, doc/plus/gastbau.md 9; guard:
+test_plus_cpa_lampe.py).
 """
 import os
 import re
@@ -85,7 +85,7 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=()):
     platte = cpa_disk.bootdiskette(arbeit, kernel=_kern(), com=com)
     rueck = [n for n, _ in tests] + ["cc.log"] + ["r%d" % k for k in range(len(proben))]
     erg = cpa_lauf.gast_befehle(os.path.join(arbeit, "boot"), quellen, befehle, rueck, boot_hfe=platte, schirm=True,
-                                ausfuehrbar=["ps", "pstat"], frist=4_000_000_000)      # a hang in the CP/A BIOS must not cost 20 minutes per marker
+                                ausfuehrbar=["ps", "pstat"], frist=4_000_000_000, wanduhr=1500)      # a hang must fail the test, not block it
     werte = {}
     for k, p in enumerate(proben):
         t = (erg["r%d" % k] or b"").decode("latin-1")
@@ -113,7 +113,7 @@ def test_ohne_tabelle(tmp_path, monkeypatch):
     _need()
     _kern()
     import gastbau
-    proben = [(2, 607), (2, 400), (0, 608), (1, 608), (2, 608), (3, 608)]
+    proben = [(2, 400), (2, 607), (0, 608), (1, 608), (2, 608), (3, 608)]
     werte, bloecke, erg, log = _lauf(tmp_path, monkeypatch, proben, loeschen=True, tests=gastbau.TESTS)
     assert re.search(r"EB80:?\s+00 00 00 00 01 04", log), "table signature not cleared"
     assert gastbau.auswerten(erg), "work tests failed"
@@ -129,7 +129,7 @@ def test_mit_tabelle_format1(tmp_path, monkeypatch):
     """(b) unit 3 has 1440 blocks: the kernel passes them on to the U880 side."""
     _need()
     _kern()
-    proben = [(2, 607), (2, 400), (2, 608), (3, 1000), (3, 1439), (3, 1440)]
+    proben = [(2, 400), (2, 607), (2, 608), (3, 1000), (3, 1439), (3, 1440)]
     werte, bloecke, _, _ = _lauf(tmp_path, monkeypatch, proben, com=_konfig((0, 0, 0, 1), (0xFF,) * 4))
     assert werte[(2, 400)] == (512, 0)
     assert werte[(2, 607)] == (-1, EIO), "inside the kernel limit; the 26 x 128 disk ends before (U880 error)"

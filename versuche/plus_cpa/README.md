@@ -12,3 +12,6 @@ C1.6 (Plan 48, `doc/plus/cpa/c1_6_formate.md`): `rdtest.mac` (Spuren Satz fuer S
 `wrtest.mac` (WRITE-Muster, Rueckschreibverhalten); Host: `c1_6_lauf.py alles --arbeit DIR` (Gesamtlauf, Exit 77 ohne Emulator).
 
     python3 -I versuche/plus_cpa/c1_6_lauf.py alles --arbeit /tmp/mplus/c1_6/alles
+
+`endtest.mac` (`doc/plus/gastbau.md` §9.1): `ENDTEST d [I] t s [t s ...]` liest Saetze (auch hinter dem Diskettenende), `0 n` sendet n x BEL; `I` = 1-ms-Interrupt,
+der `CONST`/`CONIN` ruft (stellt den Haenger in `lmpow` ohne `mutoscpa` nach).

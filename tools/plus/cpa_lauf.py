@@ -109,8 +109,10 @@ def _disks(arbeit, disketten, befehle, ausfuehrbar):
     return tmp
 
 
-def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False):
-    """Like gastlauf.lauf, but the guest boots over CP/A.  boot_hfe: CP/A boot disk (default: original kernel)."""
+def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
+         wanduhr=None):
+    """Like gastlauf.lauf, but the guest boots over CP/A.  boot_hfe: CP/A boot disk (default: original kernel).
+    wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed)."""
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain")
     gast_as.pruefe_hilfsmittel()
@@ -133,7 +135,7 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     with open(log, "w") as lf:
         subprocess.run([emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
                         "--laufwerke", cpa_disk.LAUFWERKE, boot_hfe, "-x", skf],
-                       stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                       stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=wanduhr)
     if ausgabe is not None:
         ausgabe["dauer"] = time.time() - t0
         ausgabe["log"] = log
@@ -149,13 +151,13 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
 
 
 def gast_befehle(arbeit, quellen, befehle, rueck, frist=FRIST, extra_dateien=None, ausgabe=None, boot_hfe=None, schirm=False,
-                 ausfuehrbar=(), mnt="/mnt", quelle_hfe=None):
+                 ausfuehrbar=(), mnt="/mnt", quelle_hfe=None, wanduhr=None):
     """Like gast_as.gast_befehle: `quellen` on drive D (/mnt), `befehle` one after the other, `rueck` fetched from /tmp.
     Not supported (raise): mnt other than /mnt, quelle_hfe, extra_dateien."""
     if mnt != "/mnt" or quelle_hfe or extra_dateien:
         raise NotImplementedError("mnt/quelle_hfe/extra_dateien are not supported over CP/A")
     return lauf(arbeit, [quellen], list(befehle), rueck, boot_hfe=boot_hfe, ausfuehrbar=ausfuehrbar, frist=frist, ausgabe=ausgabe,
-                schirm=schirm)
+                schirm=schirm, wanduhr=wanduhr)
 
 
 def boot(arbeit, kernel_bytes, frist=20_000_000_000):

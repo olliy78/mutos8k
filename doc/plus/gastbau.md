@@ -212,8 +212,27 @@ Blocknummern am Postfach (`D53CH`) mitgeschrieben:
 Nebenbefund: Block 607 (innerhalb der Grenze) liefert auf den 26 x 128-Disketten `EIO` -- sie enden vorher (494 Bloecke, Plan 54a §5).
 Letzter Lauf: 5 bestanden (`test_plus_cpa_k61.py` und `test_plus_cpa_k5.py::test_bereich_bleibt_unberuehrt`, 12:43 min).
 
-**Offen (U880-Seite, nicht K6.1; einmal beobachtet):** In der Reihenfolge Block 400, dann 607 auf `/dev/rrk2` kam `mutoscpa` beim dritten Versuch nicht mehr aus dem
-BIOS-`READ` zurueck (ZVE1 bei D34BH, keine weitere Anforderung am Postfach, Lauf nach ueber 14 Mrd. Takten abgebrochen).  In der Reihenfolge 607, 400 (Test) und im
-ersten Lauf mit 607 allein kamen alle Versuche mit `EIO` zurueck.  Ursache nicht untersucht; vor K6.2/K6.3 zu klaeren, weil Zugriffe hinter das Diskettenende
-mit groesseren Kernelgrenzen leichter vorkommen.
+### 9.1 Haenger nach Block 400, 607: Tastaturlampe gegen `CONST` (behoben, gemessen 2026-12-07)
 
+**Befund:** Nach Block 400 und dann 607 auf `/dev/rrk2` kam `mutoscpa` beim dritten Versuch nicht mehr aus dem BIOS-`READ` zurueck (ZVE1 bei D34BH).
+Mit Block 607, dem Diskettenende oder dem Kernel hat das nur mittelbar zu tun:
+
+* D34BH ist `kbdst1`, aufgerufen aus `lmpow` (`lmpout`, D425H; Listing `bios.prn` des CP/A-Baus): das BIOS wartet **ohne Zeitgrenze** auf das
+  Antwortbyte der K7637 auf ein Lampenkommando.  Jede Floppy-Fehlermeldung (`RT;T,Si,Se=...`) endet mit BEL, BEL schaltet die Fehlerlampe (`crtclk`).
+* Waehrend `lampen` sperrt das BIOS seine eigene 5-ms-Abfrage (`intkbd`: `CALL Z` -> `LD HL`, Opcode 21H).  `ISR_TAKT` von `mutoscpa` rief
+  BIOS-`CONST` trotzdem (50 Hz) und nahm dem BIOS in seltenen Faellen das Antwortbyte weg.  Die Seltenheit erklaert die Reihenfolgeabhaengigkeit.
+* Ohne `mutoscpa` nachgestellt (`versuche/plus_cpa/endtest.mac`, `ENDTEST C [I] t s ...`): Spur 94 wiederholt lesen liefert immer A=1.  200 x BEL ohne
+  Interrupt laeuft durch; mit einem 1-ms-Interrupt, der `CONST`/`CONIN` ruft (`I`), haengt das BIOS in `lmpow`/`kbdst1` (dieselben PCs).
+* Mit dem `mutoscpa` vor der Behebung haengt auch 60 x BEL aus einem MUTOS-Programm (Originalkernel): ein `^G` auf der Konsole genuegte.
+
+Einordnung: Fehler in `mutoscpa` (BIOS-Tastatur an der Sperre des BIOS vorbei gelesen); die unbegrenzte Warteschleife ist eine Eigenschaft des CP/A-BIOS.
+Am Emulator wurde kein Fehler gefunden.  Dass echte Hardware ebenso haengt, ist **Annahme**; UDOS mit dem Original-`mutos_io` ist nicht geprueft (anderer
+Tastaturweg, kein CP/A-BIOS).
+
+**Behebung** (`mutoscpa.mac`): `KBLOCK_SUCHEN` (Segment 9000H, am Ende von `BIOS_LINK`) sucht im BIOS die Folge `21 lo hi 36 21` mit `(hi lo) = CCH` und
+merkt sich `intkbd` (E605H in diesem Bau); `TASTE_BIOS` liefert "keine Taste", solange dort 21H steht.  Wird die Folge nicht gefunden (anderes BIOS),
+bleibt das alte Verhalten.  Platz: Segment 9400H +10 B (109 B frei), Segment 9000H +49 B; `CFGTAB` A24EH -> A258H; Abbild gleich gross.
+
+**Waechter** `tests/test_plus_cpa_lampe.py` (Originalkernel, Blockfolge 400, 607, 607, 607 = 512 B, 3 x `EIO`; danach 60 x BEL; Wanduhrgrenze 900 s):
+gemessen 5 Takte trafen auf die gesperrte Tastatur, 0 `CONST`-Aufrufe in der Sperre, Lauf 109 s.  Gegenprobe mit dem alten Stand: dieselbe Blockfolge
+lief durch, im BEL-Teil blieb die Sperre stehen (ZVE1 D34BH, `bel done` fehlt, 36 680 Takte mit `CONST` in der Sperre).

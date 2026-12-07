@@ -5,6 +5,7 @@ Abweichungszeile C3.4 in `doc/plus/abweichungen.md`.  Kennzeichnung: *gemessen* 
 
 ## 1. Umbau (Quelle `mutoscpa.mac`, `mutoscpa.bin` neu gebaut, Abbild 14 696 B)
 * `ISR_TAKT` ruft `TASTE_BIOS` (`PUSH IY`, `CONST`, bei Taste `CONIN`, Code 00H = keine) und legt den Code in `QUEUE_TASTE`, Klasse 4 (wie vorher `TASTE_LESEN`).
+  Nachtrag 2026-12-07: waehrend eines Lampenkommandos des BIOS (`intkbd` gesperrt) ruft `TASTE_BIOS` nichts auf, sonst haengt das BIOS (`../gastbau.md` §9.1).
   `TASTE_LESEN`/`TAB_TASTE` entfernt; kein `IN` von 5CH/5DH mehr (Test `test_tastatur_ueber_bios_c3_4`).
 
 ## 2. Gemessen

@@ -296,6 +296,51 @@ CFG_SERIAL:
 	LD A,(CFGTAB+15)	; tty1 WR5
 	LD (TAB_SIO_A+4),A
 	JP WARTESCHL0_INIT
+; --- KBLOCK_SUCHEN: find the keyboard lock of the BIOS (doc/plus/gastbau.md 9).
+; BIOS `lampen` (keyboard lamps, also the BEL after a disk error) sends a command and waits WITHOUT limit for the answer
+; byte of the keyboard.  Meanwhile it keeps its own 5 ms ISR from reading the keyboard: `LD HL,intkbd / LD (HL),21H`
+; (opcode CALL Z -> LD HL), back to 0CCH afterwards.  A BIOS CONST of our ISR in that window takes the answer away and the
+; BIOS never returns (measured: READ behind the end of a disk hung).  So TASTE_BIOS honours the same lock.  The address
+; depends on the BIOS build: search the BIOS (page of WBOOT .. F6FFH) for 21 lo hi 36 21 with (hi lo) = 0CCH.  Not
+; found: V_KBLOCK keeps pointing at a byte that is never 21H.  Called at the end of BIOS_LINK; changes AF DE HL.
+KBLOCK_SUCHEN:
+	LD HL,(V_WBOOT)
+	LD L,00H
+KS_SCHL:
+	LD A,(HL)
+	CP 21H
+	JR NZ,KS_WEITER
+	PUSH HL
+	INC HL
+	LD E,(HL)
+	INC HL
+	LD D,(HL)		; DE = candidate for intkbd
+	INC HL
+	LD A,(HL)
+	CP 36H
+	JR NZ,KS_NEIN
+	INC HL
+	LD A,(HL)
+	CP 21H
+	JR NZ,KS_NEIN
+	LD A,(DE)
+	CP 0CCH			; CALL Z = the 5 ms keyboard poll, not locked at this moment
+	JR NZ,KS_NEIN
+	POP HL
+	LD (V_KBLOCK),DE
+	RET
+KS_NEIN:
+	POP HL
+KS_WEITER:
+	INC HL
+	LD A,H
+	CP 0F7H
+	JR C,KS_SCHL
+	RET
+V_KBLOCK:
+	DW	KS_FREI
+KS_FREI:
+	DB	00H
 SEG9000E:
 	REPT	(100H-(($-SEG9000) AND 0FFH)) AND 0FFH
 	DB	0FFH
@@ -752,6 +797,10 @@ TASTE_UEBERGABE:
 ; Code 00H counts as no key (as GETC).  The BIOS keeps collecting keys in its own 5 ms ISR (c1_7 section 2).
 TASTE_BIOS:
 	PUSH IY
+	LD HL,(V_KBLOCK)
+	LD A,(HL)
+	CP 21H			; the BIOS waits for the answer to a lamp command: do not touch the keyboard
+	JR Z,TB_NICHTS		; Z = no key
 	CALL B_CONST
 	OR A
 	JR Z,TB_NICHTS
@@ -1422,7 +1471,7 @@ LK_SCHL:
 	EX DE,HL
 	INC IX
 	DJNZ LK_SCHL
-	RET
+	JP KBLOCK_SUCHEN
 ; CHECK_I: the interrupt vector table of CP/A is at F700H (I = F7H); anything else: fatal
 CHECK_I:
 	LD A,I
