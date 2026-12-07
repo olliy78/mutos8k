@@ -406,7 +406,12 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
                     befehle.append("cd /tmp;cc %s -I/mnt -S /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (flags.replace("-s", "").strip(), name, name))
                 rueck += [name + ".s", name + ".err2"]
             aus = {}
+            if os.environ.get("USERSPACE_KEEPS") and not asm:      # W10ar: debugging, keep the .s of an xcc build (`xcc -S` second run, plain name.s)
+                befehle.append("cd /tmp;%s -O -S%s -I/mnt /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (cc_von(name + ".c"), xf(name + ".c"), name, name))
+                rueck += [name + ".s", name + ".err2"]
             r = gast_as.gast_befehle(os.path.join(arbeit, name), q, befehle, rueck, frist=frist, ausgabe=aus)
+            if os.environ.get("USERSPACE_KEEPS") and not asm and r.get(name + ".s"):
+                open(os.path.join(arbeit, name + ".keep.s"), "wb").write(r[name + ".s"])
             erg[name] = {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
                          "s": (r.get(name + ".s") or b"").decode("latin-1") if asm else None,
                          "dauer": aus.get("dauer", 0.0)}

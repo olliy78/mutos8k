@@ -96,7 +96,7 @@ PROGRAMME = {
 C2_AUS = {"ld": {"R32", "R43"},
           "cpp": {"R42", "R2"},       # one site in dodef keeps `test r3`, doc/userspace/wk_w2.md; W10am: R2 (late deletion of a dead xorb) is off: the original keeps all 18 (xorb count 142 = model without R2)
           "c1": {"R5", "R5T", "R45", "R4"},  # match x2, sdelay, rcexpr keep `ld r13,r2 ; test r2`; rcexpr hash switch keeps `xor r2,r2` (doc/userspace/wk_w6.md part 5); cexpr keeps `CP mem,#k` in chains (no R0 reuse, part 6)
-         "sh": {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R30", "R31", "R32", "R42", "R45", "R70"},
+         "sh": {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R30", "R31", "R32", "R42", "R45", "R70"} | {"R%d" % k for k in range(17, 134)} | {"R15"},   # W10ar: ALL general rules off, only the sh group R11-R14, R16 (c2x letter H) fires in sh (measured over the 20 modules); R15 does not exist
          # od: R3 would put an XORB before the `jr` into the switch dispatch (`switch(*p++)` after `*p == '-'`); the original has none (1 site, measured)
          "od": {"R3"},
          # dd: R3 would put an XORB before the `jr` after `cp r2,#%30 ; jr nc` in number() (`switch(c)` dispatch at the end of the digit loop); the original has none (1 site, measured)
@@ -134,7 +134,7 @@ C2_AUS = {"ld": {"R32", "R43"},
          "as": {"R1", "R2", "R4", "R45"}}
 # ... and the reverse: R11-R14 were measured on sh only.  Applied to the other programs they break byte identity
 # (measured after the us-sh merge: cat 4060/4072, login 9902/9904 B), so they are off for every program except sh.
-C2_NUR_SH = {"R11", "R12", "R13", "R14"}
+C2_NUR_SH = {"R11", "R12", "R13", "R14", "R16"}
 # W10af: R97-R100 were measured on ld only (c2_ld_s); off for every other program so that the c2x flags f h i j go to ld alone
 C2_NUR_LD = {"R97", "R98", "R99", "R100"}
 # W10ag: R130-R133 were measured on c0 only (c2_c0_s): off for every other program (c2x letters b l)
@@ -148,13 +148,15 @@ C2_NUR_ED = {"R80"}
 # W10am: R101 stands for the cpp-only rules R101-R109, R111, R112 (c2_cpp_s, c2x letter P): off for every other program (R110 has no letter)
 C2_NUR_CPP = {"R101"}
 # W10ao: R48 and R62 fire only in c1, cmp and icheck (xccgap, W10u); c2x letter 1 (variant c2xc1): off for every other program
-C2_NUR_C1 = {"R48", "R62"}
-C2_MIT_C1 = ("c1", "cmp", "icheck")
+C2_NUR_C1 = {"R48", "R62", "R61", "R35", "R36", "R37", "R46", "R47", "R66", "R67", "R8", "R9"}
+# W10ar: R49-R59 were measured on mkfs only (c2_mkfs_s): off for every other program; c2x letter M (variant c2xc1)
+C2_NUR_MK = {"R%d" % k for k in range(49, 60)}
+C2_MIT_C1 = ("c1", "cmp", "icheck", "dcheck", "dd", "getty")
 
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
 
 
 def pfad(name, *teile):
@@ -313,6 +315,8 @@ def xcc_je_modul(name, v, ar, einst):
     (F5).  Modules with a site keep the program's full letter set (as before W10y).  Single-file programs and missing .s texts: unchanged."""
     import c2gegen
     bd = os.path.join(ar, "bau", "neu_s")
+    if not os.path.isdir(bd):       # W10ar: sh is built from the variant v7fix (plain cc -O texts in v7fix_s)
+        bd = os.path.join(ar, "bau", "v7fix_s")
     files = [f for t in v.values() if isinstance(t, dict) for f in t]       # v = {variant: text | {module.c: text}}
     if not files or not os.path.isdir(bd):
         return einst
@@ -389,8 +393,10 @@ def cmd_xccgap(a):
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
 # `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
 XCC_STICHPROBE = ("as",)
+# W10ar: sh is built from the V7 source variant v7fix (doc/userspace/sh.md): bau --variante v7fix gives work/bau/v7fix.bin, compared with --ist v7fix
+XCC_VARIANTE = {"sh": "v7fix"}
 
 
 def xcc_zeile(name, text, rc):
@@ -417,9 +423,10 @@ def cmd_xccalle(a):
     zeilen = []
     for n in namen:
         base = [sys.executable, "-I", os.path.abspath(__file__)]
-        b = subprocess.run(base + ["bau", n, "--xcc", "--libc", "alt"], capture_output=True, text=True)
+        var = XCC_VARIANTE.get(n)
+        b = subprocess.run(base + ["bau", n, "--xcc", "--libc", "alt"] + (["--variante", var] if var else []), capture_output=True, text=True)
         print("== bau %s rc=%d\n%s" % (n, b.returncode, (b.stdout + b.stderr)[-600:]), flush=True)
-        v = subprocess.run(base + ["vergleich", n, "--ist", "neu_x"], capture_output=True, text=True)
+        v = subprocess.run(base + ["vergleich", n, "--ist", var or "neu_x"], capture_output=True, text=True)
         z = xcc_zeile(n, v.stdout, v.returncode if b.returncode == 0 else 1)
         zeilen.append(z)
         print("== %s: %s" % (n, z[1:]), flush=True)
