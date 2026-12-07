@@ -1,5 +1,7 @@
 # Plan 45: V7-Ergaenzungen -- Befehle, die auf den MUTOS-Disketten fehlen
 
+*Seit 2026-12-07 nur im Branch `mutos-plus`*: die Ergaenzungen sind keine MUTOS-Programme und wurden von `main` entfernt (dort bleibt nur `yacc` als Werkzeug der Rekonstruktion).
+
 Stand 2026-11-10 (Plan).  *Nachtrag 2026-11-15:* E0-E3b teilweise umgesetzt, **29 Programme mit Ergebnis B** (*Nachtrag 2026-11-16:* E3c/E3d, jetzt 38) (Stand je Stufe in Abschnitt 4, Uebersicht `doc/userspace/README.md` "Ergaenzungen aus V7").  Vorlage: Plan 44 (Rueckbau vorhandener Programme).  Hier geht es um das Gegenteil: Programme, die **nicht** auf den Originaldisketten
 liegen, aus den V7-Quellen (`original/unix-v7/usr/src/cmd`) mit dem MUTOS-`cc` fuer MUTOS bauen und als **Ergaenzung** (nicht als Original) fuehren.
 Auftrag des Projektinhabers (2026-11-10): fehlende V7-Programme wie `make`, `yacc`, `bc`, `egrep` aus V7 nachbauen und ergaenzen.

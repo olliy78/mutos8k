@@ -15,6 +15,8 @@ A5120.16 (A5120 with the EM064/EM256 extension board carrying a U8001 = Z8001). 
 3. **Adapt** where useful (e.g. more buffers, the EM1024 1-MB board), always as a documented, tested variant.
    Changes that give up byte-identity (fixed addresses, CP/A port of `mutos_io`, larger media, RTC, hard disk; plans 47-51) live on the branch **`mutos-plus`**,
    not on `main`; `main` stays the byte-identical reconstruction and is merged into `mutos-plus`, never the other way.
+   Programs MUTOS 8000 did not ship (e.g. the V7 additions of plan 45: grep, sed, lex, V7 make ...) also live only on `mutos-plus`;
+   `main` keeps only tools the reconstruction itself needs (V7 `yacc` for `cpy.c`/`as_y.c`, `userspace/ergaenzung/yacc`).
 4. **Compare with UNIX V7** (`original/unix-v7/`, to be loaded later) and, where possible, move the decompiled code
    back towards the original V7 source text.
 
@@ -95,6 +97,8 @@ without host steps and without the c2 model, and must match the original *functi
 of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
 * Merge `main` into this branch regularly; never merge this branch into `main`.  Work that concerns the original belongs on `main`.
 * Every deviation from the original is listed in `doc/plus/abweichungen.md`.
+* Additional programs (not on the MUTOS disks) belong here only: the V7 additions (plan 45, `userspace/ergaenzung/`, `erg_e*.md`,
+  disks `v7erg1`/`v7erg2`) were removed from `main` on 2026-12-07 (only `yacc` stays there as a tool).  When merging `main`, keep them.
 * `kernel/asm/ref/` stays the untouched reference; editable assembler/data sources for the guest build go elsewhere (plan 47 P1).
 * Round-trip guards stay for unchanged parts; for changed parts functional guest tests replace byte-identity (plan 47 §2).
 

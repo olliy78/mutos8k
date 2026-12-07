@@ -56,7 +56,7 @@ def _cmd_programme(arbeit, namen):
 
 
 def make_programm():
-    """-> {guest name: bytes} for the selected make.  vmake.bin is NOT checked in (it belongs to main's userspace/ergaenzung and is
+    """-> {guest name: bytes} for the selected make.  vmake.bin is NOT checked in (it belongs to userspace/ergaenzung, the V7 additions kept only on mutos-plus, and is
     a build product, work/ is ignored): use the existing build of tools/userspace/erg.py, else build it in the guest (~200 s)."""
     if MAKE == "make":
         mk = os.path.join(G.WURZEL, "userspace", "make")

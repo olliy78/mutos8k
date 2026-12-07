@@ -220,6 +220,8 @@ Gemessen mit `tools/userspace/c2gegen.py` (c1-Ausgabe im Gast, echter c2 darauf,
 
 ## Ergaenzungen aus V7 (Plan 45) -- keine Originale
 
+*Nur im Branch `mutos-plus`* (seit 2026-12-07; auf `main` bleibt allein `yacc` als Werkzeug fuer `cpy.c`/`as_y.c`).
+
 Programme, die auf den MUTOS-Disketten **fehlen**, aus den V7-Quellen (nur V7, nichts aus System III).  Es gibt keine Originalreferenz, deshalb keine Bytegleichheit:
 Beweis ist der Bau mit dem unveraenderten Gast-`cc -O -s` plus ein Gast-Test gegen eine Erwartung (`erg.py alles NAME`, Ergebnis B = baut und Test gleich).
 Rahmen und Vertrag: `doc/plan/45_v7_ergaenzungen.md` Abschnitt 7, `erg_e0.md`.

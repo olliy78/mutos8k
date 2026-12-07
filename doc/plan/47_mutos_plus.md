@@ -283,7 +283,7 @@ Dazu: `doc/plus/gastbau.md` Schluss (Aufrufe, Laufzeiten), §8 dieses Plans, `do
 *Abnahme:* `python3 -m pytest -q tests/test_plus_selbstbau.py` gruen (schnell); `K1520_PLUS=1 python3 -m pytest -q tests/test_plus_selbstbau.py -k lang` gruen (einmal gemessen, Datum im Dokument).
 
 ### P3.4 Kernelbau mit dem V7-`make` (eingefuegt 2026-11-17, Wunsch des Projektinhabers)
-*Anlass:* auf `main` liegt das V7-`make` als Ergaenzung `userspace/ergaenzung/vmake` (Plan 45 E3b, `doc/userspace/erg_e3b.md`; 28 820 B, `gram.c` im Gast mit
+*Anlass:* auf `main` lag das V7-`make` als Ergaenzung (seit 2026-12-07 nur noch auf `mutos-plus`) `userspace/ergaenzung/vmake` (Plan 45 E3b, `doc/userspace/erg_e3b.md`; 28 820 B, `gram.c` im Gast mit
 dem MUTOS-`yacc` erzeugt).  Damit kommt im Kernelbau kein Eigenbau-Werkzeug mehr vor (bisher `userspace/make`, Eigenbau).
 *Haengt ab von:* P3.3 und dem Merge von `main` (30cfc71).  *Gastlauf:* ja, Bau ~15 Min., Fixpunkt ~30 Min.
 *Lesen:* `doc/userspace/erg_e3b.md` (Bau, Unterschiede zum Eigenbau, bekannte Luecken: kein `$(X:.c=.o)`), `tools/userspace/erg.py`, `tools/plus/gastbau.py`, `doc/plus/gastbau.md` §6/§7.
