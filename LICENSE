@@ -42,6 +42,12 @@ that.  Files under original/ are kept unchanged for research and comparison.
   in 2002 under the Caldera licence (BSD-style):
   https://www.tuhs.org/Archive/Caldera-license.pdf
 
+* original/v7addenda/ (branch mutos-plus only) -- the Bell Laboratories
+  "Addenda to UNIX 7th edition distribution tape, 12/2/80" (fsck, lpr/lpd,
+  awk, f77, c2, fgrep, malloc, tmac.r, tape and printer drivers), from the
+  TUHS archive (Distributions/Research/v7addenda.tar.gz).  Part of the V7
+  distribution, so the Caldera licence above applies.
+
 * original/sys3/ -- UNIX System III (PDP-11 and VAX), from the GitHub mirror
   Krush206/unix-system-III.  The 2002 Caldera licence does not mention System
   III explicitly.  The files are included for research purposes on the
