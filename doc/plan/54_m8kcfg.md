@@ -40,8 +40,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
   1 = WEGA-Format `wega_ds80_9x512` des DiskTool (80 Zylinder x 2 Koepfe x 9 x 512 = 720K = **1440 Bloecke**, Block n = Byte n*512 der linearen Sektorfolge,
   Blockraum ab Zylinder 0, ohne die Label-Spur 0 (26 x 128, EBCDIC `ERMAP`/`VOL1MUTOS`, Sektorlaengen-Kennung -- *keine* Ladespur, `doc/plan/39_mutos8000.md` Zeile 997); gemessen/gelesen in `k1520emu: data/formats.yaml` Zeile 1489, Angabe des Projektinhabers 2026-12-07);
   2 = groesseres Format fuer GIDE (spaeter).
-  Folge: Format 1 hat kein Label.  Unter CP/A ist das unkritisch (`M8KBOOT` laedt Kernel/Abbild als Dateien; `mutoscpa` nimmt die Sektorlaenge aus dem Format der Einheit);
-  die UDOS-Werkzeuge `FORM.M`/`COPY.M` erkennen solche Disketten nicht (sie lesen die Sektorlaenge aus dem Label).  Gebootet wurde von MUTOS-Disketten nie, sie haben keinen Bootsektor.
+  Entscheidung des Projektinhabers 2026-12-07: **Format 1 braucht kein Spur-0-Label** (das ist ein IBM-3740-Etikett fuer die UDOS-Werkzeuge `FORM.M`/`COPY.M`, die mit dem WEGA-Format ohnehin nichts anfangen; der Kernel liest es nicht).  Das Label im Dateisystem (`s_fname`/`s_fpack` im Superblock) genuegt.  `mutoscpa` nimmt Sektorlaenge und Geometrie aus dem Format der Einheit.  Gebootet wurde von MUTOS-Disketten nie (kein Bootsektor); unter CP/A laedt `M8KBOOT` Kernel und Abbild als Dateien.
 * **Konfigurationstabelle im EM** (statt Postfach-Abfrage; Postfach und Klasse 5 bleiben unberuehrt): `mutoscpa` schreibt sie vor dem Start des U8001 in EM-Segment 0
   (freier Bereich `D586`..`EC00` laut CLAUDE.md -- *abgeleitet, im ersten Schritt zu pruefen*, dass der Kernel dort nichts schreibt/loescht).
   Inhalt: Kennung `M8KC`, Version, je Einheit CP/A-Laufwerk, Format-ID, Blockzahl (32 Bit).
