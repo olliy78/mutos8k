@@ -7,10 +7,11 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 
 1. Lade-ROM UL4 bootet die **4-Floppy-CP/A-Systemdiskette** (`@OS.COM` aus der Workbench-Variante `gide_a5120` mit `anzdisk = 4`, Konfiguration `mutos_io/cpa/system/konfig.txt`): Laufwerke A:-D:, GIDE E: bis L:, RTC D5H, `A>`.
 2. Am Prompt `M8KBOOT` tippen (**kein Autostart**).  `M8KBOOT.COM` (`mutos_io/cpa/src/m8kboot.mac`) liest `MUTOS.SYS` per BDOS in 4-KB-Stuecken ueber das Fenster 4000H-7FFFH in EM-Segment 0,
+   schreibt die Konfigurationstabelle nach EM `D600H` (§8),
    liest `MUTOSIO.IMG` nach 8000H, prueft die Lage gegen den BIOS-Anfang, schiebt das Abbild nach 9000H und springt dorthin; der U8001 bleibt im Reset.  `M8KBOOT K` laedt nur den Kernel und startet den U8001 (Abnahmebetrieb).
 3. `mutoscpa` (`mutos_io/cpa/src/mutoscpa.mac`): Bedienmaske ueber BIOS `CONOUT` (Disketten waehlen, `r`), dann Start des U8001; Platte ueber die BIOS-Einspruenge `SELDSK`/`SETTRK`/`SETSEC`/`SETDMA`/`READ`/`WRITE` (synchron),
    Tastatur ueber `CONST`/`CONIN` im 50-Hz-ISR, Drucker als Treiberkern `PRN_*` (aus `IFSSPR`, E7 (b), Standard 7 Bit / ungerade Paritaet / 2 Stoppbits, einstellbar §7), Vektoren in der CP/A-Tabelle F700H.
-4. Kernel bootet bis `login:` bzw. `#`.  **Rueckweg nach CP/A:** nur bei Ladefehlern, solange das BDOS noch steht (Entscheidung des Projektinhabers 2026-12-07): `M8KBOOT` meldet den Fehler (`NOEM`, `NOSYS`, `NOIMG`, `BIGSYS`, `BIGIMG`, `OVERBI`, `RERR`, `BADI`, `BADCFG`) und kehrt mit Warmstart nach `A>` zurueck.  Auch die Pruefung `I = F7H` liegt im Lader vor dem Ueberschreiben des BDOS (gemessen 2026-12-07: `I` auf 0 gesetzt -> Meldung `M8KBOOT: I REGISTER IS NOT F7H`, `A>`, kein Sprung nach 9000H; `versuche/dbg/cpa_cpa_badi_voll.dbg`).  Nach dem Start von `mutoscpa` gibt es keinen Rueckweg (BDOS ueberschrieben); Fehler dort (`FEHLERHALT`) und das Herunterfahren von MUTOS enden in `HALT`, der Rechner wird ausgeschaltet -- kein Rueckweg gewollt.
+4. Kernel bootet bis `login:` bzw. `#`.  **Rueckweg nach CP/A:** nur bei Ladefehlern, solange das BDOS noch steht (Entscheidung des Projektinhabers 2026-12-07): `M8KBOOT` meldet den Fehler (`NOEM`, `NOSYS`, `NOIMG`, `BIGSYS`, `BIGIMG`, `OVERBI`, `RERR`, `BADI`, `BADCFG`, `BADFMT`) und kehrt mit Warmstart nach `A>` zurueck.  Auch die Pruefung `I = F7H` liegt im Lader vor dem Ueberschreiben des BDOS (gemessen 2026-12-07: `I` auf 0 gesetzt -> Meldung `M8KBOOT: I REGISTER IS NOT F7H`, `A>`, kein Sprung nach 9000H; `versuche/dbg/cpa_cpa_badi_voll.dbg`).  Nach dem Start von `mutoscpa` gibt es keinen Rueckweg (BDOS ueberschrieben); Fehler dort (`FEHLERHALT`) und das Herunterfahren von MUTOS enden in `HALT`, der Rechner wird ausgeschaltet -- kein Rueckweg gewollt.
 
 ## 2. Aufrufe (alle ohne Argument-Kenntnis des Emulators; Exit 77 ohne Emulator/Workbench/Werkzeugkette)
 
@@ -65,7 +66,7 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 | 30 | 1 | Ladelaufwerk (0 = aktuelles, 1 = A: ...) | 0 | K1 |
 | 31..34 | 4 | CP/A-Laufwerk je MUTOS-Einheit 0..3: 0..3 = A:..D:, 0FFH = nicht festgelegt (die Bedienmaske fragt) | 0FFH x4 | K3 |
 | 35 | 1 | Autostart: 0 = Bedienmaske wie bisher, 1 = ohne Maske starten | 0 | K3 |
-| 36..39 | 4 | Format-ID je Einheit (0 = Standard; fuer Plan 54a K6, `M8KBOOT` reicht sie nur durch, `M8KCFG` fragt sie noch nicht) | 0 x4 | K3 |
+| 36..39 | 4 | Format-ID je Einheit (0 = Standard, 1 = WEGA 9x512; andere lehnt `M8KBOOT` seit K5 ab; geht in `CFGTAB` und in die EM-Tabelle §8; `M8KCFG` fragt sie noch nicht) | 0 x4 | K3 |
 | 40..42 | 3 | Drucker (SIO A32 Kanal B): Werte fuer WR3, WR4, WR5 | 41H, 4DH, 28H (7O2) | K4 |
 | 43 | 1 | tty1: Zeitkonstante CTC 5AH Kanal 2 (Baud = 9600 / TC) | 1 | K4 |
 | 44..46 | 3 | tty1 (SIO A33 Kanal A): Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | K4 |
@@ -116,3 +117,26 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 **Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k4.py`):
 * Standardblock: die 36 `OUT` der seriellen Initialisierung (Ports 50H-5BH, 5EH, 5FH) sind in Folge und Wert gleich dem Stand vor K4 (Commit `00a8564`); ebenso mit Bloecken der Laenge 31 und 40.
 * Drucker 8N1, tty1 4800 8N1: `5AH` = 07 02; `51H` = 18 04 44 05 68 03 C1 01 1E; `5FH` = 18 18 04 44 03 C1 05 68 02 F0; gleich nach getippter Eingabe in `M8KCFG`.  Druckauftraege enden normal, an 5EH dieselben 63 Byte wie in C4.1, an 50H 44 Zeichen.
+
+## 8. Konfigurationstabelle im EM (Plan 54 K5)
+
+`M8KBOOT` schreibt in **beiden** Betriebsarten nach dem Kernel und bevor irgendetwas den U8001 freigibt einen 128-B-Record nach EM-Segment 0, `D600H`..`D67FH` (Routine `WRTAB`, Aufbau im Lesepuffer `1000H`, Kopie mit `COPYEM`): 24 Byte Tabelle im Layout `doc/plan/54a_k6_detail.md` §2.1, der Rest 0.
+
+| Offset | Inhalt |
+|---|---|
+| 0..3 | `M8KC` |
+| 4, 5, 6..7 | Version 1, Anzahl Einheiten 4, 0 |
+| 8 + 4*i | Format-ID der Einheit i (Patch-Block 36+i) |
+| 9 + 4*i | CP/A-Laufwerk (Patch-Block 31+i, **roh**: `0FFH` = die Maske fragt; die Wahl in der Maske geht nicht in die Tabelle ein) |
+| 10 + 4*i | Blockzahl, Wort, grossendig: Format 0 -> 608, Format 1 -> 1440, nie 0 |
+
+* Alter Block (belegte Laenge < 40): Format 0, Laufwerk `0FFH`.
+* **Unbekannte Format-ID (>= 2): Abbruch** `M8KBOOT: UNKNOWN DISK FORMAT IN PATCH BLOCK`, Warmstart nach `A>`, vor dem ersten Dateizugriff.  Grund: ein stilles Ersetzen durch 0 liesse `CFGTAB` (`mutoscpa`) und die EM-Tabelle (Kernel) auseinanderlaufen.
+* **Kernelgrenze:** `MUTOS.SYS` darf hoechstens 428 Records (54 784 B, Ende `D600H`) haben, sonst `MUTOS.SYS EMPTY OR OVER 53 KB` (vorher 64 KB).  (M80 rechnet `0D600H/128` vorzeichenbehaftet, daher steht 428 als Zahl in der Quelle.)
+* Noch **niemand wertet die Tabelle aus**: Kernel (K6.1) und `mutoscpa` (K6.2) behandeln jede Einheit wie bisher; ein im Block eingetragenes Format 1 bleibt bis dahin wirkungslos.
+
+**Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k5.py`):
+* EM-Segment 0 vorher mit einem Muster gefuellt; `M8KBOOT K` (Halt vor der Freigabe des U8001) und `M8KBOOT` (Halt bei 9000H), je mit Standardblock, mit Block `Format 0 0 0 1, Laufwerke FF 2 0 3` und mit Block der Laenge 31: Kernel `0000H..8DFFH` == Datei, `D600H..D67FH` == Soll, **alle uebrigen Byte des Segments unveraendert**.
+* Boot und Arbeitstests ueber CP/A (`cpa_lauf.boot`, `bewerten: no failure`) mit rohem Watchpoint `wpa em:D600..D67F` (U880 und U8001, Lesen und Schreiben) ab `A>`: 128 Schreibzugriffe des U880 (`M8KBOOT`), danach **kein Schreibzugriff**; der Auszug an der Bedienmaske und am Ende ist gleich dem Soll.
+* Befund: der U8001 **liest** den Record genau einmal (128 Byte, `copyseg`, PC `<<0>>%05BE` im Original): `newproc` von Prozess 0 kopiert das ganze Kernelsegment (`proc[0].p_addr = 0`, 256 Klicks) fuer den ersten Prozess.  Das ergaenzt die Aussage "kein Kernelbefehl adressiert ihn" in `doc/system/befund.md`; der Inhalt von Segment 0 bleibt davon unberuehrt.
+* Dasselbe mit dem natuerlich gebauten `mutos-plus`-Kernel (P3.4, `gastbau.py bauen`, 36 352 B, sha256 `a0e2a9c5...97e25`; `K1520_PLUS_KERNEL=<datei>`): `bewerten: no failure`, 128 Schreib- (nur `M8KBOOT`) und 128 Lesezugriffe (PC `<<0>>%05BE`).

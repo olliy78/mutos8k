@@ -38,6 +38,9 @@ nicht von `mutoscpa` (aendert die Festlegung in Plan 54 §4).  Geradzahlig ausge
 
 Blockzahl 16 Bit genuegt (`mutoscpa` begrenzt `bn < 4000H`); fuer Formate ab 16384 Bloecken (GIDE, Plan 51) wird Version 2 mit 32 Bit noetig -- dann ist die Version das Merkmal.
 Format 0 schreibt `M8KBOOT` **immer** mit Blockzahl 608 (nicht weglassen): ein veralteter Inhalt von frueheren Laeufen darf nie wirken.
+**Umgesetzt in K5** (2026-12-07, `doc/plus/cpa.md` §8) im Layout oben, mit diesen Festlegungen: geschrieben wird der ganze Record `D600..D67F` (Rest 0); Laufwerk roh aus dem Patch-Block (`FF` = nicht festgelegt);
+Format-ID >= 2 -> `M8KBOOT` bricht ab (kein Ersatz durch 0); `MUTOS.SYS` hoechstens 428 Records.  *Gemessen:* der Kernel schreibt dort nicht; `newproc` von Prozess 0 liest ganz Segment 0 einmal (`copyseg`).
+
 *Restrisiko (angenommen):* Wird der Kernel ohne `M8KBOOT` (UDOS-Weg) geladen und der EM-Speicher blieb seit einem CP/A-Lauf erhalten, gilt die alte Tabelle; die UDOS-`mutos_io` kann Format 1 nicht -- unter UDOS ist Format 1 nicht vorgesehen.
 
 ### 2.2 Kernel (K6.1, `rk.c`, `kernel/h/m8kc.h` neu)
@@ -83,7 +86,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 ### 2.4 Lader und Konfiguration (K6.5)
 
 * Patch-Block (K1) bekommt in einer spaeteren Version je Einheit Format-ID und Blockzahl (Version 2 des Blocks, Rest ist reserviert, Plan 54 §3).
-* `M8KBOOT`: schreibt die Tabelle §2.1 nach `D600` (ueber `COPYEM`, ein Record = 128 Byte) **nach** dem Kernel und kopiert `V_FMT` ins Abbild.
+* `M8KBOOT`: die Tabelle §2.1 (seit K5, `WRTAB`) und die Kopie der Formatbytes ins Abbild (`CFGTAB`+5..8, seit K3) sind vorhanden.
   Prueft beim Laden des Kernels (Zustandsautomat ueber den Lesestrom in `KPIECE`, jedes Zeichen gegen `M8KCFG1\0`): Marke gefunden -> Merker.  Ist eine Einheit nicht Format 0 und fehlt der Merker -> Meldung und `JP 0` (vor dem Ueberschreiben des BDOS).
 * `M8KCFG`: Format-Menue je Einheit (0, 1); bei Format != 0 der Hinweis, dass der Kernel `M8KCFG1` unterstuetzen muss.  Die Wurzeleinheit (aus `rootdev`) darf nur Formate waehlen, zu denen `swplo`/`nswap` des Kernels passen (§3 K6.4).
 

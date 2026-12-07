@@ -15,6 +15,9 @@
 ;   programmed, per 4 KB piece: A22 page, DI, OUT (0A9H),38H (EM RAM on, U8001 in reset),
 ;   wait for PIO A bit 6 (8-bit mode), LDIR, OUT (0A9H),3CH, EI.  The copy loop and the
 ;   stack lie outside the window (the TPA is not touched by the window mapping).
+; Configuration table (plan 54 K5, layout plan 54a 2.1): in both modes, after the kernel and before anything starts the
+;   U8001, one 128-byte record is written to EM segment 0, D600H..D67FH (free range D586H..EC00H, never touched by the
+;   kernel): 24 bytes of table, the rest 0.  Therefore the kernel file must end at or below D600H.
 ; All BDOS calls come first; only after the last one the BDOS is overwritten (LDDR).
 ; Errors before that print a text through BDOS 9 and end with a warm boot.
 	.Z80
@@ -26,7 +29,8 @@ BUF	EQU	1000H		; kernel read buffer (4 KB)
 IMGBUF	EQU	8000H		; image buffer
 IMGMAX	EQU	120		; records (128 B) of the image buffer: 8000H..BBFFH
 RECSIZ	EQU	128
-KRECS	EQU	512		; kernel limit 64 KB = 512 records
+TABADR	EQU	0D600H		; EM address of the configuration table (record boundary)
+KRECS	EQU	428		; kernel limit = TABADR/128 records (literal: M80 divides signed), below the table
 STACK	EQU	0FF0H
 ICOUNT	EQU	0FFEH		; K mode: INT-16 counter (word), listed in doc/plus/cpa/c2_3_lader.md
 INTVEC	EQU	0F700H		; CP/A interrupt table page (I = F7H)
@@ -45,7 +49,7 @@ START:	JP	INIT		; the patch block below must sit at file offset 128 (address 018
 ;   30     load drive: 0 = current drive, 1 = A: ...
 ;   31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = not fixed: the operator mask asks)   [K3]
 ;   35     autostart (0 = operator mask as before, 1 = start without the mask)                         [K3]
-;   36..39 format id per unit (0 = standard; reserved for plan 54a K6, only passed on, M8KCFG does not ask) [K3]
+;   36..39 format id per unit (0 = standard, 1 = WEGA 9x512; others are refused; M8KCFG does not ask yet) [K3]
 ;   40..42 printer (SIO A32 B): WR3, WR4, WR5                                                          [K4]
 ;   43     tty1: time constant of CTC 5AH channel 2 (baud = 9600 / TC)                                 [K4]
 ;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
@@ -131,6 +135,8 @@ TAILNX:	INC	HL
 TAILEN:	LD	SP,STACK
 	CALL	CHKCFG		; patch block valid? (before the first file access)
 	JP	NZ,BADCFG
+	CALL	CHKFMT		; only known format ids
+	JP	C,BADFMT
 	CALL	EMINIT
 	JP	C,NOEM
 ; --- kernel: MUTOS.SYS in 4 KB pieces into EM segment 0 from 0000H ---------------------
@@ -153,7 +159,7 @@ KPIECE:	LD	HL,BUF
 	LD	D,0
 	ADD	HL,DE
 	LD	(KRTOT),HL
-	LD	DE,KRECS+1	; more than 512 records = more than 64 KB
+	LD	DE,KRECS+1	; more than KRECS records: would reach the table
 	OR	A
 	SBC	HL,DE
 	JP	NC,BIGSYS
@@ -172,6 +178,8 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,H
 	OR	L
 	JP	Z,BIGSYS	; empty file
+	CALL	WRTAB		; configuration table -> EM D600H (both modes, U8001 still in reset)
+	JP	C,NOEM
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
 	LD	A,(MODEK)
 	OR	A
@@ -282,6 +290,8 @@ RERR:	LD	DE,T_RERR
 	JR	FAIL
 BADCFG:	LD	DE,T_BADC
 	JR	FAIL
+BADFMT:	LD	DE,T_BADF
+	JR	FAIL
 BADI:	LD	DE,T_BADI
 FAIL:	LD	C,9
 	CALL	BDOS
@@ -320,6 +330,70 @@ CKBAD:	OR	0FFH		; NZ
 CFGSIG:	IRP	C,<'M','8','K','C','F','G'>
 	DEFB	(NOT C) AND 0FFH
 	ENDM
+; --- CHKFMT: carry = a format id in the block is unknown (0 and 1 are known).  A block without the field passes. ---
+CHKFMT:	LD	A,(CFG+7)
+	CP	CFGK3
+	JR	C,FMTOK
+	LD	HL,CFG+36
+	LD	B,4
+FMTLP:	LD	A,(HL)
+	CP	2
+	CCF			; carry = id >= 2
+	RET	C
+	INC	HL
+	DJNZ	FMTLP
+FMTOK:	OR	A
+	RET
+; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---
+; Layout (plan 54a 2.1, big endian): 'M8KC', version 1, 4 units, 2 x 0; per unit format id, CP/A drive (0FFH = the
+; operator mask asks), block count (word: format 0 = 608, format 1 = 1440; never 0).  A block with used length < 40
+; has no such fields: format 0, drive 0FFH.
+WRTAB:	LD	HL,BUF		; clear the whole record
+	LD	DE,BUF+1
+	LD	BC,RECSIZ-1
+	LD	(HL),0
+	LDIR
+	LD	HL,TABHDR
+	LD	DE,BUF
+	LD	BC,6
+	LDIR
+	LD	HL,BUF+8	; HL = entry, DE = drive field of the unit in the block
+	LD	DE,CFG+31
+	LD	B,4
+WRUNIT:	PUSH	BC
+	LD	BC,00FFH	; B = format 0, C = drive not fixed (old block)
+	LD	A,(CFG+7)
+	CP	CFGK3
+	JR	C,WRENT
+	PUSH	HL
+	LD	HL,5		; format id of the same unit: 5 bytes behind the drive
+	ADD	HL,DE
+	LD	B,(HL)
+	POP	HL
+	LD	A,(DE)
+	LD	C,A
+WRENT:	LD	(HL),B
+	INC	HL
+	LD	(HL),C
+	INC	HL
+	LD	A,B
+	OR	A
+	LD	BC,608		; format 0
+	JR	Z,WRBLK
+	LD	BC,1440		; format 1 (CHKFMT: no other id)
+WRBLK:	LD	(HL),B		; big endian
+	INC	HL
+	LD	(HL),C
+	INC	HL
+	INC	DE
+	POP	BC
+	DJNZ	WRUNIT
+	LD	HL,TABADR
+	LD	(EMADR),HL
+	LD	C,1		; one record
+	JP	COPYEM
+TABHDR:	DEFM	'M8KC'
+	DEFB	1,4		; version, number of units
 ; --- OPENF: DE = file name (11 bytes); open through a fresh FCB; Z = not found ----------------
 OPENF:	LD	HL,FCBBUF
 	LD	A,(CFGDRV)	; load drive from the patch block (0 = current drive)
@@ -473,7 +547,7 @@ T_NOEM:	DEFM	'M8KBOOT: NO EM'
 	DEFB	13,10,'$'
 T_NOSY:	DEFM	'M8KBOOT: MUTOS.SYS NOT FOUND'
 	DEFB	13,10,'$'
-T_BIGS:	DEFM	'M8KBOOT: MUTOS.SYS EMPTY OR OVER 64 KB'
+T_BIGS:	DEFM	'M8KBOOT: MUTOS.SYS EMPTY OR OVER 53 KB'
 	DEFB	13,10,'$'
 T_NOIM:	DEFM	'M8KBOOT: MUTOSIO.IMG MISSING OR EMPTY'
 	DEFB	13,10,'$'
@@ -484,6 +558,8 @@ T_OVER:	DEFM	'M8KBOOT: MUTOSIO.IMG REACHES INTO THE BIOS'
 T_RERR:	DEFM	'M8KBOOT: READ ERROR'
 	DEFB	13,10,'$'
 T_BADC:	DEFM	'M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)'
+	DEFB	13,10,'$'
+T_BADF:	DEFM	'M8KBOOT: UNKNOWN DISK FORMAT IN PATCH BLOCK'
 	DEFB	13,10,'$'
 T_BADI:	DEFM	'M8KBOOT: I REGISTER IS NOT F7H'
 	DEFB	13,10,'$'

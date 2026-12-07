@@ -41,9 +41,9 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
   Blockraum ab Zylinder 0, ohne die Label-Spur 0 (26 x 128, EBCDIC `ERMAP`/`VOL1MUTOS`, Sektorlaengen-Kennung -- *keine* Ladespur, `doc/plan/39_mutos8000.md` Zeile 997); gemessen/gelesen in `k1520emu: data/formats.yaml` Zeile 1489, Angabe des Projektinhabers 2026-12-07);
   2 = groesseres Format fuer GIDE (spaeter).
   Entscheidung des Projektinhabers 2026-12-07: **Format 1 braucht kein Spur-0-Label** (das ist ein IBM-3740-Etikett fuer die UDOS-Werkzeuge `FORM.M`/`COPY.M`, die mit dem WEGA-Format ohnehin nichts anfangen; der Kernel liest es nicht).  Das Label im Dateisystem (`s_fname`/`s_fpack` im Superblock) genuegt.  `mutoscpa` nimmt Sektorlaenge und Geometrie aus dem Format der Einheit.  Gebootet wurde von MUTOS-Disketten nie (kein Bootsektor); unter CP/A laedt `M8KBOOT` Kernel und Abbild als Dateien.
-* **Konfigurationstabelle im EM** (statt Postfach-Abfrage; Postfach und Klasse 5 bleiben unberuehrt): `mutoscpa` schreibt sie vor dem Start des U8001 in EM-Segment 0
-  (freier Bereich `D586`..`EC00` laut CLAUDE.md -- *abgeleitet, im ersten Schritt zu pruefen*, dass der Kernel dort nichts schreibt/loescht).
-  Inhalt: Kennung `M8KC`, Version, je Einheit CP/A-Laufwerk, Format-ID, Blockzahl (32 Bit).
+* **Konfigurationstabelle im EM** (statt Postfach-Abfrage; Postfach und Klasse 5 bleiben unberuehrt; Layout 54a §2.1): `M8KBOOT` schreibt sie vor dem Start des U8001 in EM-Segment 0
+  (freier Bereich `D586`..`EC00` laut CLAUDE.md -- in K5 *gemessen*: der Kernel schreibt/loescht dort nichts).
+  Inhalt: Kennung `M8KC`, Version, je Einheit Format-ID, CP/A-Laufwerk, Blockzahl (16 Bit).
 * Der **neue Kernel** liest die Tabelle (`rkopen`/`rkstrategy`: Grenze je Einheit statt fest `0x260`); fehlt die Kennung (UDOS, anderes `mutos_io`), gilt Format 0.
   Der **Bestandskernel** liest sie nicht und nimmt Format 0 an.  Das ist Plan 49 B3 und eine Abweichung (`doc/plus/abweichungen.md`).
 * **Schutz gegen falsche Kernelwahl:** Der neue Kernel traegt eine feste Kennung "versteht M8KC" im Image.  Ist ein Format ausser 0 konfiguriert und fehlt die Kennung im Kernel,
@@ -58,7 +58,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 | K2 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §5, `tests/test_plus_cpa_lader.py::test_m8kcfg_*`) | `M8KCFG.COM` (Dialog, Schreiben, Pruefsumme) | Gastlauf: Wert aendern, `M8KBOOT` bootet mit neuem Wert (z. B. anderer Dateiname) |
 | K3 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §6, `tests/test_plus_cpa_k3.py`) | Parameter 2 und 3 (Laufwerkstabelle, Autostart) in `mutoscpa` | Boot mit vertauschten Laufwerken; Autostart bis `login:` ohne Tasten |
 | K4 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §7, `tests/test_plus_cpa_k4.py`) | Parameter 4 und 5 (Drucker, tty1) | Drucker-/tty-Tests aus Plan 48 C4 mit geaenderten Werten |
-| K5 | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
+| K5 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §8, `tests/test_plus_cpa_k5.py`) | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
 | K6 | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
 
 | K7 | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv/Emulatorprojekt abgestimmt |

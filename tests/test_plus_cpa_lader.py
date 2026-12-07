@@ -131,7 +131,7 @@ def test_k_modus(tmp_path):
     em = open(os.path.join(arbeit, "em.log")).read().splitlines()
     reset = [ln.split()[3] for ln in em if ln.split()[2:3] == ["RESET16"]]
     assert reset[-1] == "0" and reset[-2] == "1", reset
-    assert sum("OUT PIO B-Daten=38" in ln for ln in em) == 10, "one presence test + nine 4 KB pieces"
+    assert sum("OUT PIO B-Daten=38" in ln for ln in em) == 11, "one presence test + nine 4 KB pieces + configuration table"
     n = _bytes_hinter(log, "d 0xffe 2")
     assert n[0] + 256 * n[1] >= 1, "INT-16 counter"
     w = _bytes_hinter(log, "d em:6 2")
@@ -157,7 +157,7 @@ def test_fehlerpfade(tmp_path):
     com = _com()
     faelle = [
         ("fehlt", {"M8KBOOT.COM": com}, "MUTOS.SYS NOT FOUND"),
-        ("zugross", {"M8KBOOT.COM": com, "MUTOS.SYS": b"\x55" * (65536 + 128)}, "OVER 64 KB"),
+        ("zugross", {"M8KBOOT.COM": com, "MUTOS.SYS": b"\x55" * (65536 + 128)}, "OVER 53 KB"),
         ("keinimg", {"M8KBOOT.COM": com, "MUTOS.SYS": kern}, "MUTOSIO.IMG MISSING"),
         ("img_gross", {"M8KBOOT.COM": com, "MUTOS.SYS": kern, "MUTOSIO.IMG": b"\x11" * 16000}, "TOO BIG"),
         ("img_bios", {"M8KBOOT.COM": com, "MUTOS.SYS": kern, "MUTOSIO.IMG": b"\x11" * 15200}, "REACHES INTO THE BIOS"),
