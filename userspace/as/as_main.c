@@ -159,16 +159,14 @@ int n;
 				obtab[fd].ob_n++;
 			}
 			obtab[fd].ob_p = d;
-			return;
+			break;
+		big:		/* W7w: big/default inside the switch -- the original keeps the `jr` to the break label behind fatal() */
+			oflush(fd);
 		default:
-			goto direct;
-		}
-big:
-		oflush(fd);
-direct:
-		if (write(fd, p, n) < 0) {
-			error("fatal output error");
-			fatal();
+			if (write(fd, p, n) < 0) {
+				error("fatal output error");
+				fatal();
+			}
 		}
 	}
 }

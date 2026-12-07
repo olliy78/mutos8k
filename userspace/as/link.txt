@@ -8,3 +8,4 @@ as_code.c noopt
 as_main.c
 as_dir.c
 as_tab.c noopt
+as_hash.c

@@ -137,7 +137,9 @@ Reihenfolge danach:
    (+32 B: zwei doppelte Fehlermeldungen in `exprdo`/`asmdir`), 4659/5891 matching.  Dann `exprdo` GLEICH, `secdir` bis auf eine c2x-R5-Stelle; 4713/5891, data 13680.
    Dann `yylex` (0AA8) bis auf 4 B Blocklage, R3/R5/R10/R32 fuer as aus (`as` jetzt ganz mit dem ausgelieferten c2), `secdir` gleich; 4756/5891.
    Dann 13C8 und ab 2DCC: `plzlook`, `symdef`, `passini`, `main`, `nodeset` (gehoert zu `as_dir`) gleich; 4858/5891.
-   Naechste Schritte: noopt-Gruppe ab 448A, `iniput`, data -26 B, bss -20 B; c2x-Punkte (Blocklagen, `inlist`, `mkpair`).
+   Dann 448A = `tabmsg` (nie aufgerufen, die 26 B Daten), hashfind.. als optimiertes Modul `as_hash.c`, R42 aus: text 22092 und data 13706 = Original,
+   5011/5891, 20392 B an gleicher Stelle.
+   Naechste Schritte: `iniput`, bss -20 B, libc-Teil; c2x-Punkte (Blocklagen `yylex`/`cpool`, `inlist`, `mkpair`).
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:

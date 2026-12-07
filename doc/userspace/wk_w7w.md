@@ -90,8 +90,20 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
 * Beobachtung (*Annahme* Verhalten des aelteren c2): an vier Stellen des optimierten Originals steht nach einem Aufruf ein `jr` auf den
   unmittelbar folgenden Befehl (30FA in `owrite` nach `fatal()`, 4116 in `iniput` nach `error()`, 44E2, 497A).
 
+## Sechster Schritt: die Gruppe ab 448A (`as_tab.c` / `as_hash.c`)
+* **448A = `tabmsg`:** eine nie aufgerufene Fehlerausgabe (wie `error()`, aber nach Listing oder stderr, ohne Zaehler), unoptimiert; ihre drei
+  Strings bei 8A52 sind genau die 26 fehlenden Datenbytes.  Ergaenzt in `as_tab.c` (Name *Annahme*).  data jetzt gleich (13706).
+* **hashfind..symget sind im Original optimiert** (JR, Prolog inline), nur `tabmsg` nicht: eigenes Modul `as_hash.c` hinter `as_tab.c` (noopt).
+* Quellformen (Schnipsel): `register char c; if (c = *p++) { h <<= 4; h += c; }` in `hashfind`/`hashins` (char: die Erweiterung laeuft ueber r3
+  wie im Original); `symget`: `if (!(sp = hashfind(yytext, 0)))` und die Pruefung auf 0x102/0x128 als `switch` mit zwei Faellen (r2 einmal geladen).
+* `owrite`: `big:` und `default:` stehen IM `switch` -- das `jr` auf den Folgebefehl hinter `fatal()` ist der Sprung zum break-Label, hinter dem c1
+  die Verteilung anhaengt (gilt auch fuer 497A in `symget`; die Beobachtung aus dem fuenften Schritt ist damit Quellform, kein c2-Verhalten).
+* R42 (`test MEM`) fuer as aus: das Original behaelt `ld -14(fp),r3 ; test r3` in `hashfind`.
+* Messung (419 s): **text 22092 = Original**, data 13706 = Original, bss 17724 (Original 17744); 20392 von 35798 Byte an gleicher Stelle;
+  5011/5891 matching.  Abweichende Funktionen: `yylex` (+4), `inlist` (-6), 1AB6 `mkpair` (+4), `cpool` (+2), `iniput` (-4), libc-Teil.
+
 ## Offen
 1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool`,
-   `jr` auf den Folgebefehl (`owrite`, `iniput`).  Die R5-Frage ist durch `C2_AUS` erledigt.
-2. noopt-Gruppe ab 448A (`as_tab.c`), `iniput` (40A4), `owrite`, `tracel`/31BA, `error`/35A8, `upname`/`upstr`-Rest, data -26 B, bss -20 B,
+   `jr` auf den Folgebefehl in `iniput` (vermutlich ebenfalls Quellform, s. sechster Schritt).  Die R5-Frage ist durch `C2_AUS` erledigt.
+2. `iniput` (40A4), bss -20 B,
    libc-Teil (`wk_w7v.md`).

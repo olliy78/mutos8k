@@ -133,8 +133,9 @@ C2_AUS = {"ld": {"R32", "R43"},
          # form of the original as: its listing keeps `inc r15,#2 ; ld @r15,x`, `xorb ; ldb @r2,rl4` and `cp MEM,#k` (doc/userspace/wk_w7i.md)
          # W7w: R3/R10/R32 (keep the second xorb behind a compare chain): the original as drops it at all 6 sites of the pattern (scan of as.lst);
          # R5 (`ld rA,rB ; test rB` -> `test rA`, `ld DST,rB` -> `ld DST,rA`): the original keeps `test r13` (secdir), `test r3` and
-         # `ld yytchar,r3` (yylex, unput) -- doc/userspace/wk_w7w.md
-         "as": {"R1", "R2", "R4", "R45", "R3", "R10", "R32", "R5"}}
+         # `ld yytchar,r3` (yylex, unput); R42 (`test MEM`): the original keeps `ld -14(fp),r3 ; test r3` in hashfind (as_hash.c) --
+         # doc/userspace/wk_w7w.md
+         "as": {"R1", "R2", "R4", "R45", "R3", "R10", "R32", "R5", "R42"}}
 # ... and the reverse: R11-R14 were measured on sh only.  Applied to the other programs they break byte identity
 # (measured after the us-sh merge: cat 4060/4072, login 9902/9904 B), so they are off for every program except sh.
 C2_NUR_SH = {"R11", "R12", "R13", "R14", "R16"}
