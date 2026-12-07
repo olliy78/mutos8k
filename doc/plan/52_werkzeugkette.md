@@ -120,7 +120,7 @@ Weiter: Abschnitt 5c.
 (c1, as: auch der Normalbau erreicht das Original nicht) oder Kleinkram; beides geht in eigene Pakete.
 
 Reihenfolge danach:
-1. **W6-Fortsetzung: c1-Quelle.**  c1 mit xcc 7069/7970 Befehle, 86 Bloecke; Normalbau auf gleichem Niveau (W6m 7057/7970).
+1. **ERLEDIGT 2026-12-07 (W6n, `wk_w6n.md`): c1 mit xcc BYTEGLEICH (35758/35758 B), 53 von 55 Programmen; offen as, adb.**  (Stand davor:) c1 mit xcc 7069/7970 Befehle, 86 Bloecke; Normalbau auf gleichem Niveau (W6m 7057/7970).
    Rest laut `wk_w10ao.md`: 8 fehlende BSS-Bytes (verschieben ~23 Datenadressen), Blocklage in `cexpr`, `cbranch`, `getree`,
    fehlende `BIT`-Umsetzung in `unoptim` (494C), fremdes `atof`.  Ziel: c1 mit xcc bytegleich (`XCC_GLEICH`).
 2. **W7-Fortsetzung: as-Quelle.**  as mit xcc 4140/5891, Normalbau 4155/5891 (`wk_w10ac.md`); as_code nur mit c2x-Schalter `S`.

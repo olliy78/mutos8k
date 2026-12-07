@@ -95,7 +95,7 @@ PROGRAMME = {
 # ld: R32 (1 site, symreloc) and R43 (1 site, getfile) would add an XORB the original does not have (measured, doc/userspace/wk_w13.md)
 C2_AUS = {"ld": {"R32", "R43"},
           "cpp": {"R42", "R2"},       # one site in dodef keeps `test r3`, doc/userspace/wk_w2.md; W10am: R2 (late deletion of a dead xorb) is off: the original keeps all 18 (xorb count 142 = model without R2)
-          "c1": {"R5", "R5T", "R45", "R4"},  # match x2, sdelay, rcexpr keep `ld r13,r2 ; test r2`; rcexpr hash switch keeps `xor r2,r2` (doc/userspace/wk_w6.md part 5); cexpr keeps `CP mem,#k` in chains (no R0 reuse, part 6)
+          "c1": {"R%d" % k for k in range(1, 134)} | {"R5T"},   # W6 (2026-12-07): c1 was built by the shipped c2 itself (like c2, wk_w10an.md): ALL model rules off; the source forms (bitnum, bitop, cbranch, getree) carry the block layout
          "sh": {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R30", "R31", "R32", "R42", "R45", "R70"} | {"R%d" % k for k in range(17, 134)} | {"R15"},   # W10ar: ALL general rules off, only the sh group R11-R14, R16 (c2x letter H) fires in sh (measured over the 20 modules); R15 does not exist
          # od: R3 would put an XORB before the `jr` into the switch dispatch (`switch(*p++)` after `*p == '-'`); the original has none (1 site, measured)
          "od": {"R3"},
@@ -314,6 +314,8 @@ def xcc_je_modul(name, v, ar, einst):
     (the shipped c2).  Reason: c2x is 6-7 KB bigger than c2 and as_code (encode, 61K heap with c2) does not fit in the 64 KB segment
     (F5).  Modules with a site keep the program's full letter set (as before W10y).  Single-file programs and missing .s texts: unchanged."""
     import c2gegen
+    if name == "c1":       # W6: plain cc -O everywhere; only c12.c has the one BIT site c2x must undo (letter B of c2xc1)
+        return dict(einst, flags={"c10.c": "B", "c11.c": None, "c12.c": "B", "c13.c": None})
     bd = os.path.join(ar, "bau", "neu_s")
     if not os.path.isdir(bd):       # W10ar: sh is built from the variant v7fix (plain cc -O texts in v7fix_s)
         bd = os.path.join(ar, "bau", "v7fix_s")
@@ -393,7 +395,7 @@ def cmd_xccgap(a):
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
 # `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
 XCC_STICHPROBE = ("as",)
 # W10ar: sh is built from the V7 source variant v7fix (doc/userspace/sh.md): bau --variante v7fix gives work/bau/v7fix.bin, compared with --ist v7fix
 XCC_VARIANTE = {"sh": "v7fix"}

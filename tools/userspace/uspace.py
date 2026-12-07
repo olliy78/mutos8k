@@ -461,6 +461,12 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
                 rr = gast_as.gast_befehle(os.path.join(arbeit, "%s_s%d" % (name, gi)), qs, bs, rs, frist=frist, ausgabe={})
                 for f in grp:
                     sdict[f[:-2] + ".s"] = (rr.get(f[:-2] + ".s") or b"").decode("latin-1")
+        if os.environ.get("USERSPACE_KEEPS") and xcc and not asm:
+            # W6 debugging: the .s of every .c module as xcc produces it (`xcc -O -S -X..`), written to arbeit/NAME.keep.MODUL.s
+            for f in (x for x in cs if x.endswith(".c")):
+                bs = ["cd /tmp;%s %s%s -S -I/mnt /mnt/%s >>%s.err2 2>&1;cd /mnt" % (cc_von(f), cfl_von(f), xf(f) if "-O" in cfl_von(f).split() else "", f, name)]
+                rr = gast_as.gast_befehle(os.path.join(arbeit, "%s_k" % name), dict(q), bs, [f[:-2] + ".s", name + ".err2"], frist=frist, ausgabe={})
+                open(os.path.join(arbeit, "%s.keep.%s.s" % (name, f[:-2])), "wb").write(rr.get(f[:-2] + ".s") or b"")
         erg[name] = {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
                      "s": sdict, "dauer": aus.get("dauer", 0.0)}
         log("%s: %s, %d s wall clock" % (name, "binary %d B" % len(r[name]) if r.get(name) else "NO binary", aus.get("dauer", 0)))

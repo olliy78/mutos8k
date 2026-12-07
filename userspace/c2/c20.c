@@ -596,6 +596,10 @@ register char *s;
 #ifdef C2X_C1
 		if (c == '1')
 			xfl3 |= XRC1;
+		if (c == '2')
+			xfl3 |= XRC2;
+		if (c == 'B')
+			xfl3 |= XRC3;
 #endif
 #ifdef C2X_C1
 		if (c == 'M')
@@ -720,7 +724,7 @@ char **argv;
 			xcvpass();	/* c2x -xV: R72-R76 (convert, W10ak) */
 #endif
 #ifdef C2X_C1
-		if (xfl3 & XRC1)
+		if (xfl3 & (XRC1 | XRC2 | XRC3))
 			xc1pass();	/* c2x -x1: R62, R48 (c1, W10ao) */
 		if (xfl3 & XRMK)
 			xmkpass();	/* c2x -xM: R49-R58 (mkfs, W10ar) */
