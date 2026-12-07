@@ -33,7 +33,7 @@ prf.o: $(SRC)/prf.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/prf.c
 rdwri.o: $(SRC)/rdwri.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/rdwri.c
-rk.o: $(SRC)/rk.c $(SRC)/param.h
-	cc -O -Dusrseg=usegm -I$(SRC) -c $(SRC)/rk.c
+rk.o: $(SRC)/rk.c $(SRC)/param.h $(SRC)/m8kc.h
+	cc -O -DPLUSCFG -Dusrseg=usegm -I$(SRC) -c $(SRC)/rk.c
 sig.o: $(SRC)/sig.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sig.c

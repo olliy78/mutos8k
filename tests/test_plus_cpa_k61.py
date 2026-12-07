@@ -1,0 +1,141 @@
+"""Guard for plan 54a K6.1: the mutos-plus kernel takes the block limit per unit from the table at EB80H (rkblks, kernel/c/rk.c).
+
+Guest (`gast`), over CP/A; needs K1520_PLUS_KERNEL=<mutos_1216 built by tools/plus/gastbau.py>:
+(a) table signature cleared by the debugger before the U8001 starts: work tests pass, block 608 -> ENXIO on every unit;
+(b) patch block with format 1 on unit 3 (1440 blocks): blocks 1000 and 1439 reach the mailbox (the U880 side cannot read them yet:
+    mutoscpa learns format 1 in K6.2, so EIO is expected), block 1440 -> ENXIO, unit 2 stays at 608;
+(c) the marker "M8KCFG1\\0" is in the kernel image.
+The raw device is read by a small program (errno is the measured value); the block numbers are watched at the mailbox (D53CH).
+Keep the probe of block 607 before the one of block 400: in the order 400, 607 the U880 side once did not come back from the BIOS read
+(unreadable sector behind the end of the 26 x 128 disk, doc/plus/gastbau.md 9).
+"""
+import os
+import re
+
+import pytest
+
+from test_plus_cpa_k5 import _konfig
+from test_plus_cpa_lader import _com, _need
+
+import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
+import cpa_lauf  # noqa: E402
+
+gast = pytest.mark.gast
+ENXIO, EIO = 6, 5
+
+PROBE_C = """extern int errno;
+long atol();
+long lseek();
+int buf[256];
+
+main(argc, argv)
+char **argv;
+{
+	int fd, n;
+	long blk;
+
+	fd = open(argv[1], 0);
+	blk = atol(argv[2]);
+	lseek(fd, blk << 9, 0);
+	errno = 0;
+	n = read(fd, buf, 512);
+	printf("fd=%d n=%d errno=%d\\n", fd, n, errno);
+}
+"""
+
+
+def _kern():
+    datei = os.environ.get("K1520_PLUS_KERNEL")
+    if not datei:
+        pytest.skip("set K1520_PLUS_KERNEL to a mutos_1216 built by tools/plus/gastbau.py")
+    with open(datei, "rb") as f:
+        return f.read()
+
+
+def test_marke_im_kernel():
+    """(c) the loader (K6.6) searches the image for these 8 bytes."""
+    assert _kern().count(b"M8KCFG1\0") == 1
+
+
+def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=()):
+    """Boot over CP/A, run `tests` (gastbau.TESTS entries) and then one probe per (unit, block).
+    -> ({(unit, block): (n, errno)}, set of block numbers seen in the mailbox during the probes, outputs)."""
+    arbeit = str(tmp_path)
+    null = os.path.join(arbeit, "null4.bin")
+    with open(null, "wb") as f:
+        f.write(bytes(4))
+    original = cpa_lauf.skript
+
+    def skript(a, disketten, befehle, frist, schirm=False):
+        text, nr = original(a, disketten, befehle, frist, schirm)
+        z = text.splitlines()
+        if loeschen:        # the loader has written the table, the U8001 is still in reset (control mask)
+            i = z.index('gscreen "ready (r)" 300000000') + 1
+            z[i:i] = ["load %s em:EB80" % null, "d em:EB80 8"]
+        i = next(k for k, ln in enumerate(z) if ln.startswith("keys /tmp/rkp\\s"))
+        z[i:i] = ["wpa em:D53C..D53F"]
+        return "\n".join(z) + "\n", nr
+
+    monkeypatch.setattr(cpa_lauf, "skript", skript)
+    import gastbau
+    quellen = gastbau.testdateien(arbeit)
+    quellen["rkp.c"] = PROBE_C
+    befehle = [b for _, b in tests] + ["cc -o /tmp/rkp rkp.c >/tmp/cc.log 2>&1"]
+    befehle += ["/tmp/rkp /dev/rrk%d %d >/tmp/r%d 2>&1" % (u, b, k) for k, (u, b) in enumerate(proben)]
+    platte = cpa_disk.bootdiskette(arbeit, kernel=_kern(), com=com)
+    rueck = [n for n, _ in tests] + ["cc.log"] + ["r%d" % k for k in range(len(proben))]
+    erg = cpa_lauf.gast_befehle(os.path.join(arbeit, "boot"), quellen, befehle, rueck, boot_hfe=platte, schirm=True,
+                                ausfuehrbar=["ps", "pstat"], frist=4_000_000_000)      # a hang in the CP/A BIOS must not cost 20 minutes per marker
+    werte = {}
+    for k, p in enumerate(proben):
+        t = (erg["r%d" % k] or b"").decode("latin-1")
+        m = re.search(r"fd=(\d+) n=(-?\d+) errno=(\d+)", t)
+        assert m, (p, t, erg["cc.log"])
+        werte[p] = (int(m.group(2)), int(m.group(3)))
+    with open(os.path.join(arbeit, "boot", "lauf.log"), errors="replace") as f:
+        log = f.read()
+    # mb_blk: long, big endian, D53C..D53F; one request writes the four bytes in ascending order
+    bytes_ = [(int(m.group(1), 16), int(m.group(2), 16))
+              for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?(D53[C-F])\)?=([0-9A-F]{2}).*U8001", log, re.M)]
+    bloecke = set()
+    for i in range(len(bytes_) - 3):
+        if [a for a, _ in bytes_[i:i + 4]] == [0xD53C, 0xD53D, 0xD53E, 0xD53F]:
+            bloecke.add(int.from_bytes(bytes(v for _, v in bytes_[i:i + 4]), "big"))
+    print("probes (n, errno):", werte)
+    print("mailbox blocks >= 608 during the probes:", sorted(b for b in bloecke if b >= 608))
+    assert bloecke, "watchpoint on mb_blk saw nothing"
+    return werte, bloecke, erg, log
+
+
+@gast
+def test_ohne_tabelle(tmp_path, monkeypatch):
+    """(a) no valid table: the old limit 608 on every unit, the system works as before."""
+    _need()
+    _kern()
+    import gastbau
+    proben = [(2, 607), (2, 400), (0, 608), (1, 608), (2, 608), (3, 608)]
+    werte, bloecke, erg, log = _lauf(tmp_path, monkeypatch, proben, loeschen=True, tests=gastbau.TESTS)
+    assert re.search(r"EB80:?\s+00 00 00 00 01 04", log), "table signature not cleared"
+    assert gastbau.auswerten(erg), "work tests failed"
+    assert werte[(2, 400)] == (512, 0)
+    assert werte[(2, 607)] == (-1, EIO), "inside the kernel limit; the 26 x 128 disk ends before (U880 error)"
+    for u in range(4):
+        assert werte[(u, 608)] == (-1, ENXIO), u
+    assert 607 in bloecke and not [b for b in bloecke if b >= 608]
+
+
+@gast
+def test_mit_tabelle_format1(tmp_path, monkeypatch):
+    """(b) unit 3 has 1440 blocks: the kernel passes them on to the U880 side."""
+    _need()
+    _kern()
+    proben = [(2, 607), (2, 400), (2, 608), (3, 1000), (3, 1439), (3, 1440)]
+    werte, bloecke, _, _ = _lauf(tmp_path, monkeypatch, proben, com=_konfig((0, 0, 0, 1), (0xFF,) * 4))
+    assert werte[(2, 400)] == (512, 0)
+    assert werte[(2, 607)] == (-1, EIO), "inside the kernel limit; the 26 x 128 disk ends before (U880 error)"
+    assert werte[(2, 608)] == (-1, ENXIO)
+    assert werte[(3, 1000)] == (-1, EIO), "not rejected by the kernel; the U880 side fails (until K6.2)"
+    assert werte[(3, 1439)] == (-1, EIO)
+    assert werte[(3, 1440)] == (-1, ENXIO)
+    assert {1000, 1439} <= bloecke
+    assert not {608, 1440} & bloecke

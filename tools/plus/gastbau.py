@@ -31,6 +31,7 @@ gastlauf = basis.gastlauf
 PLUS = os.path.join(G.WURZEL, "kernel", "plus")
 NICHT_AUF_DISK = ("README.md",)
 CMD_HFE = "a5120_mutos8000_cmd_mfm.hfe"
+FREI_VON, FREI_BIS = 0xD586, 0xEB80      # free range of kernel segment 0: behind the mailbox, below the table of M8KBOOT
 MAKE = "vmake"     # guest make program on /mnt: "vmake" (V7 make, default, plan 47 P3.4) or "make" (own make)
 VMAKE_BIN = os.path.join(G.WURZEL, "userspace", "ergaenzung", "vmake", "work", "bau", "vmake.bin")
 ERG_PY = os.path.join(G.WURZEL, "tools", "userspace", "erg.py")
@@ -100,16 +101,30 @@ def quellen(arbeit):
     return disk1, disk2, d1c, d2c
 
 
-def lk_pruefen(lk, bss_s):
-    """Host check of lk (read only).  -> (text, data, bss, cfree_end, bss_end); raises Fehler."""
+def cfree_lage(abs_s, ureg_c):
+    """-> (start, end) of the character blocks, which live outside the BSS (plan 54a K6.1): address from abs.s,
+    size NCLIST * 16 from kernel/c/ureg.c.  Raises Fehler when they leave the free range D586..EB80."""
+    m = re.search(r"^\$ABS %([0-9A-F]{4})\nG\n_cfree\tL$", abs_s, re.M)
+    n = re.search(r"^#define\s+NCLIST\s+(\d+)", ureg_c, re.M)
+    if not m or not n:
+        raise Fehler("_cfree not in abs.s or NCLIST not in ureg.c")
+    von = int(m.group(1), 16)
+    bis = von + 16 * int(n.group(1))
+    if von < FREI_VON or bis > FREI_BIS:
+        raise Fehler("cfree %04X..%04X leaves the free range %04X..%04X" % (von, bis, FREI_VON, FREI_BIS))
+    return von, bis
+
+
+def lk_pruefen(lk, bss_s, abs_s, ureg_c):
+    """Host check of lk (read only).  -> (text, data, bss, (cfree_start, cfree_end), bss_end); raises Fehler."""
     magic, text, data, bss = struct.unpack(">4H", lk[:8])
-    ende = text + data + bss          # BSS follows the data
-    cf, bende, ok = basis.grenze_pruefen(bss_s, text + data)
-    if bss != sum(g for _, g in basis.bss_groessen(bss_s)):
-        raise Fehler("lk header bss %d != sum of bss.s (%d)" % (bss, sum(g for _, g in basis.bss_groessen(bss_s))))
-    if not ok or bende > basis.BSS_GRENZE or ende > basis.BSS_GRENZE:
-        raise Fehler("BSS reaches over cfreelist (D266): cfree ends %04X, BSS ends %04X" % (cf or 0, bende))
-    return text, data, bss, cf, bende
+    summe = sum(g for _, g in basis.bss_groessen(bss_s))
+    bende = text + data + summe       # BSS follows the data
+    if bss != summe:
+        raise Fehler("lk header bss %d != sum of bss.s (%d)" % (bss, summe))
+    if bende > basis.BSS_GRENZE:
+        raise Fehler("BSS reaches over cfreelist (D266): BSS ends %04X" % bende)
+    return text, data, bss, cfree_lage(abs_s, ureg_c), bende
 
 
 def bau_befehle():
@@ -139,6 +154,8 @@ def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, d3=None, rueck
         print((erg.get(n) or b"(missing)").decode("latin-1")[-3000:])
     erg["_dauer"] = aus["dauer"]
     erg["_bss_s"] = d2["bss.s"]
+    erg["_abs_s"] = d2["abs.s"].decode("ascii")
+    erg["_ureg_c"] = (d1 if "ureg" in c1 else d2)["ureg.c"].decode("latin-1")
     for n in ("lk", "mutos_1216"):
         if erg.get(n):
             open(os.path.join(arbeit, n), "wb").write(erg[n])
@@ -152,12 +169,12 @@ def pruefen(erg):
     if not lk:
         return ["lk not produced"]
     try:
-        text, data, bss, cf, bende = lk_pruefen(lk, erg["_bss_s"])
+        text, data, bss, cf, bende = lk_pruefen(lk, erg["_bss_s"], erg["_abs_s"], erg["_ureg_c"])
     except Fehler as e:
         return [str(e)]
     print("lk: text %d data %d bss %d  sha256 %s" % (text, data, bss, hashlib.sha256(lk).hexdigest()))
-    print("kernel: text+data %d = %04X; BSS %04X..%04X, cfree ends %04X (limit %04X)" % (
-        text + data, text + data, text + data, bende, cf, basis.BSS_GRENZE))
+    print("kernel: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X" % (
+        text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1]))
     if not kern:
         return ["mutos_1216 not produced"]
     if len(kern) % 512 or not kern:

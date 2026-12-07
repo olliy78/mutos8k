@@ -59,6 +59,10 @@ $ABS %D584
 G
 _mapbusy	L
 _mapbusy:
+$ABS %D590
+G
+_cfree	L
+_cfree:
 $ABS %FC00
 G
 _u	L

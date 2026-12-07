@@ -79,6 +79,19 @@ def test_v_funde_sind_erledigt():
     assert m and zahl.get(m.group(1)) == len(zeilen), "V-Zeilen nicht als erledigt markiert"
 
 
+def test_k61_bauweg_und_cfree():
+    """Plan 54a K6.1: rk.o is built with -DPLUSCFG and depends on m8kc.h; cfree lives in the free range behind the mailbox."""
+    import gastbau
+    regel = re.search(r"^rk\.o: (.*)\n\t(.*)$", _makefiles()["mk1"], re.M)
+    assert "$(SRC)/m8kc.h" in regel.group(1) and "-DPLUSCFG" in regel.group(2)
+    assert "_cfree\t" not in (PLUS / "bss.s").read_text()
+    ureg = (PROJECT_ROOT / "kernel" / "c" / "ureg.c").read_text()
+    von, bis = gastbau.cfree_lage((PLUS / "abs.s").read_text(), ureg)
+    assert von % 16 == 0 and gastbau.FREI_VON <= von < bis <= gastbau.FREI_BIS
+    with pytest.raises(gastbau.Fehler):
+        gastbau.cfree_lage("$ABS %EB00\nG\n_cfree\tL\n", ureg)
+
+
 def test_bewerten_trennt_gut_und_schlecht():
     import gastbau
     gut = {"b1": ".profile\nbin\n", "b2": "getty\ninit\n", "b3": "int f(a)\n\treturn a + 1;\n", "b4": "",

@@ -183,3 +183,37 @@ laeuft ueber `/bin/sh -ce` (V7-`make` bei Metazeichen) ohne Befund.
   `mutos_1216` 36 352 B, sha256 `a0e2a9c519470477e681803bce34dc7bd4e835ec5ef231e31c81405c9ed97e25` = Kernel aus P2.3/P3.2, bytegleich zum Host-Schnitt; `bewerten: no failure`.
   Die Befehlsreihenfolge in `make1.log`/`make2.log` ist die der Abhaengigkeitsliste, die Linkreihenfolge (`$(OBJS)`) ist dadurch unveraendert.
 * **(b) Langtest** `K1520_PLUS=1 python3 -m pytest -q tests/test_plus_selbstbau.py -k lang` mit `vmake`: **1 passed in 1690 s (28 Min.)**, das ist zugleich die in P3.3 offene Messung (K1 == K2, `cmp.log` leer, `gleich` vorhanden, `bewerten` fehlerfrei).
+
+## 9. Plan 54a K6.1: Blockgrenze je Einheit (gemessen 2026-12-07)
+
+`kernel/plus/mk1` baut `rk.o` mit `-DPLUSCFG` und haengt von `m8kc.h` ab; die Quelldisketten nehmen ohnehin alle `kernel/h/*.h` mit.
+**Platz:** Vor K6.1 endete die BSS 14 B unter D266; der neue Code (+160 B Text, +8 B Daten) passte nicht.  `cfree` liegt deshalb jetzt absolut bei D590
+(`abs.s`, Eintrag `_cfree` in `bss.s` entfernt); `lk_pruefen` prueft BSS-Ende <= D266 und `cfree` innerhalb D586..EB80.
+
+`python3 -I tools/plus/gastbau.py alles` (Gastbau 903 s, Disketten 188 598 / 212 666 B, `bewerten: no failure` beim Boot ueber UDOS):
+
+| | vorher (P3.4) | K6.1 |
+|---|---|---|
+| `lk` text / data / bss | 34 652 / 1 638 / 17 560 | 34 812 / 1 646 / 16 776 |
+| Text+Daten | 8DC2H | 8E6AH |
+| BSS-Ende (Grenze D266H) | D25AH | CFF2H |
+| `mutos_1216` | 36 352 B, `a0e2a9c5...` | 36 864 B, `537b2648...` |
+
+`lk` sha256 `412ccb83bdfaa81478e3e5a8d68a2e6077b445f92c5e0df3d754c1f66013f9df`.  Der Fixpunkt des Selbstbaus (§6) wurde mit diesem Stand **nicht** neu gemessen.
+
+Abnahme ueber CP/A (`K1520_PLUS_KERNEL=<mutos_1216> python3 -m pytest tests/test_plus_cpa_k61.py`); Rohgeraet `/dev/rrkN`, ein Block, Werte = `read`-Ergebnis / `errno`,
+Blocknummern am Postfach (`D53CH`) mitgeschrieben:
+
+| Lauf | Ergebnis |
+|---|---|
+| Kennung bei `em:EB80` vor dem Start des U8001 geloescht | Arbeitstests `no failure`; Block 400 (Einheit 2) 512 B; Block 608 auf Einheit 0..3: `ENXIO` (6), kein Block >= 608 am Postfach |
+| Patch-Block Format 1 auf Einheit 3 (1440 Bloecke) | Einheit 3, Block 1000 und 1439: stehen im Postfach, `EIO` (5) von der U880-Seite (`mutoscpa` kann Format 1 erst mit K6.2); Block 1440: `ENXIO`; Einheit 2, Block 608: `ENXIO` |
+
+Nebenbefund: Block 607 (innerhalb der Grenze) liefert auf den 26 x 128-Disketten `EIO` -- sie enden vorher (494 Bloecke, Plan 54a §5).
+Letzter Lauf: 5 bestanden (`test_plus_cpa_k61.py` und `test_plus_cpa_k5.py::test_bereich_bleibt_unberuehrt`, 12:43 min).
+
+**Offen (U880-Seite, nicht K6.1; einmal beobachtet):** In der Reihenfolge Block 400, dann 607 auf `/dev/rrk2` kam `mutoscpa` beim dritten Versuch nicht mehr aus dem
+BIOS-`READ` zurueck (ZVE1 bei D34BH, keine weitere Anforderung am Postfach, Lauf nach ueber 14 Mrd. Takten abgebrochen).  In der Reihenfolge 607, 400 (Test) und im
+ersten Lauf mit 607 allein kamen alle Versuche mit `EIO` zurueck.  Ursache nicht untersucht; vor K6.2/K6.3 zu klaeren, weil Zugriffe hinter das Diskettenende
+mit groesseren Kernelgrenzen leichter vorkommen.
+

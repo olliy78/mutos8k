@@ -73,6 +73,11 @@ Pruefung ohne feste Adresse: `M8KBOOT` sucht die 8 Bytes `M8KCFG1\0` im geladene
 Beachten (K&R, `CLAUDE.md`): Strukturelemente mit Praefix, keine Prototypen, kein `void`; `rkblks` nur in `rk.c` gebraucht -> `static` nicht noetig.
 Abweichung eintragen in `doc/plus/abweichungen.md`.
 
+**K6.1 erledigt** (2026-12-07; `doc/plus/gastbau.md` §9, `doc/plus/abweichungen.md` K6.1/K6.1b, `tests/test_plus_cpa_k61.py`, `tests/test_plus_cpa_k5.py`).  Abweichungen vom Text oben:
+* Der Code steht in `kernel/c/rk.c` unter `#ifdef PLUSCFG` (`-DPLUSCFG` in `kernel/plus/mk1`), damit der Rundlauf gegen das Original bleibt; `rkstrategy` benutzt das Makro `RKLIMIT`.  Der Schalter darf nicht `M8KC` heissen (Makro des Headers).
+* Der Parameter von `rkblks` heisst `unit`, nicht `u` (`u` ist der globale `struct user`).
+* Nicht vorgesehen, aber noetig: `cfree` aus der BSS nach `D590H..D89FH` verlegt (BSS hatte 14 B Reserve).  Frei bleiben `D8A0H..EB7FH`.
+
 ### 2.3 `mutoscpa` (K6.2)
 
 * Die Tabelle `V_FMT` (4 Byte, je Einheit Format-ID) liegt neben `TAB_RK_CPA` im Abbild (feste Adresse, von `M8KBOOT` aus dem Patch-Block gefuellt; K3 legt die Laufwerkstabelle an -- **dort schon ein Formatbyte je Einheit vorsehen**, Standard 0).
@@ -95,7 +100,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 | Schritt | Inhalt | Voraussetzung | Abnahme (alle automatisch, `gast`-Test) | Risiko |
 |---|---|---|---|---|
 | K6.0 | Tabelle §2.1 und Formatbyte in K3 festlegen | K1..K3 laufen | Tabellenlage in K3/K5-Auftraege uebernommen (diese Datei ist die Vorgabe) | gering |
-| K6.1 | Kernel: `m8kc.h`, `rkblks`, `m8kcid`; natuerlicher Kernelbau | K5 (Tabelle wird geschrieben) | (a) ohne Tabelle (Debugger loescht `EB80`): Arbeitstests `bewerten: no failure`, Block 608 -> `ENXIO`; (b) mit Tabelle Blockzahl 1440 fuer Einheit 3: Block 1000 wird nicht abgewiesen; (c) Marke `M8KCFG1` im Kernelabbild | mittel: erste Kerneländerung; Gegenmittel: Text oben fertig, Kernel-Modulbau im Gast wie Plan 47 |
+| K6.1 | Kernel: `m8kc.h`, `rkblks`, `m8kcid`; natuerlicher Kernelbau | K5 (Tabelle wird geschrieben) **erledigt**: (a) ohne Tabelle (Debugger loescht `EB80`): Arbeitstests `bewerten: no failure`, Block 608 -> `ENXIO`; (b) mit Tabelle Blockzahl 1440 fuer Einheit 3: Block 1000 wird nicht abgewiesen; (c) Marke `M8KCFG1` im Kernelabbild | mittel: erste Kerneländerung; Gegenmittel: Text oben fertig, Kernel-Modulbau im Gast wie Plan 47 |
 | K6.2 | `mutoscpa`: Formatbyte, linearer Weg | K3, K6.0 | (a) `build.py --check`, Segmentwaechter; (b) Format 0 unveraendert: Arbeitstests ueber CP/A wie `c4_2` ohne Fehlschlag, Laufzeit +-5 %; (c) Format 1: `blktest`-Lauf liest Bloecke 0..1439 einer `wega_ds80_9x512`-Diskette, alle gleich `n*512` des DiskTool-Abbilds | mittel: Assembler an festen Adressen; Gegenmittel: Rechenweg oben, Waechter |
 | K6.3 | Ende-zu-Ende Datenplatte (`/mnt`, Einheit 3, Format 1): `create --blocks 1440`, im Gast `mount`, Dateien schreiben bis `no space`, `umount`; Host liest mit DiskTool `get` und vergleicht | K6.1, K6.2 | alle Dateien byteweise gleich; Diskette ganz gefuellt; `icheck`/`df` melden keine Fehler; **volle Diskette** ist Pflicht | mittel: Fehler zeigen sich erst bei hohen Blocknummern |
 | K6.4 | Werkzeuge pruefen (`mkfs` im Gast mit 1440 Bloecken, `icheck`, `dcheck`, `ncheck`, `df`) und -- falls noetig -- Tabellen vergroessern (V7-Text kommentiert, nach Plan 49 B4) | K6.3 | gleiche Gastlaeufe wie K6.3 auf frischer Diskette mit Geisterdateien (Verzeichnisbaum) | gering bis mittel (Annahme §1.8) |

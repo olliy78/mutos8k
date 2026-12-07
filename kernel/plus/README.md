@@ -11,8 +11,8 @@ Quelldisketten durch `tools/plus/basis.py`).  **Ab jetzt von Hand gepflegt**; `e
 | `low.s` | Assemblerteil `low` (Vektoren, Trap-Eintritt, Start; Text 0000..0674 + Daten bis 875A) | z8kdis des Originals, Modul `low` |
 | `shim.s` | Hilfsroutinen, die der Gast-`cc` erwartet | `gesamtbau.SHIM` |
 | `daten.c` | initialisierte Daten des Kernels (P2.2; ersetzt `dn0.s`..`dn3.s`): `regloc[8]`, `max_proc = &proc[2]`, `icode[26]` + `szicode`, `cf_8c94` (4), `conptr = conlog`, `nlp` (1); Werte aus den `dn*.s`, Originaladressen im Kommentar.  `icode` als `char`-Array mit Bytewerten (Maschinencode) und Zeichen fuer `"/etc/init"` -- sauber ausdrueckbar, kein Sonderweg.  Linkreihenfolge wie vorher (hinter `sysent.o`, vor `bss.o`) | `dn0`..`dn3` des z8kdis-Auszugs |
-| `bss.s` | BSS als echter BSS-Abschnitt (`$SECTION BSS_B` ... `$SDEFAULT`, `G _name A[%n B]`; ab P1.4, vorher Nullen im Datenabschnitt) | z8kdis, Modul `bss`; plus `_nested` (unten) |
-| `abs.s` | die absoluten Symbole (`_cfreeli` D266 ... `_mapbusy` D584, `_u` FC00), je Symbol `$ABS %adr` / `G` / `_name L` / `_name:` (ab P1.4; ersetzt das Objekt `abs.o` von `gesamtbau.nat_abs`) | Symbole und Werte des alten `abs.o` (`objformat.py nm`) |
+| `bss.s` | BSS als echter BSS-Abschnitt (`$SECTION BSS_B` ... `$SDEFAULT`, `G _name A[%n B]`; ab P1.4, vorher Nullen im Datenabschnitt); seit K6.1 ohne `_cfree` | z8kdis, Modul `bss`; plus `_nested` (unten) |
+| `abs.s` | die absoluten Symbole (`_cfreeli` D266 ... `_mapbusy` D584, `_cfree` D590 seit K6.1, `_u` FC00), je Symbol `$ABS %adr` / `G` / `_name L` / `_name:` (ab P1.4; ersetzt das Objekt `abs.o` von `gesamtbau.nat_abs`) | Symbole und Werte des alten `abs.o` (`objformat.py nm`) |
 | `mk1` | Makefile fuer Diskette 1 (baut die erste Haelfte der C-Dateien `alloc`..`sig`) | `basis.aufteilen` |
 | `Makefile` | Makefile fuer Diskette 2 (Rest, `low/shim/abs/bss`, `daten.c`, bindet `lk`; Standardziel `mutos_1216` = `lk` ohne Kopf per zwei `dd`-Aufrufe, auf 512 B aufgefuellt) | `basis.aufteilen`, P1.4 |
 
@@ -25,6 +25,14 @@ Die Quellen (292 KB) passen nicht auf eine Diskette (239 KB, `doc/plus/gastbau.m
 `alloc bio clock dev0 fio iget lp machdep main malloc nami pipe prf rdwri rk sig`; Diskette 2 = Header + `make` + `Makefile` + `slp subr sys1 sys2
 sys3 sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  Im Gast: `(cd /tmp; /mnt/make -f /mnt/mk1)`, Diskettenwechsel,
 `(cd /tmp; /mnt/make -f /mnt/Makefile)`.  Die Objekte von Diskette 1 liegen dann schon in `/tmp` und haben im `Makefile` keine Regel.
+
+## Plan 54a K6.1: `-DPLUSCFG` und `cfree` hinter dem Postfach
+
+* `rk.o` (`mk1`) wird mit `-DPLUSCFG` gebaut: Blockgrenze je Einheit aus der Tabelle des Laders (`rkblks`, `kernel/h/m8kc.h`) und Marke `M8KCFG1`.
+  Ohne den Schalter ist `kernel/c/rk.c` die Originalfassung.  (`M8KC` selbst ist der Zeiger-Makroname im Header, daher heisst der Schalter anders.)
+* Die Zeichenbloecke `cfree` (49 x 16 B) liegen seit K6.1 nicht mehr in der BSS, sondern absolut bei **D590..D8A0** (`abs.s`) im freien Bereich
+  D586..EB80.  `start` loescht diesen Bereich nicht; `cinit` setzt nur `c_next`, die Zeichen werden vor dem Lesen geschrieben.
+  Pruefung: `tools/plus/gastbau.py` (`cfree_lage`, `lk_pruefen`: BSS-Ende <= D266); die fruehere Grenze "Ende von `_cfree` <= D266" entfaellt.
 
 ## `-D`-Namensabgleiche (zwei C-Namen fuer eine Variable)
 
@@ -53,6 +61,6 @@ Diff gegenueber der Ausgabe von `nat_quellen` (gemessen 2026-11-16, `diff` der A
 * Sonst (low, shim, dn0, dn2, dn3) bytegleich zu `nat_quellen`.
 * P1.4: `abs.o` -> `abs.s`; `bss.s` in `$SECTION BSS_B`; `dn1.s` `max_proc` als Verweis; `Makefile` mit Ziel `mutos_1216`.
 
-Die BSS-Grenzpruefung (Ende von `_cfree` <= D266, nicht D256) steht in `tools/plus/basis.py` (`grenze_pruefen`).
+Die BSS-Grenzpruefung bis K6.1 (Ende von `_cfree` <= D266, nicht D256) stand in `tools/plus/basis.py` (`grenze_pruefen`); seither gilt `gastbau.lk_pruefen`.
 
 * P2.2/P2.3: `dn0.s`..`dn3.s` -> `daten.c`; `low.s` Wort bei 0x23C = `WV _cf_x88a`; `conf.c` `cf_proctop = &max_proc`.  Gegenueber P1.5b sind im Kernel genau 4 Byte anders (`gastbau.md` §3).

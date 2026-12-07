@@ -72,7 +72,6 @@ G	_rrkbuf	A[%18 B]
 G	_rfdbuf	A[%18 B]
 G	_panicst	A[%2 B]
 G	_slpque	A[%80 B]
-G	_cfree	A[%310 B]
 ! trap.c: int nested (was an unnamed common behind the BSS) !
 G	_nested	A[%2 B]
 $SDEFAULT

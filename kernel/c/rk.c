@@ -14,6 +14,7 @@
  *           file similarity 51% (V7 sys.c; ref-in-mut 90%).
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/rk.md.
  * Deviations: see the comments before each function; the mailbox protocol and rkstart are own.
+ *           mutos-plus: with -DPLUSCFG the block limit is per unit (rkblks, kernel/h/m8kc.h, doc/plus/abweichungen.md K6.1).
  *
  * Data: rktab 8E82 (layout as devtab, behind it: flag "command active" 8E8E, error counter 8E98), mailbox D532 (layout below),
  * rrkbuf CE94 (buffer for physio), usrseg 8DC0, cdevsw 8796.
@@ -151,6 +152,35 @@ dev_t dev;
 }
 
 /*
+ * mutos-plus (plan 54a 2.2), only with -DPLUSCFG (kernel/plus/mk1): block limit
+ * per unit from the table that M8KBOOT leaves at EB80.  Without PLUSCFG the code
+ * of this file is the original one (round trip tools/herkunft/rundlauf.sh).
+ */
+#ifdef PLUSCFG
+#include "m8kc.h"
+
+char m8kcid[] = "M8KCFG1";	/* marker for the loader: this kernel reads the table */
+
+/* block limit of a unit; 0x260 unless the loader left a valid table */
+unsigned
+rkblks(unit)
+int unit;
+{
+	register struct m8kc *p;
+
+	p = M8KC;
+	if (p->mc_mag[0] == 'M' && p->mc_mag[1] == '8' && p->mc_mag[2] == 'K' && p->mc_mag[3] == 'C'
+	    && p->mc_ver == 1 && unit >= 0 && unit < p->mc_n && unit < 4
+	    && p->mc_u[unit].mu_blks != 0 && p->mc_u[unit].mu_blks <= 0x3FFF)
+		return (p->mc_u[unit].mu_blks);
+	return (0x260);
+}
+#define RKLIMIT(dev)	((long)rkblks(minor(dev)))
+#else
+#define RKLIMIT(dev)	0x260L
+#endif
+
+/*
  * V7 rkstrategy: map the buffer if B_PHYS (mapalloc), reject blocks
  * >= NRKBLK (4872) with B_ERROR, append to the queue (b_actf / b_actl) with
  * spl5, start the device if it is idle.  MUTOS: limit 0x260 blocks (608),
@@ -161,7 +191,7 @@ dev_t dev;
 rkstrategy(bp)
 register struct buf *bp;
 {
-	if (bp->b_blkno >= 0x260L) {
+	if (bp->b_blkno >= RKLIMIT(bp->b_dev)) {
 		bp->b_flags |= B_ERROR;
 		bp->b_error = ENXIO;
 		iodone(bp);

@@ -1,0 +1,20 @@
+/* m8kc.h -- configuration table of the CP/A loader M8KBOOT in EM segment 0 (plan 54a 2.1 / 2.2), 24 bytes at EB80.
+ *
+ * Origin:   none
+ * Source:   none (mutos-plus addition; written by mutos_io/cpa/src/m8kboot.mac, routine WRTAB).
+ * Evidence: layout and address measured by tests/test_plus_cpa_k5.py (loader side), tests/test_plus_cpa_k61.py (kernel side).
+ * Deviations: whole file.
+ */
+struct m8kcu {
+	char		mu_fmt;		/* +0 format id (0 standard 608 blocks, 1 WEGA 9x512) */
+	char		mu_drv;		/* +1 CP/A drive, information only */
+	unsigned	mu_blks;	/* +2 number of blocks, 0 = standard */
+};
+struct m8kc {
+	char		mc_mag[4];	/* +00 "M8KC" */
+	char		mc_ver;		/* +04 version, 1 */
+	char		mc_n;		/* +05 number of units */
+	int		mc_res;		/* +06 reserved */
+	struct m8kcu	mc_u[4];	/* +08 */
+};
+#define M8KC	((struct m8kc *)0xEB80)
