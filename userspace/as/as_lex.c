@@ -391,7 +391,19 @@ l13f6:
 	*p++ = c;
 	if (mask &= cls[c])
 		goto l13ee;
-	UNPUT(*--p);
+	/* UNPUT(*--p) written out (W7w): the else branch ends with an explicit goto, so that the shipped c2 puts it behind the
+	   return as in the original (snippets in the guest: the macro form and three others keep it in place) */
+	yytchar = *--p;
+	if (yytchar == '\n')
+		yylineno--;
+	*yysptr++ = yytchar;
+	if (pass == 1 && lflag)
+		if (yyskip || yycnt)
+			yyskip++;
+		else {
+			*--lptr = 0;
+			goto l145a;
+		}
 l145a:
 	*p = 0;
 	yyleng = p - yytext;
@@ -403,6 +415,8 @@ inlist(p, v)
 int *p;
 int v;
 {
+	/* W7w: the original has the loop inverted (test at the bottom, `ld r3,@r2 ; test r3` = this while form); the shipped c2
+	   does not invert it (the back jump is merged into `jr ne` first) -- an open c2x point, doc/userspace/wk_w7w.md */
 	if (p)
 		while (*p)
 			if (*p++ == v)

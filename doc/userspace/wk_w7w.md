@@ -74,6 +74,24 @@ Weg: Schnipsel im Gast (ausgelieferter c2, wie fuer `as_main.c`), Vergleich mit 
   von `'R'/'r'`.  Vier Quellformen (Fallfolge, `default` zuerst, `default` hinter dem `switch`) geben alle dieselbe Lage: *Annahme* Verhalten des
   aelteren c2, also ein c2x-Punkt.
 
+## Fuenfter Schritt: 13C8 und die Funktionen ab 2DCC
+Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtbau (395 s):
+* `plzlook`: `UNPUT(*--p)` ausgeschrieben, der else-Zweig endet mit `goto l145a` -- nur so legt c2 ihn hinter das `return` (0 Abweichungen im Schnipsel).
+* `inlist`: das Original hat die Schleife gedreht (Test unten); keine von fuenf Quellformen bringt den ausgelieferten c2 dazu -- c2x-Punkt.
+* `symdef` GLEICH: `switch (t = g8d06)` (Kopie in r11), Fallfolge 5, 32, 6, 7.  `passini` GLEICH: `a = (unsigned)16` (das Original
+  nullt mit `xor r2,r2` statt `exts`), vierte Summe `a + (b << 1) + c`.
+* `main`/`args` GLEICH: `if (**argv != 0)` gibt `testb @r3` wie im Original.
+* `symout`: `if ((rec.or_x = sp->s_x) == -1)`.  `upname`/`upstr`: `register unsigned c` (Vergleiche `ugt`/`c`), Registerfolge wie im Original.
+* `cpool`: `return;` statt `return (c)` (r2 haelt noch das -1 von `input()`), Fallfolge `'\n'`, default, `'!'`; Rest (Lage des
+  Ueberlaufblocks vor `cret`) ist Blocklage, c2x-Punkt.
+* **`nodeset` (43C6) gehoert zu `as_dir.c`:** im Original optimiert, seine Sprungtabelle 6F7A liegt vor den Strings von `as_dir` (6F82); in
+  `as_tab.c` (noopt) war sie unoptimiert.  Nach der Verschiebung GLEICH.
+* Messung: 4858/5891 matching (vorher 4756), text 22230, data 13680, 9623 von 35798 Byte an gleicher Stelle.
+* Beobachtung (*Annahme* Verhalten des aelteren c2): an vier Stellen des optimierten Originals steht nach einem Aufruf ein `jr` auf den
+  unmittelbar folgenden Befehl (30FA in `owrite` nach `fatal()`, 4116 in `iniput` nach `error()`, 44E2, 497A).
+
 ## Offen
-1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`).  Die R5-Frage ist durch `C2_AUS` erledigt.
-2. 13C8 (Blocklage), `mkpair` (`and r3,#%FFFF`), Funktionen ab 2DCC, bss -20 B, libc-Teil (`wk_w7v.md`).
+1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool`,
+   `jr` auf den Folgebefehl (`owrite`, `iniput`).  Die R5-Frage ist durch `C2_AUS` erledigt.
+2. noopt-Gruppe ab 448A (`as_tab.c`), `iniput` (40A4), `owrite`, `tracel`/31BA, `error`/35A8, `upname`/`upstr`-Rest, data -26 B, bss -20 B,
+   libc-Teil (`wk_w7v.md`).

@@ -1,4 +1,4 @@
-/* as_tab.c: reconstructed /usr/bin/as, original addresses 43C6..48A4 (function order measured, module boundaries *Annahme*).
+/* as_tab.c: reconstructed /usr/bin/as, original addresses 448A..48A4 (function order measured, module boundaries *Annahme*).
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
 
@@ -79,52 +79,6 @@ char gccbc[50];
 /* CCEE: the libc BSS starts here (measured: environ D0EE = CCEE + 400h as in the build; LD R2,#CCEE = a libc buffer) */
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
-/* nodeset (original 43C6): fills the symbol/value cell A by the kind K (pass 2: only iniobj()): 0 = location counter
-   (type 2), 1 = copy of the 8 bytes of cell B, 2 = value from B+4 (type 1), 3 = pointer B as value (type 20); the word at +4 is
-   set to -1 first (measured: switch through the 4-entry table at 6F7A, not error) */
-nodeset(a, k, b)
-struct sym *a;
-int k;
-struct sym *b;
-{
-	char *p;
-	char *q;
-	int n;
-
-	if (pass == 1) {
-		iniobj();
-		return;
-	}
-	a->s_x = -1;
-	switch (k) {
-	case 0:
-		secsave();
-		a->s_t = 2;
-		a->s_v = g9046;
-		break;
-	case 1:
-		p = (char *)a;
-		q = (char *)b;
-		n = 8;
-		while (n > 0) {
-			*p++ = *q++;
-			n--;
-		}
-		a->s_x = -1;
-		break;
-	case 2:
-		a->s_t = 1;
-		a->s_v = b->s_x;
-		iniobj();
-		break;
-	case 3:
-		a->s_t = 20;
-		a->s_v = (int)b;
-		break;
-	}
-}
-
-/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
 /* hashfind (original 44F0): look up name S in the open-addressing hash table at *bufp1 (1601 words, filled by the
    pass-2 set-up); IND = 1: the entries point to {name pointer, ...} (keyword/mnemonic tables), IND = 0: the entries
    point to symbol table cells with the name at +8.  Hash = first three characters, 4 bits apart; step 32. */

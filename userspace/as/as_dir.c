@@ -23,8 +23,7 @@ register struct sym *sp;
 		*d++ = *s++ & 0177;
 	rec.or_t = sp->s_t;
 	rec.or_v = sp->s_v;
-	rec.or_x = sp->s_x;
-	if (rec.or_x == -1)
+	if ((rec.or_x = sp->s_x) == -1)	/* W7w: the original compares r2, not the cell */
 		rec.or_x = 0;
 	if (sp->s_t == 32)
 		rec.or_v = rec.or_x;
@@ -37,12 +36,13 @@ register struct sym *sp;
 /* upname (original 3A18): the token text yytext in upper case, in ucbuf; returns ucbuf */
 char *upname()
 {
-	register char *d, *sp;
-	register int c;
+	register char *d;
+	register unsigned c;	/* W7w: unsigned compares (jr ugt/c), registers d r13, c r12, sp r11 as in the original */
+	register char *sp;
 
 	d = ucbuf;
 	sp = yytext;
-	while (c = *sp++ & 0377)
+	while (c = *sp++)
 		*d++ = (c <= 'z' && c >= 'a') ? c - 32 : c;
 	*d = 0;
 	return (ucbuf);
@@ -50,14 +50,13 @@ char *upname()
 
 /* upstr (original 3A5A, lies behind 3A18 without a stub of its own): as upname, for the string S */
 char *upstr(s)
-char *s;
+register char *s;
 {
-	register char *d, *sp;
-	register int c;
+	register char *d;
+	register unsigned c;	/* W7w: s r13, d r12, c r11 as in the original */
 
 	d = ucbuf;
-	sp = s;
-	while (c = *sp++ & 0377)
+	while (c = *s++)
 		*d++ = (c <= 'z' && c >= 'a') ? c - 32 : c;
 	*d = 0;
 	return (ucbuf);
@@ -312,6 +311,8 @@ register int *a;
    the file, 0 on overflow (message "overflow of __constk__") */
 cpool()
 {
+	/* W7w: `return;` (r2 still holds input()'s -1, the original jumps straight to cret) and the case order '\n', default,
+	   '!' are the closest snippet forms; the remaining block placement (overflow block before cret) is an open c2x point */
 	register int c;
 
 	if (pass == 0)
@@ -320,22 +321,17 @@ cpool()
 		c = input();
 	while (c == ' ' || c == '\t');
 	if (c == -1)
-		return (c);
+		return;
 	for (;;) {
 		switch (c) {
 		case '\n':
 		case '\f':
 		case '\r':
 			do
-				c = *--gca06 & 0377;
+				c = *--gca06;	/* W7w: no & 0377 in the original (chars are unsigned) */
 			while (c == ' ' || c == '\t');
 			gca06++;
 			return ((int)(gca06 - 1));
-		case '!':
-			do
-				c = input();
-			while (c != '!');
-			break;
 		default:
 			if (gca06 >= (char *)&gca06) {
 				prmsg(" overflow of __constk__ ");
@@ -343,10 +339,16 @@ cpool()
 			}
 			if (pass == 0)
 				*gca06++ = c;
+			break;
+		case '!':
+			do
+				c = input();
+			while (c != '!');
+			break;
 		}
 		c = input();
 		if (c == -1)
-			return (c);
+			return;
 	}
 }
 
@@ -547,3 +549,51 @@ register int a;
 {
 	labsym(a, 27);
 }
+
+/* nodeset (original 43C6; W7w: last function of this module -- optimized in the original and its jump table 6F7A lies
+   before this module's strings 6F82): fills the symbol/value cell A by the kind K (pass 2: only iniobj()): 0 = location counter
+   (type 2), 1 = copy of the 8 bytes of cell B, 2 = value from B+4 (type 1), 3 = pointer B as value (type 20); the word at +4 is
+   set to -1 first (measured: switch through the 4-entry table at 6F7A, not error) */
+nodeset(a, k, b)
+struct sym *a;
+int k;
+struct sym *b;
+{
+	char *p;
+	char *q;
+	int n;
+
+	if (pass == 1) {
+		iniobj();
+		return;
+	}
+	a->s_x = -1;
+	switch (k) {
+	case 0:
+		secsave();
+		a->s_t = 2;
+		a->s_v = g9046;
+		break;
+	case 1:
+		p = (char *)a;
+		q = (char *)b;
+		n = 8;
+		while (n > 0) {
+			*p++ = *q++;
+			n--;
+		}
+		a->s_x = -1;
+		break;
+	case 2:
+		a->s_t = 1;
+		a->s_v = b->s_x;
+		iniobj();
+		break;
+	case 3:
+		a->s_t = 20;
+		a->s_v = (int)b;
+		break;
+	}
+}
+
+/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */

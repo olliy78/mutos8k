@@ -38,11 +38,16 @@ symdef(a, b)
 register int *a;
 register int b;
 {
+	register int t;		/* W7w: the original switches over a copy of g8d06 in r11; case order 5, 32, 6, 7 (block order) */
+
 	if (pass == 0) {
 		a[2] = b;
-		switch (g8d06) {
+		switch (t = g8d06) {
 		case 5:
 			*a = 299;
+			break;
+		case 32:
+			*a |= 32;
 			break;
 		case 6:
 			*a |= 32;
@@ -50,9 +55,6 @@ register int b;
 			*a |= g90d0;
 			a[1] = g9046;
 			g9046 += b;
-			break;
-		case 32:
-			*a |= 32;
 			break;
 		default:
 			error("error in typdf");
@@ -91,14 +93,14 @@ int *p;
 		}
 		for (i = 3; i < 8; i++)
 			sectab[i].se_d = sectab[i - 1].se_pc + sectab[i - 1].se_d;
-		a = 16;
+		a = (unsigned)16;	/* W7w: zero-extended as in the original (xor r2,r2); *Annahme*: a sizeof of the 16-byte header */
 		b = sectab[2].se_pc;
 		c = sectab[3].se_pc;
 		d = sectab[4].se_pc;
 		lseek(fd_o, a, 0);
 		lseek(fd_p, a + b, 0);
 		lseek(fd_q, a + b + c, 0);
-		lseek(fd_r, a + c + (b << 1), 0);
+		lseek(fd_r, a + (b << 1) + c, 0);	/* W7w: c1 orders the sum (b << 1), a, c */
 		lseek(fd_s, a + ((b + c) << 1), 0);
 		gca70 = -6137;
 		gca72 = b;
@@ -278,7 +280,7 @@ char **argv;
 		for (; *p; p++) {
 			switch (*p) {
 			case '-':
-				if (**argv)
+				if (**argv != 0)	/* W7w: `!= 0` gives `testb @r3` as in the original */
 					break;
 			case 'u':
 				uflag++;
