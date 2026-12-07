@@ -224,3 +224,39 @@ Das BIOS erkennt das Format nur bei `SELDSK` mit E Bit 0 = 0, also beim ersten Z
 Moegliche Abhilfen, *nicht gebaut, nicht gemessen*: bei jedem Lesen des Superblocks neu erkennen lassen; in Format-0-Einheiten doppelseitige 8x512/9x512 ablehnen.
 Eine doppelseitige 8x512 oder 77-Zylinder-Diskette in einer Format-1-Einheit besteht die Pruefung (Fehler erst an den fehlenden Sektoren).  Nicht an echter Hardware gemessen.
 
+
+### 10.3 Format-1-Datendiskette anlegen und benutzen (Plan 54a K6.3)
+
+1. Voraussetzungen: Kernel mit Marke `M8KCFG1` (K6.1) und Format-ID 1 fuer die Einheit im Patch-Block (§6, Bytes 36..39, Pruefsumme Byte 127).
+   `M8KCFG` fragt das Format noch nicht (K6.6); die Tests setzen es mit `_konfig` aus `tests/test_plus_cpa_k5.py`.
+2. Diskette auf dem Host anlegen (Medium 80 Zylinder doppelseitig 9 x 512, Dateisystem ab Zylinder 0, Block n = Byte n*512 im `.img`):
+
+       K1520_FS_UHR=536457600 ../a5120emu/tools/dev.sh tool k1520disktool create "$PWD/daten.img" --fs wega_ds80_9x512 --blocks 1440 --label daten
+
+   Ohne `--inodes` entstehen 456 Inodes (`s_isize` 59), wie bei `mkfs`; Nutzlast 1380 Bloecke (706 560 B einschliesslich indirekter Bloecke).
+   `K1520_FS_UHR` setzt die Zeitstempel auf 1987.  Im Emulator: `mount D daten.img ds80_9x512`.
+   Oder im Gast auf einer formatierten Diskette: `mkfs /dev/rrk3 1440` (`mkfs` liegt auf der CMD-Diskette unter `etc/`).
+3. Im Gast: `/etc/mount /dev/rk3 /mnt` ... `/etc/umount /dev/rk3`; `sync`.  Pruefen nur ausgehaengt auf dem Rohgeraet: `icheck`/`dcheck`/`ncheck`/`df /dev/rrk3`.
+   Wechsel der Diskette: Grenze §10.2.
+
+**Passung DiskTool <-> Kernel** (*gelesen* `kernel/h/filsys.h`, `core/filesystem/wega/wega_fs.cpp` im Emulatorprojekt; *gemessen* durch die Laeufe unten): Superblock in Block 1, gleiche Feldlagen
+(`s_isize` 0, `s_fsize` 2, `s_free` 8, `s_inode` 210, `s_time` 414, `s_tfree` 418, `s_tinode` 422, `s_m` 424, `s_n` 426), big-endian, 3-Byte-Adressen in 64-B-Inodes, Freiliste mit 50er-Ketten.
+Unterschiede zu `mkfs` ohne Wirkung auf den Kernel: `s_m`/`s_n` = 1/72 statt 3/500 (also andere Reihenfolge der Freiliste; gelesen wird beides nur von `icheck -s`), `s_ninode` = 0 (der Kernel sucht die Inode-Liste beim ersten `ialloc` ab).
+
+**Messwerte** (*gemessen* 2026-12-08, `K1520_PLUS_KERNEL=<mutos_1216, sha256 537b2648...> python3 -m pytest tests/test_plus_cpa_k63.py -s`: 2 bestanden, 433 s; Gastlaeufe 141 s, 87 s, 85 s):
+
+| Schritt | Ergebnis |
+|---|---|
+| leere Diskette (DiskTool) | `df` 1380 |
+| 12 Dateien (0 B .. 204 800 B) in 3 Unterverzeichnissen, dann `fill1` | `fill1` 265 728 B, dann `ENOSPC` (28), Konsole `no space on dev 4/3`; neue Datei: 0 B, `ENOSPC`; alle 13 Dateien im Gast gleich |
+| `rm` von 5 Dateien (darunter `fill1` und 204 800 B), 3 neue, dann `fill2` | `df` 1082 nach `rm`; `fill2` 353 280 B bis `ENOSPC` |
+| Host (eigener Parser und `k1520disktool get`) | 12 Dateien, 692 427 B byteweise gleich; 1381 von 1381 Datenbloecken belegt, keiner doppelt; Block 1439 = Block 137 von `fill2`; 4 Dateien mit doppelt indirektem Block; `check --full` ohne Befund |
+| `icheck` (ausgehaengt) | `files 17 (r=13,d=4)`, `used 1381 (i=11,ii=8,iii=0,d=1362)`, `free 0`, `missing 0` |
+| `dcheck`, `ncheck` | keine Meldung; 15 Namen = die 12 Dateien und 3 Verzeichnisse |
+| `df` | `bad free count, b=1` / `/dev/rrk3 0` (siehe unten) |
+| neuer Start, dieselbe Diskette | alle 12 Dateien gleich; `icheck`/`dcheck`/`ncheck`/`df` wie oben |
+| danach alles geloescht | `icheck` `files 2`, `used 1`, `free 1380`, `missing 0`; `df` 1380 |
+| `mkfs /dev/rrk3 1440` auf mit E5H beschriebenem Abbild | `isize = 456`, `m/n = 3 500`; `free 1380`; gefuellt bis `ENOSPC` (3 Dateien, 698 556 B, Host gleich, Block 1439 = Block 1062 von `fill`); `used 1381 (i=4,ii=10,iii=0,d=1367)`, `free 0`, `missing 0`; `check --full` ohne Befund |
+
+`bad free count, b=1` bei **voller** Diskette ist kein Datenfehler: `alloc` laesst `s_nfree` = 0 zurueck (`kernel/c/alloc.c`, `nospace`), `df` zieht davon 1 ab und meldet das vor der 0 (`userspace/df/df.c`, `alloc`; V7-Verhalten, formatunabhaengig nach Quelle).
+Nicht gemessen: `.hfe`-Abbild und echte Hardware, `icheck -s`.
