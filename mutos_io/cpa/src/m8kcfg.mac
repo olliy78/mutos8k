@@ -1,0 +1,416 @@
+; ==========================================================================
+; m8kcfg - configuration of M8KBOOT.COM (plan 54 K2, branch mutos-plus)
+; ==========================================================================
+;   M8KCFG        change the patch block of M8KBOOT.COM on the current drive
+;   M8KCFG B:     ... on drive B:
+; The patch block is CP/M record 1 (file offset 128..255) of M8KBOOT.COM, see m8kboot.mac:
+;   0..5 'M8KCFG'  6 version (1)  7 used length (31..127)  8..18 kernel name (FCB form)
+;   19..29 image name (FCB form)  30 load drive (0 = current, 1 = A: ...)  127 checksum
+;   (sum of all 128 bytes = 0 mod 256).
+; Only record 1 is read (BDOS 33) and written (BDOS 34); no other record of the file is touched.
+; Block invalid (signature, version, length, checksum) -> message, nothing is written.
+; Dialog: every value is asked ("Kernel file name [MUTOS.SYS]: "); Return alone keeps the value.
+; Names are typed as NAME.EXT (8.3, upper-cased, no * and ?); the load drive as A..P, or * = current.
+	.Z80
+	CSEG
+BDOS	EQU	5
+DRVBYT	EQU	5CH		; drive byte of the first command line argument (0 = none, 2 = B: ...)
+START:	LD	SP,STK
+	LD	DE,T_BAN
+	CALL	PRTS
+	LD	HL,FCBB
+	LD	A,(DRVBYT)
+	LD	(HL),A
+	INC	HL
+	EX	DE,HL
+	LD	HL,BOOTNM
+	LD	BC,11
+	LDIR			; DE = FCBB+12
+	LD	H,D
+	LD	L,E
+	LD	B,24		; extent .. random record number := 0
+CLRLP:	LD	(HL),0
+	INC	HL
+	DJNZ	CLRLP
+	LD	DE,FCBB
+	LD	C,15		; open file
+	CALL	BDOS
+	INC	A
+	LD	DE,T_NOF
+	JP	Z,DIE
+	LD	DE,REC
+	LD	C,26		; set DMA
+	CALL	BDOS
+	LD	A,1
+	LD	(FCBB+33),A	; random record 1
+	LD	DE,FCBB
+	LD	C,33		; random read
+	CALL	BDOS
+	OR	A
+	LD	DE,T_RERR
+	JP	NZ,DIE
+	CALL	CHKBLK
+	LD	DE,T_BAD
+	JP	NZ,DIE
+; --- dialog: the values are changed in place in REC (written only after Y) ---------------------
+	LD	DE,T_KRN
+	LD	HL,REC+8
+	CALL	ASKNAM
+	LD	DE,T_IMG
+	LD	HL,REC+19
+	CALL	ASKNAM
+	CALL	ASKDRV
+	LD	DE,T_SUM
+	CALL	PRTS
+	LD	DE,T_KRS
+	CALL	PRTS
+	LD	HL,REC+8
+	CALL	PRNAME
+	LD	DE,T_CRLF
+	CALL	PRTS
+	LD	DE,T_IMS
+	CALL	PRTS
+	LD	HL,REC+19
+	CALL	PRNAME
+	LD	DE,T_CRLF
+	CALL	PRTS
+	LD	DE,T_DRS
+	CALL	PRTS
+	LD	A,(REC+30)
+	CALL	PRDRV
+	LD	DE,T_CRLF
+	CALL	PRTS
+	LD	DE,T_SAVE
+	CALL	PRTS
+	LD	C,1		; console input with echo
+	CALL	BDOS
+	AND	5FH
+	PUSH	AF
+	LD	DE,T_CRLF
+	CALL	PRTS
+	POP	AF
+	CP	'Y'
+	LD	DE,T_NOSV
+	JP	NZ,DIE
+; --- save: new checksum, write record 1, close -------------------------------------------------
+	CALL	SETSUM
+	LD	DE,REC
+	LD	C,26
+	CALL	BDOS
+	LD	DE,FCBB
+	LD	C,34		; random write (record 1 as set above)
+	CALL	BDOS
+	OR	A
+	LD	DE,T_WERR
+	JP	NZ,DIE
+	LD	DE,FCBB
+	LD	C,16		; close
+	CALL	BDOS
+	INC	A
+	LD	DE,T_CERR
+	JP	Z,DIE
+	LD	DE,T_OK
+; --- DIE: print the text at DE, warm boot ---------------------------------------------------------
+DIE:	CALL	PRTS
+	JP	0
+PRTS:	LD	C,9
+	JP	BDOS
+PUTC:	LD	C,2		; E = character
+	JP	BDOS
+; --- CHKBLK: Z = block in REC valid (signature, version 1, length 31..127, sum 0) ------------------
+CHKBLK:	LD	HL,REC
+	LD	DE,SIG
+	LD	B,6
+CK1:	LD	A,(DE)
+	CP	(HL)
+	RET	NZ
+	INC	HL
+	INC	DE
+	DJNZ	CK1
+	LD	A,(HL)		; version
+	CP	1
+	RET	NZ
+	INC	HL
+	LD	A,(HL)		; used length
+	CP	31
+	JR	C,CKB
+	CP	128
+	JR	NC,CKB
+	LD	HL,REC
+	LD	B,128
+	XOR	A
+CK2:	ADD	A,(HL)
+	INC	HL
+	DJNZ	CK2
+	OR	A		; Z = sum 0
+	RET
+CKB:	OR	0FFH		; NZ
+	RET
+; --- SETSUM: checksum byte REC+127 := -(sum of REC+0..126) -------------------------------------------
+SETSUM:	LD	HL,REC
+	LD	B,127
+	XOR	A
+SSL:	ADD	A,(HL)
+	INC	HL
+	DJNZ	SSL
+	NEG
+	LD	(HL),A
+	RET
+; --- GETLIN: line input (BDOS 10) into INBUF, 0 behind the text; A = length ----------------------------
+GETLIN:	LD	A,40
+	LD	(INBUF),A
+	XOR	A
+	LD	(INBUF+1),A
+	LD	DE,INBUF
+	LD	C,10
+	CALL	BDOS
+	LD	DE,T_CRLF
+	CALL	PRTS
+	LD	A,(INBUF+1)
+	LD	E,A
+	LD	D,0
+	LD	HL,INBUF+2
+	ADD	HL,DE
+	LD	(HL),0
+	RET
+; --- ASKNAM: DE = prompt text, HL = 11-byte name in REC; Return keeps, invalid names are asked again ---
+ASKNAM:	LD	(TGT),HL
+	LD	(PRM),DE
+ANAGN:	LD	DE,(PRM)
+	CALL	PRTS
+	LD	HL,(TGT)
+	CALL	PRNAME
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN
+	OR	A
+	RET	Z
+	CALL	PARSEN
+	JR	Z,ANOK
+	LD	DE,T_BADN
+	CALL	PRTS
+	JR	ANAGN
+ANOK:	LD	HL,TMPNM
+	LD	DE,(TGT)
+	LD	BC,11
+	LDIR
+	RET
+; --- ASKDRV: load drive A..P (optional ':') or * = current; Return keeps ---------------------------------
+ASKDRV:	LD	DE,T_DRV
+	CALL	PRTS
+	LD	A,(REC+30)
+	CALL	PRDRV
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN
+	OR	A
+	RET	Z
+	LD	A,(INBUF+2)
+	CP	'*'
+	JR	NZ,AD1
+	XOR	A
+	JR	AD3
+AD1:	CP	'a'
+	JR	C,AD2
+	CP	'z'+1
+	JR	NC,ADBAD
+	AND	5FH
+AD2:	CP	'A'
+	JR	C,ADBAD
+	CP	'P'+1
+	JR	NC,ADBAD
+	SUB	40H		; 'A' -> 1
+AD3:	LD	C,A
+	LD	HL,INBUF+3
+	LD	A,(HL)
+	CP	':'
+	JR	NZ,AD4
+	INC	HL
+	LD	A,(HL)
+AD4:	OR	A
+	JR	NZ,ADBAD
+	LD	A,C
+	LD	(REC+30),A
+	RET
+ADBAD:	LD	DE,T_BADD
+	CALL	PRTS
+	JR	ASKDRV
+; --- PRDRV: A = drive byte (0 = current): print '*' or the letter ------------------------------------------
+PRDRV:	LD	E,'*'
+	OR	A
+	JP	Z,PUTC
+	ADD	A,40H
+	LD	E,A
+	JP	PUTC
+; --- PRNAME: HL = 11-byte FCB name: print NAME.EXT without blanks ---------------------------------------
+PRNAME:	LD	B,8
+	PUSH	HL
+	CALL	PRFLD
+	POP	HL
+	LD	DE,8
+	ADD	HL,DE
+	LD	A,(HL)
+	CP	' '
+	RET	Z
+	PUSH	HL
+	LD	E,'.'
+	CALL	PUTC
+	POP	HL
+	LD	B,3
+PRFLD:	LD	A,(HL)		; up to B characters, stop at a blank
+	CP	' '
+	RET	Z
+	PUSH	HL
+	PUSH	BC
+	LD	E,A
+	CALL	PUTC
+	POP	BC
+	POP	HL
+	INC	HL
+	DJNZ	PRFLD
+	RET
+; --- PARSEN: INBUF text (0-terminated) -> TMPNM (FCB form); Z = valid name --------------------------------
+; Rules: NAME up to 8, optional .EXT up to 3 characters, no wildcards or separators, lower case becomes upper
+; case, blanks only around the name; an empty NAME is invalid.
+PARSEN:	LD	HL,TMPNM
+	LD	B,11
+	LD	A,' '
+PNF:	LD	(HL),A
+	INC	HL
+	DJNZ	PNF
+	XOR	A
+	LD	(EXTF),A
+	LD	HL,INBUF+2
+PNSK:	LD	A,(HL)		; skip leading blanks
+	CP	' '
+	JR	NZ,PNS1
+	INC	HL
+	JR	PNSK
+PNS1:	LD	DE,TMPNM
+	LD	B,8		; B = room left in this part, C = characters stored in it
+	LD	C,0
+PNLP:	LD	A,(HL)
+	OR	A
+	JR	Z,PNEND
+	CP	' '
+	JR	Z,PNEND
+	CP	'.'
+	JR	Z,PNDOT
+	LD	A,B
+	OR	A
+	JR	Z,PNBAD		; part too long
+	LD	A,(HL)
+	CALL	VALCH
+	JR	C,PNBAD
+	LD	(DE),A
+	INC	DE
+	INC	HL
+	INC	C
+	DEC	B
+	JR	PNLP
+PNDOT:	LD	A,(EXTF)
+	OR	A
+	JR	NZ,PNBAD	; second dot
+	LD	A,C
+	OR	A
+	JR	Z,PNBAD		; empty name
+	LD	A,1
+	LD	(EXTF),A
+	LD	DE,TMPNM+8
+	LD	B,3
+	LD	C,0
+	INC	HL
+	JR	PNLP
+PNEND:	LD	A,(HL)		; only blanks may follow
+	CP	' '
+	JR	NZ,PNE2
+	INC	HL
+	JR	PNEND
+PNE2:	OR	A
+	JR	NZ,PNBAD
+	LD	A,(EXTF)
+	OR	A
+	JR	NZ,PNGOOD
+	LD	A,C
+	OR	A
+	JR	Z,PNBAD		; nothing but blanks
+PNGOOD:	XOR	A		; Z
+	RET
+PNBAD:	OR	0FFH		; NZ
+	RET
+; --- VALCH: A = character -> upper case; carry = not allowed in a file name -----------------------------
+VALCH:	CP	21H
+	JR	C,VCBAD
+	CP	7FH
+	JR	NC,VCBAD
+	CP	'a'
+	JR	C,VC1
+	CP	'z'+1
+	JR	NC,VC1
+	AND	5FH
+VC1:	PUSH	HL
+	PUSH	BC
+	LD	HL,BADCH
+	LD	BC,BADLEN
+	CPIR			; Z = found in the list of forbidden characters
+	POP	BC
+	POP	HL
+	JR	Z,VCBAD
+	OR	A		; carry clear
+	RET
+VCBAD:	SCF
+	RET
+; --- data ----------------------------------------------------------------------------------------------
+BOOTNM:	DEFM	'M8KBOOT COM'
+SIG:	DEFM	'M8KCFG'
+BADCH:	DEFM	'*?<>,;:=[]|/\'
+BADLEN	EQU	$-BADCH
+T_BAN:	DEFM	'M8KCFG: configuration of M8KBOOT.COM (Return keeps the value)'
+	DEFB	13,10,'$'
+T_NOF:	DEFM	'M8KCFG: M8KBOOT.COM NOT FOUND'
+	DEFB	13,10,'$'
+T_RERR:	DEFM	'M8KCFG: READ ERROR (RECORD 1 OF M8KBOOT.COM)'
+	DEFB	13,10,'$'
+T_BAD:	DEFM	'M8KCFG: PATCH BLOCK INVALID, NOTHING WRITTEN'
+	DEFB	13,10,'$'
+T_WERR:	DEFM	'M8KCFG: WRITE ERROR'
+	DEFB	13,10,'$'
+T_CERR:	DEFM	'M8KCFG: CLOSE ERROR'
+	DEFB	13,10,'$'
+T_OK:	DEFM	'M8KCFG: SAVED'
+	DEFB	13,10,'$'
+T_NOSV:	DEFM	'M8KCFG: NOT SAVED'
+	DEFB	13,10,'$'
+T_KRN:	DEFM	'Kernel file name ['
+	DEFB	'$'
+T_IMG:	DEFM	'Image file name ['
+	DEFB	'$'
+T_DRV:	DEFM	'Load drive (A-P, * = current) ['
+	DEFB	'$'
+T_BRK:	DEFM	']: '
+	DEFB	'$'
+T_BADN:	DEFM	'Invalid name (use NAME.EXT, 8.3, no * or ?)'
+	DEFB	13,10,'$'
+T_BADD:	DEFM	'Invalid drive (use A..P or *)'
+	DEFB	13,10,'$'
+T_SUM:	DEFM	'New values:'
+	DEFB	13,10,'$'
+T_KRS:	DEFM	'  Kernel file : '
+	DEFB	'$'
+T_IMS:	DEFM	'  Image file  : '
+	DEFB	'$'
+T_DRS:	DEFM	'  Load drive  : '
+	DEFB	'$'
+T_SAVE:	DEFM	'Save? (Y/N) '
+	DEFB	'$'
+T_CRLF:	DEFB	13,10,'$'
+TGT:	DEFW	0
+PRM:	DEFW	0
+EXTF:	DEFB	0
+TMPNM:	DEFS	11
+INBUF:	DEFS	43
+REC:	DEFS	128
+FCBB:	DEFS	36
+	DEFS	64
+STK:	DEFB	0
+	END	START

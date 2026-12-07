@@ -4,16 +4,17 @@
 Builds afresh (like cpa_disk.py):
   @OS.COM       4-floppy CP/A system (cpa_system.os_com; Workbench variant gide_a5120, SHA-1 97bbdca9...)
   M8KBOOT.COM   mutos_io/cpa/src/m8kboot.mac  (build.py --out, M80 + LINKMT)
+  M8KCFG.COM    mutos_io/cpa/src/m8kcfg.mac   (same way; plan 54 K2)
   MUTOSIO.IMG   mutos_io/cpa/src/mutoscpa.mac (build.abbild())
 and writes a5120_mutos8000_boot_cpa.zip in the layout of the emulator archives (a5120emu: disks/a5120_mutos8000/*.zip):
   bauangaben.yaml   flat `key: value` (build recipe + provenance)
   herkunft.txt      human readable provenance (mutos8k commit, Workbench commit, SHA-1 per file, reference to plan 48)
-  dateien/          the three files
+  dateien/          the four files
 The kernel MUTOS.SYS is NOT in the archive: bauangaben.yaml says it is `mutos_1216` of boot_udos.zip (original kernel).
 The zip is deterministic for equal inputs (fixed time stamps, sorted names).
 
 API:
-  dateien(arbeit) -> {name: bytes}              fresh build of the three files
+  dateien(arbeit) -> {name: bytes}              fresh build of the four files
   herkunft(dat)   -> dict of provenance values
   archiv_schreiben(ziel, dat, her)              write the zip
 Command line: cpa_export.py archiv --arbeit DIR --out FILE.zip.  Exit 77 without emulator/Workbench/tool chain.
@@ -36,7 +37,7 @@ SKIP = 77
 REPO = emu.repo()
 Fehlt = cpa_system.Fehlt
 ARCHIV_NAME = "a5120_mutos8000_boot_cpa.zip"
-NAMEN = ("@OS.COM", "M8KBOOT.COM", "MUTOSIO.IMG")
+NAMEN = ("@OS.COM", "M8KBOOT.COM", "M8KCFG.COM", "MUTOSIO.IMG")
 ZEIT = (2026, 11, 18, 0, 0, 0)          # fixed: equal inputs give an identical zip
 BASIS_DISKETTE = "a5120_cpa_gide/a5120_cpa_gide_k7024_2fdd_8gide_system.hfe"
 KERNEL_ARCHIV = "a5120_mutos8000/a5120_mutos8000_boot_udos.zip"
@@ -48,24 +49,26 @@ def _git(*args):
 
 
 def dateien(arbeit):
-    """Fresh build of @OS.COM, M8KBOOT.COM, MUTOSIO.IMG (see module doc)."""
+    """Fresh build of @OS.COM, M8KBOOT.COM, M8KCFG.COM, MUTOSIO.IMG (see module doc)."""
     arbeit = os.path.abspath(arbeit)
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
     os.makedirs(arbeit, exist_ok=True)
     os_com = cpa_system.os_com(arbeit)
     build = os.path.join(REPO, "mutos_io", "cpa", "build.py")
-    boot = os.path.join(arbeit, "m8kboot.com")
-    r = subprocess.run([sys.executable, "-I", build, "--out", boot, "m8kboot"], capture_output=True, text=True)
-    if r.returncode == SKIP:
-        raise Fehlt("emulator or CP/M tool chain missing")
-    if r.returncode != 0 or not os.path.isfile(boot):
-        raise RuntimeError("build of m8kboot.com failed:\n" + r.stdout + r.stderr)
-    with open(boot, "rb") as f:
-        com = f.read()
+    coms = {}
+    for prog in ("m8kboot", "m8kcfg"):
+        ziel = os.path.join(arbeit, prog + ".com")
+        r = subprocess.run([sys.executable, "-I", build, "--out", ziel, prog], capture_output=True, text=True)
+        if r.returncode == SKIP:
+            raise Fehlt("emulator or CP/M tool chain missing")
+        if r.returncode != 0 or not os.path.isfile(ziel):
+            raise RuntimeError("build of %s.com failed:\n" % prog + r.stdout + r.stderr)
+        with open(ziel, "rb") as f:
+            coms[prog] = f.read()
     import cpa_disk
     img = cpa_disk._build().abbild()
-    return {"@OS.COM": os_com, "M8KBOOT.COM": com, "MUTOSIO.IMG": img}
+    return {"@OS.COM": os_com, "M8KBOOT.COM": coms["m8kboot"], "M8KCFG.COM": coms["m8kcfg"], "MUTOSIO.IMG": img}
 
 
 def herkunft(dat):

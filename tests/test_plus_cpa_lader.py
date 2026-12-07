@@ -247,3 +247,123 @@ def test_patchblock_anderer_kernelname(tmp_path):
                 _skript("cpa_c2_3_k.dbg", ARBEIT=arbeit, RELEASE="0x%04X" % _release_adr()))
     assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern, "EM segment 0 == kernel from KERN2.SYS"
     assert "KERNEL LOADED" in log
+
+
+# ------------------------------------------------------------------ M8KCFG (plan 54 K2)
+
+CFG = CPA / "m8kcfg.com"
+
+
+def test_m8kcfg_vorhanden_und_ascii():
+    com = CFG.read_bytes()
+    assert 0 < len(com) <= 0x1000
+    (CPA / "src" / "m8kcfg.mac").read_bytes().decode("ascii")
+
+
+def _dialog(kern, img, drv, save, extra=()):
+    """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
+
+    `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).
+    The last wait is for the save question; `save` ('Y'/'N') ends the dialog."""
+    z = []
+
+    def schritt(antwort, warte):
+        z.append("keys " + antwort.replace(" ", "\\s").replace("\r", "\\r") + "\\r")
+        z.append('gscreen "%s" 300000000' % warte)
+        z.append("g 3000000")
+    for a, w in extra:
+        schritt(a, w)
+    schritt(kern, "Image file name")
+    schritt(img, "Load drive")
+    schritt(drv, "Save? (Y/N)")
+    z.append("keys %s" % save)
+    z.append('gscreen "M8KCFG: %sSAVED" 300000000' % ("NOT " if save != "Y" else ""))
+    return z
+
+
+def _cfg_lauf(arbeit, dateien, dialog, nach=(), b=None, rw=False, name="cfg"):
+    """Boot the 2-floppy GIDE-CP/A copy with `dateien` (+ M8KCFG.COM), run M8KCFG with `dialog`, then the lines `nach`.  Returns the log."""
+    os.makedirs(arbeit, exist_ok=True)
+    dat = dict(dateien)
+    dat.setdefault("M8KCFG.COM", CFG.read_bytes())
+    plat = cpa.diskette(arbeit, "sys.hfe", cpa.GIDE_SYS, dat)
+    t = open(DBG / "cpa_k2_cfg.dbg").read()
+    t = t.replace("@DIALOG@", "\n".join(dialog)).replace("@NACH@", "\n".join(nach))
+    z = [ln for ln in t.splitlines() if ln.strip() and not ln.startswith("#")]
+    return cpa.lauf_dbg(arbeit, z, plat, b, rw=rw, name=name), plat
+
+
+def _com_von(arbeit, plat):
+    """M8KBOOT.COM as it is on the (rw) disk image after the run."""
+    d = os.path.join(arbeit, "get")
+    os.makedirs(d, exist_ok=True)
+    subprocess.run([emu.binary("k1520disktool"), "get", plat, "M8KBOOT.COM", "--to", d], check=True, capture_output=True)
+    return open(os.path.join(d, "M8KBOOT.COM"), "rb").read() if os.path.exists(os.path.join(d, "M8KBOOT.COM")) \
+        else open(os.path.join(d, "m8kboot.com"), "rb").read()
+
+
+@gast
+def test_m8kcfg_kernelname_und_boot(tmp_path):
+    """(a) kernel name -> KERN2.SYS, disk holds only KERN2.SYS: `M8KBOOT K` loads it."""
+    _need()
+    arbeit = str(tmp_path)
+    kern = _kernel(arbeit)
+    nach = _skript("cpa_c2_3_k.dbg", ARBEIT=arbeit, RELEASE="0x%04X" % _release_adr())
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com(), "KERN2.SYS": kern}, _dialog("kern2.sys", "", "", "Y"), nach)
+    t = cpa.schirm(log)
+    assert "Kernel file name [MUTOS.SYS]" in log and "KERN2.SYS" in log
+    assert "M8KCFG: SAVED" in log, log[-2000:]
+    assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern, "EM segment 0 == kernel from KERN2.SYS"
+    assert "KERNEL LOADED" in log
+
+
+@gast
+def test_m8kcfg_alles_leer_unveraendert(tmp_path):
+    """(b) all answers empty + Save Y: M8KBOOT.COM unchanged byte for byte."""
+    _need()
+    arbeit = str(tmp_path)
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, _dialog("", "", "", "Y"), rw=True)
+    assert "M8KCFG: SAVED" in log, log[-2000:]
+    assert _com_von(arbeit, plat) == _com()
+
+
+@gast
+def test_m8kcfg_ungueltiger_name_nicht_geschrieben(tmp_path):
+    """(c) 'A*B' is refused and asked again; at the end N: nothing is written."""
+    _need()
+    arbeit = str(tmp_path)
+    dlg = ["keys A*B\\r", 'gscreen "Invalid name" 300000000', "g 3000000"]
+    dlg += _dialog("neu.sys", "x.img", "b", "N")
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)
+    assert "Invalid name" in log
+    assert "M8KCFG: NOT SAVED" in log, log[-2000:]
+    assert "NEU.SYS" in log and "X.IMG" in log and "Load drive  : B" in log, "summary shows the accepted values"
+    assert _com_von(arbeit, plat) == _com()
+
+
+@gast
+def test_m8kcfg_falsche_summe_nichts_geschrieben(tmp_path):
+    """(d) block with a wrong checksum: M8KCFG reports and writes nothing."""
+    _need()
+    arbeit = str(tmp_path)
+    bad = _mit_block(_com(), lambda b: b.__setitem__(127, (b[127] + 1) % 256))
+    os.makedirs(arbeit, exist_ok=True)
+    plat = cpa.diskette(arbeit, "sys.hfe", cpa.GIDE_SYS, {"M8KBOOT.COM": bad, "M8KCFG.COM": CFG.read_bytes()})
+    log = cpa.lauf_dbg(arbeit, ["keys M8KCFG\\r", 'gscreen "NOTHING WRITTEN" 300000000', "g 20000000", "screen"], plat, rw=True)
+    assert "PATCH BLOCK INVALID, NOTHING WRITTEN" in log
+    assert re.search(r"A>\.?$", cpa.schirm(log).rstrip())
+    assert _com_von(arbeit, plat) == bad
+
+
+@gast
+def test_m8kcfg_ladelaufwerk_b(tmp_path):
+    """(e) load drive B: kernel only on B:, M8KBOOT K loads it from there."""
+    _need()
+    arbeit = str(tmp_path)
+    kern = _kernel(arbeit)
+    nach = _skript("cpa_c2_3_k.dbg", ARBEIT=arbeit, RELEASE="0x%04X" % _release_adr())
+    bdisk = cpa.diskette(arbeit, "b.hfe", cpa.GIDE_SYS, {"MUTOS.SYS": kern})
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, _dialog("", "", "B", "Y"), nach, b=bdisk)
+    assert "M8KCFG: SAVED" in log and "Load drive  : B" in log
+    assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern, "EM segment 0 == kernel from B:MUTOS.SYS"
+    assert "KERNEL LOADED" in log

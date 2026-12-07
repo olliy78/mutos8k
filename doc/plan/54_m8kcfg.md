@@ -55,7 +55,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 | AP | Inhalt | Abnahme |
 |----|--------|---------|
 | K1 (**erledigt 2026-12-07**, `doc/plus/cpa.md` Patch-Block, `tests/test_plus_cpa_lader.py::test_patchblock_*`) | Patch-Block und Lesen in `M8KBOOT` (Parameter 1), Standardwerte = heutiges Verhalten | `build.py --check`, `kstart` OK, ungueltiger Block -> `A>` mit Meldung |
-| K2 | `M8KCFG.COM` (Dialog, Schreiben, Pruefsumme) | Gastlauf: Wert aendern, `M8KBOOT` bootet mit neuem Wert (z. B. anderer Dateiname) |
+| K2 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §5, `tests/test_plus_cpa_lader.py::test_m8kcfg_*`) | `M8KCFG.COM` (Dialog, Schreiben, Pruefsumme) | Gastlauf: Wert aendern, `M8KBOOT` bootet mit neuem Wert (z. B. anderer Dateiname) |
 | K3 | Parameter 2 und 3 (Laufwerkstabelle, Autostart) in `mutoscpa` | Boot mit vertauschten Laufwerken; Autostart bis `login:` ohne Tasten |
 | K4 | Parameter 4 und 5 (Drucker, tty1) | Drucker-/tty-Tests aus Plan 48 C4 mit geaenderten Werten |
 | K5 | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |

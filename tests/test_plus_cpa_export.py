@@ -19,7 +19,7 @@ CPA_EXPORT = PROJECT_ROOT / "tools" / "plus" / "cpa_export.py"
 
 
 def _fake():
-    return {"@OS.COM": b"\x01" * 16, "M8KBOOT.COM": b"\x02" * 8, "MUTOSIO.IMG": b"\x03" * 32}
+    return {"@OS.COM": b"\x01" * 16, "M8KBOOT.COM": b"\x02" * 8, "M8KCFG.COM": b"\x04" * 8, "MUTOSIO.IMG": b"\x03" * 32}
 
 
 def test_archiv_layout_und_herkunft(tmp_path):
@@ -32,7 +32,7 @@ def test_archiv_layout_und_herkunft(tmp_path):
     assert z1.read_bytes() == z2.read_bytes()                 # deterministic
     with zipfile.ZipFile(z1) as z:
         namen = z.namelist()
-        assert set(namen) == {"bauangaben.yaml", "herkunft.txt", "dateien/@OS.COM", "dateien/M8KBOOT.COM", "dateien/MUTOSIO.IMG"}
+        assert set(namen) == {"bauangaben.yaml", "herkunft.txt", "dateien/@OS.COM", "dateien/M8KBOOT.COM", "dateien/M8KCFG.COM", "dateien/MUTOSIO.IMG"}
         assert not any("MUTOS.SYS" in n or "mutos_1216" in n for n in namen if n.startswith("dateien/"))
         ang = z.read("bauangaben.yaml").decode("ascii")
         assert z.read("dateien/MUTOSIO.IMG") == dat["MUTOSIO.IMG"]
@@ -61,6 +61,7 @@ def test_archiv_frisch_gebaut(tmp_path):
         pytest.skip(str(e))
     assert hashlib.sha1(dat["@OS.COM"]).hexdigest().startswith("97bbdca9")
     assert dat["M8KBOOT.COM"] == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").read_bytes()
+    assert dat["M8KCFG.COM"] == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kcfg.com").read_bytes()
     assert len(dat["MUTOSIO.IMG"]) == 14696
     z = cpa_export.archiv_schreiben(str(tmp_path / "x.zip"), dat, cpa_export.herkunft(dat))
     with zipfile.ZipFile(z) as zf:

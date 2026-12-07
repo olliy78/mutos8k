@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Boot disk of the MUTOS CP/A variant (plan 48 C2.4); stdlib only.
 
-The 4-floppy system disk of cpa_system.py plus the three files the loader needs:
+The 4-floppy system disk of cpa_system.py plus the files the loader needs:
   M8KBOOT.COM   mutos_io/cpa/m8kboot.com
+  M8KCFG.COM    mutos_io/cpa/m8kcfg.com (changes the patch block of M8KBOOT.COM, plan 54 K2)
   MUTOS.SYS     the kernel (default: mutos_1216 of the original boot disk, 36352 bytes)
   MUTOSIO.IMG   image of the current mutos_io/cpa/src/mutoscpa.mac (build.abbild())
 No autostart: M8KBOOT is typed at the A> prompt.
@@ -59,7 +60,7 @@ def original_kernel(arbeit):
 
 
 def bootdiskette(arbeit, kernel=None, io_quelle=None):
-    """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + MUTOS.SYS + MUTOSIO.IMG.  Returns the path."""
+    """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS + MUTOSIO.IMG.  Returns the path."""
     arbeit = os.path.abspath(arbeit)
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
@@ -73,8 +74,10 @@ def bootdiskette(arbeit, kernel=None, io_quelle=None):
     img = _build().abbild(io_quelle)
     with open(os.path.join(CPA, "m8kboot.com"), "rb") as f:
         com = f.read()
+    with open(os.path.join(CPA, "m8kcfg.com"), "rb") as f:
+        cfg = f.read()
     sysd = cpa_system.systemdiskette(arbeit)
-    return cpa.diskette(arbeit, "boot4.hfe", sysd, {"M8KBOOT.COM": com, "MUTOS.SYS": kern, "MUTOSIO.IMG": img})
+    return cpa.diskette(arbeit, "boot4.hfe", sysd, {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern, "MUTOSIO.IMG": img})
 
 
 def release_adr():

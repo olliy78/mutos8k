@@ -4,7 +4,7 @@
 build.py  -  Bau der CP/A-Fassung von mutos_io (Plan 48 C2.1)
 =============================================================
 
-Programme = alle src/*.mac (sortiert): m8kboot -> m8kboot.com, sonst <name>.bin.
+Programme = alle src/*.mac (sortiert): m8kboot, m8kcfg -> <name>.com, sonst <name>.bin.
 Heute: src/mutoscpa.mac -> mutoscpa.bin (UDOS-Dateiabbild wie mutos_io/mutosio.bin).
 M80 + LINKMT ueber tools/cpm_bau.py (CPA_TOOLS=<pfad>).
 
@@ -29,9 +29,12 @@ cpm_bau = emu.cpm_bau()
 BASIS = 0x9000
 
 
+COMS = ('m8kboot', 'm8kcfg')           # CP/A programs (.com); the rest are memory images (.bin)
+
+
 def _programme():
     namen = sorted(f[:-4] for f in os.listdir(os.path.join(HIER, 'src')) if f.endswith('.mac'))
-    return [cpm_bau.Programm(n, HIER, endung='com' if n == 'm8kboot' else 'bin') for n in namen]
+    return [cpm_bau.Programm(n, HIER, endung='com' if n in COMS else 'bin') for n in namen]
 
 
 PROGRAMME = _programme()
