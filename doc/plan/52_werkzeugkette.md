@@ -124,6 +124,10 @@ Reihenfolge danach:
    Rest laut `wk_w10ao.md`: 8 fehlende BSS-Bytes (verschieben ~23 Datenadressen), Blocklage in `cexpr`, `cbranch`, `getree`,
    fehlende `BIT`-Umsetzung in `unoptim` (494C), fremdes `atof`.  Ziel: c1 mit xcc bytegleich (`XCC_GLEICH`).
 2. **W7-Fortsetzung: as-Quelle.**  as mit xcc 4140/5891, Normalbau 4155/5891 (`wk_w10ac.md`); as_code nur mit c2x-Schalter `S`.
+   *Messung 2026-12-07 (W7v, `bau as --xcc --libc alt`, 411 s, `vergleich as --ist neu_x`):* text 21596 gegen 22092, data 13718 gegen 13706, bss 17724 gegen 17744;
+   Befehle 5462 gegen 5891 (429 fehlen), 4140 gleich, 725 Bloecke; nur 3386 von 35798 Byte an gleicher Stelle.  Groesste Luecken: `main` (0030, Original 2468 B, gebaut 2784 B)
+   und der Kodierer `encode` (1C0C, Original 4512 B), in der Berichtsliste 136 Bloecke; die Funktionsfolge verschiebt sich dahinter (Original 96, gebaut 89 Funktionen mit `csv`-Rumpf).
+   Das ist Quellarbeit an hunderten Stellen (anders als c1, wo 23 Bloecke blieben) -- Vorschlag: je Funktion mit Schnipseln im Gast (Weg W6n, `wk_w6n.md`), zuerst die kurzen Funktionen 1330-1BDA, dann `encode`.
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:
