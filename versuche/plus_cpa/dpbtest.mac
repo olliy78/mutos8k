@@ -1,0 +1,70 @@
+; dpbtest.mac -- show the DPB the CP/A BIOS builds for a drive (plan 54a K6.2)
+;
+; DPBTEST d     d = drive letter.  SELDSK with E bit 0 = 0 (format detection) through the BIOS jump table
+;               (from the warm-boot vector at 0001H), then print DPB bytes 0..24 in hex, or "SELERR".
+;               Ends with "DPBEND".  Layout of the CP/A DPB: +0 SPT, +13 OFF, +15 flags (bit 5 double sided,
+;               bits 3/4 other side order, bits 0..1 leading 26x128 tracks), +16 sector length code,
+;               +20 logical tracks.
+	.Z80
+	CSEG
+BDOS	EQU	5
+
+	LD	SP,3F00H
+	LD	A,(005DH)	; first letter of the first argument (FCB name)
+	SUB	'A'
+	LD	C,A
+	LD	E,0
+	LD	HL,(0001H)
+	LD	DE,18H		; SELDSK = WBOOT + 18H
+	ADD	HL,DE
+	LD	E,0
+	CALL	CALLHL
+	LD	A,H
+	OR	L
+	JR	Z,SELERR
+	LD	DE,10		; DPH+10 -> DPB
+	ADD	HL,DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	LD	B,25
+NEXT:	LD	A,(DE)
+	CALL	PHEX
+	LD	A,' '
+	CALL	PUTC
+	INC	DE
+	DJNZ	NEXT
+	JR	FIN
+SELERR:	LD	DE,TERR
+	LD	C,9
+	CALL	BDOS
+FIN:	LD	DE,TEND
+	LD	C,9
+	CALL	BDOS
+	JP	0
+CALLHL:	JP	(HL)
+PHEX:	PUSH	AF
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	CALL	PNIB
+	POP	AF
+PNIB:	AND	0FH
+	ADD	A,90H
+	DAA
+	ADC	A,40H
+	DAA
+PUTC:	PUSH	BC
+	PUSH	DE
+	PUSH	HL
+	LD	E,A
+	LD	C,2
+	CALL	BDOS
+	POP	HL
+	POP	DE
+	POP	BC
+	RET
+TERR:	DB	'SELERR$'
+TEND:	DB	' DPBEND',13,10,'$'
+	END

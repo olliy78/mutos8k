@@ -8,7 +8,8 @@ test_format1_lesen_schreiben: the mask puts unit 3 on drive B: and unit 1 on dri
   All blocks 0..1439 read through /dev/rrk3, 512 B and 4096 B per request, each compared with the image; selected blocks and a
   contiguous range written and checked in the image on the host (no other byte may change); requests that end behind block 1439
   fail.  /mnt is not mounted: program, markers and results are on /tmp (unit 0).
-test_format1_diskettenwechsel: other disks in the drive of unit 3 and back, without a new operator mask (BIOS format detection).
+test_format1_falsche_diskette_zuerst, test_*_wechsel_nach_anmeldung: another disk in the drive of unit 3 and back, without a
+  new operator mask (BIOS format detection, doc/plus/cpa.md section 10).
 """
 import os
 import re
@@ -108,6 +109,16 @@ int wr, n, cnt;
 	printf("p %d %d %d n=%d errno=%d good=%d\\n", wr, n, cnt, r, errno, r == (cnt << 9) && !wr ? good(n, cnt) : 0);
 }
 
+wr1(n)
+int n;
+{
+	int i;
+
+	for (i = 0; i < 256; i++)
+		buf[i] = ~pat(n, i);
+	one(1, n, 1);
+}
+
 main(argc, argv)
 char **argv;
 {
@@ -135,6 +146,10 @@ char **argv;
 		for (k = 2; k < argc; k++)
 			one(0, atoi(argv[k]), 1);
 		break;
+	case 'q':
+		for (k = 2; k < argc; k++)
+			wr1(atoi(argv[k]));
+		break;
 	}
 	exit(0);
 }
@@ -149,7 +164,8 @@ def _muster():
     return b"".join(_block(n) for n in range(BLOECKE))
 
 
-def _lauf(arbeit, monkeypatch, platten, laufwerke, befehle, wechsel=None, frist=3_000_000_000, wanduhr=1800):
+def _lauf(arbeit, monkeypatch, platten, laufwerke, befehle, wechsel=None, frist=3_000_000_000, wanduhr=1800,
+          formate=(0, 0, 0, 1), zusatz=()):
     """Boot over CP/A with format 1 on unit 3.  platten: {drive letter: (image file name in `arbeit`, mount format or "")};
     wechsel: {command number: (drive letter, file name, format)} changed before that command.  -> {k: output of command k}."""
     wechsel = wechsel or {}
@@ -185,12 +201,14 @@ def _lauf(arbeit, monkeypatch, platten, laufwerke, befehle, wechsel=None, frist=
         for k, w in wechsel.items():
             i = next(j for j, ln in enumerate(z) if ln.endswith(";cat\\sfertig%d\\r" % (k + 1)))
             z[i:i] = zeile(*w) + ["g 10000000"]
+        i = next(j for j, ln in enumerate(z) if ln.startswith("keys ./k62\\s"))
+        z[i:i] = list(zusatz)
         return "\n".join(z) + "\n", nr
 
     monkeypatch.setattr(cpa_lauf, "vorspann", vorspann)
     monkeypatch.setattr(cpa_lauf, "_disks", disks)
     monkeypatch.setattr(cpa_lauf, "skript", skript)
-    platte = cpa_disk.bootdiskette(arbeit, kernel=_kern(), com=_konfig((0, 0, 0, 1), laufwerke))
+    platte = cpa_disk.bootdiskette(arbeit, kernel=_kern(), com=_konfig(formate, laufwerke))
     alle = ["cc -o k62 k62.c >r0 2>&1"] + ["./k62 %s >r%d 2>&1" % (b, k + 1) for k, b in enumerate(befehle)]
     erg = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [], alle, ["r%d" % k for k in range(len(alle))], boot_hfe=platte,
                         schirm=True, frist=frist, wanduhr=wanduhr)
@@ -236,50 +254,132 @@ def test_format1_lesen_schreiben(tmp_path, monkeypatch):
     assert not falsch, falsch[:20]
 
 
-def _leer(arbeit, name, fs):
-    ziel = os.path.join(arbeit, name)
-    subprocess.run([emu.binary("k1520disktool"), "create", ziel, "--fs", fs], check=True, capture_output=True)
-    return name
+def _imd_ss8(pfad):
+    """Single sided 8 x 512 disk in the MUTOS layout (cylinder 0: 26 x 128, blocks 0..607 on cylinders 1..76) with the
+    same block pattern as the 9 x 512 disk, as an ImageDisk file."""
+    o = bytearray(b"IMD 1.18: 07/12/2026 12:00:00\r\n\x1a")
+    o += bytes([5, 0, 0, 26, 0]) + bytes(range(1, 27)) + b"\x02\xe5" * 26
+    for c in range(1, 77):
+        o += bytes([5, c, 0, 8, 2]) + bytes(range(1, 9))
+        for s in range(8):
+            o += b"\x01" + _block((c - 1) * 8 + s)
+    with open(pfad, "wb") as f:
+        f.write(o)
 
 
-# (disk in the drive of unit 3, blocks read) in this order; the first access after the mask is the first entry
-FOLGEN = {
-    "ds_zuerst": [("wega", "9 20 1439"), ("ss26", "20"), ("wega", "9 20 1439")],
-    "ss8_zuerst": [("ss8", "20"), ("wega", "9 20 1439"), ("ss26", "20"), ("wega", "9 20 1439")],
-}
+def _imd_lesen(pfad):
+    """ImageDisk file -> {(cylinder, head, sector id): data}."""
+    with open(pfad, "rb") as f:
+        d = f.read()
+    i, aus = d.index(b"\x1a") + 1, {}
+    while i < len(d):
+        _, c, h, n, code = d[i:i + 5]
+        ids = d[i + 5:i + 5 + n]
+        i += 5 + n + (n if h & 0x80 else 0) + (n if h & 0x40 else 0)
+        for s in ids:
+            typ = d[i]
+            i += 1
+            lang = 128 << code
+            if typ == 0:
+                aus[(c, h & 1, s)] = None
+            elif typ in (1, 3, 5, 7):
+                aus[(c, h & 1, s)] = d[i:i + lang]
+                i += lang
+            else:
+                aus[(c, h & 1, s)] = d[i:i + 1] * lang
+                i += 1
+    return aus
+
+
+def _folge(arbeit, monkeypatch, schritte, formate=(0, 0, 0, 1), zusatz=()):
+    """schritte: [(disk, k62 arguments)] on the drive of unit 3, in this order; disk "wega" (9 x 512) or "ss8".
+    -> (list of _p results, sorted (cylinder, sector) of the changed sectors of the ss8 disk, ss8 file unchanged)."""
+    with open(os.path.join(arbeit, "wega.img"), "wb") as f:
+        f.write(_muster())
+    ss8 = os.path.join(arbeit, "ss8.imd")
+    _imd_ss8(ss8)
+    vorher = _imd_lesen(ss8)
+    with open(ss8, "rb") as f:
+        datei = f.read()
+    platte = {"wega": ("wega.img", IMGFMT), "ss8": ("ss8.imd", "")}
+    platten = {"A": ("tmp.hfe", ""), "B": ("usr.hfe", ""), "C": ("root.hfe", ""), "D": platte[schritte[0][0]]}
+    wechsel = {k + 1: ("D",) + platte[d] for k, (d, _) in enumerate(schritte) if k and d != schritte[k - 1][0]}
+    aus = _lauf(arbeit, monkeypatch, platten, (0xFF,) * 4, [b for _, b in schritte], wechsel=wechsel,
+                frist=1_500_000_000, wanduhr=900, formate=formate, zusatz=zusatz)
+    nachher = _imd_lesen(ss8)
+    anders = sorted((c, s) for (c, h, s), v in nachher.items() if vorher.get((c, h, s)) != v)
+    with open(ss8, "rb") as f:
+        gleich = f.read() == datei
+    werte = [_p(x) for x in aus]
+    print("results:", werte)
+    print("changed sectors of the 8 x 512 disk (cylinder, sector):", anders, " file unchanged:", gleich)
+    return werte, anders, gleich
+
+
+def _alle(werte, wr, bloecke, soll):
+    assert werte == {(wr, n, 1): soll for n in bloecke}, werte
+
+
+# results are (system call result, errno, data equals the pattern of that block number)
+GUT, FALSCH, FEHLER, GESCHRIEBEN = (512, 0, 1), (512, 0, 0), (-1, EIO, 0), (512, 0, 0)
 
 
 @gast
-@pytest.mark.parametrize("folge", sorted(FOLGEN))
-def test_format1_diskettenwechsel(tmp_path, monkeypatch, folge):
-    """Other disks in the drive of unit 3 and back, without a new operator mask.
-
-    Measured behaviour, not a wish: the BIOS keeps the format it detected at the first access (SELDSK with E bit 0 = 1 afterwards).
-    9 x 512 first: it still works after a foreign disk.  Single sided 8 x 512 first: the 9 x 512 disk is then read WRONG without an
-    error below the middle of the disk (doc/plus/cpa.md section 10); if this test fails there, the limitation has gone."""
+def test_format1_falsche_diskette_zuerst(tmp_path, monkeypatch):
+    """Single sided 8 x 512 disk in the format 1 unit at the first access: EIO for reading and writing, not a single SETTRK,
+    the disk stays byte for byte; then the 9 x 512 disk works without a new start."""
     _need()
     _kern()
     arbeit = str(tmp_path)
-    with open(os.path.join(arbeit, "wega.img"), "wb") as f:
-        f.write(_muster())
-    platte = {"wega": ("wega.img", IMGFMT), "ss8": (_leer(arbeit, "ss8.hfe", "mutos8k_ss77_8x512"), ""),
-              "ss26": (_leer(arbeit, "ss26.hfe", "mutos8k_26x128_mfm"), "")}
-    schritte = FOLGEN[folge]
-    platten = {"A": ("tmp.hfe", ""), "B": ("usr.hfe", ""), "C": ("root.hfe", ""), "D": platte[schritte[0][0]]}
-    wechsel = {k + 1: ("D",) + platte[d] for k, (d, _) in enumerate(schritte) if k}
-    aus = _lauf(arbeit, monkeypatch, platten, (0xFF,) * 4, ["p " + b for _, b in schritte], wechsel=wechsel,
-                frist=1_500_000_000, wanduhr=900)
-    werte = [_p(t) for t in aus]
-    # (result, errno, data equals the 9 x 512 pattern) per block
-    gut = {(0, 9, 1): (512, 0, 1), (0, 20, 1): (512, 0, 1), (0, 1439, 1): (512, 0, 1)}
-    falsch = {(0, 9, 1): (512, 0, 0), (0, 20, 1): (512, 0, 0), (0, 1439, 1): (-1, EIO, 0)}
-    if folge == "ds_zuerst":
-        assert werte[0] == gut and werte[2] == gut, werte
-        assert werte[1][(0, 20, 1)][2] == 0, werte
-    else:
-        assert werte[0][(0, 20, 1)][:2] == (512, 0), "the BIOS reports SPT 36 for 8 x 512 too: accepted"
-        assert werte[1] == falsch and werte[3] == falsch, werte
-        assert werte[2][(0, 20, 1)][:2] == (-1, EIO), werte
+    m = cpa_disk._build().marken()
+    lp = "logpoint 0x%04X if [0x%04X]==0x03" % (m["B_SETTRK"], m["V_UNIT"])
+    schritte = [("ss8", "p 0 9 20"), ("ss8", "q 0 9 20"), ("wega", "p 0 9 20 1439")]
+    w, anders, gleich = _folge(arbeit, monkeypatch, schritte, zusatz=[lp])
+    _alle(w[0], 0, (0, 9, 20), FEHLER)
+    _alle(w[1], 1, (0, 9, 20), FEHLER)
+    _alle(w[2], 0, (0, 9, 20, 1439), GUT)
+    assert not anders and gleich
+    with open(os.path.join(arbeit, "boot", "lauf.log"), errors="replace") as f:
+        log = f.read()
+    wechsel = log.index("wega.img")
+    treffer = [len(re.findall(r"^\[lp\] c\d+\s+%04X:" % m["B_SETTRK"], x, re.M)) for x in (log[:wechsel], log[wechsel:])]
+    print("SETTRK of unit 3 with the wrong disk / with the right disk:", treffer)
+    assert treffer[0] == 0 and treffer[1] > 0, treffer
+
+
+@gast
+def test_format1_wechsel_nach_anmeldung(tmp_path, monkeypatch):
+    """Limit, measured: 9 x 512 logged in, then the single sided disk.  The BIOS does not notice it: until the first error
+    reads succeed (from its buffer or with data of other blocks) and writes reach the wrong disk.  The first error logs the
+    unit off, from then on everything is EIO; the 9 x 512 disk works again."""
+    _need()
+    _kern()
+    schritte = [("wega", "p 20"), ("ss8", "p 20"), ("ss8", "q 20"), ("ss8", "p 9"), ("ss8", "p 20"), ("ss8", "q 20"),
+                ("wega", "p 0 9 20 1439")]
+    w, anders, _ = _folge(str(tmp_path), monkeypatch, schritte)
+    _alle(w[0], 0, (20,), GUT)
+    _alle(w[1], 0, (20,), GUT)              # stale buffer of the BIOS: not even the disk is read
+    _alle(w[2], 1, (20,), GESCHRIEBEN)      # silently on the wrong disk
+    _alle(w[3], 0, (9,), FEHLER)            # side 1 does not exist: error, unit logged off
+    _alle(w[4], 0, (20,), FEHLER)
+    _alle(w[5], 1, (20,), FEHLER)
+    _alle(w[6], 0, (0, 9, 20, 1439), GUT)
+    assert anders == [(1, 3), (1, 4)], "only the write before the first error"
+
+
+@gast
+def test_format0_wechsel_nach_anmeldung(tmp_path, monkeypatch):
+    """Format 0 unit, 9 x 512 disk first, then the single sided 8 x 512 disk: wrong data until the first error; that error
+    logs the unit off, the retry of the kernel detects the new disk, from then on the data are right (before K6.2 the
+    wrong data stayed: blocks 4 and 20 EIO, 12 and 28 wrong without an error)."""
+    _need()
+    _kern()
+    schritte = [("wega", "p 20"), ("ss8", "p 12"), ("ss8", "p 4"), ("ss8", "p 4 12 20 28")]
+    w, anders, gleich = _folge(str(tmp_path), monkeypatch, schritte, formate=(0, 0, 0, 0))
+    _alle(w[1], 0, (12,), FALSCH)
+    _alle(w[2], 0, (4,), GUT)
+    _alle(w[3], 0, (4, 12, 20, 28), GUT)
+    assert not anders and gleich
 
 
 @gast

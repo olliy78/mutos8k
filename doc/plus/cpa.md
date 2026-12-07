@@ -75,7 +75,7 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 
 **Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 47.
 
-**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A2AAH**..A2C9H seit K6.2): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
+**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A28CH**..A2ABH seit K6.2): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
 
 | CFGTAB | Inhalt |
 |---|---|
@@ -178,27 +178,49 @@ Die Tabelle des Kernels bei `EB80H` (§8) ist ebenso je Einheit aus denselben Bl
 |---|---|---|---|---|
 | 0, 26 x 128 | 26 | `q + 1` | wie bisher (Verschraenkung, Spurversatz 6, `INVT`) | wie bisher |
 | 0, 8 x 512 | 32 oder 36 | `l div 32 + 1` | `l mod 32 + 1` | wie bisher |
-| 1, WEGA 9 x 512 doppelseitig | **muss 36 sein** | `l div 36` (Basis 0) | `l mod 36 + 1` | 0..1439 |
+| 1, WEGA 9 x 512 doppelseitig | **muss 36 sein**, dazu DPB-Pruefung (unten) | `l div 36` (Basis 0) | `l mod 36 + 1` | 0..1439 |
 
-(`l = 4*bn + j`.)  `EIO` (`PL_FEHLER`, nichts uebertragen) bei Format 1: SPT nicht 36, `bn >= 1440`, oder der Auftrag reicht ueber Block 1439 hinaus.  Unbekannte Format-ID ebenso (`M8KBOOT` laesst sie nicht durch).
+(`l = 4*bn + j`.)  `EIO` (`PL_FEHLER`, kein `SETTRK`/`READ`/`WRITE`) bei Format 1: SPT nicht 36, DPB nicht doppelseitig mit 160 Spuren, `bn >= 1440`, oder der Auftrag reicht ueber Block 1439 hinaus.  Unbekannte Format-ID ebenso (`M8KBOOT` laesst sie nicht durch).
 Format 0 ist in den BIOS-Aufrufen unveraendert (*abgeleitet* aus der Quelle: Spurbasis `V_BASE` = 1 statt `INC A`, `PL_RECORD` prueft "26" statt "32", `JR` -> `JP` am Schleifenende).
-**Platz** (*gemessen*, M80-Listing): Segment 9400H endet vor A3E5H, frei bis A400H **27 B** (vorher 109); Segment 9000H unveraendert (538 B frei); Abbild gleich gross (14 696 B); `CFGTAB` A258H -> A2AAH.
+**Platz** (*gemessen*, M80-Listing): Die Format-1-Pruefung (`PL_FMT1`) und die Abmeldung (`PL_ABMELDEN`) liegen in Segment 9000H (endet vor 9237H, frei bis 9400H **457 B**); Segment 9400H endet vor A3C7H, frei bis A400H **57 B**.
+Abbild gleich gross (14 696 B); `mutoscpa.bin` 5376 -> 5632 B (Segment 9000H braucht eine dritte 100H-Seite); `CFGTAB` A258H -> A28CH.
 
 **Messwerte** (*gemessen* 2026-12-07 im Emulator, `tests/test_plus_cpa_k62.py`; Kernel K6.1, sha256 `537b2648...`; Format 1 auf Einheit 3 direkt im Patch-Block gesetzt; Abbild als rohe Sektorfolge `ds80_9x512`, je Block ein anderes Muster):
 
 * Einheit 3 ueber die Maske auf Laufwerk B:, Einheit 1 auf D:.  `/dev/rrk3`: alle Bloecke 0..1439 einzeln (512 B) und in 180 Auftraegen zu 4096 B gelesen, 0 abweichend, 0 Fehler.
 * Geschrieben 73 Bloecke (0, 8, 9, 17-18 ueber eine Spurgrenze, 100-102, 700-763 am Stueck, 1439): das Abbild gleicht danach dem Soll in allen 1440 Bloecken (0 fremde Aenderungen).
 * Block 1440: `ENXIO` (Kernel); 8 Bloecke ab 1432: gut; 8 Bloecke ab 1436 und Schreiben von 2 Bloecken ab 1439: `EIO` (`mutoscpa`).
-* Format 0: `cpa_lauf probe` und `boot` (Original-Kernel, 26 x 128) ohne Fehlschlag; Maschinentakte gesamt gegen `a4c62fa`: probe 782 725 523 -> 782 728 275, boot 2 982 429 665 -> 2 983 033 084 (+0,02 %; die Skripte enthalten feste Laufzeiten).
+* Format 0: `cpa_lauf probe` und `boot` (Original-Kernel, 26 x 128) ohne Fehlschlag; Maschinentakte gesamt gegen `a4c62fa`: probe 782 725 523 -> 782 724 556, boot 2 982 429 665 -> 2 983 229 210 (+0,03 %; die Skripte enthalten feste Laufzeiten).
   Einseitige 8 x 512-Diskette als `/mnt`: Datei von 100 000 B im Gast kopiert, auf dem Host gleich.
 
-**Grenze: Diskettenwechsel im Laufwerk einer Format-1-Einheit** (*gemessen*, `test_format1_diskettenwechsel`).  Das BIOS erkennt das Format nur beim ersten Zugriff nach der Maske (`SELDSK` mit E Bit 0 = 0); `mutoscpa` ruft danach mit E Bit 0 = 1.
+### 10.1 DPB-Pruefung und Abmeldung nach Fehlern
 
-| erster Zugriff | danach | Ergebnis |
-|---|---|---|
-| 9 x 512 | 26 x 128 eingelegt, dann wieder 9 x 512 | fremde Diskette `EIO`; 9 x 512 danach richtig |
-| **einseitige 8 x 512** (meldet auch SPT 36) | 9 x 512 eingelegt | Bloecke 9 und 20: **Erfolg gemeldet, falsche Daten**; Block 1439: `EIO`; bleibt so auch nach weiterem Wechsel |
+SPT 36 meldet das BIOS fuer jede Diskette mit 512-B-Sektoren.  DPB nach `SELDSK` mit E Bit 0 = 0 (*gemessen*, `versuche/plus_cpa/dpbtest.mac` auf dem 4-Floppy-CP/A, Laufwerk B:; `+15` Flags, `+20` logische Spuren):
 
-Schon der erste Zugriff auf die 8 x 512-Diskette in einer Format-1-Einheit wird ohne Fehler angenommen.  Ein Schreiben im falschen Zustand wurde **nicht gemessen** (*Annahme*: es schreibt an falsche Stellen).
-Abhilfe heute: nach einer falschen Diskette in diesem Laufwerk MUTOS neu starten.  Nicht behoben (Entwurf offen: neu erkennen lassen, z. B. beim Lesen des Superblocks, oder die DPB-Seitenzahl pruefen).
+| Diskette | SPT | DSM (`+5`) | `+15` | `+18` Schritte | `+20` | Format 1 |
+|---|---|---|---|---|---|---|
+| einseitig 1 x 26x128 + 8x512 (MUTOS 77 und 80 Zyl.) | 36 | 00B3H | 01H | 1 | 80 | nein |
+| einseitig 80 x 8x512 bzw. 9x512 | 36 | 00B3H | 00H | 1 | 80 | nein |
+| doppelseitig 40 Zyl. 9x512 | 36 | 00B3H | 20H | 2 | 80 | nein |
+| doppelseitig 80 x 9x512 | 36 | 0167H | 20H | 1 | 160 | ja |
+| doppelseitig 80 x 8x512; 77 Zyl. 9x512 | 36 | 0167H | 20H | 1 | 160 | **ja, nicht unterscheidbar** |
+| doppelseitig 9x512, Spur 0 als 26x128 | 36 | 0167H | 21H | 1 | 160 | nein |
+| MUTOS 26x128 | 26 | 007DH | 00H | 1 | 80 | nein |
+
+Regel (`PL_FMT1`): SPT = 36, `(+15) AND BFH` = 20H (Bit 5 doppelseitig, ungerade Spuren auf Seite 1, keine 26x128-Spur; Bit 6 "keine Erkennung" ohne Bedeutung), `+20` >= 160.
+**Abmeldung:** jedes `PL_FEHLER` (alle Formate, auch BIOS-Fehler) setzt `V_ANGEM[Einheit]` = 0; der naechste Zugriff -- auch die Wiederholung des Kernels -- ruft `SELDSK` mit E Bit 0 = 0, das BIOS erkennt das Format neu.  Gueltige Zugriffe sind unveraendert.
+
+### 10.2 Diskettenwechsel im Laufwerk (*gemessen*, `tests/test_plus_cpa_k62.py`)
+
+Das BIOS erkennt das Format nur bei `SELDSK` mit E Bit 0 = 0, also beim ersten Zugriff nach der Maske und nach einem Fehler.
+
+| Lage | Ergebnis |
+|---|---|
+| Format 1, **erster Zugriff** auf einseitige 8x512 | Lesen und Schreiben `EIO`, kein `SETTRK`, Diskette byteweise unveraendert; nach Einlegen der 9x512 stimmen die Bloecke 0, 9, 20, 1439 ohne Neustart |
+| Format 1, 9x512 angemeldet, dann einseitige 8x512 | **vom BIOS nicht bemerkt**: bis zum ersten Fehler liefert Lesen Erfolg (Block 20 aus dem BIOS-Puffer) und **Schreiben trifft still die falsche Diskette** (2 Sektoren eines Blocks); nach dem ersten Fehler (Seite 1 fehlt) alles `EIO`; 9x512 danach wieder richtig |
+| Format 0, 9x512 angemeldet, dann einseitige 8x512 | bis zum ersten Fehler **falsche Daten ohne Fehler** (Block 12); der erste Fehler meldet ab, die Wiederholung erkennt neu, danach richtig (Bloecke 4, 12, 20, 28).  Vor der Abmeldung blieb der Zustand: 4 und 20 `EIO`, 12 und 28 dauerhaft falsch |
+
+**Offene Grenzen:** ein Wechsel unter einer angemeldeten Diskette bleibt bis zum ersten Fehler unbemerkt (Disketten nur nach `umount` wechseln schuetzt hier nicht, solange kein Fehler dazwischenliegt; nach dem Wechsel MUTOS neu starten).
+Moegliche Abhilfen, *nicht gebaut, nicht gemessen*: bei jedem Lesen des Superblocks neu erkennen lassen; in Format-0-Einheiten doppelseitige 8x512/9x512 ablehnen.
+Eine doppelseitige 8x512 oder 77-Zylinder-Diskette in einer Format-1-Einheit besteht die Pruefung (Fehler erst an den fehlenden Sektoren).  Nicht an echter Hardware gemessen.
 

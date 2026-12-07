@@ -90,9 +90,10 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 
 **K6.2 erledigt** (2026-12-07; `doc/plus/cpa.md` §10, `doc/plus/abweichungen.md` K6.2, `mutos_io/cpa/src/mutoscpa.mac` `PL_FORMAT`..`PL_START`, `tests/test_plus_cpa_k62.py`).  Abweichungen vom Text oben:
 * Kein eigenes `V_FMT`: die Formatbytes sind `CFGTAB`+5..8 (seit K3).  Kein `V_LIN`: `PERTRK` = 36 kommt nur bei Format 1 vor; `V_SKEW` wird weitergezaehlt, aber nur im 26x128-Zweig gelesen.
-* Zusaetzlich `EIO` fuer Auftraege, die ueber Block 1439 hinausreichen.  Segment 9400H: 27 B frei.
+* Zusaetzlich `EIO` fuer Auftraege, die ueber Block 1439 hinausreichen.
+* Zusaetzlich (nach der ersten Abnahme): SPT 36 genuegt nicht; DPB-Pruefung `+15`/`+20` (`PL_FMT1`, Segment 9000H) und Abmeldung der Einheit nach jedem Plattenfehler (`PL_ABMELDEN`).  Segment 9400H: 57 B frei, 9000H: 457 B.
 * Statt `blktest` (BIOS direkt) liest und schreibt ein C-Programm im Gast ueber `/dev/rrk3`.
-* **Offen:** das BIOS behaelt das beim ersten Zugriff erkannte Format; war das eine einseitige 8x512-Diskette, wird die 9x512-Diskette danach falsch gelesen, ohne Fehler (`cpa.md` §10).  Vor K6.3/K6.6 entscheiden.
+* **Grenze:** ein Wechsel unter einer angemeldeten Diskette bleibt bis zum ersten Fehler unbemerkt (`cpa.md` §10.2).
 
 ### 2.4 Lader und Konfiguration (K6.5)
 

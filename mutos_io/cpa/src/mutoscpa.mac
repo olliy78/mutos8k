@@ -341,6 +341,64 @@ V_KBLOCK:
 	DW	KS_FREI
 KS_FREI:
 	DB	00H
+; ---- plan 54a K6.2: disk subroutines of PLATTE that do not fit into segment 9400H ----------------
+F1_BLOCKS	EQU	1440		; blocks of format 1 (80 x 2 x 9 sectors of 512 B)
+; PL_FMT1: checks of a format 1 request; E = SPT of the DPB, V_DPB13, V_BN, V_NREC set.
+; Out: carry = reject; else V_PERTRK = 36, V_BASE = 0.  Changes AF DE HL.
+; SPT 36 alone proves nothing (single sided 8 x 512 reports it too).  Measured DPB of the CP/A BIOS (doc/plus/cpa.md 10):
+;   +15 flags: 20H = double sided, odd BIOS tracks on side 1, no leading 26 x 128 track (single sided: 00H/01H)
+;   +20 logical tracks: 160 for 80 cylinders x 2 sides (single sided 80, 40 cylinders double sided 80)
+; Bit 6 of the flags (fixed format, no detection) does not matter.
+PL_FMT1:
+	LD A,E
+	CP 36
+	JR NZ,F1_NEIN
+	LD HL,(V_DPB13)
+	INC HL
+	INC HL			; DPB+15
+	LD A,(HL)
+	AND 0BFH
+	CP 20H
+	JR NZ,F1_NEIN
+	LD DE,0005H
+	ADD HL,DE		; DPB+20
+	LD A,(HL)
+	CP 160
+	JR C,F1_NEIN
+	LD A,36
+	LD (V_PERTRK),A
+	XOR A
+	LD (V_BASE),A
+	LD HL,(V_BN)
+	LD DE,F1_BLOCKS
+	SBC HL,DE		; carry = 0 after XOR A
+	JR NC,F1_NEIN		; bn >= 1440
+	LD HL,(V_BN)
+	ADD HL,HL
+	ADD HL,HL
+	LD A,(V_NREC)
+	LD E,A
+	LD D,00H
+	ADD HL,DE		; l + record count <= 4 * 1440
+	LD DE,4*F1_BLOCKS+1
+	OR A
+	SBC HL,DE
+	CCF			; carry = beyond the end
+	RET
+F1_NEIN:
+	SCF
+	RET
+; PL_ABMELDEN: forget that unit V_UNIT is logged in (V_ANGEM), so that the next access calls SELDSK with E bit 0 = 0.
+; The BIOS keeps the format it detected for a drive until then.  Changes AF DE HL.
+PL_ABMELDEN:
+	LD A,(V_UNIT)
+	AND 07H
+	LD E,A
+	LD D,00H
+	LD HL,V_ANGEM
+	ADD HL,DE
+	LD (HL),D
+	RET
 SEG9000E:
 	REPT	(100H-(($-SEG9000) AND 0FFH)) AND 0FFH
 	DB	0FFH
@@ -836,7 +894,9 @@ REGS_HOLEN:
 ; 8 x 512 (SPT 32 or 36 in the DPB): record = (l mod 32) + 1 on track l div 32 + 1.
 ; Plan 54a K6.2: the format id of the MUTOS unit (CFGTAB+5+unit, not of the drive) selects the layout: 0 = as above;
 ; 1 = WEGA 9 x 512 double sided, 1440 blocks: SPT must be 36, record = (l mod 36) + 1 on BIOS track l div 36 (base 0),
-; no skew, no interleave.  The BIOS format alone cannot tell it from the single sided 8 x 512 disk (SPT 36 too).
+; no skew, no interleave.  The BIOS format alone cannot tell it from the single sided 8 x 512 disk (SPT 36 too),
+; therefore PL_FMT1 also checks the CP/A extension of the DPB (double sided, 160 logical tracks).
+; Every PL_FEHLER logs the unit off (PL_ABMELDEN): the next SELDSK detects the format of the disk again.
 ; Result as in the UDOS version: IX+9 = 1 (good) or C0H (error, bit 6 set), IX+14/15 = transferred count.
 ; The BIOS may change IX: all message fields are copied to V_* first, IX := DCB0 again at the end.
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
@@ -923,6 +983,7 @@ PL_SELDSK:
 	LD D,(HL)		; DE = SPT
 	LD BC,000CH
 	ADD HL,BC		; DPB+13
+	LD (V_DPB13),HL		; for PL_FMT1
 	LD A,(HL)
 	LD (V_OFF),A
 	LD A,D
@@ -956,29 +1017,9 @@ PL_FORMAT:
 	JR Z,PL_START
 	DEC A
 	JP NZ,PL_FEHLER		; unknown format id
-; format 1: the BIOS must report 36 records per track, blocks 0..1439, the whole request inside the disk
-	LD A,E
-	CP 36
-	JP NZ,PL_FEHLER
-	LD (V_PERTRK),A
-	LD B,A
-	XOR A
-	LD (V_BASE),A
-	LD HL,(V_BN)
-	LD DE,F1_BLOCKS
-	SBC HL,DE		; carry = 0 after XOR A
-	JP NC,PL_FEHLER		; bn >= 1440
-	LD HL,(V_BN)
-	ADD HL,HL
-	ADD HL,HL
-	LD A,(V_NREC)
-	LD E,A
-	LD D,00H
-	ADD HL,DE		; l + record count <= 4 * 1440
-	LD DE,4*F1_BLOCKS+1
-	OR A
-	SBC HL,DE
-	JP NC,PL_FEHLER
+	CALL PL_FMT1		; format 1 (segment 9000H): carry = reject, before any SETTRK/READ/WRITE
+	JP C,PL_FEHLER
+	LD B,36
 PL_START:
 ; start position: l = 4*bn, track q = l div PERTRK, pos = l mod PERTRK, skew = 6*q mod 26
 	LD HL,(V_BN)
@@ -1090,6 +1131,7 @@ PL_GUT:
 	CALL TASTE_ZWISCHEN
 	JP ENDE_WIEDER
 PL_FEHLER:
+	CALL PL_ABMELDEN	; the next SELDSK of this unit detects the format again
 	LD IX,DCB0
 	LD (IX+9),0C0H		; error status (bit 6 set like a nucleus error)
 	XOR A
@@ -1168,7 +1210,8 @@ V_K:
 	DB	00H
 V_BASE:
 	DB	00H			; BIOS track of q = 0 (plan 54a K6.2)
-F1_BLOCKS	EQU	1440		; blocks of format 1 (80 x 2 x 9 sectors of 512 B)
+V_DPB13:
+	DW	0000H			; address of DPB+13 of the selected drive (PL_FMT1)
 ; --- ROH: class 3, raw floppy commands (never used in operation; STUB since C3.2) ------
 ; The original wrote the UDOS nucleus block at 01B5H and started the (unassigned) port 1CH;
 ; both are gone.  Every request is answered at once with the error status C1H (as the original
