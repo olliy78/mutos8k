@@ -10,6 +10,7 @@ Branch `mutos-plus`; `mutos_io/src/`, `mutos_io/build.py`, `mutos_io/mutosio.bin
 * `src/m8kboot.mac`, `m8kboot.com` -- CP/A-Lader (C2.3); Patch-Block (Plan 54 K1/K3/K4, Layout in `doc/plus/cpa.md` §6).  `m8kboot.com` enthaelt seit Plan 54 K7 das `mutoscpa`-Abbild (Code + 00H bis `IMGSRC` + `abbild()`; Speicherplan und Bauverfahren `doc/plus/cpa.md` §9): nach jeder Aenderung an `mutoscpa.mac` auch `m8kboot.com` neu bauen.
 * `src/m8kcfg.mac`, `m8kcfg.com` -- Konfigurationsdialog fuer den Patch-Block (Plan 54 K2/K3/K4: u. a. Drucker- und tty1-Leitungsparameter, §7).
 * Konfigurationsflaeche `CFGTAB` in `mutoscpa.mac` (Plan 54 K3): `M8KBOOT` traegt die Werte vor dem Sprung nach 9000H ein; `build.py --check` vergleicht `CFGTAB EQU` in `m8kboot.mac` mit der Marke im M80-Listing von `mutoscpa.mac`.
+* Plattenformate je MUTOS-Einheit (Plan 54a K6.2, `CFGTAB`+5..8): 0 = 26 x 128 / 8 x 512 wie bisher, 1 = WEGA `wega_ds80_9x512` (1440 Bloecke).  Rechenweg, Messwerte und die Grenze beim Diskettenwechsel: `doc/plus/cpa.md` §10.
 * `build.py` -- Bau aller `src/*.mac` (M80 + LINKMT ueber `tools/emu.py` -> `cpm_bau`); `m8kboot` ergibt `.com`, sonst `.bin`.
 
 ```

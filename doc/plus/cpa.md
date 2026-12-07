@@ -75,13 +75,13 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 
 **Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 47.
 
-**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A258H**..A277H): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
+**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A2AAH**..A2C9H seit K6.2): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
 
 | CFGTAB | Inhalt |
 |---|---|
 | +0..3 | Laufwerk je Einheit (0..3 oder 0FFH) |
 | +4 | Autostart |
-| +5..8 | Format-ID je Einheit (K6, noch nicht ausgewertet) |
+| +5..8 | Format-ID je MUTOS-Einheit (seit K6.2 ausgewertet, §10) |
 | +9..11 | Drucker WR3, WR4, WR5 (K4) |
 | +12 | tty1 CTC-Zeitkonstante (K4) |
 | +13..15 | tty1 WR3, WR4, WR5 (K4) |
@@ -134,7 +134,7 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 * **Unbekannte Format-ID (>= 2): Abbruch** `M8KBOOT: UNKNOWN DISK FORMAT IN PATCH BLOCK`, Warmstart nach `A>`, vor dem ersten Dateizugriff.  Grund: ein stilles Ersetzen durch 0 liesse `CFGTAB` (`mutoscpa`) und die EM-Tabelle (Kernel) auseinanderlaufen.
 * **Kernelgrenze:** `MUTOS.SYS` darf hoechstens 471 Records (60 288 B, Ende `EB80H`) haben, sonst `MUTOS.SYS EMPTY OR OVER 58 KB` (vorher 64 KB).  (M80 rechnet `0EB80H/128` vorzeichenbehaftet, daher steht 428 als Zahl in der Quelle.)
 * **Lage seit 2026-12-07:** `EB80H` (Entscheidung des Projektinhabers), vorher `D600H` (K5).  Grund: unter der Tabelle bleibt der freie Bereich `D586H`..`EB7FH` (5626 B) am Stueck fuer groessere Kerneltabellen (`doc/system/befund.md`).  Die Messungen unten wurden an der neuen Adresse mit dem Original-Kernel wiederholt (`tests/test_plus_cpa_k5.py`); mit dem `mutos-plus`-Kernel an der neuen Adresse mit K6.1 nachgeholt (unten).
-* **Seit K6.1** liest der neu gebaute `mutos-plus`-Kernel die Tabelle (Blockgrenze je Einheit, `doc/plus/gastbau.md` §9); `mutoscpa` (K6.2) behandelt jede Einheit noch wie bisher, ein Format 1 fuehrt dort bei hohen Bloecken zu `EIO`.  Der Original-Kernel liest die Tabelle nicht.
+* **Seit K6.1** liest der neu gebaute `mutos-plus`-Kernel die Tabelle (Blockgrenze je Einheit, `doc/plus/gastbau.md` §9); `mutoscpa` wertet die Format-ID seit K6.2 aus (§10).  Der Original-Kernel liest die Tabelle nicht.
 
 **Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k5.py`):
 * EM-Segment 0 vorher mit einem Muster gefuellt; `M8KBOOT K` (Halt vor der Freigabe des U8001) und `M8KBOOT` (Halt bei 9000H), je mit Standardblock, mit Block `Format 0 0 0 1, Laufwerke FF 2 0 3` und mit Block der Laenge 31: Kernel `0000H..8DFFH` == Datei, `EB80H..D67FH` == Soll, **alle uebrigen Byte des Segments unveraendert**.
@@ -168,3 +168,37 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 **Messwerte** (*gemessen* 2026-12-07, 4-Floppy-Bootdiskette, `mark` vor dem Tippen von `M8KBOOT`+Return bis Haltepunkt 9000H, Maschinentakte, Tippen in beiden Laeufen gleich enthalten):
 vorher (8079b56, `MUTOSIO.IMG` als Datei) **28 033 221**, nachher **26 212 360** (-1 820 861, -6,5 %).  Die Zeit haengt an der Plattenlage; andere Disketten wurden nicht gemessen.
 Abnahmelaeufe: `tests/test_plus_cpa*.py` **88 bestanden, 2 uebersprungen** (35:50 min; uebersprungen: `plus`-Kernel ohne `K1520_PLUS_KERNEL`, Langtest ohne `K1520_PLUS=1`).  Darin `kstart`, `cpa_lauf probe` und `boot` (Original-Kernel, `test_a_standardwerte`), Bootdiskette ohne `MUTOSIO.IMG`, `OVERBI` (Vergleichswert im Code gepatcht: CB00H passt, CB01H -> Meldung und `A>`, 2-Floppy-CP/A), `BADI`, reserviertes Feld mit anderem Namen.
+
+## 10. Format 1 in `mutoscpa` (Plan 54a K6.2)
+
+`PLATTE` nimmt die Format-ID aus `CFGTAB`+5+Einheit.  Index ist die **MUTOS-Einheit** (`V_UNIT`), nicht das Laufwerk: die Maske ordnet nur `TAB_RK_LAUFWERK[Einheit] = Laufwerk` um.
+Die Tabelle des Kernels bei `EB80H` (§8) ist ebenso je Einheit aus denselben Blockbytes (36+i) gebildet.  Einheiten 4..7 haben kein Formatbyte (= 0).
+
+| Format | SPT im BIOS-DPB | BIOS-Spur | Satz (`SETSEC`) | Bloecke |
+|---|---|---|---|---|
+| 0, 26 x 128 | 26 | `q + 1` | wie bisher (Verschraenkung, Spurversatz 6, `INVT`) | wie bisher |
+| 0, 8 x 512 | 32 oder 36 | `l div 32 + 1` | `l mod 32 + 1` | wie bisher |
+| 1, WEGA 9 x 512 doppelseitig | **muss 36 sein** | `l div 36` (Basis 0) | `l mod 36 + 1` | 0..1439 |
+
+(`l = 4*bn + j`.)  `EIO` (`PL_FEHLER`, nichts uebertragen) bei Format 1: SPT nicht 36, `bn >= 1440`, oder der Auftrag reicht ueber Block 1439 hinaus.  Unbekannte Format-ID ebenso (`M8KBOOT` laesst sie nicht durch).
+Format 0 ist in den BIOS-Aufrufen unveraendert (*abgeleitet* aus der Quelle: Spurbasis `V_BASE` = 1 statt `INC A`, `PL_RECORD` prueft "26" statt "32", `JR` -> `JP` am Schleifenende).
+**Platz** (*gemessen*, M80-Listing): Segment 9400H endet vor A3E5H, frei bis A400H **27 B** (vorher 109); Segment 9000H unveraendert (538 B frei); Abbild gleich gross (14 696 B); `CFGTAB` A258H -> A2AAH.
+
+**Messwerte** (*gemessen* 2026-12-07 im Emulator, `tests/test_plus_cpa_k62.py`; Kernel K6.1, sha256 `537b2648...`; Format 1 auf Einheit 3 direkt im Patch-Block gesetzt; Abbild als rohe Sektorfolge `ds80_9x512`, je Block ein anderes Muster):
+
+* Einheit 3 ueber die Maske auf Laufwerk B:, Einheit 1 auf D:.  `/dev/rrk3`: alle Bloecke 0..1439 einzeln (512 B) und in 180 Auftraegen zu 4096 B gelesen, 0 abweichend, 0 Fehler.
+* Geschrieben 73 Bloecke (0, 8, 9, 17-18 ueber eine Spurgrenze, 100-102, 700-763 am Stueck, 1439): das Abbild gleicht danach dem Soll in allen 1440 Bloecken (0 fremde Aenderungen).
+* Block 1440: `ENXIO` (Kernel); 8 Bloecke ab 1432: gut; 8 Bloecke ab 1436 und Schreiben von 2 Bloecken ab 1439: `EIO` (`mutoscpa`).
+* Format 0: `cpa_lauf probe` und `boot` (Original-Kernel, 26 x 128) ohne Fehlschlag; Maschinentakte gesamt gegen `a4c62fa`: probe 782 725 523 -> 782 728 275, boot 2 982 429 665 -> 2 983 033 084 (+0,02 %; die Skripte enthalten feste Laufzeiten).
+  Einseitige 8 x 512-Diskette als `/mnt`: Datei von 100 000 B im Gast kopiert, auf dem Host gleich.
+
+**Grenze: Diskettenwechsel im Laufwerk einer Format-1-Einheit** (*gemessen*, `test_format1_diskettenwechsel`).  Das BIOS erkennt das Format nur beim ersten Zugriff nach der Maske (`SELDSK` mit E Bit 0 = 0); `mutoscpa` ruft danach mit E Bit 0 = 1.
+
+| erster Zugriff | danach | Ergebnis |
+|---|---|---|
+| 9 x 512 | 26 x 128 eingelegt, dann wieder 9 x 512 | fremde Diskette `EIO`; 9 x 512 danach richtig |
+| **einseitige 8 x 512** (meldet auch SPT 36) | 9 x 512 eingelegt | Bloecke 9 und 20: **Erfolg gemeldet, falsche Daten**; Block 1439: `EIO`; bleibt so auch nach weiterem Wechsel |
+
+Schon der erste Zugriff auf die 8 x 512-Diskette in einer Format-1-Einheit wird ohne Fehler angenommen.  Ein Schreiben im falschen Zustand wurde **nicht gemessen** (*Annahme*: es schreibt an falsche Stellen).
+Abhilfe heute: nach einer falschen Diskette in diesem Laufwerk MUTOS neu starten.  Nicht behoben (Entwurf offen: neu erkennen lassen, z. B. beim Lesen des Superblocks, oder die DPB-Seitenzahl pruefen).
+

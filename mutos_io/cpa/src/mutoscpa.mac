@@ -834,6 +834,9 @@ REGS_HOLEN:
 ; SETSEC is the MUTOS sector ID (26 x 128: interleave 2, track skew 6) turned into the BIOS record number
 ; (doc/plus/cpa_analyse.md section 4): on tracks >= OFF (DPB+13) INV[ID], below OFF the ID itself;
 ; 8 x 512 (SPT 32 or 36 in the DPB): record = (l mod 32) + 1 on track l div 32 + 1.
+; Plan 54a K6.2: the format id of the MUTOS unit (CFGTAB+5+unit, not of the drive) selects the layout: 0 = as above;
+; 1 = WEGA 9 x 512 double sided, 1440 blocks: SPT must be 36, record = (l mod 36) + 1 on BIOS track l div 36 (base 0),
+; no skew, no interleave.  The BIOS format alone cannot tell it from the single sided 8 x 512 disk (SPT 36 too).
 ; Result as in the UDOS version: IX+9 = 1 (good) or C0H (error, bit 6 set), IX+14/15 = transferred count.
 ; The BIOS may change IX: all message fields are copied to V_* first, IX := DCB0 again at the end.
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
@@ -937,6 +940,46 @@ PL_SELDSK:
 PL_FORMAT:
 	LD A,B
 	LD (V_PERTRK),A		; records per track as MUTOS counts them
+	LD A,01H
+	LD (V_BASE),A		; format 0: BIOS track = q + 1
+	LD A,(V_UNIT)
+	CP 04H
+	JR NC,PL_START		; units 4..7 have no format byte: format 0
+	LD C,A
+	LD B,00H
+	LD HL,CFGTAB+5		; format id per MUTOS unit (M8KBOOT)
+	ADD HL,BC
+	LD A,(HL)
+	LD HL,V_PERTRK
+	LD B,(HL)		; B = records per track again
+	OR A
+	JR Z,PL_START
+	DEC A
+	JP NZ,PL_FEHLER		; unknown format id
+; format 1: the BIOS must report 36 records per track, blocks 0..1439, the whole request inside the disk
+	LD A,E
+	CP 36
+	JP NZ,PL_FEHLER
+	LD (V_PERTRK),A
+	LD B,A
+	XOR A
+	LD (V_BASE),A
+	LD HL,(V_BN)
+	LD DE,F1_BLOCKS
+	SBC HL,DE		; carry = 0 after XOR A
+	JP NC,PL_FEHLER		; bn >= 1440
+	LD HL,(V_BN)
+	ADD HL,HL
+	ADD HL,HL
+	LD A,(V_NREC)
+	LD E,A
+	LD D,00H
+	ADD HL,DE		; l + record count <= 4 * 1440
+	LD DE,4*F1_BLOCKS+1
+	OR A
+	SBC HL,DE
+	JP NC,PL_FEHLER
+PL_START:
 ; start position: l = 4*bn, track q = l div PERTRK, pos = l mod PERTRK, skew = 6*q mod 26
 	LD HL,(V_BN)
 	LD A,H
@@ -977,8 +1020,9 @@ PL_LOOP:
 	OR A
 	JR Z,PL_GUT
 	LD A,(V_TRK)
-	INC A
-	LD C,A			; cylinder = q + 1
+	LD HL,V_BASE
+	ADD A,(HL)
+	LD C,A			; BIOS track = q + base (format 0: cylinder = q + 1; format 1: q)
 	LD B,00H
 	CALL B_SETTRK
 	CALL PL_RECORD		; C = BIOS record number
@@ -1036,7 +1080,7 @@ PL_SKEW2:
 	LD A,B
 PL_POS:
 	LD (V_POS),A
-	JR PL_LOOP
+	JP PL_LOOP
 PL_GUT:
 	LD IX,DCB0
 	LD A,(IX+15)
@@ -1055,8 +1099,8 @@ PL_FEHLER:
 ; PL_RECORD: C = BIOS record number (SETSEC) of the current position
 PL_RECORD:
 	LD A,(V_PERTRK)
-	CP 32
-	JR Z,PR_512
+	CP 26
+	JR NZ,PR_512		; 32 (8 x 512) and 36 (format 1): record = pos + 1
 	LD A,(V_POS)		; 26 x 128: ID = ((x + skew) mod 26) + 1, x = 2*pos (+1 when >= 26)
 	ADD A,A
 	CP 26
@@ -1122,6 +1166,9 @@ V_SKEW:
 	DB	00H
 V_K:
 	DB	00H
+V_BASE:
+	DB	00H			; BIOS track of q = 0 (plan 54a K6.2)
+F1_BLOCKS	EQU	1440		; blocks of format 1 (80 x 2 x 9 sectors of 512 B)
 ; --- ROH: class 3, raw floppy commands (never used in operation; STUB since C3.2) ------
 ; The original wrote the UDOS nucleus block at 01B5H and started the (unassigned) port 1CH;
 ; both are gone.  Every request is answered at once with the error status C1H (as the original
@@ -2090,7 +2137,7 @@ PRN_CONTIN:
 ; defaults below stay: every unit "ask in the mask", no autostart, format 0.
 ;   +0..3  CP/A drive per MUTOS unit 0..3: 0..3 = A:..D:, 0FFH (or anything else) = not fixed, the mask asks
 ;   +4     autostart: 0 = operator mask as before, nonzero = no mask
-;   +5..8  format id per unit (plan 54a K6; passed on here, not evaluated yet)
+;   +5..8  format id per MUTOS unit (0 = standard, 1 = WEGA 9 x 512; plan 54a K6.2, evaluated by PLATTE)
 ;   plan 54 K4, ready register bytes (doc/plus/cpa.md section 6), used by CFG_SERIAL:
 ;   +9..11  printer (SIO A32 B): WR3, WR4, WR5
 ;   +12     tty1: time constant of CTC 5AH channel 2

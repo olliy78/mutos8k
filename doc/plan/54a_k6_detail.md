@@ -88,6 +88,12 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 * Schreibtyp (`C=1` am Blockende, sonst 0) unveraendert; gemessen ist Typ 0 (Plan 54 §4).
 * **Segmentgrenzen:** Aenderung in Segment 2 (`9400..`, Plattenweg) -- die Segmentlaenge darf nur innerhalb der `100H`-Auffuellung wachsen; sonst Segment 3 verschieben (Waechter `tests/test_plus_cpa_quelle.py` meldet es).
 
+**K6.2 erledigt** (2026-12-07; `doc/plus/cpa.md` §10, `doc/plus/abweichungen.md` K6.2, `mutos_io/cpa/src/mutoscpa.mac` `PL_FORMAT`..`PL_START`, `tests/test_plus_cpa_k62.py`).  Abweichungen vom Text oben:
+* Kein eigenes `V_FMT`: die Formatbytes sind `CFGTAB`+5..8 (seit K3).  Kein `V_LIN`: `PERTRK` = 36 kommt nur bei Format 1 vor; `V_SKEW` wird weitergezaehlt, aber nur im 26x128-Zweig gelesen.
+* Zusaetzlich `EIO` fuer Auftraege, die ueber Block 1439 hinausreichen.  Segment 9400H: 27 B frei.
+* Statt `blktest` (BIOS direkt) liest und schreibt ein C-Programm im Gast ueber `/dev/rrk3`.
+* **Offen:** das BIOS behaelt das beim ersten Zugriff erkannte Format; war das eine einseitige 8x512-Diskette, wird die 9x512-Diskette danach falsch gelesen, ohne Fehler (`cpa.md` §10).  Vor K6.3/K6.6 entscheiden.
+
 ### 2.4 Lader und Konfiguration (K6.5)
 
 * Patch-Block (K1) bekommt in einer spaeteren Version je Einheit Format-ID und Blockzahl (Version 2 des Blocks, Rest ist reserviert, Plan 54 §3).
@@ -101,7 +107,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 |---|---|---|---|---|
 | K6.0 | Tabelle §2.1 und Formatbyte in K3 festlegen | K1..K3 laufen | Tabellenlage in K3/K5-Auftraege uebernommen (diese Datei ist die Vorgabe) | gering |
 | K6.1 | Kernel: `m8kc.h`, `rkblks`, `m8kcid`; natuerlicher Kernelbau | K5 (Tabelle wird geschrieben) **erledigt**: (a) ohne Tabelle (Debugger loescht `EB80`): Arbeitstests `bewerten: no failure`, Block 608 -> `ENXIO`; (b) mit Tabelle Blockzahl 1440 fuer Einheit 3: Block 1000 wird nicht abgewiesen; (c) Marke `M8KCFG1` im Kernelabbild | mittel: erste Kerneländerung; Gegenmittel: Text oben fertig, Kernel-Modulbau im Gast wie Plan 47 |
-| K6.2 | `mutoscpa`: Formatbyte, linearer Weg | K3, K6.0 | (a) `build.py --check`, Segmentwaechter; (b) Format 0 unveraendert: Arbeitstests ueber CP/A wie `c4_2` ohne Fehlschlag, Laufzeit +-5 %; (c) Format 1: `blktest`-Lauf liest Bloecke 0..1439 einer `wega_ds80_9x512`-Diskette, alle gleich `n*512` des DiskTool-Abbilds | mittel: Assembler an festen Adressen; Gegenmittel: Rechenweg oben, Waechter |
+| K6.2 **erledigt** (§2.3) | `mutoscpa`: Formatbyte, linearer Weg | K3, K6.0 | (a) `build.py --check`, Segmentwaechter; (b) Format 0 unveraendert: Arbeitstests ueber CP/A wie `c4_2` ohne Fehlschlag, Laufzeit +-5 %; (c) Format 1: `blktest`-Lauf liest Bloecke 0..1439 einer `wega_ds80_9x512`-Diskette, alle gleich `n*512` des DiskTool-Abbilds | mittel: Assembler an festen Adressen; Gegenmittel: Rechenweg oben, Waechter |
 | K6.3 | Ende-zu-Ende Datenplatte (`/mnt`, Einheit 3, Format 1): `create --blocks 1440`, im Gast `mount`, Dateien schreiben bis `no space`, `umount`; Host liest mit DiskTool `get` und vergleicht | K6.1, K6.2 | alle Dateien byteweise gleich; Diskette ganz gefuellt; `icheck`/`df` melden keine Fehler; **volle Diskette** ist Pflicht | mittel: Fehler zeigen sich erst bei hohen Blocknummern |
 | K6.4 | Werkzeuge pruefen (`mkfs` im Gast mit 1440 Bloecken, `icheck`, `dcheck`, `ncheck`, `df`) und -- falls noetig -- Tabellen vergroessern (V7-Text kommentiert, nach Plan 49 B4) | K6.3 | gleiche Gastlaeufe wie K6.3 auf frischer Diskette mit Geisterdateien (Verzeichnisbaum) | gering bis mittel (Annahme §1.8) |
 | K6.5 | Wurzel auf Format 1: Wurzel mit `create --blocks 1200`, Swap `swplo 1200`, `nswap 240`, Kernelgrenze 1440; Bootdiskette | K6.1..K6.4 | Boot ueber CP/A bis `login:`, Arbeitstests ohne Fehlschlag, `ps`/`pstat`/`lp` | hoch: Swap ueber Format-Grenze; Gegenmittel: erst Datenplatte (K6.3) vollstaendig, Wurzel zuletzt |

@@ -2,8 +2,9 @@
 
 Guest (`gast`), over CP/A; needs K1520_PLUS_KERNEL=<mutos_1216 built by tools/plus/gastbau.py>:
 (a) table signature cleared by the debugger before the U8001 starts: work tests pass, block 608 -> ENXIO on every unit;
-(b) patch block with format 1 on unit 3 (1440 blocks): blocks 1000 and 1439 reach the mailbox (the U880 side cannot read them yet:
-    mutoscpa learns format 1 in K6.2, so EIO is expected), block 1440 -> ENXIO, unit 2 stays at 608;
+(b) patch block with format 1 on unit 3 (1440 blocks): blocks 1000 and 1439 reach the mailbox, block 1440 -> ENXIO, unit 2 stays
+    at 608.  Unit 3 is also the 26 x 128 source disk /mnt, which mutoscpa refuses for format 1 (K6.2): the debugger sets the format
+    byte of mutoscpa back to 0, so the blocks behind the end of that disk give EIO (real format 1 disks: test_plus_cpa_k62.py);
 (c) the marker "M8KCFG1\\0" is in the kernel image.
 The raw device is read by a small program (errno is the measured value); the block numbers are watched at the mailbox (D53CH).
 The order 400, 607 once hung in the BIOS (lamp answer of the keyboard taken away by mutoscpa, doc/plus/gastbau.md 9; guard:
@@ -57,13 +58,15 @@ def test_marke_im_kernel():
     assert _kern().count(b"M8KCFG1\0") == 1
 
 
-def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=()):
+def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u880_format0=False):
     """Boot over CP/A, run `tests` (gastbau.TESTS entries) and then one probe per (unit, block).
     -> ({(unit, block): (n, errno)}, set of block numbers seen in the mailbox during the probes, outputs)."""
     arbeit = str(tmp_path)
     null = os.path.join(arbeit, "null4.bin")
     with open(null, "wb") as f:
         f.write(bytes(4))
+    with open(os.path.join(arbeit, "null1.bin"), "wb") as f:
+        f.write(bytes(1))
     original = cpa_lauf.skript
 
     def skript(a, disketten, befehle, frist, schirm=False):
@@ -72,6 +75,10 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=()):
         if loeschen:        # the loader has written the table, the U8001 is still in reset (control mask)
             i = z.index('gscreen "ready (r)" 300000000') + 1
             z[i:i] = ["load %s em:EB80" % null, "d em:EB80 8"]
+        if u880_format0:    # mutoscpa only: unit 3 format 0 (CFGTAB+8), the kernel table keeps 1440 blocks
+            i = z.index('gscreen "ready (r)" 300000000') + 1
+            adr = cpa_disk._build().marken()["CFGTAB"] + 8
+            z[i:i] = ["load %s 0x%04X" % (os.path.join(arbeit, "null1.bin"), adr), "d 0x%04X 1" % adr]
         i = next(k for k, ln in enumerate(z) if ln.startswith("keys /tmp/rkp\\s"))
         z[i:i] = ["wpa em:D53C..D53F"]
         return "\n".join(z) + "\n", nr
@@ -130,11 +137,11 @@ def test_mit_tabelle_format1(tmp_path, monkeypatch):
     _need()
     _kern()
     proben = [(2, 400), (2, 607), (2, 608), (3, 1000), (3, 1439), (3, 1440)]
-    werte, bloecke, _, _ = _lauf(tmp_path, monkeypatch, proben, com=_konfig((0, 0, 0, 1), (0xFF,) * 4))
+    werte, bloecke, _, _ = _lauf(tmp_path, monkeypatch, proben, com=_konfig((0, 0, 0, 1), (0xFF,) * 4), u880_format0=True)
     assert werte[(2, 400)] == (512, 0)
     assert werte[(2, 607)] == (-1, EIO), "inside the kernel limit; the 26 x 128 disk ends before (U880 error)"
     assert werte[(2, 608)] == (-1, ENXIO)
-    assert werte[(3, 1000)] == (-1, EIO), "not rejected by the kernel; the U880 side fails (until K6.2)"
+    assert werte[(3, 1000)] == (-1, EIO), "not rejected by the kernel; behind the end of the 26 x 128 disk"
     assert werte[(3, 1439)] == (-1, EIO)
     assert werte[(3, 1440)] == (-1, ENXIO)
     assert {1000, 1439} <= bloecke

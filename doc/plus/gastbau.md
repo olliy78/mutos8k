@@ -211,6 +211,7 @@ Blocknummern am Postfach (`D53CH`) mitgeschrieben:
 
 Nebenbefund: Block 607 (innerhalb der Grenze) liefert auf den 26 x 128-Disketten `EIO` -- sie enden vorher (494 Bloecke, Plan 54a §5).
 Letzter Lauf: 5 bestanden (`test_plus_cpa_k61.py` und `test_plus_cpa_k5.py::test_bereich_bleibt_unberuehrt`, 12:43 min).
+Seit K6.2 lehnt `mutoscpa` die 26 x 128-Quelldiskette in der Format-1-Einheit ab; Lauf (b) setzt deshalb das Formatbyte von `mutoscpa` (`CFGTAB`+8) per Debugger auf 0 (die Kerneltabelle behaelt 1440).
 
 ### 9.1 Haenger nach Block 400, 607: Tastaturlampe gegen `CONST` (behoben, gemessen 2026-12-07)
 
