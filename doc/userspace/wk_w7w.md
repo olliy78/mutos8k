@@ -121,6 +121,18 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
 * Messung (406 s): **bss 17744 = Original**, data 13706 = Original, text 22090 (-2); alle BSS-Adressen um -2 verschoben (nur der text-Versatz);
   5526/5891 matching.
 
+## Neunter Schritt: Analyse der c2x-Punkte (Host, kein Bau)
+* `mkpair`: fuenf Quellformen (`0177777L`, `65535L`, `x = x & 0xFFFFL`, `(unsigned)`-Formen) geben nie `ldl ; xor r2,r2 ; ldl`; der alte c2 loeschte
+  das `and r3,#%FFFF` (Wort-`and` mit lauter Einsen).  Regelkandidat, nur fuer as.
+* `inlist` (`snip --noopt` = c1-Ausgabe, neu in `fnvergleich.py`): c1 liefert `... cp r0,v ; jp ne L7 ; ldk r2,#1 ; jp L3 ; L7: jp L5 ; L4: ...`.
+  Der ausgelieferte c2 lenkt in `iterate()` zuerst `jp ne L7` auf L5 um; `decref()` loescht L7 SOFORT, und beim folgenden `jp L3` faellt `jp L5` als
+  unerreichbarer Code weg -- `codemove()`/ivloop findet danach kein Schleifenende mehr, die Schleife bleibt ungedreht (und c2 propagiert `r3`:
+  `ld r0,r3 ; cp r3,v`, daher 42 statt 48 B).  Das Original ist gedreht: der aeltere c2 hat den Ruecksprung lange genug behalten (*Annahme*:
+  andere Reihenfolge oder spaeteres Loeschen der Marke).
+* *Annahme*, ungeprueft: die Blocklagen in `cpool`, `iniput` und `yylex` (Testblock hinter `cret`, Einsprung von oben) sind dieselbe
+  Schleifendrehung bzw. Codeverschiebung in `codemove()` unter dieser anderen Reihenfolge.  Pruefung braucht eine c2x-Variante (`c2gegen.py var`,
+  Bau im Gast, `lauf as --c2x`), je Versuch geschaetzt 20-30 min.
+
 ## Offen
 1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool` und `iniput`.  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen

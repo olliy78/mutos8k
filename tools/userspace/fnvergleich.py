@@ -6,7 +6,7 @@
                                          left: unoptimized code (W7w: encode of as) has unreachable blocks after jumps that the
                                          generated map misses.  Writes neu_x.lst.relist next to neu_x.lst; sizes/diff use it if present
                                          (it is stale after the next `vergleich`: run relist again).
-  fnvergleich.py snip  PROG DIR [--xcc]  (--xcc: xcc with the c2x letters of PROG instead of the shipped c2)
+  fnvergleich.py snip  PROG DIR [--xcc|--noopt]  (--xcc: xcc with the c2x letters of PROG instead of the shipped c2; --noopt: c1 output)
                                                  compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
                                          writes DIR/NAME.s.  Use a fresh DIR for every experiment.
 
@@ -88,7 +88,8 @@ def main(argv):
         if "--xcc" in argv:       # W7w: compile with xcc and the program's c2x letters (as the modules of `bau PROG --xcc` with rule sites)
             import pipeline
             xa = pipeline.xcc_einstellung(prog, src)
-        for n, r in uspace.gast_bauen(os.path.join(d, "w"), src, hdr, flags="-O -s", asm=True, parallel=2, xcc=xa).items():
+        fl = "-s" if "--noopt" in argv else "-O -s"     # W7w: --noopt = the c1 output (no c2), to see what c2 starts from
+        for n, r in uspace.gast_bauen(os.path.join(d, "w"), src, hdr, flags=fl, asm=True, parallel=2, xcc=xa).items():
             open(os.path.join(d, n + ".s"), "w", encoding="latin-1").write(r["s"] or "")
             print(n, len(r["s"] or ""), r["err"][:200])
         return 0
