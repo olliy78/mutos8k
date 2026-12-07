@@ -429,7 +429,11 @@ register int *a;
 	if (a == 0)
 		error("'?' not supported");
 	else {
-		if (gccba-- != 0) {
+		if (gccba-- == 0) {	/* W7w: error branch first (snippets: 14 instead of 20 differing lines; the rest is the place of
+					   this test block, which the original moves behind cret after the cross jump -- c2x point) */
+			gccba = 0;
+			error("more initiators then expected");
+		} else {
 			if (g9048 > 4)
 				error("longer then long not supported");
 			else {
@@ -478,9 +482,6 @@ register int *a;
 				}
 				g9046 += g9048;
 			}
-		} else {
-			gccba = 0;
-			error("more initiators then expected");
 		}
 		*a = -1;
 	}

@@ -139,7 +139,8 @@ Reihenfolge danach:
    Dann 13C8 und ab 2DCC: `plzlook`, `symdef`, `passini`, `main`, `nodeset` (gehoert zu `as_dir`) gleich; 4858/5891.
    Dann 448A = `tabmsg` (nie aufgerufen, die 26 B Daten), hashfind.. als optimiertes Modul `as_hash.c`, R42 aus: text 22092 und data 13706 = Original,
    5011/5891, 20392 B an gleicher Stelle.
-   Naechste Schritte: `iniput`, bss -20 B, libc-Teil; c2x-Punkte (Blocklagen `yylex`/`cpool`, `inlist`, `mkpair`).
+   Dann BSS-Definitionen nach `as_y.c` (ld ordnet Commons nach erster Begegnung): BSS bis `environ` wie im Original, 5521/5891.
+   Naechste Schritte: libc-Teil (bss -20 B hinter `environ`); c2x-Punkte (Blocklagen `yylex`/`cpool`/`iniput`, `inlist`, `mkpair`).
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:

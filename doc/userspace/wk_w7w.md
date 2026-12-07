@@ -102,8 +102,16 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
 * Messung (419 s): **text 22092 = Original**, data 13706 = Original, bss 17724 (Original 17744); 20392 von 35798 Byte an gleicher Stelle;
   5011/5891 matching.  Abweichende Funktionen: `yylex` (+4), `inlist` (-6), 1AB6 `mkpair` (+4), `cpool` (+2), `iniput` (-4), libc-Teil.
 
+## Siebter Schritt: BSS-Reihenfolge und `iniput`
+* **BSS:** ld legt die Common-Symbole in der Reihenfolge ab, in der es ihnen zuerst begegnet.  Mit den Definitionen in `as_tab.c` (spaet in der
+  Linkfolge) landeten `g8d14`, `g8d22`, `yycnt`, `yyskip` hinter spaeter deklarierten (gemessen: `g8d22` bei 9036 statt 8D22, `yycnt`/`yyskip`
+  hinter `lflag`).  Der Block steht jetzt in `as_y.c` (erstes Modul) hinter `yyv`: alle BSS-Adressen bis `environ` (D0EE) liegen wie im
+  Original (bis auf den Versatz aus text).  Die fehlenden 20 B bss liegen HINTER `environ`, also im libc-Teil.
+* `iniput`: Fehlerzweig zuerst (`if (gccba-- == 0) { ... } else if (g9048 > 4) ...`); im Schnipsel 14 statt 20 abweichende Zeilen.  Rest:
+  das Original legt den `gccba`-Testblock nach dem Cross-Jump hinter `cret` (Spruenge werden dadurch `jp`, 500 statt 494 B).  Zwei weitere
+  Formen (`if (a) ... else`, fruehes `return`) aendern nichts: c2x-Punkt.
+* Messung (389 s): text 22090 (-2), data 13706 = Original, bss 17724; 5521/5891 matching (vorher 5011).
+
 ## Offen
-1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool`,
-   `jr` auf den Folgebefehl in `iniput` (vermutlich ebenfalls Quellform, s. sechster Schritt).  Die R5-Frage ist durch `C2_AUS` erledigt.
-2. `iniput` (40A4), bss -20 B,
-   libc-Teil (`wk_w7v.md`).
+1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool` und `iniput`.  Die R5-Frage ist durch `C2_AUS` erledigt.
+2. libc-Teil (`wk_w7v.md`): 54F4/551A und die 20 B bss hinter `environ`.
