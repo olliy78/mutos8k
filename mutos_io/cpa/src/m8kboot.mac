@@ -142,7 +142,10 @@ IMGEOF:	LD	H,B		; length = B * 128 (B <= 120): HL = B * 256 / 2
 	JR	Z,POSOK		; end == BIOS start still fits
 	POP	HL
 	JP	OVERBI
-POSOK:	POP	BC		; BC = length
+POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is still intact:
+	CP	INTVEC/256	; report and return to CP/A instead of halting after the overwrite
+	JP	NZ,BADI
+	POP	BC		; BC = length
 	LD	HL,IMGBUF-1
 	ADD	HL,BC		; HL = source end - 1
 	LD	DE,9000H-1

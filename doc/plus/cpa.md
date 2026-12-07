@@ -10,7 +10,7 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
    liest `MUTOSIO.IMG` nach 8000H, prueft die Lage gegen den BIOS-Anfang, schiebt das Abbild nach 9000H und springt dorthin; der U8001 bleibt im Reset.  `M8KBOOT K` laedt nur den Kernel und startet den U8001 (Abnahmebetrieb).
 3. `mutoscpa` (`mutos_io/cpa/src/mutoscpa.mac`): Bedienmaske ueber BIOS `CONOUT` (Disketten waehlen, `r`), dann Start des U8001; Platte ueber die BIOS-Einspruenge `SELDSK`/`SETTRK`/`SETSEC`/`SETDMA`/`READ`/`WRITE` (synchron),
    Tastatur ueber `CONST`/`CONIN` im 50-Hz-ISR, Drucker als Treiberkern `PRN_*` (aus `IFSSPR`, E7 (b), fest 7 Bit / ungerade Paritaet / 2 Stoppbits), Vektoren in der CP/A-Tabelle F700H.
-4. Kernel bootet bis `login:` bzw. `#`.  **Ein Rueckweg nach CP/A fehlt** (Reset des Rechners).
+4. Kernel bootet bis `login:` bzw. `#`.  **Rueckweg nach CP/A:** nur bei Ladefehlern, solange das BDOS noch steht (Entscheidung des Projektinhabers 2026-12-07): `M8KBOOT` meldet den Fehler (`NOEM`, `NOSYS`, `NOIMG`, `BIGSYS`, `BIGIMG`, `OVERBI`, `RERR`, `BADI`) und kehrt mit Warmstart nach `A>` zurueck.  Auch die Pruefung `I = F7H` liegt im Lader vor dem Ueberschreiben des BDOS (gemessen 2026-12-07: `I` auf 0 gesetzt -> Meldung `M8KBOOT: I REGISTER IS NOT F7H`, `A>`, kein Sprung nach 9000H; `versuche/dbg/cpa_cpa_badi_voll.dbg`).  Nach dem Start von `mutoscpa` gibt es keinen Rueckweg (BDOS ueberschrieben); Fehler dort (`FEHLERHALT`) und das Herunterfahren von MUTOS enden in `HALT`, der Rechner wird ausgeschaltet -- kein Rueckweg gewollt.
 
 ## 2. Aufrufe (alle ohne Argument-Kenntnis des Emulators; Exit 77 ohne Emulator/Workbench/Werkzeugkette)
 
@@ -41,7 +41,7 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 
 ## 5. Grenzen und offene Punkte
 
-* Kein Autostart, kein Rueckweg nach CP/A; der Start verlangt die Diskette mit `M8KBOOT` in A: (Start von der Platte: Plan 51 P6).
+* Kein Autostart, Rueckweg nach CP/A nur bei Ladefehlern (siehe §1); der Start verlangt die Diskette mit `M8KBOOT` in A: (Start von der Platte: Plan 51 P6).
 * Unter Plattenlast liegt die Tastenlatenz bis zu einem Tick (20 ms) ueber dem UDOS-Weg; Tastenpuffer verwirft bei Ueberlauf (`V_VERLUST`, gemessen 0).  DEL-Eingabe ungeprueft (Emulator-`keys` kann 7FH nicht senden).
 * Selbstbau-Fixpunkt ueber CP/A: **nicht ausgefuehrt** (O6 optional), siehe `c5_2_abschluss.md` §3.
 * **Offen mit dem Projektinhaber: Konfigurierbarkeit des Druckers** (heute fest 7O2 wie `IFSSPR`); nicht umgesetzt.

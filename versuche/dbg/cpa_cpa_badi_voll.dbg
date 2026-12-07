@@ -1,0 +1,16 @@
+# Error path of full operation "M8KBOOT": register I is changed to 00H at the new check in m8kboot (before the BDOS is overwritten).
+# Expected: message "M8KBOOT: I REGISTER IS NOT F7H" and return to CP/A (A> prompt), no jump to 9000H.
+# @ADR@ = address of the LD A,I check, @BADI@ = address of label BADI in m8kboot.com.
+# At BADI I is put back to F7H (the test value 00H would also disturb the BIOS screen interrupts, not the loader).
+keys M8KBOOT\r
+b @ADR@
+g 300000000
+bd @ADR@
+set i 0x00
+b @BADI@
+g 60000000
+bd @BADI@
+set i 0xF7
+g 60000000
+screen
+q
