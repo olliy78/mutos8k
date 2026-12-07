@@ -447,26 +447,35 @@ def _ports(seg, port):
     return bytes(int(m.group(1), 16) for m in re.finditer(r"OUT \(%s\)=([0-9A-F]+)" % port, seg))
 
 
-@pytest.mark.gast
-def test_drucker_tty1_c4_1(tmp_path):
-    """`cat /etc/motd > /dev/lp`: same 63 bytes at 5EH as under UDOS, two jobs ended normally (no time-out), TAB text expanded, tty1: 44
-    characters at 50H, console keeps working (markers), ticks keep running."""
+def _lp_lauf(arbeit, com=None, nach=()):
+    """The C4.1 run (cpa_c4_1_lp.dbg): boot, motd and a TAB text to /dev/lp, motd to /dev/tty1; `com` = changed M8KBOOT.COM,
+    `nach` = extra debugger lines at the end.  Returns (log, symbols)."""
     import cpa
     import cpa_disk
     import gast_as
-    if cpa.fehlt(werkzeug=True):
-        pytest.skip("emulator or CP/M tool chain missing")
-    basis = os.environ.get("MPLUS_ARBEIT")
-    arbeit = os.path.join(basis, "drucker") if basis else str(tmp_path)
     _c34_platten(arbeit)
     with open(os.path.join(arbeit, "tab"), "wb") as f:
         f.write(b"AB\tC\nXYZ\tW\n")
     rc, o = gast_as._lauf([gast_as.disktool(), "put", os.path.join(arbeit, "tmp.hfe"), os.path.join(arbeit, "tab")])
     assert rc == 0, o
     sym, _ = _symbole()
-    platte = cpa_disk.bootdiskette(arbeit)
+    platte = cpa_disk.bootdiskette(arbeit, com=com)
     ers = dict(ARBEIT=arbeit, PRN_TXISR="0x%04X" % sym["PRN_TXISR"], PRN_ENDOK="0x%04X" % sym["PRN_ENDOK"], PRN_TCALL="0x%04X" % sym["PRN_TCALL"])
-    log = cpa.lauf_dbg(arbeit, _skript("cpa_c4_1_lp.dbg", **ers), platte, laufwerke=cpa_disk.LAUFWERKE, rw=True, frist=3600, name="lp")
+    log = cpa.lauf_dbg(arbeit, _skript("cpa_c4_1_lp.dbg", **ers) + list(nach), platte, laufwerke=cpa_disk.LAUFWERKE, rw=True, frist=3600,
+                       name="lp")
+    return log, sym
+
+
+@pytest.mark.gast
+def test_drucker_tty1_c4_1(tmp_path):
+    """`cat /etc/motd > /dev/lp`: same 63 bytes at 5EH as under UDOS, two jobs ended normally (no time-out), TAB text expanded, tty1: 44
+    characters at 50H, console keeps working (markers), ticks keep running."""
+    import cpa
+    if cpa.fehlt(werkzeug=True):
+        pytest.skip("emulator or CP/M tool chain missing")
+    basis = os.environ.get("MPLUS_ARBEIT")
+    arbeit = os.path.join(basis, "drucker") if basis else str(tmp_path)
+    log, sym = _lp_lauf(arbeit)
     scr = cpa._alles(log)
     for k in range(1, 5):
         assert "MARK%d" % k in scr, "marker MARK%d missing" % k

@@ -31,6 +31,9 @@ if emu.fehlt():
 cpm_bau = emu.cpm_bau()
 
 BASIS = 0x9000
+# defaults of the patch block bytes 31..46 = CFGTAB+0..15: unit drives, autostart, format ids (K3); printer WR3/WR4/WR5,
+# tty1 CTC time constant and WR3/WR4/WR5 (K4)
+DEFAULTS = bytes([0xFF] * 4 + [0] * 5 + [0x41, 0x4D, 0x28, 0x01, 0x41, 0x45, 0x28])
 
 
 COMS = ('m8kboot', 'm8kcfg')           # CP/A programs (.com); the rest are memory images (.bin)
@@ -100,7 +103,7 @@ def pruefe_cfgtab(com_quelle=None, marke=None):
 
 def pruefe_patchblock(com=None):
     """Plan 54 K1: patch block of m8kboot.com: signature once, at file offset = multiple of 128, 128 bytes with sum 0
-    and the default values (MUTOS.SYS, MUTOSIO.IMG, current drive, K3 fields).  Returns a list of error texts."""
+    and the default values (MUTOS.SYS, MUTOSIO.IMG, current drive, K3 and K4 fields).  Returns a list of error texts."""
     d = open(com or os.path.join(HIER, 'm8kboot.com'), 'rb').read()
     f = []
     if d.count(b'M8KCFG') != 1:
@@ -111,9 +114,9 @@ def pruefe_patchblock(com=None):
     blk = d[i:i + 128]
     if len(blk) != 128 or sum(blk) % 256:
         f.append("patch block: sum of 128 bytes != 0 mod 256")
-    if (blk[6:8] != bytes([1, 40]) or blk[8:30] != b'MUTOS   SYSMUTOSIO IMG' or blk[30] != 0
-            or blk[31:40] != bytes([0xFF] * 4 + [0] * 5) or any(blk[40:127])):
-        f.append("patch block does not hold the default values (version 1, length 40, K3 fields 0FFH x4, 0, 0 x4)")
+    if (blk[6:8] != bytes([1, 47]) or blk[8:30] != b'MUTOS   SYSMUTOSIO IMG' or blk[30] != 0
+            or blk[31:47] != DEFAULTS or any(blk[47:127])):
+        f.append("patch block does not hold the default values (version 1, length 47, K3 and K4 fields)")
     return f
 
 

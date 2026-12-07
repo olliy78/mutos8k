@@ -7,8 +7,8 @@ Branch `mutos-plus`; `mutos_io/src/`, `mutos_io/build.py`, `mutos_io/mutosio.bin
   ab C3.2 umgebaut: Start, Stapel C8B6H, BIOS-Sprungleiste, Vektoren in der CP/A-Tabelle F700H, Ausgabe ueber CONOUT; ab C3.3 Plattenweg synchron ueber die
   BIOS-Einspruenge SELDSK/SETTRK/SETSEC/SETDMA/READ/WRITE, Boot bis `login:`; ab C3.4 Tastatur ueber BIOS CONST/CONIN im 50-Hz-ISR, Betrieb bis `#`; ab C4.1 Drucker als interruptgetriebener Treiberkern aus IFSSPR (`PRN_*`, Vektoren F7F0H..F7F6H); Befunde `doc/plus/cpa/c3_*.md`, `c4_1_drucker.md`).
 * `mutoscpa.bin` -- Bauergebnis des aktuellen Stands, eingecheckt; `--check` vergleicht dagegen.  Bytegleich zu `mutos_io/mutosio.bin` war es bis C3.1.
-* `src/m8kboot.mac`, `m8kboot.com` -- CP/A-Lader (C2.3); Patch-Block (Plan 54 K1/K3, Layout in `doc/plus/cpa.md` §6).
-* `src/m8kcfg.mac`, `m8kcfg.com` -- Konfigurationsdialog fuer den Patch-Block (Plan 54 K2/K3).
+* `src/m8kboot.mac`, `m8kboot.com` -- CP/A-Lader (C2.3); Patch-Block (Plan 54 K1/K3/K4, Layout in `doc/plus/cpa.md` §6).
+* `src/m8kcfg.mac`, `m8kcfg.com` -- Konfigurationsdialog fuer den Patch-Block (Plan 54 K2/K3/K4: u. a. Drucker- und tty1-Leitungsparameter, §7).
 * Konfigurationsflaeche `CFGTAB` in `mutoscpa.mac` (Plan 54 K3): `M8KBOOT` traegt die Werte vor dem Sprung nach 9000H ein; `build.py --check` vergleicht `CFGTAB EQU` in `m8kboot.mac` mit der Marke im M80-Listing von `mutoscpa.mac`.
 * `build.py` -- Bau aller `src/*.mac` (M80 + LINKMT ueber `tools/emu.py` -> `cpm_bau`); `m8kboot` ergibt `.com`, sonst `.bin`.
 

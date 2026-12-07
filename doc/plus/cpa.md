@@ -9,7 +9,7 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 2. Am Prompt `M8KBOOT` tippen (**kein Autostart**).  `M8KBOOT.COM` (`mutos_io/cpa/src/m8kboot.mac`) liest `MUTOS.SYS` per BDOS in 4-KB-Stuecken ueber das Fenster 4000H-7FFFH in EM-Segment 0,
    liest `MUTOSIO.IMG` nach 8000H, prueft die Lage gegen den BIOS-Anfang, schiebt das Abbild nach 9000H und springt dorthin; der U8001 bleibt im Reset.  `M8KBOOT K` laedt nur den Kernel und startet den U8001 (Abnahmebetrieb).
 3. `mutoscpa` (`mutos_io/cpa/src/mutoscpa.mac`): Bedienmaske ueber BIOS `CONOUT` (Disketten waehlen, `r`), dann Start des U8001; Platte ueber die BIOS-Einspruenge `SELDSK`/`SETTRK`/`SETSEC`/`SETDMA`/`READ`/`WRITE` (synchron),
-   Tastatur ueber `CONST`/`CONIN` im 50-Hz-ISR, Drucker als Treiberkern `PRN_*` (aus `IFSSPR`, E7 (b), fest 7 Bit / ungerade Paritaet / 2 Stoppbits), Vektoren in der CP/A-Tabelle F700H.
+   Tastatur ueber `CONST`/`CONIN` im 50-Hz-ISR, Drucker als Treiberkern `PRN_*` (aus `IFSSPR`, E7 (b), Standard 7 Bit / ungerade Paritaet / 2 Stoppbits, einstellbar §7), Vektoren in der CP/A-Tabelle F700H.
 4. Kernel bootet bis `login:` bzw. `#`.  **Rueckweg nach CP/A:** nur bei Ladefehlern, solange das BDOS noch steht (Entscheidung des Projektinhabers 2026-12-07): `M8KBOOT` meldet den Fehler (`NOEM`, `NOSYS`, `NOIMG`, `BIGSYS`, `BIGIMG`, `OVERBI`, `RERR`, `BADI`, `BADCFG`) und kehrt mit Warmstart nach `A>` zurueck.  Auch die Pruefung `I = F7H` liegt im Lader vor dem Ueberschreiben des BDOS (gemessen 2026-12-07: `I` auf 0 gesetzt -> Meldung `M8KBOOT: I REGISTER IS NOT F7H`, `A>`, kein Sprung nach 9000H; `versuche/dbg/cpa_cpa_badi_voll.dbg`).  Nach dem Start von `mutoscpa` gibt es keinen Rueckweg (BDOS ueberschrieben); Fehler dort (`FEHLERHALT`) und das Herunterfahren von MUTOS enden in `HALT`, der Rechner wird ausgeschaltet -- kein Rueckweg gewollt.
 
 ## 2. Aufrufe (alle ohne Argument-Kenntnis des Emulators; Exit 77 ohne Emulator/Workbench/Werkzeugkette)
@@ -41,45 +41,78 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 
 ## 5. Grenzen und offene Punkte
 
-* **Patch-Block (Plan 54 K1, `M8KBOOT.COM` ab Dateioffset 128 = Adresse 0180H, genau ein 128-B-Record):** Kennung `M8KCFG`, Version 1, belegte Laenge 31 (K1) bzw. 40 (seit K3, Tabelle in §6), Kernelname (11 B, FCB-Form), Abbildname (11 B), Ladelaufwerk (0 = aktuelles, 1 = A: ...), ab K3 Einheitenlaufwerke, Autostart, Format-IDs, Rest 0, letztes Byte = Pruefsumme (Summe aller 128 B mod 256 = 0).  Standard = bisheriges Verhalten (`MUTOS   SYS`, `MUTOSIO IMG`, 0).  Die Ausrichtung folgt aus dem Quelltext (`JP INIT` + 125 B `DEFS` vor dem Block), die Pruefsumme rechnet M80 selbst (Makro `CB` mit `DEFL`; in `.Z80`-Modus ist `SET` der Bitbefehl) -- robuster als Nachpatchen der `.COM`, weil `build.py --check` das reine M80/LINKMT-Ergebnis vergleicht.  `build.py --check` prueft zusaetzlich: Kennung genau einmal (die Vergleichskennung im Code ist invertiert abgelegt), Offset mod 128 = 0, Summe 0, Standardwerte.  `M8KBOOT` prueft den Block vor `EMINIT` und dem ersten Dateizugriff (Kennung, Version = 1, Laenge 31..127, Summe; ein K1-Block mit Laenge 31 bleibt gueltig); ungueltig -> `M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)` und Warmstart nach `A>`.  *Gemessen* (2026-12-07): `kstart` OK mit Standardblock; Summe um 1 verfaelscht -> Meldung und `A>`; Kernelname im Block `KERN2   SYS` und nur `KERN2.SYS` auf der Diskette -> EM-Segment 0 gleich Kernel, `KERNEL LOADED` (`tests/test_plus_cpa_lader.py::test_patchblock_*`).  Das Ladelaufwerk ist mit `M8KCFG` gemessen (K2, unten).
-* **`M8KCFG.COM` (Plan 54 K2, `mutos_io/cpa/src/m8kcfg.mac`, 1536 B):** aendert den Patch-Block von `M8KBOOT.COM` im Dialog.  Aufruf `M8KCFG` (`M8KBOOT.COM` im aktuellen Laufwerk) oder `M8KCFG B:` (Laufwerk der Kommandozeile).  Er oeffnet die Datei ueber BDOS (15), liest **nur Record 1** (Random Read 33) und prueft Kennung, Version = 1, Laenge 31..127 und Summe 0; sonst Meldung `PATCH BLOCK INVALID, NOTHING WRITTEN`, nichts geschrieben, Warmstart.  Dann fragt er je Wert (`Kernel file name [MUTOS.SYS]: `, `Image file name [MUTOSIO.IMG]: `, `Load drive (A-P, * = current) [*]: `); **Return allein behaelt den Wert** (auch beim Ladelaufwerk -- `*` setzt ausdruecklich das aktuelle Laufwerk).  Namen: `NAME.EXT` (8.3, Kleinbuchstaben werden gross, `*`, `?` und die CP/M-Trennzeichen `<>,;:=[]|/\` sowie leerer Name, zwei Punkte, zu lange Teile sind ungueltig -> `Invalid name`, es wird erneut gefragt); Ladelaufwerk `A`..`P` (optional mit `:`) oder `*`.  Es folgt die Zusammenfassung und `Save? (Y/N)`; nur `Y` (oder `y`) schreibt: Pruefsumme neu, Random Write 34 auf Record 1, Close 16, Meldung `M8KCFG: SAVED`; sonst `M8KCFG: NOT SAVED`.  Die Namen werden nicht gegen vorhandene Dateien geprueft (Plan 54 §6 Nr. 2: nur Namensform).  `M8KCFG.COM` liegt auf der Bootdiskette (`cpa_disk.py diskette`) und im Archiv fuer das Emulatorprojekt (`cpa_export.py`).
+* **Patch-Block (Plan 54 K1, `M8KBOOT.COM` ab Dateioffset 128 = Adresse 0180H, genau ein 128-B-Record):** Kennung `M8KCFG`, Version 1, belegte Laenge 31 (K1), 40 (K3) bzw. 47 (seit K4, Tabelle in §6), Kernelname (11 B, FCB-Form), Abbildname (11 B), Ladelaufwerk (0 = aktuelles, 1 = A: ...), ab K3 Einheitenlaufwerke, Autostart, Format-IDs, Rest 0, letztes Byte = Pruefsumme (Summe aller 128 B mod 256 = 0).  Standard = bisheriges Verhalten (`MUTOS   SYS`, `MUTOSIO IMG`, 0).  Die Ausrichtung folgt aus dem Quelltext (`JP INIT` + 125 B `DEFS` vor dem Block), die Pruefsumme rechnet M80 selbst (Makro `CB` mit `DEFL`; in `.Z80`-Modus ist `SET` der Bitbefehl) -- robuster als Nachpatchen der `.COM`, weil `build.py --check` das reine M80/LINKMT-Ergebnis vergleicht.  `build.py --check` prueft zusaetzlich: Kennung genau einmal (die Vergleichskennung im Code ist invertiert abgelegt), Offset mod 128 = 0, Summe 0, Standardwerte.  `M8KBOOT` prueft den Block vor `EMINIT` und dem ersten Dateizugriff (Kennung, Version = 1, Laenge 31..127, Summe; ein K1-Block mit Laenge 31 bleibt gueltig); ungueltig -> `M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)` und Warmstart nach `A>`.  *Gemessen* (2026-12-07): `kstart` OK mit Standardblock; Summe um 1 verfaelscht -> Meldung und `A>`; Kernelname im Block `KERN2   SYS` und nur `KERN2.SYS` auf der Diskette -> EM-Segment 0 gleich Kernel, `KERNEL LOADED` (`tests/test_plus_cpa_lader.py::test_patchblock_*`).  Das Ladelaufwerk ist mit `M8KCFG` gemessen (K2, unten).
+* **`M8KCFG.COM` (Plan 54 K2, `mutos_io/cpa/src/m8kcfg.mac`; bei K2 1536 B, heute 2944 B):** aendert den Patch-Block von `M8KBOOT.COM` im Dialog.  Aufruf `M8KCFG` (`M8KBOOT.COM` im aktuellen Laufwerk) oder `M8KCFG B:` (Laufwerk der Kommandozeile).  Er oeffnet die Datei ueber BDOS (15), liest **nur Record 1** (Random Read 33) und prueft Kennung, Version = 1, Laenge 31..127 und Summe 0; sonst Meldung `PATCH BLOCK INVALID, NOTHING WRITTEN`, nichts geschrieben, Warmstart.  Dann fragt er je Wert (`Kernel file name [MUTOS.SYS]: `, `Image file name [MUTOSIO.IMG]: `, `Load drive (A-P, * = current) [*]: `); **Return allein behaelt den Wert** (auch beim Ladelaufwerk -- `*` setzt ausdruecklich das aktuelle Laufwerk).  Namen: `NAME.EXT` (8.3, Kleinbuchstaben werden gross, `*`, `?` und die CP/M-Trennzeichen `<>,;:=[]|/\` sowie leerer Name, zwei Punkte, zu lange Teile sind ungueltig -> `Invalid name`, es wird erneut gefragt); Ladelaufwerk `A`..`P` (optional mit `:`) oder `*`.  Es folgt die Zusammenfassung und `Save? (Y/N)`; nur `Y` (oder `y`) schreibt: Pruefsumme neu, Random Write 34 auf Record 1, Close 16, Meldung `M8KCFG: SAVED`; sonst `M8KCFG: NOT SAVED`.  Die Namen werden nicht gegen vorhandene Dateien geprueft (Plan 54 §6 Nr. 2: nur Namensform).  `M8KCFG.COM` liegt auf der Bootdiskette (`cpa_disk.py diskette`) und im Archiv fuer das Emulatorprojekt (`cpa_export.py`).
 * *Gemessen* (2026-12-07, Gastlaeufe `tests/test_plus_cpa_lader.py::test_m8kcfg_*`, Debugger-Skript `versuche/dbg/cpa_k2_cfg.dbg`): (a) Kernelname `kern2.sys` eingegeben, Diskette nur mit `KERN2.SYS` -> danach `M8KBOOT K`: EM-Segment 0 == Kernel, `KERNEL LOADED`; (b) alle Antworten leer + `Y` -> `M8KBOOT.COM` auf dem Abbild Byte fuer Byte unveraendert; (c) `A*B` -> `Invalid name`, erneut gefragt, danach Werte uebernommen und mit `N` beendet -> `M8KBOOT.COM` unveraendert; (d) Block mit um 1 verfaelschter Summe -> `PATCH BLOCK INVALID, NOTHING WRITTEN`, `A>`, Datei unveraendert; (e) Ladelaufwerk `b`, `MUTOS.SYS` nur auf B: -> `M8KBOOT K` laedt von B:, EM-Segment 0 == Kernel (schliesst die bei K1 offene Messung).  `build.py --check` prueft `m8kcfg.com` wie `m8kboot.com`; `m8kboot.com` und `mutoscpa.bin` blieben unveraendert.  *Nicht gemessen:* `M8KCFG B:` mit `M8KBOOT.COM` auf einem anderen Laufwerk als dem aktuellen; Eingabe von Kleinbuchstaben ueber die Namenspruefung hinaus (nur `kern2.sys`, `b`, `x.img`, `neu.sys` getestet); Verhalten bei schreibgeschuetzter Datei oder Diskette.
 * Autostart nur ueber den Patch-Block (§6, Standard aus); `M8KBOOT` selbst muss von Hand getippt werden.  Rueckweg nach CP/A nur bei Ladefehlern (siehe §1); der Start verlangt die Diskette mit `M8KBOOT` in A: (Start von der Platte: Plan 51 P6).
 * Unter Plattenlast liegt die Tastenlatenz bis zu einem Tick (20 ms) ueber dem UDOS-Weg; Tastenpuffer verwirft bei Ueberlauf (`V_VERLUST`, gemessen 0).  DEL-Eingabe ungeprueft (Emulator-`keys` kann 7FH nicht senden).
 * Selbstbau-Fixpunkt ueber CP/A: **nicht ausgefuehrt** (O6 optional), siehe `c5_2_abschluss.md` §3.
-* **Offen mit dem Projektinhaber: Konfigurierbarkeit des Druckers** (heute fest 7O2 wie `IFSSPR`); nicht umgesetzt.
+* Drucker und tty1 sind seit Plan 54 K4 einstellbar (§7); Standard wie `IFSSPR` (7O2).
 * Die 4-Floppy-Variante braucht die Workbench `CPA_Workbench` (fremdes Projekt, nur als Kopie gelesen); GIDE-Laufwerke heissen E: bis L: (Plan 51).
 * Abweichungen vom Original: `doc/plus/abweichungen.md` (Zeilen C2.4a, C2.4b, C3.4, C4.1, C5.2).  Befunde: `doc/plus/cpa/c*.md`, Analyse `doc/plus/cpa_analyse.md`.
 
 ## 6. Patch-Block und Konfigurationsflaeche (Plan 54 K1, K3)
 
-Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speicher).  Spaetere AP erweitern **hinten** (K4: Drucker/tty1 ab Offset 40) und erhoehen die belegte Laenge (Byte 7); Version bleibt 1.
+Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speicher).  Spaetere AP erweitern **hinten** und erhoehen die belegte Laenge (Byte 7); Version bleibt 1.
 
 | Offset | Bytes | Inhalt | Standard | seit |
 |---|---|---|---|---|
 | 0..5 | 6 | Kennung `M8KCFG` | | K1 |
 | 6 | 1 | Version | 1 | K1 |
-| 7 | 1 | belegte Laenge (31..127) | 40 | K1 (31), K3 (40) |
+| 7 | 1 | belegte Laenge (31..127) | 47 | K1 (31), K3 (40), K4 (47) |
 | 8..18 | 11 | Kernelname (FCB-Form) | `MUTOS   SYS` | K1 |
 | 19..29 | 11 | Abbildname (FCB-Form) | `MUTOSIO IMG` | K1 |
 | 30 | 1 | Ladelaufwerk (0 = aktuelles, 1 = A: ...) | 0 | K1 |
 | 31..34 | 4 | CP/A-Laufwerk je MUTOS-Einheit 0..3: 0..3 = A:..D:, 0FFH = nicht festgelegt (die Bedienmaske fragt) | 0FFH x4 | K3 |
 | 35 | 1 | Autostart: 0 = Bedienmaske wie bisher, 1 = ohne Maske starten | 0 | K3 |
 | 36..39 | 4 | Format-ID je Einheit (0 = Standard; fuer Plan 54a K6, `M8KBOOT` reicht sie nur durch, `M8KCFG` fragt sie noch nicht) | 0 x4 | K3 |
-| 40..126 | 87 | frei | 0 | |
+| 40..42 | 3 | Drucker (SIO A32 Kanal B): Werte fuer WR3, WR4, WR5 | 41H, 4DH, 28H (7O2) | K4 |
+| 43 | 1 | tty1: Zeitkonstante CTC 5AH Kanal 2 (Baud = 9600 / TC) | 1 | K4 |
+| 44..46 | 3 | tty1 (SIO A33 Kanal A): Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | K4 |
+| 47..126 | 80 | frei | 0 | |
 | 127 | 1 | Pruefsumme (Summe aller 128 Byte = 0 mod 256) | | K1 |
 
-**Alter Block (Laenge 31):** bleibt gueltig; die Felder 31..39 gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 40.
+**Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 47.
 
-**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A24CH**..A26BH): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDDR`) und vor `JP 9000H` die Blockbytes 31..39 nach `CFGTAB`+0..8 (der Block liegt bei 0180H und bleibt erhalten, nur das BDOS und der Puffer ab 8000H werden ueberschrieben).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
+**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A24EH**..A26DH): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDDR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten, nur das BDOS und der Puffer ab 8000H werden ueberschrieben).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
 
 | CFGTAB | Inhalt |
 |---|---|
 | +0..3 | Laufwerk je Einheit (0..3 oder 0FFH) |
 | +4 | Autostart |
 | +5..8 | Format-ID je Einheit (K6, noch nicht ausgewertet) |
-| +9..31 | frei (K4 Drucker/tty1) |
+| +9..11 | Drucker WR3, WR4, WR5 (K4) |
+| +12 | tty1 CTC-Zeitkonstante (K4) |
+| +13..15 | tty1 WR3, WR4, WR5 (K4) |
+| +16..31 | frei |
 
 **Wirkung in `mutoscpa`** (vor der Bedienmaske, `CFG_START`): eine Einheit mit Laufwerk 0..3 bekommt dieses Laufwerk fest (`TAB_RK_LAUFWERK[Einheit]`, `TAB_RK_CPA` bleibt die Identitaet A..D); ein Laufwerk, das schon eine niedrigere Einheit belegt, gilt fuer die spaetere Einheit als nicht festgelegt.  Die uebrigen Einheiten bekommen aufsteigend die uebrigen Laufwerke als Vorschlag (nichts festgelegt = Einheit n auf Laufwerk n, wie bisher).  Die Maske zeigt den Vorschlag, fragt nur die Spalten der freien Einheiten und liest fuer feste Spalten nichts ein (Tipp einer festen Einheit in einer freien Spalte -> `rk - duplikate`).  Alle vier fest und Autostart aus: die Maske zeigt nur die Zeile `change / ready (r)` (die Disketten muessen noch gewechselt werden) und wartet auf `r`.  Autostart = 1: keine Maske, kein Signalton, sofort Start des U8001 (der Vorschlag gilt; Laufwerk A: bleibt dann die Bootdiskette, also ist Einheit 0 `/tmp` nur mit festgelegtem anderen Laufwerk brauchbar).
 
-**Platz:** Segment 9400H endet vor A387H (Laenge 0F87H), ueber die fruehere 100H-Auffuellung hinaus; bis zum Segment A400H bleiben **121 Byte** fuer weitere Aenderungen am Plattenweg (K6.2) und an Drucker/tty (K4).  Reicht das nicht: zwischen Segment 9000H (Ende 9187H) und 9400H sind 632 Byte frei.  `mutoscpa.bin` waechst dadurch um eine Seite (5376 B), das Abbild `MUTOSIO.IMG` bleibt 14 696 B.
+**Platz** (*gemessen* im M80-Listing, 2026-12-07, nach K4): Segment 9400H endet vor A389H (Laenge 0F89H); bis zum Segment A400H bleiben **119 Byte** (fuer K6.2, geschaetzt 40-80 B).  Segment 9000H endet vor 91B5H; bis 9400H bleiben **587 Byte** (*gemessen*: nach einem Arbeitslauf mit Drucker und tty1 noch 00H, `tests/test_plus_cpa_k4.py::test_drucker_tty1_geaendert`).  `mutoscpa.bin` 5376 B, Abbild `MUTOSIO.IMG` 14 696 B.
+
+## 7. Leitungsparameter von Drucker und tty1 (Plan 54 K4)
+
+**Entscheidung zum Format:** Der Block enthaelt die **fertigen Registerbytes** und die Zeitkonstante; `M8KCFG` kodiert, `mutoscpa` kopiert nur (`CFG_SERIAL`, 45 B in Segment 9000H, aufgerufen von `INIT` anstelle von `WARTESCHL0_INIT`, das es am Ende anspringt).
+
+| Einstellung | Auswahl | Registerbits | Standard Drucker / tty1 |
+|---|---|---|---|
+| Datenbits | 7, 8 | WR3 D7-6 = 01 / 11 (Empfang), WR5 D6-5 = 01 / 11 (Senden) | 7 / 7 |
+| Paritaet | N, O, E | WR4 D1-0 = 00 / 01 / 11 | O / O |
+| Stoppbits | 1, 2 (nur Drucker) | WR4 D3-2 = 01 / 11 | 2 / fest 1 |
+| Baudrate | 9600, 4800, 2400, 1200, 600, 300, 150, 75 (nur tty1) | CTC 5AH Kanal 2: Steuerwort 07H, TC = 1, 2, 4, 8, 16, 32, 64, 128 | Drucker fest 9600 / 9600 |
+
+WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender ein) bleiben gesetzt.
+
+**Herleitung der Baudraten:** Systemtakt 2 457 600 Hz (*abgeleitet*: Zeitgeber CTC 0DH Kanal 1 mit Vorteiler 256 und Konstante 192 = 49 152 Takte je Tick bei 50 Hz; ebenso `PHI_NENN` im Emulator).  CTC 5AH Kanal 2 laeuft mit Steuerwort 07H als Zeitgeber mit Vorteiler 16, die SIO teilt durch 16: Baud = 2 457 600 / (16 * TC * 16) = 9600 / TC, fuer die angebotenen Werte ganzzahlig.  19 200 geht so nicht (TC < 1); 110 und andere nicht ganzzahlig teilbare Raten werden nicht angeboten, ebenso 5 und 6 Datenbits und 1,5 Stoppbits.  Eine Baudrate fuer den Drucker ist nicht vorgesehen (Takt CTC 58H Kanal 0, gemeinsam mit der Tastatur-SIO).
+
+**Grenzen:**
+* *Annahme:* Die Baudrate wirkt an echter Hardware nur, wenn die Bruecke W1:7 der K8025 den Kanal A der SIO A33 auf CTC A34 Kanal 2 legt (gezeichnet ist laut Emulatorquelle `core/cards/k8025/k8025.cpp` die ZRE-CTC Kanal 0).  `mutos_io` programmiert seit jeher 5AH.  Gemessen sind nur die Portausgaben.
+* Kanal B der SIO A33 (Eingang tty2) bleibt fest 7O1.  `mutos_io` sendet auch tty2/tty3 ueber Kanal A, deren Ausgabe folgt also den tty1-Werten.
+* Der Eingang von tty1 wird wie bisher mit 7FH maskiert: 8 Datenbits machen den Empfang nicht 8-Bit-transparent.
+* `PRN_RXISR` maskiert das empfangene Zeichen mit 7FH vor dem Vergleich mit XOFF (13H), weil die SIO bei 7 Datenbits ohne bzw. mit gerader Paritaet Bit 7 = 1 liefert (*abgeleitet*; XON/XOFF nicht gemessen, im Emulator sendet keine Gegenseite).
+
+**`M8KCFG`:** nach der Autostart-Frage `Printer data bits (7/8)`, `Printer parity (N/O/E)`, `Printer stop bits (1/2)`, `tty1 baud rate (...)`, `tty1 data bits (7/8)`, `tty1 parity (N/O/E)`; Return behaelt, Gross-/Kleinschreibung egal, eine Antwort ausserhalb der Auswahl -> `Invalid answer` und erneute Frage.  Passt ein Registerbyte zu keiner Auswahl, zeigt die Frage `?`.  `M8KCFG.COM` 2944 B.
+
+**Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k4.py`):
+* Standardblock: die 36 `OUT` der seriellen Initialisierung (Ports 50H-5BH, 5EH, 5FH) sind in Folge und Wert gleich dem Stand vor K4 (Commit `00a8564`); ebenso mit Bloecken der Laenge 31 und 40.
+* Drucker 8N1, tty1 4800 8N1: `5AH` = 07 02; `51H` = 18 04 44 05 68 03 C1 01 1E; `5FH` = 18 18 04 44 03 C1 05 68 02 F0; gleich nach getippter Eingabe in `M8KCFG`.  Druckauftraege enden normal, an 5EH dieselben 63 Byte wie in C4.1, an 50H 44 Zeichen.

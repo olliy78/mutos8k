@@ -8,8 +8,12 @@
 ;   19..29 image name (FCB form)  30 load drive (0 = current, 1 = A: ...)  127 checksum
 ;   (sum of all 128 bytes = 0 mod 256).
 ; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
-;   36..39 format id per unit (not asked here, passed on; plan 54a K6).  A block of the used length 31 (K1) counts as the defaults
-;   (0FFH x4, 0, 0 x4): they are filled in after reading, and saving writes the used length 40.
+;   36..39 format id per unit (not asked here, passed on; plan 54a K6).
+; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
+;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
+;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
+; Fields that an older block does not have (used length 31 or 40) are filled with the defaults after reading; saving writes
+; the used length 47.
 ; Only record 1 is read (BDOS 33) and written (BDOS 34); no other record of the file is touched.
 ; Block invalid (signature, version, length, checksum) -> message, nothing is written.
 ; Dialog: every value is asked ("Kernel file name [MUTOS.SYS]: "); Return alone keeps the value.
@@ -55,7 +59,7 @@ CLRLP:	LD	(HL),0
 	CALL	CHKBLK
 	LD	DE,T_BAD
 	JP	NZ,DIE
-	CALL	UPGRADE		; K3 fields of an older block := defaults
+	CALL	UPGRADE		; K3/K4 fields of an older block := defaults
 ; --- dialog: the values are changed in place in REC (written only after Y) ---------------------
 	LD	DE,T_KRN
 	LD	HL,REC+8
@@ -66,6 +70,7 @@ CLRLP:	LD	(HL),0
 	CALL	ASKDRV
 	CALL	ASKUNITS
 	CALL	ASKAUTO
+	CALL	ASKLINE		; plan 54 K4: printer and tty1
 	LD	DE,T_SUM
 	CALL	PRTS
 	LD	DE,T_KRS
@@ -123,6 +128,7 @@ SUMUN:	PUSH	BC
 SUMAU:	CALL	PRTS
 	LD	DE,T_CRLF
 	CALL	PRTS
+	CALL	SUMLINE
 	LD	DE,T_SAVE
 	CALL	PRTS
 	LD	C,1		; console input with echo
@@ -278,16 +284,22 @@ AD4:	OR	A
 ADBAD:	LD	DE,T_BADD
 	CALL	PRTS
 	JR	ASKDRV
-; --- UPGRADE: block of the used length < 40 (K1): fields 31..39 := defaults, used length := 40 -------------------
+; --- UPGRADE: older block: missing fields := defaults (31..39 if length < 40, 40..46 if < 47), used length := 47 ------
 UPGRADE:
 	LD	A,(REC+7)
-	CP	40
+	CP	47
 	RET	NC
+	CP	40
+	JR	NC,UPG4
 	LD	HL,DEFK3
 	LD	DE,REC+31
 	LD	BC,9
 	LDIR
-	LD	A,40
+UPG4:	LD	HL,DEFK4
+	LD	DE,REC+40
+	LD	BC,7
+	LDIR
+	LD	A,47
 	LD	(REC+7),A
 	RET
 ; --- ASKUNITS: drive of every unit; a drive used by two units is refused as a whole (asked again from unit 0) --------
@@ -414,6 +426,156 @@ AA3:	LD	(REC+35),A
 AABAD:	LD	DE,T_BADA
 	CALL	PRTS
 	JR	ASKAUTO
+; --- ASKLINE / SUMLINE: the six line settings of plan 54 K4, one entry of LINTAB each ---------------------------------
+ASKLINE:
+	LD	HL,LINTAB
+	LD	B,NLINE
+ALNEXT:	PUSH	BC
+	LD	E,(HL)		; prompt
+	INC	HL
+	LD	D,(HL)
+	INC	HL
+	INC	HL		; skip the summary label
+	INC	HL
+	LD	C,(HL)		; descriptor
+	INC	HL
+	LD	B,(HL)
+	INC	HL
+	PUSH	HL
+	LD	(PRM),DE
+	LD	(TGT),BC
+	CALL	ASKCH
+	POP	HL
+	POP	BC
+	DJNZ	ALNEXT
+	RET
+SUMLINE:
+	LD	HL,LINTAB
+	LD	B,NLINE
+SLNEXT:	PUSH	BC
+	INC	HL		; skip the prompt
+	INC	HL
+	LD	E,(HL)		; summary label
+	INC	HL
+	LD	D,(HL)
+	INC	HL
+	LD	C,(HL)		; descriptor
+	INC	HL
+	LD	B,(HL)
+	INC	HL
+	PUSH	HL
+	LD	(TGT),BC
+	CALL	PRTS
+	CALL	PRCUR
+	LD	DE,T_CRLF
+	CALL	PRTS
+	POP	HL
+	POP	BC
+	DJNZ	SLNEXT
+	RET
+; A setting descriptor: block offset 1, mask 1, block offset 2, mask 2, then the choices: name, 0, value 1, value 2;
+; a 0 ends the list.  A choice is current if (REC[offset 1] AND mask 1) = value 1; selecting it replaces the masked bits
+; of both bytes (a setting with only one byte has mask 2 = 0, value 2 = 0).
+; --- ASKCH: (PRM) = prompt, (TGT) = descriptor; Return keeps; an answer that is no choice is asked again ----------------
+ASKCH:	LD	DE,(PRM)
+	CALL	PRTS
+	CALL	PRCUR
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN
+	OR	A
+	RET	Z
+	LD	HL,(TGT)
+	LD	DE,4
+	ADD	HL,DE		; first choice
+ACLP:	LD	A,(HL)
+	OR	A
+	JR	Z,ACBAD
+	LD	DE,INBUF+2
+ACCMP:	LD	A,(DE)
+	CP	'a'
+	JR	C,AC1
+	CP	'z'+1
+	JR	NC,AC1
+	AND	5FH
+AC1:	CP	(HL)
+	JR	NZ,ACSKIP
+	INC	HL
+	INC	DE
+	OR	A
+	JR	NZ,ACCMP	; the terminating 0 of both matched: found
+	LD	B,(HL)		; B = value 1
+	INC	HL
+	LD	C,(HL)		; C = value 2
+	LD	HL,(TGT)
+	CALL	APPLY		; byte 1
+	LD	B,C
+APPLY:	LD	E,(HL)		; HL -> offset, mask: REC[offset] := (REC[offset] AND NOT mask) OR B
+	INC	HL
+	LD	D,0
+	LD	A,(HL)
+	INC	HL
+	PUSH	HL
+	LD	HL,REC
+	ADD	HL,DE
+	CPL
+	AND	(HL)
+	OR	B
+	LD	(HL),A
+	POP	HL
+	RET
+ACSKIP:	LD	A,(HL)		; to the 0 behind the name, then behind the two values
+	INC	HL
+	OR	A
+	JR	NZ,ACSKIP
+	INC	HL
+	INC	HL
+	JR	ACLP
+ACBAD:	LD	DE,T_BADC
+	CALL	PRTS
+	JR	ASKCH
+; --- PRCUR: print the name of the current choice of descriptor (TGT), '?' if the block holds none of them ---------------
+PRCUR:	LD	HL,(TGT)
+	LD	E,(HL)
+	INC	HL
+	LD	C,(HL)		; C = mask 1
+	LD	D,0
+	PUSH	HL
+	LD	HL,REC
+	ADD	HL,DE
+	LD	A,(HL)
+	POP	HL
+	AND	C
+	LD	C,A		; C = current bits
+	INC	HL		; first choice
+	INC	HL
+	INC	HL
+PCLP:	LD	A,(HL)
+	OR	A
+	LD	E,'?'
+	JP	Z,PUTC
+	PUSH	HL		; start of the name
+PCSK:	LD	A,(HL)
+	INC	HL
+	OR	A
+	JR	NZ,PCSK
+	LD	A,(HL)		; value 1
+	INC	HL
+	INC	HL
+	CP	C
+	JR	Z,PCHIT
+	POP	DE
+	JR	PCLP
+PCHIT:	POP	HL
+PCOUT:	LD	A,(HL)
+	OR	A
+	RET	Z
+	PUSH	HL
+	LD	E,A
+	CALL	PUTC
+	POP	HL
+	INC	HL
+	JR	PCOUT
 ; --- PRUDRV: A = unit drive (0..3, other = not fixed): print the letter or '*' ----------------------------------------
 PRUDRV:	CP	4
 	LD	E,'*'
@@ -600,6 +762,77 @@ T_YES:	DEFM	'Yes'
 T_NO:	DEFM	'No'
 	DEFB	'$'
 DEFK3:	DEFB	0FFH,0FFH,0FFH,0FFH,0,0,0,0,0	; K3 fields 31..39 of a block without them
+DEFK4:	DEFB	41H,4DH,28H,01H,41H,45H,28H	; K4 fields 40..46 of a block without them
+; --- line settings: prompt, summary label, descriptor (see ASKCH) -----------------------------------------------------
+NLINE	EQU	6
+LINTAB:	DEFW	T_PBQ,T_PBS,D_PBIT
+	DEFW	T_PPQ,T_PPS,D_PPAR
+	DEFW	T_PSQ,T_PSS,D_PSTP
+	DEFW	T_TRQ,T_TRS,D_TBD
+	DEFW	T_TBQ,T_TBS,D_TBIT
+	DEFW	T_TPQ,T_TPS,D_TPAR
+; data bits: WR5 D6-D5 (transmit) and WR3 D7-D6 (receive)
+D_PBIT:	DEFB	42,60H,40,0C0H
+	DEFB	'7',0,20H,40H
+	DEFB	'8',0,60H,0C0H
+	DEFB	0
+D_TBIT:	DEFB	46,60H,44,0C0H
+	DEFB	'7',0,20H,40H
+	DEFB	'8',0,60H,0C0H
+	DEFB	0
+; parity: WR4 D0 = enable, D1 = even
+D_PPAR:	DEFB	41,03H,41,0
+	DEFB	'N',0,0,0
+	DEFB	'O',0,01H,0
+	DEFB	'E',0,03H,0
+	DEFB	0
+D_TPAR:	DEFB	45,03H,45,0
+	DEFB	'N',0,0,0
+	DEFB	'O',0,01H,0
+	DEFB	'E',0,03H,0
+	DEFB	0
+; stop bits: WR4 D3-D2 (01 = 1, 11 = 2)
+D_PSTP:	DEFB	41,0CH,41,0
+	DEFB	'1',0,04H,0
+	DEFB	'2',0,0CH,0
+	DEFB	0
+; tty1 baud rate = time constant of CTC 5AH channel 2: 2457600 Hz / 16 (prescaler) / TC / 16 (SIO x16) = 9600 / TC
+D_TBD:	DEFB	43,0FFH,43,0
+	DEFB	'9600',0,1,0
+	DEFB	'4800',0,2,0
+	DEFB	'2400',0,4,0
+	DEFB	'1200',0,8,0
+	DEFB	'600',0,16,0
+	DEFB	'300',0,32,0
+	DEFB	'150',0,64,0
+	DEFB	'75',0,128,0
+	DEFB	0
+T_PBQ:	DEFM	'Printer data bits (7/8) ['
+	DEFB	'$'
+T_PPQ:	DEFM	'Printer parity (N/O/E) ['
+	DEFB	'$'
+T_PSQ:	DEFM	'Printer stop bits (1/2) ['
+	DEFB	'$'
+T_TRQ:	DEFM	'tty1 baud rate (9600/4800/2400/1200/600/300/150/75) ['
+	DEFB	'$'
+T_TBQ:	DEFM	'tty1 data bits (7/8) ['
+	DEFB	'$'
+T_TPQ:	DEFM	'tty1 parity (N/O/E) ['
+	DEFB	'$'
+T_PBS:	DEFM	'  Printer bits: '
+	DEFB	'$'
+T_PPS:	DEFM	'  Printer par.: '
+	DEFB	'$'
+T_PSS:	DEFM	'  Printer stop: '
+	DEFB	'$'
+T_TRS:	DEFM	'  tty1 baud   : '
+	DEFB	'$'
+T_TBS:	DEFM	'  tty1 bits   : '
+	DEFB	'$'
+T_TPS:	DEFM	'  tty1 parity : '
+	DEFB	'$'
+T_BADC:	DEFM	'Invalid answer (see the choices in the question)'
+	DEFB	13,10,'$'
 T_SUM:	DEFM	'New values:'
 	DEFB	13,10,'$'
 T_KRS:	DEFM	'  Kernel file : '

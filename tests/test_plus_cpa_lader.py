@@ -216,10 +216,11 @@ def test_patchblock_ausrichtung_und_standard():
     assert i % 128 == 0, "block on a record boundary of the .COM"
     blk = com[i:i + 128]
     assert len(blk) == 128 and sum(blk) % 256 == 0
-    assert blk[6:8] == bytes([1, 40])      # K3: used length 40 (K1: 31)
+    assert blk[6:8] == bytes([1, 47])      # K4: used length 47 (K3: 40, K1: 31)
     assert blk[8:19] == b"MUTOS   SYS" and blk[19:30] == b"MUTOSIO IMG" and blk[30] == 0
     assert blk[31:40] == bytes([0xFF] * 4 + [0] * 5), "K3 defaults: unit drives 0FFH, autostart 0, formats 0"
-    assert not any(blk[40:127])
+    assert blk[40:47] == bytes([0x41, 0x4D, 0x28, 0x01, 0x41, 0x45, 0x28]), "K4 defaults: printer 7O2, tty1 9600 7O1"
+    assert not any(blk[47:127])
 
 
 @gast
@@ -261,11 +262,15 @@ def test_m8kcfg_vorhanden_und_ascii():
     (CPA / "src" / "m8kcfg.mac").read_bytes().decode("ascii")
 
 
-def _dialog(kern, img, drv, save, extra=(), units=("", "", "", ""), auto=""):
+LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity"]
+
+
+def _dialog(kern, img, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 6):
     """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
 
     `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).
-    `units` = answers for the unit drives (K3), `auto` = answer for the autostart question.
+    `units` = answers for the unit drives (K3), `auto` = answer for the autostart question, `linie` = the six answers of
+    plan 54 K4 (printer data bits, parity, stop bits; tty1 baud, data bits, parity).
     The last wait is for the save question; `save` ('Y'/'N') ends the dialog."""
     z = []
 
@@ -280,7 +285,9 @@ def _dialog(kern, img, drv, save, extra=(), units=("", "", "", ""), auto=""):
     schritt(drv, "Unit 0 drive")                       # plan 54 K3: four unit drives, then autostart
     for n, u in enumerate(units):
         schritt(u, "Unit %d drive" % (n + 1) if n < 3 else "Autostart")
-    schritt(auto, "Save? (Y/N)")
+    schritt(auto, LINIEN[0])
+    for n, a in enumerate(linie):
+        schritt(a, LINIEN[n + 1] if n < 5 else "Save? (Y/N)")
     z.append("keys %s" % save)
     z.append('gscreen "M8KCFG: %sSAVED" 300000000' % ("NOT " if save != "Y" else ""))
     return z

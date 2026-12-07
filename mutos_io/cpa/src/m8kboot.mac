@@ -40,19 +40,23 @@ START:	JP	INIT		; the patch block below must sit at file offset 128 (address 018
 	DEFS	125		; (3 + 125 = 128 bytes: 100H + 128 = 0180H, a record boundary of the .COM)
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
 ; M8KCFG reads/changes/writes this record.  Layout (offsets in the block; table in doc/plus/cpa.md):
-;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (K1: 31, since K3: 40)
+;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (K1: 31, K3: 40, since K4: 47)
 ;   8..18  kernel file name (FCB form, 11 bytes)    19..29  image file name (11 bytes)
 ;   30     load drive: 0 = current drive, 1 = A: ...
 ;   31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = not fixed: the operator mask asks)   [K3]
 ;   35     autostart (0 = operator mask as before, 1 = start without the mask)                         [K3]
 ;   36..39 format id per unit (0 = standard; reserved for plan 54a K6, only passed on, M8KCFG does not ask) [K3]
-;   40..126  0 (room for later parameters, K4: printer / tty1 from offset 40)
+;   40..42 printer (SIO A32 B): WR3, WR4, WR5                                                          [K4]
+;   43     tty1: time constant of CTC 5AH channel 2 (baud = 9600 / TC)                                 [K4]
+;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
+;   47..126  0 (room for later parameters)
 ;   127    checksum: sum of all 128 bytes = 0 mod 256.
-; Fields 31..39 exist only if the used length is >= 40; an older block (length 31) counts as the default
-; values (0FFH x4, 0, 0 x4) -- M8KBOOT then leaves the defaults of the image (CFGTAB) alone.
+; Fields 31..39 exist only if the used length is >= 40, fields 40..46 only if it is >= 47; missing fields of an
+; older block (length 31 or 40) count as the default values -- M8KBOOT then leaves the defaults of the image
+; (CFGTAB) alone.  K4 stores ready register bytes (M8KCFG encodes them), so mutoscpa only copies them.
 ; The checksum is computed by M80 itself: every byte goes through macro CB, which adds it to CKSUM (DEFL).
 ; This is more robust than patching the .COM afterwards (build.py --check compares the plain M80/LINKMT result).
-; The 9 bytes 31..39 are handed to mutoscpa: copied to CFGTAB (below) after the image has been moved.
+; The bytes 31..46 are handed to mutoscpa: copied to CFGTAB (below) after the image has been moved.
 CKSUM	DEFL	0
 CB	MACRO	X
 	DEFB	X
@@ -60,11 +64,11 @@ CKSUM	DEFL	CKSUM+(X)
 	ENDM
 CFGVER	EQU	1
 CFGMIN	EQU	31		; shortest used length still accepted (block of plan 54 K1)
-CFGLEN	EQU	40		; used length of the block written by this build (K3)
-CFGUSE	EQU	9		; bytes 31..39 handed to mutoscpa
+CFGK3	EQU	40		; used length with the fields 31..39 (K3)
+CFGLEN	EQU	47		; used length of the block written by this build (K4)
 ; Configuration area of the image (label CFGTAB in mutoscpa.mac, segment 9400H); build.py --check compares this value with
 ; the address of the label in the M80 listing of mutoscpa.mac and fails if they differ.
-CFGTAB	EQU	0A24CH
+CFGTAB	EQU	0A24EH
 CFG:	CB	'M'
 	CB	'8'
 	CB	'K'
@@ -89,7 +93,14 @@ CFGDRV:	CB	0		; load drive: 0 = current
 	CB	0
 	CB	0
 	CB	0
-	REPT	87		; offsets 40..126
+	CB	41H		; 40..42: printer WR3, WR4, WR5 (7 bit, odd parity, 2 stop bits)
+	CB	4DH
+	CB	28H
+	CB	01H		; 43: tty1 CTC time constant (9600 baud)
+	CB	41H		; 44..46: tty1 WR3, WR4, WR5 (7 bit, odd parity, 1 stop bit)
+	CB	45H
+	CB	28H
+	REPT	80		; offsets 47..126
 	CB	0
 	ENDM
 	DEFB	(0-CKSUM) AND 0FFH	; offset 127: checksum byte
@@ -213,15 +224,19 @@ POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is sti
 	EX	DE,HL
 	DI			; last BDOS call is done: from here on the BDOS may be overwritten
 	LDDR			; overlapping move, descending
-; plan 54 K3: hand the configuration to mutoscpa.  The patch block at 0180H is still there (only the BDOS and the
+; plan 54 K3/K4: hand the configuration to mutoscpa.  The patch block at 0180H is still there (only the BDOS and the
 ; buffer above 8000H are overwritten; this code and the block lie below 1000H).  A block with the used length < 40
-; (plan 54 K1) has no such fields: the defaults compiled into the image stay.
+; (plan 54 K1) has no such fields, one with length < 47 (K3) has no line parameters: the defaults compiled into
+; the image stay.  CFGTAB+n = block byte 31+n.
 	LD	A,(CFG+7)
-	CP	CFGLEN
+	CP	CFGK3
 	JR	C,NOCFGT
-	LD	HL,CFG+31
+	LD	BC,CFGK3-31	; K3 fields only
+	CP	CFGLEN
+	JR	C,CPCFG
+	LD	BC,CFGLEN-31	; K3 and K4 fields
+CPCFG:	LD	HL,CFG+31
 	LD	DE,CFGTAB
-	LD	BC,CFGUSE
 	LDIR
 NOCFGT:	JP	9000H
 ; --- K mode: INT-16 counter ISR, release the U8001 --------------------------------------

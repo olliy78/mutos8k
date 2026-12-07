@@ -275,6 +275,27 @@ KA_ZEICHEN:
 	POP IX
 	LD (IX+9),01H
 	JP ENDE_WIEDER
+; --- CFG_SERIAL: plan 54 K4: line parameters of printer and tty1 from CFGTAB+9..15 into the init tables.
+; The bytes are ready SIO register values / a CTC time constant (M8KCFG encodes them), so nothing is computed here.
+; Called by INIT instead of WARTESCHL0_INIT (and ends there): it lies in segment 9000H and INIT does not grow.
+; Must run before INIT_TTY1 (INIT_SIO) and PRN_INIT.  Positions: PRN_INITBL +5 WR4, +7 WR3, +9 WR5;
+; TAB_SIO_A +2 WR4, +4 WR5, +6 WR3; SIO_TC+1 = operand of the time constant of CTC 5AH channel 2.
+CFG_SERIAL:
+	LD A,(CFGTAB+9)		; printer WR3
+	LD (PRN_INITBL+7),A
+	LD A,(CFGTAB+10)	; printer WR4
+	LD (PRN_INITBL+5),A
+	LD A,(CFGTAB+11)	; printer WR5
+	LD (PRN_INITBL+9),A
+	LD A,(CFGTAB+12)	; tty1 time constant
+	LD (SIO_TC+1),A
+	LD A,(CFGTAB+13)	; tty1 WR3
+	LD (TAB_SIO_A+6),A
+	LD A,(CFGTAB+14)	; tty1 WR4
+	LD (TAB_SIO_A+2),A
+	LD A,(CFGTAB+15)	; tty1 WR5
+	LD (TAB_SIO_A+4),A
+	JP WARTESCHL0_INIT
 SEG9000E:
 	REPT	(100H-(($-SEG9000) AND 0FFH)) AND 0FFH
 	DB	0FFH
@@ -321,7 +342,7 @@ INIT_ATTR:
 	LD A,0C0H
 	OUT (0DH),A
 	CALL INIT_TASTATUR
-	CALL WARTESCHL0_INIT
+	CALL CFG_SERIAL		; plan 54 K4 (ends in WARTESCHL0_INIT)
 	CALL INIT_TTY1
 	CALL INIT_TTY2
 	CALL INIT_TTY3
@@ -1180,11 +1201,12 @@ TF_MELDEN:
 	EI
 	RET
 ; --- INIT_SIO: SIO 50H-53H: 7 Bit, ungerade Paritaet, 1 Stopp, x16; CTC 5AH Kanal 2 = 9600 Baud ---
+; Plan 54 K4: those are the defaults; for channel A (tty1) CFG_SERIAL replaces the time constant and WR3/WR4/WR5.
 ; IM-2 table INTVEC+30H..3EH: channel B Tx/Rx, channel A Tx/Rx
 INIT_SIO:
 	LD A,07H
 	OUT (5AH),A
-	LD A,01H
+SIO_TC:	LD A,01H		; time constant, patched by CFG_SERIAL: baud = 9600 / TC
 	OUT (5AH),A
 	LD B,09H
 	LD C,51H
@@ -1972,6 +1994,7 @@ PRN_ISRJMP:
 PRN_RXISR:
 	PUSH AF
 	IN A,(PRN_SIOD)
+	AND 7FH			; plan 54 K4: with 7E/7N the SIO delivers bit 7 = 1 (XOFF would read 93H)
 	CP 13H
 	JR Z,PRN_RXOFF
 	CALL PRN_TXON
@@ -1988,6 +2011,7 @@ PRN_RXEND:
 PRN_EIRETI:
 	EI
 	RETI
+; (plan 54 K4: WR3/WR4/WR5 are replaced by CFG_SERIAL; the values below are the defaults)
 ; init table: 07H,01H -> CTC 58H; then to SIO B control: 18H, 18H reset, WR4 = 4DH (x16, 2 stop bits, odd parity),
 ; WR3 = 41H (receive 7 bit, enable), WR5 = 28H (transmit 7 bit, enable), WR2 = F0H (interrupt vector base)
 PRN_INITBL:
@@ -2018,12 +2042,18 @@ PRN_CONTIN:
 ;   +0..3  CP/A drive per MUTOS unit 0..3: 0..3 = A:..D:, 0FFH (or anything else) = not fixed, the mask asks
 ;   +4     autostart: 0 = operator mask as before, nonzero = no mask
 ;   +5..8  format id per unit (plan 54a K6; passed on here, not evaluated yet)
-;   +9..31 reserved (K4: printer, tty1)
+;   plan 54 K4, ready register bytes (doc/plus/cpa.md section 6), used by CFG_SERIAL:
+;   +9..11  printer (SIO A32 B): WR3, WR4, WR5
+;   +12     tty1: time constant of CTC 5AH channel 2
+;   +13..15 tty1 (SIO A33 A): WR3, WR4, WR5
+;   +16..31 reserved
 CFGTAB:
 	DB	0FFH,0FFH,0FFH,0FFH
 	DB	00H
 	DB	00H,00H,00H,00H
-	REPT	23
+	DB	41H,4DH,28H		; printer: 7 bit, odd parity, 2 stop bits
+	DB	01H,41H,45H,28H		; tty1: 9600 baud, 7 bit, odd parity, 1 stop bit
+	REPT	16
 	DB	00H
 	ENDM
 V_SPERRE:
