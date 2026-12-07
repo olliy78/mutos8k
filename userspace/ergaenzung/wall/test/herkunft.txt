@@ -1,0 +1,1 @@
+Nur Aufruf und Exitstatus: im Testgast ist niemand in /etc/utmp eingetragen (wall.c schreibt an jedes Terminal aus utmp).

@@ -1,0 +1,7 @@
+--- reverse line feeds (ESC 7) are resolved, od -c of the result
+0000000   e   i   n   s  \n   z  \b   o   w  \b   b   e  \b   e   i  \b
+0000020   n  \n   u   n   t   e   n  \n
+0000030
+--- -b: backspaces, last character wins
+0000000   a   c  \n   x   y  \n
+0000006

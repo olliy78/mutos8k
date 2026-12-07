@@ -1,0 +1,145 @@
+--- without argument (no /etc/checklist)
+Can't open checklist file: /etc/checklist
+rc=8
+--- new file system from the prototype; a plain file needs -y ("not a block or character device")
+
+file is not a block or character device; OK?  yes
+
+
+/tmp/fs
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Free List 
+FREE BLK COUNT WRONG IN SUPERBLK
+FIX?  yes
+
+6 files 28 blocks 165 free
+
+***** FILE SYSTEM WAS MODIFIED *****
+--- clri inode 4 (directory dir): file a becomes unreferenced, repair (-y); times masked
+clearing 4
+
+file is not a block or character device; OK?  yes
+
+
+/tmp/fs
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+UNALLOCATED  I=4  OWNER=root MODE=0
+SIZE=0 MTIME=(time) 
+NAME=/dir
+REMOVE?  yes
+
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+LINK COUNT DIR I=2  OWNER=root MODE=40755
+SIZE=80 MTIME=(time)  COUNT 4 SHOULD BE 3
+ADJUST?  yes
+
+UNREF FILE  I=5  OWNER=root MODE=100644
+SIZE=57 MTIME=(time) 
+RECONNECT?  yes
+
+FREE INODE COUNT WRONG IN SUPERBLK
+FIX?  yes
+
+** Phase 5 - Check Free List 
+1 BLK(S) MISSING
+BAD FREE LIST
+SALVAGE?  yes
+
+** Phase 6 - Salvage Free List
+5 files 27 blocks 166 free
+
+***** FILE SYSTEM WAS MODIFIED *****
+--- second check after the repair
+
+file is not a block or character device; OK?  yes
+
+
+/tmp/fs
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Free List 
+5 files 27 blocks 166 free
+--- clri inode 6 (file b): directory entry and blocks, repair (-y)
+clearing 6
+
+file is not a block or character device; OK?  yes
+
+
+/tmp/fs
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+UNALLOCATED  I=6  OWNER=root MODE=0
+SIZE=0 MTIME=(time) 
+NAME=/b
+REMOVE?  yes
+
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+FREE INODE COUNT WRONG IN SUPERBLK
+FIX?  yes
+
+** Phase 5 - Check Free List 
+24 BLK(S) MISSING
+BAD FREE LIST
+SALVAGE?  yes
+
+** Phase 6 - Salvage Free List
+4 files 3 blocks 190 free
+
+***** FILE SYSTEM WAS MODIFIED *****
+
+file is not a block or character device; OK?  yes
+
+
+/tmp/fs
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Free List 
+4 files 3 blocks 190 free
+--- usr disk, raw device, read only (-n)
+
+/dev/rrk1 (NO WRITE)
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Free List 
+FREE BLK COUNT WRONG IN SUPERBLK
+FIX?  no
+
+30 files 479 blocks 8 free
+--- usr disk, block device, read only (-n)
+
+/dev/rk1 (NO WRITE)
+File System:  Volume: 
+
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Free List 
+FREE BLK COUNT WRONG IN SUPERBLK
+FIX?  no
+
+30 files 479 blocks 8 free

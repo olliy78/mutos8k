@@ -1,0 +1,19 @@
+--- troff requests and escapes removed
+ TEST 
+ NAME
+test   a  bold  word
+
+Plain text, small and   dash.
+End.
+--- -w: one word per line
+TEST
+NAME
+test
+bold
+word
+Plain
+text
+small
+and
+dash
+End

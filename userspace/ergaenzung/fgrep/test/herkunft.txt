@@ -3,3 +3,5 @@ Ausnahme: Fehlerfall 'fgrep apple nosuch': Text "fgrep: can't open nosuch" und E
 (Eine erste Erwartung "egrep: ..." war falsch: "egrep:" steht nur bei Fehlern der -f-Wortdatei und "unknown flag", Zeilen 81/90.)
 Nicht getestet: -b (V7 Blocknummer zu 512 Byte, GNU Byte-Offset), mehrzeilige Wortlisten als Argument (Testwerkzeug kann nur einzeilige Befehle).
 Handbuch: original/unix-v7/usr/man/man1/grep.1 (fgrep dort mitbeschrieben).
+Seit 2026-12-07 Quelle des V7-Addenda-Bandes (original/v7addenda/fgrep.c): drei Faelle dazu, Erwartung GNU grep 3.11 -F (-y = -i), LC_ALL=C;
+die Meldung "fgrep: can't open nosuch" stammt aus dem Addenda-Quelltext (GNU: "grep: nosuch: No such file or directory").

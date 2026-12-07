@@ -117,3 +117,24 @@ fgrep apple nosuch 2>&1
 cat <<RC
 rc=$?
 RC
+cat <<'MARK'
+--- V7 addenda: keys with common prefixes (he, hers, her)
+MARK
+fgrep -f pat2.txt g3.txt
+cat <<RC
+rc=$?
+RC
+cat <<'MARK'
+--- V7 addenda: -y folds case
+MARK
+fgrep -y -f pat2.txt g3.txt
+cat <<RC
+rc=$?
+RC
+cat <<'MARK'
+--- V7 addenda: an unreadable file does not stop the other files (exit 2)
+MARK
+fgrep apple nosuch g1.txt 2>&1
+cat <<RC
+rc=$?
+RC

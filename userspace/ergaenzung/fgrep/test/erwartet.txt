@@ -61,3 +61,19 @@ rc=0
 --- fgrep apple nosuch 2>&1
 fgrep: can't open nosuch
 rc=2
+--- V7 addenda: keys with common prefixes (he, hers, her)
+ushers
+she
+other
+rc=0
+--- V7 addenda: -y folds case
+ushers
+she
+other
+HERS
+rc=0
+--- V7 addenda: an unreadable file does not stop the other files (exit 2)
+fgrep: can't open nosuch
+g1.txt:apple crumble
+g1.txt:last line apple
+rc=2

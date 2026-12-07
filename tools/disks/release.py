@@ -40,7 +40,8 @@ def _daten(suf):
         ("cmd", "Daten /mnt: Befehle (bin/, etc/)"), ("usr", "Daten /usr: C-Uebersetzer, include, lib"),
         ("bin", "Daten /tmp: adb mt tar"), ("cc1", "Daten /usr (cc1)"), ("cc2", "Daten /usr (cc2)"),
         ("nroff", "Daten: nroff"),
-        ("v7erg1", "V7-Ergaenzungen 1 (Mount /v7)"), ("v7erg2", "V7-Ergaenzungen 2 (Mount /v7)"))]
+        ("v7erg1", "V7-Ergaenzungen 1 (Mount /v7)"), ("v7erg2", "V7-Ergaenzungen 2 (Mount /v7)"),
+        ("v7erg3", "V7-Ergaenzungen 3: fsck, lpr/lpd ... (Mount /v7, Plan 56)"))]
 
 
 # set name -> (title, drives, [(file, role)], origin of the files: "gebaut" or "original")

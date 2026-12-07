@@ -38,6 +38,9 @@ Lesen mit `k1520disktool get`, ca. 0,3 s).  `lex/fertig/libl.a` entsprechend (`l
 (`header` relativ zu `original/unix-v7/usr/include`, flach neben die Quelle auf `/mnt`; `flags`; `quelle`), `test/befehle.sh`,
 `test/erwartet.txt`, `test/herkunft.txt`, optional `test/eingabe/*`.  `work/` ist git-ignoriert.  Programmname hoechstens 9 Zeichen
 (`NAME.err2` muss in 14 Gastzeichen passen).
+Seit Plan 56 (2026-12-07): `erg.json` `module` = Liste der `.c`, die uebersetzt werden (Linkreihenfolge wie angegeben); die anderen `.c` des
+Ordners werden von ihnen per `#include` eingebunden und liegen wie Kopfdateien daneben (`lpd`: `daemon.c`, `daemon0.c`).  `werkzeuge` aus der
+`cmd`-Diskette: `bin/NAME`, sonst `etc/NAME` (`mkfs`, `clri` fuer den `fsck`-Test).
 
 ## Ablauf des Tests (gemessen)
 

@@ -1,0 +1,5 @@
+--- su to otto (no password, uid 5): the new shell creates a file
+-rw-rw-r-- 1 otto        0
+--- unknown user
+Unknown id: niemand
+rc=1

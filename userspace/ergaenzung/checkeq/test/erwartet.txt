@@ -1,0 +1,6 @@
+--- unbalanced .EQ/.EN and delimiters
+/tmp/e1:
+   Spurious EQ, line 3
+   Spurious EN, line 6
+--- ok file
+/tmp/e2:

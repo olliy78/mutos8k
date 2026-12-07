@@ -1,0 +1,7 @@
+--- crypt forks /usr/lib/makekey or /lib/makekey: install it as /lib/makekey (usr disk is full)
+--- encrypt, the cipher text differs, decrypt gives the input back
+rc=1
+rc=0
+--- first bytes of the cipher text
+0000000 264 026 205 231 242 263 366 067 270 257 174 361 226 326 170 130
+0000020 326 054 143 365 350 122 306 346 037 347 035 115 046 174 127 265

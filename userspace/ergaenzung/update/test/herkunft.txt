@@ -1,0 +1,1 @@
+Nur Aufruf und Exitstatus: update.c forkt den sync-Daemon, der Elternprozess endet mit 0.

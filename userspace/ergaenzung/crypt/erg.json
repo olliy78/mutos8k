@@ -1,0 +1,13 @@
+{
+ "header": [],
+ "werkzeuge": [
+  "cmp",
+  "od",
+  "sed",
+  "makekey",
+  "mkdir",
+  "chmod"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/crypt.c"
+}

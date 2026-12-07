@@ -1,0 +1,3 @@
+Erwartung von Hand (newgrp.c): Gruppe probe mit root als Mitglied -> neue Dateien bekommen gid 7 (probe); sys ohne root -> 'Sorry'
+(geht wie alle printf-Meldungen im exec der Shell verloren, stdout ist kein Terminal), gid bleibt 1 (other); unbekannte Gruppe ebenso.
+newgrp ist eingebaut in die V7-sh (exec /bin/newgrp), daher Aufruf ueber /v7/bin/newgrp.

@@ -1,0 +1,2 @@
+Erwartung auf dem Host mit GNU diffutils 3.12 diff3 (2026-12-07): -e gleich; ohne -e gleicher Inhalt, V7 listet im ersten Block
+alle drei Dateien einzeln (GNU fasst 1 und 3 zusammen).

@@ -1,0 +1,3 @@
+Erwartung von Hand (col.c): ESC 7 (Zeile zurueck) setzt 'oben' auf die Zeile von 'zwei'; col gibt beide Zeichen mit Backspace
+ueberdruckt aus (z BS o, w BS b, ...).  util-linux col 2.41 legt die Folge anders aus und ist keine Referenz.
+-b: zweiter Fall gleich util-linux col -b (ac, xy).

@@ -1,0 +1,3 @@
+Erwartung von Hand: Verschluesseln aendert die Datei (cmp -s rc=1), zweimal crypt mit demselben Schluessel gibt die Eingabe zurueck
+(cmp rc=0); die ersten 32 Byte des Chiffrats sind Gastausgabe (kein Host-Gegenstueck fuer die V7-Rotormaschine).
+crypt ruft makekey ueber /usr/lib/makekey oder /lib/makekey; der Test legt es nach /lib (usr-Diskette voll).

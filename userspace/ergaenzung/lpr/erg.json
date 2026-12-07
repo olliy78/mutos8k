@@ -1,0 +1,13 @@
+{
+ "header": [],
+ "module": [
+  "lpr.c"
+ ],
+ "werkzeuge": [
+  "sed",
+  "mkdir",
+  "ls"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/v7addenda/lpr/lpr.c, spool.c (V7 addenda, unchanged; spool.c is #included)"
+}

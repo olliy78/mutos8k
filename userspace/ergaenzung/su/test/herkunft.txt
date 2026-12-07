@@ -1,0 +1,2 @@
+Erwartung von Hand (original/unix-v7/usr/src/cmd/su.c): root braucht kein Passwort; die neue Shell als otto (uid 5) legt eine Datei an,
+ls -l zeigt otto; unbekannter Name -> 'Unknown id', Exit 1.

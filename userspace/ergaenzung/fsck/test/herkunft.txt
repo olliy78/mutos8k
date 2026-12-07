@@ -1,0 +1,10 @@
+Kein Host-Gegenstueck (V7-fsck laeuft nur im Gast).  Erwartung = Gastausgabe vom 2026-12-07, von Hand gegen die Quelle
+(original/v7addenda/fsck/fsck.c, Meldungstexte) und das Handbuch (original/v7addenda/fsck/fsck.1m) geprueft:
+* Testdateisystem aus test/eingabe/proto (MUTOS-mkfs, 200 Bloecke, 32 Inodes): Inode 1 Bad-Block-Liste, 2 Wurzel, 3 lost+found,
+  4 dir, 5 dir/a (57 B, 1 Block), 6 b (11600 B = 23 Datenbloecke + 1 indirekter Block).
+* clri 4: Phase 2 UNALLOCATED I=4 NAME=/dir, Phase 4 Linkzahl der Wurzel 4 -> 3, UNREF FILE I=5 -> lost+found,
+  Phase 5 "1 BLK(S) MISSING" (der Verzeichnisblock von dir), danach 5 Dateien, 27 Bloecke (1+1+1+24), 166 frei.
+* clri 6: "24 BLK(S) MISSING", danach 4 Dateien, 3 Bloecke, 190 frei (166 + 24).
+* /dev/rrk1 und /dev/rk1 (usr-Diskette): 30 Dateien, 479 Bloecke, 8 frei (= "4 KB frei" der usr-Diskette);
+  "FREE BLK COUNT WRONG IN SUPERBLK": V7 pflegt s_tfree nicht (Begleittext des Addenda-Bandes: "complaints are harmless").
+Zeiten (MTIME) haengen vom Lauf ab und werden mit sed maskiert.

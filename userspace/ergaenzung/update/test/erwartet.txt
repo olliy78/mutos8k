@@ -1,0 +1,2 @@
+--- update forks the sync daemon and returns at once
+rc=0

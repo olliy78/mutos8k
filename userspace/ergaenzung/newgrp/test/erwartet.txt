@@ -1,0 +1,7 @@
+--- newgrp ends with exec of /bin/sh; the messages are printf()-buffered and get lost in the exec when stdout is no
+--- terminal (V7 behaviour); "newgrp" is a built-in of the V7 sh (exec /bin/newgrp), so the test calls /v7/bin/newgrp; each call reads its shell commands from a file, the group is shown with ls -lg
+-rw-rw-r-- 1 probe       0
+-rw-rw-r-- 1 other       0
+--- (probe: root is a member -> gid 7; sys: root is no member -> Sorry, gid stays 1 = other)
+--- no such group: the gid stays as it was
+-rw-rw-r-- 1 other       0

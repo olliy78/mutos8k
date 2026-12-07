@@ -12,7 +12,7 @@ import release  # noqa: E402
 def test_saetze_nennen_nur_gebaute_oder_originale_disketten():
     """Every disk of a set is built by bau_alle.py (default list or --v7erg) or is an original in disks/original."""
     bekannt = {n for _, n in bau_alle.LADEDISKETTEN + bau_alle.WURZELN} | set(bau_alle.datendisketten()) | set(bau_alle.DISK_SATZ)
-    bekannt |= {"a5120_mutos8000_v7erg%s_%s.hfe" % (n, s) for n in "12" for s in ("fm", "mfm")}
+    bekannt |= {"a5120_mutos8000_v7erg%s_%s.hfe" % (n, s) for n in "123" for s in ("fm", "mfm")}
     for satz, (_, _, teile) in release.SAETZE.items():
         for f, _ in teile:
             if f.startswith("original:"):

@@ -1,0 +1,2 @@
+Erwartung von Hand: usr-Diskette (Original, 30 Dateien, alle root): 469 Bloecke fuer root nach Dateigroesse; fsck zaehlt 479 belegte
+Bloecke, die 10 mehr sind *Annahme* die indirekten Bloecke der grossen Dateien (quot rechnet nur di_size).  -c: Groessenverteilung, erste Klassen.

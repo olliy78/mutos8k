@@ -1,0 +1,3 @@
+Kein Host-Gegenstueck.  Erwartung = Gastausgabe 2026-12-07, von Hand gegen original/v7addenda/lpr/spool.c geprueft: -# (debug) schreibt die
+Steuerkarte (L Benutzer, F Datei, bei -c F/U der Kopie) nach stdout; ohne /usr/spool/lpd scheitert die Kopie (nfile), mit dem Verzeichnis
+wird sie angelegt und am Ende (out()) wieder geloescht; Prozessnummer in den Namen maskiert.

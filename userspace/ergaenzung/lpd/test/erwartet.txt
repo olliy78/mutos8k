@@ -1,0 +1,5 @@
+--- install: lpd as /etc/lpd (lpr tries /usr/lib/lpd, then /etc/lpd), spool directory /usr/spool/lpd
+--- lpr queues /tmp/text and starts the daemon, which prints to /dev/lp and empties the queue
+.
+..
+--- end

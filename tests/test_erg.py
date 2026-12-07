@@ -46,7 +46,7 @@ def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
     import erg
     gelistet = []
-    for n in "12":
+    for n in "123":
         for z in (PROJECT_ROOT / "tools" / "disks" / ("bauangaben_v7erg%s.yaml" % n)).read_text().splitlines():
             if z.startswith("bin:"):
                 gelistet += z[4:].split()

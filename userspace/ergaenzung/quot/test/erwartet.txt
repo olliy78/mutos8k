@@ -1,0 +1,9 @@
+--- blocks per owner on the usr disk (raw)
+/dev/rrk1:
+  469	root
+--- -n with ncheck-like input not used; -c: file size histogram, first lines
+/dev/rrk1:
+0	1	0
+1	14	14
+2	6	26
+5	1	31

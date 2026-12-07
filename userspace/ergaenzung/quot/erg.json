@@ -1,0 +1,13 @@
+{
+ "header": [
+  "sys/param.h",
+  "sys/ino.h",
+  "sys/inode.h",
+  "sys/filsys.h"
+ ],
+ "werkzeuge": [
+  "sed"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/quot.c"
+}

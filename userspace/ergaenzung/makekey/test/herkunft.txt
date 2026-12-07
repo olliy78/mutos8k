@@ -1,0 +1,2 @@
+Erwartung auf dem Host: perl -e 'print crypt("abcdefgh","ab")' = abYH7TYgEKz2Q, crypt("mutos8k","XY") = XYIEKBrrAByXM
+(Perl 5, glibc-DES-crypt, 2026-12-07); makekey liest 8 Byte Schluessel + 2 Byte Salz und schreibt 13 Byte.

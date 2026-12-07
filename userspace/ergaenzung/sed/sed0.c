@@ -670,7 +670,7 @@ char	*expbuf;
 			goto defchar;
 
 		case '\0':
-			continue;
+			/* Differs from V7: "continue" deleted, as the V7 addenda tape (original/v7addenda/README) prescribes */
 		case '\n':
 			cp = sp;
 			return(badp);

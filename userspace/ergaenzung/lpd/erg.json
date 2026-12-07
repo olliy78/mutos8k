@@ -1,0 +1,19 @@
+{
+ "header": [
+  "setjmp.h",
+  "sys/dir.h"
+ ],
+ "module": [
+  "lpd.c",
+  "chrtab.c"
+ ],
+ "werkzeuge": [
+  "lpr",
+  "mkdir",
+  "chmod",
+  "sleep",
+  "ls"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/v7addenda/lpr/lpd.c, daemon.c, daemon0.c, chrtab.c (V7 addenda, unchanged; daemon.c and daemon0.c are #included; chrtab.c is linked, the addenda makefile forgets it)"
+}

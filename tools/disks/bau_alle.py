@@ -69,7 +69,7 @@ def main(argv=None):
     ap.add_argument("--nur-daten", action="store_true", help="nur die zwoelf Datendisketten (cmd, usr, bin, cc1, cc2, nroff; FM und MFM)")
     ap.add_argument("--ueberschreiben", action="store_true", help="vorhandene Disketten ersetzen")
     ap.add_argument("--v7erg", action="store_true",
-                    help="stattdessen die Ergaenzungsdisketten v7erg1/v7erg2 (FM und MFM, Plan 45 E6) bauen: bau_v7erg.py; "
+                    help="stattdessen die Ergaenzungsdisketten v7erg1/v7erg2/v7erg3 (FM und MFM, Plan 45 E6, Plan 56) bauen: bau_v7erg.py; "
                          "nicht in der Standardliste, weil sie die gebauten Ergaenzungen (erg.py bau) brauchen")
     a = ap.parse_args(argv)
 

@@ -1,0 +1,9 @@
+# Bauangaben der V7-Ergaenzungsdiskette v7erg3 (Plan 56: V7 und V7-Addenda-Band; Mountpunkt /v7 mit bin/).  Gebaut von bau_v7erg.py.
+# Nur "schluessel: wert", ein Wert je Zeile; bin/lib sind Listen (Leerzeichen).
+# Einrichten im Gast (Plan 56): lpd als /etc/lpd, makekey als /lib/makekey, Spoolverzeichnis /usr/spool/lpd.
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 48
+bloecke: 494
+bin: fsck lpr lpd su newgrp chgrp wall write update makekey crypt col deroff tabs cb diff3 checkeq quot
+lib:

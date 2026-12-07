@@ -1,5 +1,5 @@
 {
  "header": [],
  "flags": "-O -s",
- "quelle": "original/unix-v7/usr/src/cmd/fgrep.c"
+ "quelle": "original/v7addenda/fgrep.c (V7 addenda: fixes keys with common prefixes, adds -y, unchanged)"
 }

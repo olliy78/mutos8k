@@ -1,0 +1,1 @@
+Erwartung von Hand (checkeq.c): 'Spurious EQ/EN' mit Zeilennummern; Datei ohne Fehler nur mit Namen.

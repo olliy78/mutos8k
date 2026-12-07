@@ -1,0 +1,4 @@
+--- usage, user not logged in
+usage: write user [ttyname]
+Can't find your tty
+rc=1

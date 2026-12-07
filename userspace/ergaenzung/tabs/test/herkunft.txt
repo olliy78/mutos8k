@@ -1,0 +1,2 @@
+Erwartung von Hand (tabs.c): Escape-Folgen je Terminaltyp (ESC 2 loeschen, ESC 1 setzen, DEL als Fuellzeichen, ESC 9/0 Rand),
+als od -c.  Ohne Typ und ohne Terminal an stdin schreibt tabs nichts.

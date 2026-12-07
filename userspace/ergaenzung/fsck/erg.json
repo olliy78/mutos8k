@@ -1,0 +1,17 @@
+{
+ "header": [
+  "sys/param.h",
+  "sys/filsys.h",
+  "sys/dir.h",
+  "sys/fblk.h",
+  "sys/ino.h",
+  "sys/inode.h"
+ ],
+ "werkzeuge": [
+  "mkfs",
+  "clri",
+  "sed"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/v7addenda/fsck/fsck.c"
+}

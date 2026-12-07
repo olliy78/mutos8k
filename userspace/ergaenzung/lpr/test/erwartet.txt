@@ -1,0 +1,15 @@
+--- lpr -# (debug): the control card goes to stdout instead of the spool directory; pid-dependent names masked
+Lroot
+F/tmp/text
+--- lpr -# -c without /usr/spool/lpd: the copy cannot be made
+lpr: Too many copy files; /tmp/text not copied
+Lroot
+--- with /usr/spool/lpd: the copy goes there, the card names it
+Lroot
+F/usr/spool/lpd/cfA(pid)
+U/usr/spool/lpd/cfA(pid)
+.
+..
+--- missing file
+lpr: Cannot open /tmp/fehlt
+Lroot

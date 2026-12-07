@@ -1,0 +1,2 @@
+Erwartung von Hand (deroff.c): Anforderungen (.TH, .SH, .PP, .so, .EQ/.EN-Block) und Escapes (\fB, \s-2, \(em) entfernt, Argumente
+von .TH/.SH bleiben als Text; -w ein Wort je Zeile.

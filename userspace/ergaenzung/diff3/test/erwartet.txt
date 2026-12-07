@@ -1,0 +1,25 @@
+--- diff3 program (the V7 /usr/lib/diff3 part): d13 = diff f1 f3, d23 = diff f2 f3
+====2
+1:2c
+2:2c
+  B
+3:2c
+  b
+====3
+1:4c
+2:4c
+  d
+3:4c
+  D
+====3
+1:5a
+2:5a
+3:6c
+  f
+--- -e: ed script
+5a
+f
+.
+4c
+D
+.

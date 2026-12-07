@@ -73,10 +73,15 @@ def konfig(name):
 def quellen(name):
     """(text of NAME.c | {file.c: text} alphabetical = link order, headers {name: bytes})."""
     d = pfad(name)
-    cs = sorted(f for f in os.listdir(d) if f.endswith(".c"))
+    k = konfig(name)
+    alle_c = sorted(f for f in os.listdir(d) if f.endswith(".c"))
+    # erg.json "module": the .c files that are compiled (link order as listed); other .c files of the folder are
+    # #included by them (lpd: daemon.c, daemon0.c) and lie next to the sources like headers
+    cs = k.get("module") or alle_c
     if not cs:
         raise SystemExit("%s: no .c file" % name)
-    koepfe = {f: open(os.path.join(d, f), "rb").read() for f in os.listdir(d) if f.endswith(".h")}
+    koepfe = {f: open(os.path.join(d, f), "rb").read() for f in os.listdir(d)
+              if f.endswith(".h") or (f.endswith(".c") and f not in cs)}
     for f in konfig(name).get("dateien", []):     # extra files of the program dir that are no .c/.h (yacc: dextern, files; V7 make: defs)
         koepfe[f] = open(os.path.join(d, f), "rb").read()
     for h in konfig(name)["header"]:
@@ -100,6 +105,8 @@ def quellhash(name):
     d = pfad(name)
     k = konfig(name)
     teile = [("flags", k["flags"].encode())]
+    if k.get("module"):             # only when set: the hashes of programs without "module" stay as they were
+        teile.append(("module", " ".join(k["module"]).encode()))
     for f in sorted(os.listdir(d)):
         if f.endswith((".c", ".h")) or f in k.get("dateien", []):
             teile.append((f, open(os.path.join(d, f), "rb").read()))
@@ -232,13 +239,16 @@ def programme():
 def werkzeuge(name):
     """Helper programs the test needs (erg.json "werkzeuge": ["ar", ...]) -> {name: bytes}.
     A program of userspace/ergaenzung/ with a finished build wins (bc needs dc), else bin/NAME of the original
-    cmd disk (ar, nm, ...) -- the guest of the test has only the root and usr disks."""
+    cmd disk (ar, nm, ...; else etc/NAME: mkfs, clri) -- the guest of the test has only the root and usr disks."""
     r = {}
     for w in konfig(name).get("werkzeuge", []):
         if os.path.isdir(pfad(w)):
             r[w] = open(bereitstellen(w), "rb").read()
-        else:
-            r[w] = U.platte_holen("cmd", "bin/" + w, os.path.join(pfad(name), "work", "_werkzeug"))
+        else:               # bin/NAME of the cmd disk, else etc/NAME (mkfs, clri for the fsck test)
+            try:
+                r[w] = U.platte_holen("cmd", "bin/" + w, os.path.join(pfad(name), "work", "_werkzeug"))
+            except U.Fehlt:
+                r[w] = U.platte_holen("cmd", "etc/" + w, os.path.join(pfad(name), "work", "_werkzeug"))
     return r
 
 

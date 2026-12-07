@@ -1,0 +1,1 @@
+Erwartung von Hand (write.c): usage-Text; 'Can't find your tty', weil stdin des Tests kein Terminal ist (ttyname), Exit 1.
