@@ -15,7 +15,7 @@ char	*xcomma(), *xhead();
    R48 `ld MEM,r2 ; pop r0,@SP ; cp r2,r0 ; jr cc ; ld r0,r2 ; cp r2,X` -> the older c2 reloads the stored variable: `ld r0,MEM ; cp r0,X` (c12; icheck has the same form).
    R61 (W10ar, cmp 3x) `ld MEM,r3 ; ld r2,r3 ; ldb rl3,@r2 ; xorb rh3,rh3 ; cp r3,#k ; jr ne L ; ld r2,MEM` -> `ld MEM,r3 ; ld r2,MEM ; ldb ; xorb ; cp ; jr ne L` (the reload behind the jump is dropped). */
 int	xc1t[] = {
-	XRC1, 2, XP(POP, XSA), "r2,@SP", XP(LABEL, XSA), 0, XP(MOV, 0), "r*,r3", XP(MOV, 0), "r2,~", 0,
+	XRC2, 2, XP(POP, XSA), "r2,@SP", XP(LABEL, XSA), 0, XP(MOV, 0), "r*,r3", XP(MOV, 0), "r2,~", 0,
 	XRC1, 4, XP(MOV, 0), "-*,r2", XP(POP, XSA), "r0,@SP", XP(CMP, 0), "r2,r0", XP(CBRS, XSA), 0, XP(MOV, 0), "r0,r2", XP(CMP, 0), "r2,~", 0,
 	XRC1, 0, XP(MOV, BYTE), "@r2,#%FF", 0,
 	XRC1, 0, XP(BIC, 0), "r*,#%FF", XP(MOV, 0), "r*,r*", XP(CMP, 0), "r*,~", 0,
@@ -27,6 +27,8 @@ int	xc1t[] = {
 	XRC1, 0, XP(BIC, 0), "r*,#~", XP(BIS, 0), "r*,r*", 0,
 	XRC1, 0, XP(MOV, 0), "-*,r3", XP(MOV, 0), "r2,r3", XP(MOV, BYTE), "rl3,@r2", XP(XOR, BYTE), "rh3,rh3", XP(CMP, 0), "r3,#~", XP(CBRS, JNE), 0, XP(MOV, 0), "r2,~", 0,
 	XRC1, 0, XP(TST, 0), "~", XP(CBRS, XSA), 0, XP(CBRS, XSA), 0, XP(MOV, 0), "r0,r2", XP(CMP, 0), "r2,~", 0,
+	XRC3, 0, XP(BIT, 0), "@r2,#%8", XP(CBR, XSA), 0, XP(MOV, 0), "r11,%6(r13)", 0,
+	XRC3, 0, XP(XOR, 0), "r10,r10", XP(MOV, 0), "r2,%4(FP)", XP(MOV, 0), "r11,@r2", 0,
 	0};
 
 /* number of a plain register name rN, -1 if it is not one */
@@ -151,6 +153,18 @@ xc1pass()
 				break;
 			xw[3]->code = copy(2, "r0,", xw[0]->code);
 			xw[4]->code = copy(2, "r0,", xcomma(xw[4]->code));
+			break;
+		case 13:	/* W6 (c1 unoptim 1x): `bit @r2,#%8 ; jr cc ; ld r11,%6(r13)` -> `ld r3,@r2 ; and r3,#%100` (the older c1 had no BIT form for `(opdope[..]&LEAF)==0`) */
+			xw[0]->op = MOV;
+			xw[0]->code = "r3,@r2";
+			xins(xw[0], "r3,#%100");
+			xw[0]->forw->op = BIC;
+			break;
+		case 14:	/* W6 (c1 ftol 1x): `xor r10,r10 ; ld r2,%4(FP) ; ld r11,@r2` -> the older c2 has the load of p ahead of the clear of sgn */
+			xw[0]->op = MOV;
+			xw[0]->code = "r2,%4(FP)";
+			xw[1]->op = XOR;
+			xw[1]->code = "r10,r10";
 			break;
 		case 11:
 			if (!equstr(xhead(xw[0]->code, 0), xcomma(xw[6]->code)))

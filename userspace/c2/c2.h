@@ -191,6 +191,8 @@ extern int xfl3;	/* third flag word (xfl2 is full, W10ah) */
 #define	XRED	0x4	/* E  (xfl3) R80-R89, R91: the ed-only rules of the older c2 (c20.c xedpass, W10al2) */
 #define	XRCP	0x8	/* P  (xfl3) R101-R109, R111, R112: the cpp-only rules of the older c2 (c2x_cpp/c23.c xqpass, W10am) */
 #define	XRC1	0x10	/* 1  (xfl3) R48, R62: the two single sites of c1 (c20.c xc1pass, W10ao) */
+#define	XRC2	0x100	/* 2  (xfl3) R62 alone (c1 must not have it, cmp does; W6) */
+#define	XRC3	0x200	/* B  (xfl3) the one BIT site of c1 unoptim (W6): `bit @r2,#8` -> `ld r3,@r2 ; and r3,#%100` */
 #define	XRMK	0x40	/* M  (xfl3) R49-R59: the mkfs-only rules of the older c2 (c26.c xmkpass, W10ar) */
 #define	XRSH	0x80	/* H  (xfl3) R11-R14, R16: the sh-only rules of the older c2 (c26.c xshpass, W10ar) */
 #define	XWVAL	59	/* wval (R16 emits the word of a jr that the guest as rejects) */

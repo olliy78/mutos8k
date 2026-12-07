@@ -57,7 +57,7 @@ def test_program_gets_variant_with_its_letters():
     assert not any("E" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME if n != "ed")
     assert "P" in g.c2x_flags("cpp", xcc.REGELN, ("R3",))           # W10am: the cpp-only rules R101-R109, R111, R112
     assert not any("P" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME if n != "cpp")
-    assert "1" in g.c2x_flags("c1", xcc.REGELN, ("R3",))            # W10ao: R48 + R62 (c1; cmp, icheck have the same sites)
+    assert not g.c2x_flags("c1", xcc.REGELN, ("R3",))               # W6n: c1 was built by the shipped c2 (all model rules off); its letters come per module from pipeline.xcc_je_modul
     assert g.c2x_variante("c1") == "c2xc1"
     assert not any("1" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME if g.c2x_variante(n) != "c2xc1")
     assert not any("K" in g.c2x_flags(n, xcc.REGELN, ("R3",)) for n in pipeline.PROGRAMME)   # W10ap: K belongs to the kernel modules, no userspace program

@@ -42,7 +42,7 @@ int	zf2	0;	/* 7610 */
 int	nreg	5;
 int	rlused	0;	/* 7614 */
 int	zf4	0;	/* 7616 */
-int	isn	10000;
+int	isn	6000;
 int	wregf	0;	/* 761A */
 int	bregf	0;	/* 761C */
 int	lregf	0;	/* 761E */
@@ -1512,10 +1512,11 @@ int *d, *s;
 outfp(p, neg)
 register struct ftconst *p;
 {
+	struct { int intx[4]; };
 	if (neg)
 		fphead();
 	printf("L%d:\n", p->value);
-	printf("WV %%%x;WV %%%x;WV %%%x;WV %%%x\n", p->fvalue);
+	printf("WV %%%x;WV %%%x;WV %%%x;WV %%%x\n", p->fvalue.intx[0], p->fvalue.intx[1], p->fvalue.intx[2], p->fvalue.intx[3]);
 	if (neg) {
 		fptail();
 		p->value = -p->value;
