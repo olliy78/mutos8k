@@ -133,7 +133,8 @@ Reihenfolge danach:
    13C8 (Blocklage; Bericht und Arbeitsweg `wk_w7v.md`); danach `encode` (3556 von 4512 B, groesste Luecke) und die Funktionen ab 2DCC.
    *W7w 2026-12-07 (`wk_w7w.md`):* `encode` BEFEHLSGLEICH (4512 B): das Original-`encode` ist unoptimierte c1-Ausgabe (eigenes `noopt`-Modul `as_code.c`,
    Rest nach `as_emit.c`); dazu `segch[]` = "*ATDB" als benanntes Feld (68DC).  text 22246, data 13700 (Original 22092 / 13706); 6564 von 35798 Byte an gleicher Stelle.
-   Naechste Schritte: die fehlende Funktion 31EC (64 B, eigenes "*ATDB", `errfile`; data -6 B), 0AA8, 13C8, Funktionen ab 2DCC, bss -20 B.
+   Danach Modulgrenzen aus der Datenlage: setcon..symdump ein Modul (`as_main.c`), symout..clsini zu `as_dir.c`; 31EC = `tracel` ergaenzt.  text 22310, data 13738
+   (+32 B: zwei doppelte Fehlermeldungen in `exprdo`/`asmdir`), 4659/5891 matching.  Naechste Schritte: `exprdo` (Operatorkonstanten), `asmdir`, 0AA8, 13C8, bss -20 B.
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:

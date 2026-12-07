@@ -2,7 +2,7 @@
    W7w: encode is the only function of this module and is compiled WITHOUT -O (`noopt` in link.txt): the original encode is plain c1
    output (prologue jump to the function end, no jr, no merged tails, measured), while setcon at 2DAC is optimized.  *Annahme*: the
    shipped c2 ran out of its 64 KB on encode ("out of space", exit 1; with the reconstruction encode needs 61K) and cc took the
-   unoptimized c1 output (cc.c: callsys(pass2) failed -> assource = tmp5).  The rest of the former as_code.c is in as_emit.c.
+   unoptimized c1 output (cc.c: callsys(pass2) failed -> assource = tmp5).  The rest of the former as_code.c is in as_main.c.
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
 

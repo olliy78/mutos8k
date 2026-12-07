@@ -1,6 +1,100 @@
-/* as_dir.c: reconstructed /usr/bin/as, original addresses 3B78..43AE (function order measured, module boundaries *Annahme*).
+/* as_dir.c: reconstructed /usr/bin/as, original addresses 3988..43AE (function order measured).
+   W7w: symout .. clsini (formerly the second part of as_expr.c) belong to this module: the switch table of secdir (6E40) comes
+   before the string of prmsg (6E4A); where the module starts between 3988 and 3A9C is *Annahme*.
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
+
+/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
+/* symout (original 3988): write the 12-byte record of the symbol cell SP to the file fd_s: 8 name characters (7 bits),
+   type byte, 0, value (bytes swapped with cflag).  Number -1 counts as 0; type 0x20: the number is the value. */
+struct orec { char or_nm[8]; char or_t; char or_z; int or_v; int or_x; };
+
+symout(sp)
+register struct sym *sp;
+{
+	struct orec rec;
+	register char *d;
+	register char *s;
+	register int i;
+
+	d = rec.or_nm;
+	s = sp->s_name;
+	for (i = 0; i < 8; i++)
+		*d++ = *s++ & 0177;
+	rec.or_t = sp->s_t;
+	rec.or_v = sp->s_v;
+	rec.or_x = sp->s_x;
+	if (rec.or_x == -1)
+		rec.or_x = 0;
+	if (sp->s_t == 32)
+		rec.or_v = rec.or_x;
+	rec.or_z = 0;
+	swabw(2, &rec.or_v);
+	owrite(fd_s, &rec, 12);
+}
+
+/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
+/* upname (original 3A18): the token text yytext in upper case, in ucbuf; returns ucbuf */
+char *upname()
+{
+	register char *d, *sp;
+	register int c;
+
+	d = ucbuf;
+	sp = yytext;
+	while (c = *sp++ & 0377)
+		*d++ = (c <= 'z' && c >= 'a') ? c - 32 : c;
+	*d = 0;
+	return (ucbuf);
+}
+
+/* upstr (original 3A5A, lies behind 3A18 without a stub of its own): as upname, for the string S */
+char *upstr(s)
+char *s;
+{
+	register char *d, *sp;
+	register int c;
+
+	d = ucbuf;
+	sp = s;
+	while (c = *sp++ & 0377)
+		*d++ = (c <= 'z' && c >= 'a') ? c - 32 : c;
+	*d = 0;
+	return (ucbuf);
+}
+
+/* Not V7: reconstructed from the MUTOS binary */
+/* debug message to stderr (original 3A9C, called from the parser and the scanner) */
+prmsg(s)
+char *s;
+{
+	fprintf(stderr, "%s \n", s);
+}
+
+/* Not V7: reconstructed from the MUTOS binary */
+/* yyerror of the generated parser: reports through error() (original 3AB6) */
+yyerror(s)
+char *s;
+{
+	error(s);
+}
+
+/* clsini (original 3AC8): fills the character class table cls[] (class masks, see setcls) */
+clsini()
+{
+	setcls("01234567", 15);
+	setcls("89", 7);
+	setcls("abcdefABCDEF", 3);
+	setcls("abcdefghijklmnopqrstuvwxyz", 0x901);
+	setcls("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0x811);
+	setcls("_", 1);
+	setcls("#|.?@<>()[]+-*/:=%", 0x20);
+	setcls("rRfFhHlLqQ0123456789", 0x40);
+	setcls("\f;\n\r", 0x400);
+	setcls(" ,\t", 0x200);
+	setcls("$", 0x800);
+	setcls("'!~", 0x80);
+}
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
 /* secdir (original 3B78): section/directive switch.  A != 0: A is a cell (name in the cell at +8); K = 2: the section is named

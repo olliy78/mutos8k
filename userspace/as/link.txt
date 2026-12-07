@@ -5,8 +5,6 @@ as_y.c noopt
 as_lex.c
 as_misc.c
 as_code.c noopt
-as_emit.c
 as_main.c
-as_expr.c
 as_dir.c
 as_tab.c noopt

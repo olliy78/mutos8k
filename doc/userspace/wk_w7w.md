@@ -31,6 +31,21 @@ Stand 2026-12-07, Branch `us-wk-w7w` (von `us-wk-w7v`, nicht gemergt).  Vorgaeng
 `fnvergleich.py diff as 1C0C 1C1E` (nach `relist as 1C1E 2DBE`): keine Abweichung, 4512 = 4512 B.  Die Zahl "matching" von `vergleich` (4620/5891) ist fuer
 `encode` zu niedrig: die erzeugte Karte des Baus findet die Bloecke hinter unbedingten Spruengen nicht (DW-Zeilen).  Dafuer neu `fnvergleich.py relist`.
 
+## Zweiter Schritt: Modulgrenzen aus der Datenlage, Funktion 31EC
+* Regel (am eigenen Bau *gemessen*): c1 legt Sprungtabellen an ihrer Stelle in den Datenteil, String-Literale gesammelt ans Modulende.
+* Original: `lstfile/errfile/obtab` (6BC6), Tabelle von `owrite` (6BEE), "*ATDB" (6BF8), "asm.out" (6BFE), Tabelle von `exprdo` (6C06), dann der
+  Stringblock 6C0C.. mit den Strings von `symdef` (2E00) bis `symdump` in Funktionsfolge.  Also ist **setcon .. symdump EIN Modul** (jetzt `as_main.c`,
+  vorher `as_emit.c`, `as_main.c`, Anfang von `as_expr.c`), und "*ATDB"/"asm.out" sind benannte Felder (`segch2`, `defout`; Namen *Annahme*).
+* Tabelle von `secdir` (6E40) steht vor dem String von `prmsg` (6E4A): `symout` .. `clsini` gehoeren zum Modul `as_dir.c` (Grenze zwischen 3988 und 3A9C *Annahme*).
+* 31EC = `tracel(s)`, im Original nie aufgerufen: mit `yydebug` (65BE) gibt es Segmentbuchstabe, Ortszaehler und Text auf `errfile` aus.
+* Messung (`bau as --xcc --libc alt`, 482 s bei Last ~6 durch einen parallelen Emulator; der erste Versuch lief in die 20-min-Grenze, ohne Haenger):
+  `fnvergleich sizes` zeigt 31BA+31EC = 114 B gleich; text 22310, data 13738 (Original 22092 / 13706); 4659/5891 Befehle "matching" (vorher 4620).
+* data ist jetzt 32 B zu gross: "unimplemented operation in exprdo" und " unimplmented ASSDIR" stehen in unserer Quelle je zweimal (zwei `error`-Aufrufe),
+  im Original je einmal mit einem einzigen Verweis (6DAD, 6EEC).  Das war schon vorher so (die fehlenden 6 B verdeckten es).
+* Hinweis: die xcc-Buchstabenwahl je Modul liest `work/bau/neu_s/*.s` aus dem letzten Normalbau; fuer das neue `as_main.c` ist das der alte Text
+  (Ergebnis: plain `cc -O`).  Die Groessen der verschobenen Funktionen sind unveraendert; ein Normalbau `bau as` frischt neu_s auf.
+
 ## Offen
-1. Funktion 31EC (64 B) fehlt im Bau; sie hat ein eigenes "*ATDB" (6BF8) und liest `errfile` (6BC8) -- erklaert data -6 B.
+1. `exprdo` (3620): die Vergleichskonstanten der Operatoren weichen ab (Original `cp r2,#%146A`, gebaut `#%0F4F`) und die Meldung steht im Original nur einmal;
+   ebenso `asmdir` (" unimplmented ASSDIR").
 2. 0AA8 (+20 B), 13C8 (Blocklage), `mkpair` (`and r3,#%FFFF`), Funktionen ab 2DCC, bss -20 B, libc-Teil (`wk_w7v.md`).
