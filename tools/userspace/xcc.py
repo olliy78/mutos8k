@@ -54,7 +54,7 @@ def var():
 
 
 PROGS = ("df", "rm", "wc", "echo")
-REGELN = ("R1", "R4", "R38", "R2", "R7", "R10", "R30", "R32", "R43", "R63", "R5", "R42", "R64", "R45")   # all c2x groups (W10o), plus --extra R3 as in W10o/q
+REGELN = ("R1", "R4", "R38", "R2", "R7", "R10", "R30", "R32", "R43", "R63", "R5", "R42", "R64", "R45", "R71", "R34", "R6", "R65", "R60", "R70", "R77", "R92", "R97", "R98", "R99", "R100", "R130", "R131", "R132", "R133", "R93", "R94", "R95", "R96", "R72", "R73", "R74", "R75", "R76", "R80", "R101", "R48", "R62", "R61", "R35", "R36", "R37", "R46", "R47", "R67", "R66", "R8", "R9", "R49", "R50", "R51", "R52", "R53", "R54", "R55", "R56", "R57", "R58", "R59", "R11", "R12", "R13", "R14", "R16")   # all c2x groups (W10o), plus --extra R3 as in W10o/q
 
 
 def installieren(usr_hfe, xccbin, c2xbin):

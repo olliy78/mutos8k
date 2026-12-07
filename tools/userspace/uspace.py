@@ -332,7 +332,9 @@ def xcc_usr(usr_hfe, xcc):
         subprocess.run([dt, "get", usr_hfe, "lib/libc.a", "--to", g], check=True, capture_output=True)
         lc = [os.path.join(r, f) for r, _d, fs in os.walk(g) for f in fs if f == "libc.a"][0]
         a = objformat.Archiv.lesen(open(lc, "rb").read())
-        a.mitglieder = [min(a.mitglieder, key=lambda m: len(m.daten))]      # ld accepts an archive with one real member
+        # ld accepts an archive with one real member.  W10ab had to add printf.o because as_y.c called printf in its
+        # `if (yydebug)` trace; since W10ac as_y.c calls fprintf like the original, the one-member archive suffices again.
+        a.mitglieder = [min(a.mitglieder, key=lambda m: len(m.daten))]
         with open(os.path.join(d, "lib", "libc.a"), "wb") as f:
             f.write(a.schreiben())
         shutil.rmtree(g)
@@ -363,7 +365,12 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
         if not xcc:
             return ""
         fl = xcc["flags"]
-        return " -X" + (fl.get(f, "") if isinstance(fl, dict) else fl)
+        v = fl.get(f, "") if isinstance(fl, dict) else fl
+        return "" if v is None else " -X" + v
+
+    def cc_von(f=None):   # W10y: a module whose flag entry is None has no rule site: plain cc -O (shipped c2, smaller than c2x)
+        fl = xcc["flags"] if xcc else None
+        return "cc" if not xcc or (isinstance(fl, dict) and fl.get(f, "") is None) else "xcc"
     if xcc:
         os.makedirs(arbeit, exist_ok=True)
         usr = os.path.join(arbeit, "xcc_usr.hfe")
@@ -390,7 +397,7 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
             if stufen:
                 befehle = stufen_befehl(name, lib, False, "/usr/lib/c2x -x" + xf(name + ".c")[3:] if xcc else "/usr/lib/c2")
             else:
-                befehle = [("cd /tmp;%s %s%s -I/mnt -o %s /mnt/%s%s%s >%s.err 2>&1;cd /mnt" % (cc, fl, xf(name + ".c") if "-O" in fl.split() else "", name, name, ".s" if ist_s else ".c", lib, name))]
+                befehle = [("cd /tmp;%s %s%s -I/mnt -o %s /mnt/%s%s%s >%s.err 2>&1;cd /mnt" % (cc_von(name + ".c"), fl, xf(name + ".c") if "-O" in fl.split() else "", name, name, ".s" if ist_s else ".c", lib, name))]
             rueck = [name, name + ".err"]
             if asm and not ist_s:
                 if stufen:
@@ -399,7 +406,12 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
                     befehle.append("cd /tmp;cc %s -I/mnt -S /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (flags.replace("-s", "").strip(), name, name))
                 rueck += [name + ".s", name + ".err2"]
             aus = {}
+            if os.environ.get("USERSPACE_KEEPS") and not asm:      # W10ar: debugging, keep the .s of an xcc build (`xcc -S` second run, plain name.s)
+                befehle.append("cd /tmp;%s -O -S%s -I/mnt /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (cc_von(name + ".c"), xf(name + ".c"), name, name))
+                rueck += [name + ".s", name + ".err2"]
             r = gast_as.gast_befehle(os.path.join(arbeit, name), q, befehle, rueck, frist=frist, ausgabe=aus)
+            if os.environ.get("USERSPACE_KEEPS") and not asm and r.get(name + ".s"):
+                open(os.path.join(arbeit, name + ".keep.s"), "wb").write(r[name + ".s"])
             erg[name] = {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
                          "s": (r.get(name + ".s") or b"").decode("latin-1") if asm else None,
                          "dauer": aus.get("dauer", 0.0)}
@@ -422,7 +434,7 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
         def cfl_von(f):
             return " ".join(x for x in cfl.split() if x != "-O") if f in ohne else cfl
         for f in cs:
-            befehle.append("cd /tmp;%s %s%s -c -I/mnt /mnt/%s >>%s.err 2>&1;cd /mnt" % (cc, cfl_von(f) if f.endswith(".c") else "", xf(f) if f.endswith(".c") and "-O" in cfl_von(f).split() else "", f, name))
+            befehle.append("cd /tmp;%s %s%s -c -I/mnt /mnt/%s >>%s.err 2>&1;cd /mnt" % (cc_von(f), cfl_von(f) if f.endswith(".c") else "", xf(f) if f.endswith(".c") and "-O" in cfl_von(f).split() else "", f, name))
         lib = "".join(" /mnt/" + l for l in libs)       # libc_alt archives: behind the objects, i.e. before -lc
         # rm *.o afterwards: the /tmp disk (ca. 250 KB) is too small for objects + all .s files + cc's temporaries (xec.s was lost)
         befehle.append("cd /tmp;cc -s -o %s %s%s >>%s.err 2>&1;rm -f *.o;cd /mnt" % (name, " ".join(f[:-2] + ".o" for f in cs), lib, name))
@@ -449,6 +461,12 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
                 rr = gast_as.gast_befehle(os.path.join(arbeit, "%s_s%d" % (name, gi)), qs, bs, rs, frist=frist, ausgabe={})
                 for f in grp:
                     sdict[f[:-2] + ".s"] = (rr.get(f[:-2] + ".s") or b"").decode("latin-1")
+        if os.environ.get("USERSPACE_KEEPS") and xcc and not asm:
+            # W6 debugging: the .s of every .c module as xcc produces it (`xcc -O -S -X..`), written to arbeit/NAME.keep.MODUL.s
+            for f in (x for x in cs if x.endswith(".c")):
+                bs = ["cd /tmp;%s %s%s -S -I/mnt /mnt/%s >>%s.err2 2>&1;cd /mnt" % (cc_von(f), cfl_von(f), xf(f) if "-O" in cfl_von(f).split() else "", f, name)]
+                rr = gast_as.gast_befehle(os.path.join(arbeit, "%s_k" % name), dict(q), bs, [f[:-2] + ".s", name + ".err2"], frist=frist, ausgabe={})
+                open(os.path.join(arbeit, "%s.keep.%s.s" % (name, f[:-2])), "wb").write(rr.get(f[:-2] + ".s") or b"")
         erg[name] = {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
                      "s": sdict, "dauer": aus.get("dauer", 0.0)}
         log("%s: %s, %d s wall clock" % (name, "binary %d B" % len(r[name]) if r.get(name) else "NO binary", aus.get("dauer", 0)))
@@ -531,8 +549,27 @@ def c2_cc_s(s):
     return "\n".join(out), n
 
 
-def c2_cpp_s(s):
-    """Rules R101-R129 for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
+def c2_cpp_hz(s):
+    """R117 (W10am2, model of c2x `-xP` in rmove; applied by `c2gegen xpush` after c2_cpp_s, not by the host build): the c2 that compiled cpp keeps the xorb
+    behind a byte load, so the THIRD member of a compare chain also gets it:  `xorb rhN ; cp rN,.. ; jr cc L ; xorb rhN ; cp rN,.. ; jr cc L ; add|cp rN,..`
+    -> xorb before the last instruction (cpy.c yylex-style char range test, 1 site; cpp.c formtxt `)` `,` toktyp chain, 1 site).  The model sees only the text of the
+    shipped c2, which has lost the other kept xorbs (after `ldb rlN,M` without a jump, 16CE; behind a `test`, 0FB4): c2x is ahead of the model there."""
+    z = s.split("\n")
+    out = []
+    n = 0
+    for a in z:
+        m = re.match(r"(?:add|cp)\tr(\d+),", a)
+        if (m and len(out) >= 6 and re.match(r"jr\t\w+\tL\d+$", out[-1]) and out[-2].startswith("cp\tr%s," % m.group(1))
+                and out[-3] == "xorb\trh%s,rh%s" % (m.group(1), m.group(1)) and re.match(r"jr\t\w+\tL\d+$", out[-4])
+                and out[-5].startswith("cp\tr%s," % m.group(1)) and out[-6] == out[-3]):
+            out.append(out[-3])
+            n += 1
+        out.append(a)
+    return "\n".join(out), {"R117": n}
+
+
+def c2_cpp_s(s, r110=True):
+    """Rules R101-R129 (R113 since W10am) for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
       R101  two consecutive stores of one register variable to globals, `ld M1,rV ; ld M2,rV` (V7 `outp = inp = p;`), and the form the
             standard model makes of it, `ld r2,rV ; ld M1,r2 ; ld M2,rV`  ->  `ld r2,rV ; ld M1,r2 ; ld M2,r2` (both stores through r2)
       R102  byte store of an immediate, `ldb DST,#k`  ->  the constant is loaded first: `ldk rT,#k ; ldb DST,rlT` (`ld` instead of `ldk`
@@ -548,12 +585,16 @@ def c2_cpp_s(s):
       R108  `sla r4,#1 ; sub r2,r4`  ->  `sla r4,#1 ; ld r3,r4 ; sub r2,r3`   (yyparse `yypv -= yyr2[yyn]`, 2 sites)
       R109  `ld r13,r9 ; ld r2,r13`  ->  `ld r13,r9 ; ld r2,r9`   (yyparse `yyps = yyp`-like copy; the standard model's R1 form is wrong here, 1 site)
       R111  `ld r2,r10 ; ld r3,r2` -> `ld r3,r10` (lookup `c %= symsiz` hash; the standard model's R5 form is wrong here, 1 site)
+      R113  `ldb rl0,rlN ; cpb rlN,X`  ->  `cpb rl0,X`   (strdex `while (*p != c)`: the register the character was copied to is compared, 1 site; W10am)
+      R114  `and rX,#k ; ld rN,rX ; ld MEM,rN ; jr|jp eq|ne L`  ->  `test rN` before the jump (the ed rule R85; subst `if ((c = *p) ...)`, 1 site; W10am)
+      R115  `ld r2,#ADDR ; ld _M,r2 ; add r2,#k`  ->  `ld r2,_M` after the store (main `pbuf = (pbeg = buffer+8) + BUFSIZ`: the older c2 reloads, 1 site; W10am)
+      R116  `add r2,#_ARRAY ; cp @r2,#k`  ->  `add r2,#_ARRAY ; ld r0,@r2 ; cp r0,#k`  (yyparse `yychk[yyact[yyn]] == YYERRCODE`: R4 for an indexed array element, 1 site; W10am2)
       R112  `call _strdex ; inc SP,#4 ; ld rV,r2 ; test rV` -> `test r2` (main, `if (p = strdex(*cp2, '='))`; the read() result in refill keeps `test r10`, 1 site)
       R110  in cotoken: the FIRST `Lx: inc r13,#1 ; jr Ly` -> `jp Ly` (1 site: the original's layout puts the target further away, its c2 chose JP; the same shape
             in main/slookup stays `jr`; without this the assembler rejects the jr after R104 grew the code)
       R103  switch jump on a char value, `ld r2,r3 ; cp r2,#k ; jp ugt L ; add r2,r3 ; ld r1,Ltab(r2)`  ->  `add r2,r2` (as for an int switch)"""
     z = s.split("\n")
-    n = {"R101": 0, "R102": 0, "R103": 0, "R104": 0, "R105": 0, "R106": 0, "R107": 0, "R108": 0, "R109": 0, "R110": 0, "R111": 0, "R112": 0}
+    n = {"R101": 0, "R102": 0, "R103": 0, "R104": 0, "R105": 0, "R106": 0, "R107": 0, "R108": 0, "R109": 0, "R110": 0, "R111": 0, "R112": 0, "R113": 0, "R114": 0, "R115": 0, "R116": 0}
     out = []
     i = 0
     g = r"_\w+$"
@@ -574,7 +615,7 @@ def c2_cpp_s(s):
             n["R112"] += 1
             i += 1
             continue
-        if (fn == "cotoken" and n["R110"] == 0 and re.match(r"jr\tL\d+$", a) and i >= 2 and z[i - 1] == "inc\tr13,#%1" and re.match(r"L\d+:$", z[i - 2])):
+        if (r110 and fn == "cotoken" and n["R110"] == 0 and re.match(r"jr\tL\d+$", a) and i >= 2 and z[i - 1] == "inc\tr13,#%1" and re.match(r"L\d+:$", z[i - 2])):
             out.append("jp" + a[2:])
             n["R110"] += 1
             i += 1
@@ -589,6 +630,32 @@ def c2_cpp_s(s):
                 and a.split(",")[0] == "cp\t" + z[i - 2].split(",")[1]):
             out.append("cp\tr2," + a.split(",", 1)[1])
             n["R105"] += 1
+            i += 1
+            continue
+        m = re.match(r"cpb\t(rl[1-9]\d*),(.+)$", a)
+        if m and out and out[-1] == "ldb\trl0," + m.group(1):
+            out.append("cpb\trl0," + m.group(2))
+            n["R113"] += 1
+            i += 1
+            continue
+        m = re.match(r"j[rp]\t(?:eq|ne)\tL\w+$", a)
+        m2 = re.match(r"ld\t[^r,][^,]*,(r\d+)$", out[-1]) if out else None
+        if (m and m2 and len(out) >= 3 and out[-2].startswith("ld\t" + m2.group(1) + ",r")
+                and out[-3].startswith("and\t" + out[-2].split(",")[1] + ",#")):
+            out.insert(len(out) - 0, "test\t" + m2.group(1))
+            out.append(a)
+            n["R114"] += 1
+            i += 1
+            continue
+        m = re.match(r"ld\t(_\w+),r2$", a)
+        if m and out and out[-1].startswith("ld\tr2,#") and i + 1 < len(z) and z[i + 1].startswith("add\tr2,#"):
+            out += [a, "ld\tr2," + m.group(1)]
+            n["R115"] += 1
+            i += 1
+            continue
+        if a.startswith("cp\t@r2,#") and out and out[-1].startswith("add\tr2,#_"):
+            out += ["ld\tr0,@r2", "cp\tr0," + a.split(",", 1)[1]]
+            n["R116"] += 1
             i += 1
             continue
         if a == "sub\tr2,r4" and out and out[-1] == "sla\tr4,#%1":
@@ -731,6 +798,84 @@ def c2_c0_s(s):
     return "\n".join(z), n
 
 
+_REVCC = {"eq": "ne", "ne": "eq", "ge": "lt", "lt": "ge", "gt": "le", "le": "gt", "uge": "c", "c": "uge", "ugt": "ule", "ule": "ugt", "pl": "mi", "mi": "pl"}
+_CMPMEM = re.compile(r"cp\t([^,@]+),#[^,]+$")
+
+
+def _knoten(t):
+    """Nodes of c2 for one text line, R4 view: a word `cp MEM,#k` is two (the `ld r0,MEM` the old c2 had from the start)."""
+    m = _CMPMEM.match(t)
+    return 2 if m and not re.match(r"(r[hlqr]?\d+|sp|fp)$", m.group(1), re.I) else 1
+
+
+def c2_r4fenster(z):
+    """W10ak2 (R4 window, MODEL of the old c2; counterpart of c2x x4cnt in codemove): the loop inversion of c2 (`codemove`, ivloop) moves a block
+    `cp M,#k2 ; jcc Lt ; body ; jr Ltop` behind its chain head (`cp M,#k1 ; jlt Lt` -> `jge Lb`) only when the head's branch is at most 15 nodes behind
+    the loop test (n = 16).  The old c2 had the `ld r0,MEM` of every `cp MEM,#k` from the start, so each such compare counts twice; the shipped c2
+    moves more blocks (passwd: the third chain `c >= '0' && c <= '9'` stays inline).  Undoes the moves the old c2 does not make (from the first
+    overflowing head on: later chains then see the whole inline block) and renumbers the L90nn labels (an undone move consumes two numbers).
+    Looks only at a run of heads right behind a loop-body label Ls (target of the bottom branch); returns the new line list."""
+    repl, skip, removed = {}, set(), []
+    alt = "|".join(_REVCC)
+    for i0, a in enumerate(z):
+        if not re.match(r"L90\d\d:$", a):
+            continue
+        ls = a[:-1]
+        tb = [k for k, t in enumerate(z) if re.match(r"jr\t[a-z]+\t%s$" % ls, t)]
+        if len(tb) != 1 or tb[0] < i0:
+            continue
+        heads, k, cnt = [], i0 + 1, 0
+        while k + 1 < len(z):
+            if re.match(r"L\d+:$", z[k]):
+                cnt += 1
+                k += 1
+                continue
+            m = re.match(r"jr\t(%s)\t(L90\d\d)$" % alt, z[k + 1])
+            if not _CMPMEM.match(z[k]) or not m:
+                break
+            heads.append((k, m.group(1), m.group(2), cnt))
+            cnt += 1 + _knoten(z[k])
+            k += 2
+        blocks = []
+        for (kh, cc, lb, c0) in heads:
+            j = z.index(lb + ":") if (lb + ":") in z else -1
+            e = j
+            while 0 <= e < len(z) and not re.match(r"jr\tL\d+$", z[e]):
+                e += 1
+            if j < 0 or e >= len(z) or j > i0:
+                blocks = None
+                break
+            blocks.append((j, e))
+        if not heads or not blocks:
+            continue
+        ltop = z[blocks[0][1]].split("\t")[1] + ":"
+        if ltop not in z or z.index(ltop) > tb[0]:
+            continue
+        lt = z.index(ltop)
+        test = sum(_knoten(z[t]) for t in range(lt + 1, tb[0] + 1))
+        for h, (kh, cc, lb, c0) in enumerate(heads):
+            if test + c0 + 1 + _knoten(z[kh]) <= 15:
+                continue
+            for h2 in range(h, len(heads)):
+                kh2, cc2, lb2, _ = heads[h2]
+                j, e = blocks[h2]
+                lt2 = next((z[q][:-1] for q in range(kh2 + 2, len(z)) if re.match(r"L\d+:$", z[q])), None)
+                if lt2 is None:
+                    return z
+                repl[kh2 + 1] = ["jr\t%s\t%s" % (_REVCC[cc2], lt2)] + z[j + 1:e + 1]
+                skip.update(range(j, e + 1))
+                removed.append(int(lb2[1:]))
+            break
+    if not repl:
+        return z
+    res = []
+    for q, t in enumerate(z):
+        if q in skip:
+            continue
+        res += repl.get(q, [t])
+    return [re.sub(r"\bL(90\d\d)\b", lambda m: "L%d" % (int(m.group(1)) - 2 * sum(1 for r in removed if r < int(m.group(1)))), t) for t in res]
+
+
 def c2_emu_s(s, aus=(), mkfs=False, ed=False, tar=False, cc=False, c0=False):
     """Rewrite a `cc -O -S` assembler source so that it reads as the ORIGINAL (older) c2 would have emitted it -- inverse
     of c2_kanon on the .s text (as dialect, hex numbers with %):
@@ -759,6 +904,8 @@ def c2_emu_s(s, aus=(), mkfs=False, ed=False, tar=False, cc=False, c0=False):
     if c0:
         return c2_c0_s(s)
     z = s.split("\n")
+    if "R4" not in aus:
+        z = c2_r4fenster(z)       # W10ak2: loop-inversion window of the old c2 (counts the R4 `ld r0,MEM` nodes)
     out, n = [], {"R1": 0, "R2": 0, "R3": 0, "R4": 0, "R5": 0, "R6": 0, "R7": 0, "R8": 0, "R9": 0, "R10": 0, "R30": 0, "R11": 0, "R12": 0, "R13": 0, "R14": 0, "R16": 0,
          "R32": 0, "R33": 0, "R34": 0, "R35": 0, "R36": 0, "R37": 0, "R38": 0, "R39": 0, "R42": 0, "R43": 0, "R45": 0, "R46": 0, "R47": 0, "R48": 0, "R60": 0, "R61": 0, "R62": 0, "R63": 0, "R64": 0, "R65": 0, "R66": 0, "R67": 0, "R68": 0, "R69": 0, "R70": 0, "R71": 0, "R77": 0}
     i = 0
@@ -980,7 +1127,7 @@ def c2_emu_s(s, aus=(), mkfs=False, ed=False, tar=False, cc=False, c0=False):
         #      (passwd 1x -- the second strcmp of passwd keeps its short `jr eq`; MODEL of the old c2, gated on this context incl. the label L21)
         m69 = re.match(r"jr\teq\t(L\d+)$", a)
         if (m69 and "R69" not in aus and len(out) >= 3 and out[-1] == "test\tr2" and out[-2] == "inc\tSP,#%4" and out[-3] == "call\t_strcmp"
-                and re.match(r"push\t@SP,#L\d+$", b) and z[i + 2] == "jr\tL9015" and m69.group(1) == "L21"):
+                and re.match(r"push\t@SP,#L\d+$", b) and re.match(r"jr\tL90\d\d$", z[i + 2]) and m69.group(1) == "L21"):
             out.append("jp\teq\t" + m69.group(1))
             n["R69"] += 1
             i += 1

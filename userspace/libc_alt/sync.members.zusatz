@@ -1,0 +1,4 @@
+# Hand-made corrections for sync.members (read by `libc_alt.py members sync`).
+# _exit calls the stub __cleanu (one `ret`, 004A..004C) of the shipped libc.a: sync does not use stdio, so only the stub is linked.
++ fakcu 004A 004C exp=__cleanu@004A src=S
++ sync 004C 0056 exp=_sync@004C src=S

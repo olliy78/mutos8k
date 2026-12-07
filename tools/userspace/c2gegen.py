@@ -10,7 +10,7 @@ the original program".  This tool measures what the shipped c2 does:
   auswerten NAME... host: model on MOD.s (rule counts, with the program's real C2_AUS and with every rule on), line
                   differences, opcode histograms s0 / s / model.  Writes userspace/c2/gegenprobe.tsv.
 
-  var NAME DEF...  host (W10l): write the variant directory userspace/c2/work/var/NAME/ (c20.c, c21.c, c2.h) with `#define DEF 1`
+  var NAME DEF...  host (W10l; W10aj: NAME alone, e.g. `var c2xld`, takes the defines of that c2x variant, see VARIANTEN): write the variant directory userspace/c2/work/var/NAME/ (c20.c, c21.c, c2.h) with `#define DEF 1`
                   lines in front of both c20.c and c21.c (e.g. `var cm9 XCMPMEM`, `var all9 XPUSH XCMPMEM XHZERO`); the build uses
                   `pipeline.py bau c2 --c2emu --libc alt --quelle NAME=userspace/c2/work/var/NAME`.
   lauf --c2x BIN --auto --regeln R.. --extra R3 [--null]  (W10o) each module runs c2x with `-x<letters>` derived from its program's rule set
@@ -56,7 +56,9 @@ def quellen(name):
     v, koepfe = P.quellen_lesen(name, A)
     t = v["neu"]
     if isinstance(t, dict):
-        return t, koepfe
+        # W10w: `noopt` modules (link.txt marker) are compiled without -O and never reach c2 -- skip them (as_y.c hangs the shipped c2)
+        ohne = getattr(t, "noopt", ())
+        return {f: x for f, x in t.items() if f not in ohne}, koepfe
     return {name + ".c": t}, koepfe
 
 
@@ -86,7 +88,7 @@ def verfuegbar(namen):
 
 
 # W10o: c2x run-time flag letters (userspace/c2/c2.h) per rule of the older c2
-FLAGBUCHSTABE = {"R1": "p", "R4": "c", "R38": "m", "R2": "z", "R30": "k", "R63": "wW", "R43": "s", "R7": "7", "R3": "3", "R10": "t", "R32": "r", "R5": "5", "R42": "4", "R64": "6", "R45": "e"}
+FLAGBUCHSTABE = {"R1": "p", "R4": "c", "R38": "m", "R2": "z", "R30": "k", "R63": "wW", "R43": "s", "R7": "7", "R3": "3", "R10": "t", "R32": "r", "R5": "5", "R42": "4", "R64": "6", "R45": "e", "R71": "a", "R34": "n", "R6": "d", "R65": "g", "R60": "o", "R70": "q", "R77": "u", "R92": "v", "R97": "f", "R98": "h", "R99": "i", "R100": "j", "R130": "b", "R131": "l", "R132": "", "R133": "", "R93": "y", "R94": "", "R95": "", "R96": "", "R72": "V", "R73": "", "R74": "", "R75": "", "R76": "", "R80": "E", "R101": "P", "R48": "1", "R62": "2", "R61": "", "R35": "", "R36": "", "R37": "", "R46": "", "R47": "", "R67": "", "R66": "", "R8": "", "R9": "", "R49": "", "R50": "", "R51": "", "R52": "", "R53": "", "R54": "", "R55": "", "R56": "", "R57": "", "R58": "", "R59": "M", "R11": "H", "R12": "", "R13": "", "R14": "", "R16": ""}   # W10ak: R72-R76 (convert) share the letter V; W10ag: R130 b, R131-R133 share the bit/letter l (R132/R133 no letter of their own); W10ah: R93-R96 (cc) share the letter y; W10al2: R80 (ed, the ed-only rules R80-R89/R91 of c2_ed_s) is the letter E
 
 
 def c2x_flags(name, regeln, extra=()):
@@ -94,6 +96,42 @@ def c2x_flags(name, regeln, extra=()):
     r = regelsatz(name, regeln, extra)
     # W10t: pseudo rule R5T (only the `ld DST` form of R5, pr) is a letter of its own
     return "".join(FLAGBUCHSTABE[x] for x in FLAGBUCHSTABE if x in r) + ("T" if "R5" in r and "R5T" in P.c2_aus(name) else "")
+
+
+# W10z: modules that get c2x's flag S (shared strings in copy() above a heap use of XTHR): the one function that does not fit with c2x otherwise
+SHARE_MODS = () if os.environ.get("C2GEGEN_NOS") else ("as_code",)   # W10aa: C2GEGEN_NOS=1 measures without flag S
+
+
+# W10aj: c2x variants.  One source, the program-bound rule groups behind compiler switches (userspace/c2/c20.c, c21.c):
+#   C2X_LD (letters f h i j, ld only), C2X_CC (y, cc only), C2X_C0 (b l, c0 only), C2X_CV (V, convert only, W10ak); the general letters are in every variant.
+# A program is built with the variant that holds ITS group; c2x refuses (exit 1) a letter whose group the variant lacks.
+VARIANTEN = {"c2x": ("C2X",),                                   # base variant: general rules only (smallest image)
+             "c2xld": ("C2X", "C2X_LD"),
+             "c2xcc": ("C2X", "C2X_CC"),
+             "c2xc0": ("C2X", "C2X_C0"),
+             "c2xcv": ("C2X", "C2X_CV"),                        # W10ak: convert (V)
+             "c2xed": ("C2X", "C2X_ED"),                        # W10al2: ed (E), the ed-only rules R80-R89/R91
+             "c2xcpp": ("C2X", "C2X_CPP"),                      # W10am: cpp (P), the cpp-only rules R101-R109, R111, R112
+             "c2xc1": ("C2X", "C2X_C1"),                        # W10ao: c1 (1), the two single sites R48 and R62
+             "c2xk": ("C2X", "C2X_K"),                          # W10ap: kernel (K), the rules K1-K6 of tools/kernel/c2_modell.py
+             "c2xhz": ("C2X", "C2X_HZ"),                        # W10am2: c2 (c21), late insertion of the xorb behind a jr cc (R3, R10, R32; no letter of its own)
+             "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
+GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E", "C2X_CPP": "P", "C2X_C1": "12MHB", "C2X_K": "K"}
+PROGRAMM_VARIANTE = {"c1": "c2xc1", "cmp": "c2xc1", "icheck": "c2xc1", "dcheck": "c2xc1", "dd": "c2xc1", "getty": "c2xc1", "mkfs": "c2xc1", "sh": "c2xc1", "ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz"}
+
+
+def c2x_variante(name):
+    """Name of the c2x variant that program NAME is built with (its own rule group, else the base variant)."""
+    return PROGRAMM_VARIANTE.get(name, "c2x")
+
+
+def c2x_bin(variante):
+    return os.path.join(U.REPO, "userspace", "c2", "work", "bau", variante + "_c2.bin")
+
+
+def variante_erlaubt(variante):
+    """Letters (besides the general ones) that VARIANTE accepts."""
+    return "".join(GRUPPENBUCHSTABEN[d] for d in VARIANTEN[variante] if d in GRUPPENBUCHSTABEN)
 
 
 def befehle(mods, c2x=None, c2o=False, s0=False, kurz=False, flags=None, null=False):
@@ -108,7 +146,8 @@ def befehle(mods, c2x=None, c2o=False, s0=False, kurz=False, flags=None, null=Fa
             b.append("cd /tmp;/usr/lib/c1 c1 c2 c5 >>%s 2>&1;>c1;>c2;cat c5 >%s.s0;cd /mnt" % (e, m))   # c1 output = unoptimized text
         if c2x and kurz:   # W10f: one run each of the shipped c2 (MOD.s) and c2x (MOD.sn), no repeat runs (-xpush acceptance)
             fl = ("-x" + flags[m] + " ") if flags and flags.get(m) else ""   # W10o: flags of the module's program
-            b.append("cd /tmp;/usr/lib/c2 c5 %s.s >>%s 2>&1;/mnt/c2x %sc5 %s.sn >>%s 2>&1;>c5;cd /mnt" % (m, e, fl, m, e))
+            nf = "- " if os.environ.get("C2GEGEN_N") else ""   # W10z: option `-` prints "<n>K core" (heap peak) to the .err file
+            b.append("cd /tmp;/usr/lib/c2 %sc5 %s.s >>%s 2>&1;/mnt/c2x %s%sc5 %s.sn >>%s 2>&1;>c5;cd /mnt" % (nf, m, e, fl, nf, m, e))
             if null:   # c2x without any flag must equal the shipped c2: MOD.sz
                 b.append("cd /tmp;cat /mnt/%s.s0 >c5;/mnt/c2x c5 %s.sz >>%s 2>&1;>c5;cd /mnt" % (m, m, e))
         elif c2x:   # also run the given c2 binary (on /mnt) on the same c1 output: MOD.sn
@@ -157,7 +196,7 @@ def lauf(namen, c2x=None, c2o=None, s0=False, kurz=False, regeln=None, extra=(),
                 q[f] = jobs[n][0][f]
                 q.update(jobs[n][1])
             mods_alle.append((n, f[:-2]))
-        fls = {m: c2x_flags(n, regeln, extra) for n, m in mods_alle} if regeln else None   # W10o: per-program flags
+        fls = {m: c2x_flags(n, regeln, extra) + ("S" if m in SHARE_MODS else "") for n, m in mods_alle} if regeln else None   # W10o: per-program flags
         bs = befehle([m for _n, m in mods_alle], c2x, bool(c2o), s0, kurz, fls, null)
         ausf = ()
         if c2x:
@@ -194,6 +233,7 @@ def lauf(namen, c2x=None, c2o=None, s0=False, kurz=False, regeln=None, extra=(),
             e = (r.get(m + ".err") or b"").decode("latin-1").strip()
             if e:
                 print("  %s messages: %s" % (m, e[:200]))
+                print("  %s core: %s" % (m, " ".join(x for x in e.split("\n") if x.endswith("K core"))))
 
 
 def modell(name, s, aus=None):
@@ -288,15 +328,26 @@ def auswerten(namen):
             print("%s\t%d\t%d\t%d" % (op, h["s0"], h["s"], h["model"]))
 
 
+# W10ak2: model rules without a c2x letter that a program's xpush comparison needs.  R69 (passwd, `call _strcmp ; test r2 ; jr eq L21`): the original has
+# `jp eq` there; c2x reaches it by itself (toofar sees the R4 `ld r0,MEM` nodes), the model only through R69.  Without it xpush passwd differs (W10ak).
+PROGRAMM_MODELLREGELN = {"passwd": {"R69"}}
+
+
 def regelsatz(name, regeln, extra=()):
     """W10n: host rule set the real build of program NAME uses for the switch groups under test: (regeln + program-bound extra)
     minus the program's own C2_AUS (pipeline.c2_aus).  Programs built plain (KEIN_MODELL) get no rule."""
     if name in KEIN_MODELL:
         return set()
-    return (set(regeln) | set(extra)) - set(P.c2_aus(name))
+    return (set(regeln) | set(extra) | PROGRAMM_MODELLREGELN.get(name, set())) - set(P.c2_aus(name))
 
 
-def xpush(namen, regeln=("R1",), extra=(), global_=False):
+def relabel(t):
+    """Text with every label L<n> renamed by order of first appearance (compare two texts that differ only in label numbers)."""
+    m = {}
+    return re.sub(r"\bL\d+\b", lambda x: m.setdefault(x.group(0), "M%d" % len(m)), t)
+
+
+def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
     """W10f: acceptance of c2x -xpush.  For every module under WORK/NAME with MOD.sn (output of c2x built with -DXPUSH, from `lauf --c2x
     c2x_c2.bin --s0`) check  MOD.sn == host rules applied to MOD.s (shipped c2 output); the rules are uspace.c2_emu_s with all others off.
     W10g: `regeln` names the active rules (--regeln R4 for -DXCMPMEM, R1,R4 for both switches).
@@ -315,8 +366,19 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False):
                 continue
             s = open(os.path.join(d, f[:-1]), encoding="latin-1").read()
             sn = open(os.path.join(d, f), encoding="latin-1").read()
-            y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), False)   # W10t: the pseudo rule R5T (pr) is not a counter key
+            # W10ag: tar/cc/c0 are modelled by their own rule functions ONLY (as in pipeline.py; c2x has the letter v for R92 and none for the rest), so the
+            # model call needs tar/cc/c0=True, otherwise R92 is missing (tar).  mkfs/ed add letterless rules (R49-R59, ed rules) on top of the general ones:
+            # only with spezial=True (--spezial), they would show as differences that are known gaps (xcc_luecken).
+            y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), spezial and n == "mkfs", spezial and n == "ed", n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
+            if n == "ld":   # W10af: R97-R100 are model rules of ld only (c2_ld_s), applied after c2_emu_s
+                y, _c3 = U.c2_ld_s(y)
+            if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
+                y, _c3 = U.c2_cpp_s(y, False)
+                y, _c3 = U.c2_cpp_hz(y)   # W10am2: R117, the third member of a compare chain keeps its xorb (c2x -xP in rmove)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
+            if spezial and n == "ed":
+                # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
+                y, sn = relabel(y), relabel(sn)
             if y == sn:
                 ok += 1
                 print("%-10s %-10s EQUAL    %s" % (n, f[:-3], tag))
@@ -373,18 +435,44 @@ def bauen(namen):
 
 
 C2DIR = os.path.join(U.REPO, "userspace", "c2")
-C2_BASE_REV = "705e611^"     # last commit before the first c2x define (W10f -xpush): the original reconstruction
+C2_BASE_REV = "516e7b1"     # W10aq: first commit with toofar/equop/addsob/findrand as in the original (c21.c); W10an: "052fef1" = corrected adrlen; before: "705e611^" = last commit before the first c2x define (W10f -xpush)
 C2_FILES = ("c20.c", "c21.c")
 
 
 def var(name, defs):
-    """Write userspace/c2/work/var/NAME/{c20.c,c21.c,c2.h}; both modules get the #define lines (hzpass lives in c21.c, its call in c20.c)."""
+    """Write userspace/c2/work/var/NAME/{c20.c,c21.c,c2.h} (+ c22.c from c2x_ed/ for a variant with C2X_ED); both modules get the #define lines (hzpass lives in c21.c, its call in c20.c)."""
     d = os.path.join(C2DIR, "work", "var", name)
     os.makedirs(d, exist_ok=True)
+    defs = [y for x in defs for y in (VARIANTEN[x] if x in VARIANTEN else (x,))]   # W10aj: a variant name stands for its defines
     kopf = "".join("#define %s 1\n" % x for x in defs)
     for f in C2_FILES:
         open(os.path.join(d, f), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, f), encoding="latin-1").read())
     open(os.path.join(d, "c2.h"), "wb").write(open(os.path.join(C2DIR, "c2.h"), "rb").read())
+    # W10al2: a variant with the ed group gets its own module c22.c (c20.c has no room left in the symbol table of `as`); no other variant has it
+    if "C2X_ED" in defs:
+        open(os.path.join(d, "c22.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_ed", "c22.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c22.c")):
+        os.remove(os.path.join(d, "c22.c"))
+    # W10am: likewise the cpp group in its own module c23.c
+    if "C2X_CPP" in defs:
+        open(os.path.join(d, "c23.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_cpp", "c23.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c23.c")):
+        os.remove(os.path.join(d, "c23.c"))
+    # W10ap: likewise the kernel group of c2xk in its own module c25.c
+    if "C2X_K" in defs:
+        open(os.path.join(d, "c25.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_k", "c25.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c25.c")):
+        os.remove(os.path.join(d, "c25.c"))
+    # W10ar: likewise the "old c2 single sites" group of c2xc1 (flag 1) in its own module c26.c (c20.c overflowed the symbol table of `as` with it)
+    if "C2X_C1" in defs:
+        open(os.path.join(d, "c26.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_c1", "c26.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c26.c")):
+        os.remove(os.path.join(d, "c26.c"))
+    # W10am2: likewise the late xorb insertion of c2xhz in its own module c24.c (c21.c has no room left either: "symbol table overflow" measured)
+    if "C2X_HZ" in defs:
+        open(os.path.join(d, "c24.c"), "w", encoding="latin-1").write(kopf + open(os.path.join(C2DIR, "c2x_hz", "c24.c"), encoding="latin-1").read())
+    elif os.path.exists(os.path.join(d, "c24.c")):
+        os.remove(os.path.join(d, "c24.c"))
     print(d, "defines:", " ".join(defs) or "(none)")
 
 
@@ -426,6 +514,7 @@ def main():
     ap.add_argument("--c2x", help="lauf: also run this c2 binary on the same input, output MOD.sn (W10b)")
     ap.add_argument("--c2o", help="lauf: also run this binary (the shipped c2, userspace/c2/work/c2.orig) from /mnt as control, MOD.so (W10c)")
     ap.add_argument("--extra", default="", help="xpush: program-bound rules added to every program's set (W10n, e.g. R3), minus its C2_AUS")
+    ap.add_argument("--spezial", action="store_true", help="xpush: also the letterless program rules of mkfs (R49-R59) and ed (W10ag)")
     ap.add_argument("--global", dest="glob", action="store_true", help="xpush: old behaviour, one list for all programs")
     ap.add_argument("--regeln", default="R1", help="xpush: host rules the c2x output must equal (comma list, W10g)")
     ap.add_argument("--auto", action="store_true", help="lauf with --c2x: pass each module the -x flags of its program (c2x_flags from --regeln/--extra, W10o)")
@@ -435,7 +524,7 @@ def main():
     ap.add_argument("--update", action="store_true", help="tokcheck: re-derive userspace/c2/tokens.md5 from C2_BASE_REV")
     a = ap.parse_args()
     if a.cmd == "var":
-        var(a.namen[0], a.namen[1:])
+        var(a.namen[0], a.namen[1:] or list(VARIANTEN[a.namen[0]]))
         return
     if a.cmd == "tokcheck":
         sys.exit(1 if tokcheck(a.update) else 0)
@@ -445,7 +534,7 @@ def main():
     elif a.cmd == "bauen":
         bauen(a.namen)
     elif a.cmd == "xpush":
-        sys.exit(1 if xpush(a.namen, tuple(a.regeln.split(",")), tuple(x for x in a.extra.split(",") if x), a.glob) else 0)
+        sys.exit(1 if xpush(a.namen, tuple(a.regeln.split(",")), tuple(x for x in a.extra.split(",") if x), a.glob, a.spezial) else 0)
     else:
         auswerten(a.namen)
 

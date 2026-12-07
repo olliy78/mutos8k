@@ -1,4 +1,4 @@
-! RECONSTRUCTED (W8): text and data of the shipped libc.a member as data words (no source with these instructions), labels from its symbol table !
+! RECONSTRUCTED (W6): the text of c1's own atof (57CE..5A3F, 626 B, differs from the shipped libc.a member: an older atof) as data words (no source with these instructions); the constants D0..D18 are the data of the libc member !
 atof_ module
 $NONSEGMENTED
 constant
@@ -27,13 +27,13 @@ _atof:
 	WV	%61ED
 	WV	%4
 	WV	%30F
-	WV	%24
+	WV	%28
 	WV	%4F04
 	WV	%8003
-	WV	D0
+	WV	%888E
 	WV	%4FEC
 	WV	%8003
-	WV	%FFD4
+	WV	%FFD2
 	WV	%BD91
 	WV	%A1D2
 	WV	%A9D0
@@ -58,25 +58,25 @@ _atof:
 	WV	%0
 	WV	%4FEC
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%4DE8
-	WV	%FFD2
+	WV	%FFD0
 	WV	%E820
 	WV	%4FE4
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%4FE4
 	WV	%8103
-	WV	%FFD4
+	WV	%FFD2
 	WV	%8E00
 	WV	%4120
 	WV	%E914
 	WV	%4F04
 	WV	%8003
-	WV	D8
+	WV	%8896
 	WV	%4FE4
 	WV	%40B3
-	WV	%FFEC
+	WV	%FFDC
 	WV	%A1C5
 	WV	%105
 	WV	%FFD0
@@ -89,18 +89,18 @@ _atof:
 	WV	%4180
 	WV	%4FEC
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%E801
 	WV	%A9A0
 	WV	%69E0
-	WV	%FFD2
+	WV	%FFD0
 	WV	%A1D2
 	WV	%A9D0
 	WV	%202B
 	WV	%8833
 	WV	%A13C
 	WV	%66C2
-	WV	__ctype_+%1
+	WV	%8B2B
 	WV	%EED8
 	WV	%B0C
 	WV	%2E
@@ -108,19 +108,19 @@ _atof:
 	WV	%E81F
 	WV	%4FE4
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%4FE4
 	WV	%8103
-	WV	%FFD4
+	WV	%FFD2
 	WV	%8E00
 	WV	%4120
 	WV	%E914
 	WV	%4F04
 	WV	%8003
-	WV	D8
+	WV	%8896
 	WV	%4FE4
 	WV	%40B3
-	WV	%FFEC
+	WV	%FFDC
 	WV	%A1C5
 	WV	%105
 	WV	%FFD0
@@ -133,17 +133,17 @@ _atof:
 	WV	%4180
 	WV	%4FEC
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%ABA0
 	WV	%69E0
-	WV	%FFD2
+	WV	%FFD0
 	WV	%A1D2
 	WV	%A9D0
 	WV	%202B
 	WV	%8833
 	WV	%A13C
 	WV	%66C2
-	WV	__ctype_+%1
+	WV	%8B2B
 	WV	%EED9
 	WV	%BD81
 	WV	%89BB
@@ -183,7 +183,7 @@ _atof:
 	WV	%8833
 	WV	%A13C
 	WV	%66C2
-	WV	__ctype_+%1
+	WV	%8B2B
 	WV	%EEF0
 	WV	%8D84
 	WV	%ED03
@@ -203,7 +203,7 @@ _atof:
 	WV	%9982
 	WV	%A132
 	WV	%41E2
-	WV	%FFD2
+	WV	%FFD0
 	WV	%B02
 	WV	%FED4
 	WV	%E906
@@ -211,42 +211,44 @@ _atof:
 	WV	%0
 	WV	%4FEC
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%89AA
+	WV	%8DA4
+	WV	%E657
 	WV	%4F04
 	WV	%8003
-	WV	D10
+	WV	%889E
+	WV	%4FEC
+	WV	%8003
+	WV	%FFEC
+	WV	%4F04
+	WV	%8003
+	WV	%88A6
 	WV	%4FEC
 	WV	%8003
 	WV	%FFE4
-	WV	%4F04
-	WV	%8003
-	WV	D18
-	WV	%4FEC
-	WV	%8003
-	WV	%FFDC
 	WV	%6FEA
-	WV	%FFD0
+	WV	%FFCC
 	WV	%E808
 	WV	%4FE4
 	WV	%8003
-	WV	%FFDC
+	WV	%FFE4
 	WV	%8E04
 	WV	%40B0
 	WV	%4FEC
 	WV	%8003
-	WV	%FFDC
+	WV	%FFE4
 	WV	%A7A0
 	WV	%E609
 	WV	%4FE4
 	WV	%8003
-	WV	%FFE4
+	WV	%FFEC
 	WV	%4FE4
 	WV	%40B3
-	WV	%FFDC
+	WV	%FFE4
 	WV	%4FEC
 	WV	%8003
-	WV	%FFE4
+	WV	%FFEC
 	WV	%B3A9
 	WV	%FFFF
 	WV	%EEEA
@@ -254,43 +256,83 @@ _atof:
 	WV	%ED07
 	WV	%4FE4
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%4FE4
 	WV	%40A3
-	WV	%FFE4
+	WV	%FFEC
 	WV	%E806
 	WV	%4FE4
 	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
 	WV	%4FE4
 	WV	%40B3
-	WV	%FFE4
+	WV	%FFEC
 	WV	%4FEC
 	WV	%8003
-	WV	%FFEC
-	WV	%A183
-	WV	%59E2
-	WV	%FFD0
-	WV	%93F3
-	WV	%ABF7
-	WV	%FFC
-	WV	%8003
-	WV	%5F00
-	WV	_ldexp
-	WV	%A9F9
-	WV	%4FEC
-	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
+	WV	%8E00
+	WV	%20
+	WV	%E61D
+	WV	%61E2
+	WV	%FFDC
+	WV	%6FE2
+	WV	%FFDA
+	WV	%A12A
+	WV	%70A
+	WV	%7FF0
+	WV	%B3A1
+	WV	%FFFC
+	WV	%10A
+	WV	%FC01
+	WV	%A1A2
+	WV	%A185
+	WV	%59E4
+	WV	%FFCC
+	WV	%A153
+	WV	%8152
+	WV	%A12A
+	WV	%10A
+	WV	%3FF
+	WV	%B3A9
+	WV	%4
+	WV	%61E2
+	WV	%FFDA
+	WV	%702
+	WV	%800F
+	WV	%85A2
+	WV	%6FE2
+	WV	%FFDC
 	WV	%8D94
-	WV	%ED05
-	WV	%8E04
-	WV	%8090
+	WV	%ED06
+	WV	%4FE4
+	WV	%8093
+	WV	%FFDC
 	WV	%4FEC
 	WV	%8003
-	WV	%FFEC
-	WV	%4FE4
-	WV	%8003
-	WV	%FFEC
+	WV	%FFDC
+	WV	%61E2
+	WV	%6
+	WV	%61E3
+	WV	%FFDC
+	WV	%2F23
+	WV	%61E2
+	WV	%6
+	WV	%A921
+	WV	%61E3
+	WV	%FFDE
+	WV	%2F23
+	WV	%61E2
+	WV	%6
+	WV	%A923
+	WV	%61E3
+	WV	%FFE0
+	WV	%2F23
+	WV	%61E2
+	WV	%6
+	WV	%A925
+	WV	%61E3
+	WV	%FFE2
+	WV	%2F23
 	WV	%5E08
 	WV	cret
 end _atof
@@ -320,4 +362,8 @@ WV	%4014
 WV	%0
 WV	%0
 WV	%0
+$SECTION BSS_B
+I
+$REL	$+%8
+$SDEFAULT
 end atof_

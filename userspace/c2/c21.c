@@ -22,7 +22,7 @@ extern char revbr[];
  * destination, fl2 the bank of the source operand.
  */
 #ifdef C2X
-int	x4keep;	/* regs[0] holds the MEM of an inserted `ld r0,MEM` (set in rmove, cleared by kill(0)) */
+int	x4keep = 0;	/* regs[0] holds the MEM of an inserted `ld r0,MEM` (set in rmove, cleared by kill(0)) */
 #define	X4MARK	-4	/* -xcmpmem: labno of the `ld r0,MEM` nodes inserted for a `cp MEM,#k`; they keep MEM (no register copy propagation; cat, od measured) */
 #endif
 rmove()
@@ -155,6 +155,12 @@ rmove()
 			dualop(p->forw);
 			if (regs[RT2][0] == 'r' || regs[RT2][0] == '#') {
 				dualop(p);
+#ifdef C2X_C0
+				/* c2x -xb (R130): the older c2 merges `inc SP,#%A ; push` too (the shipped atoh reads no capital hex digit) */
+				if ((xfl2 & XR130) && equstr(regs[RT2], "#%A"))
+					r1 = 10;
+				else
+#endif
 				r1 = atoh(regs[RT2][1] == '%' ? &regs[RT2][2] : &regs[RT2][1]);
 				if (p->forw->subop == LONG && r1 > 3)
 					r1 -= 4;
@@ -241,7 +247,13 @@ rmove()
 				if (rsz[r] == 'h' && equstr(cregs[r], "#0"))
 					goto del;
 			}
+#ifdef C2X_CPP
+			/* Differs from V7 (reconstructed from the MUTOS cpp binary, doc/userspace/wk_w10am2.md): c2x -xP (cpp): the c2 that compiled
+			 * cpp does not drop an `xorb rhN,rhN` behind a byte load `ldb rlN,..` for the high half known to be zero (4 sites, 0E8E 0FB4 16CE 2094) */
+			if (rsz[r] == 'l' && rsz[RT1] == 'h' && equstr(cregs[r], "#0") && (xfl3 & XRCP) == 0)
+#else
 			if (rsz[r] == 'l' && rsz[RT1] == 'h' && equstr(cregs[r], "#0"))
+#endif
 				goto del;
 			if (rsz[r] == 'h' && rsz[RT1] == 'l' && equstr(regs[r], "#0"))
 				goto del;
@@ -530,10 +542,13 @@ addsob()
 				default:
 					;
 				}
+				/* W10aq: an explicit goto (not the fall-through into case COM) puts the stub jump of the switch behind the COM block, where the original has it */
+				goto com;
 			case COM:
 			case INC:
 			case DEC:
 			case NEG:
+			com:
 				if (equstr(p->code, p1->code)) {
 					delnode(p1);
 					nrtst++;
@@ -547,6 +562,11 @@ addsob()
 			nrtst++;
 			continue;
 		}
+#ifdef C2X_C1
+		/* W10ar R66 (dd): the older c2 makes no djnz behind `ldb @r2,rl3` (`do { ..; *ip++ = a; } while (--c)`) */
+		if (p->op == DEC && (xfl3 & XRC1) && p->back->op == MOV && p->back->subop == BYTE && equstr(p->back->code, "@r2,rl3"))
+			continue;
+#endif
 		if (p->op == DEC && isreg(p->code) >= 0
 		 && p1->op == CBR && p1->subop == JNE) {
 			if (p->refc < p1->ref->refc)
@@ -588,12 +608,11 @@ struct node *ap;
 		p1 = p->ref;
 	}
 	len = 0;
-	for (;;) {
-		p = p->forw;
-		if (p == 0 || p == p1)
-			return(len >= 254);
+	/* W10aq: the loop test in the for header (and not in the body) makes the shipped c2 share `return(1)` of the flag branch with the
+	 * loop exit, as in the original (measured: small-module runs in the guest) */
+	for (p = p->forw; p != 0 && p != p1; p = p->forw)
 		len += ilen(p);
-	}
+	return(len >= 254);
 }
 
 /* Not V7: length in bytes of one instruction (Z8000 encoding) */
@@ -657,15 +676,17 @@ register struct node *p;
 	}
 }
 
-/* Not V7: extra bytes of an operand (register 0, immediate/address/indexed 2) */
+/*
+ * Not V7: extra bytes of an operand (register 0, immediate/address/indexed 2).
+ * W10an: the r, f and SP tests are ONE condition, as in the original (its code tests *s against 'r', 'f' and 'S' without reloading, and the
+ * original keeps the first `xor r2,r2 ; jp` of the zero returns); with separate ifs the shipped c2 keeps the last one.
+ */
 adrlen(s)
 register char *s;
 {
 	if (*s == 0)
 		return(0);
-	if (*s == 'r' || *s == 'f')
-		return(0);
-	if (*s == 'S' && s[1] == 'P')
+	if (*s == 'r' || *s == 'f' || (*s == 'S' && s[1] == 'P'))
 		return(0);
 	if (*s == '(' && (s[1] == 'r' || s[1] == 'F'))
 		return(0);
@@ -690,6 +711,9 @@ register struct node *p2;
 	register struct node *p1;
 
 	p1 = ap1;
+	/* W10aq: the original tests op/subop twice in a row (two identical ifs; one test gives 14 bytes less; measured against the original's code) */
+	if (p1->op!=p2->op || p1->subop!=p2->subop)
+		return(0);
 	if (p1->op!=p2->op || p1->subop!=p2->subop)
 		return(0);
 	if (p1->op>0 && p1->op<MOV)
@@ -923,11 +947,10 @@ register flt;
 		return(-1);
 	if ((i = isreg(as)) >= 0) {
 		if ((j = isreg(regs[i+flt])) >= 0) {
-			if (j <= i)
-				return(-1);
-			if (rsz[j] != rsz[i])
-				return(-1);
-			return(j);
+			/* W10aq: one condition and one return(-1), as the original's return block layout needs (jp cret behind return(i)) */
+			if (j > i && rsz[j] == rsz[i])
+				return(j);
+			return(-1);
 		}
 	}
 	for (i = flt; i < (flt ? 8 : 0) + FREG; i++) {
@@ -1338,6 +1361,21 @@ char sz;
 
 /* Not V7 */
 #ifdef C2X
+/* c2x -xc (W10ak2): would rmove put an `ld r0,MEM` in front of this node (same test as the insertion in rmove)?  The older c2 had that node
+   from the start, so the 16-node window of codemove()'s loop inversion (n = 16) counted it; c2x inserts it only in rmove, i.e. after the first
+   iterate rounds.  codemove() counts the node virtually (passwd: the third `c >= '0' && c <= '9'` block stays in line in the original). */
+x4cnt(ap)
+struct node *ap;
+{
+	register struct node *p;
+
+	p = ap;
+	if (!(xfl & XR4) || p->op != CMP || (p->subop & (BYTE | LONG | FLTF)))
+		return(0);
+	dualop(p);
+	return(regs[RT2][0] == '#' && regs[RT1][0] != '@' && isreg(regs[RT1]) < 0);
+}
+
 /* c2x -xcmpmem (W10l, R38): late pass after shortjmp: `ld r0,MEM [X4MARK] ; cp r0,.. ; jr cc ; ld rN,MEM` -> `ld rN,r0`, only when the branch is a
    short jr (CBRS).  A label or any other node in between breaks the pattern. */
 char	rt0buf[8];
@@ -1346,6 +1384,7 @@ cmppass()
 {
 	register struct node *p, *q, *b, *m;
 	register char *c1, *c2;
+	char *xcomma(), *xhead();
 
 	for (p = first.forw; p != 0; p = p->forw) {
 		if (p->op != MOV || p->labno != X4MARK || (q = p->forw) == 0 || q->op != CMP || (b = q->forw) == 0 || b->op != CBRS)
@@ -1368,6 +1407,15 @@ cmppass()
 		c1[3] = 0;
 		m->code = copy(1, rt0buf);
 	}
+	/* R60 (W10ad): `and rN,#%FF ; ld MEM,rN ; ld r0,MEM [X4MARK]` -> `ld r0,rN` (the older c2 loads R0 from the register just stored; od) */
+	if (xfl2 & XR60)
+		for (p = first.forw; p != 0; p = p->forw) {
+			if (p->op != MOV || p->labno != X4MARK || (m = p->back) == 0 || !XN(m, MOV, 0) || (c1 = xcomma(m->code)) == 0
+			 || !xisrw(c1) || !equstr(p->code + 3, xhead(m->code, 0)) || (b = m->back) == 0 || b->op != BIC || b->subop != 0
+			 || (c2 = xcomma(b->code)) == 0 || !equstr(c2, "#%FF") || !equstr(xhead(b->code, 0), c1))
+				continue;
+			p->code = copy(2, "r0,", c1);
+		}
 }
 #endif
 
@@ -1525,19 +1573,18 @@ register char *s;
 /* copy of the code text up to the first comma (inc = 1: with the comma) */
 char *
 xhead(s, inc)
-char *s;
+register char *s;
 {
-	register char *p, *q, *r;
+	register char *p, *r;
 	register n;
 
-	n = 0;
-	for (p = s; *p && *p != ','; p++)
+	for (n = 0; s[n] && s[n] != ','; )
 		n++;
 	n += inc;
-	r = q = alloc(n + 1);
-	for (p = s; n-- > 0; )
-		*q++ = *p++;
-	*q = 0;
+	r = p = alloc(n + 1);
+	while (n-- > 0)
+		*p++ = *s++;
+	*p = 0;
 	return(r);
 }
 
@@ -1599,70 +1646,128 @@ register struct node *n;
 	return(c);
 }
 
+/* node n has opcode op, sub-opcode sub and (when s != 0) code text s */
+xnd(n, w, s)
+register struct node *n;
+char *s;
+{
+	return(n->op == (w & 255) && n->subop == (w >> 8) && (s == 0 || equstr(n->code, s)));
+}
+
+/* s is `%HEX(FP)`: a frame operand with an upper-case hex offset */
+xisfp(s)
+register char *s;
+{
+	register n;
+
+	if (*s++ != '%')
+		return(0);
+	for (n = 0; (*s >= '0' && *s <= '9') || (*s >= 'A' && *s <= 'F'); n++)
+		s++;
+	return(n > 0 && equstr(s, "(FP)"));
+}
+
+/* R64 window (p = first node): `ldl MEM,rr4 ; testl rr4 ; jr eq ; ldl rr2,rr4 ; <no label> ; xor r4,r4 ; cpl rr2,rr4 ; jr lt ; ldl rr0,.. ; cpl rr0,..`
+   (the caller has checked that the code of the first node does not start with `r`) */
+int	xr64[] = {0, XP(MOV, LONG), "*,rr4", XP(TST, LONG), "rr4", XP(CBRS, JEQ), 0, XP(MOV, LONG), "rr2,rr4", XP(XNL, XSA), 0,
+	XP(XOR, 0), "r4,r4", XP(CMP, LONG), "rr2,rr4", XP(CBRS, JLT), 0, XP(MOV, LONG), 0, XP(CMP, LONG), "rr0,~", 0};
+
+/* R70 window: `div rr2,MEM ; ld MEM2,r3` (anchor = the ld) */
+int	xr70[] = {1, XP(DIV, 0), "rr2,~", XP(MOV, 0), "*,r3", 0};
+
 r5pass()
 {
 	register struct node *p, *q;
 	register char *a, *b, *c;
-	struct node *n[10];
+	register char *d;
+	struct node *w;
 	register i;
 
 	for (p = first.forw; p != 0; p = p->forw) {
 		/* R64: ten nodes in a row */
-		if ((xfl & XR64) && p->op == MOV && p->subop == LONG && p->code[0] != 'r' && (b = xcomma(p->code)) && equstr(b, "rr4")) {
-			n[0] = p;
-			for (i = 1; i < 10 && n[i-1]->forw; i++)
-				n[i] = n[i-1]->forw;
-			if (i == 10 && n[1]->op == TST && n[1]->subop == LONG && equstr(n[1]->code, "rr4")
-			 && n[2]->op == CBRS && n[2]->subop == JEQ
-			 && n[3]->op == MOV && n[3]->subop == LONG && equstr(n[3]->code, "rr2,rr4")
-			 && n[4]->op != LABEL && n[4]->op != DLABEL
-			 && n[5]->op == XOR && n[5]->subop == 0 && equstr(n[5]->code, "r4,r4")
-			 && n[6]->op == CMP && n[6]->subop == LONG && equstr(n[6]->code, "rr2,rr4")
-			 && n[7]->op == CBRS && n[7]->subop == JLT
-			 && n[8]->op == MOV && n[8]->subop == LONG
-			 && n[9]->op == CMP && n[9]->subop == LONG && xeq2(n[9]->code, "rr0,", n[9]->code + 4)) {
-				a = xhead(p->code, 0);		/* MEM */
-				if (xeq2(n[8]->code, "rr0,", a)) {
-					n[1]->code = copy(1, a);
-					n[3]->code = copy(2, "rr2,", a);
-					n[8]->code = copy(1, "rr0,rr2");
-					n[9]->code = copy(2, "rr2,", n[9]->code + 4);
-					p = n[9];
-					continue;
-				}
+		if ((xfl & XR64) && xm(p, xr64) && p->code[0] != 'r') {
+			a = xhead(p->code, 0);		/* MEM */
+			if (xeq2(xw[8]->code, "rr0,", a)) {
+				xw[1]->code = copy(1, a);
+				xw[3]->code = copy(2, "rr2,", a);
+				xw[8]->code = copy(1, "rr0,rr2");
+				xw[9]->code = copy(2, "rr2,", xw[9]->code + 4);
+				p = xw[9];
+				continue;
 			}
 		}
 		q = p->forw;
 		if (q == 0)
 			break;
-		/* R45 (W10v): `xor r2,r2 ; div rr2,#k` -> `exts rr2 ; div rr2,#k` (the original divides as signed) */
-		if ((xfl2 & XR45) && p->op == XOR && p->subop == 0 && equstr(p->code, "r2,r2") && q->op == DIV && q->subop == 0
-		 && q->code[0] == 'r' && q->code[1] == 'r' && q->code[2] == '2' && q->code[3] == ',' && q->code[4] == '#') {
-			p->op = SXT;
-			p->code = copy(1, "rr2");
+		/* R97-R100 (W10af, ld) and R45 (W10v): table-driven, in c20.c (c21.o is at the symbol table limit of the guest as) */
+		if ((xfl2 & (XR45 | XR97 | XR98 | XR99 | XR100)) && xldrules(p))
+			continue;
+		/* R70 (W10ad): `div rr2,MEM ; ld MEM2,r3` (not before a jump) -> `ld r2,r3 ; ld MEM2,r2` (pr colw = width / ncol) */
+		if ((xfl2 & XR70) && xm(p, xr70) && p->code[0] != 'r' && p->code[0] != '@' && p->back->code[4] != '#'
+		 && q->op != JBR && q->op != CBRS && q->op != CBR) {
+			xins(p, copy(2, xhead(p->code, 1), "r2"));
+			p->code = copy(1, "r2,r3");
+			p = p->forw;
+			continue;
+		}
+		/* R71 (W10w): `ld rA,%k(FP) ; ld rB,rA ; jr L` -> `ld rA,%k(FP) ; ld rB,%k(FP) ; jr L` (ar trim()) */
+		if ((xfl2 & XR71) && XN(p, MOV, 0) && (b = xcomma(p->code)) && xisfp(b) && xisrw(a = xhead(p->code, 0))
+		 && XN(q, MOV, 0) && (c = xcomma(q->code)) && equstr(c, a) && xisrw(xhead(q->code, 0))
+		 && q->forw && q->forw->op == JBR) {
+			q->code = copy(2, xhead(q->code, 1), b);
+			p = q;
+			continue;
+		}
+		/* R6 (W10w): `ld rA,M ; testb @rA ; jr cc L ; ld rB,rA` -> `... ; ld rB,M` (date) */
+		if ((xfl2 & XR6) && XN(p, MOV, 0) && (b = xcomma(p->code)) && b[0] != 'r' && b[0] != '@' && xcomma(b) == 0
+		 && xisrw(a = xhead(p->code, 0)) && XN(q, TST, BYTE) && q->code[0] == '@' && equstr(q->code + 1, a)
+		 && q->forw && (q->forw->op == CBRS || q->forw->op == JBR) && q->forw->forw
+		 && (w = q->forw->forw)->op == MOV && w->subop == 0 && (d = xcomma(w->code)) && equstr(d, a) && xisrw(xhead(w->code, 0))) {
+			w->code = copy(2, xhead(w->code, 1), b);
+			p = w;
+			continue;
+		}
+		/* R65 (W10w): `ld rN,#k ; ldl rr2,X ; xor r0,r0 ; ld r1,rN ; cpl rr2,rr0` -> `... ; ld r1,#k ; cpl rr2,rr0` (strip) */
+		if ((xfl2 & XR65) && XN(p, MOV, 0) && (b = xcomma(p->code)) && b[0] == '#' && xcomma(b) == 0 && xisrw(a = xhead(p->code, 0))
+		 && XN(q, MOV, LONG) && q->code[0] == 'r' && q->code[1] == 'r' && q->code[2] == '2' && q->code[3] == ','
+		 && (w = q->forw) && xnd(w, XP(XOR, 0), "r0,r0")
+		 && w->forw && XN(w->forw, MOV, 0) && xeq2(w->forw->code, "r1,", a)
+		 && w->forw->forw && xnd(w->forw->forw, XP(CMP, LONG), "rr2,rr0")) {
+			w->forw->code = copy(2, "r1,", b);
+			p = w->forw->forw;
+			continue;
+		}
+		/* R34 (W10w): `ld MEM,rN ; test rN ; jr eq|ne L ; jr mi|pl|lt|ge|gt|le L2` -> test rN repeated after the first jump (cp) */
+		if ((xfl2 & XR34) && XN(p, TST, 0) && xisrw(p->code) && XN(p->back, MOV, 0)
+		 && (c = xcomma(p->back->code)) && equstr(c, p->code) && p->back->code[0] != 'r' && q->op == CBRS && (q->subop == JEQ || q->subop == JNE)
+		 && q->forw && q->forw->op == CBRS && (q->forw->subop == JMI || q->forw->subop == JPL || q->forw->subop == JLT
+		 || q->forw->subop == JGE || q->forw->subop == JGT || q->forw->subop == JLE)) {
+			xins(q, p->code);
+			p = q->forw;
+			p->op = TST;
 			continue;
 		}
 		/* R63 copy part (W10v): `xorb rhN,rhN ; ldb @rM,rlN ; ld rK,rN ; ld rX,rN ; test rN` -> `... ; ld rK,rN ; ld rX,rK ; test rK`
 		   (the original works on the copy; the xorb itself is kept by the hzpass exception, flag w) */
 		if ((xfl & XR63C) && (b = xldsrc(p)) && xisrw(a = xhead(p->code, 0)) && q->forw && (c = xldsrc(q)) && equstr(c, b)
-		 && xisrw(xhead(q->code, 0)) && q->forw->op == TST && q->forw->subop == 0 && equstr(q->forw->code, b)
-		 && p->back->op == MOV && p->back->subop == BYTE && p->back->code[0] == '@' && p->back->code[1] == 'r'
+		 && xisrw(xhead(q->code, 0)) && XN(q->forw, TST, 0) && equstr(q->forw->code, b)
+		 && XN(p->back, MOV, BYTE) && p->back->code[0] == '@' && p->back->code[1] == 'r'
 		 && (c = xcomma(p->back->code)) && c[0] == 'r' && c[1] == 'l' && equstr(c + 2, b + 1)
-		 && p->back->back->op == XOR && p->back->back->subop == BYTE && xzerob(p->back->back->code, b)) {
+		 && XN(p->back->back, XOR, BYTE) && xzerob(p->back->back->code, b)) {
 			q->code = copy(2, xhead(q->code, 1), a);
 			q->forw->code = copy(1, a);
 			p = q->forw;
 			continue;
 		}
 		/* R42: p = `ld MEM,rN`, behind `ld rN,SRC`, before `test rN` */
-		if ((xfl & XR42) && p->op == MOV && p->subop == 0 && q->op == TST && q->subop == 0 && (b = xcomma(p->code)) && xisrw(b) && equstr(q->code, b)
-		 && p->back->op == MOV && p->back->subop == 0 && (c = xcomma(p->back->code)) && c[0] != 'r' && c[0] != '#') {
+		if ((xfl & XR42) && XN(p, MOV, 0) && XN(q, TST, 0) && (b = xcomma(p->code)) && xisrw(b) && equstr(q->code, b)
+		 && XN(p->back, MOV, 0) && (c = xcomma(p->back->code)) && c[0] != 'r' && c[0] != '#') {
 			a = xhead(p->code, 0);		/* MEM */
 			for (i = 0; a[i] && a[i] != '@' && a[i] != '#'; i++)
 				;
 			if (a[0] && a[i] == 0 && !xisreg2(a)
 			 && equstr(xhead(p->back->code, 0), b)	/* destination of the previous `ld` is rN */
-			 && !(q->forw && q->forw->op == CBRS && q->forw->forw && q->forw->forw->op == MOV && q->forw->forw->subop == 0
+			 && !(q->forw && q->forw->op == CBRS && q->forw->forw && XN(q->forw->forw, MOV, 0)
 			      && xeq2(q->forw->forw->code, "r0,", b))) {
 				q->code = copy(1, a);
 				p = q;
@@ -1671,12 +1776,12 @@ r5pass()
 		}
 		/* R5 */
 		if ((xfl & XR5) && (b = xldsrc(p)) && xisrw(a = xhead(p->code, 0))) {
-			if (q->op == TST && q->subop == 0 && equstr(q->code, b)) {
+			if (XN(q, TST, 0) && equstr(q->code, b)) {
 				if (equstr(b, "r2") && p->back->op == CALL) {		/* R33 */
 					p = q;
 					continue;
 				}
-				if ((a[2] || a[1] >= '8') && p->back->op == XOR && p->back->subop == BYTE && xzerob(p->back->code, b)) {
+				if ((a[2] || a[1] >= '8') && XN(p->back, XOR, BYTE) && xzerob(p->back->code, b)) {
 					p = q;		/* R39: rA is r8..r14 */
 					continue;
 				}

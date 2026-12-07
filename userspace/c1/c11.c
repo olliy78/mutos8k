@@ -548,7 +548,7 @@ sort(afp, alp)
 struct swtab *afp, *alp;
 {
 	register struct swtab *cp, *fp, *lp;
-	int intch, t;
+	register intch, t;
 
 	fp = afp;
 	lp = alp;
@@ -611,11 +611,12 @@ unsigned v;
 {
 	register n;
 
-	if (v==0 || v>0100000 || (v&(v-1))!=0)
-		return(-1);
-	for (n=0; (v >>= 1)!=0; n++)
-		;
-	return(n);
+	if (v!=0 && v<=0100000 && (v&(v-1))==0) {
+		for (n=0; (v >>= 1)!=0; n++)
+			;
+		return(n);
+	}
+	return(-1);
 }
 
 pow2(atree)
@@ -697,11 +698,11 @@ struct tnode *tree;
 	case AND:
 		p->op = 82;
 		break;
-	case OR:
-		p->op = 81;
-		break;
 	case ASAND:
 		p->op = 84;
+		break;
+	case OR:
+		p->op = 81;
 		break;
 	case ASOR:
 		p->op = 83;
@@ -777,10 +778,13 @@ again:
 
 	}
 	if (tree->op==AND && tree->type!=LONG && tree->tr2->op==CON
-	 && (k = bitnum(tree->tr2->value)) >= 0
-	 && !(tree->type==CHAR && k>7)) {
-		tree->op = 85;
-		tree->tr2->value = k;
+	 && (k = bitnum(tree->tr2->value)) >= 0) {
+		if (tree->type==CHAR && k>7)
+			;
+		else {
+			tree->op = 85;
+			tree->tr2->value = k;
+		}
 	}
 	if (opdope[tree->op]&LEAF) {
 		k = tree->type;
@@ -938,12 +942,12 @@ getree()
 		break;
 
 	case PROG:
-		if (yf0) {
-			fptail();
+		if (yf0==0) {
+			globf = 0;
+			yf0 = 1;
 			break;
 		}
-		globf = 0;
-		yf0 = 1;
+		fptail();
 		break;
 
 	case DATA:

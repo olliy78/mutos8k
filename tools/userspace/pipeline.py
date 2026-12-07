@@ -4,6 +4,7 @@
   python3 -I tools/userspace/pipeline.py karte   NAME [--ablegen]          # map + listing + libc names + strings
   python3 -I tools/userspace/pipeline.py bau     NAME [--quelle V=FILE]... [--flags "-O -s"] [--asm] [--c2emu] [--xcc] [--libc alt]   (guest, minutes)
   python3 -I tools/userspace/pipeline.py vergleich NAME [--ist VARIANTE]   # report against the original
+  python3 -I tools/userspace/pipeline.py xccalle [--nur A,B] [--ausgabe FILE]   # W10al: xcc regression over all xcc-identical programs
   python3 -I tools/userspace/pipeline.py alles   NAME [--quelle V=FILE]... # holen, karte, bau, vergleich
   python3 -I tools/userspace/pipeline.py --check [NAME]                    # host-side self test (no guest run)
 
@@ -93,9 +94,9 @@ PROGRAMME = {
 # (measured, doc/userspace/sh.md); only the small rules R11-R14 remain.
 # ld: R32 (1 site, symreloc) and R43 (1 site, getfile) would add an XORB the original does not have (measured, doc/userspace/wk_w13.md)
 C2_AUS = {"ld": {"R32", "R43"},
-          "cpp": {"R42"},       # one site in dodef keeps `test r3`, doc/userspace/wk_w2.md
-          "c1": {"R5", "R5T", "R45", "R4"},  # match x2, sdelay, rcexpr keep `ld r13,r2 ; test r2`; rcexpr hash switch keeps `xor r2,r2` (doc/userspace/wk_w6.md part 5); cexpr keeps `CP mem,#k` in chains (no R0 reuse, part 6)
-         "sh": {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R30", "R31", "R32", "R42", "R45", "R70"},
+          "cpp": {"R42", "R2"},       # one site in dodef keeps `test r3`, doc/userspace/wk_w2.md; W10am: R2 (late deletion of a dead xorb) is off: the original keeps all 18 (xorb count 142 = model without R2)
+          "c1": {"R%d" % k for k in range(1, 134)} | {"R5T"},   # W6 (2026-12-07): c1 was built by the shipped c2 itself (like c2, wk_w10an.md): ALL model rules off; the source forms (bitnum, bitop, cbranch, getree) carry the block layout
+         "sh": {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R9", "R10", "R30", "R31", "R32", "R42", "R45", "R70"} | {"R%d" % k for k in range(17, 134)} | {"R15"},   # W10ar: ALL general rules off, only the sh group R11-R14, R16 (c2x letter H) fires in sh (measured over the 20 modules); R15 does not exist
          # od: R3 would put an XORB before the `jr` into the switch dispatch (`switch(*p++)` after `*p == '-'`); the original has none (1 site, measured)
          "od": {"R3"},
          # dd: R3 would put an XORB before the `jr` after `cp r2,#%30 ; jr nc` in number() (`switch(c)` dispatch at the end of the digit loop); the original has none (1 site, measured)
@@ -113,22 +114,49 @@ C2_AUS = {"ld": {"R32", "R43"},
          # ps, pstat: the shipped c2 form everywhere (all of R1-R76 off, measured: the plain cc -O output equals the original up to R77, doc/userspace/cmd_s3b4.md)
          "ps": {"R%d" % k for k in range(1, 77)}, "pstat": {"R%d" % k for k in range(1, 77)},
          # ed: R42 (`test MEM`) and R45 (`exts` before a switch/`% k` division) were measured on other programs; ed keeps `test r2` and the `xor r2,r2` of the switch hash (4 sites)
+         # tar: only R92 (c2_emu_s tar=True applies nothing else, doc/userspace/cmd_s5.md): all other rules off, so that c2x gets only its R92 letter
+         "tar": {"R%d" % k for k in range(1, 92)},
+         # W10ag: c0 and cc are modelled by c2_c0_s (R130-R133) / c2_cc_s (R93-R96) ONLY (c2_emu_s c0=True / cc=True ignore the general rules), so c2x gets
+         # no general letter for them (xpush/--auto gave c0 all letters and c2x applied R4 etc. where the model does not)
+         "c0": {"R%d" % k for k in range(1, 101)},
+         # W10ah: for cc R93-R96 stay ON (c2x letter y, c2_cc_s); everything else is off
+         "cc": {"R%d" % k for k in range(1, 101)} - {"R93", "R94", "R95", "R96"},
          "ed": {"R42", "R45"},
          # c2: the shipped c2 itself is built with the older stand.  R5 (`test`/`ld` forms), R7 (an `xorb` between `ldb` and `cp`), R32 (a repeated `xorb` in char range tests)
          # and R45 (`exts` before the output() hash switch) would each differ from the original (doc/userspace/wk_w5.md)
-         "c2": {"R5", "R7", "R32", "R45"},
+         # W10an: ALL c2 rules off.  The shipped c2's own output (cc -O) differs from the c2 listing only in the block layout of 4 functions (12 regions, mnemonic
+         # comparison of c20.s/c21.s with c2.lst); every rule that was on made it worse: R1 (21 sites: the c2 merges `inc SP,#n ; push` everywhere), R2 (16 sites: it keeps
+         # `xorb` before `ldb @rN,rlN`), R4 (`cp %4(R14),#1` stays), R3/R10/R32 (3 inserted `xorb` the original lacks), R7/R5/R45 as before (doc/userspace/wk_w10an.md)
+         "c2": {"R%d" % k for k in range(1, 134)},
          # as: the yylex hash switch (`DIV RR2,#5`) keeps `xor r2,r2` as in c1/ed (doc/userspace/wk_w7f.md, wk_w7g.md)
          # W7i: R1 (`inc sp,#k ; ld @sp,x`), R2 (XORB before a byte store) and R4 (`cp MEM,#k` -> `ld r0,MEM ; cp r0,#k`) are not the
          # form of the original as: its listing keeps `inc r15,#2 ; ld @r15,x`, `xorb ; ldb @r2,rl4` and `cp MEM,#k` (doc/userspace/wk_w7i.md)
          "as": {"R1", "R2", "R4", "R45"}}
 # ... and the reverse: R11-R14 were measured on sh only.  Applied to the other programs they break byte identity
 # (measured after the us-sh merge: cat 4060/4072, login 9902/9904 B), so they are off for every program except sh.
-C2_NUR_SH = {"R11", "R12", "R13", "R14"}
+C2_NUR_SH = {"R11", "R12", "R13", "R14", "R16"}
+# W10af: R97-R100 were measured on ld only (c2_ld_s); off for every other program so that the c2x flags f h i j go to ld alone
+C2_NUR_LD = {"R97", "R98", "R99", "R100"}
+# W10ag: R130-R133 were measured on c0 only (c2_c0_s): off for every other program (c2x letters b l)
+C2_NUR_C0 = {"R130", "R131", "R132", "R133"}
+# W10ah: R93-R96 were measured on cc only (c2_cc_s): off for every other program (c2x letter y)
+C2_NUR_CC = {"R93", "R94", "R95", "R96"}
+# W10ak: R72-R76 were measured on convert only (c2_convert_s): off for every other program (c2x letter V)
+C2_NUR_CV = {"R72", "R73", "R74", "R75", "R76"}
+# W10al2: R80 stands for the ed-only rules R80-R89/R91 (c2_ed_s, c2x letter E): off for every other program
+C2_NUR_ED = {"R80"}
+# W10am: R101 stands for the cpp-only rules R101-R109, R111, R112 (c2_cpp_s, c2x letter P): off for every other program (R110 has no letter)
+C2_NUR_CPP = {"R101"}
+# W10ao: R48 and R62 fire only in c1, cmp and icheck (xccgap, W10u); c2x letter 1 (variant c2xc1): off for every other program
+C2_NUR_C1 = {"R48", "R62", "R61", "R35", "R36", "R37", "R46", "R47", "R66", "R67", "R8", "R9"}
+# W10ar: R49-R59 were measured on mkfs only (c2_mkfs_s): off for every other program; c2x letter M (variant c2xc1)
+C2_NUR_MK = {"R%d" % k for k in range(49, 60)}
+C2_MIT_C1 = ("c1", "cmp", "icheck", "dcheck", "dd", "getty")
 
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
 
 
 def pfad(name, *teile):
@@ -266,12 +294,47 @@ def xcc_einstellung(name, v):
     import c2gegen
     import xcc
     fl = c2gegen.c2x_flags(name, xcc.REGELN, ("R3",))
+    # W10aj: the c2x variant that holds the program's own rule group (ld -> c2xld, cc -> c2xcc, c0 -> c2xc0, else the base c2x);
+    # only ONE c2x goes onto the usr disk (4 KB free).  A letter the variant lacks would make c2x abort, so refuse it here already.
+    var = c2gegen.c2x_variante(name)
+    fremd = set(fl) & set("".join(c2gegen.GRUPPENBUCHSTABEN.values())) - set(c2gegen.variante_erlaubt(var))
+    if fremd:
+        raise SystemExit("%s: flags %s need another c2x variant than %s" % (name, "".join(sorted(fremd)), var))
     bins = {"xcc": os.path.join(U.REPO, "userspace", "cc", "work", "bau", "xcc_c2_s.bin"),
-            "c2x": os.path.join(U.REPO, "userspace", "c2", "work", "bau", "c2x_c2.bin")}
+            "c2x": c2gegen.c2x_bin(var)}
     for b in bins.values():
         if not os.path.isfile(b):
             raise U.Fehlt(b)
     return dict(bins, flags=fl)
+
+
+def xcc_je_modul(name, v, ar, einst):
+    """W10y: per-module selection for `bau --xcc`.  A module whose `cc -O -S` text (work/bau/neu_s/<module>.s, plain build) has no site
+    of any rule with a c2x letter (host model c2gegen.modell = the program's own rule set) gets flag None = built by plain `cc -O`
+    (the shipped c2).  Reason: c2x is 6-7 KB bigger than c2 and as_code (encode, 61K heap with c2) does not fit in the 64 KB segment
+    (F5).  Modules with a site keep the program's full letter set (as before W10y).  Single-file programs and missing .s texts: unchanged."""
+    import c2gegen
+    if name == "c1":       # W6: plain cc -O everywhere; only c12.c has the one BIT site c2x must undo (letter B of c2xc1)
+        return dict(einst, flags={"c10.c": "B", "c11.c": None, "c12.c": "B", "c13.c": None})
+    bd = os.path.join(ar, "bau", "neu_s")
+    if not os.path.isdir(bd):       # W10ar: sh is built from the variant v7fix (plain cc -O texts in v7fix_s)
+        bd = os.path.join(ar, "bau", "v7fix_s")
+    files = [f for t in v.values() if isinstance(t, dict) for f in t]       # v = {variant: text | {module.c: text}}
+    if not files or not os.path.isdir(bd):
+        return einst
+    fl = {}
+    for f in files:
+        if not f.endswith(".c"):
+            continue
+        q = os.path.join(bd, f[:-2] + ".s")
+        if not os.path.isfile(q):
+            fl[f] = einst["flags"]
+            continue
+        _t, cnt = c2gegen.modell(name, open(q, encoding="latin-1").read())
+        fl[f] = einst["flags"] if any(k in c2gegen.FLAGBUCHSTABE for k in cnt) else None
+        if fl[f] is not None and f[:-2] in c2gegen.SHARE_MODS:
+            fl[f] += "S"        # W10z: shared strings above a heap use of XTHR (as_code fits only with them)
+    return dict(einst, flags=fl)
 
 
 def xcc_luecken(name, ar):
@@ -296,10 +359,10 @@ def xcc_luecken_texte(name, texte):
         for k, n in cnt.items():
             if n and k not in c2gegen.FLAGBUCHSTABE and k not in XCC_EINGEBAUT:
                 tot[k] = tot.get(k, 0) + n
-        if name == "ld":        # W10v: R97-R100 (c2_ld_s, measured on ld only) have no c2x letter either
+        if name == "ld":        # W10v: R97-R100 (c2_ld_s, measured on ld only) now have c2x letters (W10af)
             _s, cnt = U.c2_ld_s(_s)
             for k, n in cnt.items():
-                if n:
+                if n and k not in c2gegen.FLAGBUCHSTABE:     # W10af: R97-R100 have letters now
                     tot[k] = tot.get(k, 0) + n
     return tot
 
@@ -329,6 +392,54 @@ def cmd_xccgap(a):
         print("%-10s %-14s %s" % (n, art, " ".join("%s(%d)" % (k, g[k]) for k in sorted(g, key=lambda x: int(x[1:]) if x[1:].isdigit() else 0)) or "ready"))
 
 
+# W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
+# `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
+XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+XCC_STICHPROBE = ("as",)
+# W10ar: sh is built from the V7 source variant v7fix (doc/userspace/sh.md): bau --variante v7fix gives work/bau/v7fix.bin, compared with --ist v7fix
+XCC_VARIANTE = {"sh": "v7fix"}
+
+
+def xcc_zeile(name, text, rc):
+    """Parse the output of `vergleich` into (name, equal bytes, total bytes, identical).  None counts if the line is missing."""
+    m = re.search(r"bytes\s+(\d+) of (\d+) equal", text)
+    return (name, int(m.group(1)) if m else None, int(m.group(2)) if m else None, "BYTE-IDENTICAL" in text and rc == 0)
+
+
+def xcc_tabelle(zeilen):
+    """Text table for the rows of xcc_zeile plus a summary line."""
+    t = ["program   bytes equal / total   BYTE-IDENTICAL"]
+    for n, g, s, ok in zeilen:
+        t.append("%-9s %s   %s" % (n, "-- (no result)" if g is None else "%d / %d" % (g, s), "yes" if ok else "no"))
+    t.append("identical: %d of %d" % (sum(1 for z in zeilen if z[3]), len(zeilen)))
+    return "\n".join(t)
+
+
+def cmd_xccalle(a):
+    """W10al: `pipeline.py xccalle [--nur A,B,..] [--ausgabe FILE]`: rebuild every program of XCC_GLEICH (+ the as sample) with
+    `bau --xcc --libc alt`, compare with `vergleich --ist neu_x`, print and write a table.  Each step is a child process, so a
+    failing build is recorded and the run goes on (one background run, one timeout around the whole thing)."""
+    import subprocess
+    namen = a.nur.split(",") if a.nur else list(XCC_GLEICH) + list(XCC_STICHPROBE)
+    zeilen = []
+    for n in namen:
+        base = [sys.executable, "-I", os.path.abspath(__file__)]
+        var = XCC_VARIANTE.get(n)
+        b = subprocess.run(base + ["bau", n, "--xcc", "--libc", "alt"] + (["--variante", var] if var else []), capture_output=True, text=True)
+        print("== bau %s rc=%d\n%s" % (n, b.returncode, (b.stdout + b.stderr)[-600:]), flush=True)
+        v = subprocess.run(base + ["vergleich", n, "--ist", var or "neu_x"], capture_output=True, text=True)
+        z = xcc_zeile(n, v.stdout, v.returncode if b.returncode == 0 else 1)
+        zeilen.append(z)
+        print("== %s: %s" % (n, z[1:]), flush=True)
+    tab = xcc_tabelle(zeilen)
+    print(tab)
+    if a.ausgabe:
+        with open(a.ausgabe, "w") as f:
+            f.write(tab + "\n")
+    return 0 if all(z[3] for z in zeilen if z[0] not in XCC_STICHPROBE) else 1
+
+
 def cmd_bau(name, a):
     ar = arbeit_von(name, a)
     v, koepfe = quellen_lesen(name, a)
@@ -336,7 +447,9 @@ def cmd_bau(name, a):
     if a.xcc:       # W10s: guest build with xcc + c2x and the program's -X flags, no host rewriting of the .s
         if a.c2emu or a.asm:
             raise SystemExit("--xcc excludes --c2emu and --asm")
-        xcc_arg = xcc_einstellung(name, v)
+        xcc_arg = xcc_je_modul(name, v, ar, xcc_einstellung(name, v))
+        if isinstance(xcc_arg["flags"], dict):
+            print("xcc per module: plain cc -O for " + (" ".join(f for f, x in xcc_arg["flags"].items() if x is None) or "none"))
         print("xcc build of %s: -X%s; model rules without a c2x letter: %s" % (name, xcc_arg["flags"], xcc_luecken(name, ar) or "none"))
     libs = sorted(k for k in koepfe if k.startswith("libc_alt")) if a.libc == "alt" else []
     erg = U.gast_bauen(os.path.join(ar, "bau"), v, koepfe, flags=a.flags, asm=a.asm or a.c2emu, parallel=a.parallel, libs=libs, xcc=xcc_arg)
@@ -460,7 +573,7 @@ ERWARTET = {"init": ("signal", "setjmp", "open", "close", "kill", "wait", "alarm
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["holen", "karte", "bau", "vergleich", "alles", "xccgap"])
+    ap.add_argument("cmd", nargs="?", choices=["holen", "karte", "bau", "vergleich", "alles", "xccgap", "xccalle"])
     ap.add_argument("name", nargs="?", default="init")
     ap.add_argument("--check", nargs="?", const="init", metavar="NAME", help="host-side self test (default init); exit 77 without the emulator")
     ap.add_argument("--arbeit")
@@ -482,6 +595,8 @@ def main(argv=None):
     ap.add_argument("--karte-extra-beide", action="store_true", help="apply karte_extra.txt (ohne/code lines) to the built image too (same layout only)")
     ap.add_argument("--variante", default="neu", help="name of the default build variant (work/bau/NAME.*); use a speaking name per source state")
     ap.add_argument("--ohne-c2", action="store_true", help="compare without the c2 model (c2_kanon)")
+    ap.add_argument("--nur", help="xccalle: comma separated program names instead of the full list")
+    ap.add_argument("--ausgabe", help="xccalle: file for the result table")
     ap.add_argument("--voll", action="store_true", help="print the full report")
     a = ap.parse_args(argv)
     if a.xcc and a.variante == "neu":
@@ -493,6 +608,8 @@ def main(argv=None):
             cmd_holen(a.name, a)
         elif a.cmd == "karte":
             cmd_karte(a.name, a)
+        elif a.cmd == "xccalle":
+            return cmd_xccalle(a)
         elif a.cmd == "xccgap":
             cmd_xccgap(a)
         elif a.cmd == "bau":
