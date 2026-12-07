@@ -1,5 +1,8 @@
 """Framework for the V7 additions (plan 45 section 7, doc/userspace/erg_e0.md).
 
+On main only userspace/ergaenzung/yacc is left (a tool for cpy.c and as_y.c, see erg_yacc.py); the other V7
+additions live on branch mutos-plus.  LIBDATEIEN still names their lib files so both branches share this file.
+
   python3 -I tools/userspace/erg.py bau   NAME [--parallel N]   # guest build cc -O -s -> work/bau/NAME.bin
   python3 -I tools/userspace/erg.py test  NAME                  # (build if needed), run test/befehle.sh in the guest, compare
   python3 -I tools/userspace/erg.py alles NAME...               # bau + test per program, result line B/T/N

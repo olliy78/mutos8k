@@ -28,12 +28,10 @@ so zurueckbauen, dass der MUTOS-`cc -O` im Emulator-Gast aus unserer Quelle das 
 | `wk_w5e.md` | c2-Gegenprobe: echter ausgelieferter c2 im Gast gegen das Regelmodell, 52 Programme; Werkzeuge `c2gegen.py`, `c2layout.py` |
 | `wk_w10c.md` | c2: Ursache der zerstueckelten Ausgabe (libc_alt-Anker `__sibuf`/`__sobuf` im 20 Byte kuerzeren Bau), Behebung in `c2.members.zusatz`; Gegenprobe offen |
 | `wk_w6.md` | Werkzeugkette W6: c1 (in Arbeit) -- Codetabellen bytegleich (`table.s`, `tools/userspace/cvopt_z8k.py`), Linkreihenfolge `link.txt` |
-| `erg_e0.md`, `erg_e1a.md`, `erg_e1b.md` | Ergaenzungen aus V7 (Plan 45): Rahmen `erg.py`, 17 Programme |
+| `erg_e0.md` | Rahmen `erg.py` (Bau und Gasttest ohne Original; auf `main` nur noch fuer `yacc`) |
 | `cmd_s3a.md` | `cmd`-Diskette: df, rm, mv, od, who, cmp (ganzdatei bytegleich), c2-Regeln R60-R64, `C2_AUS` fuer df/rm/od |
 | `exp_ldi.md` | Experiment: getrennte I&D (`ld -i`, E811) startet im MUTOS-Kernel nicht; Folge fuer yacc (SMALL bleibt). Branch `us-exp-ldi` (nicht gemergt) |
-| `erg_e3a.md`, `erg_e3b.md`, `erg_e3c.md` | Ergaenzungen aus V7: yacc (verkleinert, SMALL), vmake (V7 make); tsort ranlib dc expr egrep bc; sed m4 lex |
-| `erg_e6.md` | Ergaenzungsdisketten v7erg1/v7erg2 (Mount `/v7`), Pfadumstellung, Abnahme |
-| `erg_e2a.md`, `erg_e2b.md` | Ergaenzungen aus V7 (Plan 45): grep fgrep tr join du file; sort find diff diffh |
+| `erg_e3a.md` | yacc (V7, verkleinert auf SMALL) als Werkzeug fuer `cpy.c`/`as_y.c`; die uebrigen V7-Ergaenzungen (Plan 45) liegen im Branch `mutos-plus` |
 | `libc_alt.md` | Rueckbau-libc der Originalprogramme (ohne Gleitkomma), Glied x Programm, c2-Regeln R20-R26/R31 |
 | `../werkzeugkette/` | `cc`/`as`/`ld`-Befunde, a.out-Format, `libc_signaturen.txt` |
 | `../plan/42_unix_herkunft.md`, `../plan/43_c_nachbau.md` | Plaene (H7 = Userspace) |
@@ -218,33 +216,15 @@ Gemessen mit `tools/userspace/c2gegen.py` (c1-Ausgabe im Gast, echter c2 darauf,
 * Auch `c2` selbst wurde mit einem anderen c2-Stand gebaut: die Blockanordnung in `adrlen`/`toofar` (erster von mehreren gleichen Rueckkehrbloecken bleibt oben) erzeugt der ausgelieferte c2 aus keiner der drei probierten Quellformen (*Annahme*: anderes `codemove`/`backjmp`).
 * Die Regeln bleiben damit Modell eines **unbekannten aelteren c2-Standes**, jetzt aber mit gemessener Abgrenzung je Regel (`userspace/c2/gegenprobe_regeln.tsv`).
 
-## Ergaenzungen aus V7 (Plan 45) -- keine Originale
+## Ergaenzungen aus V7 (Plan 45) -- im Branch `mutos-plus`
 
-Programme, die auf den MUTOS-Disketten **fehlen**, aus den V7-Quellen (nur V7, nichts aus System III).  Es gibt keine Originalreferenz, deshalb keine Bytegleichheit:
-Beweis ist der Bau mit dem unveraenderten Gast-`cc -O -s` plus ein Gast-Test gegen eine Erwartung (`erg.py alles NAME`, Ergebnis B = baut und Test gleich).
-Rahmen und Vertrag: `doc/plan/45_v7_ergaenzungen.md` Abschnitt 7, `erg_e0.md`.
+Programme, die auf den MUTOS-Disketten **fehlen** (38 Stueck aus den V7-Quellen: `grep`, `sort`, `find`, `diff`, `lex`, `sed`, `m4`, `dc`, `bc`, V7-`make` ...),
+gehoeren nicht zur Rekonstruktion des Originals.  Sie liegen seit 2026-12-07 nur noch im Branch `mutos-plus` (dort `userspace/ergaenzung/`,
+Plan 45, Berichte `erg_e*.md`, Ergaenzungsdisketten `v7erg1`/`v7erg2`).
 
-| Gruppe | Programme (Ergebnis B) | Abweichungen vom V7-Text | Doku |
-|--------|------------------------|--------------------------|------|
-| E0 | basename, tee | keine (tee braucht `errno.h` aus V7) | `erg_e0.md` |
-| E1a | sleep, touch, yes, tty, mesg, sum, rev (`mesg` Test nachgetragen 2026-11-15, stderr auf `/dev/console`) | keine | `erg_e1a.md` |
-| E1b | uniq, comm, split, tail, cal, look, nice, time, test | `time.c`: `<times.h>` statt `<sys/times.h>` | `erg_e1b.md` |
-| E2a | grep, fgrep, tr, join, du, file | grep, du, file: `<param.h>`/`<dir.h>` statt `<sys/..>` | `erg_e2a.md` |
-| E2b | sort, find, diff, diffh | find: `<dir.h>` statt `<sys/dir.h>` | `erg_e2b.md` |
-| E3a | yacc | `files`: `yaccpar` im Arbeitsverzeichnis statt `/usr/lib` (usr-Platte voll); `dextern`: Groessenklasse `SMALL` statt `MEDIUM` (MEDIUM = 78314 B, ueber 64 KB), MEMSIZE 4000 | `erg_e3a.md` |
-| E3b | vmake (V7 make) | `files.c`: `<dir.h>`, `A_MAGIC2` auf `A_MAGIC1`; `gram.y` unveraendert, `gram.c` im Gast mit dem MUTOS-yacc erzeugt (`tools/userspace/vmake_gram.py`) | `erg_e3b.md` |
-| E3c | tsort, ranlib, dc, expr, egrep, bc | ranlib: `A_MAGIC2` ergaenzt; dc: `dc.c` in drei Dateien geteilt (Ganzes: Zyklusgrenze bzw. `symbol table overflow` in `as`), `#define interdata` und `register int cc` in `cond()` (`char` ohne Vorzeichen), ohne `-O`; bc: `execvp("dc")`-Rueckfall (Gast hat `dc` nicht in `/bin`, `/usr/bin`), ohne `-O` (`c2` bricht ab); expr, egrep, bc: `.c` aus unveraendertem `.y` mit dem Gast-yacc (`tools/userspace/erg_yacc.py`) | `erg_e3c.md` |
-| E3d | sed, m4, lex | sed: keine; m4: `getchr()` liest zurueckgestellte Zeichen vorzeichenerweitert (`ipget()`, `char` ohne Vorzeichen), `m4y.c` mit dem Gast-yacc; lex: `-DSMALL`, `once.c` als `once.h`, `ncform` aus dem Arbeitsverzeichnis (usr-Platte voll), `parser.c` mit dem Gast-yacc, ohne `-O` (Bau mit `-O` nach 18e9 Zyklen abgebrochen) | `erg_e3d.md` |
-
-Gemessen (Agentenberichte, danach einzeln vom Hauptagenten wiederholt): alle 29 B im Gast (E0 bis E3b).  E3c (2026-11-16): 6 weitere B, nach dem Merge auf `main` wiederholt (`erg.py alles` yacc tsort ranlib dc expr egrep bc tty grep: alle B), zusammen 35.  E3d (2026-11-16): sed, m4, lex B, nach dem Merge auf `main` wiederholt (sed m4 lex bc expr: alle B), zusammen **38**.  **E6 (2026-11-17):** zwei Disketten `v7erg1`/`v7erg2` (Bau `tools/disks/bau_alle.py --v7erg`, Abnahme `tools/userspace/erg_abnahme.py`), im Gast unter `/v7` eingehaengt; feste Pfade von `yacc`, `lex`, `bc`, `diff` auf `/v7/lib` bzw. `/v7/bin` umgestellt (der `execvp`-Behelf in `bc` entfaellt), Testrahmen haengt die Testplatte unter `/v7` ein.  Nach dem Merge auf `main` gemessen: tty yacc lex bc diff diffh dc ranlib B, `cc` bytegleich, Abnahme beider Disketten gleich.  `lib.b` (fuer `bc -l`) fehlt in `original/unix-v7` und stammt unveraendert aus `original/hippe-v7/usr/lib/lib.b`.  `lex` im Gast als ganze Kette getestet (lex, cc mit libl-Quellen, Scanner); sed-Eigenheiten von V7 (Marken bis Zeilenende, `sflag` nur durch `t` zurueckgesetzt, `l` zeigt Tab als `>` BS `-`) in `erg_e3d.md`.  Rahmen: `erg.json`-Schluessel `werkzeuge` (Hilfsprogramme auf `/mnt`, z. B. `dc` fuer `bc`, `ar` fuer `ranlib`).  Grenzen: Erwartungen stammen von GNU-/util-linux-Werkzeugen, nur fuer Faelle, in denen V7 und
-GNU gleich arbeiten.  `tty` ist nur ohne Terminal getestet, `time` und `nice` nur Aufruf und Exitstatus (nicht Werte/Wirkung), `look` ohne `/usr/dict/words`.
-E2: `file` erkennt keine Z8000-Programme (MUTOS-Magic E807, V7 kennt nur 0407/0410/0411); `diff -h` ist im Gast nicht testbar (`/usr/lib/diffh` fest, `usr`-Platte voll);
-`find` hat keine Host-Referenz (Erwartung = Gastausgabe, von Hand gegen das Handbuch geprueft); `du` nur Dateizweig getestet.
-E3: `yacc` laeuft nur in der Groessenklasse `SMALL` (`ld -i` hilft nicht: der Kernel nimmt nur E807/E707, `sys1.c:227`, gelesen; E811 wird im Gast als Skript gelesen, gemessen, `exp_ldi.md`) (56714 B Text+Daten+BSS; 300 Zustaende, 200 Produktionen, 127 Terminale); grosse Grammatiken koennen mit `out of space` scheitern
-(`bc.y` brauchte MEMSIZE 4000).  `vmake` (28820 B): V7-make kennt `$(X:.c=.o)` nicht (`misc.c` `subst()` liest `X:.c=.o` als Namen); nicht getestet: Neubau bei juengerer Quelle,
-`-p -d -k`, Archivnotation, Wildcards.  Die Ergaenzung `vmake` ist **nicht** unser Eigenbau `userspace/make` (Vergleich: `erg_e3b.md`).
-**Offen:** `tail -2` auf eine Datei ohne Schlusszeilenumbruch gibt im Gast drei statt zwei Zeilen aus; vermutlich V7-Verhalten, **nicht** gegen eine PDP-11 und nicht gegen einen
-Compilerfehler abgegrenzt.
+Auf `main` bleibt allein **`yacc`** (E3a, `userspace/ergaenzung/yacc`, Bericht `erg_e3a.md`, Rahmen `erg.py`/`erg_e0.md`) -- nicht als MUTOS-Programm,
+sondern als **Werkzeug der Rekonstruktion**: `tools/userspace/erg_yacc.py` erzeugt damit im Gast `userspace/cpp/cpy.c` und `userspace/as/as_y.c`
+aus den unveraenderten V7-Grammatiken (Plan 52).  `yacc` laeuft nur in der Groessenklasse `SMALL` (56714 B Text+Daten+BSS; `exp_ldi.md`).
 
 ## Stolpersteine fuer weitere Programme (alle gemessen)
 1. **Die ausgelieferte `libc.a` ist nicht die Bibliothek der Originalprogramme.**  In `init` fehlt der Gleitkomma-Teil von `doprnt` (Stub `ffltpr`), und die

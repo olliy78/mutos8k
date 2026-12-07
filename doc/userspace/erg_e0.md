@@ -1,5 +1,7 @@
 # E0: Rahmen fuer die V7-Ergaenzungen (Plan 45)
 
+*Stand 2026-12-07:* Auf `main` ist von den V7-Ergaenzungen nur `yacc` geblieben, als Werkzeug fuer `cpy.c`/`as_y.c` (`tools/userspace/erg_yacc.py`).  Die uebrigen Programme, Plan 45 und die anderen `erg_e*`-Berichte liegen im Branch `mutos-plus`.
+
 Ergaenzung, V7-Quelle, **keine Originalreferenz** -- die Programme sind nie "rekonstruiert".  Vertrag: `doc/plan/45_v7_ergaenzungen.md` Abschnitt 7.
 Umsetzung: `tools/userspace/erg.py` (nutzt `uspace.gast_bauen` und `gast_as.gast_befehle`; `pipeline.py`/`uspace.py` unveraendert).
 

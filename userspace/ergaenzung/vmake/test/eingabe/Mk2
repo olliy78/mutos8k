@@ -1,6 +1,0 @@
-SRC = a.o b.o
-OBJ = $(SRC)
-x: $(OBJ)
-	cat $(OBJ) >x
-a.o b.o:
-	cat $@ >/dev/null

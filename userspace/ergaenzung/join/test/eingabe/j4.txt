@@ -1,3 +1,0 @@
-10 ten
-20 twenty
-40 forty

@@ -16,9 +16,9 @@ Dieses Projekt sammelt alles, um das System zu verstehen und aus Quellen wieder 
     `mt`, `tar`; `adb` ist nicht rekonstruiert.  Gast-Regression aller 47 nach der letzten Zusammenführung: alle gleich (2026-11-17).
   * **Werkzeugkette** (Plan 52): `cc`, `ld`, `c0` bytegleich; `c2` 98 % befehlsgleich (Rest Blockanordnung), `cpp` bis auf 13 Blöcke; `c1` in Arbeit
     (Codetabellen bytegleich), `as` offen; `libc.a` je Glied 111 von 140 bytegleich.  Dazu ein eigenes `make`, a.out- und Archivformat dokumentiert.
-  * **38 V7-Ergänzungen** (Programme, die auf den Disketten fehlen: `grep`, `sort`, `find`, `diff`, `yacc`, `lex`, `sed`, `m4`, `dc`, `bc`, V7-`make` ...),
-    Beleg Bau + Gasttest, auf zwei Disketten `v7erg1`/`v7erg2` (Mount `/v7`).
-* **Disketten**: Originalabzüge und die Werkzeuge, die daraus lauffähige Lade-, Wurzel- und Datendisketten bauen, dazu die Ergänzungsdisketten (`tools/disks/bau_alle.py --v7erg`).
+  * **V7-Ergänzungen** (Programme, die auf den MUTOS-Disketten fehlen: `grep`, `sort`, `find`, `diff`, `lex`, `sed`, `m4`, `dc`, `bc`, V7-`make` ...) gehören nicht
+    zur Rekonstruktion und liegen nur im Branch `mutos-plus`.  Auf `main` bleibt V7-`yacc` als Werkzeug (erzeugt `cpy.c` und `as_y.c` im Gast).
+* **Disketten**: Originalabzüge und die Werkzeuge, die daraus lauffähige Lade-, Wurzel- und Datendisketten bauen.
 * Vergleich mit den Original-Quellen von UNIX V7 (`original/unix-v7/`): läuft mit; die Userspace-Quellen sind überwiegend V7-Text mit belegten Abweichungen.
 
 **Grenzen der Bytegleichheit** (Details: [`doc/userspace/README.md`](doc/userspace/README.md), Abschnitt „Stand und Aussagekraft"):

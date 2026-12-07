@@ -1,5 +1,7 @@
 # Ergaenzung E3a: yacc (Plan 45)
 
+*Stand 2026-12-07:* Auf `main` ist von den V7-Ergaenzungen nur `yacc` geblieben, als Werkzeug fuer `cpy.c`/`as_y.c` (`tools/userspace/erg_yacc.py`).  Die uebrigen Programme, Plan 45 und die anderen `erg_e*`-Berichte liegen im Branch `mutos-plus`.
+
 *Ergaenzung, V7-Quelle, keine Originalreferenz.*  Quelle: `original/unix-v7/usr/src/cmd/yacc/` (`y1.c y2.c y3.c y4.c dextern files`), Parser-Rahmen `original/unix-v7/usr/lib/yaccpar`.
 Ergebnis: **B** (baut, Test gruen).  Binary 28538 B, Bau ca. 275-314 s im Gast, Test 42 s.  Alles *gemessen*, soweit nicht als Annahme markiert.
 

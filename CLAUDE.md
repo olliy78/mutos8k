@@ -15,6 +15,8 @@ A5120.16 (A5120 with the EM064/EM256 extension board carrying a U8001 = Z8001). 
 3. **Adapt** where useful (e.g. more buffers, the EM1024 1-MB board), always as a documented, tested variant.
    Changes that give up byte-identity (fixed addresses, CP/A port of `mutos_io`, larger media, RTC, hard disk; plans 47-51) live on the branch **`mutos-plus`**,
    not on `main`; `main` stays the byte-identical reconstruction and is merged into `mutos-plus`, never the other way.
+   Programs MUTOS 8000 did not ship (e.g. the V7 additions of plan 45: grep, sed, lex, V7 make ...) also live only on `mutos-plus`;
+   `main` keeps only tools the reconstruction itself needs (V7 `yacc` for `cpy.c`/`as_y.c`, `userspace/ergaenzung/yacc`).
 4. **Compare with UNIX V7** (`original/unix-v7/`, to be loaded later) and, where possible, move the decompiled code
    back towards the original V7 source text.
 
