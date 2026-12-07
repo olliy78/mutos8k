@@ -63,9 +63,15 @@ register int b;
 	return ((int)a);
 }
 
+/* W7w: the two 10-byte buffers D0F0 (module name) and D0FA (symdump) are this module's own BSS: ld places every module's local
+   BSS behind all common symbols, in link order (measured in the original: commons .. environ D0EE, then D0F0/D0FA, then the
+   static smallbuf of _filbuf D104, malloc D118, errno D124).  Names *Annahme*. */
+static char modname[10];
+static char symnbuf[10];
+
 /* passini (original 2E38): start of a module with the header record P.  Common: local area stack empty, symbol limits =
    gc79e, scanner cells free.  Pass 1: constant pool at gc79e + 16, module name = the 8 bytes at P + 8 copied to curname
-   (area D0F0), *P = 0x40.  Pass 2: section sizes rounded up to even and summed into the section bases (se_d),
+   (modname, D0F0), *P = 0x40.  Pass 2: section sizes rounded up to even and summed into the section bases (se_d),
    the output files are positioned at the section starts and the header words gca70..gca76 set (magic 0xE807, sizes).
    Finally the section counters 1..4 are cleared. */
 passini(p)
@@ -81,7 +87,7 @@ int *p;
 	iniobj();
 	if (pass == 0) {
 		gca06 = gc79e + 16;
-		curname = r = (char *)0xD0F0;
+		curname = r = modname;
 		q = (char *)p + 8;
 		*p = 64;
 		for (i = 0; i < 8; i++)
@@ -497,7 +503,7 @@ modend()
 	}
 }
 
-/* symdump (original 38B6): listing of the symbol table: all symbols, then the local ones (name copied to the buffer D0FA) */
+/* symdump (original 38B6): listing of the symbol table: all symbols, then the local ones (name copied to the buffer symnbuf, D0FA) */
 symdump()
 {
 	register struct sym *p;
@@ -507,11 +513,11 @@ symdump()
 
 	fprintf(lstfile, "\tSYMBOL - TABLE \n");
 	for (p = (struct sym *)symtab; p < (struct sym *)symcur; p++) {
-		d = (char *)0xD0FA;
+		d = symnbuf;
 		s = p->s_name;
 		for (i = 0; i < 8; i++)
 			*d++ = *s++;
-		fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, (char *)0xD0FA);
+		fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, symnbuf);
 	}
 	fprintf(lstfile, "\n\tLOCAL SYMBOLS:\n");
 	p = (struct sym *)symend;
@@ -521,10 +527,10 @@ symdump()
 			fprintf(lstfile, "\n\n\tNumber of input lines:\n");
 			return;
 		}
-		d = (char *)0xD0FA;
+		d = symnbuf;
 		s = p->s_name;
 		for (i = 0; i < 8; i++)
 			*d++ = *s++;
-		fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, (char *)0xD0FA);
+		fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, symnbuf);
 	}
 }

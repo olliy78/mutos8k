@@ -112,6 +112,16 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
   Formen (`if (a) ... else`, fruehes `return`) aendern nichts: c2x-Punkt.
 * Messung (389 s): text 22090 (-2), data 13706 = Original, bss 17724; 5521/5891 matching (vorher 5011).
 
+## Achter Schritt: die 20 B bss hinter `environ`
+* `libc_alt/as.members`: `filbuf bss=D104:14` (das statische `smallbuf[20]`), `malloc bss=D118`, `cerror bss=D124`.  Davor, zwischen `environ`
+  (D0EE) und D104, liegen D0F0 und D0FA: die beiden 10-B-Puffer von as (Modulname in `passini`, Namenspuffer in `symdump`), die unsere Quelle
+  bisher als feste Adressen ansprach, ohne sie zu reservieren.
+* Gemessene Regel von ld: zuerst alle Common-Symbole (Reihenfolge der ersten Begegnung), dann das eigene `.bss` jedes Moduls in Linkreihenfolge.
+  Die beiden Puffer sind also `static` in einem as-Modul: `static char modname[10], symnbuf[10];` in `as_main.c` (Namen *Annahme*).
+* Messung (406 s): **bss 17744 = Original**, data 13706 = Original, text 22090 (-2); alle BSS-Adressen um -2 verschoben (nur der text-Versatz);
+  5526/5891 matching.
+
 ## Offen
 1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool` und `iniput`.  Die R5-Frage ist durch `C2_AUS` erledigt.
-2. libc-Teil (`wk_w7v.md`): 54F4/551A und die 20 B bss hinter `environ`.
+2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
+   aus Punkt 1: `yylex` +4, `inlist` -6, `mkpair` +4, `cpool` +2, `iniput` -6 (Summe -2).
