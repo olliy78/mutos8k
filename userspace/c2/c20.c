@@ -104,6 +104,7 @@ struct optab optab[] {
 	"end c_",	END,
 #ifdef C2X_C1
 	"nop",	XNOP,
+	"wval",	XWVAL,
 #endif
 	0,	0};
 
@@ -599,6 +600,8 @@ register char *s;
 #ifdef C2X_C1
 		if (c == 'M')
 			xfl3 |= XRMK;
+		if (c == 'H')
+			xfl3 |= XRSH;
 #endif
 #ifdef C2X_ED
 		if (c == 'E')
@@ -721,6 +724,8 @@ char **argv;
 			xc1pass();	/* c2x -x1: R62, R48 (c1, W10ao) */
 		if (xfl3 & XRMK)
 			xmkpass();	/* c2x -xM: R49-R58 (mkfs, W10ar) */
+		if (xfl3 & XRSH)
+			xshpass();	/* c2x -xH: R11-R14, R16 (sh, W10ar) */
 #endif
 #ifdef C2X_K
 		if (xfl3 & XRK)

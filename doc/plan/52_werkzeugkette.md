@@ -114,7 +114,7 @@ Weiter: Abschnitt 5c.
 
 ### 5c. Abschluss W10 und naechste Schritte (Entscheidung Projektinhaber 2026-12-03)
 
-**W10 ist mit W10aq im c2x-Kern abgeschlossen (2026-12-03); offen bleiben 12 von 55 Programmen (Punkte 1-3).**  Stand (gemessen): `xcc` + c2x-Varianten bauen im Gast ohne Host-Patch
+**W10 ist mit W10aq im c2x-Kern abgeschlossen (2026-12-03); Punkt 3 (9 Programme) erledigt mit W10ar (2026-12-07): offen bleiben c1, as, adb (Punkte 1, 2 und adb in 3).**  Stand (gemessen): `xcc` + c2x-Varianten bauen im Gast ohne Host-Patch
 **43 Programme bytegleich** (`XCC_GLEICH`, mit c2 selbst, `wk_w10aq.md`) und den **ganzen Kernel bytegleich** (`gesamtbau.py --xcc`,
 230/230, bootet, `wk_w10ap.md`); c2x ohne Schalter 65/65 gleich dem ausgelieferten c2.  Was offen bleibt, ist keine c2x-Arbeit mehr
 (c1, as: auch der Normalbau erreicht das Original nicht) oder Kleinkram; beides geht in eigene Pakete.
@@ -125,7 +125,7 @@ Reihenfolge danach:
    fehlende `BIT`-Umsetzung in `unoptim` (494C), fremdes `atof`.  Ziel: c1 mit xcc bytegleich (`XCC_GLEICH`).
 2. **W7-Fortsetzung: as-Quelle.**  as mit xcc 4140/5891, Normalbau 4155/5891 (`wk_w10ac.md`); as_code nur mit c2x-Schalter `S`.
    Ziel: as mit xcc bytegleich.
-3. **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
+3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:
    cmp (R61/R62), dcheck (R35-R38), dd (R66/R67), getty (R8/R9), icheck (R46-R48), mkfs (R49-R59), mt (ohne Modell gebaut), sh (`xsh`-Gruppe), sync.
    Vorgehen wie W10ak-W10aq: Abstand mit `pipeline.py xccgap` messen, fehlende Regeln als c2x-Gruppe/Variante, Abnahme am echten `bau X --xcc`

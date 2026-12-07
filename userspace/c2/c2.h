@@ -192,6 +192,8 @@ extern int xfl3;	/* third flag word (xfl2 is full, W10ah) */
 #define	XRCP	0x8	/* P  (xfl3) R101-R109, R111, R112: the cpp-only rules of the older c2 (c2x_cpp/c23.c xqpass, W10am) */
 #define	XRC1	0x10	/* 1  (xfl3) R48, R62: the two single sites of c1 (c20.c xc1pass, W10ao) */
 #define	XRMK	0x40	/* M  (xfl3) R49-R59: the mkfs-only rules of the older c2 (c26.c xmkpass, W10ar) */
+#define	XRSH	0x80	/* H  (xfl3) R11-R14, R16: the sh-only rules of the older c2 (c26.c xshpass, W10ar) */
+#define	XWVAL	59	/* wval (R16 emits the word of a jr that the guest as rejects) */
 #define	XNOP	58	/* nop (only c2x -xM inserts it, R58) */
 #define	XRK	0x20	/* K  (xfl3) K1-K6: the kernel rules of the older c2 (c2x_k/c25.c xkpass, W10ap) */
 #define	XR93	0x1	/* y  (xfl3) R93-R96: the mirror-of-r2 forms of the old c2 for cc (c20.c xccpass, W10ah) */

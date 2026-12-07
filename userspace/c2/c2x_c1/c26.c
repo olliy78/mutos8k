@@ -383,4 +383,170 @@ xmkpass()
 		}
 	}
 }
+
+/* c2x flag H (W10ar): R11-R14 and R16, the sh-only rules of the older c2 (uspace.c2_emu_s, doc/userspace/sh.md), node-level port of the text rules in their order.
+   R12 `ldb rl0,rlN ; cpb rlN,X` (rlN stored to MEM by `ldb MEM,rlN` after a byte load) -> `ldb rl0,MEM ; cpb rl0,X`;  R14 `ldb rlN,@rM ; xorb ; ldb MEM,rlN ; and rN,#k` -> reload rlN from MEM behind the store;
+   R16 `and r2,#%80.. ; jp ne,L ; ldb ; xorb ; add ; bitb ; jp eq,L` -> the jp ne becomes the word of a jr (wval);  R13 `ld MEM,rN ; cp MEM,#k` -> `cp rN,#k`;
+   R11 `ld rA,rB ; ..(test rB | ld X,rB | jr cc).. ; cp rA,#k` (A < 6) -> `cp rB,#k` for every cp of the chain. */
+char	*xbm[10] = {0};
+
+/* The H pass must not touch the c2 heap: addsob() reads the never initialised refc of DEC nodes (F6), so the djnz decision depends on what earlier
+   allocations left in the heap, and extra allocations of this pass would change it for later functions (measured: sh lost two djnz).  Strings and the
+   one inserted node come from static pools; the pass runs once per unit and the text is printed before the next unit. */
+char	xsb[1024] = {0};
+int	xsn = 0;
+struct node	xsq[4];
+int	xsm = 0;
+
+/* a,b,c concatenated in the static pool */
+char *
+xsc(a, b, c)
+register char *a, *b, *c;
+{
+	register char *r;
+
+	r = xsb + xsn;
+	while (*a)
+		xsb[xsn++] = *a++;
+	while (*b)
+		xsb[xsn++] = *b++;
+	while (*c)
+		xsb[xsn++] = *c++;
+	xsb[xsn++] = 0;
+	return(r);
+}
+
+/* like xins, with a node from the static pool (op MOV, subop sub) */
+xsins(p, s, sub)
+register struct node *p;
+char *s;
+{
+	register struct node *np;
+
+	np = &xsq[xsm++];
+	np->op = MOV;
+	np->subop = sub;
+	np->labno = 0;
+	np->ref = 0;
+	np->refc = 0;
+	np->code = s;
+	np->forw = p->forw;
+	np->back = p;
+	p->forw->back = np;
+	p->forw = np;
+}
+
+/* s is -?%HEX(FP) */
+xfpop(s)
+register char *s;
+{
+	if (*s == '-')
+		s++;
+	if (*s++ != '%')
+		return(0);
+	if (!((*s >= '0' && *s <= '9') || (*s >= 'A' && *s <= 'F')))
+		return(0);
+	return(xend(s, "(FP)"));
+}
+
+/* text of s up to the first comma, in the temporary buffer k (no heap use) */
+char	xtm[2][64];
+
+char *
+xsh(s, k)
+register char *s;
+{
+	register char *r;
+	register n;
+
+	r = xtm[k];
+	for (n = 0; s[n] && s[n] != ',' && n < 62; n++)
+		r[n] = s[n];
+	r[n] = 0;
+	return(r);
+}
+
+xshpass()
+{
+	register struct node *p, *q;
+	register char *c, *m;
+	register i;
+
+	xsn = xsm = 0;
+	for (i = 0; i < 10; i++)
+		xbm[i] = 0;
+	for (p = first.forw; p != 0; p = p->forw) {
+		if (p->op == LABEL || p->op == CALL) {
+			for (i = 0; i < 10; i++)
+				xbm[i] = 0;
+			continue;
+		}
+		if (xisop(p, MOV, BYTE) && (m = xcomma(p->code)) != 0 && m[0] == 'r' && m[1] == 'l' && m[2] >= '0' && m[2] <= '9' && m[3] == 0
+		 && p->code[0] != 'r' && p->code[0] != '@' && p->back->op == XOR && p->back->subop == BYTE
+		 && p->back->code[0] == 'r' && p->back->code[1] == 'h' && p->back->code[2] == m[2] && p->back->code[3] == ','
+		 && p->back->code[4] == 'r' && p->back->code[5] == 'h' && p->back->code[6] == m[2] && p->back->code[7] == 0) {
+			xbm[m[2] - '0'] = xsc(xsh(p->code, 0), "", "");
+		}
+		/* R12 */
+		if (xisop(p, MOV, BYTE) && xpre(p->code, "rl0,rl") && p->code[6] >= '0' && p->code[6] <= '9' && p->code[7] == 0 && xbm[p->code[6] - '0']
+		 && xisop(p->forw, CMP, BYTE) && xpre(p->forw->code, "rl") && p->forw->code[2] == p->code[6] && p->forw->code[3] == ',') {
+			c = xbm[p->code[6] - '0'];
+			p->forw->code = xsc("rl0,", xcomma(p->forw->code), "");
+			p->code = xsc("rl0,", c, "");
+			p = p->forw;
+			continue;
+		}
+		/* R14 */
+		if (xisop(p, MOV, BYTE) && (m = xcomma(p->code)) != 0 && m[0] == 'r' && m[1] == 'l' && m[2] >= '0' && m[2] <= '9' && m[3] == 0
+		 && xfpop(xsh(p->code, 0)) && xisop(p->forw, BIC, 0) && p->forw->code[0] == 'r' && p->forw->code[1] == m[2] && p->forw->code[2] == ','
+		 && p->back->op == XOR && p->back->subop == BYTE && p->back->code[2] == m[2] && p->back->back->op == MOV && p->back->back->subop == BYTE
+		 && p->back->back->code && xpre(p->back->back->code, "rl") && p->back->back->code[2] == m[2] && p->back->back->code[3] == ','
+		 && p->back->back->code[4] == '@') {
+			xsins(p, xsc(m, ",", xsh(p->code, 0)), BYTE);
+			p = p->forw;
+			continue;
+		}
+		/* R16 */
+		if (p->op == CBR && p->subop == JNE && p->back->op == BIC && p->back->code && xpre(p->back->code, "r2,#%80")
+		 && (q = p->forw) != 0 && (q = q->forw) != 0 && (q = q->forw) != 0 && (q = q->forw) != 0 && q->op == BIT && (q = q->forw) != 0
+		 && q->op == CBR && q->subop == JEQ && q->labno == p->labno) {
+			p->op = XWVAL;
+			p->subop = 0;
+			p->code = "-%1180";
+			continue;
+		}
+		/* R13 */
+		if (xisop(p, MOV, 0) && (m = xcomma(p->code)) != 0 && xrn(m) >= 0 && p->code[0] != '@' && xisop(p->forw, CMP, 0)) {
+			c = xsh(p->code, 0);
+			if (xrn(c) < 0 && xpre(p->forw->code, c) && p->forw->code[xlen(c)] == ',' && xcomma(p->forw->code)[0] == '#') {
+				p->forw->code = xsc(m, ",", xcomma(p->forw->code));
+				p = p->forw;
+				continue;
+			}
+		}
+		/* R11 */
+		if (xisop(p, MOV, 0) && xrn(xsh(p->code, 0)) >= 0 && xrn(xsh(p->code, 0)) < 6 && xrn(xcomma(p->code)) >= 0 && !equstr(xsh(p->code, 0), xcomma(p->code))) {
+			c = xsh(p->code, 1);
+			m = xcomma(p->code);
+			i = 0;
+			for (q = p->forw; q != 0; q = q->forw) {
+				if (xisop(q, CMP, 0) && xpre(q->code, c) && q->code[xlen(c)] == ',' && q->code[xlen(c) + 1] == '#')
+					i = 1;
+				else if (!((xisop(q, TST, 0) && equstr(q->code, m)) || q->op == CBRS || q->op == JBR
+				 || (xisop(q, MOV, 0) && xcomma(q->code) != 0 && equstr(xcomma(q->code), m))))
+					break;
+			}
+			if (i) {
+				for (q = p->forw; q != 0; q = q->forw) {
+					if (xisop(q, CMP, 0) && xpre(q->code, c) && q->code[xlen(c)] == ',' && q->code[xlen(c) + 1] == '#')
+						q->code = xsc(m, ",", xcomma(q->code));
+					else if (!((xisop(q, TST, 0) && equstr(q->code, m)) || q->op == CBRS || q->op == JBR
+					 || (xisop(q, MOV, 0) && xcomma(q->code) != 0 && equstr(xcomma(q->code), m))))
+						break;
+				}
+				p = q->back;
+			}
+		}
+	}
+}
 #endif
