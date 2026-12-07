@@ -164,7 +164,7 @@ def test_fehlerpfade(tmp_path):
     com = _com()
     faelle = [
         ("fehlt", {"M8KBOOT.COM": com}, "MUTOS.SYS NOT FOUND"),
-        ("zugross", {"M8KBOOT.COM": com, "MUTOS.SYS": b"\x55" * (65536 + 128)}, "OVER 53 KB"),
+        ("zugross", {"M8KBOOT.COM": com, "MUTOS.SYS": b"\x55" * (65536 + 128)}, "OVER 58 KB"),
     ]
     for name, dat, text in faelle:
         a = os.path.join(arbeit, name)

@@ -7,7 +7,7 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 
 1. Lade-ROM UL4 bootet die **4-Floppy-CP/A-Systemdiskette** (`@OS.COM` aus der Workbench-Variante `gide_a5120` mit `anzdisk = 4`, Konfiguration `mutos_io/cpa/system/konfig.txt`): Laufwerke A:-D:, GIDE E: bis L:, RTC D5H, `A>`.
 2. Am Prompt `M8KBOOT` tippen (**kein Autostart**).  `M8KBOOT.COM` (`mutos_io/cpa/src/m8kboot.mac`) liest `MUTOS.SYS` per BDOS in 4-KB-Stuecken ueber das Fenster 4000H-7FFFH in EM-Segment 0,
-   schreibt die Konfigurationstabelle nach EM `D600H` (§8),
+   schreibt die Konfigurationstabelle nach EM `EB80H` (§8),
    prueft die Lage des **eingebetteten** `mutoscpa`-Abbilds gegen den BIOS-Anfang, schiebt es mit `LDIR` nach 9000H und springt dorthin (§9, seit Plan 54 K7; keine Datei `MUTOSIO.IMG` mehr); der U8001 bleibt im Reset.  `M8KBOOT K` laedt nur den Kernel und startet den U8001 (Abnahmebetrieb).
 3. `mutoscpa` (`mutos_io/cpa/src/mutoscpa.mac`): Bedienmaske ueber BIOS `CONOUT` (Disketten waehlen, `r`), dann Start des U8001; Platte ueber die BIOS-Einspruenge `SELDSK`/`SETTRK`/`SETSEC`/`SETDMA`/`READ`/`WRITE` (synchron),
    Tastatur ueber `CONST`/`CONIN` im 50-Hz-ISR, Drucker als Treiberkern `PRN_*` (aus `IFSSPR`, E7 (b), Standard 7 Bit / ungerade Paritaet / 2 Stoppbits, einstellbar §7), Vektoren in der CP/A-Tabelle F700H.
@@ -120,7 +120,7 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 
 ## 8. Konfigurationstabelle im EM (Plan 54 K5)
 
-`M8KBOOT` schreibt in **beiden** Betriebsarten nach dem Kernel und bevor irgendetwas den U8001 freigibt einen 128-B-Record nach EM-Segment 0, `D600H`..`D67FH` (Routine `WRTAB`, Aufbau im Lesepuffer `8200H`, Kopie mit `COPYEM`): 24 Byte Tabelle im Layout `doc/plan/54a_k6_detail.md` §2.1, der Rest 0.
+`M8KBOOT` schreibt in **beiden** Betriebsarten nach dem Kernel und bevor irgendetwas den U8001 freigibt einen 128-B-Record nach EM-Segment 0, `EB80H`..`EBFFH` (Routine `WRTAB`, Aufbau im Lesepuffer `8200H`, Kopie mit `COPYEM`): 24 Byte Tabelle im Layout `doc/plan/54a_k6_detail.md` §2.1, der Rest 0.
 
 | Offset | Inhalt |
 |---|---|
@@ -132,12 +132,13 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 
 * Alter Block (belegte Laenge < 40): Format 0, Laufwerk `0FFH`.
 * **Unbekannte Format-ID (>= 2): Abbruch** `M8KBOOT: UNKNOWN DISK FORMAT IN PATCH BLOCK`, Warmstart nach `A>`, vor dem ersten Dateizugriff.  Grund: ein stilles Ersetzen durch 0 liesse `CFGTAB` (`mutoscpa`) und die EM-Tabelle (Kernel) auseinanderlaufen.
-* **Kernelgrenze:** `MUTOS.SYS` darf hoechstens 428 Records (54 784 B, Ende `D600H`) haben, sonst `MUTOS.SYS EMPTY OR OVER 53 KB` (vorher 64 KB).  (M80 rechnet `0D600H/128` vorzeichenbehaftet, daher steht 428 als Zahl in der Quelle.)
+* **Kernelgrenze:** `MUTOS.SYS` darf hoechstens 471 Records (60 288 B, Ende `EB80H`) haben, sonst `MUTOS.SYS EMPTY OR OVER 58 KB` (vorher 64 KB).  (M80 rechnet `0EB80H/128` vorzeichenbehaftet, daher steht 428 als Zahl in der Quelle.)
+* **Lage seit 2026-12-07:** `EB80H` (Entscheidung des Projektinhabers), vorher `D600H` (K5).  Grund: unter der Tabelle bleibt der freie Bereich `D586H`..`EB7FH` (5626 B) am Stueck fuer groessere Kerneltabellen (`doc/system/befund.md`).  Die Messungen unten wurden an der neuen Adresse mit dem Original-Kernel wiederholt (`tests/test_plus_cpa_k5.py`); mit dem `mutos-plus`-Kernel nur an der alten Adresse gemessen.
 * Noch **niemand wertet die Tabelle aus**: Kernel (K6.1) und `mutoscpa` (K6.2) behandeln jede Einheit wie bisher; ein im Block eingetragenes Format 1 bleibt bis dahin wirkungslos.
 
 **Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k5.py`):
-* EM-Segment 0 vorher mit einem Muster gefuellt; `M8KBOOT K` (Halt vor der Freigabe des U8001) und `M8KBOOT` (Halt bei 9000H), je mit Standardblock, mit Block `Format 0 0 0 1, Laufwerke FF 2 0 3` und mit Block der Laenge 31: Kernel `0000H..8DFFH` == Datei, `D600H..D67FH` == Soll, **alle uebrigen Byte des Segments unveraendert**.
-* Boot und Arbeitstests ueber CP/A (`cpa_lauf.boot`, `bewerten: no failure`) mit rohem Watchpoint `wpa em:D600..D67F` (U880 und U8001, Lesen und Schreiben) ab `A>`: 128 Schreibzugriffe des U880 (`M8KBOOT`), danach **kein Schreibzugriff**; der Auszug an der Bedienmaske und am Ende ist gleich dem Soll.
+* EM-Segment 0 vorher mit einem Muster gefuellt; `M8KBOOT K` (Halt vor der Freigabe des U8001) und `M8KBOOT` (Halt bei 9000H), je mit Standardblock, mit Block `Format 0 0 0 1, Laufwerke FF 2 0 3` und mit Block der Laenge 31: Kernel `0000H..8DFFH` == Datei, `EB80H..D67FH` == Soll, **alle uebrigen Byte des Segments unveraendert**.
+* Boot und Arbeitstests ueber CP/A (`cpa_lauf.boot`, `bewerten: no failure`) mit rohem Watchpoint `wpa em:EB80..EBFF` (U880 und U8001, Lesen und Schreiben) ab `A>`: 128 Schreibzugriffe des U880 (`M8KBOOT`), danach **kein Schreibzugriff**; der Auszug an der Bedienmaske und am Ende ist gleich dem Soll.
 * Befund: der U8001 **liest** den Record genau einmal (128 Byte, `copyseg`, PC `<<0>>%05BE` im Original): `newproc` von Prozess 0 kopiert das ganze Kernelsegment (`proc[0].p_addr = 0`, 256 Klicks) fuer den ersten Prozess.  Das ergaenzt die Aussage "kein Kernelbefehl adressiert ihn" in `doc/system/befund.md`; der Inhalt von Segment 0 bleibt davon unberuehrt.
 * Dasselbe mit dem natuerlich gebauten `mutos-plus`-Kernel (P3.4, `gastbau.py bauen`, 36 352 B, sha256 `a0e2a9c5...97e25`; `K1520_PLUS_KERNEL=<datei>`): `bewerten: no failure`, 128 Schreib- (nur `M8KBOOT`) und 128 Lesezugriffe (PC `<<0>>%05BE`).
 
@@ -158,7 +159,7 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 
 * **Verschieben:** `DI`, `LD HL,0680H`, `LD DE,9000H`, `LD BC,3968H`, `LDIR`.  Quelle (bis 3FE7H) und Ziel (ab 9000H) ueberlappen nicht, daher kein `LDDR` mehr.  Das Ziel ueberschreibt das Pufferende (9000H-91FFH, nach der EM-Tabelle tot) und das BDOS.
 * **Danach noch gebraucht:** nur der Patch-Block (0180H, Kopie der Bytes 31..46 nach `CFGTAB`) und der Code unter 0680H; weder Stapel noch Arbeitsbereich.
-* **Vor dem Ueberschreiben, unveraendert:** `OVERBI` (`9000H+3968H` > BIOS-Anfang; Meldung jetzt `M8KBOOT: IMAGE REACHES INTO THE BIOS`) und `I = F7H`.  Die EM-Tabelle bei `D600H` (§8) ist unveraendert.
+* **Vor dem Ueberschreiben, unveraendert:** `OVERBI` (`9000H+3968H` > BIOS-Anfang; Meldung jetzt `M8KBOOT: IMAGE REACHES INTO THE BIOS`) und `I = F7H`.  Die EM-Tabelle bei `EB80H` (§8) ist unveraendert.
 * **Grenze:** das Abbild darf hoechstens um **24 B** wachsen (3FE8H -> 4000H); der Code hat 94 B Luft (dazu die ungenutzten 125 B `0103H-017FH` vor dem Patch-Block).  Waechst das letzte Segment von `mutoscpa` (C8B6H) darueber hinaus, muss der Plan geaendert werden (`build.py` bricht ab).
 
 **Bau** (`mutos_io/cpa/build.py`): M80/LINKMT bauen nur den Code; `build.py` fuellt ihn mit 00H bis `IMGSRC` auf, haengt `abbild()` an und fuellt auf 128 B.  `IMGSRC`, `IMGLEN`, `IMGDST` stehen nur als `EQU` in `m8kboot.mac`; `build.py` liest sie dort.  Abbruch: Code laenger als `IMGSRC`-100H, `len(abbild()) != IMGLEN`, Abbild ueber 4000H.  Der Schritt haengt an `cpm_bau.baue` und gilt damit fuer Bau, `--out` und `--check`.  `--check` prueft zusaetzlich (`pruefe_einbettung`): Abbild an Offset 0580H byteweise == `abbild()`, nur 00H dahinter, die Befehlsfolge `LD HL / LD DE / LD BC / LDIR` mit genau diesen drei Werten und `LD HL,C968H` der BIOS-Pruefung.  `cpa_disk.bootdiskette` ersetzt das Abbild in der `.COM` durch ein frisches `abbild()` (wie frueher die frisch gebaute `MUTOSIO.IMG`).

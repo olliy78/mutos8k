@@ -23,7 +23,7 @@ Stand 2026-12-07.  Ergaenzt Plan 54 (§4, §5 K6).  Ziel dieses Dokuments: K6 so
 
 ### 2.1 Konfigurationstabelle im EM (K5 schreibt, K6.1 liest)
 
-Lage **EM-Segment 0, Adresse `D600`** (Recordgrenze, im freien Bereich).  Geschrieben von **`M8KBOOT`** (hat die EM-Fensterroutinen `COPYEM`, laeuft vor dem Ueberschreiben des BDOS; Fehler gehen nach CP/A zurueck) --
+Lage **EM-Segment 0, Adresse `EB80`** (Recordgrenze, im freien Bereich).  Geschrieben von **`M8KBOOT`** (hat die EM-Fensterroutinen `COPYEM`, laeuft vor dem Ueberschreiben des BDOS; Fehler gehen nach CP/A zurueck) --
 nicht von `mutoscpa` (aendert die Festlegung in Plan 54 §4).  Geradzahlig ausgerichtet (Z8001-Wortzugriff), 24 Byte, grossendig wie der Kernel:
 
 | Offset | Groesse | Inhalt |
@@ -38,8 +38,8 @@ nicht von `mutoscpa` (aendert die Festlegung in Plan 54 §4).  Geradzahlig ausge
 
 Blockzahl 16 Bit genuegt (`mutoscpa` begrenzt `bn < 4000H`); fuer Formate ab 16384 Bloecken (GIDE, Plan 51) wird Version 2 mit 32 Bit noetig -- dann ist die Version das Merkmal.
 Format 0 schreibt `M8KBOOT` **immer** mit Blockzahl 608 (nicht weglassen): ein veralteter Inhalt von frueheren Laeufen darf nie wirken.
-**Umgesetzt in K5** (2026-12-07, `doc/plus/cpa.md` §8) im Layout oben, mit diesen Festlegungen: geschrieben wird der ganze Record `D600..D67F` (Rest 0); Laufwerk roh aus dem Patch-Block (`FF` = nicht festgelegt);
-Format-ID >= 2 -> `M8KBOOT` bricht ab (kein Ersatz durch 0); `MUTOS.SYS` hoechstens 428 Records.  *Gemessen:* der Kernel schreibt dort nicht; `newproc` von Prozess 0 liest ganz Segment 0 einmal (`copyseg`).
+**Umgesetzt in K5** (2026-12-07, `doc/plus/cpa.md` §8) im Layout oben, mit diesen Festlegungen: geschrieben wird der ganze Record `EB80..EBFF` (Rest 0); Laufwerk roh aus dem Patch-Block (`FF` = nicht festgelegt);
+Format-ID >= 2 -> `M8KBOOT` bricht ab (kein Ersatz durch 0); `MUTOS.SYS` hoechstens 471 Records.  *Gemessen:* der Kernel schreibt dort nicht; `newproc` von Prozess 0 liest ganz Segment 0 einmal (`copyseg`).
 
 *Restrisiko (angenommen):* Wird der Kernel ohne `M8KBOOT` (UDOS-Weg) geladen und der EM-Speicher blieb seit einem CP/A-Lauf erhalten, gilt die alte Tabelle; die UDOS-`mutos_io` kann Format 1 nicht -- unter UDOS ist Format 1 nicht vorgesehen.
 
@@ -49,7 +49,7 @@ Format-ID >= 2 -> `M8KBOOT` bricht ab (kein Ersatz durch 0); `MUTOS.SYS` hoechst
 /* kernel/h/m8kc.h -- configuration table of M8KBOOT (plan 54a 2.1) */
 struct m8kcu { char mu_fmt; char mu_drv; unsigned mu_blks; };
 struct m8kc  { char mc_mag[4]; char mc_ver; char mc_n; int mc_res; struct m8kcu mc_u[4]; };
-#define M8KC	((struct m8kc *)0xD600)
+#define M8KC	((struct m8kc *)0xEB80)
 ```
 ```c
 /* rk.c: block limit of unit u; 0x260 unless the loader left a valid table */
@@ -95,7 +95,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 | Schritt | Inhalt | Voraussetzung | Abnahme (alle automatisch, `gast`-Test) | Risiko |
 |---|---|---|---|---|
 | K6.0 | Tabelle §2.1 und Formatbyte in K3 festlegen | K1..K3 laufen | Tabellenlage in K3/K5-Auftraege uebernommen (diese Datei ist die Vorgabe) | gering |
-| K6.1 | Kernel: `m8kc.h`, `rkblks`, `m8kcid`; natuerlicher Kernelbau | K5 (Tabelle wird geschrieben) | (a) ohne Tabelle (Debugger loescht `D600`): Arbeitstests `bewerten: no failure`, Block 608 -> `ENXIO`; (b) mit Tabelle Blockzahl 1440 fuer Einheit 3: Block 1000 wird nicht abgewiesen; (c) Marke `M8KCFG1` im Kernelabbild | mittel: erste Kerneländerung; Gegenmittel: Text oben fertig, Kernel-Modulbau im Gast wie Plan 47 |
+| K6.1 | Kernel: `m8kc.h`, `rkblks`, `m8kcid`; natuerlicher Kernelbau | K5 (Tabelle wird geschrieben) | (a) ohne Tabelle (Debugger loescht `EB80`): Arbeitstests `bewerten: no failure`, Block 608 -> `ENXIO`; (b) mit Tabelle Blockzahl 1440 fuer Einheit 3: Block 1000 wird nicht abgewiesen; (c) Marke `M8KCFG1` im Kernelabbild | mittel: erste Kerneländerung; Gegenmittel: Text oben fertig, Kernel-Modulbau im Gast wie Plan 47 |
 | K6.2 | `mutoscpa`: Formatbyte, linearer Weg | K3, K6.0 | (a) `build.py --check`, Segmentwaechter; (b) Format 0 unveraendert: Arbeitstests ueber CP/A wie `c4_2` ohne Fehlschlag, Laufzeit +-5 %; (c) Format 1: `blktest`-Lauf liest Bloecke 0..1439 einer `wega_ds80_9x512`-Diskette, alle gleich `n*512` des DiskTool-Abbilds | mittel: Assembler an festen Adressen; Gegenmittel: Rechenweg oben, Waechter |
 | K6.3 | Ende-zu-Ende Datenplatte (`/mnt`, Einheit 3, Format 1): `create --blocks 1440`, im Gast `mount`, Dateien schreiben bis `no space`, `umount`; Host liest mit DiskTool `get` und vergleicht | K6.1, K6.2 | alle Dateien byteweise gleich; Diskette ganz gefuellt; `icheck`/`df` melden keine Fehler; **volle Diskette** ist Pflicht | mittel: Fehler zeigen sich erst bei hohen Blocknummern |
 | K6.4 | Werkzeuge pruefen (`mkfs` im Gast mit 1440 Bloecken, `icheck`, `dcheck`, `ncheck`, `df`) und -- falls noetig -- Tabellen vergroessern (V7-Text kommentiert, nach Plan 49 B4) | K6.3 | gleiche Gastlaeufe wie K6.3 auf frischer Diskette mit Geisterdateien (Verzeichnisbaum) | gering bis mittel (Annahme §1.8) |

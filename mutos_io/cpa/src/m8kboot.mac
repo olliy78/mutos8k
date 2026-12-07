@@ -23,8 +23,8 @@
 ;   wait for PIO A bit 6 (8-bit mode), LDIR, OUT (0A9H),3CH, EI.  The copy loop and the
 ;   stack lie outside the window (the TPA is not touched by the window mapping).
 ; Configuration table (plan 54 K5, layout plan 54a 2.1): in both modes, after the kernel and before anything starts the
-;   U8001, one 128-byte record is written to EM segment 0, D600H..D67FH (free range D586H..EC00H, never touched by the
-;   kernel): 24 bytes of table, the rest 0.  Therefore the kernel file must end at or below D600H.
+;   U8001, one 128-byte record is written to EM segment 0, EB80H..EBFFH (free range D586H..EC00H, never touched by the
+;   kernel): 24 bytes of table, the rest 0.  Therefore the kernel file must end at or below EB80H.
 ; All BDOS calls come first; only after the last one the BDOS is overwritten (LDIR; source and destination do not
 ; overlap, IMGSRC+IMGLEN <= 4000H < IMGDST).
 ; Errors before that print a text through BDOS 9 and end with a warm boot.
@@ -37,8 +37,8 @@ IMGSRC	EQU	0680H		; embedded image: file offset IMGSRC-100H, a record boundary (
 IMGLEN	EQU	3968H		; length of the image (build.abbild()), 14696 bytes
 IMGDST	EQU	9000H		; load and start address of mutoscpa
 RECSIZ	EQU	128
-TABADR	EQU	0D600H		; EM address of the configuration table (record boundary)
-KRECS	EQU	428		; kernel limit = TABADR/128 records (literal: M80 divides signed), below the table
+TABADR	EQU	0EB80H		; EM address of the configuration table (record boundary)
+KRECS	EQU	471		; kernel limit = TABADR/128 records (literal: M80 divides signed), below the table
 ; work area outside the file, the image and the window; every cell is written before it is read
 ICOUNT	EQU	8000H		; K mode: INT-16 counter (word)
 BIOSLO	EQU	8002H		; BIOS start (WBOOT - 3)
@@ -193,7 +193,7 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,H
 	OR	L
 	JP	Z,BIGSYS	; empty file
-	CALL	WRTAB		; configuration table -> EM D600H (both modes, U8001 still in reset)
+	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in reset)
 	JP	C,NOEM
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
 	LD	A,(MODEK)
@@ -526,7 +526,7 @@ T_NOEM:	DEFM	'M8KBOOT: NO EM'
 	DEFB	13,10,'$'
 T_NOSY:	DEFM	'M8KBOOT: MUTOS.SYS NOT FOUND'
 	DEFB	13,10,'$'
-T_BIGS:	DEFM	'M8KBOOT: MUTOS.SYS EMPTY OR OVER 53 KB'
+T_BIGS:	DEFM	'M8KBOOT: MUTOS.SYS EMPTY OR OVER 58 KB'
 	DEFB	13,10,'$'
 T_OVER:	DEFM	'M8KBOOT: IMAGE REACHES INTO THE BIOS'
 	DEFB	13,10,'$'

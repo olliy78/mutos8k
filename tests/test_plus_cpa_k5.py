@@ -1,7 +1,7 @@
-"""Guard for plan 54 K5: the configuration table of M8KBOOT in EM segment 0 at D600H (layout plan 54a 2.1).
+"""Guard for plan 54 K5: the configuration table of M8KBOOT in EM segment 0 at EB80H (layout plan 54a 2.1).
 
 Guest (`gast`): (a) the loader writes exactly one 128-byte record (table + zeros) and the kernel, nothing else in EM segment 0
-(the segment is filled with a pattern first); (b) boot + work tests over CP/A leave D600H..D67FH untouched, a raw watchpoint
+(the segment is filled with a pattern first); (b) boot + work tests over CP/A leave EB80H..EBFFH untouched, a raw watchpoint
 sees no write after the loader's own 128 writes and one read of
 the record (fork of process 0 copies segment 0).  (b) with the natural mutos-plus kernel needs K1520_PLUS_KERNEL=<file>.
 """
@@ -16,7 +16,7 @@ from test_plus_cpa_lader import (KERNEL_LEN, _com, _kernel, _lauf, _mit_block, _
 import cpa_lauf  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 
 gast = pytest.mark.gast
-TAB = 0xD600
+TAB = 0xEB80
 SATZ = 128
 
 
@@ -94,11 +94,11 @@ def test_unbekanntes_format(tmp_path):
 
 @gast
 def test_kernel_bis_an_die_tabelle(tmp_path):
-    """A kernel file that would reach D600H is refused (429 records)."""
+    """A kernel file that would reach EB80H is refused (472 records)."""
     _need()
     log = _lauf(str(tmp_path), {"M8KBOOT.COM": _com(), "MUTOS.SYS": b"\x55" * (TAB + SATZ)},
                 ["keys M8KBOOT\\r", 'gscreen "M8KBOOT: " 400000000', "g 60000000", "screen"])
-    assert "OVER 53 KB" in cpa.schirm(log)
+    assert "OVER 58 KB" in cpa.schirm(log)
 
 
 def _mit_wache(arbeit, original):
@@ -107,11 +107,11 @@ def _mit_wache(arbeit, original):
         text, nr = original(a, disketten, befehle, frist, schirm)
         z = text.splitlines()
         i = z.index('gscreen "A>" 300000000') + 1
-        z[i:i] = ["wpa em:D600..D67F"]
+        z[i:i] = ["wpa em:EB80..EBFF"]
         i = z.index('gscreen "ready (r)" 300000000') + 1
-        z[i:i] = ["save %s/vor.bin em:D600 128" % arbeit]
+        z[i:i] = ["save %s/vor.bin em:EB80 128" % arbeit]
         assert z[-1] == "q"
-        z[-1:] = ["save %s/nach.bin em:D600 128" % arbeit, "wl", "q"]
+        z[-1:] = ["save %s/nach.bin em:EB80 128" % arbeit, "wl", "q"]
         return "\n".join(z) + "\n", nr
     return skript
 
