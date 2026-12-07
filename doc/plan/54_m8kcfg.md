@@ -61,7 +61,18 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 | K5 | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
 | K6 | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
 
-Reihenfolge K1 -> K2 -> K3 -> K4; K5/K6 nach Plan 49 B1.  Jedes AP klein; Gastlaeufe im Hintergrund mit Frist (CLAUDE.md).
+| K7 | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv/Emulatorprojekt abgestimmt |
+
+Reihenfolge K1 -> K2 -> K3 -> K4 -> K5 -> **K7** -> K6 (Detailplan: `doc/plan/54a_k6_detail.md`; K6 wird danach auf den umgebauten Lader aufgesetzt).  Jedes AP klein; Gastlaeufe im Hintergrund mit Frist (CLAUDE.md).
+
+## 5a. Entwurf K7: Abbild in der `.COM` (Entscheidung des Projektinhabers 2026-12-07)
+
+* **Idee:** `MUTOSIO.IMG` (14 696 B, `build.py abbild`) wird hinter den Lader-Code in `M8KBOOT.COM` gelegt; `M8KBOOT` verschiebt es nach dem Laden des Kernels mit `LDIR` nach `9000H` (Quelle < `4000H`, Ziel `9000H`: keine Ueberlappung, daher kein `LDDR` mehr).  Der Kernel (`MUTOS.SYS`, 36 352 B) bleibt eine eigene Datei: Lader + Kernel passen nicht zugleich ins TPA (bis `BBFFH`).
+* **Speicherplan (zu entwerfen im ersten Schritt von K7, *Annahme*):** Code und Patch-Block bleiben unten (Patch-Block weiter bei Dateioffset 128); das Abbild folgt auf einer 128-B-Grenze; der Lesepuffer `BUF` (heute `1000H..1FFFH`) und der Stapel wandern an eine Stelle, die weder das Abbild noch das EM-Fenster `4000H..7FFFH` beruehrt (z. B. `8000H..`); die Kopierschleife und der Stapel liegen ausserhalb des Fensters (Regel aus dem Kopf von `m8kboot.mac`).
+* **Entfaellt:** Lesen des Abbilds ueber BDOS, `NOIMG`, `BIGIMG`, Abbildname im Patch-Block (Block-Version bleibt, das Feld wird reserviert/ignoriert).  **Bleibt:** `OVERBI` (Abbild reicht ins BIOS), Pruefung `I = F7H`.
+* **Bau:** `build.py` setzt `m8kboot.com` aus Code und `abbild()` zusammen; `--check` vergleicht das eingebettete Abbild byteweise mit `abbild()` und die Adresse der Konfigurationsflaeche (K3) mit der Marke `CFGTAB`.  `mutoscpa.bin` bleibt als Zwischenergebnis; `MUTOSIO.IMG` wird weiter als Ausgabedatei erzeugt, solange das Emulatorprojekt (`tools/mutos8000/bau_cpa.py`, Archiv aus `cpa_export.py`) nicht angepasst ist.
+* **Zu messen:** Startzeit von `A>` bis zum Lader mit 16 KB statt 1,4 KB (*nicht gemessen*); `M8KCFG` bleibt unberuehrt (liest nur Record 1).
+* **Abstimmung:** Aenderung am Archivformat betrifft das Emulatorprojekt (`a5120emu`, *nicht hier*) -- dort anzeigen, nicht selbst aendern.
 
 ## 6. Offene Fragen
 
