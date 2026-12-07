@@ -45,7 +45,21 @@ Stand 2026-12-07, Branch `us-wk-w7w` (von `us-wk-w7v`, nicht gemergt).  Vorgaeng
 * Hinweis: die xcc-Buchstabenwahl je Modul liest `work/bau/neu_s/*.s` aus dem letzten Normalbau; fuer das neue `as_main.c` ist das der alte Text
   (Ergebnis: plain `cc -O`).  Die Groessen der verschobenen Funktionen sind unveraendert; ein Normalbau `bau as` frischt neu_s auf.
 
+## Dritter Schritt: `exprdo` und `secdir`
+Weg: Schnipsel im Gast (ausgelieferter c2, wie fuer `as_main.c`), Vergleich mit einer normalisierten Befehlsfolge des Originals
+(Hilfsskript im Sitzungsverzeichnis, nicht eingecheckt), dann Gesamtbau.
+* `exprdo` (3620, 548 B) jetzt GLEICH.  Der Fall `0x3D3B` war falsch abgelesen: c1 verteilt den `switch` per `op % 3` (Tabelle 6C06 mit drei Ketten,
+  verglichen wird `op / 3`); Kette 1 hat `0x1469` -> `0x1469*3+1 = 0x3D3C` = `'<='`.  Mit dem falschen Wert waehlte c1 vier Ketten.
+  Dazu: ein gemeinsamer `error`-Aufruf fuer unaer und binaer (binaere Faelle mit `goto out`), Fallfolge wie die Bloecke des Originals
+  (`<`, `<=`, `>`, `>=`, `=`, `+`, `-`, 0x11E, 0x11F, `*`, `/`, 0x121, 0x123, 0x122, 0x120), unaeres Minus als `*= -1` (`MULTL #-1`).
+* `secdir` (3B78): im Schnipsel befehlsgleich (119/119).  Ein `error` als erster Fall des zweiten `switch` (`default: bad:`), der erste `switch` erreicht ihn mit
+  `default: goto bad` (c2 lenkt den Tabelleneintrag um) und hat keine Anweisung hinter sich, daher legt c2 die Vergleichskette direkt hinter die Tabelle;
+  Rumpffolge 4, 5, 2; die Namensschleife springt direkt zum Buchstaben-`switch`; nur `if (*(p = yytext + 8))` laedt das Byte zuerst (vier Formen probiert).
+* Gesamtbau (507 s): text 22310, data 13680, 7264 von 35798 Byte an gleicher Stelle, 4713/5891 matching.  data ist jetzt 26 B zu klein.
+* Rest in `secdir`: `TEST R10` statt `TEST R13` -- die c2x-Regel R5 (`ld rA,rB ; test rB` -> `test rA`) feuert, der alte c2 nicht.  Scan aller Original-Listings
+  (Quelle `rB` >= r8): R5 gefeuert in c2 und sh (davor `INC`/`JR`), stehen geblieben in as 3B7C und c0 2E7A (davor `ld rB,MEM`).  Vorschlag: Ausnahme
+  "rB >= r8 und der Befehl davor laedt rB aus dem Speicher" -- c2x-Aenderung, braucht Neubau von c2x und Gegenprobe der G-Programme.
+
 ## Offen
-1. `exprdo` (3620): die Vergleichskonstanten der Operatoren weichen ab (Original `cp r2,#%146A`, gebaut `#%0F4F`) und die Meldung steht im Original nur einmal;
-   ebenso `asmdir` (" unimplmented ASSDIR").
+1. R5-Ausnahme in c2x (siehe oben), danach `secdir` gleich.
 2. 0AA8 (+20 B), 13C8 (Blocklage), `mkpair` (`and r3,#%FFFF`), Funktionen ab 2DCC, bss -20 B, libc-Teil (`wk_w7v.md`).

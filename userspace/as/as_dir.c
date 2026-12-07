@@ -100,7 +100,11 @@ clsini()
 /* secdir (original 3B78): section/directive switch.  A != 0: A is a cell (name in the cell at +8); K = 2: the section is named
    by the last letter of the name (b/B bss, d/D data, p/P text: section 4, 3, 2), 4: label-fixing directive (value from A+4),
    5: fill up to A+4 with bytes.  A == 0: K = 1 sets the flag gca80, 3 and 6 select section 3, 7 section 2, 4 and 5 clear
-   or set the locality flag g90ce, 0x6F ("o": even the location counter). */
+   or set the locality flag g90ce, 0x6F ("o": even the location counter).  W7w (snippets in the guest, instruction-equal with
+   the shipped c2): ONE error call (string 6EEC once) as the first case of the second switch; the first switch reaches it with
+   default: goto bad (c2 retargets the table entry) and has no statement after it, so c2 lays the compare chain of the second
+   switch right behind the table; case bodies 4, 5, 2; the name loop leaves straight to the letter switch;
+   if (*(p = yytext + 8)) is the only form that loads the byte first. */
 secdir(k, a)
 int k;
 register int *a;
@@ -113,17 +117,31 @@ register int *a;
 	if (a) {
 		secsave();
 		switch (k) {
+		case 4:
+			secsave();
+			g90ce = 1;
+			g9046 = sp[2];
+			*sp = -1;
+			return;
+		case 5:
+			secsave();
+			p = (char *)sp[2];
+			*sp = -1;
+			while ((char *)g9046 < p) {
+				outbyte(0);
+				g9046++;
+			}
+			g90ce = 0;
+			return;
 		case 2:
 			i = 0;
 			for (p = (char *)a + 8; i < 8; i++, p++)
 				if (*p == 0)
-					break;
-			if (i == 8) {
-				p = yytext + 8;
-				if (*p)
-					while (*++p)
-						;
-			}
+					goto sel;
+			if (*(p = yytext + 8))
+				while (*++p)
+					;
+sel:
 			switch (p[-1]) {
 			case 'P':
 			case 'p':
@@ -142,56 +160,40 @@ register int *a;
 			}
 			if (*a == 0)
 				*a = 30;
-			break;
-		case 4:
-			secsave();
-			g90ce = 1;
-			g9046 = sp[2];
-			*sp = -1;
-			break;
-		case 5:
-			secsave();
-			p = (char *)sp[2];
-			*sp = -1;
-			while ((char *)g9046 < p) {
-				outbyte(0);
-				g9046++;
-			}
-			g90ce = 0;
-			break;
+			return;
 		default:
-			error(" unimplmented ASSDIR");
+			goto bad;
 		}
-		return;
 	}
 	switch (k) {
 	default:
+bad:
 		error(" unimplmented ASSDIR");
 		break;
 	case 1:
 		gca80 = 1;
-		break;
+		return;
 	case 0x6F:
 		if (g9046 & 1) {
 			g9046++;
 			outbyte(0);
 		}
-		break;
+		return;
 	case 4:
 		secsave();
 		g90ce = 1;
-		break;
+		return;
 	case 5:
 		secsave();
 		g90ce = 0;
-		break;
+		return;
 	case 7:
 		secsel(2);
-		break;
+		return;
 	case 3:
 	case 6:
 		secsel(3);
-		break;
+		return;
 	}
 }
 

@@ -384,8 +384,10 @@ register unsigned *a;
 /* exprdo (original 3620): evaluates the operation OP on the value cells A and B (B == 0: unary); A is the result, B is
    marked free.  Cell: o_val = value (long), o_ref = relocation reference (0 = absolute).  The original cc compiles the switch
    through a 3-bucket hash (op / 3 compared, op % 3 selects the chain: measured from the table at 6C06), so the case values
-   are plain numbers: the ASCII operators, 0x11E..0x124 (Annahme: | &~ & % << >> ~ of the grammar) and 0x3D3B, 0x3D3E
-   (Annahme: <= and >=). */
+   are plain numbers: the ASCII operators, 0x11E..0x124 (Annahme: | &~ & % << >> ~ of the grammar) and 0x3D3C, 0x3D3E
+   (the character constants '<=' and '>=').  W7w (snippets in the guest, instruction-equal): one error call for both
+   branches (string 6DAD once), the binary cases leave with goto out, case order as the blocks of the original, unary
+   minus as *= -1 (MULTL #-1), 0x3D3C instead of the misread 0x3D3B (that one changed the hash of c1 to 4 chains). */
 struct obj *exprdo(a, op, b)
 register struct obj *a;
 register int op;
@@ -400,79 +402,77 @@ register struct obj *b;
 		case '+':
 			return (a);
 		case '-':
-			a->o_val = -a->o_val;
+			a->o_val *= -1;
 			return (a);
 		case 0x124:
 			a->o_val = ~a->o_val;
 			return (a);
 		}
-		error("unimplemented operation in exprdo");
-		b->o_t = -1;	/* the original really stores through the null pointer here */
-		return (a);
-	}
-	if (op != '-' && op != '+' && a->o_ref)
-		error("illegal expression");
-	switch (op) {
-	case '*':
-		a->o_val = a->o_val * b->o_val;
-		break;
-	case '+':
-		if (a->o_ref && b->o_ref)
+	} else {
+		if (op != '-' && op != '+' && a->o_ref)
 			error("illegal expression");
-		a->o_val += b->o_val;
-		if (a->o_ref == 0)
-			a->o_ref = b->o_ref;
-		break;
-	case '-':
-		a->o_val -= b->o_val;
-		if (a->o_ref && b->o_ref) {
-			r1 = (int *)a->o_ref;
-			r2 = (int *)b->o_ref;
-			if (*r1 != *r2)
-				error("illegal expr");
-			else
-				a->o_ref = 0;
+		switch (op) {
+		case '<':
+			a->o_val = a->o_val < b->o_val;
+			goto out;
+		case 0x3D3C:
+			a->o_val = a->o_val <= b->o_val;
+			goto out;
+		case '>':
+			a->o_val = a->o_val > b->o_val;
+			goto out;
+		case 0x3D3E:
+			a->o_val = a->o_val >= b->o_val;
+			goto out;
+		case '=':
+			a->o_val = a->o_val == b->o_val;
+			goto out;
+		case '+':
+			if (a->o_ref && b->o_ref)
+				error("illegal expression");
+			a->o_val += b->o_val;
+			if (a->o_ref == 0)
+				a->o_ref = b->o_ref;
+			goto out;
+		case '-':
+			a->o_val -= b->o_val;
+			if (a->o_ref && b->o_ref) {
+				r1 = (int *)a->o_ref;
+				r2 = (int *)b->o_ref;
+				if (*r1 != *r2)
+					error("illegal expr");
+				else
+					a->o_ref = 0;
+			}
+			goto out;
+		case 0x11E:
+			a->o_val = a->o_val | b->o_val;
+			goto out;
+		case 0x11F:
+			a->o_val = a->o_val & ~b->o_val;
+			goto out;
+		case '*':
+			a->o_val = a->o_val * b->o_val;
+			goto out;
+		case '/':
+			a->o_val = a->o_val / b->o_val;
+			goto out;
+		case 0x121:
+			a->o_val = a->o_val % b->o_val;
+			goto out;
+		case 0x123:
+			a->o_val = a->o_val >> (int)b->o_val;
+			goto out;
+		case 0x122:
+			a->o_val = a->o_val << (int)b->o_val;
+			goto out;
+		case 0x120:
+			a->o_val = a->o_val & b->o_val;
+			goto out;
 		}
-		break;
-	case '/':
-		a->o_val = a->o_val / b->o_val;
-		break;
-	case '<':
-		a->o_val = a->o_val < b->o_val;
-		break;
-	case '=':
-		a->o_val = a->o_val == b->o_val;
-		break;
-	case '>':
-		a->o_val = a->o_val > b->o_val;
-		break;
-	case 0x11E:
-		a->o_val = a->o_val | b->o_val;
-		break;
-	case 0x11F:
-		a->o_val = a->o_val & ~b->o_val;
-		break;
-	case 0x120:
-		a->o_val = a->o_val & b->o_val;
-		break;
-	case 0x121:
-		a->o_val = a->o_val % b->o_val;
-		break;
-	case 0x122:
-		a->o_val = a->o_val << (int)b->o_val;
-		break;
-	case 0x123:
-		a->o_val = a->o_val >> (int)b->o_val;
-		break;
-	case 0x3D3B:
-		a->o_val = a->o_val <= b->o_val;
-		break;
-	case 0x3D3E:
-		a->o_val = a->o_val >= b->o_val;
-		break;
-	default:
-		error("unimplemented operation in exprdo");
 	}
+	error("unimplemented operation in exprdo");
+out:
 	b->o_t = -1;
 	return (a);
 }
