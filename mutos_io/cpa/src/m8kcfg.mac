@@ -7,6 +7,9 @@
 ;   0..5 'M8KCFG'  6 version (1)  7 used length (31..127)  8..18 kernel name (FCB form)
 ;   19..29 image name (FCB form)  30 load drive (0 = current, 1 = A: ...)  127 checksum
 ;   (sum of all 128 bytes = 0 mod 256).
+; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
+;   36..39 format id per unit (not asked here, passed on; plan 54a K6).  A block of the used length 31 (K1) counts as the defaults
+;   (0FFH x4, 0, 0 x4): they are filled in after reading, and saving writes the used length 40.
 ; Only record 1 is read (BDOS 33) and written (BDOS 34); no other record of the file is touched.
 ; Block invalid (signature, version, length, checksum) -> message, nothing is written.
 ; Dialog: every value is asked ("Kernel file name [MUTOS.SYS]: "); Return alone keeps the value.
@@ -52,6 +55,7 @@ CLRLP:	LD	(HL),0
 	CALL	CHKBLK
 	LD	DE,T_BAD
 	JP	NZ,DIE
+	CALL	UPGRADE		; K3 fields of an older block := defaults
 ; --- dialog: the values are changed in place in REC (written only after Y) ---------------------
 	LD	DE,T_KRN
 	LD	HL,REC+8
@@ -60,6 +64,8 @@ CLRLP:	LD	(HL),0
 	LD	HL,REC+19
 	CALL	ASKNAM
 	CALL	ASKDRV
+	CALL	ASKUNITS
+	CALL	ASKAUTO
 	LD	DE,T_SUM
 	CALL	PRTS
 	LD	DE,T_KRS
@@ -78,6 +84,43 @@ CLRLP:	LD	(HL),0
 	CALL	PRTS
 	LD	A,(REC+30)
 	CALL	PRDRV
+	LD	DE,T_CRLF
+	CALL	PRTS
+	LD	B,0			; units 0..3: drive
+SUMUN:	PUSH	BC
+	LD	DE,T_UNS
+	CALL	PRTS
+	POP	BC
+	PUSH	BC
+	LD	A,B
+	ADD	A,'0'
+	LD	E,A
+	CALL	PUTC
+	LD	DE,T_UNS2
+	CALL	PRTS
+	POP	BC
+	PUSH	BC
+	LD	C,B
+	LD	B,0
+	LD	HL,REC+31
+	ADD	HL,BC
+	LD	A,(HL)
+	CALL	PRUDRV
+	LD	DE,T_CRLF
+	CALL	PRTS
+	POP	BC
+	INC	B
+	LD	A,B
+	CP	4
+	JR	C,SUMUN
+	LD	DE,T_AUS
+	CALL	PRTS
+	LD	DE,T_YES
+	LD	A,(REC+35)
+	OR	A
+	JR	NZ,SUMAU
+	LD	DE,T_NO
+SUMAU:	CALL	PRTS
 	LD	DE,T_CRLF
 	CALL	PRTS
 	LD	DE,T_SAVE
@@ -235,6 +278,149 @@ AD4:	OR	A
 ADBAD:	LD	DE,T_BADD
 	CALL	PRTS
 	JR	ASKDRV
+; --- UPGRADE: block of the used length < 40 (K1): fields 31..39 := defaults, used length := 40 -------------------
+UPGRADE:
+	LD	A,(REC+7)
+	CP	40
+	RET	NC
+	LD	HL,DEFK3
+	LD	DE,REC+31
+	LD	BC,9
+	LDIR
+	LD	A,40
+	LD	(REC+7),A
+	RET
+; --- ASKUNITS: drive of every unit; a drive used by two units is refused as a whole (asked again from unit 0) --------
+ASKUNITS:
+	LD	B,0
+AUNEXT:	PUSH	BC
+	LD	A,B
+	ADD	A,'0'
+	LD	(T_UNQ+5),A
+	LD	DE,T_UNQ
+	CALL	PRTS
+	POP	BC
+	PUSH	BC
+	LD	C,B
+	LD	B,0
+	LD	HL,REC+31
+	ADD	HL,BC
+	LD	A,(HL)
+	CALL	PRUDRV
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN
+	OR	A
+	JR	Z,AUKEEP
+	LD	A,(INBUF+2)
+	CP	'*'
+	JR	NZ,AU1
+	LD	A,0FFH
+	JR	AU3
+AU1:	CP	'a'
+	JR	C,AU2
+	CP	'z'+1
+	JR	NC,AUBAD
+	AND	5FH
+AU2:	CP	'A'
+	JR	C,AUBAD
+	CP	'D'+1
+	JR	NC,AUBAD
+	SUB	'A'		; A: -> 0
+AU3:	LD	C,A
+	LD	HL,INBUF+3
+	LD	A,(HL)
+	CP	':'
+	JR	NZ,AU4
+	INC	HL
+	LD	A,(HL)
+AU4:	OR	A
+	JR	NZ,AUBAD
+	LD	A,C
+	POP	BC
+	PUSH	BC
+	LD	C,B
+	LD	B,0
+	LD	HL,REC+31
+	ADD	HL,BC
+	LD	(HL),A
+AUKEEP:	POP	BC
+	INC	B
+	LD	A,B
+	CP	4
+	JR	C,AUNEXT
+	CALL	DUPDRV		; Z = no drive twice
+	RET	Z
+	LD	DE,T_DUP
+	CALL	PRTS
+	JR	ASKUNITS
+AUBAD:	POP	BC
+	LD	DE,T_BADU
+	PUSH	BC
+	CALL	PRTS
+	POP	BC
+	JR	AUNEXT
+; --- DUPDRV: Z = no drive 0..3 occurs twice in REC+31..34 ---------------------------------------------------------
+DUPDRV:	LD	HL,REC+31
+	LD	B,3			; compare unit i with the units behind it
+DUP1:	LD	A,(HL)
+	CP	4
+	JR	NC,DUPNX		; 0FFH: any number of units may ask
+	PUSH	HL
+	PUSH	BC
+DUP2:	INC	HL
+	CP	(HL)
+	JR	Z,DUPHIT
+	DJNZ	DUP2
+	POP	BC
+	POP	HL
+DUPNX:	INC	HL
+	DJNZ	DUP1
+	XOR	A
+	RET
+DUPHIT:	POP	BC
+	POP	HL
+	OR	0FFH
+	RET
+; --- ASKAUTO: autostart Y/N; Return keeps -------------------------------------------------------------------------
+ASKAUTO:
+	LD	DE,T_AUQ
+	CALL	PRTS
+	LD	A,(REC+35)
+	LD	E,'N'
+	OR	A
+	JR	Z,AA1
+	LD	E,'Y'
+AA1:	CALL	PUTC
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN
+	OR	A
+	RET	Z
+	LD	A,(INBUF+3)
+	OR	A
+	JR	NZ,AABAD
+	LD	A,(INBUF+2)
+	AND	5FH
+	CP	'Y'
+	JR	NZ,AA2
+	LD	A,1
+	JR	AA3
+AA2:	CP	'N'
+	JR	NZ,AABAD
+	XOR	A
+AA3:	LD	(REC+35),A
+	RET
+AABAD:	LD	DE,T_BADA
+	CALL	PRTS
+	JR	ASKAUTO
+; --- PRUDRV: A = unit drive (0..3, other = not fixed): print the letter or '*' ----------------------------------------
+PRUDRV:	CP	4
+	LD	E,'*'
+	JP	NC,PUTC
+	ADD	A,'A'
+	LD	E,A
+	JP	PUTC
 ; --- PRDRV: A = drive byte (0 = current): print '*' or the letter ------------------------------------------
 PRDRV:	LD	E,'*'
 	OR	A
@@ -393,6 +579,27 @@ T_BADN:	DEFM	'Invalid name (use NAME.EXT, 8.3, no * or ?)'
 	DEFB	13,10,'$'
 T_BADD:	DEFM	'Invalid drive (use A..P or *)'
 	DEFB	13,10,'$'
+T_UNQ:	DEFM	'Unit n drive (A-D, * = ask in mask) ['
+	DEFB	'$'
+T_BADU:	DEFM	'Invalid drive (use A..D or *)'
+	DEFB	13,10,'$'
+T_DUP:	DEFM	'A drive may serve only one unit: asked again'
+	DEFB	13,10,'$'
+T_AUQ:	DEFM	'Autostart without the operator mask (Y/N) ['
+	DEFB	'$'
+T_BADA:	DEFM	'Invalid answer (use Y or N)'
+	DEFB	13,10,'$'
+T_UNS:	DEFM	'  Unit '
+	DEFB	'$'
+T_UNS2:	DEFM	' drive  : '
+	DEFB	'$'
+T_AUS:	DEFM	'  Autostart   : '
+	DEFB	'$'
+T_YES:	DEFM	'Yes'
+	DEFB	'$'
+T_NO:	DEFM	'No'
+	DEFB	'$'
+DEFK3:	DEFB	0FFH,0FFH,0FFH,0FFH,0,0,0,0,0	; K3 fields 31..39 of a block without them
 T_SUM:	DEFM	'New values:'
 	DEFB	13,10,'$'
 T_KRS:	DEFM	'  Kernel file : '

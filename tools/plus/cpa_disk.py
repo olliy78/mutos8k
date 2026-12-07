@@ -59,8 +59,10 @@ def original_kernel(arbeit):
         return f.read()
 
 
-def bootdiskette(arbeit, kernel=None, io_quelle=None):
-    """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS + MUTOSIO.IMG.  Returns the path."""
+def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None):
+    """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS + MUTOSIO.IMG.  Returns the path.
+
+    com: bytes of an M8KBOOT.COM with a changed patch block (plan 54 K3 tests); default mutos_io/cpa/m8kboot.com."""
     arbeit = os.path.abspath(arbeit)
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
@@ -72,8 +74,9 @@ def bootdiskette(arbeit, kernel=None, io_quelle=None):
         with open(kernel, "rb") as f:
             kern = f.read()
     img = _build().abbild(io_quelle)
-    with open(os.path.join(CPA, "m8kboot.com"), "rb") as f:
-        com = f.read()
+    if com is None:
+        with open(os.path.join(CPA, "m8kboot.com"), "rb") as f:
+            com = f.read()
     with open(os.path.join(CPA, "m8kcfg.com"), "rb") as f:
         cfg = f.read()
     sysd = cpa_system.systemdiskette(arbeit)

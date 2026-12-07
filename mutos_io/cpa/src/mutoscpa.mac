@@ -1551,16 +1551,21 @@ TAB_ZEIGER:
 	DW	T_RK_ZIFFER1
 	DW	T_RK_ZIFFER2
 MASKE_START:
+	CALL CFG_START		; plan 54 K3: A = 0 ask, 1 autostart, 2 every unit fixed
+	CP 01H
+	RET Z			; autostart: no mask (TAB_RK_LAUFWERK is set, V_ANGEM is 0 from the image)
+	PUSH AF
 	CALL MASKE_KOPF1
+	POP AF
+	CP 02H
+	JP Z,CFG_NURR
 MASKE_NEU:
-	LD HL,V_EINGABE
-	LD BC,0400H
-M_INIT_SCHL:
-	LD (HL),C
-	INC C
-	INC HL
-	DJNZ M_INIT_SCHL
+	LD HL,V_VORSCHLAG	; proposal (identity as long as no unit is fixed, then the free rks on the free drives)
+	LD DE,V_EINGABE
+	LD BC,0004H
+	LDIR
 MASKE_ZEILE:
+	CALL CFG_SPERREN	; plan 54 K3: fixed units stay as they are
 	CALL MASKE_KOPF2
 	CALL NEWLINE
 	LD HL,T_WECHSEL
@@ -1574,6 +1579,15 @@ M_SPALTE:
 	CALL PUTC
 	CALL PUTC
 	CALL PUTC
+	CALL CFG_GESPERRT	; NZ: this drive column belongs to a fixed unit, shown but not asked
+	JR Z,M_TASTE
+	LD A,(HL)
+	AND 03H
+	OR 30H
+	CALL PUTC
+	INC HL
+	DJNZ M_SPALTE
+	JP M_UEB
 M_TASTE:
 	CALL GETC
 	JR Z,M_TASTE
@@ -1623,10 +1637,7 @@ M_ZIFFER:
 	CALL MELDUNG_AUSGEBEN
 	JP MASKE_NEU
 M_NEUE_ZUORD:
-	BIT 6,(HL)
-	JR NZ,M_BELEGT
-	LD (HL),C
-M_BELEGT:
+	CALL CFG_ENTWERTEN	; the proposal "rk E" of another, not yet typed column is void now
 	SET 7,(HL)
 	POP HL
 	LD E,A
@@ -1636,26 +1647,10 @@ M_BELEGT:
 	SET 6,A
 	LD (HL),A
 	INC HL
-	DJNZ M_SPALTE
-	LD HL,V_EINGABE
-	LD B,04H
-	LD DE,TAB_ZEIGER
-M_UEBERNEHMEN:
-	LD A,(HL)
-	AND 03H
-	LD (HL),A
-	OR 30H
-	PUSH HL
-	EX DE,HL
-	LD E,(HL)
-	INC HL
-	LD D,(HL)
-	INC HL
-	EX DE,HL
-	LD (HL),A
-	POP HL
-	INC HL
-	DJNZ M_UEBERNEHMEN
+	DEC B			; (DJNZ no longer reaches M_SPALTE: the fixed-column branch lies in between)
+	JP NZ,M_SPALTE
+M_UEB:
+	CALL CFG_ZIFFERN
 	JP MASKE_ZEILE
 M_FERTIG:
 	LD HL,V_ANGEM
@@ -1667,6 +1662,7 @@ M_FERTIG:
 	LD BC,0400H
 M_TAB_SCHL:
 	LD A,(DE)
+	AND 03H			; plan 54 K3: the round start flags of fixed units (bits 6/7) are not part of the value
 	PUSH DE
 	LD D,00H
 	LD E,A
@@ -2013,6 +2009,221 @@ PRN_JOBPTR:
 	DW	0FFFFH
 PRN_CONTIN:
 	DW	0FFFFH
+; ==========================================================================
+; Configuration from M8KBOOT (plan 54 K3; layout: doc/plus/cpa.md section 5)
+; ==========================================================================
+; CFGTAB (32 bytes) is filled by M8KBOOT from its patch block (block offset 31 + n) right before it jumps to 9000H; M8KBOOT
+; knows the address as EQU CFGTAB (build.py --check compares it with this label).  If M8KBOOT writes nothing (old block), the
+; defaults below stay: every unit "ask in the mask", no autostart, format 0.
+;   +0..3  CP/A drive per MUTOS unit 0..3: 0..3 = A:..D:, 0FFH (or anything else) = not fixed, the mask asks
+;   +4     autostart: 0 = operator mask as before, nonzero = no mask
+;   +5..8  format id per unit (plan 54a K6; passed on here, not evaluated yet)
+;   +9..31 reserved (K4: printer, tty1)
+CFGTAB:
+	DB	0FFH,0FFH,0FFH,0FFH
+	DB	00H
+	DB	00H,00H,00H,00H
+	REPT	23
+	DB	00H
+	ENDM
+V_SPERRE:
+	DB	00H,00H,00H,00H		; per drive column: 1 = taken by a fixed unit
+V_VORSCHLAG:
+	DB	00H,01H,02H,03H		; per drive column: proposed unit (rk) at the start of each mask round
+
+; CFG_START: evaluate CFGTAB.  The units with a drive 0..3 (first come, first served: a drive taken twice is asked for the
+; later unit) get TAB_RK_LAUFWERK[unit] = drive; the other units get, in ascending order, the remaining drives (with nothing
+; fixed: unit n -> drive n, as before).  Result also in V_EINGABE/V_VORSCHLAG and in the digits of the mask lines.
+; Out: A = 0 mask with the free units, 1 autostart (no mask), 2 every unit fixed (mask shows only the 'ready (r)' line).
+CFG_START:
+	LD HL,V_SPERRE
+	LD DE,V_SPERRE+1
+	LD BC,0003H
+	LD (HL),00H
+	LDIR
+	LD HL,TAB_RK_LAUFWERK
+	LD B,04H
+CS_FF:
+	LD (HL),0FFH		; unit not assigned yet
+	INC HL
+	DJNZ CS_FF
+	LD BC,0000H		; C = unit, B = 0 (index arithmetic)
+CS_LOCK:
+	LD HL,CFGTAB
+	ADD HL,BC
+	LD A,(HL)
+	CP 04H
+	JR NC,CS_LNEXT		; 0FFH: ask
+	LD E,A
+	LD D,00H
+	LD HL,V_SPERRE
+	ADD HL,DE
+	LD A,(HL)
+	OR A
+	JR NZ,CS_LNEXT		; drive already taken by a lower unit: ask
+	INC (HL)
+	LD HL,V_EINGABE
+	ADD HL,DE
+	LD (HL),C		; drive column E shows unit C
+	LD HL,TAB_RK_LAUFWERK
+	ADD HL,BC
+	LD (HL),E
+CS_LNEXT:
+	INC C
+	LD A,C
+	CP 04H
+	JR C,CS_LOCK
+	LD C,00H		; C = drive column: free columns take the lowest unit without a drive
+CS_COL:
+	LD HL,V_SPERRE
+	ADD HL,BC
+	LD A,(HL)
+	OR A
+	JR NZ,CS_CNEXT
+	LD HL,TAB_RK_LAUFWERK
+	LD E,00H
+CS_FIND:
+	LD A,(HL)
+	INC A			; 0FFH -> 0
+	JR Z,CS_GOT
+	INC HL
+	INC E
+	JR CS_FIND		; ends: as many free units as free columns
+CS_GOT:
+	LD (HL),C
+	LD HL,V_EINGABE
+	ADD HL,BC
+	LD (HL),E
+CS_CNEXT:
+	INC C
+	LD A,C
+	CP 04H
+	JR C,CS_COL
+	LD HL,V_EINGABE
+	LD DE,V_VORSCHLAG
+	LD C,04H
+	LDIR
+	CALL CFG_ZIFFERN	; digits of the mask lines
+	LD A,(CFGTAB+4)
+	OR A
+	LD A,01H
+	RET NZ			; autostart
+	LD HL,V_SPERRE
+	LD A,(HL)
+	INC HL
+	ADD A,(HL)
+	INC HL
+	ADD A,(HL)
+	INC HL
+	ADD A,(HL)
+	CP 04H
+	LD A,00H
+	RET NZ			; at least one free unit: normal mask
+	LD A,02H
+	RET
+; CFG_NURR: every unit fixed, nothing to ask: header, then wait for 'r' (the operator still changes the disks)
+CFG_NURR:
+	CALL MASKE_KOPF2
+	CALL NEWLINE
+	LD HL,T_WECHSEL
+	CALL PUTS
+CN_TASTE:
+	CALL GETC
+	JR Z,CN_TASTE
+	AND 0DFH
+	CP 52H			; 'R'
+	JR NZ,CN_TASTE
+	LD A,72H
+	CALL PUTC
+	JP M_FERTIG
+; CFG_SPERREN: at the start of every mask round mark the fixed units in V_EINGABE: column entry bit 6 = typed,
+; entry of the unit bit 7 = unit taken (the duplicate check of the mask), so they can neither be changed nor typed again.
+CFG_SPERREN:
+	LD BC,0000H
+CSP_LOOP:
+	LD HL,V_SPERRE
+	ADD HL,BC
+	LD A,(HL)
+	OR A
+	JR Z,CSP_NEXT
+	LD HL,V_EINGABE
+	ADD HL,BC
+	LD A,(HL)
+	AND 03H
+	SET 6,(HL)
+	LD E,A
+	LD D,00H
+	LD HL,V_EINGABE
+	ADD HL,DE
+	SET 7,(HL)
+CSP_NEXT:
+	INC C
+	LD A,C
+	CP 04H
+	JR C,CSP_LOOP
+	RET
+; CFG_GESPERRT: NZ if the drive column 4-B of the mask loop belongs to a fixed unit (HL, BC unchanged)
+CFG_GESPERRT:
+	PUSH HL
+	LD A,04H
+	SUB B
+	LD E,A
+	LD D,00H
+	LD HL,V_SPERRE
+	ADD HL,DE
+	LD A,(HL)
+	POP HL
+	OR A
+	RET
+; CFG_ENTWERTEN: unit E has just been typed.  The not yet typed column that proposes unit E gets C (= 'x', "not assigned").
+; Without fixed units the proposal is the identity, so this is column E, exactly as in the UDOS version.  Bit 7 of the
+; entry (flag "unit <column number> taken") is kept.  AF, HL, BC, DE unchanged (the caller still needs A = unit).
+CFG_ENTWERTEN:
+	PUSH AF
+	PUSH HL
+	PUSH BC
+	LD HL,V_EINGABE
+	LD B,04H
+CE_LOOP:
+	BIT 6,(HL)
+	JR NZ,CE_NEXT
+	LD A,(HL)
+	AND 03H
+	CP E
+	JR NZ,CE_NEXT
+	LD A,(HL)
+	AND 80H
+	OR C
+	LD (HL),A
+CE_NEXT:
+	INC HL
+	DJNZ CE_LOOP
+	POP BC
+	POP HL
+	POP AF
+	RET
+; CFG_ZIFFERN: V_EINGABE (values 0..3, flags removed) -> the digits in the 'mutos - rk' line of the mask
+CFG_ZIFFERN:
+	LD HL,V_EINGABE
+	LD B,04H
+	LD DE,TAB_ZEIGER
+CZ_LOOP:
+	LD A,(HL)
+	AND 03H
+	LD (HL),A
+	OR 30H
+	PUSH HL
+	EX DE,HL
+	LD E,(HL)
+	INC HL
+	LD D,(HL)
+	INC HL
+	EX DE,HL
+	LD (HL),A
+	POP HL
+	INC HL
+	DJNZ CZ_LOOP
+	RET
 SEG9400E:
 	REPT	(100H-(($-SEG9400) AND 0FFH)) AND 0FFH
 	DB	0FFH
