@@ -38,9 +38,10 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 * **Feste Liste zulaessiger Formate** (keine freie Blockzahl):
   0 = heutiges MUTOS-Format `mutos8k_ss77_8x512` (Standard; einseitig, 8x512, Blockraum ab Zylinder 1 = 76 x 8 = 608 Bloecke = Kernelgrenze `0x260`);
   1 = WEGA-Format `wega_ds80_9x512` des DiskTool (80 Zylinder x 2 Koepfe x 9 x 512 = 720K = **1440 Bloecke**, Block n = Byte n*512 der linearen Sektorfolge,
-  Blockraum ab Zylinder 0, keine 128-B-Ladespur; gemessen/gelesen in `k1520emu: data/formats.yaml` Zeile 1489, Angabe des Projektinhabers 2026-12-07);
+  Blockraum ab Zylinder 0, ohne die Label-Spur 0 (26 x 128, EBCDIC `ERMAP`/`VOL1MUTOS`, Sektorlaengen-Kennung -- *keine* Ladespur, `doc/plan/39_mutos8000.md` Zeile 997); gemessen/gelesen in `k1520emu: data/formats.yaml` Zeile 1489, Angabe des Projektinhabers 2026-12-07);
   2 = groesseres Format fuer GIDE (spaeter).
-  Folge: Format 1 hat keine Ladespur -- als Wurzel/Bootdiskette nur, wenn der Start ueber CP/A (`M8KBOOT`) laeuft, nicht ueber den UDOS-Lader.
+  Folge: Format 1 hat kein Label.  Unter CP/A ist das unkritisch (`M8KBOOT` laedt Kernel/Abbild als Dateien; `mutoscpa` nimmt die Sektorlaenge aus dem Format der Einheit);
+  die UDOS-Werkzeuge `FORM.M`/`COPY.M` erkennen solche Disketten nicht (sie lesen die Sektorlaenge aus dem Label).  Gebootet wurde von MUTOS-Disketten nie, sie haben keinen Bootsektor.
 * **Konfigurationstabelle im EM** (statt Postfach-Abfrage; Postfach und Klasse 5 bleiben unberuehrt): `mutoscpa` schreibt sie vor dem Start des U8001 in EM-Segment 0
   (freier Bereich `D586`..`EC00` laut CLAUDE.md -- *abgeleitet, im ersten Schritt zu pruefen*, dass der Kernel dort nichts schreibt/loescht).
   Inhalt: Kennung `M8KC`, Version, je Einheit CP/A-Laufwerk, Format-ID, Blockzahl (32 Bit).
