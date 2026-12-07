@@ -31,6 +31,19 @@ def test_ohne_emulator_exit_77(tmp_path):
 
 
 @pytest.mark.gast
+def test_bootdiskette_ohne_mutosio_img(tmp_path):
+    """Plan 54 K7: the disk holds no MUTOSIO.IMG; the image travels inside M8KBOOT.COM (kstart and the boot runs use this disk)."""
+    import cpa_disk
+    import emu
+    try:
+        platte = cpa_disk.bootdiskette(str(tmp_path))
+    except cpa_disk.Fehlt as e:
+        pytest.skip(str(e))
+    ls = subprocess.run([emu.binary("k1520disktool"), "ls", platte], capture_output=True, text=True, check=True).stdout.upper()
+    assert "M8KBOOT.COM" in ls and "MUTOS.SYS" in ls and "MUTOSIO" not in ls, ls
+
+
+@pytest.mark.gast
 def test_kstart(tmp_path):
     import cpa_disk
     arbeit = os.environ.get("MPLUS_ARBEIT") or str(tmp_path)

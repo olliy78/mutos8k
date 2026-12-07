@@ -2,7 +2,7 @@
 
 Fast: sources ASCII, M80 labels unique in 6 characters, checked-in m8kboot.com present and small.
 Guest (`gast`, seconds each; skip without emulator/tool chain): `M8KBOOT K` on a copy of the 2-floppy GIDE-CP/A
-disk (EM equals the kernel, U8001 starts at 0:027E, INT-16 counter), full operation (image at 9000H), error paths.
+disk (EM equals the kernel, U8001 starts at 0:027E, INT-16 counter), full operation (embedded image at 9000H), error paths.
 """
 import os
 import re
@@ -22,7 +22,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import emu  # noqa: E402
 import cpa  # noqa: E402
 
-ICOUNT = 0x0FFE
+ICOUNT = 0x8000
+IMGSRC = 0x0680             # embedded image in M8KBOOT.COM (plan 54 K7), as in m8kboot.mac
+IMGLEN = 14696
 KERNEL_LEN = 36352
 
 
@@ -42,7 +44,12 @@ def test_quelle_ascii_und_marken_eindeutig():
 
 def test_com_vorhanden_und_klein():
     com = (CPA / "m8kboot.com").read_bytes()
-    assert 0 < len(com) <= ICOUNT - 0x100, "code must stay below ICOUNT (0FFEH); stack is at 0FF0H"
+    q = (CPA / "src" / "m8kboot.mac").read_text(encoding="ascii")
+    assert re.search(r"^IMGSRC\s+EQU\s+0680H", q, re.M) and re.search(r"^IMGLEN\s+EQU\s+3968H", q, re.M) and IMGLEN == 0x3968
+    assert IMGSRC + IMGLEN <= 0x4000, "the embedded image ends below the EM window"
+    off = IMGSRC - 0x100
+    assert len(com) == (off + IMGLEN + 127) // 128 * 128 and not any(com[off + IMGLEN:])
+    assert com[off] == 0xF3, "image starts with DI (mutoscpa at 9000H)"
 
 
 def test_ohne_emulator_exit_77():
@@ -77,7 +84,7 @@ def _com():
 
 def _release_adr():
     """Address of 'LD A,2CH' (the OUT that releases RESET16) in m8kboot.com; the pattern must be unique."""
-    d = _com()
+    d = _com()[:IMGSRC - 0x100]
     assert d.count(b"\x3e\x2c\xd3\xa9") == 1
     return 0x100 + d.find(b"\x3e\x2c\xd3\xa9")
 
@@ -132,7 +139,7 @@ def test_k_modus(tmp_path):
     reset = [ln.split()[3] for ln in em if ln.split()[2:3] == ["RESET16"]]
     assert reset[-1] == "0" and reset[-2] == "1", reset
     assert sum("OUT PIO B-Daten=38" in ln for ln in em) == 11, "one presence test + nine 4 KB pieces + configuration table"
-    n = _bytes_hinter(log, "d 0xffe 2")
+    n = _bytes_hinter(log, "d 0x8000 2")
     assert n[0] + 256 * n[1] >= 1, "INT-16 counter"
     w = _bytes_hinter(log, "d em:6 2")
     assert w[:2] != [0, 0] and w[:2] != [0x02, 0x7E], "EM 0006H: mailbox pointer of the kernel (not the reset PC 027EH)"
@@ -158,9 +165,6 @@ def test_fehlerpfade(tmp_path):
     faelle = [
         ("fehlt", {"M8KBOOT.COM": com}, "MUTOS.SYS NOT FOUND"),
         ("zugross", {"M8KBOOT.COM": com, "MUTOS.SYS": b"\x55" * (65536 + 128)}, "OVER 53 KB"),
-        ("keinimg", {"M8KBOOT.COM": com, "MUTOS.SYS": kern}, "MUTOSIO.IMG MISSING"),
-        ("img_gross", {"M8KBOOT.COM": com, "MUTOS.SYS": kern, "MUTOSIO.IMG": b"\x11" * 16000}, "TOO BIG"),
-        ("img_bios", {"M8KBOOT.COM": com, "MUTOS.SYS": kern, "MUTOSIO.IMG": b"\x11" * 15200}, "REACHES INTO THE BIOS"),
     ]
     for name, dat, text in faelle:
         a = os.path.join(arbeit, name)
@@ -180,14 +184,71 @@ def test_vollbetrieb_erreicht_9000(tmp_path):
     img = b.abbild()
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
-    log = _lauf(arbeit, {"M8KBOOT.COM": _com(), "MUTOS.SYS": kern, "MUTOSIO.IMG": img},
+    log = _lauf(arbeit, {"M8KBOOT.COM": _com(), "MUTOS.SYS": kern},
                 _skript("cpa_c2_3_voll.dbg", ARBEIT=arbeit, IMGLEN=len(img)))
     assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern
-    assert open(os.path.join(arbeit, "io9000.bin"), "rb").read() == img, "memory 9000H.. == MUTOSIO.IMG"
+    assert open(os.path.join(arbeit, "io9000.bin"), "rb").read() == img, "memory 9000H.. == build.abbild()"
     assert re.search(r"bp.*PC=9000", log), "breakpoint 9000H not reached"
     em = open(os.path.join(arbeit, "em.log")).read().splitlines()
     reset = [ln.split()[3] for ln in em if ln.split()[2:3] == ["RESET16"]]
     assert reset[-1] == "1", "the U8001 stays in reset (mutoscpa starts it)"
+
+
+def _bios_ende(com, ende):
+    """M8KBOOT.COM whose position check compares `ende` instead of 9000H+IMGLEN (the image cannot be made longer)."""
+    code, alt = com[:IMGSRC - 0x100], b"\x21" + (0x9000 + IMGLEN).to_bytes(2, "little")
+    assert code.count(alt) == 1
+    return code.replace(alt, b"\x21" + ende.to_bytes(2, "little")) + com[IMGSRC - 0x100:]
+
+
+@gast
+@pytest.mark.parametrize("ende,passt", [(0xCB00, True), (0xCB01, False)], ids=["bis_ans_bios", "ins_bios"])
+def test_overbi(tmp_path, ende, passt):
+    """2-floppy CP/A, BIOS at CB00H: an end equal to the BIOS start still passes, one byte more is refused."""
+    _need()
+    arbeit = str(tmp_path)
+    zeilen = ["keys M8KBOOT\\r"]
+    zeilen += ["b 0x9000", "g 80000000"] if passt else ['gscreen "M8KBOOT: " 400000000', "g 60000000", "screen"]
+    log = _lauf(arbeit, {"M8KBOOT.COM": _bios_ende(_com(), ende), "MUTOS.SYS": _kernel(arbeit)}, zeilen)
+    if passt:
+        assert re.search(r"bp.*PC=9000", log)
+    else:
+        t = cpa.schirm(log)
+        assert "M8KBOOT: IMAGE REACHES INTO THE BIOS" in t, t
+        assert re.search(r"A>\.?$", t.rstrip()), ("warm boot back to the prompt", t)
+
+
+@gast
+def test_badi_vor_dem_verschieben(tmp_path):
+    """I != F7H at the check of full operation: message, A>, no jump to 9000H (BDOS still intact)."""
+    _need()
+    com = _com()[:IMGSRC - 0x100]
+    i = com.find(b"\xed\x57\xfe\xf7\xc2")           # first LD A,I / CP 0F7H / JP NZ,BADI = full operation
+    assert i >= 0
+    badi = int.from_bytes(com[i + 5:i + 7], "little")
+    arbeit = str(tmp_path)
+    log = _lauf(arbeit, {"M8KBOOT.COM": _com(), "MUTOS.SYS": _kernel(arbeit)},
+                _skript("cpa_cpa_badi_voll.dbg", ADR="0x%04X" % (0x100 + i), BADI="0x%04X" % badi))
+    t = cpa.schirm(log)
+    assert "M8KBOOT: I REGISTER IS NOT F7H" in t, t
+    assert re.search(r"A>\.?$", t.rstrip()), t
+
+
+@gast
+def test_reserviertes_abbildfeld_wird_ignoriert(tmp_path):
+    """An older block that names another image file (bytes 19..29, reserved since K7) boots the embedded image."""
+    _need()
+    import cpa_disk
+
+    def a(b):
+        b[19:30] = b"NOSUCH  IMG"
+        _neu_summe(b)
+    arbeit = str(tmp_path)
+    img = cpa_disk._build().abbild()
+    log = _lauf(arbeit, {"M8KBOOT.COM": _mit_block(_com(), a), "MUTOS.SYS": _kernel(arbeit)},
+                _skript("cpa_c2_3_voll.dbg", ARBEIT=arbeit, IMGLEN=len(img)))
+    assert re.search(r"bp.*PC=9000", log)
+    assert open(os.path.join(arbeit, "io9000.bin"), "rb").read() == img
 
 
 # ---------------------------------------------------------------------- patch block (plan 54 K1)
@@ -265,7 +326,7 @@ def test_m8kcfg_vorhanden_und_ascii():
 LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity"]
 
 
-def _dialog(kern, img, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 6):
+def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 6):
     """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
 
     `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).
@@ -280,8 +341,7 @@ def _dialog(kern, img, drv, save, extra=(), units=("", "", "", ""), auto="", lin
         z.append("g 3000000")
     for a, w in extra:
         schritt(a, w)
-    schritt(kern, "Image file name")
-    schritt(img, "Load drive")
+    schritt(kern, "Load drive")
     schritt(drv, "Unit 0 drive")                       # plan 54 K3: four unit drives, then autostart
     for n, u in enumerate(units):
         schritt(u, "Unit %d drive" % (n + 1) if n < 3 else "Autostart")
@@ -321,7 +381,7 @@ def test_m8kcfg_kernelname_und_boot(tmp_path):
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
     nach = _skript("cpa_c2_3_k.dbg", ARBEIT=arbeit, RELEASE="0x%04X" % _release_adr())
-    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com(), "KERN2.SYS": kern}, _dialog("kern2.sys", "", "", "Y"), nach)
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com(), "KERN2.SYS": kern}, _dialog("kern2.sys", "", "Y"), nach)
     t = cpa.schirm(log)
     assert "Kernel file name [MUTOS.SYS]" in log and "KERN2.SYS" in log
     assert "M8KCFG: SAVED" in log, log[-2000:]
@@ -334,7 +394,7 @@ def test_m8kcfg_alles_leer_unveraendert(tmp_path):
     """(b) all answers empty + Save Y: M8KBOOT.COM unchanged byte for byte."""
     _need()
     arbeit = str(tmp_path)
-    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, _dialog("", "", "", "Y"), rw=True)
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, _dialog("", "", "Y"), rw=True)
     assert "M8KCFG: SAVED" in log, log[-2000:]
     assert _com_von(arbeit, plat) == _com()
 
@@ -345,11 +405,12 @@ def test_m8kcfg_ungueltiger_name_nicht_geschrieben(tmp_path):
     _need()
     arbeit = str(tmp_path)
     dlg = ["keys A*B\\r", 'gscreen "Invalid name" 300000000', "g 3000000"]
-    dlg += _dialog("neu.sys", "x.img", "b", "N")
+    dlg += _dialog("neu.sys", "b", "N")
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)
     assert "Invalid name" in log
     assert "M8KCFG: NOT SAVED" in log, log[-2000:]
-    assert "NEU.SYS" in log and "X.IMG" in log and "Load drive  : B" in log, "summary shows the accepted values"
+    assert "Image file" not in log
+    assert "NEU.SYS" in log and "Load drive  : B" in log, "summary shows the accepted values"
     assert _com_von(arbeit, plat) == _com()
 
 
@@ -375,7 +436,7 @@ def test_m8kcfg_ladelaufwerk_b(tmp_path):
     kern = _kernel(arbeit)
     nach = _skript("cpa_c2_3_k.dbg", ARBEIT=arbeit, RELEASE="0x%04X" % _release_adr())
     bdisk = cpa.diskette(arbeit, "b.hfe", cpa.GIDE_SYS, {"MUTOS.SYS": kern})
-    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, _dialog("", "", "B", "Y"), nach, b=bdisk)
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, _dialog("", "B", "Y"), nach, b=bdisk)
     assert "M8KCFG: SAVED" in log and "Load drive  : B" in log
     assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern, "EM segment 0 == kernel from B:MUTOS.SYS"
     assert "KERNEL LOADED" in log

@@ -60,7 +60,6 @@ FAELLE = {
 @pytest.mark.parametrize("fall", sorted(FAELLE))
 def test_tabelle_im_em(tmp_path, fall, modus):
     _need()
-    import cpa_disk
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
     com, soll = FAELLE[fall][0](), FAELLE[fall][1]
@@ -68,8 +67,6 @@ def test_tabelle_im_em(tmp_path, fall, modus):
     open(muster, "wb").write(MUSTER)
     halt = "0x%04X" % _release_adr() if modus == "K" else "0x9000"     # table must be there before anything starts the U8001
     dat = {"M8KBOOT.COM": com, "MUTOS.SYS": kern}
-    if modus == "voll":
-        dat["MUTOSIO.IMG"] = cpa_disk._build().abbild()
     log = _lauf(arbeit, dat, ["load %s em:0" % muster,
                               "keys M8KBOOT\\sK\\r" if modus == "K" else "keys M8KBOOT\\r",
                               "b " + halt, "g 80000000",

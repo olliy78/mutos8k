@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Guest run tool over CP/A (plan 48 C5.1): the counterpart of tools/plus/gastlauf.py for the MUTOS CP/A variant.
 
-The guest is started from the CP/A boot disk (cpa_disk.bootdiskette: 4-floppy CP/A + M8KBOOT.COM + MUTOS.SYS + MUTOSIO.IMG).  Prelude:
+The guest is started from the CP/A boot disk (cpa_disk.bootdiskette: 4-floppy CP/A + M8KBOOT.COM + MUTOS.SYS).  Prelude:
 boot to `A>`, `M8KBOOT`, wait for the control mask (`ready (r)`), swap in the MUTOS disks (A /tmp, B /usr, C root, D /mnt), `r`, wait
 for `login:`.  From `keys root` on, the script is the one of gastlauf.skript (cut out at an anchor), so markers, mounts and the
 disk change steps are identical to the UDOS way.  End of file in the guest is ^Z (kernel/h/tty.h CEOT), see doc/plus/cpa/c3_4_tastatur.md.

@@ -56,6 +56,10 @@ def test_check_und_abbild():
     assert len(img) == segs[-1][0] + segs[-1][1] - 0x9000
     f = (CPA / "mutoscpa.bin").read_bytes()
     assert f == daten
+    # plan 54 K7: M8KBOOT.COM carries exactly this image; a changed byte or a wrong length is reported
+    assert b.pruefe_einbettung() == []
+    assert b.pruefe_einbettung(img=img[:-1] + bytes([img[-1] ^ 1]))
+    assert b.pruefe_einbettung(img=img + b"\0")
     off = 0
     for a, n in segs:
         assert img[a - 0x9000:a - 0x9000 + n] == f[off:off + n], hex(a)

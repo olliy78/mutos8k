@@ -61,7 +61,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 | K5 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §8, `tests/test_plus_cpa_k5.py`) | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
 | K6 | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
 
-| K7 | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv/Emulatorprojekt abgestimmt |
+| K7 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §9) | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv/Emulatorprojekt abgestimmt |
 
 K3 *gemessen* (2026-12-07, `tests/test_plus_cpa_k3.py` 11 bestanden; uebrige CP/A-Tests 38 + 15 bestanden): (a) Standardblock: `kstart` OK, `cpa_lauf probe` und `boot` bestanden;
 (b) Einheit 2 -> D:, Wurzeldiskette in D: -> `login:`, Maske zeigt `0 1 3 2`; dazu Eingabe in der Maske (Einheit 0 fest auf C: mit dreimal Return; Standardblock mit getippter Vertauschung `1 0`);
@@ -71,6 +71,8 @@ K3 *gemessen* (2026-12-07, `tests/test_plus_cpa_k3.py` 11 bestanden; uebrige CP/
 K4 *gemessen* (2026-12-07, `tests/test_plus_cpa_k4.py`): Block-Laenge 47, fertige Registerbytes in 40..46; (a) Standard- und alte Bloecke (31, 40): 36 `OUT` wie vor K4;
 (b) 8N1 / 4800 8N1 (getippt und direkt gesetzt) in den Registerausgaben; (c) Drucker 63 B an 5EH, tty1 44 Zeichen.
 *Nicht gemessen:* Baudrate/Rahmen auf der Leitung (echte Hardware, Bruecke W1:7), XON/XOFF, Empfang auf tty1 mit geaenderten Werten, andere Baudraten als 4800 und 75 (75 nur im Block).
+
+K7 *offen:* Emulatorprojekt (`a5120emu`) auf das neue `M8KBOOT.COM` abstimmen; `MUTOSIO.IMG` bleibt bis dahin im Archiv.  Das Abbild kann nur noch 24 B wachsen.
 
 Reihenfolge K1 -> K2 -> K3 -> K4 -> K5 -> **K7** -> K6 (Detailplan: `doc/plan/54a_k6_detail.md`; K6 wird danach auf den umgebauten Lader aufgesetzt).  Jedes AP klein; Gastlaeufe im Hintergrund mit Frist (CLAUDE.md).
 

@@ -5,7 +5,8 @@ Builds afresh (like cpa_disk.py):
   @OS.COM       4-floppy CP/A system (cpa_system.os_com; Workbench variant gide_a5120, SHA-1 97bbdca9...)
   M8KBOOT.COM   mutos_io/cpa/src/m8kboot.mac  (build.py --out, M80 + LINKMT)
   M8KCFG.COM    mutos_io/cpa/src/m8kcfg.mac   (same way; plan 54 K2)
-  MUTOSIO.IMG   mutos_io/cpa/src/mutoscpa.mac (build.abbild())
+  MUTOSIO.IMG   mutos_io/cpa/src/mutoscpa.mac (build.abbild()); since plan 54 K7 the same bytes are embedded in M8KBOOT.COM
+                and nothing reads the file -- it stays in the archive so that the format the emulator project knows is unchanged
 and writes a5120_mutos8000_boot_cpa.zip in the layout of the emulator archives (a5120emu: disks/a5120_mutos8000/*.zip):
   bauangaben.yaml   flat `key: value` (build recipe + provenance)
   herkunft.txt      human readable provenance (mutos8k commit, Workbench commit, SHA-1 per file, reference to plan 48)

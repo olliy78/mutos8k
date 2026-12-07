@@ -5,6 +5,8 @@ build.py  -  Bau der CP/A-Fassung von mutos_io (Plan 48 C2.1)
 =============================================================
 
 Programme = alle src/*.mac (sortiert): m8kboot, m8kcfg -> <name>.com, sonst <name>.bin.
+m8kboot.com = Code (M80/LINKMT) + 00H bis Adresse IMGSRC + abbild() von mutoscpa, auf 128 B aufgefuellt (Plan 54 K7;
+IMGSRC, IMGLEN, IMGDST stehen als EQU in src/m8kboot.mac und werden von hier gelesen und geprueft).
 Heute: src/mutoscpa.mac -> mutoscpa.bin (UDOS-Dateiabbild wie mutos_io/mutosio.bin).
 M80 + LINKMT ueber tools/cpm_bau.py (CPA_TOOLS=<pfad>).
 
@@ -46,6 +48,88 @@ def _programme():
 
 PROGRAMME = _programme()
 
+RECSIZ = 128
+FENSTER = 0x4000                        # start of the EM window of m8kboot: the embedded image must end below
+
+
+def equ(name, quelle=None):
+    """Value of `name EQU <hex>H` in m8kboot.mac."""
+    q = open(quelle or os.path.join(HIER, 'src', 'm8kboot.mac'), 'r', encoding='ascii').read()
+    m = re.search(r'^%s\s+EQU\s+([0-9A-F]+)H\b' % name, q, re.M | re.I)
+    if not m:
+        raise RuntimeError("m8kboot.mac has no '%s EQU ...H'" % name)
+    return int(m.group(1), 16)
+
+
+def einbetten(code, img):
+    """M8KBOOT.COM = `code` (LINKMT result, or an existing M8KBOOT.COM whose image is replaced) + `img` at IMGSRC.
+
+    RuntimeError when the code does not end below IMGSRC, the image length is not IMGLEN or the image would reach the
+    window or overlap its destination."""
+    src, laenge, dst = equ('IMGSRC'), equ('IMGLEN'), equ('IMGDST')
+    platz = src - 0x100
+    if len(code) > platz:
+        if len(code) != _gross(platz + laenge):
+            raise RuntimeError("m8kboot code is %d bytes, IMGSRC = %04XH leaves %d" % (len(code), src, platz))
+        code = code[:platz]                     # a complete M8KBOOT.COM: keep its code part
+    if src % RECSIZ:
+        raise RuntimeError("IMGSRC %04XH is not on a 128-byte boundary" % src)
+    if len(img) != laenge:
+        raise RuntimeError("image is %d bytes, IMGLEN in m8kboot.mac is %04XH = %d (fix the EQU)" % (len(img), laenge, laenge))
+    if src + laenge > FENSTER or src + laenge > dst:
+        raise RuntimeError("image %04XH..%04XH reaches the window %04XH or its destination" % (src, src + laenge - 1, FENSTER))
+    com = code.ljust(platz, b'\0') + img
+    return com.ljust(_gross(len(com)), b'\0')
+
+
+def _gross(n):
+    return (n + RECSIZ - 1) // RECSIZ * RECSIZ
+
+
+def pruefe_einbettung(com=None, img=None):
+    """Plan 54 K7: the checked-in m8kboot.com holds abbild() byte for byte at IMGSRC, and its move instructions use the
+    same source, destination and length.  Returns a list of error texts."""
+    d = open(com or os.path.join(HIER, 'm8kboot.com'), 'rb').read()
+    img = abbild() if img is None else img
+    src, laenge, dst = equ('IMGSRC'), equ('IMGLEN'), equ('IMGDST')
+    off = src - 0x100
+    try:
+        einbetten(b'', img)                     # length, alignment, window and overlap rules
+    except RuntimeError as e:
+        return [str(e)]
+    f = []
+    if d[off:off + laenge] != img:
+        f.append("m8kboot.com does not hold abbild() at file offset %d (rebuild)" % off)
+    if len(d) != _gross(off + laenge) or any(d[off + laenge:]):
+        f.append("m8kboot.com: length %d or fill behind the image wrong" % len(d))
+    w = lambda v: v.to_bytes(2, 'little')
+    zug = b'\x21' + w(src) + b'\x11' + w(dst) + b'\x01' + w(laenge) + b'\xed\xb0'     # LD HL / LD DE / LD BC / LDIR
+    if d[:off].count(zug) != 1:
+        f.append("move sequence LD HL,%04XH / LD DE,%04XH / LD BC,%04XH / LDIR not found once in the code" % (src, dst, laenge))
+    if d[:off].count(b'\x21' + w(dst + laenge)) != 1:
+        f.append("BIOS position check LD HL,%04XH not found once in the code" % (dst + laenge))
+    return f
+
+
+_bau_roh = cpm_bau.baue
+
+
+def _bau(p, build_dir, ziel):
+    """cpm_bau.baue, plus the embedded image for our m8kboot (so that build, --out and --check all get it)."""
+    _bau_roh(p, build_dir, ziel)
+    if p.name == 'm8kboot' and os.path.abspath(p.ordner) == HIER:
+        with open(ziel, 'rb') as f:
+            code = f.read()
+        if len(code) > equ('IMGSRC') - 0x100:
+            raise RuntimeError("m8kboot code is %d bytes, IMGSRC leaves %d" % (len(code), equ('IMGSRC') - 0x100))
+        com = einbetten(code, abbild())
+        with open(ziel, 'wb') as f:
+            f.write(com)
+        print("embedded image: %s (%d Bytes)" % (ziel, len(com)))
+
+
+cpm_bau.baue = _bau
+
 
 def bild(daten, segs, basis=BASIS):
     """Dateiinhalt + [(anfang, laenge)] -> Speicherabbild ab `basis` (Luecken 00H).
@@ -62,11 +146,22 @@ def bild(daten, segs, basis=BASIS):
     return bytes(img)
 
 
+_ABBILD = {}
+
+
 def abbild(quelle=None):
-    """mutoscpa bauen -> Speicherabbild (bytes) ab 9000H; fuer C2.4."""
+    """mutoscpa bauen -> Speicherabbild (bytes) ab 9000H; fuer C2.4 (je Quelle einmal pro Prozess)."""
+    quelle = os.path.abspath(quelle or os.path.join(HIER, 'src', 'mutoscpa.mac'))
+    stand = (quelle, open(quelle, 'rb').read())
+    if stand not in _ABBILD:
+        _ABBILD[stand] = _abbild(quelle)
+    return _ABBILD[stand]
+
+
+def _abbild(quelle):
     sys.path.insert(0, IO)
     import ladediskette
-    daten, segs = ladediskette.baue(quelle=quelle or os.path.join(HIER, 'src', 'mutoscpa.mac'))
+    daten, segs = ladediskette.baue(quelle=quelle)
     return bild(daten, segs)
 
 
@@ -123,12 +218,15 @@ def pruefe_patchblock(com=None):
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['--check']:
-        fehler = pruefe_patchblock() + pruefe_cfgtab()
+        if not cpm_bau.werkzeugkette_da():
+            sys.exit(cpm_bau.hauptprogramm(PROGRAMME, __doc__))    # prints the skip message, exit 77
+        fehler = pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung()
         for t in fehler:
             print("FEHLER:", t, file=sys.stderr)
         if fehler:
             sys.exit(1)
-        print("OK: patch block of m8kboot.com aligned (offset mod 128 = 0), sum 0, defaults; CFGTAB EQU == label in mutoscpa.mac")
+        print("OK: patch block of m8kboot.com aligned (offset mod 128 = 0), sum 0, defaults; CFGTAB EQU == label in mutoscpa.mac; "
+              "embedded image == abbild(), move source/destination/length == EQUs")
     if a[:1] == ['abbild']:
         out = a[a.index('--out') + 1] if '--out' in a else os.path.join(HIER, 'build', 'MUTOSIO.IMG')
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)

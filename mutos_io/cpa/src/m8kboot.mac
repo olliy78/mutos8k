@@ -2,15 +2,22 @@
 ; m8kboot - CP/A loader for MUTOS 8000 (plan 48 C2.3, branch mutos-plus)
 ; ==========================================================================
 ; Replaces the UDOS chain ACTIVATE / LOAD16 / mutos_io start by one CP/A command:
-;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), load MUTOSIO.IMG to
-;                9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
+;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), move the embedded image of
+;                mutoscpa to 9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
 ;   M8KBOOT K    kernel only: load MUTOS.SYS, then do what mutos_io INIT does (A22, PIO),
 ;                count INT-16 interrupts at ICOUNT and release the U8001 (OUT (0A9H),2CH).
-; Files (CP/M 8.3, current drive):  MUTOS.SYS = kernel image without UDOS header (36352 B),
-;   MUTOSIO.IMG = memory image 9000H.. of mutoscpa (mutos_io/cpa/build.py abbild).
-; Memory (plan 48 section 9.0): code and stack 0100H..0FFFH, kernel read buffer 1000H..1FFFH,
-;   image buffer from 8000H (at most up to BBFFH), EM window = Z80 4000H..7FFFH (A22 pages
-;   4..7, as SEITE_ABBILDEN of mutos_io; one 4 KB page is used per piece).
+; Files (CP/M 8.3, current drive):  MUTOS.SYS = kernel image without UDOS header (36352 B).
+; The image of mutoscpa (memory 9000H.., mutos_io/cpa/build.py abbild, IMGLEN bytes) is part of M8KBOOT.COM (plan 54 K7):
+;   M80/LINKMT build the code only; build.py pads it with 00H up to address IMGSRC, appends the image and pads the file
+;   to a multiple of 128 bytes.  IMGSRC, IMGLEN and IMGDST below are the only declaration of these values; build.py
+;   reads them from this source and fails if the code is longer than IMGSRC allows, if the image length differs from
+;   IMGLEN, or if the checked-in file does not hold exactly that image at IMGSRC (build.py --check).
+; Memory (doc/plus/cpa.md section 9):
+;   0100H..067FH  code and patch block        0680H..3FE7H  embedded image (source of the move, below the window)
+;   4000H..7FFFH  EM window (A22 pages 4..7, as SEITE_ABBILDEN of mutos_io; one 4 KB page is used per piece)
+;   8000H..81FFH  work area: variables, FCB, stack (top 8200H)
+;   8200H..91FFH  4 KB buffer: kernel pieces, then the record of the configuration table (dead before the move)
+;   9000H..C967H  destination of the image (the move overwrites the end of the buffer and the BDOS; DI, no stack use)
 ; Order as LOAD16 (doc/mutos_io/udos_lader.md 1.3/1.4): A22 pages disabled (0FH), PIO A32
 ;   programmed, per 4 KB piece: A22 page, DI, OUT (0A9H),38H (EM RAM on, U8001 in reset),
 ;   wait for PIO A bit 6 (8-bit mode), LDIR, OUT (0A9H),3CH, EI.  The copy loop and the
@@ -18,21 +25,29 @@
 ; Configuration table (plan 54 K5, layout plan 54a 2.1): in both modes, after the kernel and before anything starts the
 ;   U8001, one 128-byte record is written to EM segment 0, D600H..D67FH (free range D586H..EC00H, never touched by the
 ;   kernel): 24 bytes of table, the rest 0.  Therefore the kernel file must end at or below D600H.
-; All BDOS calls come first; only after the last one the BDOS is overwritten (LDDR).
+; All BDOS calls come first; only after the last one the BDOS is overwritten (LDIR; source and destination do not
+; overlap, IMGSRC+IMGLEN <= 4000H < IMGDST).
 ; Errors before that print a text through BDOS 9 and end with a warm boot.
 	.Z80
 	CSEG
 BDOS	EQU	5
 FCB	EQU	5CH		; (not used: own FCBs below, the command tail must stay intact)
 TAIL	EQU	80H		; command line: length byte, then the text
-BUF	EQU	1000H		; kernel read buffer (4 KB)
-IMGBUF	EQU	8000H		; image buffer
-IMGMAX	EQU	120		; records (128 B) of the image buffer: 8000H..BBFFH
+IMGSRC	EQU	0680H		; embedded image: file offset IMGSRC-100H, a record boundary (appended by build.py)
+IMGLEN	EQU	3968H		; length of the image (build.abbild()), 14696 bytes
+IMGDST	EQU	9000H		; load and start address of mutoscpa
 RECSIZ	EQU	128
 TABADR	EQU	0D600H		; EM address of the configuration table (record boundary)
 KRECS	EQU	428		; kernel limit = TABADR/128 records (literal: M80 divides signed), below the table
-STACK	EQU	0FF0H
-ICOUNT	EQU	0FFEH		; K mode: INT-16 counter (word), listed in doc/plus/cpa/c2_3_lader.md
+; work area outside the file, the image and the window; every cell is written before it is read
+ICOUNT	EQU	8000H		; K mode: INT-16 counter (word)
+BIOSLO	EQU	8002H		; BIOS start (WBOOT - 3)
+EMADR	EQU	8004H		; EM address of the next kernel piece
+KRTOT	EQU	8006H		; kernel records read so far
+MODEK	EQU	8008H		; nonzero = M8KBOOT K
+FCBBUF	EQU	8010H		; own FCB, 36 bytes
+STACK	EQU	8200H
+BUF	EQU	8200H		; 4 KB buffer, 8200H..91FFH
 INTVEC	EQU	0F700H		; CP/A interrupt table page (I = F7H)
 PIOADA	EQU	0A8H
 PIOBDA	EQU	0A9H
@@ -45,7 +60,7 @@ START:	JP	INIT		; the patch block below must sit at file offset 128 (address 018
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
 ; M8KCFG reads/changes/writes this record.  Layout (offsets in the block; table in doc/plus/cpa.md):
 ;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (K1: 31, K3: 40, since K4: 47)
-;   8..18  kernel file name (FCB form, 11 bytes)    19..29  image file name (11 bytes)
+;   8..18  kernel file name (FCB form, 11 bytes)    19..29  reserved (image file name before plan 54 K7; ignored)
 ;   30     load drive: 0 = current drive, 1 = A: ...
 ;   31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = not fixed: the operator mask asks)   [K3]
 ;   35     autostart (0 = operator mask as before, 1 = start without the mask)                         [K3]
@@ -84,7 +99,7 @@ CFG:	CB	'M'
 CFGSYS:	IRP	C,<'M','U','T','O','S',' ',' ',' ','S','Y','S'>	; kernel (default MUTOS.SYS)
 	CB	C
 	ENDM
-CFGIMG:	IRP	C,<'M','U','T','O','S','I','O',' ','I','M','G'>	; image (default MUTOSIO.IMG)
+	IRP	C,<'M','U','T','O','S','I','O',' ','I','M','G'>	; reserved (was the image name; kept so that the layout stays)
 	CB	C
 	ENDM
 CFGDRV:	CB	0		; load drive: 0 = current
@@ -184,56 +199,24 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,(MODEK)
 	OR	A
 	JP	NZ,KMODE
-; --- full operation: MUTOSIO.IMG to 8000H, check position, move to 9000H, start --------
-	LD	DE,CFGIMG
-	CALL	OPENF
-	JP	Z,NOIMG
-	LD	HL,IMGBUF
-	LD	B,IMGMAX
-	CALL	RDRECS
-	JP	C,RERR
-	LD	A,B
-	OR	A
-	JP	Z,NOIMG		; empty
-	CP	IMGMAX
-	JR	NZ,IMGEOF
-	PUSH	BC		; buffer full: the file must end here
-	LD	HL,IMGBUF+IMGMAX*RECSIZ
-	LD	B,1
-	CALL	RDRECS
-	LD	A,B
-	POP	BC
-	JP	C,RERR
-	OR	A
-	JP	NZ,BIGIMG
-IMGEOF:	LD	H,B		; length = B * 128 (B <= 120): HL = B * 256 / 2
-	LD	L,0
-	SRL	H
-	RR	L
-	PUSH	HL
-	LD	DE,9000H
-	ADD	HL,DE		; end = 9000H + length (exclusive)
+; --- full operation: check the position, move the embedded image to 9000H, start ---------------
+	LD	HL,IMGDST+IMGLEN	; end (exclusive)
 	LD	DE,(BIOSLO)
 	OR	A
 	SBC	HL,DE		; end - BIOS start
 	JR	C,POSOK
 	JR	Z,POSOK		; end == BIOS start still fits
-	POP	HL
 	JP	OVERBI
 POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is still intact:
 	CP	INTVEC/256	; report and return to CP/A instead of halting after the overwrite
 	JP	NZ,BADI
-	POP	BC		; BC = length
-	LD	HL,IMGBUF-1
-	ADD	HL,BC		; HL = source end - 1
-	LD	DE,9000H-1
-	EX	DE,HL
-	ADD	HL,BC		; HL = destination end - 1
-	EX	DE,HL
 	DI			; last BDOS call is done: from here on the BDOS may be overwritten
-	LDDR			; overlapping move, descending
+	LD	HL,IMGSRC
+	LD	DE,IMGDST
+	LD	BC,IMGLEN
+	LDIR			; no overlap; nothing below uses the stack or the work area
 ; plan 54 K3/K4: hand the configuration to mutoscpa.  The patch block at 0180H is still there (only the BDOS and the
-; buffer above 8000H are overwritten; this code and the block lie below 1000H).  A block with the used length < 40
+; end of the buffer are overwritten; this code and the block lie below IMGSRC).  A block with the used length < 40
 ; (plan 54 K1) has no such fields, one with length < 47 (K3) has no line parameters: the defaults compiled into
 ; the image stay.  CFGTAB+n = block byte 31+n.
 	LD	A,(CFG+7)
@@ -279,10 +262,6 @@ NOEM:	LD	DE,T_NOEM
 NOSYS:	LD	DE,T_NOSY
 	JR	FAIL
 BIGSYS:	LD	DE,T_BIGS
-	JR	FAIL
-NOIMG:	LD	DE,T_NOIM
-	JR	FAIL
-BIGIMG:	LD	DE,T_BIGI
 	JR	FAIL
 OVERBI:	LD	DE,T_OVER
 	JR	FAIL
@@ -549,11 +528,7 @@ T_NOSY:	DEFM	'M8KBOOT: MUTOS.SYS NOT FOUND'
 	DEFB	13,10,'$'
 T_BIGS:	DEFM	'M8KBOOT: MUTOS.SYS EMPTY OR OVER 53 KB'
 	DEFB	13,10,'$'
-T_NOIM:	DEFM	'M8KBOOT: MUTOSIO.IMG MISSING OR EMPTY'
-	DEFB	13,10,'$'
-T_BIGI:	DEFM	'M8KBOOT: MUTOSIO.IMG TOO BIG'
-	DEFB	13,10,'$'
-T_OVER:	DEFM	'M8KBOOT: MUTOSIO.IMG REACHES INTO THE BIOS'
+T_OVER:	DEFM	'M8KBOOT: IMAGE REACHES INTO THE BIOS'
 	DEFB	13,10,'$'
 T_RERR:	DEFM	'M8KBOOT: READ ERROR'
 	DEFB	13,10,'$'
@@ -565,9 +540,4 @@ T_BADI:	DEFM	'M8KBOOT: I REGISTER IS NOT F7H'
 	DEFB	13,10,'$'
 T_KRUN:	DEFM	'M8KBOOT: KERNEL LOADED, U8001 STARTED'
 	DEFB	13,10,'$'
-BIOSLO:	DEFW	0		; BIOS start (WBOOT - 3)
-EMADR:	DEFW	0		; EM address of the next kernel piece
-KRTOT:	DEFW	0		; kernel records read so far
-MODEK:	DEFB	0		; nonzero = M8KBOOT K
-FCBBUF:	DEFS	36
 	END	START

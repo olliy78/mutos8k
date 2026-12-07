@@ -5,7 +5,7 @@
 ;   M8KCFG B:     ... on drive B:
 ; The patch block is CP/M record 1 (file offset 128..255) of M8KBOOT.COM, see m8kboot.mac:
 ;   0..5 'M8KCFG'  6 version (1)  7 used length (31..127)  8..18 kernel name (FCB form)
-;   19..29 image name (FCB form)  30 load drive (0 = current, 1 = A: ...)  127 checksum
+;   19..29 reserved (image name before plan 54 K7; not asked, kept as it is)  30 load drive (0 = current, 1 = A: ...)  127 checksum
 ;   (sum of all 128 bytes = 0 mod 256).
 ; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
 ;   36..39 format id per unit (not asked here, passed on; plan 54a K6).
@@ -64,9 +64,6 @@ CLRLP:	LD	(HL),0
 	LD	DE,T_KRN
 	LD	HL,REC+8
 	CALL	ASKNAM
-	LD	DE,T_IMG
-	LD	HL,REC+19
-	CALL	ASKNAM
 	CALL	ASKDRV
 	CALL	ASKUNITS
 	CALL	ASKAUTO
@@ -76,12 +73,6 @@ CLRLP:	LD	(HL),0
 	LD	DE,T_KRS
 	CALL	PRTS
 	LD	HL,REC+8
-	CALL	PRNAME
-	LD	DE,T_CRLF
-	CALL	PRTS
-	LD	DE,T_IMS
-	CALL	PRTS
-	LD	HL,REC+19
 	CALL	PRNAME
 	LD	DE,T_CRLF
 	CALL	PRTS
@@ -731,8 +722,6 @@ T_NOSV:	DEFM	'M8KCFG: NOT SAVED'
 	DEFB	13,10,'$'
 T_KRN:	DEFM	'Kernel file name ['
 	DEFB	'$'
-T_IMG:	DEFM	'Image file name ['
-	DEFB	'$'
 T_DRV:	DEFM	'Load drive (A-P, * = current) ['
 	DEFB	'$'
 T_BRK:	DEFM	']: '
@@ -836,8 +825,6 @@ T_BADC:	DEFM	'Invalid answer (see the choices in the question)'
 T_SUM:	DEFM	'New values:'
 	DEFB	13,10,'$'
 T_KRS:	DEFM	'  Kernel file : '
-	DEFB	'$'
-T_IMS:	DEFM	'  Image file  : '
 	DEFB	'$'
 T_DRS:	DEFM	'  Load drive  : '
 	DEFB	'$'

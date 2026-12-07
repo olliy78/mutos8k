@@ -195,7 +195,7 @@ def test_d_m8kcfg_liest_alten_block_schreibt_laenge_47(tmp_path):
     _need()
     arbeit = str(tmp_path)
     alt = _alter_block()
-    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": alt}, _dialog("", "", "", "Y"), rw=True)
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": alt}, _dialog("", "", "Y"), rw=True)
     assert "M8KCFG: SAVED" in log, log[-2000:]
     neu = _com_von(arbeit, plat)
     i = _block(neu)
@@ -220,7 +220,6 @@ def test_e_m8kcfg_k3_dialog(tmp_path):
         if warte:
             dlg.append('gscreen "%s" 300000000' % warte)
         dlg.append("g 6000000")
-    schritt("", "Image file name")
     schritt("", "Load drive")
     schritt("", "Unit 0 drive")
     schritt("a")                    # unit 0 -> A:

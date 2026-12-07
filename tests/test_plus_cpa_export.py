@@ -63,6 +63,7 @@ def test_archiv_frisch_gebaut(tmp_path):
     assert dat["M8KBOOT.COM"] == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").read_bytes()
     assert dat["M8KCFG.COM"] == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kcfg.com").read_bytes()
     assert len(dat["MUTOSIO.IMG"]) == 14696
+    assert dat["M8KBOOT.COM"][0x580:0x580 + 14696] == dat["MUTOSIO.IMG"]
     z = cpa_export.archiv_schreiben(str(tmp_path / "x.zip"), dat, cpa_export.herkunft(dat))
     with zipfile.ZipFile(z) as zf:
         assert zf.read("dateien/@OS.COM") == dat["@OS.COM"]

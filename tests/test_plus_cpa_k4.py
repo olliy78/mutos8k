@@ -126,7 +126,7 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
 
     def schritt(antwort, warte):
         dlg.extend(["keys " + antwort + "\\r", 'gscreen "%s" 300000000' % warte, "g 3000000"])
-    for w in ("Image file name", "Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Autostart", LINIEN[0]):
+    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Autostart", LINIEN[0]):
         schritt("", w)
     schritt("9", "Invalid answer")          # no 9 data bits
     schritt("8", LINIEN[1])
@@ -156,7 +156,7 @@ def test_m8kcfg_zweiter_durchgang(tmp_path):
     """From the changed values: the prompts show them; even parity, 2 stop bits, 75 baud, 7 bits."""
     _need()
     arbeit = str(tmp_path)
-    dlg = _dialog("", "", "", "Y", linie=("7", "e", "2", "75", "7", "E"))
+    dlg = _dialog("", "", "Y", linie=("7", "e", "2", "75", "7", "E"))
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _werte_com(ANDERS)}, dlg, rw=True)
     for z in ("Printer data bits (7/8) [8]", "Printer parity (N/O/E) [N]", "Printer stop bits (1/2) [1]", "[4800]",
               "tty1 data bits (7/8) [8]", "tty1 parity (N/O/E) [N]", "M8KCFG: SAVED"):
@@ -171,7 +171,7 @@ def test_m8kcfg_return_behaelt_und_alter_block_40(tmp_path):
     """All Return on a K3 block (length 40): shows the defaults, writes length 47 with them."""
     _need()
     arbeit = str(tmp_path)
-    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _block40()}, _dialog("", "", "", "Y"), rw=True)
+    log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _block40()}, _dialog("", "", "Y"), rw=True)
     assert "M8KCFG: SAVED" in log and "tty1 baud   : 9600" in log, log[-3000:]
     assert _com_von(arbeit, plat) == _com()
 

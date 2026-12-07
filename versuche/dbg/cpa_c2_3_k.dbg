@@ -1,7 +1,7 @@
 # Plan 48 C2.3: "M8KBOOT K" under CP/A (kernel only, U8001 started by the loader).
 # Run after the boot to "A>" (tests/test_plus_cpa_lader.py generates the real script from this file):
 #   @ARBEIT@  = work folder          @RELEASE@ = address of "LD A,2CH" in m8kboot.com (release of RESET16)
-# ICOUNT (INT-16 counter, word) is at 0FFEH, see doc/plus/cpa/c2_3_lader.md.
+# ICOUNT (INT-16 counter, word) is at 8000H (plan 54 K7, doc/plus/cpa.md section 9).
 emlog @ARBEIT@/em.log
 keys M8KBOOT\sK\r
 b @RELEASE@
@@ -16,7 +16,7 @@ r
 bd <<0>>%027E
 cpu zve1
 g 30000000
-d 0xffe 2
+d 0x8000 2
 d em:6 2
 dev em
 screen

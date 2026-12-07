@@ -2,10 +2,10 @@
 """Boot disk of the MUTOS CP/A variant (plan 48 C2.4); stdlib only.
 
 The 4-floppy system disk of cpa_system.py plus the files the loader needs:
-  M8KBOOT.COM   mutos_io/cpa/m8kboot.com
+  M8KBOOT.COM   mutos_io/cpa/m8kboot.com; it carries the image of mutoscpa (plan 54 K7), which is replaced here by a fresh
+                build.abbild() of the current mutos_io/cpa/src/mutoscpa.mac
   M8KCFG.COM    mutos_io/cpa/m8kcfg.com (changes the patch block of M8KBOOT.COM, plan 54 K2)
   MUTOS.SYS     the kernel (default: mutos_1216 of the original boot disk, 36352 bytes)
-  MUTOSIO.IMG   image of the current mutos_io/cpa/src/mutoscpa.mac (build.abbild())
 No autostart: M8KBOOT is typed at the A> prompt.
 
 API:
@@ -60,7 +60,7 @@ def original_kernel(arbeit):
 
 
 def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None):
-    """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS + MUTOSIO.IMG.  Returns the path.
+    """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS.  Returns the path.
 
     com: bytes of an M8KBOOT.COM with a changed patch block (plan 54 K3 tests); default mutos_io/cpa/m8kboot.com."""
     arbeit = os.path.abspath(arbeit)
@@ -73,20 +73,22 @@ def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None):
     else:
         with open(kernel, "rb") as f:
             kern = f.read()
-    img = _build().abbild(io_quelle)
+    b = _build()
+    img = b.abbild(io_quelle)
     if com is None:
         with open(os.path.join(CPA, "m8kboot.com"), "rb") as f:
             com = f.read()
+    com = b.einbetten(com, img)                 # embedded image = current mutoscpa.mac
     with open(os.path.join(CPA, "m8kcfg.com"), "rb") as f:
         cfg = f.read()
     sysd = cpa_system.systemdiskette(arbeit)
-    return cpa.diskette(arbeit, "boot4.hfe", sysd, {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern, "MUTOSIO.IMG": img})
+    return cpa.diskette(arbeit, "boot4.hfe", sysd, {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern})
 
 
 def release_adr():
     """Address of 'LD A,2CH' (OUT that releases RESET16) in m8kboot.com; the pattern must be unique."""
     with open(os.path.join(CPA, "m8kboot.com"), "rb") as f:
-        d = f.read()
+        d = f.read()[:_build().equ("IMGSRC") - 0x100]       # the code only, not the embedded image
     if d.count(b"\x3e\x2c\xd3\xa9") != 1:
         raise RuntimeError("release pattern in m8kboot.com not unique")
     return 0x100 + d.find(b"\x3e\x2c\xd3\xa9")
@@ -127,7 +129,7 @@ def kstart(arbeit):
     """Acceptance C2 on the 4-floppy disk; returns (all ok, report lines).
 
     Run 1 `M8KBOOT K` (as C2.3): EM segment 0 == kernel, U8001 starts at <<0>>%027E, counter >= 1, EM 0006H changed.
-    Run 2 `M8KBOOT`: BIOS start CA00H measured, breakpoint 9000H reached, 9000H.. == MUTOSIO.IMG, U8001 stays in reset."""
+    Run 2 `M8KBOOT`: BIOS start CA00H measured, breakpoint 9000H reached, 9000H.. == build.abbild(), U8001 stays in reset."""
     arbeit = os.path.abspath(arbeit)
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
@@ -135,7 +137,7 @@ def kstart(arbeit):
     kern = original_kernel(arbeit)
     img = _build().abbild()
     platte = bootdiskette(arbeit, kernel=kern)
-    rep.append("MUTOS.SYS %d B, MUTOSIO.IMG %d B" % (len(kern), len(img)))
+    rep.append("MUTOS.SYS %d B, embedded image %d B" % (len(kern), len(img)))
     ok &= cpa._ok("kernel is %d B" % KERNEL_LEN, len(kern) == KERNEL_LEN, rep)
 
     # run 1: K mode
@@ -148,7 +150,7 @@ def kstart(arbeit):
     ok &= cpa._ok("K: U8001 runs at <<0>>%027E", re.search(r"\*\* bp.*U8001.*027E|U8001 PC=<<0>>%027E", log) is not None, rep)
     em, reset = _resets(ka)
     ok &= cpa._ok("K: RESET16 ... 1 then 0 (%s)" % reset[-2:], len(reset) >= 2 and reset[-1] == "0" and reset[-2] == "1", rep)
-    n = _bytes_hinter(log, "d 0xffe 2")
+    n = _bytes_hinter(log, "d 0x8000 2")
     ok &= cpa._ok("K: INT-16 counter >= 1 (%s)" % n, bool(n) and n[0] + 256 * n[1] >= 1, rep)
     w = _bytes_hinter(log, "d em:6 2")
     ok &= cpa._ok("K: EM 0006H = mailbox pointer, not 0 and not 027EH (%s)" % (w and "%02X%02X" % tuple(w[:2])),
@@ -167,7 +169,7 @@ def kstart(arbeit):
     ok &= cpa._ok("full: breakpoint 9000H reached (position check positive)", re.search(r"bp.*PC=9000", log) is not None, rep)
     with open(os.path.join(va, "io9000.bin"), "rb") as f:
         got = f.read()
-    ok &= cpa._ok("full: bytes 9000H..%04XH == MUTOSIO.IMG (%d B)" % (0x9000 + len(img) - 1, len(img)), got == img, rep)
+    ok &= cpa._ok("full: bytes 9000H..%04XH == build.abbild() (%d B)" % (0x9000 + len(img) - 1, len(img)), got == img, rep)
     em, reset = _resets(va)
     ok &= cpa._ok("full: U8001 stays in reset (last RESET16 = 1)", bool(reset) and reset[-1] == "1", rep)
     return bool(ok), rep

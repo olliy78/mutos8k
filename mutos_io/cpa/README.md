@@ -7,19 +7,19 @@ Branch `mutos-plus`; `mutos_io/src/`, `mutos_io/build.py`, `mutos_io/mutosio.bin
   ab C3.2 umgebaut: Start, Stapel C8B6H, BIOS-Sprungleiste, Vektoren in der CP/A-Tabelle F700H, Ausgabe ueber CONOUT; ab C3.3 Plattenweg synchron ueber die
   BIOS-Einspruenge SELDSK/SETTRK/SETSEC/SETDMA/READ/WRITE, Boot bis `login:`; ab C3.4 Tastatur ueber BIOS CONST/CONIN im 50-Hz-ISR, Betrieb bis `#`; ab C4.1 Drucker als interruptgetriebener Treiberkern aus IFSSPR (`PRN_*`, Vektoren F7F0H..F7F6H); Befunde `doc/plus/cpa/c3_*.md`, `c4_1_drucker.md`).
 * `mutoscpa.bin` -- Bauergebnis des aktuellen Stands, eingecheckt; `--check` vergleicht dagegen.  Bytegleich zu `mutos_io/mutosio.bin` war es bis C3.1.
-* `src/m8kboot.mac`, `m8kboot.com` -- CP/A-Lader (C2.3); Patch-Block (Plan 54 K1/K3/K4, Layout in `doc/plus/cpa.md` §6).
+* `src/m8kboot.mac`, `m8kboot.com` -- CP/A-Lader (C2.3); Patch-Block (Plan 54 K1/K3/K4, Layout in `doc/plus/cpa.md` §6).  `m8kboot.com` enthaelt seit Plan 54 K7 das `mutoscpa`-Abbild (Code + 00H bis `IMGSRC` + `abbild()`; Speicherplan und Bauverfahren `doc/plus/cpa.md` §9): nach jeder Aenderung an `mutoscpa.mac` auch `m8kboot.com` neu bauen.
 * `src/m8kcfg.mac`, `m8kcfg.com` -- Konfigurationsdialog fuer den Patch-Block (Plan 54 K2/K3/K4: u. a. Drucker- und tty1-Leitungsparameter, §7).
 * Konfigurationsflaeche `CFGTAB` in `mutoscpa.mac` (Plan 54 K3): `M8KBOOT` traegt die Werte vor dem Sprung nach 9000H ein; `build.py --check` vergleicht `CFGTAB EQU` in `m8kboot.mac` mit der Marke im M80-Listing von `mutoscpa.mac`.
 * `build.py` -- Bau aller `src/*.mac` (M80 + LINKMT ueber `tools/emu.py` -> `cpm_bau`); `m8kboot` ergibt `.com`, sonst `.bin`.
 
 ```
-python3 -I mutos_io/cpa/build.py                 # baut mutoscpa.bin, m8kboot.com
+python3 -I mutos_io/cpa/build.py                 # baut mutoscpa.bin, m8kboot.com (mit Abbild), m8kcfg.com
 python3 -I mutos_io/cpa/build.py --check         # 0 gleich, 1 verschieden, 77 ohne Werkzeugkette/Emulator
 python3 -I mutos_io/cpa/build.py abbild [--out MUTOSIO.IMG]
 ```
 
 `abbild` legt die vier Ladesegmente (9000H, 9400H, A400H, C8B6H) an ihre Adressen, Luecken 00H; Laenge C968H-9000H = 14696 Byte
-(*gemessen*).  Die Funktion `build.abbild()` ist fuer C2.4 (Bootdiskette) importierbar.  Der Bau nutzt `ladediskette.baue(quelle=...)`.
+(*gemessen*).  Die Funktion `build.abbild()` ist importierbar (Einbettung, Bootdiskette).  Die Datei `MUTOSIO.IMG` braucht der Lader nicht mehr.  Der Bau nutzt `ladediskette.baue(quelle=...)`.
 
 **Basis-Commit** = der Commit von Plan 48 C2.1: `git diff <basis> -- mutos_io/cpa/src/mutoscpa.mac` zeigt alle CP/A-Aenderungen.
 
