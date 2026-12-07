@@ -3,6 +3,15 @@
   python3 -I tools/userspace/erg.py bau   NAME [--parallel N]   # guest build cc -O -s -> work/bau/NAME.bin
   python3 -I tools/userspace/erg.py test  NAME                  # (build if needed), run test/befehle.sh in the guest, compare
   python3 -I tools/userspace/erg.py alles NAME...               # bau + test per program, result line B/T/N
+  python3 -I tools/userspace/erg.py ablegen NAME...|--alle       # store work/bau/NAME.bin as the checked-in build fertig/
+  python3 -I tools/userspace/erg.py stand                       # per program: checked-in build current / stale / missing
+
+Checked-in builds (mutos-plus): userspace/ergaenzung/NAME/fertig/NAME.bin plus NAME.quelle with two lines: the sha256 of
+the sources (quellhash()) and "werkzeug <sha256>" of the guest tool chain (werkzeug_hash(): every file of the usr disk
+the guest build mounts -- cc, c0, c1, c2, cpp, as, ld, libc.a, include/ -- and bin/ar of the cmd disk).  bau/test/alles
+use the checked-in binary instead of a guest build when both equal the current state; --neu forces the guest build.
+lex/fertig/libl.a works the same way (libl_bauen).  Without the emulator the tool chain cannot be read: `stand` then
+compares the sources only and says so.
 
 Program directory: userspace/ergaenzung/NAME/ with NAME.c (or several *.c / *.h), erg.json
 ({"header": [...relative to original/unix-v7/usr/include], "dateien": [extra files of the folder without .c/.h suffix, optional], "werkzeuge": [helper programs for the test: ergaenzung program or bin/NAME of the cmd disk, optional], "flags": "-O -s", "quelle": "..."}) and test/
@@ -44,6 +53,9 @@ LIBL_QUELLEN = ("main.c", "yywrap.c", "yyless.c", "reject.c")      # V7 lex/lib 
 LIBL_ORDNER = "original/unix-v7/usr/src/cmd/lex/lib/"
 
 
+FERTIG = "fertig"         # checked-in builds: userspace/ergaenzung/NAME/fertig/
+
+
 def pfad(name, *teile):
     return os.path.join(ERGDIR, name, *teile)
 
@@ -74,17 +86,157 @@ def quellen(name):
     return {f: open(os.path.join(d, f), encoding="latin-1").read() for f in cs}, koepfe
 
 
+def _hash(teile):
+    """sha256 over [(label, bytes)] in the given order, as hex text."""
+    import hashlib
+    h = hashlib.sha256()
+    for k, b in teile:
+        h.update(k.encode() + b"\0" + str(len(b)).encode() + b"\0" + b)
+    return h.hexdigest()
+
+
+def quellhash(name):
+    """Hash of every input of bau(NAME): .c/.h of the folder, erg.json "dateien", the V7 headers named in "header", the flags."""
+    d = pfad(name)
+    k = konfig(name)
+    teile = [("flags", k["flags"].encode())]
+    for f in sorted(os.listdir(d)):
+        if f.endswith((".c", ".h")) or f in k.get("dateien", []):
+            teile.append((f, open(os.path.join(d, f), "rb").read()))
+    for h in k["header"]:
+        teile.append((V7INC + h, open(os.path.join(U.REPO, V7INC + h), "rb").read()))
+    return _hash(teile)
+
+
+_WERKZEUG = []
+
+
+def werkzeug_hash():
+    """Hash of the guest tool chain: all files of the usr disk of the guest build (k1520disktool get '*', .fileinfo
+    left out: it holds times) and bin/ar of the cmd disk (libl.a).  Raises U.Fehlt without emulator/disk.  ~0.5 s, cached."""
+    if _WERKZEUG:
+        return _WERKZEUG[0]
+    import shutil
+    import subprocess
+    import tempfile
+    U.pruefe()
+    sys.path.insert(0, os.path.join(U.REPO, "tools"))
+    import emu
+    tmp = tempfile.mkdtemp(prefix="erg_wz_")
+    try:
+        teile = []
+        for platte, muster in (("usr", "*"), ("cmd", "bin/ar")):
+            img = emu.mutos_disk(U.PLATTEN.get(platte, platte))
+            ziel = os.path.join(tmp, platte)
+            r = subprocess.run([emu.binary("k1520disktool"), "get", img, muster, "--to", ziel],
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if r.returncode or not os.path.isdir(ziel):
+                raise U.Fehlt("tool chain on %s (%s)" % (img, r.stdout.decode("latin-1").strip()))
+            for wurzel, _, dateien in sorted(os.walk(ziel)):
+                for f in sorted(dateien):
+                    if not f.endswith(".fileinfo"):
+                        p = os.path.join(wurzel, f)
+                        teile.append((platte + ":" + os.path.relpath(p, ziel), open(p, "rb").read()))
+        _WERKZEUG.append(_hash(teile))
+        return _WERKZEUG[0]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _werkzeug_oder_none():
+    try:
+        return werkzeug_hash()
+    except U.Fehlt:
+        return None
+
+
+def _quelle_text(soll, wz):
+    return soll + "\n" + ("werkzeug %s\n" % wz if wz else "")
+
+
+def libl_hash():
+    """Hash of the inputs of libl.a: the V7 lex/lib sources and the ranlib that runs over the archive."""
+    teile = [(f, open(os.path.join(U.REPO, LIBL_ORDNER + f), "rb").read()) for f in LIBL_QUELLEN]
+    return _hash(teile + [("ranlib", quellhash("ranlib").encode())])
+
+
+def _fertig_gueltig(datei, soll, wz=None):
+    """True when the file and its .quelle exist, the recorded source hash equals `soll` and -- when `wz` is given --
+    the recorded tool chain hash equals `wz` (a .quelle without tool chain line then counts as stale)."""
+    q = datei + ".quelle" if datei.endswith(".a") else os.path.splitext(datei)[0] + ".quelle"
+    if not (os.path.isfile(datei) and os.path.isfile(q)):
+        return False
+    z = open(q).read().split("\n")
+    if z[0].strip() != soll:
+        return False
+    return wz is None or (len(z) > 1 and z[1].strip() == "werkzeug " + wz)
+
+
+def fertig_stand(name, wz=None):
+    """'aktuell' | 'veraltet' | 'fehlt' for the checked-in build of NAME (tool chain compared only when `wz` is given)."""
+    fb = pfad(name, FERTIG, name + ".bin")
+    if not os.path.isfile(fb):
+        return "fehlt"
+    return "aktuell" if _fertig_gueltig(fb, quellhash(name), wz) else "veraltet"
+
+
+def bereitstellen(name, neu=False):
+    """Path of a usable work/bau/NAME.bin: the checked-in build if current (copied there), else an existing
+    work/bau build whose recorded hash is current, else a guest build.  neu=True always builds in the guest."""
+    import shutil
+    pb = pfad(name, "work", "bau", name + ".bin")
+    soll = quellhash(name)
+    if not neu:
+        wz = werkzeug_hash()
+        fb = pfad(name, FERTIG, name + ".bin")
+        if _fertig_gueltig(fb, soll, wz):
+            os.makedirs(os.path.dirname(pb), exist_ok=True)
+            shutil.copyfile(fb, pb)
+            shutil.copyfile(pfad(name, FERTIG, name + ".quelle"), pfad(name, "work", "bau", name + ".quelle"))
+            return pb
+        if _fertig_gueltig(pb, soll, wz):
+            return pb
+        if os.path.isfile(fb):
+            print("%s: checked-in build is stale (sources or tool chain changed): guest build" % name)
+    if not bau(name)[0]:
+        raise SystemExit("%s: does not build" % name)
+    return pb
+
+
+def ablegen(name):
+    """Copy work/bau/NAME.bin (built from the current sources) to fertig/ with its hash; lex also libl.a."""
+    import shutil
+    pb = pfad(name, "work", "bau", name + ".bin")
+    soll = quellhash(name)
+    wz = _werkzeug_oder_none()
+    if not _fertig_gueltig(pb, soll, wz) or len(open(pfad(name, "work", "bau", name + ".quelle")).read().split()) < 3:
+        raise SystemExit("%s: no build of the current sources and tool chain in work/bau (erg.py bau %s --neu)" % (name, name))
+    os.makedirs(pfad(name, FERTIG), exist_ok=True)
+    shutil.copyfile(pb, pfad(name, FERTIG, name + ".bin"))
+    shutil.copyfile(pfad(name, "work", "bau", name + ".quelle"), pfad(name, FERTIG, name + ".quelle"))
+    print("%s: stored fertig/%s.bin (%d B)" % (name, name, os.path.getsize(pb)))
+    if name == "lex":
+        lw = pfad("lex", "work", "libl", "libl.a")
+        if not _fertig_gueltig(lw, libl_hash(), wz) or len(open(lw + ".quelle").read().split()) < 3:
+            raise SystemExit("lex: no libl.a of the current sources and tool chain in work/libl (erg.py libl --neu)")
+        shutil.copyfile(lw, pfad("lex", FERTIG, "libl.a"))
+        shutil.copyfile(lw + ".quelle", pfad("lex", FERTIG, "libl.a.quelle"))
+        print("lex: stored fertig/libl.a (%d B)" % os.path.getsize(lw))
+
+
+def programme():
+    """All program folders below userspace/ergaenzung (sorted)."""
+    return sorted(n for n in os.listdir(ERGDIR) if os.path.isfile(os.path.join(ERGDIR, n, "erg.json")))
+
+
 def werkzeuge(name):
     """Helper programs the test needs (erg.json "werkzeuge": ["ar", ...]) -> {name: bytes}.
     A program of userspace/ergaenzung/ with a finished build wins (bc needs dc), else bin/NAME of the original
     cmd disk (ar, nm, ...) -- the guest of the test has only the root and usr disks."""
     r = {}
     for w in konfig(name).get("werkzeuge", []):
-        pb = pfad(w, "work", "bau", w + ".bin")
         if os.path.isdir(pfad(w)):
-            if not os.path.isfile(pb) and not bau(w)[0]:
-                raise SystemExit("%s: helper %s does not build" % (name, w))
-            r[w] = open(pb, "rb").read()
+            r[w] = open(bereitstellen(w), "rb").read()
         else:
             r[w] = U.platte_holen("cmd", "bin/" + w, os.path.join(pfad(name), "work", "_werkzeug"))
     return r
@@ -94,12 +246,20 @@ def libl_bauen(neu=False):
     """Build /v7/lib/libl.a in the guest: cc -c of the V7 lex/lib sources, ar r, ranlib (both from the cmd disk /
     ergaenzung build).  Result userspace/ergaenzung/lex/work/libl/libl.a (cached)."""
     import gast_as
+    import shutil
     ziel = pfad("lex", "work", "libl", "libl.a")
-    if os.path.isfile(ziel) and not neu:
-        return ziel
-    rl = pfad("ranlib", "work", "bau", "ranlib.bin")
-    if not os.path.isfile(rl) and not bau("ranlib")[0]:
-        raise SystemExit("libl.a: ranlib does not build")
+    soll = libl_hash()
+    wz = werkzeug_hash()
+    if not neu:
+        fb = pfad("lex", FERTIG, "libl.a")
+        if _fertig_gueltig(fb, soll, wz):
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            shutil.copyfile(fb, ziel)
+            shutil.copyfile(fb + ".quelle", ziel + ".quelle")
+            return ziel
+        if _fertig_gueltig(ziel, soll, wz):
+            return ziel
+    rl = bereitstellen("ranlib")
     q = {f: open(os.path.join(U.REPO, LIBL_ORDNER + f), "rb").read() for f in LIBL_QUELLEN}
     q["bin/ar"] = U.platte_holen("cmd", "bin/ar", pfad("lex", "work", "_werkzeug"))
     q["bin/ranlib"] = open(rl, "rb").read()
@@ -117,6 +277,8 @@ def libl_bauen(neu=False):
     os.makedirs(os.path.dirname(ziel), exist_ok=True)
     with open(ziel, "wb") as f:
         f.write(r["libl.a"])
+    with open(ziel + ".quelle", "w") as f:
+        f.write(_quelle_text(soll, wz))
     return ziel
 
 
@@ -126,10 +288,7 @@ def libdatei(l):
     if l == "libl.a":
         return open(libl_bauen(), "rb").read()
     if isinstance(q, tuple):
-        pb = pfad(q[1], "work", "bau", q[1] + ".bin")
-        if not os.path.isfile(pb) and not bau(q[1])[0]:
-            raise SystemExit("lib %s: %s does not build" % (l, q[1]))
-        return open(pb, "rb").read()
+        return open(bereitstellen(q[1]), "rb").read()
     return open(pfad(*q.split("/")), "rb").read()
 
 
@@ -138,6 +297,8 @@ def bau(name, parallel=4):
     if len(name) > 9:
         raise SystemExit("program name %r too long (at most 9 characters: NAME.err2 must fit 14)" % name)
     q, koepfe = quellen(name)
+    soll = quellhash(name)
+    wz = werkzeug_hash()
     ar = pfad(name, "work")
     erg = U.gast_bauen(os.path.join(ar, "bau"), {name: q}, koepfe, flags=konfig(name)["flags"], parallel=parallel)
     r = erg[name]
@@ -145,9 +306,14 @@ def bau(name, parallel=4):
     pb = os.path.join(ar, "bau", name + ".bin")
     if os.path.exists(pb):
         os.remove(pb)
+    pq = os.path.join(ar, "bau", name + ".quelle")
+    if os.path.exists(pq):
+        os.remove(pq)
     if r["bin"]:
         with open(pb, "wb") as f:
             f.write(r["bin"])
+        with open(pq, "w") as f:      # hashes of the sources and tool chain this binary was built from (ablegen checks them)
+            f.write(_quelle_text(soll, wz))
     with open(os.path.join(ar, "bau", name + ".err"), "w") as f:
         f.write(r["err"])
     if r["err"].strip():
@@ -155,18 +321,18 @@ def bau(name, parallel=4):
     return bool(r["bin"]), r["err"]
 
 
-def test(name):
+def test(name, neu=False):
     """Run test/befehle.sh in the guest.  0 equal, 1 difference, 2 no build."""
     import gast_as
     td = pfad(name, "test")
     for f in ("befehle.sh", "erwartet.txt"):
         if not os.path.isfile(os.path.join(td, f)):
             raise SystemExit("%s: test/%s missing" % (name, f))
-    pb = pfad(name, "work", "bau", name + ".bin")
-    if not os.path.isfile(pb):
-        ok, _ = bau(name)
-        if not ok:
-            return 2
+    try:
+        pb = bereitstellen(name, neu)
+    except SystemExit as e:
+        print(e)
+        return 2
     wz = werkzeuge(name)
     # guest layout (plan 45 E6): /v7/bin = program + helper tools, /v7/lib = lib files, /v7 = script and inputs
     q = {"bin/" + name: open(pb, "rb").read(), "befehle.sh": open(os.path.join(td, "befehle.sh"), "rb").read()}
@@ -199,14 +365,15 @@ def test(name):
     return 1
 
 
-def alles(namen, parallel=4):
+def alles(namen, parallel=4, neu=False):
     zeilen, rc = [], 0
     for n in namen:
-        ok, _err = bau(n, parallel)
-        if not ok:
-            zeilen.append("%s: N (build failed)" % n)
-            rc = 1
-            continue
+        if neu or fertig_stand(n, werkzeug_hash()) != "aktuell":
+            ok, _err = bau(n, parallel)
+            if not ok:
+                zeilen.append("%s: N (build failed)" % n)
+                rc = 1
+                continue
         t = test(n)
         zeilen.append("%s: %s" % (n, "B" if t == 0 else "T (test differs)"))
         rc = rc or t
@@ -216,17 +383,42 @@ def alles(namen, parallel=4):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["bau", "test", "alles"])
-    ap.add_argument("namen", nargs="+")
+    ap.add_argument("cmd", choices=["bau", "test", "alles", "ablegen", "stand", "libl"])
+    ap.add_argument("namen", nargs="*")
     ap.add_argument("--parallel", type=int, default=4)
+    ap.add_argument("--neu", action="store_true", help="build in the guest even when the checked-in build is current")
+    ap.add_argument("--alle", action="store_true", help="ablegen/stand: all program folders")
     a = ap.parse_args(argv)
+    namen = programme() if a.alle or (a.cmd == "stand" and not a.namen) else a.namen
+    if not namen and a.cmd not in ("libl",):
+        ap.error("no program named")
+    if a.cmd == "stand":            # host only; the tool chain is compared when the emulator is there
+        wz = _werkzeug_oder_none()
+        if wz is None:
+            print("(no emulator: tool chain not compared, sources only)")
+        rc = 0
+        for n in namen:
+            st = fertig_stand(n, wz)
+            print("%-10s %s" % (n, st))
+            rc = rc or (st != "aktuell")
+        return 1 if rc else 0
+    if a.cmd == "ablegen":          # host only
+        for n in namen:
+            ablegen(n)
+        return 0
     try:
         U.pruefe()
+        if a.cmd == "libl":
+            print(libl_bauen(a.neu))
+            return 0
         if a.cmd == "bau":
-            return 0 if bau(a.namen[0], a.parallel)[0] else 1
+            if not a.neu and fertig_stand(namen[0], werkzeug_hash()) == "aktuell":
+                print("%s: checked-in build is current: %s (--neu builds in the guest)" % (namen[0], bereitstellen(namen[0])))
+                return 0
+            return 0 if bau(namen[0], a.parallel)[0] else 1
         if a.cmd == "test":
-            return test(a.namen[0])
-        return alles(a.namen, a.parallel)
+            return test(namen[0], a.neu)
+        return alles(namen, a.parallel, a.neu)
     except U.Fehlt as e:
         print("skipped: %s missing" % e, file=sys.stderr)
         return U.SKIP

@@ -2,7 +2,7 @@
 
   K1520EMU=... python3 -I tools/userspace/vmake_gram.py
 
-Needs userspace/ergaenzung/yacc/work/bau/yacc.bin (python3 -I tools/userspace/erg.py bau yacc).
+Needs yacc: the checked-in build userspace/ergaenzung/yacc/fertig/yacc.bin, else a guest build (erg.bereitstellen).
 Guest: cd /tmp; yacc gram.y (yaccpar from /v7/lib, see doc/userspace/erg_e6.md);
 the y.tab.c that comes back is stored as gram.c behind a header comment.
 """
@@ -24,9 +24,8 @@ def main():
     try:
         U.pruefe()
         import gast_as
-        yb = os.path.join(ERG, "yacc", "work", "bau", "yacc.bin")
-        if not os.path.isfile(yb):
-            raise SystemExit("yacc.bin missing: python3 -I tools/userspace/erg.py bau yacc")
+        import erg
+        yb = erg.bereitstellen("yacc")      # checked-in build fertig/yacc.bin when current, else guest build
         q = {"bin/yacc": open(yb, "rb").read(),
              "lib/yaccpar": open(os.path.join(ERG, "yacc", "yaccpar"), "rb").read(),
              "gram.y": open(os.path.join(ERG, "vmake", "gram.y"), "rb").read(),

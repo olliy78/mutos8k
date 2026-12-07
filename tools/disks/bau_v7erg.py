@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the V7 supplement disks v7erg1 / v7erg2 (plan 45 E6, doc/userspace/erg_e6.md).
 
-Mount point in the guest: /v7 (bin/ and lib/ below it).  Contents come only from the finished builds
-userspace/ergaenzung/NAME/work/bau/NAME.bin (run `python3 -I tools/userspace/erg.py bau NAME` for every program first)
-and the lib files of tools/userspace/erg.py (LIBDATEIEN; libl.a is built in the guest by erg.libl_bauen()).
+Mount point in the guest: /v7 (bin/ and lib/ below it).  Contents come from the checked-in builds
+userspace/ergaenzung/NAME/fertig/NAME.bin (erg.bereitstellen: a guest build only when one is stale or missing)
+and the lib files of tools/userspace/erg.py (LIBDATEIEN; libl.a from lex/fertig/ or built in the guest by erg.libl_bauen()).
 The split is in tools/disks/bauangaben_v7erg1.yaml / _v7erg2.yaml (keys `bin:` and `lib:`, space separated).
 Date of all files: 1987-01-01 (so that `make` and `ls -l` behave like on the original disks).
 
@@ -53,9 +53,7 @@ def inhalt(n, a):
     import erg
     r = []
     for p in a.get("bin", "").split():
-        pb = os.path.join(ERG, p, "work", "bau", p + ".bin")
-        if not os.path.isfile(pb):
-            raise SystemExit("%s: no build (python3 -I tools/userspace/erg.py bau %s)" % (p, p))
+        pb = erg.bereitstellen(p)       # checked-in build fertig/ when current, else guest build
         r.append(("bin/" + p, open(pb, "rb").read(), 0o755))
     for l in a.get("lib", "").split():
         r.append(("lib/" + l, erg.libdatei(l), 0o755 if l == "diffh" else 0o644))

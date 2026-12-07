@@ -15,6 +15,23 @@ python3 -I -m pytest tests/test_erg.py                        # alle userspace/e
 Exit: 0 gleich/gebaut, 1 Abweichung oder kein Binary, 77 Emulator fehlt (`K1520EMU=/home/olliy/projects/a5120emu`).
 `alles` meldet B (Bau und Test gruen), T (gebaut, Test weicht ab), N (Bau fehlgeschlagen); X (ausgelassen) traegt der Agent in seine Doku ein.
 
+## Eingecheckte Bauergebnisse (mutos-plus, 2026-12-07)
+
+Ein Gastbau dauert Minuten (alle 39 und `libl.a`: 24 Min. Wanduhr bei 4 gleichzeitigen Bauten, gemessen 2026-12-07), deshalb liegt je Programm das Ergebnis eingecheckt in
+`userspace/ergaenzung/NAME/fertig/NAME.bin`, daneben `NAME.quelle` mit zwei Zeilen: sha256 ueber alle Quellen des Baus (`.c`/`.h` des Ordners,
+`dateien` und `header` aus `erg.json`, `flags`; `erg.quellhash`) und `werkzeug <sha256>` der Gast-Werkzeugkette (`erg.werkzeug_hash`: alle Dateien
+der `usr`-Diskette, die der Gastbau einhaengt -- `cc`, `c0`, `c1`, `c2`, `cpp`, `as`, `ld`, `libc.a`, `include/` --, dazu `bin/ar` der `cmd`-Diskette;
+Lesen mit `k1520disktool get`, ca. 0,3 s).  `lex/fertig/libl.a` entsprechend (`libl.a.quelle`: V7-`lex/lib`-Quellen + Hash von `ranlib`, Werkzeugkette).
+
+* `bau`, `test`, `alles`, `bau_v7erg.py`, `erg_yacc.py`, `vmake_gram.py`, `tools/plus/gastbau.py` nehmen das eingecheckte Binary, wenn beide Hashes
+  zum aktuellen Stand passen (`erg.bereitstellen`), sonst bauen sie im Gast.  `--neu` erzwingt den Gastbau.  Wechselt die `usr`-Diskette (z. B. auf die
+  rekonstruierte Werkzeugkette), gelten alle eingecheckten Builds als veraltet.
+* Nach einer Quellaenderung: `erg.py bau NAME --neu`, dann `erg.py ablegen NAME` (prueft, dass `work/bau/NAME.bin` aus genau diesen Quellen stammt) und committen.
+  `erg.py stand` zeigt je Programm `aktuell`/`veraltet`/`fehlt`; der Host-Test `test_ergaenzung_fertig_aktuell` schlaegt bei einem veralteten Binary an.
+* Ohne Emulator vergleicht `erg.py stand` (und der Host-Test) nur die Quellen und sagt das.  Stand 2026-12-07: die `usr`-Diskette ist
+  `a5120emu: disks/a5120_16_MUTOS/a5120_mutos8000_usr_mfm.hfe`; `cc c0 c1 c2 cpp as ld libc.a` darauf sind bytegleich zum Archiv
+  `disks/original/a5120_mutos8000_best_usr.zip` (*gemessen*, sha256), also die Original-Werkzeugkette.
+
 ## Ordner je Programm
 
 `userspace/ergaenzung/NAME/`: `NAME.c` (oder mehrere `*.c`/`*.h`, dann alphabetisch einzeln `-c` und gelinkt), `erg.json`

@@ -1,4 +1,5 @@
 disks/gebaut/
+disks/release/
 out/
 __pycache__/
 *.pyc

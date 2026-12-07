@@ -70,6 +70,29 @@ Das Archiv entsteht aus den Originalen mit `archiv_erzeugen.py --art cmd|usr|bin
 Nachbau gegen `…_root_fm.hfe`: Dateibaum, Inhalte und `ls -l` (Modus, uid/gid, Größe, Zeit) sind gleich; Prüfer: 43 Einträge, 0 Abweichungen.
 Wächter: `k1520emu: tests/python/test_mutos8000_werkzeuge.py` (Befund-Leser, Archiv → Bau → Vergleich, getauschte Datei).
 
+## Diskettensätze als .zip und GitHub-Release (`release.py`, mutos-plus)
+
+Die Disketten einer Laufwerksbestückung funktionieren nur zusammen, deshalb ist der **Satz** die Einheit: je Satz ein
+`disks/release/mutos8k_<satz>.zip` mit den `.hfe`, `LIESMICH.txt` (Laufwerke, welche Diskette wohin, Bau-Commit) und `SHA256SUMS`.
+
+| Satz | Inhalt |
+|---|---|
+| `mf3200` | Ladediskette, Wurzel, Daten cmd/usr/bin/cc1/cc2/nroff, v7erg1/2 -- alle FM |
+| `k5601` | Ladediskette (+ `nur_a`), Wurzel, Daten, v7erg1/2 -- alle MFM |
+| `mf3200_k5601` | Ladediskette FM (+ `nur_a`), Wurzel und Daten MFM |
+| `disk_8x512` | Ladediskette `k5601_8x512`, `root_8x512`, `cmd_8x512`, Original-TD0 von cc1/cc2 |
+
+```sh
+python3 -I tools/disks/release.py saetze                      # Saetze und Disketten anzeigen
+python3 -I tools/disks/release.py packen --neu-bauen          # alles frisch bauen (Host; V7-Ergaenzungen aus fertig/), packen
+python3 -I tools/disks/release.py hochladen --tag plus-JJJJ-MM-TT            # zeigt nur den gh-Befehl
+python3 -I tools/disks/release.py hochladen --tag plus-JJJJ-MM-TT --wirklich # laedt als GitHub-Release hoch
+```
+
+`hochladen` verweigert Sätze, die nicht mit `--neu-bauen` aus einem sauberen, committeten Baum entstanden sind.  Gepackt (gemessen 2026-12-07,
+aus vorhandenen Disketten): 1,2-1,4 MB je 26x128-Satz, 0,5 MB `disk_8x512`.  Die CP/A-Disketten (Plan 48) sind nicht enthalten: sie bauen auf der
+CP/A-Systemdiskette des Emulatorprojekts auf.
+
 ## Ablauf: Datei ändern → neue Wurzel (Ticket #22)
 
 Die Wurzel wird aus dem eingecheckten Archiv `disks/original/a5120_mutos8000_m8k_root.zip` gebaut.

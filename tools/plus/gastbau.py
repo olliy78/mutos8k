@@ -56,16 +56,14 @@ def _cmd_programme(arbeit, namen):
 
 
 def make_programm():
-    """-> {guest name: bytes} for the selected make.  vmake.bin is NOT checked in (it belongs to userspace/ergaenzung, the V7 additions kept only on mutos-plus, and is
-    a build product, work/ is ignored): use the existing build of tools/userspace/erg.py, else build it in the guest (~200 s)."""
+    """-> {guest name: bytes} for the selected make.  vmake comes from userspace/ergaenzung (the V7 additions, kept only on mutos-plus):
+    `erg.py bau vmake` takes the checked-in build fertig/vmake.bin when it is current, else builds it in the guest (~200 s)."""
     if MAKE == "make":
         mk = os.path.join(G.WURZEL, "userspace", "make")
         return {"make": open(os.path.join(mk, "make.bin"), "rb").read(),
                 "make.fileinfo": open(os.path.join(mk, "make.bin.fileinfo"), "r").read()}
-    if not os.path.isfile(VMAKE_BIN):
-        print("vmake.bin missing: building it with erg.py (guest, ~200 s)")
-        if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):
-            raise Fehler("erg.py bau vmake failed")
+    if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):
+        raise Fehler("erg.py bau vmake failed")
     return {"vmake": open(VMAKE_BIN, "rb").read()}
 
 

@@ -3,7 +3,7 @@
   K1520EMU=... python3 -I tools/userspace/erg_yacc.py NAME [NAME...]     (NAME = DIR/NAME for a grammar whose name differs from the folder, e.g. m4/m4y;
   DIR = userspace/PROG for a program outside ergaenzung/, e.g. userspace/cpp/cpy)
 
-Needs userspace/ergaenzung/yacc/work/bau/yacc.bin (python3 -I tools/userspace/erg.py bau yacc).
+Needs yacc: the checked-in build userspace/ergaenzung/yacc/fertig/yacc.bin, else a guest build (erg.bereitstellen).
 For every NAME the file userspace/ergaenzung/NAME/NAME.y (V7 text, unchanged) is run through yacc in one guest session
 (cd /tmp; yacc NAME.y with /v7/lib/yaccpar; y.tab.c -> NAME.c); NAME.c is stored behind a header comment.
 Same method as tools/userspace/vmake_gram.py (doc/userspace/erg_e3b.md), which handles gram.y of vmake.
@@ -37,9 +37,8 @@ def main(namen):
     try:
         U.pruefe()
         import gast_as
-        yb = os.path.join(ERG, "yacc", "work", "bau", "yacc.bin")
-        if not os.path.isfile(yb):
-            raise SystemExit("yacc.bin missing: python3 -I tools/userspace/erg.py bau yacc")
+        import erg
+        yb = erg.bereitstellen("yacc")      # checked-in build fertig/yacc.bin when current, else guest build
         q = {"bin/yacc": open(yb, "rb").read(), "lib/yaccpar": open(os.path.join(ERG, "yacc", "yaccpar"), "rb").read()}
         befehle = ["cd /v7"]
         rueck = []

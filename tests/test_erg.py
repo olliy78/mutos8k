@@ -67,3 +67,15 @@ def test_v7erg_abnahme():
     if r.returncode == 77:
         pytest.skip("emulator or v7erg disks missing")
     assert r.returncode == 0, r.stdout
+
+
+def test_ergaenzung_fertig_aktuell():
+    """Host (mutos-plus): every program has a checked-in build fertig/NAME.bin whose recorded hashes equal the current
+    sources and -- when the emulator is there -- the guest tool chain (erg.py stand); lex also fertig/libl.a.
+    After a change: erg.py bau NAME --neu, erg.py ablegen NAME."""
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
+    import erg
+    wz = erg._werkzeug_oder_none()
+    stand = {n: erg.fertig_stand(n, wz) for n in erg.programme()}
+    assert {n: s for n, s in stand.items() if s != "aktuell"} == {}
+    assert erg._fertig_gueltig(erg.pfad("lex", erg.FERTIG, "libl.a"), erg.libl_hash(), wz)
