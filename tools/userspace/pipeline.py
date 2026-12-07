@@ -149,12 +149,14 @@ C2_NUR_ED = {"R80"}
 C2_NUR_CPP = {"R101"}
 # W10ao: R48 and R62 fire only in c1, cmp and icheck (xccgap, W10u); c2x letter 1 (variant c2xc1): off for every other program
 C2_NUR_C1 = {"R48", "R62", "R61", "R35", "R36", "R37", "R46", "R47", "R66", "R67", "R8", "R9"}
+# W10ar: R49-R59 were measured on mkfs only (c2_mkfs_s): off for every other program; c2x letter M (variant c2xc1)
+C2_NUR_MK = {"R%d" % k for k in range(49, 60)}
 C2_MIT_C1 = ("c1", "cmp", "icheck", "dcheck", "dd", "getty")
 
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
 
 
 def pfad(name, *teile):
@@ -389,7 +391,7 @@ def cmd_xccgap(a):
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
 # `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
 XCC_STICHPROBE = ("as",)
 
 

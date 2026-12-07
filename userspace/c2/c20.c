@@ -102,6 +102,9 @@ struct optab optab[] {
 	"$EVEN",	EVEN,
 	"call",	CALL,
 	"end c_",	END,
+#ifdef C2X_C1
+	"nop",	XNOP,
+#endif
 	0,	0};
 
 char	revbr[] { JNE, JEQ, JGT, JLT, JGE, JLE, JHIS, JLOS, JHI, JLO, JMI, JPL };
@@ -593,6 +596,10 @@ register char *s;
 		if (c == '1')
 			xfl3 |= XRC1;
 #endif
+#ifdef C2X_C1
+		if (c == 'M')
+			xfl3 |= XRMK;
+#endif
 #ifdef C2X_ED
 		if (c == 'E')
 			xfl3 |= XRED;
@@ -712,6 +719,8 @@ char **argv;
 #ifdef C2X_C1
 		if (xfl3 & XRC1)
 			xc1pass();	/* c2x -x1: R62, R48 (c1, W10ao) */
+		if (xfl3 & XRMK)
+			xmkpass();	/* c2x -xM: R49-R58 (mkfs, W10ar) */
 #endif
 #ifdef C2X_K
 		if (xfl3 & XRK)
