@@ -109,3 +109,14 @@ Je ein Sonnet-Agent, ein Schritt, danach Abnahme.  **Opus nur, wenn K6.2 oder K6
 1. Format 0 hat heute zwei Rechenwege (26 x 128 mit 494 nutzbaren Bloecken, 8 x 512 mit 632) bei **einer** Kernelgrenze 608; das bleibt so (Standard).
 2. Swap auf Format 1: eigene Einheit statt hinter der Wurzel waere einfacher (`swapdev` != `rootdev`); in K6.5 zu entscheiden, wenn die Grenze Probleme macht.
 3. Version 2 der Tabelle mit 32-Bit-Blockzahl erst fuer Plan 51 (GIDE).
+
+## 6. Quellenstand (Vorgabe des Projektinhabers 2026-12-07)
+
+**Fuer Arbeiten an und mit Kernel und Userspace-Programmen immer auch die Quellen auf `main` ansehen** (`git diff HEAD...main`, `git show main:<pfad>`): dort laeuft die Rekonstruktion weiter.
+
+Stand 2026-12-07 (*gemessen* mit `git diff <merge-base 93dd02a> main`): `main` ist 112 Commits voraus.  Geaendert sind unter `userspace/` nur `as`, `c1`, `c2`, `cc`, `cpp`, `libc_alt`
+(dazu `tools/kernel/{gast_lauf.sh,gesamtbau.py,xcc_installieren.py}`).  `kernel/c`, `kernel/h`, `kernel/conf`, `mkfs`, `icheck`, `dcheck`, `ncheck`, `df` sind seit dem letzten Merge unveraendert.
+Vor K5/K6 `main` nach `mutos-plus` mergen und diesen Vergleich wiederholen.
+
+Fuer K6.1 beachten (*gelesen*): Der `mutos-plus`-Kernel wird aus `kernel/plus` (`Makefile`, `mk1`) zusammen mit `kernel/c`, `kernel/conf`, `kernel/h` gebaut (`doc/plus/gastbau.md`).
+`rk.o` entsteht mit `-Dusrseg=usegm`; die Regeln nennen nur `param.h` als Abhaengigkeit -- `m8kc.h` muss dort und in der Dateiliste des Gastbaus ergaenzt werden.
