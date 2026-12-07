@@ -451,90 +451,30 @@ case 2:
 	yyval.u = yypvt[-1].u;
 	passini(yypvt[-1].u);
 } break;
-case 3:
-# line 82 "as.y"
-{ /* action 3 */ } break;
-case 4:
-# line 83 "as.y"
-{ /* action 4 */ } break;
-case 5:
-# line 84 "as.y"
-{ /* action 5 */ } break;
-case 6:
-# line 85 "as.y"
-{ /* action 6 */ } break;
-case 7:
-# line 86 "as.y"
-{ /* action 7 */ } break;
-case 8:
-# line 87 "as.y"
-{ /* action 8 */ } break;
-case 9:
-# line 88 "as.y"
-{ /* action 9 */ } break;
-case 10:
-# line 89 "as.y"
-{ /* action 10 */ } break;
-case 11:
-# line 90 "as.y"
-{ /* action 11 */ } break;
-case 12:
-# line 91 "as.y"
-{ /* action 12 */ } break;
 case 13:
 # line 92 "as.y"
 {
 	/* action 13 */
 	g8d06 = 258;
 } break;
-case 14:
-# line 96 "as.y"
-{ /* action 14 */ } break;
-case 15:
-# line 97 "as.y"
-{ /* action 15 */ } break;
-case 16:
-# line 98 "as.y"
-{ /* action 16 */ } break;
 case 17:
 # line 99 "as.y"
 {
 	/* action 17 */
 	g8d06 = 5;
 } break;
-case 18:
-# line 103 "as.y"
-{ /* action 18 */ } break;
-case 19:
-# line 104 "as.y"
-{ /* action 19 */ } break;
-case 20:
-# line 105 "as.y"
-{ /* action 20 */ } break;
 case 21:
 # line 106 "as.y"
 {
 	/* action 21 */
 	g8d06 = 6;
 } break;
-case 22:
-# line 110 "as.y"
-{ /* action 22 */ } break;
 case 23:
 # line 111 "as.y"
 {
 	/* action 23 */
 	g8d06 = 7;
 } break;
-case 24:
-# line 115 "as.y"
-{ /* action 24 */ } break;
-case 25:
-# line 116 "as.y"
-{ /* action 25 */ } break;
-case 26:
-# line 117 "as.y"
-{ /* action 26 */ } break;
 case 27:
 # line 118 "as.y"
 {
@@ -588,9 +528,6 @@ case 34:
 	/* action 34 */
 	symdef(yypvt[-1].u, yypvt[-0].u);
 } break;
-case 35:
-# line 155 "as.y"
-{ /* action 35 */ } break;
 case 36:
 # line 156 "as.y"
 {
@@ -652,48 +589,12 @@ case 45:
 	/* action 45 */
 	g8d0a = 1;
 } break;
-case 46:
-# line 197 "as.y"
-{ /* action 46 */ } break;
-case 47:
-# line 198 "as.y"
-{ /* action 47 */ } break;
-case 48:
-# line 199 "as.y"
-{ /* action 48 */ } break;
-case 49:
-# line 200 "as.y"
-{ /* action 49 */ } break;
-case 50:
-# line 201 "as.y"
-{ /* action 50 */ } break;
-case 51:
-# line 202 "as.y"
-{ /* action 51 */ } break;
-case 52:
-# line 203 "as.y"
-{ /* action 52 */ } break;
 case 53:
 # line 204 "as.y"
 {
 	/* action 53 */
 	labsym(yypvt[-1].u, 58);
 } break;
-case 54:
-# line 208 "as.y"
-{ /* action 54 */ } break;
-case 55:
-# line 209 "as.y"
-{ /* action 55 */ } break;
-case 56:
-# line 210 "as.y"
-{ /* action 56 */ } break;
-case 57:
-# line 211 "as.y"
-{ /* action 57 */ } break;
-case 58:
-# line 212 "as.y"
-{ /* action 58 */ } break;
 case 59:
 # line 213 "as.y"
 {
@@ -757,15 +658,6 @@ case 68:
 	/* action 68 */
 	inifin();
 } break;
-case 69:
-# line 256 "as.y"
-{ /* action 69 */ } break;
-case 70:
-# line 257 "as.y"
-{ /* action 70 */ } break;
-case 71:
-# line 258 "as.y"
-{ /* action 71 */ } break;
 case 72:
 # line 259 "as.y"
 {
@@ -802,18 +694,6 @@ case 77:
 	/* action 77 */
 	yyval.u = procnam(yypvt[-1].u);
 } break;
-case 78:
-# line 283 "as.y"
-{ /* action 78 */ } break;
-case 79:
-# line 284 "as.y"
-{ /* action 79 */ } break;
-case 80:
-# line 285 "as.y"
-{ /* action 80 */ } break;
-case 81:
-# line 286 "as.y"
-{ /* action 81 */ } break;
 case 82:
 # line 287 "as.y"
 {
@@ -833,63 +713,6 @@ case 84:
 	g8d10 = 1;
 	g8d0e = 1;
 } break;
-case 85:
-# line 300 "as.y"
-{ /* action 85 */ } break;
-case 86:
-# line 301 "as.y"
-{ /* action 86 */ } break;
-case 87:
-# line 302 "as.y"
-{ /* action 87 */ } break;
-case 88:
-# line 303 "as.y"
-{ /* action 88 */ } break;
-case 89:
-# line 304 "as.y"
-{ /* action 89 */ } break;
-case 90:
-# line 305 "as.y"
-{ /* action 90 */ } break;
-case 91:
-# line 306 "as.y"
-{ /* action 91 */ } break;
-case 92:
-# line 307 "as.y"
-{ /* action 92 */ } break;
-case 93:
-# line 308 "as.y"
-{ /* action 93 */ } break;
-case 94:
-# line 309 "as.y"
-{ /* action 94 */ } break;
-case 95:
-# line 310 "as.y"
-{ /* action 95 */ } break;
-case 96:
-# line 311 "as.y"
-{ /* action 96 */ } break;
-case 97:
-# line 312 "as.y"
-{ /* action 97 */ } break;
-case 98:
-# line 313 "as.y"
-{ /* action 98 */ } break;
-case 99:
-# line 314 "as.y"
-{ /* action 99 */ } break;
-case 100:
-# line 315 "as.y"
-{ /* action 100 */ } break;
-case 101:
-# line 316 "as.y"
-{ /* action 101 */ } break;
-case 102:
-# line 317 "as.y"
-{ /* action 102 */ } break;
-case 103:
-# line 318 "as.y"
-{ /* action 103 */ } break;
 case 104:
 # line 319 "as.y"
 {
@@ -951,39 +774,6 @@ case 113:
 	/* action 113 */
 	labsym(yypvt[-1].u, 293);
 } break;
-case 114:
-# line 360 "as.y"
-{ /* action 114 */ } break;
-case 115:
-# line 361 "as.y"
-{ /* action 115 */ } break;
-case 116:
-# line 362 "as.y"
-{ /* action 116 */ } break;
-case 117:
-# line 363 "as.y"
-{ /* action 117 */ } break;
-case 118:
-# line 364 "as.y"
-{ /* action 118 */ } break;
-case 119:
-# line 365 "as.y"
-{ /* action 119 */ } break;
-case 120:
-# line 366 "as.y"
-{ /* action 120 */ } break;
-case 121:
-# line 367 "as.y"
-{ /* action 121 */ } break;
-case 122:
-# line 368 "as.y"
-{ /* action 122 */ } break;
-case 123:
-# line 369 "as.y"
-{ /* action 123 */ } break;
-case 124:
-# line 370 "as.y"
-{ /* action 124 */ } break;
 case 125:
 # line 371 "as.y"
 {
@@ -1008,9 +798,6 @@ case 128:
 	/* action 128 */
 	error(" error in operands ");
 } break;
-case 129:
-# line 387 "as.y"
-{ /* action 129 */ } break;
 case 130:
 # line 388 "as.y"
 {
@@ -1053,15 +840,6 @@ case 136:
 	/* action 136 */
 	yyval.u = mkopnd(yypvt[-0].u, 16);
 } break;
-case 137:
-# line 416 "as.y"
-{ /* action 137 */ } break;
-case 138:
-# line 417 "as.y"
-{ /* action 138 */ } break;
-case 139:
-# line 418 "as.y"
-{ /* action 139 */ } break;
 case 140:
 # line 419 "as.y"
 {
@@ -1224,21 +1002,6 @@ case 166:
 	/* action 166 */
 	yyval.u = valobj(yypvt[-1].u);
 } break;
-case 167:
-# line 527 "as.y"
-{ /* action 167 */ } break;
-case 168:
-# line 528 "as.y"
-{ /* action 168 */ } break;
-case 169:
-# line 529 "as.y"
-{ /* action 169 */ } break;
-case 170:
-# line 530 "as.y"
-{ /* action 170 */ } break;
-case 171:
-# line 531 "as.y"
-{ /* action 171 */ } break;
 		}
 		goto yystack;  /* stack new state and value */
 
