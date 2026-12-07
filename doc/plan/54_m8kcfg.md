@@ -1,0 +1,67 @@
+# Plan 54: `M8KCFG` -- Konfiguration von `M8KBOOT` (`mutos-plus`)
+
+Stand 2026-12-07.  Gilt nur im Branch `mutos-plus` (Regeln Plan 47 §2).  Setzt Plan 48 (CP/A-Lader) voraus; Stufe 2 haengt an Plan 49 B1/B3.
+Aussagen sind *gemessen*, *abgeleitet* oder *Entscheidung des Projektinhabers* (2026-12-07).
+
+## 1. Ziel
+
+`M8KBOOT.COM` enthaelt einen **Patch-Block** mit Konfigurationswerten; das separate Programm `M8KCFG.COM` liest ihn und aendert ihn im Dialog
+(uebliches CP/M-Verfahren, vgl. WordStar INSTALL).  Ohne `M8KCFG` gelten die Standardwerte = heutiges Verhalten.
+
+## 2. Parameter
+
+Stufe 1 (alle fuenf von Anfang an, weitere folgen spaeter -- der Block muss erweiterbar sein, §3):
+
+| Nr | Parameter | Heute | Wirkt in |
+|----|-----------|-------|----------|
+| 1 | Dateinamen Kernel/Abbild, Ladelaufwerk | `MUTOS.SYS`, `MUTOSIO.IMG`, aktuelles Laufwerk | `M8KBOOT` |
+| 2 | Zuordnung MUTOS-Einheit -> CP/A-Laufwerk (4 Einheiten) | Einheit n = Laufwerk A..D | `mutoscpa` (Tabelle vorbereitet) |
+| 3 | Autostart (ohne Bedienmaske) | aus (Maske, `r`) | `mutoscpa` |
+| 4 | Drucker: Bits, Paritaet, Stoppbits | 7 / ungerade / 2 (fest, E7 b) | `mutoscpa` `PRN_*` |
+| 5 | tty1 (SIO A): Baudrate, Bits, Paritaet | 9600 / 7 / ungerade (fest) | `mutoscpa` `INIT_SIO` |
+
+Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
+
+## 3. Patch-Block
+
+* Lage fest in `M8KBOOT.COM` (Marke im Quelltext, `build.py` prueft sie); Aufbau: Kennung `M8KCFG`, Versionsbyte, Laenge, Werte, Pruefsumme.
+  Neue Parameter erweitern den Block hinten und erhoehen die Version; `M8KBOOT` behandelt unbekannt lange Bloecke wie Standardwerte fuer die fehlenden Felder.
+* `M8KCFG`: oeffnet `M8KBOOT.COM` ueber BDOS lesend/schreibend, sucht die Kennung, prueft Version und Pruefsumme, fragt jeden Wert (Return = Wert behalten),
+  schreibt zurueck mit neuer Pruefsumme.  Kennung fehlt oder Pruefsumme falsch -> Abbruch ohne Schreiben.
+* `M8KBOOT` liest den Block beim Start; was `mutoscpa` braucht, kopiert er nach dem Verschieben des Abbilds an feste Adressen im Abbild.
+  Ungueltiger Block (Pruefsumme) -> Meldung und Rueckkehr nach CP/A (vor dem Ueberschreiben des BDOS, Rueckweg wie in `doc/plus/cpa.md` §1).
+* Round-trip-Wachter: `build.py --check` prueft, dass `M8KBOOT.COM` mit Standardwerten zur Quelle passt.
+
+## 4. Formate und Kernel (Stufe 2, Entscheidung des Projektinhabers)
+
+* Ein MUTOS-Geraet (Major 4 `rk`, Einheiten 0..3); eine Einheit ist eine Folge von 512-B-Bloecken.  Das Format bestimmt nur Blockzahl und Block -> (Spur, Satz) in `mutoscpa`.
+* **Feste Liste zulaessiger Formate** (keine freie Blockzahl):
+  0 = heutiges MUTOS-Format (Standard, 608 Bloecke Kernelgrenze); 1 = WEGA-aehnliches Format, das das K5601 voll nutzt (Geometrie: Plan 49 B1, *noch nicht gemessen*);
+  2 = groesseres Format fuer GIDE (spaeter).
+* **Konfigurationstabelle im EM** (statt Postfach-Abfrage; Postfach und Klasse 5 bleiben unberuehrt): `mutoscpa` schreibt sie vor dem Start des U8001 in EM-Segment 0
+  (freier Bereich `D586`..`EC00` laut CLAUDE.md -- *abgeleitet, im ersten Schritt zu pruefen*, dass der Kernel dort nichts schreibt/loescht).
+  Inhalt: Kennung `M8KC`, Version, je Einheit CP/A-Laufwerk, Format-ID, Blockzahl (32 Bit).
+* Der **neue Kernel** liest die Tabelle (`rkopen`/`rkstrategy`: Grenze je Einheit statt fest `0x260`); fehlt die Kennung (UDOS, anderes `mutos_io`), gilt Format 0.
+  Der **Bestandskernel** liest sie nicht und nimmt Format 0 an.  Das ist Plan 49 B3 und eine Abweichung (`doc/plus/abweichungen.md`).
+* **Schutz gegen falsche Kernelwahl:** Der neue Kernel traegt eine feste Kennung "versteht M8KC" im Image.  Ist ein Format ausser 0 konfiguriert und fehlt die Kennung im Kernel,
+  bricht `M8KBOOT` vor dem Ueberschreiben des BDOS mit Meldung ab (Rueckkehr nach `A>`).  `M8KCFG` zeigt beim Einstellen eines anderen Formats den Hinweis, dass der gewaehlte Kernel es unterstuetzen muss.
+* Wurzel: `swplo`/`nswap` stehen fest im Kernel; `M8KCFG` laesst fuer die Wurzeleinheit nur Formate zu, zu denen der Kernel passt (bis Plan 49 B3 nur Format 0).
+
+## 5. Arbeitspakete
+
+| AP | Inhalt | Abnahme |
+|----|--------|---------|
+| K1 | Patch-Block und Lesen in `M8KBOOT` (Parameter 1), Standardwerte = heutiges Verhalten | `build.py --check`, `kstart` OK, ungueltiger Block -> `A>` mit Meldung |
+| K2 | `M8KCFG.COM` (Dialog, Schreiben, Pruefsumme) | Gastlauf: Wert aendern, `M8KBOOT` bootet mit neuem Wert (z. B. anderer Dateiname) |
+| K3 | Parameter 2 und 3 (Laufwerkstabelle, Autostart) in `mutoscpa` | Boot mit vertauschten Laufwerken; Autostart bis `login:` ohne Tasten |
+| K4 | Parameter 4 und 5 (Drucker, tty1) | Drucker-/tty-Tests aus Plan 48 C4 mit geaenderten Werten |
+| K5 | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
+| K6 | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
+
+Reihenfolge K1 -> K2 -> K3 -> K4; K5/K6 nach Plan 49 B1.  Jedes AP klein; Gastlaeufe im Hintergrund mit Frist (CLAUDE.md).
+
+## 6. Offene Fragen
+
+1. Geometrie und Blockzahl von Format 1 (Plan 49 B1, Messung).
+2. Soll `M8KCFG` auch den Kernel- und Abbild-Dateinamen gegen vorhandene Dateien pruefen (BDOS-Suche) oder nur Namensform (8.3)?
+3. Reicht die Tabelle in Segment 0, oder soll der Kernel die Werte zusaetzlich beim Start in eine eigene Struktur uebernehmen (unabhaengig vom Speicher an `D586`)?
