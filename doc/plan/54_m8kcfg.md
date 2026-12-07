@@ -36,8 +36,11 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 
 * Ein MUTOS-Geraet (Major 4 `rk`, Einheiten 0..3); eine Einheit ist eine Folge von 512-B-Bloecken.  Das Format bestimmt nur Blockzahl und Block -> (Spur, Satz) in `mutoscpa`.
 * **Feste Liste zulaessiger Formate** (keine freie Blockzahl):
-  0 = heutiges MUTOS-Format (Standard, 608 Bloecke Kernelgrenze); 1 = WEGA-aehnliches Format, das das K5601 voll nutzt (Geometrie: Plan 49 B1, *noch nicht gemessen*);
+  0 = heutiges MUTOS-Format `mutos8k_ss77_8x512` (Standard; einseitig, 8x512, Blockraum ab Zylinder 1 = 76 x 8 = 608 Bloecke = Kernelgrenze `0x260`);
+  1 = WEGA-Format `wega_ds80_9x512` des DiskTool (80 Zylinder x 2 Koepfe x 9 x 512 = 720K = **1440 Bloecke**, Block n = Byte n*512 der linearen Sektorfolge,
+  Blockraum ab Zylinder 0, keine 128-B-Ladespur; gemessen/gelesen in `k1520emu: data/formats.yaml` Zeile 1489, Angabe des Projektinhabers 2026-12-07);
   2 = groesseres Format fuer GIDE (spaeter).
+  Folge: Format 1 hat keine Ladespur -- als Wurzel/Bootdiskette nur, wenn der Start ueber CP/A (`M8KBOOT`) laeuft, nicht ueber den UDOS-Lader.
 * **Konfigurationstabelle im EM** (statt Postfach-Abfrage; Postfach und Klasse 5 bleiben unberuehrt): `mutoscpa` schreibt sie vor dem Start des U8001 in EM-Segment 0
   (freier Bereich `D586`..`EC00` laut CLAUDE.md -- *abgeleitet, im ersten Schritt zu pruefen*, dass der Kernel dort nichts schreibt/loescht).
   Inhalt: Kennung `M8KC`, Version, je Einheit CP/A-Laufwerk, Format-ID, Blockzahl (32 Bit).
@@ -62,6 +65,6 @@ Reihenfolge K1 -> K2 -> K3 -> K4; K5/K6 nach Plan 49 B1.  Jedes AP klein; Gastla
 
 ## 6. Offene Fragen
 
-1. Geometrie und Blockzahl von Format 1 (Plan 49 B1, Messung).
+1. Kann das CP/A-BIOS (`gide_a5120`) die physische Aufteilung 9 x 512 doppelseitig lesen (Formaterkennung, `biosdpb.mac`)?  *Nicht geprueft*; sonst muesste `mutoscpa` 1440 Bloecke auf ein vom BIOS bekanntes Format (z. B. 5 x 1024, Plan 49 §2) umrechnen -- dann waere das Diskettenabbild nicht mehr gleich dem DiskTool-Format `wega_ds80_9x512`.  Erste Messung in K6.
 2. Soll `M8KCFG` auch den Kernel- und Abbild-Dateinamen gegen vorhandene Dateien pruefen (BDOS-Suche) oder nur Namensform (8.3)?
 3. Reicht die Tabelle in Segment 0, oder soll der Kernel die Werte zusaetzlich beim Start in eine eigene Struktur uebernehmen (unabhaengig vom Speicher an `D586`)?
