@@ -188,3 +188,62 @@ def test_vollbetrieb_erreicht_9000(tmp_path):
     em = open(os.path.join(arbeit, "em.log")).read().splitlines()
     reset = [ln.split()[3] for ln in em if ln.split()[2:3] == ["RESET16"]]
     assert reset[-1] == "1", "the U8001 stays in reset (mutoscpa starts it)"
+
+
+# ---------------------------------------------------------------------- patch block (plan 54 K1)
+
+def _block(com):
+    i = com.find(b"M8KCFG")
+    assert com.count(b"M8KCFG") == 1
+    return i
+
+
+def _mit_block(com, aendern):
+    """Copy of m8kboot.com whose patch block is changed by aendern(bytearray 128); checksum fixed afterwards unless it sets blk[127] itself."""
+    i = _block(com)
+    blk = bytearray(com[i:i + 128])
+    aendern(blk)
+    return com[:i] + bytes(blk) + com[i + 128:]
+
+
+def _neu_summe(blk):
+    blk[127] = (-sum(blk[:127])) % 256
+
+
+def test_patchblock_ausrichtung_und_standard():
+    com = _com()
+    i = _block(com)
+    assert i % 128 == 0, "block on a record boundary of the .COM"
+    blk = com[i:i + 128]
+    assert len(blk) == 128 and sum(blk) % 256 == 0
+    assert blk[6:8] == bytes([1, 31])
+    assert blk[8:19] == b"MUTOS   SYS" and blk[19:30] == b"MUTOSIO IMG" and blk[30] == 0
+    assert not any(blk[31:127])
+
+
+@gast
+def test_patchblock_falsche_summe(tmp_path):
+    _need()
+    com = _mit_block(_com(), lambda b: b.__setitem__(127, (b[127] + 1) % 256))
+    log = _lauf(str(tmp_path), {"M8KBOOT.COM": com, "MUTOS.SYS": b"\0" * 512},
+                ["keys M8KBOOT\\r", 'gscreen "M8KBOOT: " 400000000', "g 60000000", "screen"])
+    t = cpa.schirm(log)
+    assert "PATCH BLOCK INVALID" in t, t
+    assert re.search(r"A>\.?$", t.rstrip()), ("warm boot back to the prompt", t)
+
+
+@gast
+def test_patchblock_anderer_kernelname(tmp_path):
+    _need()
+    arbeit = str(tmp_path)
+    kern = _kernel(arbeit)
+
+    def neuer_name(b):
+        b[8:19] = b"KERN2   SYS"
+        _neu_summe(b)
+    com = _mit_block(_com(), neuer_name)
+    # only KERN2.SYS exists: the default name MUTOS.SYS would give "NOT FOUND"
+    log = _lauf(arbeit, {"M8KBOOT.COM": com, "KERN2.SYS": kern},
+                _skript("cpa_c2_3_k.dbg", ARBEIT=arbeit, RELEASE="0x%04X" % _release_adr()))
+    assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern, "EM segment 0 == kernel from KERN2.SYS"
+    assert "KERNEL LOADED" in log

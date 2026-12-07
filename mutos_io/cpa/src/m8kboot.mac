@@ -36,7 +36,44 @@ PIOACT	EQU	0AAH
 PIOBCT	EQU	0ABH
 A22PRT	EQU	0AFH
 
-START:	LD	A,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call
+START:	JP	INIT		; the patch block below must sit at file offset 128 (address 0180H)
+	DEFS	125		; (3 + 125 = 128 bytes: 100H + 128 = 0180H, a record boundary of the .COM)
+; --- patch block (plan 54 K1): exactly 128 bytes at file offset 128 = one CP/M record --------------
+; M8KCFG (later) reads/changes/writes this record.  Layout (offsets in the block):
+;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (31)
+;   8..18  kernel file name (FCB form, 11 bytes)    19..29  image file name (11 bytes)
+;   30     load drive: 0 = current drive, 1 = A: ...      31..126  0 (room for later parameters)
+;   127    checksum: sum of all 128 bytes = 0 mod 256.
+; The checksum is computed by M80 itself: every byte goes through macro CB, which adds it to CKSUM (DEFL).
+; This is more robust than patching the .COM afterwards (build.py --check compares the plain M80/LINKMT result).
+; An older block (version 1) read by a later M8KBOOT: fields beyond the used length count as defaults.
+CKSUM	DEFL	0
+CB	MACRO	X
+	DEFB	X
+CKSUM	DEFL	CKSUM+(X)
+	ENDM
+CFGVER	EQU	1
+CFGLEN	EQU	31
+CFG:	CB	'M'
+	CB	'8'
+	CB	'K'
+	CB	'C'
+	CB	'F'
+	CB	'G'
+	CB	CFGVER
+	CB	CFGLEN
+CFGSYS:	IRP	C,<'M','U','T','O','S',' ',' ',' ','S','Y','S'>	; kernel (default MUTOS.SYS)
+	CB	C
+	ENDM
+CFGIMG:	IRP	C,<'M','U','T','O','S','I','O',' ','I','M','G'>	; image (default MUTOSIO.IMG)
+	CB	C
+	ENDM
+CFGDRV:	CB	0		; load drive: 0 = current
+	REPT	96		; offsets 31..126
+	CB	0
+	ENDM
+	DEFB	(0-CKSUM) AND 0FFH	; offset 127: checksum byte
+INIT:	LD	A,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call
 	LD	L,A		; (the BIOS overwrites 0001H/0002H during floppy transfers)
 	LD	A,(0002H)
 	LD	H,A
@@ -61,10 +98,12 @@ TAILNX:	INC	HL
 	DEC	B
 	JR	TAILLP
 TAILEN:	LD	SP,STACK
+	CALL	CHKCFG		; patch block valid? (before the first file access)
+	JP	NZ,BADCFG
 	CALL	EMINIT
 	JP	C,NOEM
 ; --- kernel: MUTOS.SYS in 4 KB pieces into EM segment 0 from 0000H ---------------------
-	LD	DE,N_SYS
+	LD	DE,CFGSYS
 	CALL	OPENF
 	JP	Z,NOSYS
 	LD	HL,0
@@ -107,7 +146,7 @@ KDONE:	LD	HL,(KRTOT)
 	OR	A
 	JP	NZ,KMODE
 ; --- full operation: MUTOSIO.IMG to 8000H, check position, move to 9000H, start --------
-	LD	DE,N_IMG
+	LD	DE,CFGIMG
 	CALL	OPENF
 	JP	Z,NOIMG
 	LD	HL,IMGBUF
@@ -196,14 +235,50 @@ OVERBI:	LD	DE,T_OVER
 	JR	FAIL
 RERR:	LD	DE,T_RERR
 	JR	FAIL
+BADCFG:	LD	DE,T_BADC
+	JR	FAIL
 BADI:	LD	DE,T_BADI
 FAIL:	LD	C,9
 	CALL	BDOS
 	CALL	EMOFF
 	JP	0
+; --- CHKCFG: Z = patch block valid (signature, version 1, used length 31..127, sum of 128 bytes = 0) ---
+CHKCFG:	LD	HL,CFG
+	LD	DE,CFGSIG
+	LD	B,6
+CKSIG:	LD	A,(DE)
+	CPL			; the reference is stored inverted: the plain signature occurs once in the .COM
+	CP	(HL)
+	RET	NZ
+	INC	HL
+	INC	DE
+	DJNZ	CKSIG
+	LD	A,(HL)		; version
+	CP	CFGVER
+	RET	NZ
+	INC	HL
+	LD	A,(HL)		; used length: at least the fields this loader reads, at most the block
+	CP	CFGLEN
+	JR	C,CKBAD
+	CP	128
+	JR	NC,CKBAD
+	LD	HL,CFG
+	LD	B,128
+	XOR	A
+CKSUM1:	ADD	A,(HL)
+	INC	HL
+	DJNZ	CKSUM1
+	OR	A		; Z = sum 0
+	RET
+CKBAD:	OR	0FFH		; NZ
+	RET
+CFGSIG:	IRP	C,<'M','8','K','C','F','G'>
+	DEFB	(NOT C) AND 0FFH
+	ENDM
 ; --- OPENF: DE = file name (11 bytes); open through a fresh FCB; Z = not found ----------------
 OPENF:	LD	HL,FCBBUF
-	LD	(HL),0		; current drive
+	LD	A,(CFGDRV)	; load drive from the patch block (0 = current drive)
+	LD	(HL),A
 	INC	HL
 	EX	DE,HL
 	LD	BC,11
@@ -349,8 +424,6 @@ EMPRES:	CALL	WAIT8
 TABPIA:	DEFB	0EAH,0CFH,0FFH,0B7H,0EFH	; as TAB_PIO_A of mutos_io
 TABPIB:	DEFB	0ECH,0CFH,80H,97H,7FH		; as TAB_PIO_B
 ; --- data ----------------------------------------------------------------------------------------
-N_SYS:	DEFM	'MUTOS   SYS'
-N_IMG:	DEFM	'MUTOSIO IMG'
 T_NOEM:	DEFM	'M8KBOOT: NO EM'
 	DEFB	13,10,'$'
 T_NOSY:	DEFM	'M8KBOOT: MUTOS.SYS NOT FOUND'
@@ -364,6 +437,8 @@ T_BIGI:	DEFM	'M8KBOOT: MUTOSIO.IMG TOO BIG'
 T_OVER:	DEFM	'M8KBOOT: MUTOSIO.IMG REACHES INTO THE BIOS'
 	DEFB	13,10,'$'
 T_RERR:	DEFM	'M8KBOOT: READ ERROR'
+	DEFB	13,10,'$'
+T_BADC:	DEFM	'M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)'
 	DEFB	13,10,'$'
 T_BADI:	DEFM	'M8KBOOT: I REGISTER IS NOT F7H'
 	DEFB	13,10,'$'

@@ -60,8 +60,33 @@ def abbild(quelle=None):
     return bild(daten, segs)
 
 
+def pruefe_patchblock(com=None):
+    """Plan 54 K1: patch block of m8kboot.com: signature once, at file offset = multiple of 128, 128 bytes with sum 0
+    and the default values (MUTOS.SYS, MUTOSIO.IMG, current drive).  Returns a list of error texts."""
+    d = open(com or os.path.join(HIER, 'm8kboot.com'), 'rb').read()
+    f = []
+    if d.count(b'M8KCFG') != 1:
+        return ["signature M8KCFG occurs %d times (expected 1)" % d.count(b'M8KCFG')]
+    i = d.find(b'M8KCFG')
+    if i % 128:
+        f.append("patch block at file offset %d, not a multiple of 128" % i)
+    blk = d[i:i + 128]
+    if len(blk) != 128 or sum(blk) % 256:
+        f.append("patch block: sum of 128 bytes != 0 mod 256")
+    if blk[6:8] != bytes([1, 31]) or blk[8:30] != b'MUTOS   SYSMUTOSIO IMG' or blk[30] != 0 or any(blk[31:127]):
+        f.append("patch block does not hold the default values")
+    return f
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
+    if a[:1] == ['--check']:
+        fehler = pruefe_patchblock()
+        for t in fehler:
+            print("FEHLER:", t, file=sys.stderr)
+        if fehler:
+            sys.exit(1)
+        print("OK: patch block of m8kboot.com aligned (offset mod 128 = 0), sum 0, defaults")
     if a[:1] == ['abbild']:
         out = a[a.index('--out') + 1] if '--out' in a else os.path.join(HIER, 'build', 'MUTOSIO.IMG')
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
