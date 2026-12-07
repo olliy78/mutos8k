@@ -1,9 +1,11 @@
 # link order of /usr/bin/as = address order of the original (doc/userspace/wk_w7c.md)
-# `noopt` = compiled without -O (pipeline.py): the shipped c2 hangs on > ~10 KB of initialised data per module (doc/userspace/wk_w7e.md)
+# `noopt` = compiled without -O (pipeline.py): the shipped c2 hangs on > ~10 KB of initialised data per module (doc/userspace/wk_w7e.md);
+#   as_code.c (encode alone): the original encode is unoptimized c1 output (doc/userspace/wk_w7w.md)
 as_y.c noopt
 as_lex.c
 as_misc.c
-as_code.c
+as_code.c noopt
+as_emit.c
 as_main.c
 as_expr.c
 as_dir.c

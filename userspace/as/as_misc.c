@@ -2,6 +2,11 @@
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
 
+/* Not V7.  W7w: the segment letters of the listing (index g90d0), original data 68DC, read by encode and asmdir; a named
+   array, not a literal (all four uses address 68DC).  Name *Annahme*; that it opens as_misc and does not close as_lex is *Annahme*
+   (same layout). */
+char segch[] = "*ATDB";
+
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
 /* mklabs (original 167A): saves the parser state (stpush) and opens two generic labels: g90cc = first, g8d12 = second
    (labset gets the first one) */

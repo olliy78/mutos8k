@@ -1,4 +1,8 @@
-/* as_code.c: reconstructed /usr/bin/as, original addresses 1C0C..31BA (function order measured, module boundaries *Annahme*).
+/* as_code.c: reconstructed /usr/bin/as, original addresses 1C0C..2DAC (function order measured).
+   W7w: encode is the only function of this module and is compiled WITHOUT -O (`noopt` in link.txt): the original encode is plain c1
+   output (prologue jump to the function end, no jr, no merged tails, measured), while setcon at 2DAC is optimized.  *Annahme*: the
+   shipped c2 ran out of its 64 KB on encode ("out of space", exit 1; with the reconstruction encode needs 61K) and cc took the
+   unoptimized c1 output (cc.c: callsys(pass2) failed -> assource = tmp5).  The rest of the former as_code.c is in as_emit.c.
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
 
@@ -51,7 +55,7 @@ register struct mncl *mn;
 	opclass(cws, mn);
 	n = 0;
 	g90c4 = 0;
-	switch (cls) {
+	switch (cls = mn->mc_cls) {	/* W7w: the original loads the class again here */
 	case 44:
 	case 62:
 	case 72:
@@ -66,7 +70,6 @@ register struct mncl *mn;
 	case 97:
 		if (*mn->mc_name == 'S')
 			g9276 = g9278 = 0;
-		break;
 	}
 	g90e2 = g90b0[g90c4];
 	ty = *g90e2;
@@ -80,6 +83,10 @@ register struct mncl *mn;
 		case 81:
 			if (ty == 64)
 				g90e2 = g90b0[1];
+		case 11: case 12: case 22: case 23: case 51: case 97: case 98:
+			/* W7r: original switch 2 (69B4) group 1D8E: the operand g90b0[g90c4] takes its words (CALL, CLR, LD to
+			   a direct address, ...); W7q had only 11 and an invented second pass for class 21.  W7w: the case labels
+			   stand at len1 itself (table entry 1D8E), no goto */
 len1:
 			ty = *g90e2;
 			if (ty == 1 || ty == 2)
@@ -95,10 +102,6 @@ len1:
 					g9046 += 2;
 			}
 			break;
-		case 11: case 12: case 22: case 23: case 51: case 97: case 98:
-			/* W7r: original switch 2 (69B4) group 1D8E: the operand g90b0[g90c4] takes its words (CALL, CLR, LD to
-			   a direct address, ...); W7q had only 11 and an invented second pass for class 21 */
-			goto len1;
 		case 21:
 			g90e2 = g90b0[1];
 			goto len1;
@@ -111,7 +114,7 @@ len1:
 			g90e2 = g90b0[1];
 		case 62:
 		case 101: case 102: case 105: case 106: case 109:
-		case 115: case 116:
+		case 115: case 116: case 119:
 			g9046 += 2;
 			goto len1;
 		}
@@ -205,7 +208,6 @@ L2044:
 					*cws |= 8;
 L215E:
 				*xp |= ty << 8;
-				break;
 			}
 			if (cls == 106 || cls == 116) {
 				g90e2 = g90b0[2];
@@ -398,8 +400,6 @@ L2700:
 		case 95:
 			*cws |= opmask(255);
 			break;
-		/* The dead code at original 2C48 (error("no code")) is not reproduced: no case reaches it and its
-		   source form is unknown. */
 		default:
 L29DA:
 			/* dispatch on the type word of the operand cell g90e2 (original 29DA..2BEA) */
@@ -415,7 +415,7 @@ L29DA:
 				lv = ((struct obj *)g90e2)->o_val >> 16;
 				if (lv & 0x000FFFF0 && (lv & 0x000FFFF0) != 0x000FFFF0 && pass == 1)
 					error("illegal value");
-				lv = 15 & lv;
+				lv &= 15;
 				*cws |= lv << k;
 			case 2:
 				*rwp++ = opreg();
@@ -453,6 +453,8 @@ L29DA:
 				*cws |= cls >> 4;
 			}
 			break;
+			/* W7w: dead code in the original (2C48), kept by the unoptimized c1 output; source form *Annahme* */
+			error("no code");
 		}
 	}
 	/* common tail (original 2C6A) */
@@ -462,7 +464,7 @@ L29DA:
 		xp = cws;
 		yp = rws;
 		while (xp < cwp) {
-			fprintf(lstfile, "%04x %c %04x %04x\n", g9046, "*ATDB"[g90d0], *xp, *yp);
+			fprintf(lstfile, "%04x %c %04x %04x\n", g9046, segch[g90d0], *xp, *yp);
 			xp++;
 			yp++;
 		}
@@ -479,196 +481,12 @@ L29DA:
 		}
 		cwp = g90e6;
 		rwp = g91ae;
-		for (g90ca = 0; g90ca < 4; g90ca++) {
+		for (g90ca = 0; g90ca < 4; g90ca++, rwp++, cwp++) {
 			*cwp = 0;
 			*rwp = 0;
-			rwp++;
-			cwp++;
 		}
 	}
 	iniobj();
 	g90de = 0;
-}
-
-/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
-/* setcon (original 2DAC): the cell A becomes a constant (type 0x128); in pass 1 the high word of its value is B.  Returns 0 */
-setcon(a, b)
-register int *a;
-register int b;
-{
-	if (pass == 0)
-		a[1] = b;
-	*a = 296;
-	return (0);
-}
-
-/* symdef (original 2DCC): definition of the cell A (size B) by the directive class g8d06: 5 = type 0x12B; 32 = bit 5;
-   6, 7 = (6: bit 5 and) the type bits g90d0 and the value g9046, which advances by B (pass 1 only); else message */
-symdef(a, b)
-register int *a;
-register int b;
-{
-	if (pass == 0) {
-		a[2] = b;
-		switch (g8d06) {
-		case 5:
-			*a = 299;
-			break;
-		case 6:
-			*a |= 32;
-		case 7:
-			*a |= g90d0;
-			a[1] = g9046;
-			g9046 += b;
-			break;
-		case 32:
-			*a |= 32;
-			break;
-		default:
-			error("error in typdf");
-		}
-	}
-	return ((int)a);
-}
-
-/* passini (original 2E38): start of a module with the header record P.  Common: local area stack empty, symbol limits =
-   gc79e, scanner cells free.  Pass 1: constant pool at gc79e + 16, module name = the 8 bytes at P + 8 copied to curname
-   (area D0F0), *P = 0x40.  Pass 2: section sizes rounded up to even and summed into the section bases (se_d),
-   the output files are positioned at the section starts and the header words gca70..gca76 set (magic 0xE807, sizes).
-   Finally the section counters 1..4 are cleared. */
-passini(p)
-int *p;
-{
-	long a, b, c, e, d;	/* e: unused, the original frame has 5 longs */
-	register int i;
-	register char *r;
-	register char *q;
-
-	g90c6 = 0;
-	symend = symlim = gc79e;
-	iniobj();
-	if (pass == 0) {
-		gca06 = gc79e + 16;
-		curname = r = (char *)0xD0F0;
-		q = (char *)p + 8;
-		*p = 64;
-		for (i = 0; i < 8; i++)
-			*r++ = *q++;
-	} else {
-		for (i = 1; i < 8; i++) {
-			sectab[i].se_pc++;
-			sectab[i].se_pc &= ~1;
-		}
-		for (i = 3; i < 8; i++)
-			sectab[i].se_d = sectab[i - 1].se_pc + sectab[i - 1].se_d;
-		a = 16;
-		b = sectab[2].se_pc;
-		c = sectab[3].se_pc;
-		d = sectab[4].se_pc;
-		lseek(fd_o, a, 0);
-		lseek(fd_p, a + b, 0);
-		lseek(fd_q, a + b + c, 0);
-		lseek(fd_r, a + c + (b << 1), 0);
-		lseek(fd_s, a + ((b + c) << 1), 0);
-		gca70 = -6137;
-		gca72 = b;
-		gca74 = c;
-		gca76 = d;
-		gca78 = 0;
-	}
-	g90e2 = (int *)objtab;
-	g9046 = 0;
-	for (i = 1; i <= 4; i++)
-		sectab[i].se_pc = 0;
-	gca80 = 1;
-	g90d0 = 3;
-}
-
-/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (invented; the original had no symbols). */
-/* swabw (original 2FF4): with cflag set, swap the two bytes of each of the (N + 1) / 2 words at P, in place */
-swabw(n, p)
-register int n;
-register unsigned *p;
-{
-	register unsigned *q;
-
-	if (cflag) {
-		if (n & 1)
-			n++;
-		n >>= 1;
-		for (q = p; n; n--)
-			*q++ = *p >> 8 | *p++ << 8;
-	}
-}
-
-/* owrite (original 3038): output of N bytes at P to the file FD.  Pass 2 only.  Up to 20 bytes of the files 1, 3, 4, 5
-   are collected in the 40-byte buffers of obtab (flushed when full); longer pieces and file 2 are written directly.
-   A write error is fatal. */
-owrite(fd, p, n)
-int fd;
-register char *p;
-int n;
-{
-	register char *d;
-
-	if (pass) {
-		if (n > 20)
-			goto big;
-		switch (fd) {
-		case 1:
-		case 3:
-		case 4:
-		case 5:
-			if (obtab[fd].ob_n + n >= 40)
-				goto big;
-			d = obtab[fd].ob_p;
-			while (n--) {
-				*d++ = *p++;
-				obtab[fd].ob_n++;
-			}
-			obtab[fd].ob_p = d;
-			return;
-		default:
-			goto direct;
-		}
-big:
-		oflush(fd);
-direct:
-		if (write(fd, p, n) < 0) {
-			error("fatal output error");
-			fatal();
-		}
-	}
-}
-
-/* oflush (original 3100): write the collected bytes of the buffer N, then empty it */
-oflush(n)
-int n;
-{
-	if (obtab[n].ob_n > 0)
-		if (write(n, obtab[n].ob_b, obtab[n].ob_n) < 0) {
-			error("fatal output error");
-			fatal();
-		}
-	obtab[n].ob_n = 0;
-	obtab[n].ob_p = obtab[n].ob_b;
-}
-
-/* oflall (original 3188): flush all buffers (1, 3, 4, 5) */
-oflall()
-{
-	int i;
-
-	oflush(1);
-	for (i = 3; i < 6; i++)
-		oflush(i);
-}
-
-/* fatal (original 31BA): flush, truncate the object file (creat) and leave with exit status 4 */
-fatal()
-{
-	oflall();
-	creat(oname, 0666);
-	fprintf(stderr, "error exit from assembler\n");
-	exit(4);
+	return;
 }

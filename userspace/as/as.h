@@ -18,6 +18,7 @@ extern FILE *yyin, *yyout;
 extern char *symend, *symcur, *symlim;	/* pointers into symtab */
 extern int d831e;		/* initialized word, value 6, use unknown */
 extern char *lptr;		/* listing line buffer pointer, = lbuf */
+extern char segch[];			/* original data 68DC, "*ATDB" (as_misc.c) */
 extern FILE *lstfile, *errfile;	/* original data 6BC6, 6BC8; both stderr at start */
 
 /* BSS (original addresses 8D24..CC22, laid out by ld, so only the sizes are meant) */

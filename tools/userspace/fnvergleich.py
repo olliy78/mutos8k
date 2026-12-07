@@ -2,6 +2,10 @@
 
   fnvergleich.py sizes PROG              function sizes (entries = `call csv`) that differ, original vs. build
   fnvergleich.py diff  PROG OADDR BADDR  instruction diff of one function (hex entry addresses from `sizes`)
+  fnvergleich.py relist PROG LO HI      re-disassemble the build with a code entry at every DW gap in [LO, HI) (hex), until none is
+                                         left: unoptimized code (W7w: encode of as) has unreachable blocks after jumps that the
+                                         generated map misses.  Writes neu_x.lst.relist next to neu_x.lst; sizes/diff use it if present
+                                         (it is stale after the next `vergleich`: run relist again).
   fnvergleich.py snip  PROG DIR          compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
                                          writes DIR/NAME.s.  Use a fresh DIR for every experiment.
 
@@ -25,7 +29,27 @@ def listing(path):
 
 def paths(prog):
     w = os.path.join(ROOT, "userspace", prog, "work")
-    return os.path.join(w, prog + ".lst"), os.path.join(w, "bau", "neu_x_a", "neu_x.lst")
+    b = os.path.join(w, "bau", "neu_x_a", "neu_x.lst")
+    if os.path.exists(b + ".relist") and os.path.getmtime(b + ".relist") >= os.path.getmtime(b):
+        b += ".relist"
+    return os.path.join(w, prog + ".lst"), b
+
+
+def relist(prog, lo, hi):
+    sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
+    import uspace
+    d = os.path.join(ROOT, "userspace", prog, "work", "bau", "neu_x_a")
+    k = open(os.path.join(d, "neu_x.k")).read()
+    kp = os.path.join(d, "neu_x.k.relist")
+    for _ in range(50):
+        open(kp, "w").write(k)
+        o, _ = uspace.listing(os.path.join(d, "neu_x.raw"), kp)
+        new = [a for a in (int(m.group(1), 16) for m in re.finditer(r"^([0-9A-F]{4})  [0-9A-F ]+?\s+DW\s", o, re.M)) if lo <= a < hi]
+        if not new:
+            break
+        k += "".join("code %04X\n" % a for a in new)
+    open(os.path.join(d, "neu_x.lst.relist"), "w").write(o)
+    print("gaps left in range:", len(new))
 
 
 def functions(ins):
@@ -44,11 +68,15 @@ def key(text, limit):
         v = int(m.group(1), 16)
         return "ADDR" if v >= limit and v < 0xF000 else m.group(0)
 
-    return mn + " " + re.sub(r"[LBD]?%?\b([0-9A-F]{4})\b", mask, ops.strip())
+    # `L69A8` has no word boundary between L and the digits: the prefix is an alternative of its own (W7w)
+    return mn + " " + re.sub(r"(?:\bL|%|\b)([0-9A-F]{4})\b", mask, ops.strip())
 
 
 def main(argv):
     cmd, prog = argv[1], argv[2]
+    if cmd == "relist":
+        relist(prog, int(argv[3], 16), int(argv[4], 16))
+        return 0
     if cmd == "snip":
         sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
         import uspace

@@ -366,7 +366,7 @@ register int *a;
 							swabw(g9048, p);
 						}
 						if (lflag)
-							fprintf(lstfile, "%04x%c %04x\n", g9046, "*ATDB"[g90d0], a[2]);
+							fprintf(lstfile, "%04x%c %04x\n", g9046, segch[g90d0], a[2]);
 					} else {
 						swabw(g9048, p);
 						swabw(g9048, &zl1);
@@ -375,7 +375,7 @@ register int *a;
 						swabw(g9048, p);
 						swabw(g9048, &zl1);
 						if (lflag)
-							fprintf(lstfile, "%04x%c %08lx\n", g9046, "*ATDB"[g90d0], *(long *)(a + 1));
+							fprintf(lstfile, "%04x%c %08lx\n", g9046, segch[g90d0], *(long *)(a + 1));
 					}
 				}
 				g9046 += g9048;
@@ -404,7 +404,7 @@ char c;
 			error("longer then 'long' not supported");
 		else {
 			if (pass == 1 && lflag)
-				fprintf(lstfile, "%04x%c %04x\n", g9046, "*ATDB"[g90d0], c);
+				fprintf(lstfile, "%04x%c %04x\n", g9046, segch[g90d0], c);
 			w = c;
 			l = c;
 			switch (g9048) {
