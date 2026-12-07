@@ -18,7 +18,7 @@ c1 steht in `XCC_GLEICH` (53 von 55 Programmen; offen as, adb).  Die neun c2xc1-
 * **Zwei c2x-Stellen** (Gruppe c2xc1, Buchstabe `B`, `c26.c`): (1) `unoptim` (4970): der aeltere c1 erzeugt `ld r3,@r2 ; and r3,#%100` statt `bit @r2,#8` (nur c12 mit `-XB`);
   (2) `ftol` (2064): `xor r10,r10` steht hinter `ld r2,%4(FP)` (nur c10 mit `-XB`; vier Quellformen im Gast ergaben die Reihenfolge nicht -- *Ursache offen*, daher als c2x-Regel).
   c11/c13 werden mit schlichtem `cc -O` gebaut (`xcc_je_modul`).
-* `USERSPACE_KEEPS=1` (neu in `uspace.lauf_viele`) behaelt die `.s` je Modul (`neu_x.keep.cNN.s`) fuer Befehlsvergleiche.
+* `USERSPACE_KEEPS=1` (neu in `uspace.lauf_viele`) behaelt die `.s` je Modul (`neu_x.keep.cNN.s`) fuer Befehlsvergleiche.  Vergleichswerkzeug je Funktion: `tools/userspace/fnvergleich.py` (nachtraeglich aus den Wegwerfskripten dieser Arbeit zusammengefasst).
 
 ## Offen
 * `ftol`: Quellform unbekannt (c2x-Regel Nr. 14 in `c26.c` als Ersatz).

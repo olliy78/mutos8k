@@ -130,7 +130,7 @@ Reihenfolge danach:
    Das ist Quellarbeit an hunderten Stellen (anders als c1, wo 23 Bloecke blieben) -- Vorschlag: je Funktion mit Schnipseln im Gast (Weg W6n, `wk_w6n.md`), zuerst die kurzen Funktionen 1330-1BDA, dann `encode`.
    *Stand 2026-12-07 nach vier Baeuen:* 4216/5891 Befehle gleich, 709 Bloecke, text 21290.  Erledigt: 79 leere yacc-Aktionen entfernt (`main` hat jetzt Originalgroesse 2468 B),
    `cmp8`, `mkopnd`, `labsym` (`switch` statt `if`), `mkpair` (bis auf ein ueberzaehliges `and r3,#%FFFF`, braucht spaeter eine c2x-Regel).  Offen im kurzen Bereich: 0AA8 (+20 B),
-   13C8 (Blocklage); danach `encode` (3556 von 4512 B, groesste Luecke) und die Funktionen ab 2DCC.
+   13C8 (Blocklage; Bericht und Arbeitsweg `wk_w7v.md`); danach `encode` (3556 von 4512 B, groesste Luecke) und die Funktionen ab 2DCC.
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:
