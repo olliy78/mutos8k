@@ -60,6 +60,20 @@ Weg: Schnipsel im Gast (ausgelieferter c2, wie fuer `as_main.c`), Vergleich mit 
   (Quelle `rB` >= r8): R5 gefeuert in c2 und sh (davor `INC`/`JR`), stehen geblieben in as 3B7C und c0 2E7A (davor `ld rB,MEM`).  Vorschlag: Ausnahme
   "rB >= r8 und der Befehl davor laedt rB aus dem Speicher" -- c2x-Aenderung, braucht Neubau von c2x und Gegenprobe der G-Programme.
 
+## Vierter Schritt: `yylex` (0AA8) und die c2-Regeln fuer `as`
+* **Regeln:** Scan von `as.lst`: das Muster `xorb ; cp ; jr cc ; xorb` (R3/R10/R32 behalten das zweite xorb) kommt sechsmal vor, das Original entfernt es
+  JEDES Mal.  R5 widerspricht dem Original an drei Stellen (`test r13` in `secdir`, `test r3` und `ld yytchar,r3` in `yylex`).  Neu in `C2_AUS["as"]`:
+  R3, R10, R32, R5.  Folge: kein `as`-Modul hat mehr eine Regelstelle, `as` wird ganz mit dem ausgelieferten c2 gebaut (wie c1).  `secdir` dadurch GLEICH.
+* **Quellformen in `yylex`** (Schnipsel im Gast, Folge des Originals normalisiert verglichen):
+  `if ((e = escchar()) == 512)` (4x, das Original vergleicht r2, nicht die Zelle), `while ((e = escchar()) != 512)`, `switch (g8d06) { case 258: }`
+  (das Original laedt g8d06 nach r2), `ch = *s++;` als eigene Anweisung und `if (!(cls[ch] & 4))` (nur diese Form gibt `bit @r2,#2` und haelt `ch` in rl3),
+  `if (yylval = sp = (struct sym *)symget(6))` zweimal (ohne `(int)`: nur so bleibt die Kopie `ld r2,r13` des Originals).
+* `snip --xcc` in `fnvergleich.py` (Schnipsel mit den c2x-Buchstaben des Programms).
+* Gesamtbau (413 s): 4756/5891 matching, text 22294, data 13680, 7198 Byte an gleicher Stelle.  `yylex` 2188 statt 2184 B.
+* Rest in `yylex` (4 B): im inneren `switch` von `case 65` legt der ausgelieferte c2 den `default` hinter die Vergleichskette, das Original den Rumpf
+  von `'R'/'r'`.  Vier Quellformen (Fallfolge, `default` zuerst, `default` hinter dem `switch`) geben alle dieselbe Lage: *Annahme* Verhalten des
+  aelteren c2, also ein c2x-Punkt.
+
 ## Offen
-1. R5-Ausnahme in c2x (siehe oben), danach `secdir` gleich.
-2. 0AA8 (+20 B), 13C8 (Blocklage), `mkpair` (`and r3,#%FFFF`), Funktionen ab 2DCC, bss -20 B, libc-Teil (`wk_w7v.md`).
+1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`).  Die R5-Frage ist durch `C2_AUS` erledigt.
+2. 13C8 (Blocklage), `mkpair` (`and r3,#%FFFF`), Funktionen ab 2DCC, bss -20 B, libc-Teil (`wk_w7v.md`).

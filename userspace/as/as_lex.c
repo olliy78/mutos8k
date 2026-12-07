@@ -78,8 +78,10 @@ yylex()
 			yytext[yyleng] = 0;
 			d831e = 30;
 		l0bb6:
-			if (g8d06 == 258)
+			switch (g8d06) {	/* W7w: the original loads g8d06 into r2 (a one-case switch) */
+			case 258:
 				goto l0e78;
+			}
 			if (brk == 0)
 				goto l0eb0;
 			ty = 30;
@@ -162,18 +164,15 @@ yylex()
 				v = 0;
 				if (g9048 == 4) {
 					s = (char *)p + 2;
-					e = escchar();
-					if (e == 512)
+					if ((e = escchar()) == 512)
 						goto l0dd4;
 					*s++ = e;
-					e = escchar();
-					if (e == 512)
+					if ((e = escchar()) == 512)
 						goto l0dd4;
 					*s++ = e;
 				} else
 					s = (char *)&v;
-				e = escchar();
-				if (e == 512)
+				if ((e = escchar()) == 512)
 					goto l0dd4;
 				*s++ = e;
 				*s = escchar();
@@ -184,12 +183,8 @@ yylex()
 				p->o_val = v;
 				return (314);
 			}
-			for (;;) {
-				e = escchar();
-				if (e == 512)
-					break;
+			while ((e = escchar()) != 512)
 				inibyte(e);
-			}
 			return (302);
 		case 1:
 		case 3:
@@ -199,7 +194,8 @@ yylex()
 				goto l0bb6;
 			s++;
 			v = 0;
-			if ((cls[ch = *s++] & 4) == 0)
+			ch = *s++;
+			if (!(cls[ch] & 4))	/* W7w: `!(..)` gives `bit @r2,#2`, `(.. & 4) == 0` gives ld/and */
 				goto l0bb6;
 			v = ch - '0';
 			if (v > 7)
@@ -207,8 +203,8 @@ yylex()
 			yylval = v;
 			return (311);
 		l0e78:
-			yylval = (int)(sp = (struct sym *)symget(6));
-			if (sp)
+			/* W7w: one expression without (int): the original keeps the copy `ld r2,r13` of the inner assignment */
+			if (yylval = sp = (struct sym *)symget(6))
 				goto l0f20;
 			sp = (struct sym *)symadd(6);
 			yylval = (int)sp;
@@ -228,8 +224,7 @@ yylex()
 				sp = 0;
 			if (sp)
 				goto l0f20;
-			yylval = (int)(sp = (struct sym *)symget(6));
-			if (sp)
+			if (yylval = sp = (struct sym *)symget(6))
 				goto l0f20;
 			ty = 6;
 			if (d831e)
@@ -280,7 +275,7 @@ yylex()
 				g904a = 2;
 				goto l10b8;
 			l1056:
-				if ((cls[ch] & 4) == 0)
+				if (!(cls[ch] & 4))
 					goto l0bb6;
 				v *= 10;
 				v += ch - '0';

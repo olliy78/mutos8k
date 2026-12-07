@@ -6,7 +6,8 @@
                                          left: unoptimized code (W7w: encode of as) has unreachable blocks after jumps that the
                                          generated map misses.  Writes neu_x.lst.relist next to neu_x.lst; sizes/diff use it if present
                                          (it is stale after the next `vergleich`: run relist again).
-  fnvergleich.py snip  PROG DIR          compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
+  fnvergleich.py snip  PROG DIR [--xcc]  (--xcc: xcc with the c2x letters of PROG instead of the shipped c2)
+                                                 compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
                                          writes DIR/NAME.s.  Use a fresh DIR for every experiment.
 
 Listings: userspace/PROG/work/PROG.lst (original) and work/bau/neu_x_a/neu_x.lst (build, written by `pipeline.py vergleich PROG --ist neu_x`).
@@ -83,7 +84,11 @@ def main(argv):
         d = argv[3]
         src = {os.path.basename(f)[:-2]: open(f, encoding="latin-1").read() for f in sorted(glob.glob(os.path.join(d, "*.c")))}
         hdr = {os.path.basename(f): open(f, "rb").read() for f in glob.glob(os.path.join(ROOT, "userspace", prog, "*.h"))}
-        for n, r in uspace.gast_bauen(os.path.join(d, "w"), src, hdr, flags="-O -s", asm=True, parallel=2).items():
+        xa = None
+        if "--xcc" in argv:       # W7w: compile with xcc and the program's c2x letters (as the modules of `bau PROG --xcc` with rule sites)
+            import pipeline
+            xa = pipeline.xcc_einstellung(prog, src)
+        for n, r in uspace.gast_bauen(os.path.join(d, "w"), src, hdr, flags="-O -s", asm=True, parallel=2, xcc=xa).items():
             open(os.path.join(d, n + ".s"), "w", encoding="latin-1").write(r["s"] or "")
             print(n, len(r["s"] or ""), r["err"][:200])
         return 0
