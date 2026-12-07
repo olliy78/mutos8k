@@ -40,18 +40,19 @@ register int t;
 	}
 	if (pass)
 		return ((int)sp);
-	if (t == 0x1B) {
+	switch (t) {
+	case 0x1B:
 		if (g8d06 == 14 || g8d06 == 6)
 			a->s_t |= 32;
-		return ((int)sp);
+		break;
+	case ':':
+		sp->s_v = g9046;
+		if (g90ce)
+			sp->s_t |= 1;
+		else
+			sp->s_t |= g90d0;
+		break;
 	}
-	if (t != ':')
-		return ((int)sp);
-	sp->s_v = g9046;
-	if (g90ce)
-		sp->s_t |= 1;
-	else
-		sp->s_t |= g90d0;
 	return ((int)sp);
 }
 
