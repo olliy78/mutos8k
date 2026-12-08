@@ -259,24 +259,26 @@ def parse(d):
 
 # ---------------------------------------------------------------- guest run
 
-def _werkzeuge(arbeit):
+def _werkzeuge(arbeit, namen):
     d = os.path.join(arbeit, "werkzeug")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
     aus = {}
-    for w in WERKZEUGE:
+    for w in namen:
         gast_as._lauf([gast_as.disktool(), "get", gast_as.disk("a5120_mutos8000_cmd_mfm.hfe"), w, "--to", d])
         with open(os.path.join(d, w), "rb") as f:
             aus[os.path.basename(w)] = f.read()
     return aus
 
 
-def _lauf(arbeit, monkeypatch, name, platte, skripte):
+def _lauf(arbeit, monkeypatch, name, platte, skripte, extra=None, werkzeug=WERKZEUGE):
     """Boot over CP/A with format 1 on unit 3 = image `platte` in drive D:, compile k63, run the shell scripts one after the
-    other.  -> list of their outputs (run directory <arbeit>/<name>)."""
+    other.  extra: further files {name: (contents, executable)} for /tmp.  -> list of their outputs (run directory <arbeit>/<name>)."""
     lauf_dir = os.path.join(arbeit, name)
     os.makedirs(lauf_dir, exist_ok=True)
-    werkzeuge = _werkzeuge(lauf_dir)
+    werkzeuge = _werkzeuge(lauf_dir, werkzeug)
+    extra = extra or {}
+    werkzeuge.update({n: t for n, (t, x) in extra.items() if x})
     orig_disks, orig_skript = cpa_lauf._disks, cpa_lauf.skript
 
     def vorspann(a):
@@ -295,6 +297,7 @@ def _lauf(arbeit, monkeypatch, name, platte, skripte):
         dateien.update({"fertig%d" % i: b"END%d\n" % i for i in range(1, len(befehle) + 1)})
         dateien.update({"s%d" % (k + 1): s.encode() for k, s in enumerate(skripte)})
         dateien.update(werkzeuge)
+        dateien.update({n: t for n, (t, x) in extra.items() if not x})
         for n, t in dateien.items():
             with open(os.path.join(q, n), "wb") as f:
                 f.write(t)
@@ -364,14 +367,16 @@ def _pruefer(text, belegt, frei, ndateien, nverz, namen=None):
         assert gefunden == set(namen), (sorted(gefunden), nc)
 
 
-def _disktool(*args):
+def _disktool(*args, warnung=()):
+    """warnung: codes of k1520disktool warnings that may be the only findings (exit code 1)."""
     r = subprocess.run([emu.binary("k1520disktool")] + list(args), capture_output=True, env=dict(os.environ, K1520_FS_UHR=UHR))
     text = (r.stdout + r.stderr).decode("utf-8", "replace")
-    assert r.returncode == 0, text
+    befunde = re.findall(r"^(Warnung|Fehler) .*?(\S+\.\S+\.\S+)", text, re.M)
+    assert r.returncode == 0 or (befunde and all(a == "Warnung" and c in warnung for a, c in befunde)), text
     return text
 
 
-def _host(arbeit, platte, dateien, verz, name):
+def _host(arbeit, platte, dateien, verz, name, warnung=()):
     """Own parser and DiskTool: every file equals its pattern.  -> (files of the parser, free blocks, used blocks)."""
     with open(platte, "rb") as f:
         d = f.read()
@@ -388,7 +393,7 @@ def _host(arbeit, platte, dateien, verz, name):
         with open(os.path.join(holen, n), "rb") as f:
             assert f.read() == s, ("k1520disktool get", n)
         summe += size
-    pruef = _disktool("check", platte, "--full")
+    pruef = _disktool("check", platte, "--full", warnung=warnung)
     print("host %s: %d files, %d bytes equal (parser and k1520disktool get); used %d, free %d blocks; highest used %d"
           % (name, len(dateien), summe, len(benutzt), len(frei), max(benutzt)))
     print(pruef.rstrip())

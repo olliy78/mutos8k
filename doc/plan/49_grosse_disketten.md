@@ -26,7 +26,7 @@ Alternative 624 KB (16 x 256).  Die Entscheidung faellt in B1 mit Messung der Ge
 | B1 | Formatwahl, Blockanzahl je Einheit, Laufwerk -> Format in `mutos_io` (fest, Tabelle oder vom BIOS erfragt) | Entscheidung in diesem Plan |
 | B2 | `mutos_io` (CP/A): Block -> (Spur, Satz) fuer das neue Format, Einheit -> CP/A-Laufwerk | Lesen/Schreiben jedes Blocks einer Testdiskette (Muster) |
 | B3 | Kernel `rk`: Groessengrenze je Einheit aus einer Tabelle statt fest 608; `swplo`/`nswap` fuer die groessere Wurzel; `NBUF` pruefen | Boot, Arbeitstests, Dateisystem ueber die ganze Diskette gefuellt |
-| B4 | Werkzeuge `mkfs`, `icheck`, `ncheck`, `dcheck`, `df` auf 1600 Bloecke pruefen, Tabellen vergroessern (Aenderungen gegen V7-Text kommentiert) | Gast-Tests auf voller Diskette |
+| B4 | Werkzeuge `mkfs`, `icheck`, `ncheck`, `dcheck`, `df` auf 1600 Bloecke pruefen, Tabellen vergroessern (Aenderungen gegen V7-Text kommentiert) | Gast-Tests auf voller Diskette (fuer 1440 Bloecke erledigt: Plan 54a K6.4, ohne Tabellenaenderung) |
 | B5 | Datentraegerbau: Wurzel-, cmd-, usr-Disketten im neuen Format (`tools/disks`), Bootdiskette aus Plan 48 | Boot von CP/A mit zweiseitiger Wurzel |
 | B6 | Emulator/DiskTool: MUTOS-Dateisystem auf dem neuen Format (Projekt `a5120emu`, **nicht hier**; Abstimmung) | DiskTool liest/schreibt die neue Wurzel |
 

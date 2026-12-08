@@ -279,7 +279,7 @@ Unterschiede zu `mkfs` ohne Wirkung auf den Kernel: `s_m`/`s_n` = 1/72 statt 3/5
 | `mkfs /dev/rrk3 1440` auf mit E5H beschriebenem Abbild | `isize = 456`, `m/n = 3 500`; `free 1380`; gefuellt bis `ENOSPC` (3 Dateien, 698 556 B, Host gleich, Block 1439 = Block 1062 von `fill`); `used 1381 (i=4,ii=10,iii=0,d=1367)`, `free 0`, `missing 0`; `check --full` ohne Befund |
 
 `bad free count, b=1` bei **voller** Diskette ist kein Datenfehler: `alloc` laesst `s_nfree` = 0 zurueck (`kernel/c/alloc.c`, `nospace`), `df` zieht davon 1 ab und meldet das vor der 0 (`userspace/df/df.c`, `alloc`; V7-Verhalten, formatunabhaengig nach Quelle).
-Nicht gemessen: `.hfe`-Abbild und echte Hardware, `icheck -s`.
+Nicht gemessen: `.hfe`-Abbild und echte Hardware (`icheck -s`: §12).
 
 ### 10.6 Puffer beim `mount` verwerfen (K6.2c, Entscheidung 2026-12-08)
 
@@ -333,3 +333,47 @@ Zeit (erster bis letzter EM-Zugriff des Laders, Kernel 36 864 B): Format 0 vorhe
 
 Abnahmelauf `K1520_PLUS_KERNEL=<mutos_1216, 27aa2838...> python3 -m pytest tests/test_plus_cpa*.py` (2026-12-08): **118 bestanden, 2 gescheitert, 1 uebersprungen** (Langtest), 58:06 min.
 Die zwei waren `test_plus_cpa_k5.py::test_tabelle_im_em[format1-*]`: sie stellten Format 1 mit dem Original-Kernel ein, den der Lader jetzt abweist (beabsichtigt).  Der Test haengt dort nun die Marke an die Kerneldatei; danach nur diese Testgruppe wiederholt (8 bestanden), nicht die ganze Suite.
+
+## 12. Dateisystemwerkzeuge auf Format 1 (Plan 54a K6.4)
+
+`icheck`, `dcheck`, `ncheck`, `df`, `mkfs`, `clri` sind die Originalprogramme der CMD-Diskette (`etc/`, `bin/df`), `fsck` ist `userspace/ergaenzung/fsck/fertig/fsck.bin` (V7-Addenda, Plan 56, abgenommen).
+**Kein Werkzeug wurde geaendert.**  *Gemessen* 2026-12-08 mit `tests/test_plus_cpa_k64.py` (Kernel `27aa2838...`, Einheit 3, 1440 Bloecke; Host-Gegenprobe mit eigenem Parser und `k1520disktool check --full`).
+
+### 12.1 Bedienung
+
+* Immer **ausgehaengt** auf dem Rohgeraet `/dev/rrk3`.
+* Freiliste kaputt oder Bloecke "missing": `icheck -s /dev/rrk3`, danach `icheck`, `dcheck`.
+* Kaputte Datei: `ncheck` (Name <-> Inode), `clri /dev/rrk3 N`, `icheck -s`, dann einhaengen und den Verzeichniseintrag mit `rm -f` loeschen (**vor** jedem Anlegen einer Datei, sonst zeigt der Eintrag auf die neu vergebene Inode; *aus der Quelle*).
+* Oder `fsck /dev/rrk3` (Programm auf eine Diskette kopieren; Fragen mit `y`/`n`, `-y`, `-n`).  Eine Scratch-Datei braucht es auf 1440 Bloecken nicht.
+
+### 12.2 Messwerte
+
+| Pruefung | Ergebnis |
+|---|---|
+| `icheck -s`, teilbelegt (329 belegt), Freiliste mit doppeltem Block, Dateiblock und Nummer 5000 | vorher `dup`, `dup`, `bad`, `missing 1051`; danach `free 1052`, `missing 0`; Inode-Liste und belegte Bloecke byteweise unveraendert; danach bis `ENOSPC` gefuellt, ohne `bad block`/`dup`, Block 1439 belegt, Dateien gleich |
+| `icheck -s`, volle Diskette, Freiliste nennt indirekten, Verzeichnis- und Datenblock | vorher 3 x `dup`; danach `free 0`, `df` 0 (ohne `bad free count`), Schreiben `ENOSPC`; nach `rm` neu bis `ENOSPC` gefuellt, `icheck`/`dcheck` sauber, Dateien gleich |
+| alle 456 Inodes (`mkfs /dev/rrk3 1440`; Verzeichnis mit 340 Dateien = 11 Bloecke + indirekter Block; 40 Unterverzeichnisse; 12 Ebenen) | naechstes Anlegen (`creat`, `mknod`): `ENOSPC` (28), Konsole `Out of inodes on dev 4/3`, `mkdir: cannot make directory`; vorhandene Dateien bleiben beschreibbar; nach `rm` einer Datei genau wieder eine.  `icheck` `files 456`, `missing 0`; `dcheck` ohne Meldung; `ncheck` nennt genau die Namen des Hosts |
+| `mkfs /dev/rrk3 proto` (600 Inodes; Dateien 0, 1, 5120, 5121, 65 024 B, Geraetedatei, Verzeichnis mit 330 Eintraegen) | Inhalte im Gast und am Host gleich; weiter beschrieben bis `ENOSPC`; `icheck`/`dcheck` sauber |
+| `mkfs` mit Protodatei, Datei von 128 Bloecken | `indirect block full`, Rueckgabe 1, Dateisystem trotzdem geschrieben: alle 128 Bloecke `missing` |
+| `clri` auf eine Datei mit 127 + 1 Bloecken | `icheck` `missing 128`; `dcheck` `N 1 0`; nach `icheck -s` frei 128, der `dcheck`-Befund bleibt; nach `rm -f` sauber |
+| `fsck -y` nach vom Host gesetzten Schaeden (Verzeichnis-Inode genullt, ein Block in zwei Dateien, Blocknummer 5000, falsche Linkzahl, kaputte Freiliste) | meldet `BAD`, `DUP`, `UNALLOCATED`, `UNREF DIR`, `LINK COUNT`, `FREE INODE COUNT`, `BAD FREE LIST`; Teilbaum nach `lost+found/000314`; **beide** Dateien mit dem doppelten Block und die mit der falschen Nummer werden geloescht; danach `fsck -n`, `icheck`, `dcheck`, `check --full` ohne Befund, alle uebrigen Dateien gleich.  `fsck -n` aendert nichts und wiederholt `UNREF DIR` je verwaister Ebene |
+
+### 12.3 Grenzen
+
+| Programm | Grenze | Beleg |
+|---|---|---|
+| `ncheck` | `HSIZE` 1103: hoechstens **1102 Verzeichnisse** (mit Wurzel), beim 1103. `ncheck: out of core-- increase HSIZE`, Rueckgabe 1, keine Ausgabe.  Dateien zaehlen nicht.  Auf 1440 Bloecken nur mit mehr als 456 Inodes erreichbar | *gemessen* (1200 Inodes) |
+| `dcheck` | Verweiszaehler ist ein Byte: Linkzahl > 255 (254 Unterverzeichnisse in einem Verzeichnis, schon mit 456 Inodes moeglich) ergibt die **falsche** Meldung `N 255 262`; `fsck` meldet dort nichts | *gemessen* |
+| `dcheck`, `ncheck` | Verzeichnisse nur direkt + einfach indirekt (138 Bloecke = 4416 Eintraege); `dcheck` begrenzt auf 40 000 Inodes | *aus der Quelle* |
+| `icheck` | keine Inode-Tabelle; Bitmap nach `s_fsize` (173..180 B); `-s` verwendet `s_n` <= 500 | *aus der Quelle*; bis 11 408 Inodes *gemessen* |
+| `icheck`, `dcheck` | Listen `-b`/`-i` fassen 10 Eintraege, der 10. schreibt dahinter | *aus der Quelle* |
+| `mkfs` | Groessenform: `s_fsize/25*8` Inodes (456); Protodatei: waehlbar, `s_isize` = n/8 + 3 (11 400 -> 11 408 Inodes, 12 Datenbloecke, *gemessen*).  Dateien und Verzeichnisse aus der Protodatei hoechstens **127 Bloecke** (65 024 B) | *gemessen*; Verzeichnisfall *aus der Quelle* |
+| `clri` | prueft die Inode-Nummer nicht gegen `s_isize`: zu grosse Nummern nullen 64 B im Datenbereich | *aus der Quelle* |
+| `fsck` | 1,2 KB Tabellen bei 456 Inodes; ohne Scratch-Datei auch bei 11 408 Inodes (*gemessen*).  Grenze nach Kopf der Binaerdatei und `MAXDATA` rund 12 700 Inodes (*hergeleitet*), mehr passt nicht auf 1440 Bloecke.  Feste Listen: 100 doppelte Bloecke, 20 Inodes mit Linkzahl 0, je Inode 10 `BAD`/`DUP` | *gemessen* / *aus der Quelle* |
+
+### 12.4 Superblockzaehler (V7-Verhalten)
+
+`icheck -s` schreibt `s_tinode` = 0 und `s_tfree` = freie Bloecke + 1 (`makefree` zaehlt `bfree(0)` mit; *gemessen*), `mkfs` ebenfalls `s_tfree` um 1 zu hoch.
+Folgen: `k1520disktool check` warnt `wega.inode.zaehler` (auch spaeter, der Kernel zaehlt nicht neu), `fsck` fragt `FREE BLK COUNT WRONG` / `FREE INODE COUNT WRONG` und berichtigt mit `y`.
+Auf Daten und Belegung ohne Wirkung (`df`, `icheck` zaehlen die Liste selbst).
+
