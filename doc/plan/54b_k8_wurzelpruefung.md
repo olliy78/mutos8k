@@ -32,4 +32,10 @@ nach Wechsel zur richtigen Diskette Boot; Autostart mit Bootdiskette im Wurzella
 1. Die Pruefung sagt nur "der Swap zerstoert hier nichts", nicht "das ist eine Wurzel": eine Datendiskette mit kleinem Dateisystem besteht sie, MUTOS findet dann kein `/etc/init`.
 2. Ein Wechsel im Betrieb bleibt ungeschuetzt (nur der Hinweis).
 3. `swplo` ist je Format fest angenommen; ein per `mutos_patch.py` geaenderter Kernel waere nicht erfasst.
-4. **Zu entscheiden:** zweite Sicherung im Plus-Kernel (beim Einhaengen der Wurzel `s_fsize > swplo` -> `panic`)?  Empfehlung ja: wenige Zeilen, deckt auch den UDOS-Weg und geaenderte `swplo` ab.
+
+## 6. Zweite Sicherung im Plus-Kernel (Entscheidung des Projektinhabers 2026-12-08: ja)
+
+* Unter `-DPLUSCFG`: beim Einlesen des Superblocks der Wurzel (`iinit`) gilt `s_fsize > swplo` (bei `swapdev == rootdev`) -> `panic` mit eigener Meldung, bevor irgendetwas ausgelagert oder geschrieben wird.
+  `swplo` ist dabei der zur Laufzeit gewaehlte Wert (K6.5); Reihenfolge der `swplo--`-Korrektur in `main.c` beachten (Grenzfall `s_fsize == swplo` ist erlaubt).
+* Greift auch ueber UDOS und bei geaendertem `swplo`.  Ohne Schalter bleibt der Kernel bytegleich.
+* Abnahme: Wurzel mit `s_fsize = swplo` bootet, mit `swplo + 1` -> `panic`, Diskette byteweise unveraendert (Mitschnitt: kein Schreibzugriff).  Test mit abgeschalteter Lader-Pruefung (Debugger oder UDOS-Weg).
