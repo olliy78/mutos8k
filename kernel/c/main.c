@@ -10,6 +10,7 @@
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/main.md.
  * Deviations: Z8001 start-up (proc[0] has no core image: p_addr 0, p_size 0; kstub() instead of clkstart()); icode/szicode
  *           placement; binit clears b_error and uses a devtab pointer; see doc/herkunft/main.md.
+ *           mutos-plus: with -DPLUSCFG iinit panics when the root file system reaches into the swap area (plan 54b).
  *
  * Data: proc[0] = A11C, rootdir = 8DC6, szicode = 8B4C, icode = 8B32 (the string "/etc/init" starts at 8B42), rootdev 887C,
  * text 88C6 "iinit", buffers: buf = 8E9A (24 bytes each), data buffers buffers = A628 (512 bytes each), bfreelist = A518,
@@ -128,6 +129,15 @@ iinit()
 		panic("iinit");
 	bcopy(bp->b_un.b_addr, cp->b_un.b_addr, sizeof(struct filsys));
 	brelse(bp);
+#ifdef PLUSCFG
+	/*
+	 * mutos-plus (plan 54b 6): swap lies on the root disk behind the file system; refuse a root that reaches into it.
+	 * startup() has done swplo-- already and swap map addresses start at 1: the first swap block is swplo + 1.
+	 * Before mount[0] is set, so that the update() of panic() writes nothing.
+	 */
+	if(swapdev == rootdev && cp->b_un.b_filsys->s_fsize > swplo + 1)
+		panic("root fs reaches into swap");
+#endif
 	mount[0].m_bufp = cp;
 	mount[0].m_dev = rootdev;
 	fp = cp->b_un.b_filsys;

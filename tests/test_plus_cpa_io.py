@@ -140,7 +140,10 @@ def _boot_und_lauf(arbeit, skriptname, **ers):
     import cpa_disk
     os.makedirs(arbeit, exist_ok=True)
     platte = cpa_disk.bootdiskette(arbeit)
-    b, c, d = (cpa.diskette(arbeit, n + ".hfe", cpa.GIDE_SYS) for n in "bcd")
+    import gast_as
+    b, d = (cpa.diskette(arbeit, n + ".hfe", cpa.GIDE_SYS) for n in "bd")
+    # unit 2: since plan 54b mutoscpa starts the kernel only with a root disk in C:
+    c = cpa.diskette(arbeit, "c.hfe", gast_as.disk("a5120_mutos8000_root_mfm.hfe"))
     zeilen = _skript(skriptname, ARBEIT=arbeit, **ers)
     return cpa.lauf_dbg(arbeit, zeilen, platte, b, c, d, laufwerke=cpa_disk.LAUFWERKE, name=skriptname[:-4])
 
@@ -222,7 +225,31 @@ def _platten(arbeit, root):
         rc, o = gast_as._lauf([gast_as.disktool(), "create", p, "--fs", "mutos8k_26x128_mfm", "--inodes", "200"])
         assert rc == 0, o
     shutil.copyfile(gast_as.disk("a5120_mutos8000_usr_mfm.hfe"), os.path.join(arbeit, "usr.hfe"))
-    shutil.copyfile(gast_as.disk(root), os.path.join(arbeit, "root.hfe"))
+    if root == ROOT_8X512:
+        _wurzel_8x512(arbeit, os.path.join(arbeit, "root.hfe"))
+    else:
+        shutil.copyfile(gast_as.disk(root), os.path.join(arbeit, "root.hfe"))
+
+
+# the delivered a5120_mutos8000_root_8x512.hfe (DISK-ROOT) has s_fsize 352 and needs a kernel patched to swplo = 352; with
+# swplo = 250 the swap would destroy it, so mutoscpa refuses it since plan 54b (tests/test_plus_cpa_k8.py).  The 8 x 512 read
+# path is exercised with the tree of the 26 x 128 root in a 250 block file system on 8 x 512.
+ROOT_8X512 = "8x512"
+
+
+def _wurzel_8x512(arbeit, ziel):
+    import shutil
+    import gast_as
+    quelle = os.path.join(arbeit, "quelle.hfe")
+    shutil.copyfile(gast_as.disk("a5120_mutos8000_root_mfm.hfe"), quelle)
+    baum = os.path.join(arbeit, "baum")
+    shutil.rmtree(baum, ignore_errors=True)
+    if os.path.exists(ziel):
+        os.remove(ziel)
+    for args in (["get", quelle, "--to", baum], ["create", ziel, "--fs", "mutos8k_ss80_8x512", "--blocks", "250"],
+                 ["put", ziel, baum]):
+        rc, o = gast_as._lauf([gast_as.disktool()] + args)
+        assert rc == 0, o
 
 
 def _c33_boot(arbeit, root="a5120_mutos8000_root_mfm.hfe", frist=300000000, rw=False):
@@ -245,14 +272,14 @@ def _zaehler(log, adresse):
 
 
 @pytest.mark.gast
-@pytest.mark.parametrize("root", ["a5120_mutos8000_root_mfm.hfe", "a5120_mutos8000_root_8x512.hfe"])
+@pytest.mark.parametrize("root", ["a5120_mutos8000_root_mfm.hfe", ROOT_8X512], ids=["mfm", "8x512"])
 def test_boot_bis_login_c3_3(tmp_path, root):
     """Boot to `login:` with the root disk in C: (A = empty /tmp, B = /usr, D = empty /mnt): no disk error, ticks keep running."""
     import cpa
     if cpa.fehlt(werkzeug=True):
         pytest.skip("emulator or CP/M tool chain missing")
     basis = os.environ.get("MPLUS_ARBEIT")
-    arbeit = os.path.join(basis, "c3_3_" + root.split("_")[-1][:-4]) if basis else str(tmp_path)
+    arbeit = os.path.join(basis, "c3_3_" + ("8x512" if root == ROOT_8X512 else "mfm")) if basis else str(tmp_path)
     log, sym = _c33_boot(arbeit, root)
     scr = cpa._alles(log)
     assert re.search(r"login:", scr), "no login: on the screen"

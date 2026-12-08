@@ -80,6 +80,7 @@ SEG9000:
 	CALL KBD_FLUSH
 	EI			; the BIOS interrupts (5 ms/1 s timers, clock) run from here on
 	CALL MASKE
+	CALL WURZEL_PRUEFEN	; plan 54b K8: no kernel start without a root disk that leaves room for swap
 	CALL INIT
 	LD A,2CH		; releases RESET16: the kernel in the EM starts
 	OUT (0A9H),A
@@ -454,6 +455,112 @@ PL_ABMELDEN:
 	ADD HL,DE
 	LD (HL),D
 	RET
+; ---- plan 54b K8: check the root disk before the U8001 is released --------------------------------
+; The kernel keeps its swap area on the root disk, behind the file system.  WURZEL_PRUEFEN reads block 1 (super
+; block, big endian: s_isize +0, s_fsize +2, s_nfree +6) of unit 2 through PLATTE (format from CFGTAB, format
+; detection fresh: PL_SUPER) and returns only when it is a plausible file system (2 <= s_isize < s_fsize,
+; s_nfree <= 50) that ends below the swap area: s_fsize <= swplo (format 0: 250, format 1: 1026; as in conf.c and
+; swapcfg of the kernel).  Else: reason, request to change the disk, key (BIOS CONST/CONIN as in the mask), again.
+; Runs before INIT: no interrupt of ours is active, the BIOS owns the keyboard.  PL_ENDE is a RET meanwhile.
+; Changes everything (IX IY as the BIOS likes).
+SWPLO0	EQU	250
+SWPLO1	EQU	1026
+WURZEL_PRUEFEN:
+	LD A,0C9H		; RET: PLATTE comes back here instead of the main loop
+	LD (PL_ENDE),A
+WP_NEU:
+	LD IX,DCB0		; a request like one of the kernel: read 512 bytes of block 1, unit 2
+	LD (IX+7),02H
+	LD (IX+8),00H
+	LD (IX+14),02H
+	LD (IX+15),00H
+	LD (IX+18),00H
+	LD (IX+19),01H
+	CALL PLATTE		; result in DCB0 (IX), data in BUF_DISK
+	LD HL,T_WP_LESEN
+	LD A,(IX+9)
+	DEC A
+	JR NZ,WP_SCHLECHT
+	LD HL,T_WP_KEIN
+	LD A,(BUF_DISK+6)	; s_nfree
+	OR A
+	JR NZ,WP_SCHLECHT
+	LD A,(BUF_DISK+7)
+	CP 51
+	JR NC,WP_SCHLECHT
+	LD DE,(BUF_DISK)	; s_isize, big endian
+	LD A,D
+	LD D,E
+	LD E,A			; DE = s_isize
+	LD A,E
+	AND 0FEH
+	OR D
+	JR Z,WP_SCHLECHT	; s_isize < 2
+	LD A,(BUF_DISK+2)	; s_fsize
+	LD B,A
+	LD A,(BUF_DISK+3)
+	OR B
+	JR NZ,WP_GROSS		; >= 65536
+	LD BC,(BUF_DISK+4)
+	LD A,B
+	LD B,C
+	LD C,A			; BC = s_fsize
+	EX DE,HL		; HL = s_isize, DE = reason
+	OR A
+	SBC HL,BC
+	EX DE,HL
+	JR NC,WP_SCHLECHT	; s_isize >= s_fsize
+	LD HL,SWPLO0
+	LD A,(CFGTAB+7)		; format id of unit 2
+	OR A
+	JR Z,WP_GRENZE
+	LD HL,SWPLO1
+WP_GRENZE:
+	SBC HL,BC		; carry = 0 (OR A)
+	JR C,WP_GROSS
+	LD A,0C3H		; JP ENDE_WIEDER again
+	LD (PL_ENDE),A
+	CALL PL_ABMELDEN	; V_UNIT = 2: the first access of the kernel logs the disk in again
+	LD HL,T_WP_HINWEIS
+	JP PUTS
+WP_GROSS:
+	LD HL,T_WP_SWAP
+WP_SCHLECHT:
+	PUSH HL
+	LD HL,T_WP_KOPF
+	CALL PUTS
+	POP HL
+	CALL PUTS
+	LD A,(TAB_RK_LAUFWERK+2)
+	ADD A,'A'
+	LD (T_WP_LW),A
+	LD HL,T_WP_WECHSEL
+	CALL PUTS
+	CALL SIGNALTON
+	CALL KBD_FLUSH		; only a key typed from now on counts
+WP_TASTE:
+	CALL GETC
+	JR Z,WP_TASTE
+	JP WP_NEU
+; texts (length byte first, PUTS)
+T_WP_KOPF:
+	DB	T_WP_LESEN-T_WP_KOPF-1
+	DB	0DH,0AH,'root disk: '
+T_WP_LESEN:
+	DB	T_WP_KEIN-T_WP_LESEN-1
+	DB	'cannot be read'
+T_WP_KEIN:
+	DB	T_WP_SWAP-T_WP_KEIN-1
+	DB	'no file system'
+T_WP_SWAP:
+	DB	T_WP_WECHSEL-T_WP_SWAP-1
+	DB	'file system reaches into the swap area'
+T_WP_WECHSEL:
+	DB	T_WP_ENDE-T_WP_WECHSEL-1
+	DB	0DH,0AH,'Insert the MUTOS root disk in drive '
+T_WP_LW:
+	DB	'C:, then press a key.',0DH,0AH
+T_WP_ENDE:
 SEG9000E:
 	REPT	(100H-(($-SEG9000) AND 0FFH)) AND 0FFH
 	DB	0FFH
@@ -938,7 +1045,13 @@ REGS_HOLEN:
 	POP AF
 	EX (SP),HL
 	RET
-	FILLFF	139
+; plan 54b: the notice of WURZEL_PRUEFEN lies in the former filler before PLATTE (segment 9000H is too small for it)
+T_WP_HINWEIS:
+	DB	T_WP_HINWEIS_E-T_WP_HINWEIS-1
+	DB	'Do not remove the root disk while MUTOS runs:',0DH,0AH
+	DB	'swapping would destroy the file system of another disk.',0DH,0AH
+T_WP_HINWEIS_E:
+	FILLFF	139-(T_WP_HINWEIS_E-T_WP_HINWEIS)
 ; --- DISK (class 0): synchronous through the CP/A BIOS (plan 48 C3.3, doc/plus/cpa/c3_3_platte.md) ------
 ; The Z8000 asks for `count` bytes (IX+14 = high byte, IX+15 = low byte, a multiple of 128) of kernel
 ; block `bn` (IX+18 = high, IX+19 = low) of unit IX+7 (0..7), command IX+8 and 7FH = 1 write, else read;
@@ -1181,7 +1294,7 @@ PL_GUT:
 	LD (IX+15),A		; transferred count = requested count in whole records
 	LD (IX+9),01H
 	CALL TASTE_ZWISCHEN
-	JP ENDE_WIEDER
+	JP PL_ENDE
 PL_FEHLER:
 	CALL PL_ABMELDEN	; the next SELDSK of this unit detects the format again
 	LD IX,DCB0
@@ -1189,7 +1302,8 @@ PL_FEHLER:
 	XOR A
 	LD (IX+14),A
 	LD (IX+15),A		; MELDEN then copies no data
-	JP ENDE_WIEDER
+PL_ENDE:
+	JP ENDE_WIEDER		; patched to RET while WURZEL_PRUEFEN runs (plan 54b)
 ; PL_RECORD: C = BIOS record number (SETSEC) of the current position
 PL_RECORD:
 	LD A,(V_PERTRK)

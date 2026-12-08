@@ -70,7 +70,10 @@ def _init_outs(arbeit, com):
     import cpa_disk
     os.makedirs(arbeit, exist_ok=True)
     platte = cpa_disk.bootdiskette(arbeit, com=com)
-    b, c, d = (cpa.diskette(arbeit, n + ".hfe", cpa.GIDE_SYS) for n in "bcd")
+    import gast_as
+    b, d = (cpa.diskette(arbeit, n + ".hfe", cpa.GIDE_SYS) for n in "bd")
+    # since plan 54b mutoscpa reaches INIT only with a root disk in C:
+    c = cpa.diskette(arbeit, "c.hfe", gast_as.disk("a5120_mutos8000_root_mfm.hfe"))
     z = ["iow 0x" + p for p in PORTS]
     z += ["keys M8KBOOT\\r", 'gscreen "ready (r)" 300000000', "g 3000000", "keys r", "g 8000000"]
     log = cpa.lauf_dbg(arbeit, z, platte, b, c, d, laufwerke=cpa_disk.LAUFWERKE, name="outs")
