@@ -22,7 +22,8 @@ Stand 2026-12-08.  Auftrag des Projektinhabers.  **Grobplan**; Reihenfolge: nach
 
 1. Ist die Speicherlage des BIOS bei der 8"-Variante gleich (BIOS-Anfang `CA00H`, Interrupttabelle `F700H`)?  `M8KBOOT` prueft beides und bricht sonst ab.
 2. Soll **eine** CP/A-Diskette beide Bestueckungen abdecken oder je eine Variante?
-3. Typ des eingebauten 8"-Laufwerks (MF3200 = nur FM; K5602/MF6400 = auch MFM)?
+3. ~~Typ des eingebauten 8"-Laufwerks~~ beantwortet (Projektinhaber 2026-12-08): **MF3200 (nur FM)**.  Die CP/A-Variante behaelt die **GIDE-Unterstuetzung** (Treiber, GIDE-Laufwerke hinter den drei Floppys, RTC).  MUTOS selbst auf der Festplatte bleibt Plan 51.
+4. Offen: Welches Lade-ROM hat die Maschine (bisher mit `ul4` getestet)?
 
 ## 4. Zielbestueckung (echte Maschine des Projektinhabers, Angabe 2026-12-08)
 
