@@ -12,7 +12,8 @@
  * Evidence: measured with tools/herkunft/herkunft.py (level abs): file 77% V7 / 59% System III PDP-11 (before the
  *           restoration), 17 of 19 functions above 50% against V7, the two without counterpart are mapalloc and mapstart.
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/bio.md.
- * Deviations: d_tab casts, (dev_t)NODEV; the #define DISKMON is removed (the collection has no DISKMON block in this configuration; the dead #ifdef
+ * Deviations: mutos-plus: with -DPLUSCFG there is an additional function binval (doc/plus/abweichungen.md K6.2c).
+ *           d_tab casts, (dev_t)NODEV; the #define DISKMON is removed (the collection has no DISKMON block in this configuration; the dead #ifdef
  *           text is kept); swap/physio/mapalloc/mapstart see below and doc/herkunft/bio.md.
  *
  * Data: bdevsw 8766 (strategy +4 = 876A, d_tab +6 = 876C), buf[] 8E9A, bfreelist A518 (av_forw A51E, av_back A520),
@@ -625,6 +626,39 @@ loop:
 	}
 	spl0();
 }
+
+/*
+ * mutos-plus, only with -DPLUSCFG (kernel/plus/mk1): drop all buffers of dev from
+ * the cache (called by smount, the disk may have been changed).  Delayed writes
+ * are written out first, and every transfer in progress is waited for: bflush only
+ * starts the writes.  A buffer is released from its device like brelse does after
+ * an error (b_dev = NODEV); it stays on the device chain until getblk reuses it,
+ * incore and getblk compare b_dev.  Swap and raw I/O headers are not on the chain.
+ */
+#ifdef PLUSCFG
+binval(dev)
+dev_t dev;
+{
+	register struct buf *bp;
+	register struct buf *dp;
+
+	dp = (struct buf *)bdevsw[major(dev)].d_tab;
+loop:
+	bflush(dev);
+	spl6();
+	for (bp = dp->b_forw; bp != dp; bp = bp->b_forw) {
+		if (bp->b_dev != dev)
+			continue;
+		if (bp->b_flags & B_BUSY) {
+			bp->b_flags |= B_WANTED;
+			sleep((caddr_t)bp, PRIBIO+1);
+			goto loop;
+		}
+		bp->b_dev = (dev_t)NODEV;
+	}
+	spl0();
+}
+#endif
 
 
 /*

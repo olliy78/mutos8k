@@ -26,8 +26,6 @@ sys1.o: $(SRC)/sys1.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sys1.c
 sys2.o: $(SRC)/sys2.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sys2.c
-sys3.o: $(SRC)/sys3.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/sys3.c
 sys4.o: $(SRC)/sys4.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sys4.c
 text.o: $(SRC)/text.c $(SRC)/param.h

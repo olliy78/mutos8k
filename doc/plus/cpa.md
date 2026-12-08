@@ -223,12 +223,10 @@ Das BIOS erkennt das Format nur bei `SELDSK` mit E Bit 0 = 0.  `mutoscpa` ruft s
 
 ### 10.3 Grenzen
 
-* **Puffercache des Kernels (die wichtigste):** `smount` liest den Superblock mit `bread` (`kernel/c/sys3.c`); `sumount` und `rkclose` entwerten keine Puffer (`kernel/c/rk.c`, `bio.c`: nur `brelse` eines fehlerhaften Puffers loest die Zuordnung).
-  Liegt Block 1 noch unter den `NBUF` = 20 Puffern, geht `mount` nicht zum Geraet: *gemessen* zweimal `mount`/`umount` in einem Prozess, nur **ein** Lesen von Block 1.  Eine dazwischen gewechselte Diskette wuerde mit dem alten Superblock eingehaengt.
-  Dasselbe gilt fuer Inode- und Datenbloecke der alten Diskette.  Verdraengt ist Block 1 nach 20 anderen Bloecken (die Tests lesen 40; in der Praxis reicht oft der Start einiger Kommandos, aber nicht sicher).  `/dev/rrkN` geht am Cache vorbei.
-  Kleinste Abhilfe, **nicht gebaut** (Kernelaenderung, Entscheidung offen): in `smount` vor dem `bread` alle nicht belegten Puffer von `dev` vom Geraet loesen (`b_dev = NODEV`, nach `bflush(dev)`), etwa 10 Zeilen in `bio.c`/`sys3.c` unter `PLUSCFG`.
+* **Puffercache des Kernels:** bis K6.2c verwarf niemand die Puffer eines Geraets, `mount` konnte den Superblock der alten Diskette aus dem Cache nehmen.  Seit K6.2c behoben (§10.6).
+  Es bleibt: Zugriffe auf das Blockgeraet `/dev/rkN` **ohne** `mount` koennen weiter Bloecke der alten Diskette aus dem Cache liefern (`/dev/rrkN` geht am Cache vorbei).
 * Rohzugriffe und Schreibzugriffe ohne Block 1 sind ungeschuetzt (Tabelle §10.2), ebenso ein Wechsel unter eingehaengter Diskette (`sync` schreibt auf die neue) und `mkfs`/`dd` nach einem Wechsel ohne vorheriges Lesen von Block 1.
-* Zwei Disketten desselben Formats werden vom Format her nicht unterschieden (nur der Kernelcache ist dann von Belang).
+* Zwei Disketten desselben Formats werden vom Format her nicht unterschieden (belanglos: `mount` liest alles neu, §10.6).
 * Eine doppelseitige 8x512 oder 77-Zylinder-Diskette in einer Format-1-Einheit besteht die Pruefung (Fehler erst an den fehlenden Sektoren).  Eine einseitige 80 x 9x512 in Format 0 wird nicht abgelehnt.  Nicht an echter Hardware gemessen.
 
 ### 10.4 Neuanmeldung beim Lesen des Superblocks (K6.2b, Entscheidung 2026-12-08)
@@ -283,3 +281,28 @@ Unterschiede zu `mkfs` ohne Wirkung auf den Kernel: `s_m`/`s_n` = 1/72 statt 3/5
 
 `bad free count, b=1` bei **voller** Diskette ist kein Datenfehler: `alloc` laesst `s_nfree` = 0 zurueck (`kernel/c/alloc.c`, `nospace`), `df` zieht davon 1 ab und meldet das vor der 0 (`userspace/df/df.c`, `alloc`; V7-Verhalten, formatunabhaengig nach Quelle).
 Nicht gemessen: `.hfe`-Abbild und echte Hardware, `icheck -s`.
+
+### 10.6 Puffer beim `mount` verwerfen (K6.2c, Entscheidung 2026-12-08)
+
+`binval(dev)` (`kernel/c/bio.c`, nur mit `-DPLUSCFG`), aufgerufen von `smount` (`kernel/c/sys3.c`):
+
+1. `bflush(dev)` schreibt die verzoegerten Bloecke (`B_DELWRI`) des Geraets aus.  `bflush` **startet** die Schreibzugriffe nur (`B_ASYNC`) und sieht nur die freie Liste (*gelesen*).
+2. Danach Durchlauf der Geraetekette (`d_tab->b_forw`) unter `spl6`: ist ein Puffer von `dev` belegt (laufende E/A), `B_WANTED`, `sleep` wie in `getblk`, von vorn bei 1.
+3. Freie Puffer von `dev`: `b_dev = NODEV`.  Sie bleiben in der Kette, bis `getblk` sie neu vergibt (umgehaengt wird dort); `incore`/`getblk` vergleichen `b_dev`.  So loest auch `brelse` einen fehlerhaften Puffer.
+
+**Ort:** in `smount` nach der Pruefung "schon eingehaengt" (`EBUSY` ohne Verwerfen; Wurzel, Swap und Pipe sind dasselbe Geraet 0402 und stehen in `mount[0]`) und nach `d_open`, vor dem `bread`.
+Swap- und Rohzugriffe benutzen eigene Kopfpuffer, die nicht in der Kette stehen.  Ein fehlgeschlagenes `mount` laesst nichts zurueck (Lesefehler: `brelse` loest den Puffer).
+**Nicht in `sumount`:** das deckte Zugriffe auf das Blockgeraet zwischen `umount` und `mount` nicht ab; die eine Stelle vor dem Lesen des Superblocks genuegt.
+Verzoegerte Daten, die beim `mount` noch anstehen (Blockgeraet beschrieben, ohne `sync`), werden auf die **jetzt** eingelegte Diskette geschrieben -- wie bisher beim naechsten `sync`.
+
+*Gemessen* (`tests/test_plus_cpa_k62c.py`; alle Schritte in **einem** Prozess, der zum Wechsel auf eine Konsolzeile wartet, also kein Programmstart und kein anderer Block dazwischen):
+
+| Lauf | Kernel K6.1 (`537b2648...`) | Kernel K6.2c (`27aa2838...`) |
+|---|---|---|
+| 26x128 a -> 26x128 b -> 8x512, je `mount`, `/mnt/wer` | dreimal `a26`; nur 2 statt 3 Neuanmeldungen der Einheit (das zweite und dritte `mount` lesen Block 1 nicht) | `a26`, `b26` (mit Datei `neu`), `s8` |
+| Format 1: 9x512 -> 8x512 -> andere 9x512 | `mount` der falschen Diskette **gelingt**; danach `EBUSY`; die dritte, **nie eingehaengte** Diskette ist hinterher veraendert (der alte Stand wurde auf sie geschrieben) | falsche Diskette: `EIO`, byteweise unveraendert; dritte richtig |
+| Datei 3300 B, `umount`, `mount` | gleich | gleich; Host: `get` gleich, `check --full` ohne Befund |
+| 32 B ueber `/dev/rk3` (verzoegert), `mount`, sofort roh lesen | noch nicht auf der Diskette | auf der Diskette |
+
+Abnahmelauf `K1520_PLUS_KERNEL=<mutos_1216, 27aa2838...> python3 -m pytest tests/test_plus_cpa*.py`: **107 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 59:58 min; darin die Arbeitstests ueber CP/A mit `bewerten: no failure`.
+`test_plus_cpa_k62b.py::test_format1_mount_wechsel` erwartet jetzt zwei Lesezugriffe auf Block 1 (vorher einen) und braucht damit einen K6.2c-Kernel.  Abbilder, die nur gelesen wurden, aendern sich weiterhin (Zugriffszeit der Inodes, V7).

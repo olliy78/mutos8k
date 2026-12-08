@@ -2,13 +2,13 @@
 SRC = /mnt
 CFLAGS = -O -I$(SRC)
 
-objs1: alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o machdep.o main.o malloc.o nami.o pipe.o prf.o rdwri.o rk.o sig.o
+objs1: alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o machdep.o main.o malloc.o nami.o pipe.o prf.o rdwri.o rk.o sig.o sys3.o
 	cat /dev/null
 
 alloc.o: $(SRC)/alloc.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/alloc.c
 bio.o: $(SRC)/bio.c $(SRC)/param.h
-	cc -O -Dusrseg=usegm -I$(SRC) -c $(SRC)/bio.c
+	cc -O -DPLUSCFG -Dusrseg=usegm -I$(SRC) -c $(SRC)/bio.c
 clock.o: $(SRC)/clock.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/clock.c
 dev0.o: $(SRC)/dev0.c $(SRC)/param.h
@@ -37,3 +37,6 @@ rk.o: $(SRC)/rk.c $(SRC)/param.h $(SRC)/m8kc.h
 	cc -O -DPLUSCFG -Dusrseg=usegm -I$(SRC) -c $(SRC)/rk.c
 sig.o: $(SRC)/sig.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sig.c
+# sys3.c is on disk 1 since plan 54a K6.2c: disk 2 had no room left for the fixpoint run
+sys3.o: $(SRC)/sys3.c $(SRC)/param.h
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys3.c

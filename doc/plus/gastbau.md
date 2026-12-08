@@ -237,3 +237,21 @@ bleibt das alte Verhalten.  Platz: Segment 9400H +10 B (109 B frei), Segment 900
 **Waechter** `tests/test_plus_cpa_lampe.py` (Originalkernel, Blockfolge 400, 607, 607, 607 = 512 B, 3 x `EIO`; danach 60 x BEL; Wanduhrgrenze 900 s):
 gemessen 5 Takte trafen auf die gesperrte Tastatur, 0 `CONST`-Aufrufe in der Sperre, Lauf 109 s.  Gegenprobe mit dem alten Stand: dieselbe Blockfolge
 lief durch, im BEL-Teil blieb die Sperre stehen (ZVE1 D34BH, `bel done` fehlt, 36 680 Takte mit `CONST` in der Sperre).
+
+## 10. Plan 54a K6.2c: Puffer beim `mount` verwerfen (gemessen 2026-12-08)
+
+`bio.o` und `sys3.o` mit `-DPLUSCFG` (`binval`, `doc/plus/cpa.md` §10.6).  `python3 -I tools/plus/gastbau.py alles` (Gastbau 712 s, Boot + Tests 88 s ueber UDOS, `bewerten: no failure`):
+
+| | K6.1 | K6.2c |
+|---|---|---|
+| `lk` text / data / bss | 34 812 / 1 646 / 16 776 | 34 918 / 1 646 / 16 776 |
+| BSS-Ende (Grenze D266H) | CFF2H | D05CH |
+| `mutos_1216` | 36 864 B, `537b2648...` | 36 864 B, `27aa2838...` |
+
+`lk` sha256 `21321df9035e546dd311c3f57c9b96c13c34d5d32ac1ba556e07e6a0bc36aaeb`.  Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR bio sys3` 19 von 19 und 8 von 8 gleich.
+
+**Diskette 2 war voll:** der erste Fixpunktlauf scheiterte beim Anlegen (`Kein Platz mehr`): Lauf 2 hat drei Quelldisketten und damit mehr Markerdateien je Diskette; mit dem `sys3.c` vor K6.2c passte es noch, mit 405 B mehr nicht.
+`sys3.o` steht deshalb jetzt in `mk1` (Disketten 196 678 / 206 130 B); Kernel bytegleich (unten).
+
+**Fixpunkt** (§6; erstmals seit K6.1 neu): `gastbau.py fixpunkt --k1 <K1>` mit K1 = dem Kernel des Laufs oben (mit dem Original-Kernel gebaut, also dem Lauf 1; die Aufteilung der Disketten war dabei noch die alte).
+Lauf 2 (Boot mit K1, 858 s): `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`27aa2838...`), `bewerten: no failure`, `FIXPUNKT: ja`.  Ein Gesamtlauf in einem Aufruf wurde nicht gemessen.

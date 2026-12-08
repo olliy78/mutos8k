@@ -92,6 +92,13 @@ def test_k61_bauweg_und_cfree():
         gastbau.cfree_lage("$ABS %EB00\nG\n_cfree\tL\n", ureg)
 
 
+def test_k62c_bauweg_binval():
+    """Plan 54a K6.2c: bio.o (binval) and sys3.o (smount calls it) are both built with -DPLUSCFG."""
+    mk = _makefiles()
+    for n, o in (("mk1", "bio"), ("mk1", "sys3")):
+        assert "-DPLUSCFG" in re.search(r"^%s\.o: .*\n\t(.*)$" % o, mk[n], re.M).group(1), o
+
+
 def test_bewerten_trennt_gut_und_schlecht():
     import gastbau
     gut = {"b1": ".profile\nbin\n", "b2": "getty\ninit\n", "b3": "int f(a)\n\treturn a + 1;\n", "b4": "",

@@ -6,10 +6,9 @@ disks with file systems are made on the host: w9 (wega_ds80_9x512, 9 x 512 doubl
 s26 (26 x 128), each with a file `wer` (its name) and a file `gross` (20000 B of its own pattern).  The guest program k64
 calls mount/umount itself and prints errno.
 
-The kernel keeps block 1 in its buffer cache after umount (no invalidation, V7): a mount straight after the change need not
-reach the device.  The tests that expect the protection therefore read 40 other blocks first (`k64 l`);
-test_format1_mount_wechsel also measures the unprotected case.  Reading the 20000 B of `gross` pushes block 1 out, too
-(and so does, in practice, starting a few commands).
+Before K6.2c the kernel kept block 1 in its buffer cache after umount, so the tests read 40 other blocks before a mount
+(`k64 l`; kept, harmless now).  Since K6.2c smount drops the buffers of the device (test_plus_cpa_k62c.py); the last step of
+test_format1_mount_wechsel therefore needs a K6.2c kernel: both mounts read block 1 from the device.
 """
 import os
 import re
@@ -231,9 +230,8 @@ def _mount(name):
 
 @gast
 def test_format1_mount_wechsel(tmp_path, monkeypatch):
-    """Format 1 unit: w9 mounted, s8 -> mount fails with EIO and s8 stays byte for byte, w9 again works.  Last step: the
-    limit of the kernel buffer cache, two mounts in one process read block 1 from the device only once -- the second mount
-    would not notice a changed disk."""
+    """Format 1 unit: w9 mounted, s8 -> mount fails with EIO and s8 stays byte for byte, w9 again works.  Last step: two
+    mounts in one process, each reads block 1 from the device (K6.2c; before: only once)."""
     _need()
     _kern()
     schritte = [("w9", _mount("w9")), ("s8", "l m"), ("w9", "l " + _mount("w9")), ("w9", "l m u m u")]
@@ -243,8 +241,7 @@ def test_format1_mount_wechsel(tmp_path, monkeypatch):
     _ok(aus[2], "w9")
     assert not geaendert["s8"], "the wrong disk was written"
     assert len(re.findall(r"(?m)^mount 0 errno=0", aus[3])) == 2, aus[3]
-    assert len([x for x in logins if x[0] == 3 and x[1] == 0]) == 1, \
-        "the second mount read block 1 from the device: update doc/plus/cpa.md 10.3"
+    assert len([x for x in logins if x[0] == 3 and x[1] == 0]) == 2, "the second mount did not read block 1 from the device"
 
 
 @gast

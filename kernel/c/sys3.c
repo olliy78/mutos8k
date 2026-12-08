@@ -9,7 +9,8 @@
  * Evidence: measured with tools/herkunft/herkunft.py (level abs): file 87% V7 / 61% System III PDP-11 (before the
  *           restoration), 7 of 8 functions above 50% against V7 (exec is the stub).  Same struct a layouts and strings.
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/sys3.md.
- * Deviations: (daddr_t)SUPERB cast in smount (SUPERB is an int here, bread takes a long); stat1 argument (off_t)0.  Otherwise the text is the
+ * Deviations: mutos-plus: with -DPLUSCFG smount calls binval (doc/plus/abweichungen.md K6.2c).
+ *           (daddr_t)SUPERB cast in smount (SUPERB is an int here, bread takes a long); stat1 argument (off_t)0.  Otherwise the text is the
  *           collection's (diff -w).
  *
  * Data: mount[] = A07E..A09C (5 entries of 6 bytes), inode[] = 907A, nblkdev = 8DD0, bdevsw = 8766 (d_open +0, d_close +2). */
@@ -187,6 +188,12 @@ smount()
 	(*bdevsw[major(dev)].d_open)(dev, !uap->ronly);
 	if(u.u_error)
 		goto out1;
+	/* mutos-plus, only with -DPLUSCFG: dev is not mounted (checked above), so the disk may
+	 * have been changed; read the super block and everything else from the device again.
+	 * A mount that fails later leaves no buffer behind (brelse of a bad read drops it). */
+#ifdef PLUSCFG
+	binval(dev);
+#endif
 	/* MUTOS: SUPERB is an int in this kernel, bread takes a long block number (V7: bread(dev, SUPERB)) */
 	bp = bread(dev, (daddr_t)SUPERB);
 	if(u.u_error) {
