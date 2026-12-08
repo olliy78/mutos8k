@@ -388,6 +388,61 @@ PL_FMT1:
 F1_NEIN:
 	SCF
 	RET
+; PL_FMTID: layout checks of format id A (units 0..3) after SELDSK; B = records per track, E = SPT of the DPB.
+; Out: carry = reject; else B = records per track.  Changes AF DE HL.
+; Format 0 rejects a double sided disk with 512 byte sectors (DPB+15 bit 5): no MUTOS disk is double sided, and the
+; BIOS reports SPT 36 for it as for the single sided 8 x 512 disk (it would be read with wrong data, without an error).
+PL_FMTID:
+	OR A
+	JR Z,FI_NULL
+	DEC A
+	JR NZ,F1_NEIN		; unknown format id
+	CALL PL_FMT1
+	LD B,36			; (carry unchanged)
+	RET
+FI_NULL:
+	LD A,E
+	CP 26
+	RET Z			; 26 x 128 (carry clear; SPT 32/36 leave it clear, too)
+	LD HL,(V_DPB13)
+	INC HL
+	INC HL			; DPB+15
+	BIT 5,(HL)		; double sided (carry unchanged)
+	RET Z
+	SCF
+	RET
+; PL_IOFEHL: READ or WRITE failed.  A WRITE of type 0 whose preread failed leaves a modified buffer in the BIOS, which
+; the next access to any drive would write out, possibly onto another disk by then.  SELDSK with E bit 0 = 0 of the same
+; drive discards it (biosdsk.mac: seldsk).
+PL_IOFEHL:
+	LD A,(V_CMD)
+	CP 01H
+	JP NZ,PL_FEHLER
+	LD A,(V_CPA)
+	LD C,A
+	LD E,00H
+	CALL B_SELDSK
+	JP PL_FEHLER
+; PL_SUPER: a read request that covers block 1 (super block) logs the unit off first, so that the BIOS detects the
+; format again and drops its buffer: "umount, change the disk, mount" sees the new disk.  Covers block 1: first block
+; 1, or first block 0 and more than 4 records.  No write is ever deferred at this point (the last record of a request
+; has write type 1; PL_IOFEHL).  Falls into PL_ABMELDEN.  Changes AF DE HL.
+PL_SUPER:
+	LD A,(V_CMD)
+	CP 01H
+	RET Z
+	LD HL,(V_BN)
+	LD A,H
+	OR A
+	RET NZ
+	LD A,L
+	CP 01H
+	JR Z,PL_ABMELDEN
+	OR A
+	RET NZ
+	LD A,(V_NREC)
+	CP 05H
+	RET C
 ; PL_ABMELDEN: forget that unit V_UNIT is logged in (V_ANGEM), so that the next access calls SELDSK with E bit 0 = 0.
 ; The BIOS keeps the format it detected for a drive until then.  Changes AF DE HL.
 PL_ABMELDEN:
@@ -896,7 +951,8 @@ REGS_HOLEN:
 ; 1 = WEGA 9 x 512 double sided, 1440 blocks: SPT must be 36, record = (l mod 36) + 1 on BIOS track l div 36 (base 0),
 ; no skew, no interleave.  The BIOS format alone cannot tell it from the single sided 8 x 512 disk (SPT 36 too),
 ; therefore PL_FMT1 also checks the CP/A extension of the DPB (double sided, 160 logical tracks).
-; Every PL_FEHLER logs the unit off (PL_ABMELDEN): the next SELDSK detects the format of the disk again.
+; Every PL_FEHLER logs the unit off (PL_ABMELDEN): the next SELDSK detects the format of the disk again.  So does every
+; read request that covers block 1 (PL_SUPER).  Format 0 rejects double sided 512 byte sector disks (PL_FMTID).
 ; Result as in the UDOS version: IX+9 = 1 (good) or C0H (error, bit 6 set), IX+14/15 = transferred count.
 ; The BIOS may change IX: all message fields are copied to V_* first, IX := DCB0 again at the end.
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
@@ -945,7 +1001,8 @@ PL_INDEX:
 	CP 0FFH
 	JP Z,PL_FEHLER		; no CP/A drive behind this unit
 	LD (V_CPA),A
-; log in: first access after the mask E bit 0 = 0 (format detection), then E = 1
+	CALL PL_SUPER		; read of the super block: log in again
+; log in: first access after the mask, a super block read or an error E bit 0 = 0 (format detection), else E = 1
 	LD A,(V_UNIT)
 	LD E,A
 	LD D,00H
@@ -1013,13 +1070,8 @@ PL_FORMAT:
 	LD A,(HL)
 	LD HL,V_PERTRK
 	LD B,(HL)		; B = records per track again
-	OR A
-	JR Z,PL_START
-	DEC A
-	JP NZ,PL_FEHLER		; unknown format id
-	CALL PL_FMT1		; format 1 (segment 9000H): carry = reject, before any SETTRK/READ/WRITE
+	CALL PL_FMTID		; segment 9000H: carry = reject, before any SETTRK/READ/WRITE
 	JP C,PL_FEHLER
-	LD B,36
 PL_START:
 ; start position: l = 4*bn, track q = l div PERTRK, pos = l mod PERTRK, skew = 6*q mod 26
 	LD HL,(V_BN)
@@ -1089,7 +1141,7 @@ PL_WRC:
 	CALL B_WRITE
 PL_ERG:
 	OR A
-	JP NZ,PL_FEHLER
+	JP NZ,PL_IOFEHL
 ; next record: DMA + 128, pos + 1 (at PERTRK: next track, skew + 6 mod 26), k + 1, count - 1
 	LD HL,(V_DMA)
 	LD DE,0080H

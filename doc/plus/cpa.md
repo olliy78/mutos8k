@@ -75,7 +75,7 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 
 **Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 47.
 
-**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A28CH**..A2ABH seit K6.2): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
+**Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A286H**..A2A5H seit K6.2b): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
 
 | CFGTAB | Inhalt |
 |---|---|
@@ -210,22 +210,45 @@ SPT 36 meldet das BIOS fuer jede Diskette mit 512-B-Sektoren.  DPB nach `SELDSK`
 Regel (`PL_FMT1`): SPT = 36, `(+15) AND BFH` = 20H (Bit 5 doppelseitig, ungerade Spuren auf Seite 1, keine 26x128-Spur; Bit 6 "keine Erkennung" ohne Bedeutung), `+20` >= 160.
 **Abmeldung:** jedes `PL_FEHLER` (alle Formate, auch BIOS-Fehler) setzt `V_ANGEM[Einheit]` = 0; der naechste Zugriff -- auch die Wiederholung des Kernels -- ruft `SELDSK` mit E Bit 0 = 0, das BIOS erkennt das Format neu.  Gueltige Zugriffe sind unveraendert.
 
-### 10.2 Diskettenwechsel im Laufwerk (*gemessen*, `tests/test_plus_cpa_k62.py`)
+### 10.2 Diskettenwechsel im Laufwerk (*gemessen*, `tests/test_plus_cpa_k62.py`, `tests/test_plus_cpa_k62b.py`)
 
-Das BIOS erkennt das Format nur bei `SELDSK` mit E Bit 0 = 0, also beim ersten Zugriff nach der Maske und nach einem Fehler.
+Das BIOS erkennt das Format nur bei `SELDSK` mit E Bit 0 = 0.  `mutoscpa` ruft so beim ersten Zugriff nach der Maske, nach einem Fehler und seit K6.2b vor **jedem Lesen, das Block 1 (Superblock) einschliesst** (§10.4).
 
 | Lage | Ergebnis |
 |---|---|
-| Format 1, **erster Zugriff** auf einseitige 8x512 | Lesen und Schreiben `EIO`, kein `SETTRK`, Diskette byteweise unveraendert; nach Einlegen der 9x512 stimmen die Bloecke 0, 9, 20, 1439 ohne Neustart |
-| Format 1, 9x512 angemeldet, dann einseitige 8x512 | **vom BIOS nicht bemerkt**: bis zum ersten Fehler liefert Lesen Erfolg (Block 20 aus dem BIOS-Puffer) und **Schreiben trifft still die falsche Diskette** (2 Sektoren eines Blocks); nach dem ersten Fehler (Seite 1 fehlt) alles `EIO`; 9x512 danach wieder richtig |
-| Format 0, 9x512 angemeldet, dann einseitige 8x512 | bis zum ersten Fehler **falsche Daten ohne Fehler** (Block 12); der erste Fehler meldet ab, die Wiederholung erkennt neu, danach richtig (Bloecke 4, 12, 20, 28).  Vor der Abmeldung blieb der Zustand: 4 und 20 `EIO`, 12 und 28 dauerhaft falsch |
+| Format 1, einseitige 8x512 beim ersten Zugriff bzw. beim `mount` | Lesen und Schreiben `EIO`, kein `SETTRK`, Diskette byteweise unveraendert; 9x512 danach ohne Neustart richtig |
+| Format 0, doppelseitige 9x512 (seit K6.2b abgelehnt) | `mount`, Lesen und Schreiben `EIO`, Diskette unveraendert.  Vorher (f33d777): `mount` gelang, Lesen lieferte ohne Fehler falsche Daten |
+| Format 0, `mount`/`umount` 26x128 -> 8x512 -> 26x128 | jede Diskette richtig erkannt (Name und 20 000 B Datei) |
+| Format 1, 9x512 angemeldet, dann einseitige 8x512, **Rohzugriff ohne Block 1** | **nicht bemerkt**: bis zum ersten Fehler liefert Lesen Erfolg (Block 20 aus dem BIOS-Puffer) und **Schreiben trifft still die falsche Diskette** (2 Sektoren eines Blocks); danach alles `EIO` |
 
-**Offene Grenzen:** ein Wechsel unter einer angemeldeten Diskette bleibt bis zum ersten Fehler unbemerkt (Disketten nur nach `umount` wechseln schuetzt hier nicht, solange kein Fehler dazwischenliegt; nach dem Wechsel MUTOS neu starten).
-Moegliche Abhilfen, *nicht gebaut, nicht gemessen*: bei jedem Lesen des Superblocks neu erkennen lassen; in Format-0-Einheiten doppelseitige 8x512/9x512 ablehnen.
-Eine doppelseitige 8x512 oder 77-Zylinder-Diskette in einer Format-1-Einheit besteht die Pruefung (Fehler erst an den fehlenden Sektoren).  Nicht an echter Hardware gemessen.
+### 10.3 Grenzen
 
+* **Puffercache des Kernels (die wichtigste):** `smount` liest den Superblock mit `bread` (`kernel/c/sys3.c`); `sumount` und `rkclose` entwerten keine Puffer (`kernel/c/rk.c`, `bio.c`: nur `brelse` eines fehlerhaften Puffers loest die Zuordnung).
+  Liegt Block 1 noch unter den `NBUF` = 20 Puffern, geht `mount` nicht zum Geraet: *gemessen* zweimal `mount`/`umount` in einem Prozess, nur **ein** Lesen von Block 1.  Eine dazwischen gewechselte Diskette wuerde mit dem alten Superblock eingehaengt.
+  Dasselbe gilt fuer Inode- und Datenbloecke der alten Diskette.  Verdraengt ist Block 1 nach 20 anderen Bloecken (die Tests lesen 40; in der Praxis reicht oft der Start einiger Kommandos, aber nicht sicher).  `/dev/rrkN` geht am Cache vorbei.
+  Kleinste Abhilfe, **nicht gebaut** (Kernelaenderung, Entscheidung offen): in `smount` vor dem `bread` alle nicht belegten Puffer von `dev` vom Geraet loesen (`b_dev = NODEV`, nach `bflush(dev)`), etwa 10 Zeilen in `bio.c`/`sys3.c` unter `PLUSCFG`.
+* Rohzugriffe und Schreibzugriffe ohne Block 1 sind ungeschuetzt (Tabelle §10.2), ebenso ein Wechsel unter eingehaengter Diskette (`sync` schreibt auf die neue) und `mkfs`/`dd` nach einem Wechsel ohne vorheriges Lesen von Block 1.
+* Zwei Disketten desselben Formats werden vom Format her nicht unterschieden (nur der Kernelcache ist dann von Belang).
+* Eine doppelseitige 8x512 oder 77-Zylinder-Diskette in einer Format-1-Einheit besteht die Pruefung (Fehler erst an den fehlenden Sektoren).  Eine einseitige 80 x 9x512 in Format 0 wird nicht abgelehnt.  Nicht an echter Hardware gemessen.
 
-### 10.3 Format-1-Datendiskette anlegen und benutzen (Plan 54a K6.3)
+### 10.4 Neuanmeldung beim Lesen des Superblocks (K6.2b, Entscheidung 2026-12-08)
+
+**Regel** (`PL_SUPER`): Lesen mit erstem Block 1, oder erstem Block 0 und mehr als 4 Saetzen, setzt `V_ANGEM[Einheit]` = 0.  "Schliesst Block 1 ein" statt "beginnt bei Block 1": `bread` verlangt genau einen Block (512 B, also Block 1 selbst), `physio` (`/dev/rrkN`) reicht Blocknummer und Laenge (bis 4096 B) unzerlegt weiter, so dass `dd bs=4k` von Block 0 sonst durchrutschte.  Schreiben meldet nicht ab.
+*Gemessen* an `/dev/rrk3`: Neuanmeldung bei (0, 8 Bloecke), (1, 1), (1, 8); keine bei (2, 1), (0, 1), Schreiben (400, 1).
+
+**Format 0 lehnt doppelseitige 512-B-Disketten ab** (`PL_FMTID`: SPT nicht 26 und DPB+15 Bit 5).  Ohne das erkennt das BIOS die 9x512 zwar neu, meldet aber wie fuer 8x512 SPT 36, und `mutoscpa` laese still falsche Bloecke.
+
+**Verzoegertes Schreiben des BIOS** (*abgeleitet* aus `biosdsk.mac` `seldsk`, `drw`, `dbtrw`; Wirkung *gemessen*): `SELDSK` mit E Bit 0 = 0 **verwirft** einen veraenderten Puffer des angemeldeten Laufwerks (er geht verloren, er kommt nicht auf die neue Diskette); den eines anderen Laufwerks schreibt die Formaterkennung vorher aus.
+Nach einem gelungenen Auftrag ist nichts offen: der letzte Satz hat Schreibtyp 1, ebenso das Blockende.  **Nach einem Fehler war etwas offen:** scheitert bei Schreibtyp 0 das Vorlesen, markiert das BIOS den Puffer trotzdem als veraendert; die letzte Wiederholung des Kernels liess ihn stehen, und der naechste gepufferte Zugriff oder die naechste Formaterkennung eines anderen Laufwerks haette ihn geschrieben, gegebenenfalls auf eine inzwischen gewechselte Diskette.
+`PL_IOFEHL` ruft deshalb nach einem fehlgeschlagenen Schreiben sofort `SELDSK` mit E Bit 0 = 0 desselben Laufwerks.  *Gemessen* (Sektor 2 des Puffers fehlt): ohne den Aufruf wird Sektor 1 trotz `EIO` beschrieben, sobald ein anderes Laufwerk angemeldet wird; mit ihm bleibt er unveraendert.
+
+**Kosten** (*gemessen*, `logpoint` um `CALL B_SELDSK`): mit Formaterkennung 1,8 bis 3,5 Mio. Takte (0,7 bis 1,4 s bei 2,4576 MHz; 26x128 bis 3,5, 8x512 1,8 bis 3,2, 9x512 2,15; abgelehnte Wiederholungen 0,67), ohne 451 bis 1751 Takte.  Anfall: je `mount`, beim Start (`iinit`) und je `df`/`icheck` auf dem Rohgeraet; `sync` liest Block 1 nicht.
+Gesamttakte gegen f33d777: `cpa_lauf probe` 782 724 556 -> 785 111 699 (+0,30 %), `boot` 2 983 229 210 -> 2 983 629 723 (+0,01 %); die Skripte enthalten feste Laufzeiten.
+Wurzel und Swap lesen nach der Neuerkennung richtig (`boot` ohne Fehlschlag).
+
+**Platz** (*gemessen*, M80-Listing): Segment 9000H endet vor 927EH (frei **386 B**), Segment 9400H **63 B** frei; `mutoscpa.bin` 5632 B und Abbild unveraendert gross; `CFGTAB` A28CH -> A286H (`m8kboot.mac` nachgezogen).
+
+### 10.5 Format-1-Datendiskette anlegen und benutzen (Plan 54a K6.3)
 
 1. Voraussetzungen: Kernel mit Marke `M8KCFG1` (K6.1) und Format-ID 1 fuer die Einheit im Patch-Block (§6, Bytes 36..39, Pruefsumme Byte 127).
    `M8KCFG` fragt das Format noch nicht (K6.6); die Tests setzen es mit `_konfig` aus `tests/test_plus_cpa_k5.py`.
@@ -237,7 +260,7 @@ Eine doppelseitige 8x512 oder 77-Zylinder-Diskette in einer Format-1-Einheit bes
    `K1520_FS_UHR` setzt die Zeitstempel auf 1987.  Im Emulator: `mount D daten.img ds80_9x512`.
    Oder im Gast auf einer formatierten Diskette: `mkfs /dev/rrk3 1440` (`mkfs` liegt auf der CMD-Diskette unter `etc/`).
 3. Im Gast: `/etc/mount /dev/rk3 /mnt` ... `/etc/umount /dev/rk3`; `sync`.  Pruefen nur ausgehaengt auf dem Rohgeraet: `icheck`/`dcheck`/`ncheck`/`df /dev/rrk3`.
-   Wechsel der Diskette: Grenze §10.2.
+   Wechsel der Diskette: §10.2, Grenzen §10.3.
 
 **Passung DiskTool <-> Kernel** (*gelesen* `kernel/h/filsys.h`, `core/filesystem/wega/wega_fs.cpp` im Emulatorprojekt; *gemessen* durch die Laeufe unten): Superblock in Block 1, gleiche Feldlagen
 (`s_isize` 0, `s_fsize` 2, `s_free` 8, `s_inode` 210, `s_time` 414, `s_tfree` 418, `s_tinode` 422, `s_m` 424, `s_n` 426), big-endian, 3-Byte-Adressen in 64-B-Inodes, Freiliste mit 50er-Ketten.

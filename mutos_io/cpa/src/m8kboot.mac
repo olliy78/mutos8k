@@ -87,7 +87,7 @@ CFGK3	EQU	40		; used length with the fields 31..39 (K3)
 CFGLEN	EQU	47		; used length of the block written by this build (K4)
 ; Configuration area of the image (label CFGTAB in mutoscpa.mac, segment 9400H); build.py --check compares this value with
 ; the address of the label in the M80 listing of mutoscpa.mac and fails if they differ.
-CFGTAB	EQU	0A28CH
+CFGTAB	EQU	0A286H
 CFG:	CB	'M'
 	CB	'8'
 	CB	'K'

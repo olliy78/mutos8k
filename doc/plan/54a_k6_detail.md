@@ -93,7 +93,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 * Zusaetzlich `EIO` fuer Auftraege, die ueber Block 1439 hinausreichen.
 * Zusaetzlich (nach der ersten Abnahme): SPT 36 genuegt nicht; DPB-Pruefung `+15`/`+20` (`PL_FMT1`, Segment 9000H) und Abmeldung der Einheit nach jedem Plattenfehler (`PL_ABMELDEN`).  Segment 9400H: 57 B frei, 9000H: 457 B.
 * Statt `blktest` (BIOS direkt) liest und schreibt ein C-Programm im Gast ueber `/dev/rrk3`.
-* **Grenze:** ein Wechsel unter einer angemeldeten Diskette bleibt bis zum ersten Fehler unbemerkt (`cpa.md` §10.2).
+* **Grenze:** ein Wechsel unter einer angemeldeten Diskette bleibt bis zum ersten Fehler unbemerkt (`cpa.md` §10.3; Nachtrag K6.2b, §10.4: Neuanmeldung beim Lesen des Superblocks).
 
 ### 2.4 Lader und Konfiguration (K6.5)
 
@@ -114,7 +114,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 | K6.5 | Wurzel auf Format 1: Wurzel mit `create --blocks 1200`, Swap `swplo 1200`, `nswap 240`, Kernelgrenze 1440; Bootdiskette | K6.1..K6.4 | Boot ueber CP/A bis `login:`, Arbeitstests ohne Fehlschlag, `ps`/`pstat`/`lp` | hoch: Swap ueber Format-Grenze; Gegenmittel: erst Datenplatte (K6.3) vollstaendig, Wurzel zuletzt |
 | K6.6 | `M8KBOOT`/`M8KCFG`: Formatwahl, Schutz durch `M8KCFG1` | K1, K2, K6.1 | Format 1 mit Bestandskernel -> Meldung, `A>`; mit neuem Kernel -> bootet; Format 0 mit beiden Kerneln bootet | gering (Muster aus K1/K2) |
 
-**K6.3 erledigt** (2026-12-08; `doc/plus/cpa.md` §10.3, `tests/test_plus_cpa_k63.py`).  Kein Datenfehler, keine Aenderung an Kernel oder `mutoscpa`.  `df` meldet bei voller Diskette `bad free count, b=1` vor der 0 (V7-Verhalten).
+**K6.3 erledigt** (2026-12-08; `doc/plus/cpa.md` §10.5, `tests/test_plus_cpa_k63.py`).  Kein Datenfehler, keine Aenderung an Kernel oder `mutoscpa`.  `df` meldet bei voller Diskette `bad free count, b=1` vor der 0 (V7-Verhalten).
 Schon mitgemessen fuer K6.4: `mkfs /dev/rrk3 1440`, `icheck`, `dcheck`, `ncheck`, `df` ohne Tabellenaenderung.  **Offen fuer K6.4:** `icheck -s` (Neuaufbau der Freiliste), grosser Verzeichnisbaum mit vielen Inodes (bis 456; Verzeichnisse ueber 1 Block), `clri`/`fsck` auf Format 1, `mkfs` mit Protodatei.
 
 ## 4. Reihenfolge und Arbeitsteilung

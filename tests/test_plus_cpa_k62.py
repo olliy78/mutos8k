@@ -369,17 +369,19 @@ def test_format1_wechsel_nach_anmeldung(tmp_path, monkeypatch):
 
 @gast
 def test_format0_wechsel_nach_anmeldung(tmp_path, monkeypatch):
-    """Format 0 unit, 9 x 512 disk first, then the single sided 8 x 512 disk: wrong data until the first error; that error
-    logs the unit off, the retry of the kernel detects the new disk, from then on the data are right (before K6.2 the
-    wrong data stayed: blocks 4 and 20 EIO, 12 and 28 wrong without an error)."""
+    """Format 0 unit, the double sided 9 x 512 disk first: rejected for reading and writing (K6.2b; before, it was read with
+    wrong data without an error), the disk stays byte for byte.  Then the single sided 8 x 512 disk: right data at once."""
     _need()
     _kern()
-    schritte = [("wega", "p 20"), ("ss8", "p 12"), ("ss8", "p 4"), ("ss8", "p 4 12 20 28")]
-    w, anders, gleich = _folge(str(tmp_path), monkeypatch, schritte, formate=(0, 0, 0, 0))
-    _alle(w[1], 0, (12,), FALSCH)
-    _alle(w[2], 0, (4,), GUT)
-    _alle(w[3], 0, (4, 12, 20, 28), GUT)
+    arbeit = str(tmp_path)
+    schritte = [("wega", "p 4 20"), ("wega", "q 20"), ("ss8", "p 4 12 20 28")]
+    w, anders, gleich = _folge(arbeit, monkeypatch, schritte, formate=(0, 0, 0, 0))
+    _alle(w[0], 0, (4, 20), FEHLER)
+    _alle(w[1], 1, (20,), FEHLER)
+    _alle(w[2], 0, (4, 12, 20, 28), GUT)
     assert not anders and gleich
+    with open(os.path.join(arbeit, "wega.img"), "rb") as f:
+        assert f.read() == _muster()
 
 
 @gast
