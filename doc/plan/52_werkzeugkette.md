@@ -142,8 +142,8 @@ Reihenfolge danach:
    Dann BSS-Definitionen nach `as_y.c` (ld ordnet Commons nach erster Begegnung): BSS bis `environ` wie im Original, 5521/5891.
    Dann `static` Puffer D0F0/D0FA in `as_main.c` (ld: Commons, dann das `.bss` jedes Moduls): bss 17744 und data = Original, text -2; 5526/5891.
    Dann `inlist`/`iniput` als Quellformen (Zwoelfter Schritt) und c2xas-Regeln D fuer `yylex`/`cpool`/`mkpair` (Dreizehnter Schritt): text 22092 = Original, 33830 von 35798 Byte gleich, 5616/5891;
-   Rest nur Daten: Format `as_code.c:467` (`%04x%c`) und Stringreihenfolge `symdump` (`wk_w7w.md`, Offen 4).
-   Naechste Schritte: diese zwei Datenpunkte, dann `as` in `XCC_GLEICH`.
+   Vierzehnter Schritt (Korrektur: der Rest war NICHT nur Daten): `fnvergleich.py fdiff` zeigt Code-Abweichungen; `input`, `cmp8`, `secsel`, `stpush`, `inibyte`, `opclass`, `labsym` als Quellformen, 34358 von 35798 Byte gleich.
+   Offen: `kwlook` (57 Zeilen), `iniput` (`jp L427A`), `symdump` (Zeichenketten gegen Blocklage), Lage der Sprungtabellen von `as_dir`, Format `as_code.c:467`; dann `as` in `XCC_GLEICH` (`wk_w7w.md`, Offen 5).
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:

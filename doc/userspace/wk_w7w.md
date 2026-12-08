@@ -220,7 +220,7 @@ einer mit; `c2xas_c2.bin` jetzt 26022 B (vorher 23426).  Alles in `userspace/c2/
 * **Integration:** `c2gegen.PROGRAMM_VARIANTE["as"] = "c2xas"`; `pipeline.AS_D_MODULE = (as_misc.c, as_lex.c, as_dir.c)`: diese Module gehen immer durch c2x mit den as-Buchstaben + `D`
   (sonst ausgelieferter c2); as_code/as_main/as_tab/as_y bleiben `cc -O` (as_code hat kein c2x; kein Heap-Problem aufgetreten).
 * **Gesamtbau `bau as --xcc --libc alt` (423 s):** text **22092 = Original**, data 13706, bss 17744 gleich; `bytes 33830 of 35798` gleich (vorher 7337 bei text 22100; 5572 -> 5616 Befehle).  Alle drei
-  Blocklagen/jr-jp-Folgen sind weg (jr/jp-Folge von yylex/cpool/mkpair/iniput im Gast gleich dem Original).  **NICHT bytegleich:** die 1968 Differenzbytes sind Folgen von Daten (kein Code der c2-Stufe):
+  Blocklagen/jr-jp-Folgen sind weg (jr/jp-Folge von yylex/cpool/mkpair/iniput im Gast gleich dem Original).  **NICHT bytegleich:** die 1968 Differenzbytes sind Folgen von Daten (kein Code der c2-Stufe) -- *KORREKTUR im Vierzehnten Schritt: falsch, es gab auch echte Code-Abweichungen in gleich langen Funktionen (`sizes` vergleicht nur Laengen); neues Werkzeug `fnvergleich.py fdiff as`*:
   1. Format in `as_code.c:467`: Original `"%04x%c %04x %04x\n"` (gemessen in `as.orig`, D+156C), die Quelle hat `"%04x %c %04x %04x\n"` (+1 B).
   2. Stringreihenfolge in `symdump` (`as_main.c`): Original `0x%x..%s` / `LOCAL SYMBOLS` / `0x%x..%s` (zweites Literal, nicht zusammengefasst) / `Number of input lines`;
      unsere Quelle hat `Number of ..` in der Schleife VOR dem zweiten `0x%x`-Literal (Quellordnung): eine Form, in der das `fprintf` der Schleife textlich vor dem `Number`-fprintf steht
@@ -229,9 +229,33 @@ einer mit; `c2xas_c2.bin` jetzt 26022 B (vorher 23426).  Alles in `userspace/c2/
   Das c2-Ziel (Text 22092, Blocklagen) ist damit erreicht; die Datenpunkte 1/2 sind Quellkorrekturen (je ein `snip`/Gesamtbau zum Pruefen), im Budget dieses Schritts NICHT mehr geprueft und nicht in die Quelle uebernommen.
 * `XCC_GLEICH` bleibt ohne `as` (nicht bytegleich); `as` bleibt `XCC_STICHPROBE`.
 
+## Vierzehnter Schritt: Befehlsvergleich `fdiff`, sieben Funktionen als Quellformen
+
+Werkzeug: `fnvergleich.py fdiff as [ADDR]` (Befehle bei gleicher Adresse, Adressoperanden maskiert, `DW`-Zeilen ausgenommen; vorher `relist as 0AA8 4988`);
+`c2fnvgl.py` vergleicht jetzt beliebige Funktionen (`START`-Tabelle, Ende = naechstes `call csv`).  Vorgehen: Schnipsel-Varianten, je Stapel ein Gastlauf `snip --noopt` (4 Stapel), Host-c2 (`c2_c2xas`) und Zaehlung;
+zusaetzlich am Host (Sekunden): Umstellen der c1-Bloecke und Handaenderungen am c1-Text, um die gesuchte c1-Form zu erkennen.
+Gesamtbau (3): 34358 von 35798 Byte gleich an gleicher Stelle (vorher 33830), text/data/bss = Original; `fdiff`: 167 -> 59 abweichende Zeilen.
+* **Geloest (0 Abweichungen, gemessen im Gesamtbau):**
+  `input` (09D4): das lex-Makro `input()` als EIN Ausdruck `c = ((yytchar = ...) == '\n' ? (yylineno++, yytchar) : yytchar) == EOF ? 0 : yytchar;` (beide Zweige laden `yytchar` nach r2, der c2 faltet sie).
+  `cmp8` (14B0): `register char c;` (c1 maskiert dann zuerst in r3, `ld r11,r3` danach).
+  `secsel` (3FB0): `register int n; register struct sect *p; p = &sectab[n]; g90d0 = n; g9046 = p->se_pc;`.
+  `stpush` (3D6C): `*((int *)bufp3)++ = ...` (Zeiger laden, `inc`, speichern) und ein ausdrueckliches `return;` am Ende (c2 verschiebt den `jp cret`-Block nur, wenn vor dem Ende-Etikett ein `jbr` steht; Bau 2 ohne `return;`: 6 Zeilen).
+  `inibyte` (4298): ausdrueckliches `return;` hinter `error("more initiators ...")` (der gemeinsame `call error`-Block bleibt im ersten Fehlerblock).
+  `opclass` (181A): der aeussere `switch` springt nur nach `again` (hinter dem switch), `default: goto out`, `out: *r |= fl;`; die Koerper des inneren switch in der Reihenfolge 8/0x4000, 1/2, 0x40.
+  `labsym` (16A0): `if (t != 0x125) goto other;` ..., gemeinsames `done: return`, dahinter `other:` mit `pass`-Pruefung und switch, `goto done`.
+  Merkregel (gemessen an `stpush`, `inibyte`, `labsym`): ein ausdrueckliches `return`/`goto` vor dem Ende-Etikett aendert, welcher Block vom c2-`codemove` verschoben wird.
+* **Nicht geloest:**
+  `iniput` (40A4, 2 Zeilen): Original `jp L427A` (Sprung auf den `jp cret` hinter `*a = -1`), Bau `jp cret` direkt.  Ein Schnipsel mit `fin:` vor dem Schluss-`return` zaehlt 0, die Zaehlung maskiert aber `cret`; nicht im Gesamtbau geprueft.
+  `kwlook` (46DA, 57 Zeilen): im Original steht der erste Block `xor r2,r2 ; jp cret` oben und die anderen `return (0)` springen darauf zurueck; der Bau verschiebt den `$`-Zweig nach oben.  Varianten mit `goto ret0` gaben 18-30, Blockumstellungen im c1-Text nie unter 16.
+  `symdump`: Zeichenkettenreihenfolge und Befehlsfolge schliessen sich in allen 7 Formen aus (Zeichenketten richtig -> 14 Zeilen Blocklage falsch; Befehle richtig -> `Number` steht vor dem zweiten `0x%x`-Literal).
+* **Daten:** Format `as_code.c:467` im Original `"%04x%c %04x %04x\n"` (gemessen in `as.raw`, 6BB4).  Mit der Korrektur wird `data` 13704 statt 13706 und nur 28212 Byte sind gleich (Bau 1): die Sprungtabellen von `as_dir`
+  stehen im Original NACH den Zeichenketten (6F72), im Bau davor (6E4F: 26 Byte Tabellen eingeschoben).  Die Korrektur ist deshalb NICHT uebernommen (Kommentar in `as_code.c`); die Tabellenlage ist die naechste Aufgabe.
+* `as` bleibt in `XCC_STICHPROBE`, nicht in `XCC_GLEICH`.
+
 ## Offen
 1. (erledigt im Dreizehnten Schritt: yylex/cpool/mkpair mit Regeln D.)  Ehemals c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Blocklage in `cpool` (`inlist`/`iniput` sind seit dem Zwoelften Schritt Quellformen).  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
    aus Punkt 1: `yylex` +4, `mkpair` +4, `cpool` +2 (Summe +10, gemessen text 22102).
 3. Host-c2 (`tools/userspace/hostc2.py`, Bericht `doc/userspace/wk_w7w_hostc2.md`): c2 und alle c2x-Varianten laufen nativ; Experimente an `codemove()`/ivloop brauchen keinen Gastlauf mehr (Sekunden statt 6 + 25 min).
 4. Fuer Bytegleichheit von `as` fehlen nur noch die Datenpunkte 1 und 2 des Dreizehnten Schritts (Format in `as_code.c:467`, Stringreihenfolge `symdump`); danach `as` in `XCC_GLEICH`.
+5. (Vierzehnter Schritt) Offen fuer Bytegleichheit von `as`: `kwlook` (57 Zeilen), `iniput` (`jp L427A`), `symdump` (Zeichenkettenreihenfolge gegen Blocklage), Lage der Sprungtabellen von `as_dir` (im Original nach den Zeichenketten), danach das Format in `as_code.c:467`.

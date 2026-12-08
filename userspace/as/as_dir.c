@@ -238,6 +238,7 @@ stpush()
 	*((int *)bufp4)++ = g8d22;
 	*((int *)bufp4)++ = g9042;
 	*((int *)bufp4)++ = g8d0e;
+	return;		/* W7w: explicit return: c2 then places the return block behind the first error return, as in the original */
 }
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */

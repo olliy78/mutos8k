@@ -30,21 +30,26 @@ register int t;
 	char buf[8];
 
 	sp = a;
-	if (t == 0x125) {
-		t = a->s_x;
-		sprintf(buf, "#%6d", t);
-		if (pass == 0) {
-			sp = (struct sym *)symadd(30);
-			sp->s_v = g9046;
-			sp->s_t = 2;
-		} else {
-			sp = (struct sym *)symget(30);
-			iniobj();
-		}
+	/* W7w: block order as in the original (measured with the host c2: 0 differing lines): the shared return `done` stands between the
+	   numeric-label part and the rest, which is reached by `goto other` */
+	if (t != 0x125)
+		goto other;
+	t = a->s_x;
+	sprintf(buf, "#%6d", t);
+	if (pass == 0) {
+		sp = (struct sym *)symadd(30);
+		sp->s_v = g9046;
+		sp->s_t = 2;
 		return ((int)sp);
 	}
-	if (pass)
-		return ((int)sp);
+	sp = (struct sym *)symget(30);
+	iniobj();
+	return ((int)sp);
+done:
+	return ((int)sp);
+other:
+	if (pass != 0)
+		goto done;
 	switch (t) {
 	case 0x1B:
 		if (g8d06 == 14 || g8d06 == 6)
@@ -58,7 +63,7 @@ register int t;
 			sp->s_t |= g90d0;
 		break;
 	}
-	return ((int)sp);
+	goto done;
 }
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
