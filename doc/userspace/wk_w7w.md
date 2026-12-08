@@ -182,8 +182,26 @@ Alles auf dem Host (`hostc2.py`), ein Gastlauf nur fuer die c1-Ausgaben.
 * Naechster Schritt (Vorschlag): `inlist` als Quellform bauen und messen; danach `cpool`/`iniput`/`yylex` auf Quellformen mit `goto`/Schleifen untersuchen (handgeschriebene c1-Ausgabe + Host-c2 + `c2fnvgl.py`
   ist in Sekunden messbar), erst dann wieder am c2.
 
+## Zwoelfter Schritt: `inlist` und `iniput` sind Quellformen (gemessen mit echter c1-Ausgabe)
+Zwei Gastlaeufe `snip --noopt` (c1-Ausgabe, je ca. 2-3 min), dann Host-c2 (`userspace/c2/work/host/c2`) + `c2fnvgl.py`; ein Gesamtbau.
+* **`inlist` 16 -> 0:** `if (p == 0) return (0); while (*p) if (*p++ == v) return (1); return (0);` mit ECHTER c1-Ausgabe (der Vorschlag aus dem Elften Schritt war nur mit handgeschriebener c1-Ausgabe gemessen).
+  Auch `if (!p)` gibt 0; die `for (; *p; p++)`-Form 11.  Uebernommen in `as_lex.c`.  Das `inlist`-Problem war also KEIN c2-Verhalten.
+* **`iniput` 16 -> 0:** die Blocklage des Originals (Test von `gccba` HINTER `cret`, die Meldung "longer then long" VOR dem Hauptteil, `jr gt` rueckwaerts darauf) ist eine goto-Form:
+  `if (a == 0) error(..); else goto tst; return; lng: error(longer); goto done; rest: if (g9048 > 4) goto lng; else { ... } done: *a = -1; return; tst: if (gccba-- != 0) goto rest; gccba = 0; error(more); goto done;`.
+  Gemessen (Schnipsel): erste Form (`rest:` mit `if (g9048 > 4) error(..); else`, ohne `lng`) 4 Zeilen (`cp g9048,#4 ; jp le` statt `jp gt`), mit `lng` davor 0 (drei Schreibweisen: `{`-Block, `else {`, `if (1) {`);
+  die Form mit frueher Pruefung und `none:` am Ende (`if (gccba-- == 0) goto none;`) 22.  Uebernommen in `as_dir.c` (Form `else {`).
+  Merkregel: ein c2-Blockverschieben, das im Original NICHT passiert ist, laesst sich oft durch ein Label VOR der Sprungstelle (Rueckwaertssprung) und Blockende ohne `jp` am Ziel erzwingen.
+* **`cpool` (20) und `yylex` (62): keine Aenderung.**  `cpool`: die goto-Form (`ovf:` hinter dem `return` des `'\n'`-Falls, `default: if (gca06 >= ..) goto ovf;`) gibt 46, mit dem Label vor dem `'\n'`-Fall 48;
+  Permutation der c1-Bloecke (`nl`, `ovf`, `default`, `!`, Verteilung, Schleifenende, alle 720 Folgen der goto-Form, 120 der Inline-Form, c1-Text von Hand umgestellt, nur Host-c2) ergibt nie weniger als 34 bzw. 18
+  (die Inline-Form im echten c1 gibt 20): die Lage der Original-Folge (`nl`, `ovf`, `cret`, `default`, Schleifenende, Verteilung, `!`) ist durch Umstellen der c1-Bloecke nicht erreichbar.  Beobachtung: im Original steht die Verteilung
+  ungeteilt hinter dem Schleifenende und `!` folgt ihr; der ausgelieferte c2 verschiebt stattdessen den `nl`-Block hinter den ersten Vergleich (`jr ne` auf den Rest der Verteilung).
+  `yylex`: `l10b8`-Code IM letzten `case` (kein `jbr` am Ende des `default`/`H`-Blocks) und `default` hinter dem `H`-Fall: das `.s` nach c2 ist BYTEGLEICH zur Grundform (diff leer) -- der ausgelieferte c2 stellt beide Formen gleich her,
+  der Rest (4 B) ist also keine Quellform des inneren `switch`, sondern *Annahme* ein c2-Verhalten.
+* **Gesamtbau (400 s):** text 22102 (Original 22092), data 13706 und bss 17744 gleich, 5572/5891 matching (vorher 5526), "ohne c2-Modell" 5601; abweichende Funktionen im Eigencode nur noch `yylex` (+4), `mkpair` (+4, Regel D), `cpool` (+2).
+  text ist NICHT naeher am Original (22090 -> 22102), weil sich vorher `inlist` (-6) und `iniput` (-6) mit den uebrigen +10 zum Gesamtbetrag aufhoben; jetzt stimmen beide Funktionen exakt.
+
 ## Offen
-1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool` und `iniput`.  Die R5-Frage ist durch `C2_AUS` erledigt.
+1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Blocklage in `cpool` (`inlist`/`iniput` sind seit dem Zwoelften Schritt Quellformen).  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
-   aus Punkt 1: `yylex` +4, `inlist` -6, `mkpair` +4, `cpool` +2, `iniput` -6 (Summe -2).
+   aus Punkt 1: `yylex` +4, `mkpair` +4, `cpool` +2 (Summe +10, gemessen text 22102).
 3. Host-c2 (`tools/userspace/hostc2.py`, Bericht `doc/userspace/wk_w7w_hostc2.md`): c2 und alle c2x-Varianten laufen nativ; Experimente an `codemove()`/ivloop brauchen keinen Gastlauf mehr (Sekunden statt 6 + 25 min).

@@ -426,65 +426,74 @@ register int *a;
 	int w;
 	char cb;
 
+	/* W7w: block order as in the original (goto form): the gccba test is behind the return, the "longer" error in front of
+	   the main part; the shipped c2 then yields the original instruction sequence (snippet: 0 differing lines) */
 	if (a == 0)
 		error("'?' not supported");
+	else
+		goto tst;
+	return;
+lng:
+	error("longer then long not supported");
+	goto done;
+rest:
+	if (g9048 > 4)
+		goto lng;
 	else {
-		if (gccba-- == 0) {	/* W7w: error branch first (snippets: 14 instead of 20 differing lines; the rest is the place of
-					   this test block, which the original moves behind cret after the cross jump -- c2x point) */
-			gccba = 0;
-			error("more initiators then expected");
-		} else {
-			if (g9048 > 4)
-				error("longer then long not supported");
-			else {
-				if (pass == 1) {
-					switch (g90d0) {
-					case 2:
-						fa = fd_o;
-						fb = fd_q;
-						break;
-					case 3:
-						fa = fd_p;
-						fb = fd_r;
-						break;
-					default:
-						error("initialization only in TEXT or DATA!");
-					}
-					p = a + 1;
-					if (g9048 < 4) {
-						if (g9048 == 1) {
-							cb = ((char *)a)[5];
-							owrite(fa, &cb, 1);
-							owrite(fb, &zl1, 1);
-						} else {
-							p++;
-							g90e2 = a;
-							w = opreg();
-							swabw(g9048, &w);
-							swabw(g9048, p);
-							owrite(fa, p, g9048);
-							owrite(fb, &w, g9048);
-							swabw(g9048, &w);
-							swabw(g9048, p);
-						}
-						if (lflag)
-							fprintf(lstfile, "%04x%c %04x\n", g9046, segch[g90d0], a[2]);
-					} else {
-						swabw(g9048, p);
-						swabw(g9048, &zl1);
-						owrite(fa, p, g9048);
-						owrite(fb, &zl1, g9048);
-						swabw(g9048, p);
-						swabw(g9048, &zl1);
-						if (lflag)
-							fprintf(lstfile, "%04x%c %08lx\n", g9046, segch[g90d0], *(long *)(a + 1));
-					}
+		if (pass == 1) {
+			switch (g90d0) {
+			case 2:
+				fa = fd_o;
+				fb = fd_q;
+				break;
+			case 3:
+				fa = fd_p;
+				fb = fd_r;
+				break;
+			default:
+				error("initialization only in TEXT or DATA!");
+			}
+			p = a + 1;
+			if (g9048 < 4) {
+				if (g9048 == 1) {
+					cb = ((char *)a)[5];
+					owrite(fa, &cb, 1);
+					owrite(fb, &zl1, 1);
+				} else {
+					p++;
+					g90e2 = a;
+					w = opreg();
+					swabw(g9048, &w);
+					swabw(g9048, p);
+					owrite(fa, p, g9048);
+					owrite(fb, &w, g9048);
+					swabw(g9048, &w);
+					swabw(g9048, p);
 				}
-				g9046 += g9048;
+				if (lflag)
+					fprintf(lstfile, "%04x%c %04x\n", g9046, segch[g90d0], a[2]);
+			} else {
+				swabw(g9048, p);
+				swabw(g9048, &zl1);
+				owrite(fa, p, g9048);
+				owrite(fb, &zl1, g9048);
+				swabw(g9048, p);
+				swabw(g9048, &zl1);
+				if (lflag)
+					fprintf(lstfile, "%04x%c %08lx\n", g9046, segch[g90d0], *(long *)(a + 1));
 			}
 		}
-		*a = -1;
+		g9046 += g9048;
 	}
+done:
+	*a = -1;
+	return;
+tst:
+	if (gccba-- != 0)
+		goto rest;
+	gccba = 0;
+	error("more initiators then expected");
+	goto done;
 }
 
 /* zero block of the original (6F6E) */

@@ -415,12 +415,13 @@ inlist(p, v)
 int *p;
 int v;
 {
-	/* W7w: the original has the loop inverted (test at the bottom, `ld r3,@r2 ; test r3` = this while form); the shipped c2
-	   does not invert it (the back jump is merged into `jr ne` first) -- an open c2x point, doc/userspace/wk_w7w.md */
-	if (p)
-		while (*p)
-			if (*p++ == v)
-				return (1);
+	/* W7w: this form (early return for p == 0, then the loop) gives the original sequence with the shipped c2 (the test
+	   block ends up behind the loop as in the original; snippet with real c1 output: 0 differing lines) */
+	if (p == 0)
+		return (0);
+	while (*p)
+		if (*p++ == v)
+			return (1);
 	return (0);
 }
 
