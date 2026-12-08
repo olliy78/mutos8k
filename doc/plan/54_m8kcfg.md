@@ -48,7 +48,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
   Der **Bestandskernel** liest sie nicht und nimmt Format 0 an.  Das ist Plan 49 B3 und eine Abweichung (`doc/plus/abweichungen.md`).
 * **Schutz gegen falsche Kernelwahl:** Der neue Kernel traegt eine feste Kennung "versteht M8KC" im Image.  Ist ein Format ausser 0 konfiguriert und fehlt die Kennung im Kernel,
   bricht `M8KBOOT` vor dem Ueberschreiben des BDOS mit Meldung ab (Rueckkehr nach `A>`).  `M8KCFG` zeigt beim Einstellen eines anderen Formats den Hinweis, dass der gewaehlte Kernel es unterstuetzen muss.
-* Wurzel: `swplo`/`nswap` stehen fest im Kernel; `M8KCFG` laesst fuer die Wurzeleinheit nur Formate zu, zu denen der Kernel passt (bis Plan 49 B3 nur Format 0).
+* Wurzel: `swplo`/`nswap` stehen fest im Kernel; bis K6.5 liess `M8KCFG` fuer die Wurzeleinheit nur Format 0 zu; seit K6.5 waehlt der Kernel `swplo`/`nswap` nach der Tabelle, und `M8KBOOT` verlangt dafuer die Marke `M8KCFG2` (`doc/plan/54a_k6_detail.md` §7).
 
 ## 5. Arbeitspakete
 
@@ -72,7 +72,7 @@ K4 *gemessen* (2026-12-07, `tests/test_plus_cpa_k4.py`): Block-Laenge 47, fertig
 (b) 8N1 / 4800 8N1 (getippt und direkt gesetzt) in den Registerausgaben; (c) Drucker 63 B an 5EH, tty1 44 Zeichen.
 *Nicht gemessen:* Baudrate/Rahmen auf der Leitung (echte Hardware, Bruecke W1:7), XON/XOFF, Empfang auf tty1 mit geaenderten Werten, andere Baudraten als 4800 und 75 (75 nur im Block).
 
-K6.6 (**erledigt 2026-12-08**, `doc/plus/cpa.md` §11): Formatwahl in `M8KCFG`, Kennungspruefung in `M8KBOOT`.  Offen aus K6: K6.4 (Rest), K6.5 (Wurzel auf Format 1).
+K6.6 (**erledigt 2026-12-08**, `doc/plus/cpa.md` §11): Formatwahl in `M8KCFG`, Kennungspruefung in `M8KBOOT`.  K6.4 (**erledigt 2026-12-08**, §12) und K6.5 (**erledigt**, Wurzel auf Format 1, §13): K6 ist abgeschlossen.
 
 K7 *offen:* Emulatorprojekt (`a5120emu`) auf das neue `M8KBOOT.COM` abstimmen; `MUTOSIO.IMG` bleibt bis dahin im Archiv.  Das Abbild kann nur noch 24 B wachsen.
 

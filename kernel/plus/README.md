@@ -41,6 +41,12 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
   Originalfassung (Rundlauf `tools/herkunft/rundlauf.sh ... bio sys3`: 19/19 und 8/8 gleich).  Beide Regeln muessen den Schalter haben (sonst `binval` unbenutzt oder beim `ld` undefiniert).
 * `sys3.o` wird seit K6.2c in `mk1` gebaut (`sys3.c` auf Diskette 1): Diskette 2 war im Fixpunktlauf (drei Disketten, mehr Markerdateien) um wenige hundert Byte zu voll.  Die Linkreihenfolge (`OBJS`) ist unveraendert.
 
+## Plan 54a K6.5: Swap nach dem Format der Wurzel
+
+* `machdep.o` (`mk1`) wird seit K6.5 mit `-DPLUSCFG` gebaut: `startup()` ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`kernel/c/rk.c`).
+* `swapcfg`: hat die Wurzeleinheit (minor von `rootdev`, `swapdev` gleich) laut Tabelle bei `EB80H` Format 1 und 1440 Bloecke, wird `swplo` = 1026 und `nswap` = 414; sonst bleiben 250/244 aus `conf.c`.
+* Zweite Marke `M8KCFG2`: `M8KBOOT` verlangt sie, wenn die Wurzel nicht Format 0 ist.  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
+
 ## `-D`-Namensabgleiche (zwei C-Namen fuer eine Variable)
 
 Das Original hat dieselbe Variable in verschiedenen Modulen unter verschiedenen Namen angesprochen; die C-Quellen benutzen je Datei den

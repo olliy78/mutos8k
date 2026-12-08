@@ -255,3 +255,17 @@ lief durch, im BEL-Teil blieb die Sperre stehen (ZVE1 D34BH, `bel done` fehlt, 3
 
 **Fixpunkt** (§6; erstmals seit K6.1 neu): `gastbau.py fixpunkt --k1 <K1>` mit K1 = dem Kernel des Laufs oben (mit dem Original-Kernel gebaut, also dem Lauf 1; die Aufteilung der Disketten war dabei noch die alte).
 Lauf 2 (Boot mit K1, 858 s): `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`27aa2838...`), `bewerten: no failure`, `FIXPUNKT: ja`.  Ein Gesamtlauf in einem Aufruf wurde nicht gemessen.
+
+## 11. Plan 54a K6.5: Swap nach dem Format der Wurzel (gemessen 2026-12-08)
+
+`machdep.o` mit `-DPLUSCFG` (`mk1`), `swapcfg()` in `rk.c` (`doc/plus/cpa.md` §13).  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR` **in einem Aufruf** (beide Laeufe): Lauf 1 712 s, Lauf 2 916 s Gast.
+
+| | K6.2c | K6.5 |
+|---|---|---|
+| `lk` text / data / bss | 34 918 / 1 646 / 16 776 | 34 998 / 1 654 / 16 776 |
+| BSS-Ende (Grenze D266H) | D05CH | D0B4H |
+| `mutos_1216` | 36 864 B, `27aa2838...` | 36 864 B, `81b9619f...` |
+
+`lk` sha256 `c29ce360d69c63c74cb8ed1005b57d78f82571163f734ea21110eb682a790a9c`; Quelldisketten 197 520 / 206 130 B (dritte 109 013 B).
+**Fixpunkt:** `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`81b9619ffa5b8a16402dfd7ffc4e78210e19152154845f0a283ec9cbe8b26fa9`), `bewerten: no failure`, `FIXPUNKT: ja`.
+Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR machdep rk` 4 von 4 und 13 von 13 bytegleich.

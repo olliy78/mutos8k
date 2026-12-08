@@ -308,16 +308,16 @@ Abnahmelauf `K1520_PLUS_KERNEL=<mutos_1216, 27aa2838...> python3 -m pytest tests
 
 ## 11. WEGA-Format benutzen; Formatwahl und Kernelpruefung (Plan 54a K6.6)
 
-**Anleitung** (720K-Datendiskette, z. B. an Einheit 3 = `/mnt`):
+**Anleitung** (720K-Datendiskette, z. B. an Einheit 3 = `/mnt`; die Wurzel im WEGA-Format: §13):
 
 1. **Kernel:** ein `mutos-plus`-Kernel mit Marke `M8KCFG1` (K6.2c) als `MUTOS.SYS` auf der Bootdiskette (oder ein anderer Name, den `M8KCFG` eingetragen bekommt).  Der Original-Kernel kann nur Format 0.
 2. **Diskette** (80 Zylinder, doppelseitig, 9 x 512): auf dem Host `k1520disktool create daten.img --fs wega_ds80_9x512 --blocks 1440` (§10.5), oder im Gast auf einer formatierten Diskette nach Schritt 4 `mkfs /dev/rrk3 1440` (`etc/mkfs` der CMD-Diskette).
 3. **`M8KCFG`** unter CP/A: bei `Unit 3 format (0 = MUTOS, 1 = WEGA 9x512 720K) [0]:` eine `1` tippen, uebrige Fragen mit Return, `Save? (Y/N)` mit `Y`.
 4. **`M8KBOOT`**, Diskette in das Laufwerk der Einheit (Bedienmaske), `r`; in MUTOS `/etc/mount /dev/rk3 /mnt`, am Ende `/etc/umount /dev/rk3` und `sync`.
 
-**`M8KCFG`:** nach den vier Laufwerksfragen (und der Duplikatpruefung) vier Formatfragen; Return behaelt.  Der Wert wird auch beim Behalten geprueft: nur `0` und `1` (`Invalid format (use 0 or 1)`), **Einheit 2 nur 0** (`Unit 2 holds root, swap and pipe: only format 0`; `rootdev` 0402, `swplo`/`nswap` fest im Kernel, bis K6.5).  Ist danach ein Format != 0 gesetzt, erscheint nach den Fragen und in der Zusammenfassung der Hinweis `Note: format 1 needs a kernel that supports it (marker M8KCFG1), otherwise M8KBOOT returns to CP/A.`; die Zusammenfassung zeigt je Einheit `Unit n drive  : X  format: f`.  Alte kurze Bloecke bleiben gueltig (Format 0).  `M8KCFG.COM` 2816 -> 3200 B.  Die Einheit-2-Sperre steht nur in `M8KCFG`; `M8KBOOT` selbst weist Format 1 auf Einheit 2 nicht ab (nur von Hand gepatchte Bloecke).
+**`M8KCFG`:** nach den vier Laufwerksfragen (und der Duplikatpruefung) vier Formatfragen; Return behaelt.  Der Wert wird auch beim Behalten geprueft: nur `0` und `1` (`Invalid format (use 0 or 1)`); die Sperre fuer Einheit 2 (nur Format 0) galt bis K6.5 (§13).  Ist danach ein Format != 0 gesetzt, erscheint nach den Fragen und in der Zusammenfassung der Hinweis `Note: format 1 needs a kernel that supports it (marker M8KCFG1), otherwise M8KBOOT returns to CP/A.`; die Zusammenfassung zeigt je Einheit `Unit n drive  : X  format: f`.  Alte kurze Bloecke bleiben gueltig (Format 0).  `M8KCFG.COM` 2816 -> 3200 B.  Ist Einheit 2 (Wurzel) nicht Format 0, folgt ein zweiter Hinweis (Marke `M8KCFG2`, Dateisystem hoechstens 1026 Bloecke); `m8kcfg.com` seit K6.5 3328 B.
 
-**`M8KBOOT`:** ist mindestens eine Einheit nicht Format 0, sucht er die 8 Bytes `M8KCFG1`,0 im Lesestrom der Kerneldatei (`SCAN`, Zustand `MPTR` ueber die 4-KB-Stuecke hinweg; `M` kommt nur am Anfang der Marke vor, nach einer Abweichung beginnt die Suche daher bei `M` an Stelle 1, sonst an Stelle 0).  Fehlt die Marke: `M8KBOOT: KERNEL SUPPORTS FORMAT 0 ONLY`, Warmstart nach `A>` -- nach dem Kernel, vor EM-Tabelle, Verschieben des Abbilds und Freigabe des U8001, also auch bei `M8KBOOT K`.  Das Suchmuster liegt invertiert im Lader (die Kennung `M8KCFG` darf in der `.COM` nur einmal vorkommen, `build.py`).  Bei nur Format 0 wird nicht gesucht.  Nicht geprueft wird, **welche** Marken-Version der Kernel hat (K6.1 ohne `binval` besteht die Pruefung, §10.6).
+**`M8KBOOT`:** ist mindestens eine Einheit nicht Format 0, sucht er die 8 Bytes `M8KCFG1`,0 im Lesestrom der Kerneldatei (`SCAN`, Zustand `MPTR` ueber die 4-KB-Stuecke hinweg; `M` kommt nur am Anfang der Marke vor, nach einer Abweichung beginnt die Suche daher bei `M` an Stelle 1, sonst an Stelle 0).  Fehlt die Marke: `M8KBOOT: KERNEL CANNOT USE THIS FORMAT` (bis K6.5 `KERNEL SUPPORTS FORMAT 0 ONLY`), Warmstart nach `A>` -- nach dem Kernel, vor EM-Tabelle, Verschieben des Abbilds und Freigabe des U8001, also auch bei `M8KBOOT K`.  Das Suchmuster liegt invertiert im Lader (die Kennung `M8KCFG` darf in der `.COM` nur einmal vorkommen, `build.py`).  Bei nur Format 0 wird nicht gesucht.  Nicht geprueft wird, **welche** Marken-Version der Kernel hat (K6.1 ohne `binval` besteht die Pruefung, §10.6).
 
 **Messwerte** (*gemessen*, `tests/test_plus_cpa_k66.py`):
 
@@ -377,3 +377,52 @@ Die zwei waren `test_plus_cpa_k5.py::test_tabelle_im_em[format1-*]`: sie stellte
 Folgen: `k1520disktool check` warnt `wega.inode.zaehler` (auch spaeter, der Kernel zaehlt nicht neu), `fsck` fragt `FREE BLK COUNT WRONG` / `FREE INODE COUNT WRONG` und berichtigt mit `y`.
 Auf Daten und Belegung ohne Wirkung (`df`, `icheck` zaehlen die Liste selbst).
 
+
+## 13. Wurzel auf dem WEGA-Format (Plan 54a K6.5)
+
+Aufteilung der 1440 Bloecke: **Dateisystem 0..1025** (57 Zylinder), **Swap 1026..1439** (414 Bloecke, 23 Zylinder).  Ein Kernel fuer beide Wurzelformate; auf einer Format-0-Wurzel bleiben `swplo` 250 und `nswap` 244.
+
+### 13.1 Anleitung
+
+1. **Kernel:** `mutos-plus`-Kernel ab K6.5 (Marken `M8KCFG1` und `M8KCFG2`; `tools/plus/gastbau.py`) als `MUTOS.SYS` auf die Bootdiskette.
+2. **Wurzeldiskette** (80 Zylinder, doppelseitig, 9 x 512) auf dem Host aus der vorhandenen 26x128-Wurzel bauen:
+
+       python3 -I tools/disks/bau_wurzel_wega.py [--quelle <wurzel.hfe>] [--ziel root_wega.img] [--ueberschreiben]
+
+   Uebernimmt Dateien, Verzeichnisse, Geraetedateien, Rechte, Eigentuemer und Aenderungszeiten (`k1520disktool get`/`put`), legt das Dateisystem mit `s_fsize` 1026 an (328 Inodes) und liest es zum Vergleich zurueck.
+   Harte Links (Nicht-Verzeichnis mit mehr als einem Namen) bricht das Werkzeug ab (die Wurzel hat keine).  Ziel ist ein rohes Sektorabbild (`.img`, Block n = Byte n*512); im Emulator `mount C root_wega.img ds80_9x512`.
+   `/etc` braucht keine Aenderung: kein `rc`, `.profile` nennt keine Groessen, `/dev/swap` ist weiter `4,2`; `mtab` schreibt `mount` selbst.
+3. **`M8KCFG`:** bei `Unit 2 format` eine `1`, `Save? (Y/N)` mit `Y`.
+4. **`M8KBOOT`**, die neue Wurzel in das Laufwerk der Einheit 2 (Bedienmaske, Standard C:), `r`.
+
+**Achtung:** `M8KBOOT` prueft nur den Kernel, nicht die Diskette.  Eine Wurzel mit einem Dateisystem ueber 1026 Bloecke (z. B. `mkfs /dev/rrk2 1440` oder `create --blocks 1440`) wird vom Swap **zerstoert**.
+Nach dem UDOS-Start gilt weiter nur Format 0; steht dann noch eine alte Tabelle mit Format 1 im EM (Restrisiko, Plan 54a §2.1), fuehrt der Kernel den Swap hinter dem Ende der kleinen Diskette (*abgeleitet*: Plattenfehler, `IO err in swap`).
+
+### 13.2 Kernel und Lader
+
+* `startup()` (`kernel/c/machdep.c`) ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`kernel/c/rk.c`, beides nur mit `-DPLUSCFG`): `swapdev == rootdev`, `rkblks(minor(rootdev)) == 1440` (nur bei gueltiger Tabelle) und Format-ID 1 -> `swplo` 1026, `nswap` 414.
+* Rechenwege (*gelesen*): `swplo` ist `daddr_t` (32 Bit); `swap()` und `exec` (`sys1.c`) addieren darauf.  Die Eintraege der `swapmap` sind 16 Bit (Adressen 1..414).  `ps` liest `swplo` aus dem Kernel und rechnet in `long`; `pstat` benutzt weder `swplo` noch `nswap`.
+  Hoechster erreichbarer Block 1025 + 414 = 1439 = letzter Block unter der Grenze von `rkblks`.
+* Marke `M8KCFG2`: `M8KBOOT` (`CHKFMT`, +11 B) sucht sie statt `M8KCFG1`, wenn das Format der **Einheit 2** nicht 0 ist (`rootdev` 0402 ist im Lader fest angenommen).  Ein K6.2c-Kernel (nur `M8KCFG1`) und der Original-Kernel werden dann abgewiesen.
+
+### 13.3 Messwerte
+
+*Gemessen* 2026-12-08, `tests/test_plus_cpa_k65.py`, Kernel K6.5 (36 864 B, `81b9619f...`); Plattenauftraege am Postfach `D532H..D53FH` mitgeschrieben (alles ausser den 512-B-Auftraegen des Puffercaches in Segment 0 gilt als Swap).
+Last: ein Programm mit 8 (Format 0: 4) Kindern zu je 12 KB Daten, die alle gleichzeitig existieren und danach ihre Daten pruefen, dazu `ps`, `pstat -p`, eine Pipe aus fuenf Prozessen und die Arbeitstests (`cc`).
+
+| Lauf | Ergebnis |
+|---|---|
+| Original- und K6.2c-Kernel, Format 1 fuer Einheit 2 | `M8KBOOT: KERNEL CANNOT USE THIS FORMAT`, `A>`, U8001 nie freigegeben |
+| `M8KBOOT K` mit Format 1 fuer Einheit 2, synthetische Kerneldatei | nur `M8KCFG2` und beide Marken: angenommen; nur `M8KCFG1`: abgewiesen |
+| (a) Format 1 in `M8KCFG` fuer Einheit 2 getippt, Boot ueber CP/A | `login:`/Shell, `bewerten: no failure` (mit `ps`, `pstat -p`, `/dev/lp`); Kernel: `swplo` 1025 (nach `swplo--`), `nswap` 414 |
+| (a) `ps` / `pstat -p` unter Last | `ps` nennt die ausgelagerten Kinder mit Kommandozeile `/tmp/swl 8` (gelesen aus `/dev/swap`); `pstat -p` 13 Prozesse, Swapadressen bis 12FH (303 > 244) |
+| (b) Swap in diesem Lauf | 253 Schreib- und 253 Leseauftraege auf Bloecke 1026..1407 (Ende 1408), kein Swapauftrag unter 1026, kein Auftrag ab 1440; 8 Kinder, Daten alle richtig; auf der Diskette 382 Bloecke ab 1026 geaendert |
+| (b) Dateisystem danach | `check --full` ohne Befund, `s_fsize` 1026, alle Dateien der Quelle gleich (ausser `etc/utmp`, `etc/mtab`), im Gast angelegte Datei gleich |
+| (c) zweiter Start von derselben Diskette | Datei aus Lauf 1 gleich, Wurzel wieder `check --full` ohne Befund |
+| (d) 26x128-Wurzel, mit Tabelle und mit vor dem Start geloeschter Kennung | beide: `swplo` 249, `nswap` 244; 197 Schreib- und 197 Leseauftraege auf Bloecke 250..492 (Ende 493), `bewerten: no failure`, `check --full` ohne Befund |
+
+(e) Ganze Suite in einem Durchgang, `K1520_PLUS_KERNEL=<81b9619f...> python3 -m pytest tests/test_plus_cpa*.py`: **133 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 89:34 min.
+(f) Fixpunkt des Selbstbaus: `doc/plus/gastbau.md` §11.
+
+*Nicht gemessen:* echte Hardware, `.hfe`-Abbild der WEGA-Wurzel, `out of swap space` an der Grenze von 414 Bloecken.
+**Offen:** eine Pruefung, ob die eingelegte Wurzel zur Aufteilung passt, gibt es noch nicht (Plan 54b, K8).

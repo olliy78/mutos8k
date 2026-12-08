@@ -12,6 +12,7 @@ Branch `mutos-plus`; `mutos_io/src/`, `mutos_io/build.py`, `mutos_io/mutosio.bin
 * Konfigurationsflaeche `CFGTAB` in `mutoscpa.mac` (Plan 54 K3): `M8KBOOT` traegt die Werte vor dem Sprung nach 9000H ein; `build.py --check` vergleicht `CFGTAB EQU` in `m8kboot.mac` mit der Marke im M80-Listing von `mutoscpa.mac`.
 * Plattenformate je MUTOS-Einheit (Plan 54a K6.2, `CFGTAB`+5..8): 0 = 26 x 128 / 8 x 512 wie bisher, 1 = WEGA `wega_ds80_9x512` (1440 Bloecke).  Rechenweg, Messwerte und die Grenze beim Diskettenwechsel: `doc/plus/cpa.md` §10.
 * Formatwahl (Plan 54a K6.6): `M8KCFG` fragt das Format je Einheit; `M8KBOOT` verlangt bei Format != 0 die Marke `M8KCFG1` im Kernel.  Anleitung "WEGA-Format benutzen": `doc/plus/cpa.md` §11.
+* Wurzel auf Format 1 (Plan 54a K6.5): `M8KCFG` laesst es fuer Einheit 2 zu; `M8KBOOT` verlangt dann die Marke `M8KCFG2` (`doc/plus/cpa.md` §13).
 * `build.py` -- Bau aller `src/*.mac` (M80 + LINKMT ueber `tools/emu.py` -> `cpm_bau`); `m8kboot` ergibt `.com`, sonst `.bin`.
 
 ```

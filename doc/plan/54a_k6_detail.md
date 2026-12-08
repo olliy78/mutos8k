@@ -114,7 +114,7 @@ Einheit 2 laesst `M8KCFG` nur mit Format 0 zu (K6.5 muss das lockern); `IMGSRC` 
 | K6.2 **erledigt** (§2.3) | `mutoscpa`: Formatbyte, linearer Weg | K3, K6.0 | (a) `build.py --check`, Segmentwaechter; (b) Format 0 unveraendert: Arbeitstests ueber CP/A wie `c4_2` ohne Fehlschlag, Laufzeit +-5 %; (c) Format 1: `blktest`-Lauf liest Bloecke 0..1439 einer `wega_ds80_9x512`-Diskette, alle gleich `n*512` des DiskTool-Abbilds | mittel: Assembler an festen Adressen; Gegenmittel: Rechenweg oben, Waechter |
 | K6.3 **erledigt** (unten) | Ende-zu-Ende Datenplatte (`/mnt`, Einheit 3, Format 1): `create --blocks 1440`, im Gast `mount`, Dateien schreiben bis `no space`, `umount`; Host liest mit DiskTool `get` und vergleicht | K6.1, K6.2 | alle Dateien byteweise gleich; Diskette ganz gefuellt; `icheck`/`df` melden keine Fehler; **volle Diskette** ist Pflicht | mittel: Fehler zeigen sich erst bei hohen Blocknummern |
 | K6.4 **erledigt** (unten) | Werkzeuge pruefen (`mkfs` im Gast mit 1440 Bloecken, `icheck`, `dcheck`, `ncheck`, `df`) und -- falls noetig -- Tabellen vergroessern (V7-Text kommentiert, nach Plan 49 B4) | K6.3 | gleiche Gastlaeufe wie K6.3 auf frischer Diskette mit Geisterdateien (Verzeichnisbaum) | gering bis mittel (Annahme §1.8) |
-| K6.5 | Wurzel auf Format 1: Wurzel mit `create --blocks 1200`, Swap `swplo 1200`, `nswap 240`, Kernelgrenze 1440; Bootdiskette | K6.1..K6.4 | Boot ueber CP/A bis `login:`, Arbeitstests ohne Fehlschlag, `ps`/`pstat`/`lp` | hoch: Swap ueber Format-Grenze; Gegenmittel: erst Datenplatte (K6.3) vollstaendig, Wurzel zuletzt |
+| K6.5 **erledigt** (§7) | Wurzel auf Format 1: Wurzel mit `create --blocks 1200`, Swap `swplo 1200`, `nswap 240`, Kernelgrenze 1440; Bootdiskette | K6.1..K6.4 | Boot ueber CP/A bis `login:`, Arbeitstests ohne Fehlschlag, `ps`/`pstat`/`lp` | hoch: Swap ueber Format-Grenze; Gegenmittel: erst Datenplatte (K6.3) vollstaendig, Wurzel zuletzt |
 | K6.6 **erledigt** (§2.4) | `M8KBOOT`/`M8KCFG`: Formatwahl, Schutz durch `M8KCFG1` | K1, K2, K6.1 | Format 1 mit Bestandskernel -> Meldung, `A>`; mit neuem Kernel -> bootet; Format 0 mit beiden Kerneln bootet | gering (Muster aus K1/K2) |
 
 **K6.3 erledigt** (2026-12-08; `doc/plus/cpa.md` §10.5, `tests/test_plus_cpa_k63.py`).  Kein Datenfehler, keine Aenderung an Kernel oder `mutoscpa`.  `df` meldet bei voller Diskette `bad free count, b=1` vor der 0 (V7-Verhalten).
@@ -150,3 +150,8 @@ Fuer K6.1 beachten (*gelesen*): Der `mutos-plus`-Kernel wird aus `kernel/plus` (
 * Format 0 unveraendert (`swplo` 250, `nswap` 244).  **Ein Kernel** fuer beide Faelle: er waehlt beim Start nach dem Format der Wurzeleinheit aus der Tabelle.
 * **Zu beachten:** Die Kennung `M8KCFG1` traegt auch der Kernel K6.2c, der den Swap fest bei 250 fuehrt -- mit einer Format-1-Wurzel ueberschriebe er das Dateisystem.  `M8KBOOT` braucht deshalb fuer eine Wurzel != Format 0 ein
   eigenes Merkmal, das nur der K6.5-Kernel traegt.
+
+**K6.5 erledigt** (`doc/plus/cpa.md` §13, `doc/plus/abweichungen.md` K6.5, `tests/test_plus_cpa_k65.py`).  Umsetzung: `swapcfg()` in `kernel/c/rk.c`, gerufen aus `startup()` (`machdep.c`) vor `mfree(swapmap, nswap, 1)`;
+Marke `M8KCFG2`; `M8KBOOT` ersetzt die Ziffer der gesuchten Marke, wenn Einheit 2 nicht Format 0 hat; Wurzeldiskette mit `tools/disks/bau_wurzel_wega.py`.
+Offener Punkt 2 aus §5 ist damit entschieden: Swap bleibt hinter der Wurzel auf derselben Einheit.
+
