@@ -143,3 +143,10 @@ Vor K5/K6 `main` nach `mutos-plus` mergen und diesen Vergleich wiederholen.
 
 Fuer K6.1 beachten (*gelesen*): Der `mutos-plus`-Kernel wird aus `kernel/plus` (`Makefile`, `mk1`) zusammen mit `kernel/c`, `kernel/conf`, `kernel/h` gebaut (`doc/plus/gastbau.md`).
 `rk.o` entsteht mit `-Dusrseg=usegm`; die Regeln nennen nur `param.h` als Abhaengigkeit -- `m8kc.h` muss dort und in der Dateiliste des Gastbaus ergaenzt werden.
+
+## 7. K6.5: Aufteilung der Format-1-Wurzel (Entscheidung des Projektinhabers 2026-12-08)
+
+* Format 1 (1440 Bloecke): **Dateisystem 1026 Bloecke (57 Zylinder), Swap ab Block 1026 mit 414 Bloecken (23 Zylinder)**.  Ersetzt die Werte 1200/240 in §3 Zeile K6.5.
+* Format 0 unveraendert (`swplo` 250, `nswap` 244).  **Ein Kernel** fuer beide Faelle: er waehlt beim Start nach dem Format der Wurzeleinheit aus der Tabelle.
+* **Zu beachten:** Die Kennung `M8KCFG1` traegt auch der Kernel K6.2c, der den Swap fest bei 250 fuehrt -- mit einer Format-1-Wurzel ueberschriebe er das Dateisystem.  `M8KBOOT` braucht deshalb fuer eine Wurzel != Format 0 ein
+  eigenes Merkmal, das nur der K6.5-Kernel traegt.
