@@ -1,0 +1,34 @@
+# Plan 57: Disketten unter MUTOS formatieren (`mutos-plus`)
+
+Stand 2026-12-08.  Wunsch des Projektinhabers: Formatieren im laufenden System statt Neustart mit dem UDOS-Programm.  **Grobplan**; nach Plan 54 (K6.5, K8).
+Aussagen: *gelesen* aus den Dokumenten des Emulatorprojekts bzw. den Quellen, nichts davon hier erprobt.
+
+## 1. Grundlagen (gelesen)
+
+* Der K5122 (K1520-Floppyanschluss) ist **kein FDC**, sondern PIO-basiert (Ports 10H-18H); die Daten uebertraegt die zweite Z80 (**ZVE2**) bei gehaltenem Bus (`k1520emu: doc/design/07_k5122_afs.md` §1, §3, §7).
+* `FORMAT.COM` schreibt **ganze Spuren** (Luecken, Kennfelder, Datenfelder) als Bytestrom ueber Port 14H mit demselben Strobe wie beim Sektorschreiben, ueber eine **verschobene Kopie der BIOS-Uebertragungsroutine** (`diorun`), Abbruch/Ende ueber den Index-Interrupt
+  (`07_k5122_afs.md` §7.3a; `k1520emu: doc/format.md` §8, dort auch die Stolperstellen ZVE1/ZVE2).
+* `FORMAT.COM` bietet **9x512, Spuren 0-159 (720K)** an (`doc/format.md` §3, Format `E`) -- genau unser Format 1.  Das heutige MUTOS-Format (Spur 0 26x128, sonst 8x512, einseitig) ist dort nicht als Menuepunkt gesehen (*zu pruefen*; "@ Spezielles Format").
+* `INIT.COM` (SCPX) programmiert den Controller mit eigener Sequenz und eigenem ISR (`doc/analyse_scpx_init_format.md` §6) und scheiterte im Emulatortest (§7a) -- **Vorlage ist `FORMAT.COM`**, nicht `INIT.COM`.
+
+## 2. Weg
+
+`format /dev/rrkN` (neues Programm) -> `ioctl` am Rohgeraet -> Kernel schickt je Spur einen Plattenauftrag "formatieren" ueber das Postfach -> `mutoscpa` baut die Spur im RAM und schreibt sie ueber ZVE2 -> danach `mkfs`.
+
+## 3. Arbeitspakete
+
+| AP | Inhalt | Abnahme |
+|----|--------|---------|
+| F0 | Analyse: Spurschreib-Routine von `FORMAT.COM` (Disassemblat + obige Dokumente): Strombau 9x512, ZVE2-Start, Index-ISR, Ende-Erkennung, Zusammenspiel mit dem BIOS | Beschreibung mit Adressen; Mitschnitt eines Formatlaufs im Emulator |
+| F1 | CP/A-Testprogramm formatiert eine Spur bzw. Diskette 9x512 ueber diese Routine | DiskTool liest die Diskette, `check` ohne Befund, nur die verlangte Spur geaendert |
+| F2 | Speicherplan: neues Segment unter `9000H` (zur Laufzeit frei: `0100H-3FFFH`, `8000H-8FFFH`, *abgeleitet, zu messen*), Lader bringt es mit (Grenze `4000H` der `.COM` loesen); Spurpuffer (rund 6 KB) ausserhalb des EM-Fensters | bestehende Suite gruen |
+| F3 | `mutoscpa`: Auftrag "formatieren" (Richtungsbyte neu; das alte `mutos_io` wuerde ihn als Lesen deuten) | Spuren aus MUTOS heraus formatiert; Uhr/Tastatur-Verhalten gemessen |
+| F4 | Kernel (unter `PLUSCFG`): `ioctl`, Sperren | **nie** ein eingehaengtes Geraet oder die Wurzel/Swap-Einheit; Ablehnung getestet |
+| F5 | Programm `format` (eigenes Programm, nicht aus V7), Rueckfrage, Fortschritt, Pruefleselauf | `format` + `mkfs` + `mount` ohne Neustart |
+| F6 | Format 0 (MUTOS einseitig), falls gewuenscht | wie F1/F5 |
+
+## 4. Risiken
+
+* Zeitkritisches Zusammenspiel ZVE1/ZVE2/Index (F0/F1; hierfuer ggf. Opus).
+* Der Emulator ist nur ein Modell: Schreibzeiten, Luecken und Vorkompensation sind **an echter Hardware zu pruefen**.
+* Interrupts waehrend des Spurschreibens (50-Hz-Takt, Tastatur).
