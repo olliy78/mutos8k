@@ -403,7 +403,8 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
                 if stufen:
                     befehle += stufen_befehl(name, lib, True)
                 else:
-                    befehle.append("cd /tmp;cc %s -I/mnt -S /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (flags.replace("-s", "").strip(), name, name))
+                    # W7w: with xcc the .s comes from xcc (c2x letters) as well, else a snippet's .s would be the shipped c2's
+                    befehle.append("cd /tmp;%s %s%s -I/mnt -S /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (cc_von(name + ".c"), flags.replace("-s", "").strip(), xf(name + ".c") if "-O" in flags.split() else "", name, name))
                 rueck += [name + ".s", name + ".err2"]
             aus = {}
             if os.environ.get("USERSPACE_KEEPS") and not asm:      # W10ar: debugging, keep the .s of an xcc build (`xcc -S` second run, plain name.s)

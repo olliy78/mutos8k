@@ -133,6 +133,26 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
   Schleifendrehung bzw. Codeverschiebung in `codemove()` unter dieser anderen Reihenfolge.  Pruefung braucht eine c2x-Variante (`c2gegen.py var`,
   Bau im Gast, `lauf as --c2x`), je Versuch geschaetzt 20-30 min.
 
+## Zehnter Schritt: c2x-Variante `c2xas` (Buchstabe `D`), Hypothese "Marke spaeter loeschen"
+* **Aenderung:** neue Gruppe `C2X_AS`, Variante `c2xas` (`c2gegen.py var c2xas`), Laufzeitbuchstabe `D` (`XRAS` = 0x400 in `xfl3`; `D` war frei).  Alles unter `#ifdef C2X_AS`;
+  `tokcheck` gruen (Standard-c2 tokengleich).  `userspace/c2/c2x_as/c27.c` (eigenes Modul, `c20.c`/`c21.c` haben keinen Platz in der `as`-Symboltabelle): `xadecr()` (Loeschen in
+  `refcount()`) und `xaslate()`.  In `c21.c` `decref()`: unter `-xD` senkt eine Marke mit `refc <= 1`, hinter der ein `JMP`/`JBR` steht (zweite Form; die erste Form
+  hielt JEDE Marke), nur `refc` und bleibt stehen.  `refcount()` loescht unreferenzierte Marken am Anfang des naechsten Durchlaufs (`xadecr`), und `xaslate()` loescht sie nach `rmove()` vor dem
+  Schleifentest `while (nchange)` (sonst bleibt der tote Code hinter der Marke im Ergebnis stehen: gemessen als `jr L2` hinter `jp cret`, erster Bau).  `nrlab` zaehlt weiter beim Loeschen.
+* Hilfen: `fnvergleich.py snip --xcc` erzeugt jetzt auch das `.s` mit xcc (vorher lief der zweite Aufruf `cc -S` mit dem ausgelieferten c2 -- die frueheren `snip --xcc`-`.s` waren
+  also c2-Texte, die Binaries aber xcc; fuer `as` ohne Regelstellen kein Unterschied).  Umgebung `XCC_C2X_VAR=c2xas XCC_EXTRA_LETTERS=D` waehlt Variante und Buchstaben (`pipeline.xcc_einstellung`).
+* **Messung (abweichende Zeilen je Funktion, normalisiert gegen das Original; ausgeliefertes c2 / `c2xas -xD`):** `inlist` 16 / **9**; `cpool` 20 / 20; `iniput` 14 / 14; `yylex` 60 / **90**.
+  `inlist` ist jetzt eine gedrehte Schleife wie im Original (`ld r0,@r2 ; cp r0,v` statt `ld r0,r3 ; cp r3,v`, kein `jp` auf den Schleifenkopf), aber die Lage ist anders:
+  das Original legt den ganzen Test (`ld r2,p ; ld r3,@r2 ; test r3 ; jp nz Lbody ; jp L4`) ans Ende und springt oben mit `test p ; jp nz Lbody` in den Rumpf; `c2xas` laesst den Test oben stehen und
+  verschiebt den Rumpf (`jp ne L9000`).  `cpool`: gleiche Zahl, aber ANDERE Abweichungen (der Ueberlaufblock wandert, die Ordnung bleibt falsch); `iniput`: Ausgabe unveraendert; `yylex`: schlechter.
+* **Ergebnis:** die Hypothese "spaeter loeschen" ist fuer `inlist` *teilweise* richtig (die Drehung kommt), erklaert aber weder die Lage der Schleifenteile noch `cpool`/`iniput`/`yylex`.
+  Der aeltere c2 hat `codemove()`/ivloop offenbar auch anders gebaut (Test ans Ende kopieren statt Block vertauschen) -- *Annahme*, ungeprueft.  `c2xas` ist deshalb NICHT fuer den `as`-Bau
+  freigegeben (`PROGRAMM_VARIANTE` unveraendert).
+* Regression (gemessen): `c2xas` OHNE `D` gibt fuer `inlist`, `cpool`, `iniput`, `yylex` ein `.s` byteweise gleich dem des Grund-c2x (Schnipsel, `cmp`).  Dazu `c2gegen.py lauf as --c2x c2xas_c2.bin --kurz --null`:
+  `as_lex` (15601 B) `sn` IDENTICAL zu `s`; die Zeile "no-flag run DIFFERS" desselben Laufs ist ungeklaert (ohne Schalter ist `sn` ohnehin der Nulllauf; *Annahme*: Auswertungsartefakt von `--kurz`);
+  der Lauf wurde nach 1531 s fuer `as_lex` (as ist gross, ca. 25 min je Modul) vor `as_misc` abgebrochen, die uebrigen as-Module sind nicht gemessen.
+* Budget: 3 Baeue von `c2xas` (Bau 1: ohne Vorab-Loeschen vor dem Schleifentest, toter Code bleibt; Bau 2: mit `xaslate` vor dem Test; Bau 3: nur Marken vor `jp`), je 5-6 min wall clock (Bild 23378 / 23388 / 23426 B gegen 23226 B der Grundvariante).
+
 ## Offen
 1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool` und `iniput`.  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen

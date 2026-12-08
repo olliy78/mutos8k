@@ -697,6 +697,10 @@ char **argv;
 			if (retopt())
 				break;
 			rmove();
+#ifdef C2X_AS
+			if (xfl3 & XRAS)
+				xaslate();	/* c2x -xD: the labels that decref() kept go before the loop test, so that another round removes the code behind them */
+#endif
 		} while (nchange);
 #ifdef C2X_AS
 		if (xfl3 & XRAS)
