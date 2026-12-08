@@ -1,6 +1,7 @@
 """Host c2 (W7w, tools/userspace/hostc2.py): the reconstructed c2 as a native i386 program must give the bytes of the shipped c2 on c1 output.
 Sample of the pairs userspace/c2/work/gegen/<prog>/<MOD>.s0 -> .s (not committed; the test skips without them or without gcc -m32)."""
 import os
+import re
 import subprocess
 import sys
 
@@ -77,6 +78,32 @@ def test_c2xas_D_entfernt_nur_das_and_in_mkpair(H, tmp_path):
     d = open(tmp_path / "d.s", encoding="latin-1").read().split("\n")
     assert len(n) - len(d) == 1
     assert [x for x in n if x not in d] == ["and\tr3,#%FFFF"]
+
+
+def _funktionen(pfad):
+    """{function: normalised instruction list} of a c2 output (c2fnvgl.aus_s)"""
+    import c2fnvgl
+    namen = re.findall(r"^~~(\w+):", open(pfad, encoding="latin-1").read(), re.M)
+    return {n: c2fnvgl.aus_s(pfad, n) for n in namen}
+
+
+def test_c2xas_D_trifft_nur_mkpair_yylex_cpool_und_stimmt_mit_dem_original(H, tmp_path):
+    # W7w, 13th step: letter D now also holds the rules for yylex (as_lex) and cpool (as_dir); every other function of the three modules stays as
+    # without D, and the three functions agree with the original (c2fnvgl count 0)
+    import c2fnvgl
+    if not os.path.isfile(c2fnvgl.LST):
+        pytest.skip("as.lst missing")
+    H.bauen("c2xas")
+    fl = "-xmkwWs76andgoquv"
+    for mod, fn in (("as_lex", "yylex"), ("as_dir", "cpool"), ("as_misc", "mkpair")):
+        a = os.path.join(GEGEN, "as", mod + ".s0")
+        if not os.path.isfile(a):
+            pytest.skip(mod + ".s0 missing (one guest run of fnvergleich.py snip as DIR --noopt)")
+        assert H.lauf("c2xas", a, str(tmp_path / "n.s"), [fl])[0] == 0
+        assert H.lauf("c2xas", a, str(tmp_path / "d.s"), [fl + "D"])[0] == 0
+        n, d = _funktionen(str(tmp_path / "n.s")), _funktionen(str(tmp_path / "d.s"))
+        assert [k for k in n if n[k] != d[k]] == [fn], mod
+        assert c2fnvgl.vergleich(str(tmp_path / "d.s"), fn) == 0, fn
 
 
 def test_c2fnvgl_zaehlt_abweichende_zeilen(tmp_path):

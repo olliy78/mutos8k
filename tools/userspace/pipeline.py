@@ -315,6 +315,10 @@ def xcc_einstellung(name, v):
     return dict(bins, flags=fl)
 
 
+# W7w: the modules of `as` that hold a site of the c2xas rules (letter D): mkpair (as_misc), yylex (as_lex), cpool (as_dir)
+AS_D_MODULE = ("as_misc.c", "as_lex.c", "as_dir.c")
+
+
 def xcc_je_modul(name, v, ar, einst):
     """W10y: per-module selection for `bau --xcc`.  A module whose `cc -O -S` text (work/bau/neu_s/<module>.s, plain build) has no site
     of any rule with a c2x letter (host model c2gegen.modell = the program's own rule set) gets flag None = built by plain `cc -O`
@@ -341,6 +345,10 @@ def xcc_je_modul(name, v, ar, einst):
         fl[f] = einst["flags"] if any(k in c2gegen.FLAGBUCHSTABE for k in cnt) else None
         if fl[f] is not None and f[:-2] in c2gegen.SHARE_MODS:
             fl[f] += "S"        # W10z: shared strings above a heap use of XTHR (as_code fits only with them)
+    if name == "as":        # W7w (13th step): the modules with a rule of c2xas (letter D) go through c2x even without a model site;
+        for f in AS_D_MODULE:       # measured on the host: with the as letters and without D the output equals the shipped c2 (byte for byte)
+            if f in fl:
+                fl[f] = (fl[f] or einst["flags"]) + "D"
     return dict(einst, flags=fl)
 
 

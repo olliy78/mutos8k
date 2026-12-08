@@ -200,8 +200,38 @@ Zwei Gastlaeufe `snip --noopt` (c1-Ausgabe, je ca. 2-3 min), dann Host-c2 (`user
 * **Gesamtbau (400 s):** text 22102 (Original 22092), data 13706 und bss 17744 gleich, 5572/5891 matching (vorher 5526), "ohne c2-Modell" 5601; abweichende Funktionen im Eigencode nur noch `yylex` (+4), `mkpair` (+4, Regel D), `cpool` (+2).
   text ist NICHT naeher am Original (22090 -> 22102), weil sich vorher `inlist` (-6) und `iniput` (-6) mit den uebrigen +10 zum Gesamtbetrag aufhoben; jetzt stimmen beide Funktionen exakt.
 
+## Dreizehnter Schritt: c2xas-Regeln fuer `yylex`, `cpool` (Buchstabe D) und Integration in den as-Bau
+
+Host-Entwicklung mit `hostc2.py` + `c2fnvgl.py`, dann 3 Gastbaeue von `c2xas` (Bau 1 scheiterte: die Namen `xascpool`/`xascpool2`/`xascpool3` sind auf 8 Zeichen
+gleich, `xascpool multiply defined`; Fehlertext aus `work/bau/c2xas_s2/tmp.hfe` mit `k1520disktool get`; umbenannt in `xapool1..3`), 1 Gesamtbau von `as` ohne Rest (s. u.) und
+einer mit; `c2xas_c2.bin` jetzt 26022 B (vorher 23426).  Alles in `userspace/c2/c2x_as/c27.c`, Aufrufe in `c20.c` unter `#ifdef C2X_AS` und `-xD`; `tokcheck` gruen.
+* **Befund yylex (gemessen):** das Original legt das innere `switch` von case 65 in Quellordnung aus (Verteilung vorn, `default`-Block hinter dem `Q`-Block, die Schleifenkopie
+  `ch = *s++` hinter dem `default`/`H`-Block), der c2 verschiebt in `codemove()` den `default`-Block hinter den ersten Sprung und dreht die Schleife.  Regel `xasmove()` (aus `codemove()`
+  vor dem Verschieben aufgerufen): KEIN Verschieben, wenn das Ziel hinter `ld _g904a,#%1|4 ; jp L` steht und nicht mit `test r2` beginnt (die Verteilung bleibt beweglich).  yylex 62 -> 0.
+  Danach blieb ein reiner `jr`/`jp`-Befund: das Original legt den gemeinsamen Block `Lr: jp cret` hinter `ld r2,#%24` (vier `jr` darauf), c2 laesst ihn oben stehen (vier `jp`, +8 B,
+  im Gesamtbau gemessen: text 22100).  Regel `xaret()` (spaet, vor `shortjmp`): Block hinter das `jp Lr` nach `ld r2,#%24` verschieben, oben `xor r2,r2 ; jp Lr`.
+* **cpool:** (a) frueh (`xapool1`, nach `refcount()` vor dem ersten `iterate`): `ld r0,_gca06 ; cp r0,#_gca06 ; jp c L ; push ; call _prmsg ; inc ; xor r2,r2 ; jp Lret ; L:` -> Ueberlaufblock
+  VOR den Testblock (hinter das `jp` des `'\n'`-Falls), `jp nc` darauf; dadurch kommt `ld r2,r0` (Original) von selbst.  (b) spaet (`xapool2`): Verteilung (`jp H ; R ; D ; H: ld r2,r13 ; cp r2,#10 ; jp ne R ; N ; B ; '!'`
+  -> `jp H ; N ; B ; D ; H: ... jp eq N ; R mit letztem jp ne D ; '!'`), die `'!'`-Schleife `jp eq Lout ; jp Lloop` (`xapool3`) und der `jp cret`-Block hinter den Ueberlaufblock (`xamove`).  cpool 20 -> 0, auch jr/jp.
+  Diese Regeln sind Layout-Modelle EINER Stelle (Muster eng: Namen `_gca06`, `_g904a`, `r13`-Folgen), keine Quellform; 3 Regeln und 1 Hilfsfunktion `xamove`.
+* **Gegenprobe (Host):** `c2xas -x<as-Buchstaben>` ohne D gibt fuer `as_lex/as_dir/as_misc.s0` BYTEGLEICH den Text des ausgelieferten c2; mit D unterscheiden sich genau `yylex`, `cpool`, `mkpair`
+  (`fncmp`: alle anderen 11/24/14 Funktionen unveraendert); `hostc2.py vergleich --variante c2xas --gegen plain` 71/71, `--flags=-xD` 70/71 (nur as_lex, das einzige as-Paar).  Test:
+  `tests/test_hostc2.py::test_c2xas_D_trifft_nur_mkpair_yylex_cpool_...`.
+* **Integration:** `c2gegen.PROGRAMM_VARIANTE["as"] = "c2xas"`; `pipeline.AS_D_MODULE = (as_misc.c, as_lex.c, as_dir.c)`: diese Module gehen immer durch c2x mit den as-Buchstaben + `D`
+  (sonst ausgelieferter c2); as_code/as_main/as_tab/as_y bleiben `cc -O` (as_code hat kein c2x; kein Heap-Problem aufgetreten).
+* **Gesamtbau `bau as --xcc --libc alt` (423 s):** text **22092 = Original**, data 13706, bss 17744 gleich; `bytes 33830 of 35798` gleich (vorher 7337 bei text 22100; 5572 -> 5616 Befehle).  Alle drei
+  Blocklagen/jr-jp-Folgen sind weg (jr/jp-Folge von yylex/cpool/mkpair/iniput im Gast gleich dem Original).  **NICHT bytegleich:** die 1968 Differenzbytes sind Folgen von Daten (kein Code der c2-Stufe):
+  1. Format in `as_code.c:467`: Original `"%04x%c %04x %04x\n"` (gemessen in `as.orig`, D+156C), die Quelle hat `"%04x %c %04x %04x\n"` (+1 B).
+  2. Stringreihenfolge in `symdump` (`as_main.c`): Original `0x%x..%s` / `LOCAL SYMBOLS` / `0x%x..%s` (zweites Literal, nicht zusammengefasst) / `Number of input lines`;
+     unsere Quelle hat `Number of ..` in der Schleife VOR dem zweiten `0x%x`-Literal (Quellordnung): eine Form, in der das `fprintf` der Schleife textlich vor dem `Number`-fprintf steht
+     (z. B. `if (p >= lim) goto done; ... done: fprintf(Number); return;`), ist der naheliegende Versuch.
+  3. Die Zeigertabellen D+1370.. (Sprungtabellen `1DE4` gegen `1E24`) und die Zeichenketten dahinter folgen aus 1/2 (Verschiebung der Stringadressen).
+  Das c2-Ziel (Text 22092, Blocklagen) ist damit erreicht; die Datenpunkte 1/2 sind Quellkorrekturen (je ein `snip`/Gesamtbau zum Pruefen), im Budget dieses Schritts NICHT mehr geprueft und nicht in die Quelle uebernommen.
+* `XCC_GLEICH` bleibt ohne `as` (nicht bytegleich); `as` bleibt `XCC_STICHPROBE`.
+
 ## Offen
-1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Blocklage in `cpool` (`inlist`/`iniput` sind seit dem Zwoelften Schritt Quellformen).  Die R5-Frage ist durch `C2_AUS` erledigt.
+1. (erledigt im Dreizehnten Schritt: yylex/cpool/mkpair mit Regeln D.)  Ehemals c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Blocklage in `cpool` (`inlist`/`iniput` sind seit dem Zwoelften Schritt Quellformen).  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
    aus Punkt 1: `yylex` +4, `mkpair` +4, `cpool` +2 (Summe +10, gemessen text 22102).
 3. Host-c2 (`tools/userspace/hostc2.py`, Bericht `doc/userspace/wk_w7w_hostc2.md`): c2 und alle c2x-Varianten laufen nativ; Experimente an `codemove()`/ivloop brauchen keinen Gastlauf mehr (Sekunden statt 6 + 25 min).
+4. Fuer Bytegleichheit von `as` fehlen nur noch die Datenpunkte 1 und 2 des Dreizehnten Schritts (Format in `as_code.c:467`, Stringreihenfolge `symdump`); danach `as` in `XCC_GLEICH`.

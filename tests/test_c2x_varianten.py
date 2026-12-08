@@ -45,7 +45,7 @@ def test_program_gets_variant_with_its_letters():
         fremd = set(fl) & set(alle) - set(g.variante_erlaubt(v))
         assert not fremd, (n, v, fremd)
     # the three group programs get their own variants, everything else the base variant
-    assert (g.c2x_variante("ld"), g.c2x_variante("cc"), g.c2x_variante("c0"), g.c2x_variante("as"), g.c2x_variante("convert")) == ("c2xld", "c2xcc", "c2xc0", "c2x", "c2xcv")
+    assert (g.c2x_variante("ld"), g.c2x_variante("cc"), g.c2x_variante("c0"), g.c2x_variante("as"), g.c2x_variante("convert")) == ("c2xld", "c2xcc", "c2xc0", "c2xas", "c2xcv")
     assert g.c2x_variante("ed") == "c2xed"
     # ... and each of them really uses its group letters (otherwise the variant would be pointless)
     assert set("fhij") <= set(g.c2x_flags("ld", xcc.REGELN, ("R3",)))
