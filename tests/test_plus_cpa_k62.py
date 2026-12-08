@@ -2,7 +2,7 @@
 
 Guest (`gast`), over CP/A; needs K1520_PLUS_KERNEL=<mutos_1216 built by tools/plus/gastbau.py> (K6.1 limit per unit).
 The disk of unit 3 is a raw sector image (80 x 2 x 9 x 512, block n = byte n*512) with a pattern that differs from block to block.
-Format 1 is set directly in the patch block of M8KBOOT.COM (M8KCFG asks it only from K6.6 on).
+Format 1 is set directly in the patch block of M8KBOOT.COM (the M8KCFG way: test_plus_cpa_k66.py).
 
 test_format1_lesen_schreiben: the mask puts unit 3 on drive B: and unit 1 on drive D: (the format follows the MUTOS unit, not the drive).
   All blocks 0..1439 read through /dev/rrk3, 512 B and 4096 B per request, each compared with the image; selected blocks and a

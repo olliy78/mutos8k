@@ -8,7 +8,9 @@
 ;   19..29 reserved (image name before plan 54 K7; not asked, kept as it is)  30 load drive (0 = current, 1 = A: ...)  127 checksum
 ;   (sum of all 128 bytes = 0 mod 256).
 ; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
-;   36..39 format id per unit (not asked here, passed on; plan 54a K6).
+;   36..39 format id per unit: 0 = MUTOS standard, 1 = WEGA 9x512 (80 cylinders, 2 sides, 720K); asked since plan 54a K6.6.
+;     Unit 2 holds root, swap and pipe (rootdev 0402): only format 0 until plan 54a K6.5.  A format other than 0 needs a
+;     kernel with the marker of K6.1; M8KBOOT checks that.
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
@@ -66,6 +68,7 @@ CLRLP:	LD	(HL),0
 	CALL	ASKNAM
 	CALL	ASKDRV
 	CALL	ASKUNITS
+	CALL	ASKFMT		; plan 54a K6.6
 	CALL	ASKAUTO
 	CALL	ASKLINE		; plan 54 K4: printer and tty1
 	LD	DE,T_SUM
@@ -102,6 +105,13 @@ SUMUN:	PUSH	BC
 	ADD	HL,BC
 	LD	A,(HL)
 	CALL	PRUDRV
+	LD	DE,T_FMS
+	CALL	PRTS
+	POP	BC
+	PUSH	BC
+	CALL	FMTPTR
+	LD	A,(HL)
+	CALL	PRFMT
 	LD	DE,T_CRLF
 	CALL	PRTS
 	POP	BC
@@ -109,6 +119,7 @@ SUMUN:	PUSH	BC
 	LD	A,B
 	CP	4
 	JR	C,SUMUN
+	CALL	FMTHNT
 	LD	DE,T_AUS
 	CALL	PRTS
 	LD	DE,T_YES
@@ -385,6 +396,80 @@ DUPHIT:	POP	BC
 	POP	HL
 	OR	0FFH
 	RET
+; --- ASKFMT: format of every unit; Return keeps.  The value (typed or kept) is checked: 0 or 1, unit 2 only 0. ---------
+ASKFMT:
+	LD	B,0
+AFNEXT:	PUSH	BC
+	LD	A,B
+	ADD	A,'0'
+	LD	(T_FMQ+5),A
+	LD	DE,T_FMQ
+	CALL	PRTS
+	POP	BC
+	PUSH	BC
+	CALL	FMTPTR
+	LD	A,(HL)
+	CALL	PRFMT
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN		; A = length
+	POP	BC
+	PUSH	BC
+	CALL	FMTPTR		; keeps A
+	OR	A
+	JR	NZ,AFTYP
+	LD	A,(HL)		; Return: check the old value, too
+	JR	AFCHK
+AFTYP:	CP	1		; exactly one character
+	JR	NZ,AFBAD
+	LD	A,(INBUF+2)
+	SUB	'0'
+AFCHK:	CP	2
+	JR	NC,AFBAD
+	OR	A
+	JR	Z,AFSET
+	LD	C,A
+	LD	A,B		; unit
+	CP	2
+	JR	Z,AFROOT
+	LD	A,C
+AFSET:	LD	(HL),A
+	POP	BC
+	INC	B
+	LD	A,B
+	CP	4
+	JR	C,AFNEXT
+	JP	FMTHNT
+AFBAD:	LD	DE,T_BADF
+	JR	AFERR
+AFROOT:	LD	DE,T_ROOT
+AFERR:	CALL	PRTS
+	POP	BC
+	JR	AFNEXT
+; --- FMTPTR: B = unit -> HL = its format byte in REC; A and BC are kept -----------------------------------------------
+FMTPTR:	LD	HL,REC+36
+	LD	E,B
+	LD	D,0
+	ADD	HL,DE
+	RET
+; --- PRFMT: A = format id: print the digit, '?' for an unknown one ----------------------------------------------------
+PRFMT:	CP	2
+	LD	E,'?'
+	JP	NC,PUTC
+	ADD	A,'0'
+	LD	E,A
+	JP	PUTC
+; --- FMTHNT: if any unit has a format other than 0, say what the kernel must be able to do ----------------------------
+FMTHNT:	LD	HL,REC+36
+	LD	B,4
+	XOR	A
+FH1:	OR	(HL)
+	INC	HL
+	DJNZ	FH1
+	OR	A
+	RET	Z
+	LD	DE,T_FMH
+	JP	PRTS
 ; --- ASKAUTO: autostart Y/N; Return keeps -------------------------------------------------------------------------
 ASKAUTO:
 	LD	DE,T_AUQ
@@ -735,6 +820,18 @@ T_UNQ:	DEFM	'Unit n drive (A-D, * = ask in mask) ['
 T_BADU:	DEFM	'Invalid drive (use A..D or *)'
 	DEFB	13,10,'$'
 T_DUP:	DEFM	'A drive may serve only one unit: asked again'
+	DEFB	13,10,'$'
+T_FMQ:	DEFM	'Unit n format (0 = MUTOS, 1 = WEGA 9x512 720K) ['
+	DEFB	'$'
+T_BADF:	DEFM	'Invalid format (use 0 or 1)'
+	DEFB	13,10,'$'
+T_ROOT:	DEFM	'Unit 2 holds root, swap and pipe: only format 0'
+	DEFB	13,10,'$'
+T_FMS:	DEFM	'  format: '
+	DEFB	'$'
+T_FMH:	DEFM	'Note: format 1 needs a kernel that supports it (marker M8KCFG1),'
+	DEFB	13,10
+	DEFM	'      otherwise M8KBOOT returns to CP/A.'
 	DEFB	13,10,'$'
 T_AUQ:	DEFM	'Autostart without the operator mask (Y/N) ['
 	DEFB	'$'

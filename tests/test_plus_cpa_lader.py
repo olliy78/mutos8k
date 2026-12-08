@@ -326,12 +326,12 @@ def test_m8kcfg_vorhanden_und_ascii():
 LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity"]
 
 
-def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 6):
+def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 6, fmt=("",) * 4):
     """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
 
     `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).
     `units` = answers for the unit drives (K3), `auto` = answer for the autostart question, `linie` = the six answers of
-    plan 54 K4 (printer data bits, parity, stop bits; tty1 baud, data bits, parity).
+    plan 54 K4 (printer data bits, parity, stop bits; tty1 baud, data bits, parity), `fmt` = the four formats (K6.6).
     The last wait is for the save question; `save` ('Y'/'N') ends the dialog."""
     z = []
 
@@ -344,7 +344,9 @@ def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("
     schritt(kern, "Load drive")
     schritt(drv, "Unit 0 drive")                       # plan 54 K3: four unit drives, then autostart
     for n, u in enumerate(units):
-        schritt(u, "Unit %d drive" % (n + 1) if n < 3 else "Autostart")
+        schritt(u, "Unit %d drive" % (n + 1) if n < 3 else "Unit 0 format")
+    for n, f in enumerate(fmt):                         # plan 54a K6.6: four formats
+        schritt(f, "Unit %d format" % (n + 1) if n < 3 else "Autostart")
     schritt(auto, LINIEN[0])
     for n, a in enumerate(linie):
         schritt(a, LINIEN[n + 1] if n < 5 else "Save? (Y/N)")

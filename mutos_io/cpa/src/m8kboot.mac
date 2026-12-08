@@ -4,6 +4,7 @@
 ; Replaces the UDOS chain ACTIVATE / LOAD16 / mutos_io start by one CP/A command:
 ;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), move the embedded image of
 ;                mutoscpa to 9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
+;                (If a unit has a disk format other than 0, the kernel must carry the marker, see MARK below.)
 ;   M8KBOOT K    kernel only: load MUTOS.SYS, then do what mutos_io INIT does (A22, PIO),
 ;                count INT-16 interrupts at ICOUNT and release the U8001 (OUT (0A9H),2CH).
 ; Files (CP/M 8.3, current drive):  MUTOS.SYS = kernel image without UDOS header (36352 B).
@@ -13,7 +14,7 @@
 ;   reads them from this source and fails if the code is longer than IMGSRC allows, if the image length differs from
 ;   IMGLEN, or if the checked-in file does not hold exactly that image at IMGSRC (build.py --check).
 ; Memory (doc/plus/cpa.md section 9):
-;   0100H..067FH  code and patch block        0680H..3FE7H  embedded image (source of the move, below the window)
+;   0100H..067FH  code and patch block (marker search in front of the block)       0680H..3FE7H  embedded image (source of the move, below the window)
 ;   4000H..7FFFH  EM window (A22 pages 4..7, as SEITE_ABBILDEN of mutos_io; one 4 KB page is used per piece)
 ;   8000H..81FFH  work area: variables, FCB, stack (top 8200H)
 ;   8200H..91FFH  4 KB buffer: kernel pieces, then the record of the configuration table (dead before the move)
@@ -45,6 +46,8 @@ BIOSLO	EQU	8002H		; BIOS start (WBOOT - 3)
 EMADR	EQU	8004H		; EM address of the next kernel piece
 KRTOT	EQU	8006H		; kernel records read so far
 MODEK	EQU	8008H		; nonzero = M8KBOOT K
+NEEDM	EQU	8009H		; nonzero = a unit has a format other than 0: the kernel needs the marker
+MPTR	EQU	800AH		; marker search (word): next expected byte in MARK
 FCBBUF	EQU	8010H		; own FCB, 36 bytes
 STACK	EQU	8200H
 BUF	EQU	8200H		; 4 KB buffer, 8200H..91FFH
@@ -56,7 +59,47 @@ PIOBCT	EQU	0ABH
 A22PRT	EQU	0AFH
 
 START:	JP	INIT		; the patch block below must sit at file offset 128 (address 0180H)
-	DEFS	125		; (3 + 125 = 128 bytes: 100H + 128 = 0180H, a record boundary of the .COM)
+; The space between this jump and the patch block holds the kernel check of plan 54a K6.6 (code and data).
+; --- SCAN: search the C records at BUF for the marker; C is preserved.  Does nothing when only format 0 is configured. ---
+; MPTR survives from piece to piece, so the marker may straddle a 4 KB boundary.  The first byte of the marker ('M')
+; occurs only once in it: after a mismatch the search restarts at position 1 if the byte is 'M', else at position 0.
+SCAN:	LD	A,(NEEDM)
+	OR	A
+	RET	Z
+	PUSH	BC
+	LD	H,C		; BC = C * 128 (1 <= C <= 32)
+	LD	L,0
+	SRL	H
+	RR	L
+	LD	B,H
+	LD	C,L
+	LD	HL,BUF
+	LD	DE,(MPTR)
+SCLP:	LD	A,(DE)
+	OR	A
+	JR	Z,SCEND		; end of MARK: already found
+	CPL
+	CP	(HL)
+	JR	Z,SCHIT
+	LD	DE,MARK
+	LD	A,(HL)
+	CP	'M'
+	JR	NZ,SCNX
+SCHIT:	INC	DE
+SCNX:	CPI			; only for INC HL / DEC BC; P/V = bytes left
+	JP	PE,SCLP
+SCEND:	LD	(MPTR),DE
+	POP	BC
+	RET
+; the marker 'M8KCFG1',0 of a kernel that reads the table at EB80H (plan 54a 2.2).  Stored inverted, 00H ends the list:
+; the plain signature 'M8KCFG' must occur only once in the .COM (the patch block).
+MARK:	IRP	C,<'M','8','K','C','F','G','1',0>
+	DEFB	(NOT C) AND 0FFH
+	ENDM
+	DEFB	0
+T_NOMK:	DEFM	'M8KBOOT: KERNEL SUPPORTS FORMAT 0 ONLY'
+	DEFB	13,10,'$'
+	DEFS	128-($-START)	; up to 0180H, a record boundary of the .COM
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
 ; M8KCFG reads/changes/writes this record.  Layout (offsets in the block; table in doc/plus/cpa.md):
 ;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (K1: 31, K3: 40, since K4: 47)
@@ -64,7 +107,7 @@ START:	JP	INIT		; the patch block below must sit at file offset 128 (address 018
 ;   30     load drive: 0 = current drive, 1 = A: ...
 ;   31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = not fixed: the operator mask asks)   [K3]
 ;   35     autostart (0 = operator mask as before, 1 = start without the mask)                         [K3]
-;   36..39 format id per unit (0 = standard, 1 = WEGA 9x512; others are refused; M8KCFG does not ask yet) [K3]
+;   36..39 format id per unit (0 = standard, 1 = WEGA 9x512; others are refused; asked by M8KCFG since K6.6) [K3]
 ;   40..42 printer (SIO A32 B): WR3, WR4, WR5                                                          [K4]
 ;   43     tty1: time constant of CTC 5AH channel 2 (baud = 9600 / TC)                                 [K4]
 ;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
@@ -133,6 +176,9 @@ INIT:	LD	A,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call
 	LD	(BIOSLO),HL
 	XOR	A
 	LD	(MODEK),A
+	LD	(NEEDM),A
+	LD	HL,MARK
+	LD	(MPTR),HL
 	LD	A,(TAIL)	; command tail: any 'K' selects kernel-only mode
 	LD	B,A
 	LD	HL,TAIL+1
@@ -178,6 +224,7 @@ KPIECE:	LD	HL,BUF
 	OR	A
 	SBC	HL,DE
 	JP	NC,BIGSYS
+	CALL	SCAN		; marker search, if a format needs it (keeps C)
 	PUSH	BC
 	CALL	COPYEM		; C records at BUF -> EM address EMADR
 	POP	BC
@@ -193,7 +240,14 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,H
 	OR	L
 	JP	Z,BIGSYS	; empty file
-	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in reset)
+	LD	A,(NEEDM)	; plan 54a K6.6: a format other than 0 needs a kernel with the marker (both modes);
+	OR	A		; the U8001 is in reset and the BDOS is intact
+	JR	Z,MKOK
+	LD	HL,(MPTR)
+	LD	A,(HL)
+	OR	A		; 00H = the whole marker was seen
+	JP	NZ,NOMARK
+MKOK:	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in reset)
 	JP	C,NOEM
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
 	LD	A,(MODEK)
@@ -271,6 +325,8 @@ BADCFG:	LD	DE,T_BADC
 	JR	FAIL
 BADFMT:	LD	DE,T_BADF
 	JR	FAIL
+NOMARK:	LD	DE,T_NOMK
+	JR	FAIL
 BADI:	LD	DE,T_BADI
 FAIL:	LD	C,9
 	CALL	BDOS
@@ -310,17 +366,22 @@ CFGSIG:	IRP	C,<'M','8','K','C','F','G'>
 	DEFB	(NOT C) AND 0FFH
 	ENDM
 ; --- CHKFMT: carry = a format id in the block is unknown (0 and 1 are known).  A block without the field passes. ---
+; NEEDM := OR of the four ids (it stays 0 for a block without the field).
 CHKFMT:	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,FMTOK
 	LD	HL,CFG+36
 	LD	B,4
+	LD	C,0
 FMTLP:	LD	A,(HL)
 	CP	2
 	CCF			; carry = id >= 2
 	RET	C
+	OR	C
+	LD	C,A
 	INC	HL
 	DJNZ	FMTLP
+	LD	(NEEDM),A
 FMTOK:	OR	A
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---

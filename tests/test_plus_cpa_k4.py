@@ -126,7 +126,8 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
 
     def schritt(antwort, warte):
         dlg.extend(["keys " + antwort + "\\r", 'gscreen "%s" 300000000' % warte, "g 3000000"])
-    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Autostart", LINIEN[0]):
+    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 format", "Unit 1 format",
+              "Unit 2 format", "Unit 3 format", "Autostart", LINIEN[0]):
         schritt("", w)
     schritt("9", "Invalid answer")          # no 9 data bits
     schritt("8", LINIEN[1])

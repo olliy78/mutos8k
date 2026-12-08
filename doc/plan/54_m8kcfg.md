@@ -72,6 +72,8 @@ K4 *gemessen* (2026-12-07, `tests/test_plus_cpa_k4.py`): Block-Laenge 47, fertig
 (b) 8N1 / 4800 8N1 (getippt und direkt gesetzt) in den Registerausgaben; (c) Drucker 63 B an 5EH, tty1 44 Zeichen.
 *Nicht gemessen:* Baudrate/Rahmen auf der Leitung (echte Hardware, Bruecke W1:7), XON/XOFF, Empfang auf tty1 mit geaenderten Werten, andere Baudraten als 4800 und 75 (75 nur im Block).
 
+K6.6 (**erledigt 2026-12-08**, `doc/plus/cpa.md` §11): Formatwahl in `M8KCFG`, Kennungspruefung in `M8KBOOT`.  Offen aus K6: K6.4 (Rest), K6.5 (Wurzel auf Format 1).
+
 K7 *offen:* Emulatorprojekt (`a5120emu`) auf das neue `M8KBOOT.COM` abstimmen; `MUTOSIO.IMG` bleibt bis dahin im Archiv.  Das Abbild kann nur noch 24 B wachsen.
 
 Reihenfolge K1 -> K2 -> K3 -> K4 -> K5 -> **K7** -> K6 (Detailplan: `doc/plan/54a_k6_detail.md`; K6 wird danach auf den umgebauten Lader aufgesetzt).  Jedes AP klein; Gastlaeufe im Hintergrund mit Frist (CLAUDE.md).

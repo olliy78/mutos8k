@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from test_plus_cpa_lader import (KERNEL_LEN, _com, _kernel, _lauf, _mit_block, _need, _neu_summe, _release_adr, cpa)
+from test_plus_cpa_lader import (_com, _kernel, _lauf, _mit_block, _need, _neu_summe, _release_adr, cpa)
 
 import cpa_lauf  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 
@@ -62,6 +62,8 @@ def test_tabelle_im_em(tmp_path, fall, modus):
     _need()
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
+    if fall == "format1":     # since K6.6 the loader wants the marker for it; the U8001 is not started here
+        kern += b"M8KCFG1\0".ljust(SATZ, b"\0")
     com, soll = FAELLE[fall][0](), FAELLE[fall][1]
     muster = os.path.join(arbeit, "muster.bin")
     open(muster, "wb").write(MUSTER)
@@ -75,7 +77,7 @@ def test_tabelle_im_em(tmp_path, fall, modus):
     em = open(os.path.join(arbeit, "em.bin"), "rb").read()
     assert em[TAB:TAB + SATZ] == soll, em[TAB:TAB + SATZ].hex(" ")
     erwartet = bytearray(MUSTER)
-    erwartet[:KERNEL_LEN] = kern
+    erwartet[:len(kern)] = kern
     erwartet[TAB:TAB + SATZ] = soll
     anders = [i for i in range(65536) if em[i] != erwartet[i]]
     assert not anders, "other bytes of EM segment 0 changed: %d, first %04X" % (len(anders), anders[0])

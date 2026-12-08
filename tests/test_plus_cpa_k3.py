@@ -229,7 +229,9 @@ def test_e_m8kcfg_k3_dialog(tmp_path):
     schritt("d")                    # unit 0 -> D:
     schritt("")                     # unit 1 keeps A:
     schritt("c:")                   # unit 2 -> C:
-    schritt("*", "Autostart")       # unit 3 -> not fixed; the first autostart question shows up (the second pass is over)
+    schritt("*", "Unit 0 format")   # unit 3 -> not fixed; the format questions show up (the second pass is over)
+    for w in ("Unit 1 format", "Unit 2 format", "Unit 3 format", "Autostart"):        # K6.6: Return keeps
+        schritt("", w)
     dlg += ["keys y\\r", 'gscreen "Printer data bits" 300000000', "g 3000000"]
     for w in LINIEN[1:] + ["Save? (Y/N)"]:                    # K4 questions: Return keeps
         dlg += ["keys \\r", 'gscreen "%s" 300000000' % w, "g 3000000"]
