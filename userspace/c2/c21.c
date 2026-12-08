@@ -733,16 +733,6 @@ register struct node *p2;
 decref(p)
 register struct node *p;
 {
-#ifdef C2X_AS
-	register struct node *q;
-#endif
-#ifdef C2X_AS
-	/* c2x -xD: a label that falls to 0 in front of an unconditional jump stays until the next refcount() / xaslate() (W7w, 2nd form) */
-	if ((xfl3 & XRAS) && p->refc <= 1 && (q = nonlab(p)) && (q->op == JBR || q->op == JMP)) {
-		p->refc--;
-		return;
-	}
-#endif
 	if (--p->refc <= 0) {
 		nrlab++;
 		delnode(p);

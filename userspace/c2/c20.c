@@ -697,14 +697,10 @@ char **argv;
 			if (retopt())
 				break;
 			rmove();
-#ifdef C2X_AS
-			if (xfl3 & XRAS)
-				xaslate();	/* c2x -xD: the labels that decref() kept go before the loop test, so that another round removes the code behind them */
-#endif
 		} while (nchange);
 #ifdef C2X_AS
 		if (xfl3 & XRAS)
-			xaslate();	/* c2x -xD: delete the labels that decref() kept (W7w) */
+			xasand();	/* c2x -xD: mkpair of `as`: `and rN,#%FFFF` behind `xor rM,rM` (c2x_as/c27.c, W7w) */
 #endif
 		addsob();
 		do {
@@ -1215,11 +1211,7 @@ refcount()
 	for (p = first.forw; p!=0; p = p->forw)
 		if (p->op==LABEL && p->refc==0
 		 && (lp = nonlab(p))->op && lp->op!=JSW)
-#ifdef C2X_AS
-			xadecr(p);	/* c2x -xD: delete here, decref() only counts down (c27.c) */
-#else
 			decref(p);
-#endif
 }
 
 /* Differs from V7: jr/jp pairs (JBR/JMP, CBRS/CBR), delnode(), jump-to-next removal */

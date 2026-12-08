@@ -62,3 +62,27 @@ def test_c2x_mit_buchstaben_as_lex(H, tmp_path):
     a = os.path.join(GEGEN, "as", "as_lex.s0")
     rc, _ = H.lauf("c2x", a, str(tmp_path / "x.s"), ["-xmkwWs76andgoquv"])
     assert rc == 0 and open(tmp_path / "x.s", "rb").read() == open(os.path.join(GEGEN, "as", "as_lex.sn"), "rb").read()
+
+
+def test_c2xas_D_entfernt_nur_das_and_in_mkpair(H, tmp_path):
+    # W7w, eleventh step: letter D of c2xas drops `and r3,#%FFFF` behind `xor r2,r2` before `ldl ...,rr2` (mkpair); nothing else changes
+    a = os.path.join(GEGEN, "as", "as_misc.s0")
+    if not os.path.isfile(a):
+        pytest.skip("as_misc.s0 missing (one guest run of fnvergleich.py snip as DIR --noopt)")
+    H.bauen("c2xas")
+    fl = "-xmkwWs76andgoquv"
+    assert H.lauf("c2xas", a, str(tmp_path / "n.s"), [fl])[0] == 0
+    assert H.lauf("c2xas", a, str(tmp_path / "d.s"), [fl + "D"])[0] == 0
+    n = open(tmp_path / "n.s", encoding="latin-1").read().split("\n")
+    d = open(tmp_path / "d.s", encoding="latin-1").read().split("\n")
+    assert len(n) - len(d) == 1
+    assert [x for x in n if x not in d] == ["and\tr3,#%FFFF"]
+
+
+def test_c2fnvgl_zaehlt_abweichende_zeilen(tmp_path):
+    import c2fnvgl
+    o = c2fnvgl.aus_lst(*c2fnvgl.BEREICH["inlist"]) if os.path.isfile(c2fnvgl.LST) else None
+    if o is None:
+        pytest.skip("as.lst missing")
+    assert o[0].startswith("CALL") and len(o) > 15
+    assert c2fnvgl.norm("jr\tne\tL165") == c2fnvgl.norm("JP NZ,L149A")

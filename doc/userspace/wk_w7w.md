@@ -153,6 +153,35 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
   der Lauf wurde nach 1531 s fuer `as_lex` (as ist gross, ca. 25 min je Modul) vor `as_misc` abgebrochen, die uebrigen as-Module sind nicht gemessen.
 * Budget: 3 Baeue von `c2xas` (Bau 1: ohne Vorab-Loeschen vor dem Schleifentest, toter Code bleibt; Bau 2: mit `xaslate` vor dem Test; Bau 3: nur Marken vor `jp`), je 5-6 min wall clock (Bild 23378 / 23388 / 23426 B gegen 23226 B der Grundvariante).
 
+## Elfter Schritt: Host-Versuche an `codemove()`/ivloop; `inlist` ist eine Quellform, `mkpair`-Regel (D)
+Alles auf dem Host (`hostc2.py`), ein Gastlauf nur fuer die c1-Ausgaben.
+* **c1-Ausgaben:** `fnvergleich.py snip as DIR --noopt` mit `as_dir.c` und `as_misc.c` (90 s Wanduhr fuer `as_dir`, 61 s fuer `as_misc`) -> `userspace/c2/work/gegen/as/as_dir.s0`, `as_misc.s0` (`work/` ist nicht eingecheckt).
+  Gemessen: der Host-Standard-c2 auf `as_lex/as_dir/as_misc.s0` liefert fuer ALLE Funktionen (11 + 24 + 14) dieselbe normalisierte Befehlsfolge wie `neu_x.keep.as_*.s`.
+* **Werkzeug:** `tools/userspace/c2fnvgl.py X.s FUNC|all [--show]` (normalisiert wie `fnvergleich.py`, Original aus `userspace/as/work/as.lst`; Zahl = Zeilen nur im Original + Zeilen nur im Bau,
+  difflib).  Ausgangswerte Host-Standard-c2 / `c2xas -x<as-Buchstaben>`: `inlist` 16, `cpool` 20, `iniput` 16, `mkpair` 1, `yylex` 62 (die 60/14 aus dem Zehnten Schritt zaehlten anders; hier einheitlich).
+* **Protokoll der c2-Hypothesen** (Zahlen `inlist/cpool/iniput/yylex`, Grund 16/20/16/62; mkpair blieb 1 ausser wo vermerkt; der Versuchsstand ist als `userspace/c2/c2x_as/versuch_codemove.patch` aufgehoben,
+  Hypothesen waehlbar ueber Zusatzbuchstaben, nicht tokcheck-gruen und nicht eingecheckt als Quelle):
+  1. Marke spaeter loeschen (Zehnter Schritt, zweite Form): 9/20/16/92.
+  2. 1 + kein Blockverschieben in `codemove()` (nur ivloop): 4/23/31/66, mkpair 48 -- das Blockverschieben wird gebraucht; `inlist` 4 ist die gedrehte Form, aber der Block `xor r2,r2 ; jr ret` liegt hinten statt vorn.
+  3. `xjump()` weglassen: 16/20/16/63.
+  4. `codemove()` vor `xjump()`: 16/20/16/62 (kein Einfluss).
+  5. nur Blockverschieben, kein ivloop: 16/38/18/94.
+  6. kein Umlenken von `CBR`-Zielen (nur `JBR/JMP`) in `iterate()`: 9/20/16/105 (Drehung kommt, `yylex` viel schlechter).
+  7. `xjump()+codemove()` am Anfang statt am Ende des Schleifenkoerpers von `iterate()`: Hang/Schrott (17/60/158/665).
+  Keine Fassung trifft alle vier; die besten (1, 6) verbessern nur `inlist`.  Spur zu 1: `decref` behaelt die Marke, ivloop dreht (`jp L166` an den Kopf), aber der zweite `codemove()` auf dem
+  neuen `jp L166` (Ziel steht hinter `jp cret`, Blockverschieben) schiebt den Testblock sofort wieder vor den Rumpf zurueck.
+* **Befund (gemessen): `inlist` ist keine c2-, sondern eine Quellform.**  Mit der Quelle `if (p == 0) return (0); while (*p) if (*p++ == v) return (1); return (0);` liefert der
+  AUSGELIEFERTE Host-Standard-c2 (und c2x mit den as-Buchstaben) die Funktion mit **0 abweichenden Zeilen** (der Testblock hinten, `test p ; jr nz Ltest ; xor ; jr ret`, und das zweite `xor r2,r2 ; jr ret`
+  am Ende wird, *Annahme* nach dem Befund, per `xjump()` zu `jr L1480`).  Die c1-Ausgabe dazu ist von Hand nach dem c1-Schema von `as_lex.s0` geschrieben (*Annahme*: c1 liefert `test p ; jp ne L4 ; xor r2,r2 ; jp L3 ; L4:` fuer
+  `if (p == 0) return (0);`) -- nicht gegen echtes c1 geprueft.  Vorschlag: `inlist` in `as_lex.c` so schreiben und im naechsten `as`-Bau pruefen (`vergleich as --ist neu_x`).
+  Das macht die Annahme "alter c2" fuer `inlist` unnoetig; fuer `cpool`, `iniput`, `yylex` ist offen, ob auch sie Quellformen sind (gleiche Blockfolge-Symptome: Block am Ende hinter `jp cret`).
+* **`mkpair` (D):** Regel `xasand()` in `c2x_as/c27.c`, Aufruf in `c20.c` vor `addsob()` unter `-xD`: `xor rM,rM ; and r(M+1),#%FFFF ; ldl X,rrM` -> ohne das `and`.  Gemessen: `mkpair` 1 -> 0 abweichende Zeilen
+  (-4 B); das Muster `and rN,#%FFFF` kommt in allen `.s0` unter `work/gegen` nur einmal vor (`as_misc`, `rg -c`); `hostc2.py vergleich --variante c2xas --flags=-xD --gegen plain`: 71/71 gleich (D aendert die anderen 70 Paare nicht).
+  Der Standard-c2 und `c2xas` ohne Buchstaben: 71/71 gleich Standard (`vergleich --variante c2xas --gegen plain`), `tokcheck` gruen.  Die Gast-Uebersetzung von `c27.c` ist nicht gemessen (nur Host).
+  Der Zehnte-Schritt-Code (Marken spaeter loeschen) ist aus `c20.c`/`c21.c`/`c27.c` entfernt (Commit dc71c8c) -- Buchstabe D bedeutet jetzt nur die `mkpair`-Regel.
+* Naechster Schritt (Vorschlag): `inlist` als Quellform bauen und messen; danach `cpool`/`iniput`/`yylex` auf Quellformen mit `goto`/Schleifen untersuchen (handgeschriebene c1-Ausgabe + Host-c2 + `c2fnvgl.py`
+  ist in Sekunden messbar), erst dann wieder am c2.
+
 ## Offen
 1. c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Schleifendrehung in `inlist`, Blocklage in `cpool` und `iniput`.  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
