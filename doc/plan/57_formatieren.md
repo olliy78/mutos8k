@@ -25,7 +25,7 @@ Aussagen: *gelesen* aus den Dokumenten des Emulatorprojekts bzw. den Quellen, ni
 | F3 | `mutoscpa`: Auftrag "formatieren" (Richtungsbyte neu; das alte `mutos_io` wuerde ihn als Lesen deuten) | Spuren aus MUTOS heraus formatiert; Uhr/Tastatur-Verhalten gemessen |
 | F4 | Kernel (unter `PLUSCFG`): `ioctl`, Sperren | **nie** ein eingehaengtes Geraet oder die Wurzel/Swap-Einheit; Ablehnung getestet |
 | F5 | Programm `format` (eigenes Programm, nicht aus V7), Rueckfrage, Fortschritt, Pruefleselauf | `format` + `mkfs` + `mount` ohne Neustart |
-| F6 | **Format 0** (MUTOS einseitig; **Pflicht**, Projektinhaber 2026-12-08), Varianten wie `FORM.M`: Spur 0 immer 26x128, ab Spur 1 8x512 oder 26x128, 77 Spuren, mit dem EBCDIC-Etikett auf Spur 0 (`ERMAP` ID 5, `VOL1MUTOS` ID 7, Sektorlaengen-Kennung Offset 75; `doc/plan/39_mutos8000.md` um Zeile 997), damit die Disketten mit dem Originalsystem (`COPY.M`) austauschbar bleiben | Vergleich Sektor fuer Sektor mit einer von `FORM.M` formatierten Diskette; `mkfs`/`mount` ohne Neustart |
+| F6 | (FM auf 8" setzt Plan 58 voraus; die Aufzeichnung FM/MFM richtet sich nach dem Laufwerk) **Format 0** (MUTOS einseitig; **Pflicht**, Projektinhaber 2026-12-08), Varianten wie `FORM.M`: Spur 0 immer 26x128, ab Spur 1 8x512 oder 26x128, 77 Spuren, mit dem EBCDIC-Etikett auf Spur 0 (`ERMAP` ID 5, `VOL1MUTOS` ID 7, Sektorlaengen-Kennung Offset 75; `doc/plan/39_mutos8000.md` um Zeile 997), damit die Disketten mit dem Originalsystem (`COPY.M`) austauschbar bleiben | Vergleich Sektor fuer Sektor mit einer von `FORM.M` formatierten Diskette; `mkfs`/`mount` ohne Neustart |
 
 ## 4. Risiken
 
