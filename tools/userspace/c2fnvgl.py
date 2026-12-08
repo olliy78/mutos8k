@@ -18,6 +18,9 @@ LST = os.path.join(ROOT, "userspace", "as", "work", "as.lst")
 # address ranges in as.lst (from one `CALL csv` to the next)
 BEREICH = {"inlist": (0x1476, 0x14A6), "cpool": (0x3EC0, 0x3F72), "iniput": (0x40A4, 0x4298),
            "mkpair": (0x1AB6, 0x1B2A), "yylex": (0x0AA8, 0x1330)}
+# W7w step 14: more functions; the end of a range is the next `CALL csv` of as.lst (see ende())
+START = {"input": 0x09D4, "cmp8": 0x14B0, "labsym": 0x16A0, "opclass": 0x181A, "stpush": 0x3D6C, "secsel": 0x3FB0,
+         "inibyte": 0x4298, "kwlook": 0x46DA, "symdump": 0x38B6}
 CC = {"NE": "NZ", "EQ": "Z", "ULT": "C", "UGE": "NC"}
 
 
@@ -75,9 +78,19 @@ def aus_lst(lo, hi, lst=LST):
     return [x for x in out if not re.match(r"^\$|^WV|^BV|^I$", x)]
 
 
+def ende(lo):
+    """address of the next `CALL csv` after the entry lo in as.lst"""
+    st = [int(l[:4], 16) for l in open(LST) if l[:4].strip() and re.match(r"[0-9A-F]{4}  ", l) and "CALL csv" in l]
+    return min(a for a in st if a > lo)
+
+
 def vergleich(pfad, name, zeigen=False):
     """number of differing lines (diff style) of function `name`"""
-    lo, hi = BEREICH[name]
+    if name in BEREICH:
+        lo, hi = BEREICH[name]
+    else:
+        lo = START[name]
+        hi = ende(lo)
     o, b = aus_lst(lo, hi), aus_s(pfad, name)
     sm = difflib.SequenceMatcher(None, o, b, autojunk=False)
     n = 0

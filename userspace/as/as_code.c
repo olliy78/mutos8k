@@ -464,6 +464,7 @@ L29DA:
 		xp = cws;
 		yp = rws;
 		while (xp < cwp) {
+			/* W7w: the original format is "%04x%c %04x %04x\n" (one byte shorter); kept as is until the data-table placement is solved, see doc/userspace/wk_w7w.md step 14 */
 			fprintf(lstfile, "%04x %c %04x %04x\n", g9046, segch[g90d0], *xp, *yp);
 			xp++;
 			yp++;

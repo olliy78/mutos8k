@@ -10,6 +10,10 @@
                                                  compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
                                          writes DIR/NAME.s.  Use a fresh DIR for every experiment.
 
+  fnvergleich.py fdiff PROG [ADDR]        instruction comparison at EQUAL addresses (address operands masked; lines with `DW` on either side
+                                         skipped) for all functions (entries = `call csv` of the original) whose size is equal; counts per
+                                         function, with ADDR (hex) also the differing lines of that function.  `sizes` only compares lengths.
+
 Listings: userspace/PROG/work/PROG.lst (original) and work/bau/neu_x_a/neu_x.lst (build, written by `pipeline.py vergleich PROG --ist neu_x`).
 Operands that look like addresses are masked (>= 0x4800 for as; adjust LIMIT for other programs).
 """
@@ -73,6 +77,30 @@ def key(text, limit):
     return mn + " " + re.sub(r"(?:\bL|%|\b)([0-9A-F]{4})\b", mask, ops.strip())
 
 
+def fdiff(o, b, fo, limit, show):
+    """per function of the original: lines whose instruction differs at the same address (needs equal layout up to there)"""
+    bd = dict(b)
+    mask = lambda t: re.sub(r"[%L][0-9A-F]{4}\b", "A", t)
+    tot = 0
+    for addr, size in fo:
+        n = 0
+        for a, t in o:
+            if not addr <= a < addr + size:
+                continue
+            u = bd.get(a)
+            if u is None or "DW" in t.split()[:1] + u.split()[:1]:
+                continue
+            if mask(t) != mask(u):
+                n += 1
+                if show == addr:
+                    print("  %04X  O %-28s B %s" % (a, t, u))
+        if n:
+            print("%04X size %d: %d differing" % (addr, size, n))
+        tot += n
+    print("total", tot)
+    return 0
+
+
 def main(argv):
     cmd, prog = argv[1], argv[2]
     if cmd == "relist":
@@ -95,6 +123,8 @@ def main(argv):
         return 0
     o, b = (listing(p) for p in paths(prog))
     fo, fb = functions(o), functions(b)
+    if cmd == "fdiff":
+        return fdiff(o, b, fo, LIMIT.get(prog, 0x4800), int(argv[3], 16) if len(argv) > 3 else None)
     if cmd == "sizes":
         sm = difflib.SequenceMatcher(None, [s for _, s in fo], [s for _, s in fb], autojunk=False)
         for tag, i1, i2, j1, j2 in sm.get_opcodes():

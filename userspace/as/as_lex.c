@@ -12,9 +12,8 @@ input()
 {
 	char c;
 
-	if ((yytchar = yysptr > yysbuf ? *--yysptr : getc(yyin)) == '\n')
-		yylineno++;
-	c = yytchar == EOF ? 0 : yytchar;
+	/* W7w: the lex input() macro as one expression (the original compiles to a shared `ld r2,yytchar` of both branches) */
+	c = ((yytchar = yysptr > yysbuf ? *--yysptr : getc(yyin)) == '\n' ? (yylineno++, yytchar) : yytchar) == EOF ? 0 : yytchar;
 	if (yycnt + 1 > yysptr)		/* int against pointer, as in the binary (unsigned compare) */
 		yycnt = 0;
 	if (pass == 1 && lflag) {
@@ -435,7 +434,8 @@ yywrap()
 cmp8(a, b)
 register char *a, *b;
 {
-	register int c, n;
+	register char c;	/* W7w: register char: c1 then masks into r3 first, as in the original */
+	register int n;
 	char d;
 
 	n = 8;

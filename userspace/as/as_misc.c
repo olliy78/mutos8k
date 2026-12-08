@@ -116,6 +116,9 @@ char *q;
 
 	k = 0;
 	fl = 0;
+	/* W7w: layout as in the original (measured with the host c2: 0 differing lines).  The outer switch only selects K and jumps to
+	   `again`, which stands behind it; the inner switch has its bodies in the order 8/0x4000, 1/2, 0x40 (the original body order);
+	   the default of the outer switch goes to `out`, which ORs FL (0 then) into *R. */
 	switch (*(q + 2)) {
 	case 14:
 	case 21:
@@ -139,25 +142,29 @@ char *q;
 	case 115:
 	case 116:
 	case 119:
-again:
-		t = g90b0[k];
-		switch (*t) {
-		case 1:
-		case 2:
-			fl = 0x4000;
-			break;
-		case 8:
-		case 0x4000:
-			fl = 0100000;
-			break;
-		case 0x40:
-			k = 1;
-			if (g90de > 1)
-				goto again;
-			break;
-		}
-		*r |= fl;
+		goto again;
+	default:
+		goto out;
 	}
+again:
+	t = g90b0[k];
+	switch (*t) {
+	case 8:
+	case 0x4000:
+		fl = 0100000;
+		break;
+	case 1:
+	case 2:
+		fl = 0x4000;
+		break;
+	case 0x40:
+		k = 1;
+		if (g90de > 1)
+			goto again;
+		break;
+	}
+out:
+	*r |= fl;
 }
 
 /* oppush (original 191A): append the operand cell P to the operand list g90b0 */

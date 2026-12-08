@@ -232,16 +232,12 @@ stpush()
 		error("nesting too deep");
 		return;
 	}
-	*(int *)bufp3 = g90cc;
-	bufp3 += 2;
-	*(int *)bufp3 = g8d12;
-	bufp3 += 2;
-	*(int *)bufp4 = g8d22;
-	bufp4 += 2;
-	*(int *)bufp4 = g9042;
-	bufp4 += 2;
-	*(int *)bufp4 = g8d0e;
-	bufp4 += 2;
+	/* W7w: the increment follows the load of the pointer (post-increment through a cast), as in the original: ld r2,bufp3 ; inc bufp3,#2 */
+	*((int *)bufp3)++ = g90cc;
+	*((int *)bufp3)++ = g8d12;
+	*((int *)bufp4)++ = g8d22;
+	*((int *)bufp4)++ = g9042;
+	*((int *)bufp4)++ = g8d0e;
 }
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
@@ -367,11 +363,15 @@ secsave()
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
 /* secsel (original 3FB0): switches to section N (saves the location counter of the old one) */
 secsel(n)
-int n;
+register int n;
 {
+	register struct sect *p;
+
 	secsave();
+	/* W7w: the cell address is computed before g90d0 is stored (r12 = &sectab[n], N in r13), as in the original */
+	p = &sectab[n];
 	g90d0 = n;
-	g9046 = sectab[n].se_pc;
+	g9046 = p->se_pc;
 }
 
 /* inifin (original 3FD6): end of an initialization list: the symbol cell gccb8 gets its size if it has none, the
@@ -533,6 +533,8 @@ char c;
 	} else {
 		gccba = 0;
 		error("more initiators then expected");
+		/* W7w: explicit return: c2 then keeps the common error call in the first error block, as in the original */
+		return;
 	}
 }
 
