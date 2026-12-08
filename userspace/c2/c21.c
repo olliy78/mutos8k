@@ -733,6 +733,12 @@ register struct node *p2;
 decref(p)
 register struct node *p;
 {
+#ifdef C2X_AS
+	if (xfl3 & XRAS) {
+		p->refc--;	/* c2x -xD: the label stays until the next refcount() / xaslate() */
+		return;
+	}
+#endif
 	if (--p->refc <= 0) {
 		nrlab++;
 		delnode(p);

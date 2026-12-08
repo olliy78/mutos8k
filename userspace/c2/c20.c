@@ -615,6 +615,10 @@ register char *s;
 		if (c == 'K')
 			xfl3 |= XRK;
 #endif
+#ifdef C2X_AS
+		if (c == 'D')
+			xfl3 |= XRAS;
+#endif
 #ifdef C2X_CPP
 		if (c == 'P')
 			xfl3 |= XRCP;
@@ -694,6 +698,10 @@ char **argv;
 				break;
 			rmove();
 		} while (nchange);
+#ifdef C2X_AS
+		if (xfl3 & XRAS)
+			xaslate();	/* c2x -xD: delete the labels that decref() kept (W7w) */
+#endif
 		addsob();
 		do {
 			shortjmp();
@@ -1203,7 +1211,11 @@ refcount()
 	for (p = first.forw; p!=0; p = p->forw)
 		if (p->op==LABEL && p->refc==0
 		 && (lp = nonlab(p))->op && lp->op!=JSW)
+#ifdef C2X_AS
+			xadecr(p);	/* c2x -xD: delete here, decref() only counts down (c27.c) */
+#else
 			decref(p);
+#endif
 }
 
 /* Differs from V7: jr/jp pairs (JBR/JMP, CBRS/CBR), delnode(), jump-to-next removal */

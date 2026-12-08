@@ -301,6 +301,9 @@ def xcc_einstellung(name, v):
     # W10aj: the c2x variant that holds the program's own rule group (ld -> c2xld, cc -> c2xcc, c0 -> c2xc0, else the base c2x);
     # only ONE c2x goes onto the usr disk (4 KB free).  A letter the variant lacks would make c2x abort, so refuse it here already.
     var = c2gegen.c2x_variante(name)
+    # W7w (experiment): XCC_C2X_VAR / XCC_EXTRA_LETTERS select another c2x variant and add letters (e.g. c2xas + D for `as`)
+    var = os.environ.get("XCC_C2X_VAR", var)
+    fl += os.environ.get("XCC_EXTRA_LETTERS", "")
     fremd = set(fl) & set("".join(c2gegen.GRUPPENBUCHSTABEN.values())) - set(c2gegen.variante_erlaubt(var))
     if fremd:
         raise SystemExit("%s: flags %s need another c2x variant than %s" % (name, "".join(sorted(fremd)), var))

@@ -197,6 +197,7 @@ extern int xfl3;	/* third flag word (xfl2 is full, W10ah) */
 #define	XRSH	0x80	/* H  (xfl3) R11-R14, R16: the sh-only rules of the older c2 (c26.c xshpass, W10ar) */
 #define	XWVAL	59	/* wval (R16 emits the word of a jr that the guest as rejects) */
 #define	XNOP	58	/* nop (only c2x -xM inserts it, R58) */
+#define	XRAS	0x400	/* D  (xfl3) the older c2 of `as`: decref() keeps an unreferenced label until the next refcount() (c2x_as/c27.c, W7w) */
 #define	XRK	0x20	/* K  (xfl3) K1-K6: the kernel rules of the older c2 (c2x_k/c25.c xkpass, W10ap) */
 #define	XR93	0x1	/* y  (xfl3) R93-R96: the mirror-of-r2 forms of the old c2 for cc (c20.c xccpass, W10ah) */
 #define	XR1	0x1	/* p  inc SP,#n+2 ; push stays unmerged */
