@@ -4,7 +4,7 @@
 ; Replaces the UDOS chain ACTIVATE / LOAD16 / mutos_io start by one CP/A command:
 ;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), move the embedded image of
 ;                mutoscpa to 9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
-;                (If a unit has a disk format other than 0, the kernel must carry the marker, see MARK below.)
+;                (If a unit has a disk format other than 0, the kernel must carry the marker, see MARK and CHKFMT.)
 ;   M8KBOOT K    kernel only: load MUTOS.SYS, then do what mutos_io INIT does (A22, PIO),
 ;                count INT-16 interrupts at ICOUNT and release the U8001 (OUT (0A9H),2CH).
 ; Files (CP/M 8.3, current drive):  MUTOS.SYS = kernel image without UDOS header (36352 B).
@@ -91,13 +91,14 @@ SCNX:	CPI			; only for INC HL / DEC BC; P/V = bytes left
 SCEND:	LD	(MPTR),DE
 	POP	BC
 	RET
-; the marker 'M8KCFG1',0 of a kernel that reads the table at EB80H (plan 54a 2.2).  Stored inverted, 00H ends the list:
+; the marker 'M8KCFG1',0 of a kernel that reads the table at EB80H (plan 54a 2.2); CHKFMT makes it 'M8KCFG2' when the
+; root unit needs the swap area moved (plan 54a K6.5).  Stored inverted, 00H ends the list:
 ; the plain signature 'M8KCFG' must occur only once in the .COM (the patch block).
 MARK:	IRP	C,<'M','8','K','C','F','G','1',0>
 	DEFB	(NOT C) AND 0FFH
 	ENDM
 	DEFB	0
-T_NOMK:	DEFM	'M8KBOOT: KERNEL SUPPORTS FORMAT 0 ONLY'
+T_NOMK:	DEFM	'M8KBOOT: KERNEL CANNOT USE THIS FORMAT'
 	DEFB	13,10,'$'
 	DEFS	128-($-START)	; up to 0180H, a record boundary of the .COM
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
@@ -382,6 +383,13 @@ FMTLP:	LD	A,(HL)
 	INC	HL
 	DJNZ	FMTLP
 	LD	(NEEDM),A
+; plan 54a K6.5: unit 2 holds root and swap (rootdev 0402).  A format other than 0 there needs the kernel that moves
+; the swap area: marker 'M8KCFG2' instead of 'M8KCFG1' (a kernel with '2' carries '1', too).  NEEDM is then nonzero.
+	LD	A,(CFG+38)	; format of unit 2
+	OR	A
+	JR	Z,FMTOK
+	LD	A,0FFH-'2'	; MARK is stored inverted
+	LD	(MARK+6),A
 FMTOK:	OR	A
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---

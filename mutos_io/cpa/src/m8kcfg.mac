@@ -9,8 +9,9 @@
 ;   (sum of all 128 bytes = 0 mod 256).
 ; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
 ;   36..39 format id per unit: 0 = MUTOS standard, 1 = WEGA 9x512 (80 cylinders, 2 sides, 720K); asked since plan 54a K6.6.
-;     Unit 2 holds root, swap and pipe (rootdev 0402): only format 0 until plan 54a K6.5.  A format other than 0 needs a
-;     kernel with the marker of K6.1; M8KBOOT checks that.
+;     A format other than 0 needs a kernel with the marker of K6.1.  Unit 2 holds root, swap and pipe (rootdev 0402):
+;     format 1 there needs the kernel of plan 54a K6.5 (marker M8KCFG2) and a root disk whose file system has at most 1026
+;     blocks.  M8KBOOT checks the marker, it cannot check the disk.
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
@@ -396,7 +397,7 @@ DUPHIT:	POP	BC
 	POP	HL
 	OR	0FFH
 	RET
-; --- ASKFMT: format of every unit; Return keeps.  The value (typed or kept) is checked: 0 or 1, unit 2 only 0. ---------
+; --- ASKFMT: format of every unit; Return keeps.  The value (typed or kept) is checked: 0 or 1. -----------------------
 ASKFMT:
 	LD	B,0
 AFNEXT:	PUSH	BC
@@ -426,14 +427,7 @@ AFTYP:	CP	1		; exactly one character
 	SUB	'0'
 AFCHK:	CP	2
 	JR	NC,AFBAD
-	OR	A
-	JR	Z,AFSET
-	LD	C,A
-	LD	A,B		; unit
-	CP	2
-	JR	Z,AFROOT
-	LD	A,C
-AFSET:	LD	(HL),A
+	LD	(HL),A
 	POP	BC
 	INC	B
 	LD	A,B
@@ -441,9 +435,7 @@ AFSET:	LD	(HL),A
 	JR	C,AFNEXT
 	JP	FMTHNT
 AFBAD:	LD	DE,T_BADF
-	JR	AFERR
-AFROOT:	LD	DE,T_ROOT
-AFERR:	CALL	PRTS
+	CALL	PRTS
 	POP	BC
 	JR	AFNEXT
 ; --- FMTPTR: B = unit -> HL = its format byte in REC; A and BC are kept -----------------------------------------------
@@ -469,6 +461,11 @@ FH1:	OR	(HL)
 	OR	A
 	RET	Z
 	LD	DE,T_FMH
+	CALL	PRTS
+	LD	A,(REC+38)	; unit 2 = root
+	OR	A
+	RET	Z
+	LD	DE,T_FMR
 	JP	PRTS
 ; --- ASKAUTO: autostart Y/N; Return keeps -------------------------------------------------------------------------
 ASKAUTO:
@@ -825,13 +822,15 @@ T_FMQ:	DEFM	'Unit n format (0 = MUTOS, 1 = WEGA 9x512 720K) ['
 	DEFB	'$'
 T_BADF:	DEFM	'Invalid format (use 0 or 1)'
 	DEFB	13,10,'$'
-T_ROOT:	DEFM	'Unit 2 holds root, swap and pipe: only format 0'
-	DEFB	13,10,'$'
 T_FMS:	DEFM	'  format: '
 	DEFB	'$'
 T_FMH:	DEFM	'Note: format 1 needs a kernel that supports it (marker M8KCFG1),'
 	DEFB	13,10
 	DEFM	'      otherwise M8KBOOT returns to CP/A.'
+	DEFB	13,10,'$'
+T_FMR:	DEFM	'Unit 2 is the root disk: format 1 needs a newer kernel (marker M8KCFG2)'
+	DEFB	13,10
+	DEFM	'      and a root disk with a file system of at most 1026 blocks.'
 	DEFB	13,10,'$'
 T_AUQ:	DEFM	'Autostart without the operator mask (Y/N) ['
 	DEFB	'$'

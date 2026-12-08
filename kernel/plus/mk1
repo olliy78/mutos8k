@@ -20,7 +20,7 @@ iget.o: $(SRC)/iget.c $(SRC)/param.h
 lp.o: $(SRC)/lp.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/lp.c
 machdep.o: $(SRC)/machdep.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/machdep.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/machdep.c
 main.o: $(SRC)/main.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/main.c
 malloc.o: $(SRC)/malloc.c $(SRC)/param.h

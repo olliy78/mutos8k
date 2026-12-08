@@ -14,7 +14,8 @@
  *           file similarity 51% (V7 sys.c; ref-in-mut 90%).
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/rk.md.
  * Deviations: see the comments before each function; the mailbox protocol and rkstart are own.
- *           mutos-plus: with -DPLUSCFG the block limit is per unit (rkblks, kernel/h/m8kc.h, doc/plus/abweichungen.md K6.1).
+ *           mutos-plus: with -DPLUSCFG the block limit is per unit (rkblks, kernel/h/m8kc.h, doc/plus/abweichungen.md K6.1)
+ *           and swapcfg() moves the swap area for a format 1 root (K6.5).
  *
  * Data: rktab 8E82 (layout as devtab, behind it: flag "command active" 8E8E, error counter 8E98), mailbox D532 (layout below),
  * rrkbuf CE94 (buffer for physio), usrseg 8DC0, cdevsw 8796.
@@ -160,6 +161,7 @@ dev_t dev;
 #include "m8kc.h"
 
 char m8kcid[] = "M8KCFG1";	/* marker for the loader: this kernel reads the table */
+char m8kcid2[] = "M8KCFG2";	/* marker: this kernel moves the swap area of a format 1 root (K6.5) */
 
 /* block limit of a unit; 0x260 unless the loader left a valid table */
 unsigned
@@ -174,6 +176,22 @@ int unit;
 	    && p->mc_u[unit].mu_blks != 0 && p->mc_u[unit].mu_blks <= 0x3FFF)
 		return (p->mc_u[unit].mu_blks);
 	return (0x260);
+}
+
+/*
+ * Plan 54a 7: a format 1 root (1440 blocks) holds a file system of 1026 blocks and
+ * the swap area behind it.  Called by startup() BEFORE swapmap and swplo are used.
+ * rkblks() returns 1440 only for a valid table; otherwise swplo/nswap of conf.c stay.
+ */
+swapcfg()
+{
+	register int unit;
+
+	unit = minor(rootdev);
+	if (swapdev == rootdev && rkblks(unit) == 1440 && M8KC->mc_u[unit].mu_fmt == 1) {
+		swplo = 1026L;
+		nswap = 414;
+	}
 }
 #define RKLIMIT(dev)	((long)rkblks(minor(dev)))
 #else

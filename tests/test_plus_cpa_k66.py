@@ -5,7 +5,7 @@ Guest (`gast`):
      `M8KBOOT K`);
  (c) format 0 boots the original and the new kernel (the full boot with work tests: test_plus_cpa_k5.py);
  (d) synthetic kernel files: the marker across the 4 KB pieces of the loader is found, partial matches are not taken for it;
- (b)+(e) with K1520_PLUS_KERNEL: format 1 for unit 3 TYPED into M8KCFG (unit 2 refuses it), saved, `M8KBOOT`, mount of a
+ (b)+(e) with K1520_PLUS_KERNEL: format 1 for unit 3 TYPED into M8KCFG (unit 2, the root: test_plus_cpa_k65.py), saved, `M8KBOOT`, mount of a
      720K disk, a file behind block 608 is read.
 K66_ARBEIT=<dir> keeps the work files of (b)+(e) there.
 """
@@ -26,7 +26,7 @@ import gastlauf  # noqa: E402  (tools/plus)
 
 gast = pytest.mark.gast
 MARKE = b"M8KCFG1\0"
-MELDUNG = "M8KBOOT: KERNEL SUPPORTS FORMAT 0 ONLY"
+MELDUNG = "M8KBOOT: KERNEL CANNOT USE THIS FORMAT"
 FMT1 = ((0, 0, 0, 1), (0xFF,) * 4)
 
 
@@ -57,7 +57,7 @@ def test_a_original_kernel_format1(tmp_path, aufruf):
     assert MARKE not in kern
     log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*FMT1), "MUTOS.SYS": kern},
                 ["emlog %s/em.log" % arbeit, "b 0x9000", "b 0x%04X" % _release_adr(), "keys %s\\r" % aufruf,
-                 'gscreen "FORMAT 0 ONLY" 600000000', "g 60000000", "screen", "emlog off"])
+                 'gscreen "THIS FORMAT" 600000000', "g 60000000", "screen", "emlog off"])
     t = cpa.schirm(log)
     assert MELDUNG in t and "KERNEL LOADED" not in t, t
     assert re.search(r"A>\.?$", t.rstrip()), ("warm boot back to the prompt", t)
@@ -181,7 +181,7 @@ def _platte(arbeit):
 
 
 def _tippen():
-    """M8KCFG dialog: everything kept, except format 1 for unit 2 (refused) and for unit 3."""
+    """M8KCFG dialog: everything kept, except format 1 for unit 3."""
     z = ["keys M8KCFG\\r", 'gscreen "Kernel file name" 300000000', "g 3000000"]
 
     def schritt(antwort, warte):
@@ -189,9 +189,7 @@ def _tippen():
     for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 format",
               "Unit 1 format", "Unit 2 format"):
         schritt("", w)
-    schritt("1", "only format 0")           # unit 2: root
-    z.append("screen")
-    schritt("", "Unit 3 format")            # Return keeps 0
+    schritt("", "Unit 3 format")            # unit 2 (root): Return keeps 0
     schritt("2", "Invalid format")
     schritt("1", "Autostart")
     z.append("screen")
@@ -250,7 +248,8 @@ def test_e_getippt_und_gemountet(tmp_path, monkeypatch):
     print("run %.0f s; mount %r; ls %r" % (info["dauer"], erg["r0"], erg["r2"]))
     print("hoch: %d bytes, disk blocks %d..%d" % (len(erg["r1"] or b""), min(bloecke), max(bloecke)))
     alles = cpa._alles(log)
-    for s in ("Unit 2 holds root, swap and pipe: only format 0", "Invalid format (use 0 or 1)",
+    assert "marker M8KCFG2" not in alles, "the root note belongs to unit 2 only"
+    for s in ("Invalid format (use 0 or 1)",
               "Unit 3 format (0 = MUTOS, 1 = WEGA 9x512 720K) [0]: 1", "marker M8KCFG1", "Unit 2 drive  : *  format: 0",
               "Unit 3 drive  : *  format: 1"):
         assert s in alles, (s, alles)

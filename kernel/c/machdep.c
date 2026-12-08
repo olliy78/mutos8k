@@ -11,6 +11,7 @@
  *           against sendsig, kstub 100% (noise: empty function); file similarity 20% (V7), 23% (System III).  Only a weak skeleton.
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/machdep.md.
  * Deviations: all four functions are Z8001 specific; the V7 text is kept as a comment where it explains the structure.
+ *           mutos-plus: with -DPLUSCFG startup calls swapcfg() (rk.c), doc/plus/abweichungen.md K6.5.
  *
  * Hand assembler (mch.s, NOT rebuilt here): csv/cret, savu/resume, spl0..spl7/splx, fuword/fubyte/suword/subyte,
  * copyin/copyout/copyseg/clearseg, idle, trap entry 030E, start 027E.
@@ -61,6 +62,9 @@ startup()
 	usegm = 0;
 	if (maxmem > 256)
 		maxmem = 256;
+#ifdef PLUSCFG
+	swapcfg();	/* mutos-plus (plan 54a 7): swplo/nswap by the format of the root disk (rk.c) */
+#endif
 	mfree(swapmap, nswap, 1);
 	swplo--;
 }
