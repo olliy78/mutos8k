@@ -615,6 +615,10 @@ register char *s;
 		if (c == 'K')
 			xfl3 |= XRK;
 #endif
+#ifdef C2X_AS
+		if (c == 'D')
+			xfl3 |= XRAS;
+#endif
 #ifdef C2X_CPP
 		if (c == 'P')
 			xfl3 |= XRCP;
@@ -681,6 +685,12 @@ char **argv;
 			xqpre();	/* c2x -xP, early part: R102 on the input (cpp, W10am) */
 #endif
 		niter = 0;
+#ifdef C2X_AS
+		if (xfl3 & XRAS) {
+			refcount();
+			xapool1();	/* c2x -xD, early part: block order of cpool() of `as` (c2x_as/c27.c, W7w) */
+		}
+#endif
 		/* Differs from V7: no movedat(), no jumpsw(); retopt(); shortjmp() loop */
 		do {
 			refcount();
@@ -694,6 +704,14 @@ char **argv;
 				break;
 			rmove();
 		} while (nchange);
+#ifdef C2X_AS
+		if (xfl3 & XRAS)
+		{
+			xasand();	/* c2x -xD: mkpair of `as`: `and rN,#%FFFF` behind `xor rM,rM` (c2x_as/c27.c, W7w) */
+			xapool2();	/* c2x -xD, late part: block order of cpool() of `as` */
+			xaret();	/* c2x -xD, late part: place of the `jp cret` block in yylex() of `as` */
+		}
+#endif
 		addsob();
 		do {
 			shortjmp();
@@ -1349,6 +1367,10 @@ struct node *p;
 	p1 = p;
 	if ((p1->op!=JMP && p1->op!=JBR) || (p2 = p1->ref)==0)
 		return(p1);
+#ifdef C2X_AS
+	if ((xfl3 & XRAS) && xasmove(p1))
+		return(p1);
+#endif
 	while (p2->op == LABEL)
 		if ((p2 = p2->back) == 0)
 			return(p1);

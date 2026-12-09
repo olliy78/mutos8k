@@ -131,7 +131,11 @@ C2_AUS = {"ld": {"R32", "R43"},
          # as: the yylex hash switch (`DIV RR2,#5`) keeps `xor r2,r2` as in c1/ed (doc/userspace/wk_w7f.md, wk_w7g.md)
          # W7i: R1 (`inc sp,#k ; ld @sp,x`), R2 (XORB before a byte store) and R4 (`cp MEM,#k` -> `ld r0,MEM ; cp r0,#k`) are not the
          # form of the original as: its listing keeps `inc r15,#2 ; ld @r15,x`, `xorb ; ldb @r2,rl4` and `cp MEM,#k` (doc/userspace/wk_w7i.md)
-         "as": {"R1", "R2", "R4", "R45"}}
+         # W7w: R3/R10/R32 (keep the second xorb behind a compare chain): the original as drops it at all 6 sites of the pattern (scan of as.lst);
+         # R5 (`ld rA,rB ; test rB` -> `test rA`, `ld DST,rB` -> `ld DST,rA`): the original keeps `test r13` (secdir), `test r3` and
+         # `ld yytchar,r3` (yylex, unput); R42 (`test MEM`): the original keeps `ld -14(fp),r3 ; test r3` in hashfind (as_hash.c) --
+         # doc/userspace/wk_w7w.md
+         "as": {"R1", "R2", "R4", "R45", "R3", "R10", "R32", "R5", "R42"}}
 # ... and the reverse: R11-R14 were measured on sh only.  Applied to the other programs they break byte identity
 # (measured after the us-sh merge: cat 4060/4072, login 9902/9904 B), so they are off for every program except sh.
 C2_NUR_SH = {"R11", "R12", "R13", "R14", "R16"}
@@ -297,6 +301,9 @@ def xcc_einstellung(name, v):
     # W10aj: the c2x variant that holds the program's own rule group (ld -> c2xld, cc -> c2xcc, c0 -> c2xc0, else the base c2x);
     # only ONE c2x goes onto the usr disk (4 KB free).  A letter the variant lacks would make c2x abort, so refuse it here already.
     var = c2gegen.c2x_variante(name)
+    # W7w (experiment): XCC_C2X_VAR / XCC_EXTRA_LETTERS select another c2x variant and add letters (e.g. c2xas + D for `as`)
+    var = os.environ.get("XCC_C2X_VAR", var)
+    fl += os.environ.get("XCC_EXTRA_LETTERS", "")
     fremd = set(fl) & set("".join(c2gegen.GRUPPENBUCHSTABEN.values())) - set(c2gegen.variante_erlaubt(var))
     if fremd:
         raise SystemExit("%s: flags %s need another c2x variant than %s" % (name, "".join(sorted(fremd)), var))
@@ -306,6 +313,10 @@ def xcc_einstellung(name, v):
         if not os.path.isfile(b):
             raise U.Fehlt(b)
     return dict(bins, flags=fl)
+
+
+# W7w: the modules of `as` that hold a site of the c2xas rules (letter D): mkpair (as_misc), yylex (as_lex), cpool (as_dir)
+AS_D_MODULE = ("as_misc.c", "as_lex.c", "as_dir.c")
 
 
 def xcc_je_modul(name, v, ar, einst):
@@ -334,6 +345,10 @@ def xcc_je_modul(name, v, ar, einst):
         fl[f] = einst["flags"] if any(k in c2gegen.FLAGBUCHSTABE for k in cnt) else None
         if fl[f] is not None and f[:-2] in c2gegen.SHARE_MODS:
             fl[f] += "S"        # W10z: shared strings above a heap use of XTHR (as_code fits only with them)
+    if name == "as":        # W7w (13th step): the modules with a rule of c2xas (letter D) go through c2x even without a model site;
+        for f in AS_D_MODULE:       # measured on the host: with the as letters and without D the output equals the shipped c2 (byte for byte)
+            if f in fl:
+                fl[f] = (fl[f] or einst["flags"]) + "D"
     return dict(einst, flags=fl)
 
 
@@ -393,10 +408,10 @@ def cmd_xccgap(a):
 
 
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
-# `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
+# `xccalle`.  W7w (15th step): `as` is byte-identical too (35798 of 35798) and is in the list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
-XCC_STICHPROBE = ("as",)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1 as").split()   # W7w15: + as; W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+XCC_STICHPROBE = ()       # programs not yet byte-identical (none since W7w step 15)
 # W10ar: sh is built from the V7 source variant v7fix (doc/userspace/sh.md): bau --variante v7fix gives work/bau/v7fix.bin, compared with --ist v7fix
 XCC_VARIANTE = {"sh": "v7fix"}
 

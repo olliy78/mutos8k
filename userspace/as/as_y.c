@@ -1,6 +1,6 @@
 /* as.c: GENERATED from as.y (V7 text, unchanged) by the MUTOS V7-yacc (userspace/ergaenzung/yacc, size class SMALL)
    in the emulator guest: cd /tmp; yacc as.y; y.tab.c -> as.c.  Regenerate: tools/userspace/erg_yacc.py userspace/as/as.
-   Not V7 source text. Hand patch after generation: the 4 yydebug printf( calls are fprintf(stdout, (as in the original MUTOS as, W10ac). */
+   Not V7 source text. Hand patch after generation: the 4 yydebug printf( calls are fprintf(stderr, (as in the original MUTOS as, W10ac; stderr, not stdout: the original pushes 8B42 = _iob + 16, measured W7w step 15). */
 
 # line 5 "as.y"
 #define IN_AS_Y 1
@@ -311,6 +311,70 @@ short yydef[]={
 
 int yydebug = 0; /* 1 for debugging */
 YYSTYPE yyv[YYMAXDEPTH]; /* where the values are stored */
+
+/* BSS in the ORIGINAL address order (W7g; W7w: moved here from as_tab.c -- ld allocates the common symbols in the order it first
+   meets them, and only in this first module does it meet all of them in this order; from as_tab.c g8d14/g8d22/yycnt/yyskip
+   landed behind later ones and the BSS was 20 B short).  The original BSS starts at 8BD6 with the yacc output's yylval, yyval, yyv (in as_y.c, = 8BD6..8D06);
+   everything below follows from 8D06.  Addresses/sizes are measured from the listing (every referenced address and its access width; the
+   gaps between two references are filled with gXXXX arrays, whose content is *Annahme* unknown).  Variables are named after their address
+   unless the code shows the role.  End of own BSS = CCEE (libc follows)  */
+int g8d06, g8d08, g8d0a, g8d0c, g8d0e, g8d10, g8d12;
+char g8d14[14];
+int g8d22;
+int yycnt, yyskip;
+char yysbuf[200];			/* 8D28 */
+int yytchar, yylineno;			/* 8DF0, 8DF2 */
+int lflag;				/* 8DF4 */
+char lbuf[128];				/* 8DF6 */
+char yytext[200];			/* 8E76 */
+int yyleng;				/* 8F3E */
+int g8f40;
+int cls[128];				/* 8F42 */
+int g9042, g9044;
+unsigned g9046;
+int g9048, g904a;
+struct obj objtab[10];			/* 904C */
+/* 90B0..90C3: operand cells of the current instruction (oppush).  W7s: ONE array of 10 words as in the original (90B0 up to
+   g90c4 at 90C4); before it was int[3] plus an unused char[14], and the 4th operand cell of CPIR/CPSIR/CPD... (cc as 4th
+   operand: crt0, execle, mcrt0, doprnt) was stored beyond the array (*Annahme*: not where opmatch reads it) */
+int *g90b0[10];
+int g90c4, g90c6;
+char *bufp2;				/* 90C8 */
+int g90ca, g90cc, g90ce, g90d0;
+int g90d2[5];				/* 90D2..90DB: operand type masks of the matched entry (opmatch) */
+int g90dc, g90de, g90e0;
+int *g90e2;				/* 90E2: current operand cell (opreg, opmask) */
+int uflag;				/* 90E4 */
+char g90e6[200];
+char g91ae[200];
+int g9276, g9278;
+int fd_o, fd_q;				/* 927A, 927C */
+char numcls[8];				/* 927E */
+int errcount, g9288, cflag;		/* 9286, 9288, 928A */
+char *oname;				/* 928C */
+char symtab[13584 + 616];		/* 928E..CA06: symbol cells 928E..C79E, then the constant pool gc79e (C79E..CA06, see as.h) */
+char *gca06;				/* CA06: fill pointer of the constant pool gc79e (cpool) */
+char *curname;				/* CA08 (error() pushes it as the module name) */
+struct sect sectab[8];			/* CA0A..CA6A: 12-byte section records (cp_o/cp_q/cp_p/cp_r are fields of it, see as.h) */
+int fd_p, fd_r, fd_s;			/* CA6A, CA6C, CA6E */
+/* W7q: the 16-byte object header (gca70..gca78 + 6 zero bytes gca7a) is ONE array: modend writes 16 bytes from &gca70, and
+   the linker did not keep the declaration order (gca80 landed behind gca78 -> garbage in header words 5..7). */
+int objhdr[8];
+int gca80;
+char gca82[40], gcaaa[80], gcafa[40];
+char *bufp1;				/* CB22 */
+char area3[100];			/* CB24 */
+char *bufp3;				/* CB88 */
+char area4[150];			/* CB8A */
+char *bufp4;				/* CC20 */
+char lname[20];				/* CC22 */
+int gcc36;
+char ucbuf[128];
+int *gccb8;
+int gccba;
+char gccbc[50];
+/* CCEE: the libc BSS starts here (measured: environ D0EE = CCEE + 400h as in the build; LD R2,#CCEE = a libc buffer) */
+
 int yychar = -1; /* current input token number */
 int yynerrs = 0;  /* number of errors */
 short yyerrflag = 0;  /* error recovery flag */
@@ -333,7 +397,7 @@ yyparse() {
 
  yystack:    /* put a state and value onto the stack */
 
-	if( yydebug  ) fprintf(stdout, "state %d, char 0%o\n", yystate, yychar );
+	if( yydebug  ) fprintf(stderr, "state %d, char 0%o\n", yystate, yychar );
 		if( ++yyps> &yys[YYMAXDEPTH] ) { yyerror( "yacc stack overflow" ); return(1); }
 		*yyps = yystate;
 		++yypv;
@@ -399,7 +463,7 @@ yyparse() {
 
 			   /* the current yyps has no shift onn "error", pop stack */
 
-			   if( yydebug ) fprintf(stdout, "error recovery pops state %d, uncovers %d\n", *yyps, yyps[-1] );
+			   if( yydebug ) fprintf(stderr, "error recovery pops state %d, uncovers %d\n", *yyps, yyps[-1] );
 			   --yyps;
 			   --yypv;
 			   }
@@ -412,7 +476,7 @@ yyparse() {
 
 		case 3:  /* no shift yet; clobber input char */
 
-			if( yydebug ) fprintf(stdout, "error recovery discards char %d\n", yychar );
+			if( yydebug ) fprintf(stderr, "error recovery discards char %d\n", yychar );
 
 			if( yychar == 0 ) goto yyabort; /* don't discard EOF, quit */
 			yychar = -1;
@@ -424,7 +488,7 @@ yyparse() {
 
 	/* reduction by production yyn */
 
-		if( yydebug ) fprintf(stdout, "reduce %d\n",yyn);
+		if( yydebug ) fprintf(stderr, "reduce %d\n",yyn);
 		yyps -= yyr2[yyn];
 		yypvt = yypv;
 		yypv -= yyr2[yyn];
@@ -451,90 +515,30 @@ case 2:
 	yyval.u = yypvt[-1].u;
 	passini(yypvt[-1].u);
 } break;
-case 3:
-# line 82 "as.y"
-{ /* action 3 */ } break;
-case 4:
-# line 83 "as.y"
-{ /* action 4 */ } break;
-case 5:
-# line 84 "as.y"
-{ /* action 5 */ } break;
-case 6:
-# line 85 "as.y"
-{ /* action 6 */ } break;
-case 7:
-# line 86 "as.y"
-{ /* action 7 */ } break;
-case 8:
-# line 87 "as.y"
-{ /* action 8 */ } break;
-case 9:
-# line 88 "as.y"
-{ /* action 9 */ } break;
-case 10:
-# line 89 "as.y"
-{ /* action 10 */ } break;
-case 11:
-# line 90 "as.y"
-{ /* action 11 */ } break;
-case 12:
-# line 91 "as.y"
-{ /* action 12 */ } break;
 case 13:
 # line 92 "as.y"
 {
 	/* action 13 */
 	g8d06 = 258;
 } break;
-case 14:
-# line 96 "as.y"
-{ /* action 14 */ } break;
-case 15:
-# line 97 "as.y"
-{ /* action 15 */ } break;
-case 16:
-# line 98 "as.y"
-{ /* action 16 */ } break;
 case 17:
 # line 99 "as.y"
 {
 	/* action 17 */
 	g8d06 = 5;
 } break;
-case 18:
-# line 103 "as.y"
-{ /* action 18 */ } break;
-case 19:
-# line 104 "as.y"
-{ /* action 19 */ } break;
-case 20:
-# line 105 "as.y"
-{ /* action 20 */ } break;
 case 21:
 # line 106 "as.y"
 {
 	/* action 21 */
 	g8d06 = 6;
 } break;
-case 22:
-# line 110 "as.y"
-{ /* action 22 */ } break;
 case 23:
 # line 111 "as.y"
 {
 	/* action 23 */
 	g8d06 = 7;
 } break;
-case 24:
-# line 115 "as.y"
-{ /* action 24 */ } break;
-case 25:
-# line 116 "as.y"
-{ /* action 25 */ } break;
-case 26:
-# line 117 "as.y"
-{ /* action 26 */ } break;
 case 27:
 # line 118 "as.y"
 {
@@ -588,9 +592,6 @@ case 34:
 	/* action 34 */
 	symdef(yypvt[-1].u, yypvt[-0].u);
 } break;
-case 35:
-# line 155 "as.y"
-{ /* action 35 */ } break;
 case 36:
 # line 156 "as.y"
 {
@@ -652,48 +653,12 @@ case 45:
 	/* action 45 */
 	g8d0a = 1;
 } break;
-case 46:
-# line 197 "as.y"
-{ /* action 46 */ } break;
-case 47:
-# line 198 "as.y"
-{ /* action 47 */ } break;
-case 48:
-# line 199 "as.y"
-{ /* action 48 */ } break;
-case 49:
-# line 200 "as.y"
-{ /* action 49 */ } break;
-case 50:
-# line 201 "as.y"
-{ /* action 50 */ } break;
-case 51:
-# line 202 "as.y"
-{ /* action 51 */ } break;
-case 52:
-# line 203 "as.y"
-{ /* action 52 */ } break;
 case 53:
 # line 204 "as.y"
 {
 	/* action 53 */
 	labsym(yypvt[-1].u, 58);
 } break;
-case 54:
-# line 208 "as.y"
-{ /* action 54 */ } break;
-case 55:
-# line 209 "as.y"
-{ /* action 55 */ } break;
-case 56:
-# line 210 "as.y"
-{ /* action 56 */ } break;
-case 57:
-# line 211 "as.y"
-{ /* action 57 */ } break;
-case 58:
-# line 212 "as.y"
-{ /* action 58 */ } break;
 case 59:
 # line 213 "as.y"
 {
@@ -757,15 +722,6 @@ case 68:
 	/* action 68 */
 	inifin();
 } break;
-case 69:
-# line 256 "as.y"
-{ /* action 69 */ } break;
-case 70:
-# line 257 "as.y"
-{ /* action 70 */ } break;
-case 71:
-# line 258 "as.y"
-{ /* action 71 */ } break;
 case 72:
 # line 259 "as.y"
 {
@@ -802,18 +758,6 @@ case 77:
 	/* action 77 */
 	yyval.u = procnam(yypvt[-1].u);
 } break;
-case 78:
-# line 283 "as.y"
-{ /* action 78 */ } break;
-case 79:
-# line 284 "as.y"
-{ /* action 79 */ } break;
-case 80:
-# line 285 "as.y"
-{ /* action 80 */ } break;
-case 81:
-# line 286 "as.y"
-{ /* action 81 */ } break;
 case 82:
 # line 287 "as.y"
 {
@@ -833,63 +777,6 @@ case 84:
 	g8d10 = 1;
 	g8d0e = 1;
 } break;
-case 85:
-# line 300 "as.y"
-{ /* action 85 */ } break;
-case 86:
-# line 301 "as.y"
-{ /* action 86 */ } break;
-case 87:
-# line 302 "as.y"
-{ /* action 87 */ } break;
-case 88:
-# line 303 "as.y"
-{ /* action 88 */ } break;
-case 89:
-# line 304 "as.y"
-{ /* action 89 */ } break;
-case 90:
-# line 305 "as.y"
-{ /* action 90 */ } break;
-case 91:
-# line 306 "as.y"
-{ /* action 91 */ } break;
-case 92:
-# line 307 "as.y"
-{ /* action 92 */ } break;
-case 93:
-# line 308 "as.y"
-{ /* action 93 */ } break;
-case 94:
-# line 309 "as.y"
-{ /* action 94 */ } break;
-case 95:
-# line 310 "as.y"
-{ /* action 95 */ } break;
-case 96:
-# line 311 "as.y"
-{ /* action 96 */ } break;
-case 97:
-# line 312 "as.y"
-{ /* action 97 */ } break;
-case 98:
-# line 313 "as.y"
-{ /* action 98 */ } break;
-case 99:
-# line 314 "as.y"
-{ /* action 99 */ } break;
-case 100:
-# line 315 "as.y"
-{ /* action 100 */ } break;
-case 101:
-# line 316 "as.y"
-{ /* action 101 */ } break;
-case 102:
-# line 317 "as.y"
-{ /* action 102 */ } break;
-case 103:
-# line 318 "as.y"
-{ /* action 103 */ } break;
 case 104:
 # line 319 "as.y"
 {
@@ -951,39 +838,6 @@ case 113:
 	/* action 113 */
 	labsym(yypvt[-1].u, 293);
 } break;
-case 114:
-# line 360 "as.y"
-{ /* action 114 */ } break;
-case 115:
-# line 361 "as.y"
-{ /* action 115 */ } break;
-case 116:
-# line 362 "as.y"
-{ /* action 116 */ } break;
-case 117:
-# line 363 "as.y"
-{ /* action 117 */ } break;
-case 118:
-# line 364 "as.y"
-{ /* action 118 */ } break;
-case 119:
-# line 365 "as.y"
-{ /* action 119 */ } break;
-case 120:
-# line 366 "as.y"
-{ /* action 120 */ } break;
-case 121:
-# line 367 "as.y"
-{ /* action 121 */ } break;
-case 122:
-# line 368 "as.y"
-{ /* action 122 */ } break;
-case 123:
-# line 369 "as.y"
-{ /* action 123 */ } break;
-case 124:
-# line 370 "as.y"
-{ /* action 124 */ } break;
 case 125:
 # line 371 "as.y"
 {
@@ -1008,9 +862,6 @@ case 128:
 	/* action 128 */
 	error(" error in operands ");
 } break;
-case 129:
-# line 387 "as.y"
-{ /* action 129 */ } break;
 case 130:
 # line 388 "as.y"
 {
@@ -1053,15 +904,6 @@ case 136:
 	/* action 136 */
 	yyval.u = mkopnd(yypvt[-0].u, 16);
 } break;
-case 137:
-# line 416 "as.y"
-{ /* action 137 */ } break;
-case 138:
-# line 417 "as.y"
-{ /* action 138 */ } break;
-case 139:
-# line 418 "as.y"
-{ /* action 139 */ } break;
 case 140:
 # line 419 "as.y"
 {
@@ -1224,21 +1066,6 @@ case 166:
 	/* action 166 */
 	yyval.u = valobj(yypvt[-1].u);
 } break;
-case 167:
-# line 527 "as.y"
-{ /* action 167 */ } break;
-case 168:
-# line 528 "as.y"
-{ /* action 168 */ } break;
-case 169:
-# line 529 "as.y"
-{ /* action 169 */ } break;
-case 170:
-# line 530 "as.y"
-{ /* action 170 */ } break;
-case 171:
-# line 531 "as.y"
-{ /* action 171 */ } break;
 		}
 		goto yystack;  /* stack new state and value */
 
