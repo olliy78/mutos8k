@@ -1,6 +1,22 @@
-# W7w: `encode` von `as` befehlsgleich (Plan 52 Abschnitt 5c Punkt 2)
+# W7w: `as` mit xcc bytegleich (Plan 52 Abschnitt 5c Punkt 2)
 
-Stand 2026-12-07, Branch `us-wk-w7w` (von `us-wk-w7v`, nicht gemergt).  Vorgaenger `wk_w7v.md`.  Alles *gemessen*, soweit nicht als *Annahme* markiert.
+Stand 2026-12-09, Branch `us-wk-w7w` (von `us-wk-w7v`, nicht gemergt).  Vorgaenger `wk_w7v.md`.  Alles *gemessen*, soweit nicht als *Annahme* markiert.
+
+**Ergebnis: `bau as --xcc --libc alt` ist BYTEGLEICH (35798 von 35798 B; text 22092, data 13706, bss 17744), `--check as` OK, `as` in
+`XCC_GLEICH` (54 Programme; offen nur `adb`).**  Der Weg in 15 Schritten:
+| Schritte | Inhalt |
+|---|---|
+| 1-4 | `encode` ist unoptimierte c1-Ausgabe (eigenes `noopt`-Modul); Modulgrenzen aus der Datenlage; `exprdo`, `secdir`, `yylex`; c2-Regeln fuer as aus (`C2_AUS`) |
+| 5-8 | Quellformen ab 13C8/2DCC; `tabmsg` (448A, nie aufgerufen) = die fehlenden 26 B Daten; `as_hash.c` optimiert; BSS: ld legt Commons nach erster Begegnung, dann das `.bss` jedes Moduls (BSS-Block nach `as_y.c`, `static` Puffer D0F0/D0FA) |
+| 9-11 | c2-Analyse; Variante `c2xas` (Buchstabe `D`); **c2 auf dem Host** (`doc/werkzeugkette/hostc2.md`); Hypothesen zu `codemove()`/ivloop verworfen |
+| 12-14 | `inlist`, `iniput`, `cmp8`, `input`, `secsel`, `stpush`, `inibyte`, `opclass`, `labsym` als Quellformen; `fnvergleich.py fdiff` |
+| 13 | c2xas-Regeln `D` fuer `yylex`, `cpool` (Blocklage) und `mkpair` (`and r3,#%FFFF`), eng an die Stellen gebunden |
+| 15 | `as_dir.c` war zwei Module (neu `as_ini.c`), `zl0`, `stderr` in `as_y.c`, Format in `as_code.c`, `kwlook`, `symdump` (goto-Form) -- bytegleich |
+
+Lehren: `sizes` vergleicht nur Laengen -- gleich lange Abweichungen zeigt erst `fdiff` (Schritt 13 hatte "Rest nur Daten" behauptet, falsch);
+Berichte von Agenten mit `fdiff`/Bytevergleich nachpruefen.  c1 legt String-Literale ans Modulende und Sprungtabellen an ihre Stelle: die
+Datenlage verraet Modulgrenzen.  Ein `return`/`goto` vor einer Marke entscheidet, welchen Block c2s `codemove()` verschiebt.
+
 
 ## Befund: `encode` ist im Original nicht optimiert
 * Original 1C0C..2DAC: ein einziges `JR` -- und das liegt schon in `setcon` (2DBC).  `encode` beginnt mit `JP L2DA4` (Prolog am Funktionsende),
@@ -276,10 +292,9 @@ Gesamtbau (3), `bau as --xcc --libc alt`: text 22092, data 13706, bss 17744, **3
 * `as` ist jetzt in `pipeline.XCC_GLEICH` (54 Programme, `XCC_STICHPROBE` leer), `tests/test_userspace_pipeline.py` angepasst; `pipeline.py --check as` OK, `pytest tests/test_hostc2.py tests/test_c2x_varianten.py tests/test_userspace_pipeline.py`: 20 passed, 1 skipped.
 
 ## Offen
-1. (erledigt im Dreizehnten Schritt: yylex/cpool/mkpair mit Regeln D.)  Ehemals c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Blocklage in `cpool` (`inlist`/`iniput` sind seit dem Zwoelften Schritt Quellformen).  Die R5-Frage ist durch `C2_AUS` erledigt.
-2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
-   aus Punkt 1: `yylex` +4, `mkpair` +4, `cpool` +2 (Summe +10, gemessen text 22102).
-3. Host-c2 (`tools/userspace/hostc2.py`, Bericht `doc/userspace/wk_w7w_hostc2.md`): c2 und alle c2x-Varianten laufen nativ; Experimente an `codemove()`/ivloop brauchen keinen Gastlauf mehr (Sekunden statt 6 + 25 min).
-4. Fuer Bytegleichheit von `as` fehlen nur noch die Datenpunkte 1 und 2 des Dreizehnten Schritts (Format in `as_code.c:467`, Stringreihenfolge `symdump`); danach `as` in `XCC_GLEICH`.
-5. (Vierzehnter Schritt) Offen fuer Bytegleichheit von `as`: `kwlook` (57 Zeilen), `iniput` (`jp L427A`), `symdump` (Zeichenkettenreihenfolge gegen Blocklage), Lage der Sprungtabellen von `as_dir` (im Original nach den Zeichenketten), danach das Format in `as_code.c:467`.
-6. (Fuenfzehnter Schritt) ERLEDIGT: Datenlage (Modulteilung `as_ini.c`, `zl0`, `stderr`, Format), `kwlook`, `iniput`, `symdump`, Sprungtabellen-Defaults, `opclass`-Default: `as` ist BYTEGLEICH (35798/35798) und in `XCC_GLEICH`.  Offen bleibt nur, den W7w-Zweig `us-wk-w7w` zu mergen (nicht Teil dieses Auftrags) und `adb` (`wk_w10x`-Liste).
+1. Merge des Zweigs `us-wk-w7w` nach main (Entscheidung des Eigentuemers).
+2. `adb` (letztes der 55 Programme ohne xcc-Bytegleichheit), Plan 52 Abschnitt 5c.
+3. Die c2xas-Regeln `D` (Schritt 13) sind Lage-Modelle je einer Stelle, keine allgemeine Erklaerung des aelteren c2 (*Annahme*: dessen
+   Blockanordnung wich ab; die Hypothesen der Schritte 10-11 erklaeren sie nicht).  Werkzeug fuer eine spaetere Klaerung: `doc/werkzeugkette/hostc2.md`.
+
+Erledigte Punkte der frueheren Offen-Liste: alle (Schritte 12-15).

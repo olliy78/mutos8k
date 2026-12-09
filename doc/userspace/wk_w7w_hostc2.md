@@ -1,4 +1,7 @@
-# W7w: c2 auf dem Host (`tools/userspace/hostc2.py`)
+# W7w: c2 auf dem Host (`tools/userspace/hostc2.py`) -- Erstbericht
+
+**Aktuelle Referenz: `doc/werkzeugkette/hostc2.md`** (Korpus im Repo, Aufrufe, Arbeitsweise, Pflege).  Dieser Bericht haelt den Stand der Entstehung fest;
+seit 2026-12-09 liest `vergleich` standardmaessig den eingecheckten Korpus `tests/data/hostc2/korpus.tar.gz` statt `work/gegen`.
 
 Zweck: Experimente am rekonstruierten c2-Optimierer (`userspace/c2/c20.c`, `c21.c`, `c2.h`, `c2x_*/c2N.c`) ohne Gastlauf.
 Die Quellen bleiben unveraendert (`c2gegen.py tokcheck` gruen); alles Noetige steht in `tools/userspace/hostc2/` und im Bauskript.
@@ -31,5 +34,5 @@ Paare: 71 mit `.s0` und `.s` unter `work/gegen` (ohne `sess_*`).
 2. `cpp/cpy` (drei Stellen in der yacc-Tabelle): Gast schreibt `-%2(r13)` wo die Eingabe `@r13` hat, Host laesst `@r13`.  Ursache **nicht geklaert** (*Annahme*: ebenfalls Restinhalt/Zeigerbreite).
 3. Alle NULL-Lesungen der Gastseite (Punkt Huelle (2)) sind *Annahmen*; sie stuetzen sich darauf, dass 69 von 71 Paaren stimmen.
 
-## Naechster Schritt (Vorschlag)
-`codemove()`/ivloop-Experimente der Variante `c2xas` direkt am Host: `c2xas -x<as-Buchstaben>D` auf den ganzen `as`-Modul-`.s0` (`work/gegen/as` bzw. die c1-Ausgaben aus `fnvergleich.py snip --noopt`) und gegen die Original-Funktionen aus `kernel`-/`as`-Referenz diffen; erst wenn ein Host-Ergebnis die fuenf Funktionen trifft, ein Gastlauf zur Bestaetigung.
+## Naechster Schritt (damals)
+Wurde in W7w Schritte 11-15 umgesetzt (`doc/userspace/wk_w7w.md`): `as` bytegleich.

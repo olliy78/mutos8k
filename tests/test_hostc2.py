@@ -1,5 +1,6 @@
 """Host c2 (W7w, tools/userspace/hostc2.py): the reconstructed c2 as a native i386 program must give the bytes of the shipped c2 on c1 output.
-Sample of the pairs userspace/c2/work/gegen/<prog>/<MOD>.s0 -> .s (not committed; the test skips without them or without gcc -m32)."""
+Sample of the pairs <prog>/<MOD>.s0 -> .s of the committed corpus tests/data/hostc2/korpus.tar.gz (guest measurements, packed with
+`hostc2.py korpus --sichern`); the test skips only without gcc -m32.  Reference: doc/werkzeugkette/hostc2.md."""
 import os
 import re
 import subprocess
@@ -9,7 +10,6 @@ import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
-GEGEN = os.path.join(ROOT, "userspace", "c2", "work", "gegen")
 
 
 def _gcc32():
@@ -20,21 +20,21 @@ def _gcc32():
         return False
 
 
-pytestmark = pytest.mark.skipif(not _gcc32() or not os.path.isfile(os.path.join(GEGEN, "as", "as_lex.s0")), reason="gcc -m32 or work/gegen missing")
+pytestmark = pytest.mark.skipif(not _gcc32(), reason="gcc -m32 missing")
 
-# the two pairs that differ in the shipped-c2 comparison (doc/userspace/wk_w7w_hostc2.md: stale heap content / unexplained)
-BEKANNT = {"sh/fault", "cpp/cpy"}
 
 
 @pytest.fixture(scope="module")
 def H():
     import hostc2
     os.makedirs(hostc2.HOST, exist_ok=True)
+    global GEGEN
+    GEGEN = hostc2.korpus()
     return hostc2
 
 
 def _stichprobe(H):
-    p = [(a, b) for a, b in H.paare() if os.path.relpath(a, GEGEN)[:-3] not in BEKANNT]
+    p = [(a, b) for a, b in H.paare() if os.path.relpath(a, GEGEN)[:-3] not in H.BEKANNT]
     return p[::6]
 
 
@@ -69,7 +69,7 @@ def test_c2xas_D_entfernt_nur_das_and_in_mkpair(H, tmp_path):
     # W7w, eleventh step: letter D of c2xas drops `and r3,#%FFFF` behind `xor r2,r2` before `ldl ...,rr2` (mkpair); nothing else changes
     a = os.path.join(GEGEN, "as", "as_misc.s0")
     if not os.path.isfile(a):
-        pytest.skip("as_misc.s0 missing (one guest run of fnvergleich.py snip as DIR --noopt)")
+        pytest.skip("as_misc.s0 missing in the corpus")
     H.bauen("c2xas")
     fl = "-xmkwWs76andgoquv"
     assert H.lauf("c2xas", a, str(tmp_path / "n.s"), [fl])[0] == 0
@@ -98,7 +98,7 @@ def test_c2xas_D_trifft_nur_mkpair_yylex_cpool_und_stimmt_mit_dem_original(H, tm
     for mod, fn in (("as_lex", "yylex"), ("as_dir", "cpool"), ("as_misc", "mkpair")):
         a = os.path.join(GEGEN, "as", mod + ".s0")
         if not os.path.isfile(a):
-            pytest.skip(mod + ".s0 missing (one guest run of fnvergleich.py snip as DIR --noopt)")
+            pytest.skip(mod + ".s0 missing in the corpus")
         assert H.lauf("c2xas", a, str(tmp_path / "n.s"), [fl])[0] == 0
         assert H.lauf("c2xas", a, str(tmp_path / "d.s"), [fl + "D"])[0] == 0
         n, d = _funktionen(str(tmp_path / "n.s")), _funktionen(str(tmp_path / "d.s"))
@@ -113,3 +113,10 @@ def test_c2fnvgl_zaehlt_abweichende_zeilen(tmp_path):
         pytest.skip("as.lst missing")
     assert o[0].startswith("CALL") and len(o) > 15
     assert c2fnvgl.norm("jr\tne\tL165") == c2fnvgl.norm("JP NZ,L149A")
+
+
+def test_korpus_vollstaendig_und_nur_bekannte_abweichungen(H):
+    # the whole corpus: 71 pairs; the plain host c2 differs from the guest c2 only in the two known pairs
+    assert len(H.paare()) == 71
+    g, vs = H.vergleich(None)
+    assert g == 69 and sorted(n for n, _ in vs) == sorted(H.BEKANNT)

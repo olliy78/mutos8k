@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """hostc2 (W7w): the reconstructed MUTOS c2 (userspace/c2/c20.c, c21.c, c2.h, c2x_*/c2N.c) as a native i386 Linux program.
+Reference: doc/werkzeugkette/hostc2.md.
 
   bauen [--variante NAME]   build work/host/c2[_NAME] (NAME from c2gegen.VARIANTEN, e.g. c2x, c2xas; default: the plain c2, no defines)
-  lauf [--variante NAME] [-x<letters>] IN.s OUT.s   run it like the guest c2: `c2 [-x..] IN OUT`
-  vergleich [--variante NAME] [--flags -xD] [--paare .s0:.s]  run on every pair of userspace/c2/work/gegen and count equal/different
+  lauf [--variante NAME] [-x<letters>] IN.s OUT.s   run it like the guest c2: `c2 [-x..] IN OUT` (rebuilds a stale binary first)
+  vergleich [--variante NAME] [--flags -xD] [--ext .sn] [--gegen plain|NAME] [--quelle korpus|gegen]
+                            run on every pair MOD.s0 (c1 output) -> MOD.s (shipped guest c2) and count equal/different;
+                            exit 1 only on a difference that is not in BEKANNT
+  korpus [--sichern]        unpack the committed corpus tests/data/hostc2/korpus.tar.gz to work/host/korpus (default),
+                            or --sichern: pack it anew from the guest measurements userspace/c2/work/gegen (c2gegen.py lauf)
 
-The sources are NOT changed.  The shell (tools/userspace/hostc2/): include/stdio.h (shadows <stdio.h>), shim.c (raw system calls,
-stdio subset, sbrk over a zero-filled arena).  The only text edit of the sources is done on the copies in work/host/src: the
-pre-K&R initialiser syntax `int conds[] {` gets an `=` (gcc does not know it).  int and pointers are 32 bit (gcc -m32, no libc),
-as the sources cast pointers to int.  Run with python3 -I.
+The sources are NOT changed (c2gegen.py tokcheck).  The shell (tools/userspace/hostc2/): include/stdio.h (shadows <stdio.h>), shim.c
+(raw system calls, stdio subset, sbrk over a zero-filled arena).  Text edits are made only on the copies in work/host/src*: the
+pre-K&R initialiser `int conds[] {` gets an `=` and int casts, and four places where the guest reads address 0 get a NULL guard
+(see bauen()).  int and pointers are 32 bit (gcc -m32, no libc), as the sources cast pointers to int.  Run with python3 -I.
 """
 import argparse
 import os
 import re
 import subprocess
 import sys
+import tarfile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -27,6 +33,14 @@ SCHALE = os.path.join(HIER, "hostc2")
 # module per define (see c2gegen.var)
 ZUSATZ = {"C2X_ED": "c2x_ed/c22.c", "C2X_CPP": "c2x_cpp/c23.c", "C2X_K": "c2x_k/c25.c", "C2X_C1": "c2x_c1/c26.c",
           "C2X_AS": "c2x_as/c27.c", "C2X_HZ": "c2x_hz/c24.c"}
+
+
+KORPUS = os.path.join(U.REPO, "tests", "data", "hostc2", "korpus.tar.gz")
+KORPUS_DIR = os.path.join(HOST, "korpus")
+# pairs where the host c2 is known to differ from the guest c2 (doc/werkzeugkette/hostc2.md): F6 heap rest / unexplained
+BEKANNT = {"sh/fault", "cpp/cpy"}
+# inputs without a shipped-c2 reference that the corpus keeps as well (W7w: as modules for the c2xas rules, c2x output of as_lex)
+EXTRA = ("as/as_lex.sn", "as/as_dir.s0", "as/as_misc.s0")
 
 
 def defines(variante):
@@ -91,16 +105,55 @@ def bauen(variante=None):
     return exe(variante)
 
 
-def lauf(variante, ein, aus, flags=()):
+def quellen(variante):
+    """every file the binary of VARIANTE is built from (for the staleness check)"""
+    fs = [os.path.join(C2DIR, m) for m in ("c20.c", "c21.c", "c2.h")]
+    fs += [os.path.join(C2DIR, ZUSATZ[d]) for d in defines(variante) if d in ZUSATZ]
+    fs += [os.path.join(SCHALE, "shim.c"), os.path.join(SCHALE, "include", "stdio.h"), os.path.abspath(__file__)]
+    return fs
+
+
+def veraltet(variante):
     p = exe(variante)
     if not os.path.exists(p):
+        return True
+    t = os.path.getmtime(p)
+    return any(os.path.getmtime(f) > t for f in quellen(variante))
+
+
+def lauf(variante, ein, aus, flags=()):
+    p = exe(variante)
+    if veraltet(variante):
         bauen(variante)
     r = subprocess.run([p] + list(flags) + [ein, aus], capture_output=True)
     return r.returncode, r.stderr
 
 
-def paare(ext0=".s0", ext1=".s"):
-    g = G.WORK
+def korpus(sichern=False):
+    """directory with the pairs: the committed corpus (unpacked to work/host/korpus when the archive is newer), or with sichern=True
+    pack the archive anew from userspace/c2/work/gegen (every MOD.s0 with a MOD.s outside sess_*, plus EXTRA)"""
+    if sichern:
+        namen = [os.path.relpath(x, G.WORK) for p in paare(quelle=G.WORK) for x in p]
+        namen += [e for e in EXTRA if os.path.isfile(os.path.join(G.WORK, e))]
+        os.makedirs(os.path.dirname(KORPUS), exist_ok=True)
+        with tarfile.open(KORPUS, "w:gz") as t:
+            for n in sorted(namen):
+                ti = t.gettarinfo(os.path.join(G.WORK, n), n)
+                ti.mtime, ti.uid, ti.gid, ti.uname, ti.gname, ti.mode = 0, 0, 0, "", "", 0o644
+                with open(os.path.join(G.WORK, n), "rb") as f:
+                    t.addfile(ti, f)
+        return KORPUS
+    stempel = os.path.join(KORPUS_DIR, ".stempel")
+    if not os.path.exists(stempel) or os.path.getmtime(stempel) < os.path.getmtime(KORPUS):
+        with tarfile.open(KORPUS) as t:
+            t.extractall(KORPUS_DIR, filter="data")
+        open(stempel, "w").close()
+    return KORPUS_DIR
+
+
+def paare(ext0=".s0", ext1=".s", quelle=None):
+    """sorted (MOD.s0, MOD.s) pairs under quelle (default: the corpus, see korpus())"""
+    g = quelle or korpus()
     res = []
     for d, _, fs in os.walk(g):
         if os.sep + "sess_" in d + os.sep:
@@ -111,11 +164,12 @@ def paare(ext0=".s0", ext1=".s"):
     return sorted(res)
 
 
-def vergleich(variante, flags=(), ext1=".s", gegen=None):
+def vergleich(variante, flags=(), ext1=".s", gegen=None, quelle=None):
     """gegen=NAME: the reference is the output of the host build NAME ("" = plain c2) instead of the file MOD<ext1>."""
     gleich, versch = 0, []
     tmp = os.path.join(HOST, "tmp.s")
-    for a, b in paare(".s0", ".s"):
+    g = quelle or korpus()
+    for a, b in paare(".s0", ".s", g):
         if gegen is not None:
             lauf(gegen or None, a, tmp + "2")
             b = tmp + "2"
@@ -127,7 +181,7 @@ def vergleich(variante, flags=(), ext1=".s", gegen=None):
         if rc == 0 and open(tmp, "rb").read() == open(b, "rb").read():
             gleich += 1
         else:
-            versch.append((os.path.relpath(a, G.WORK), rc))
+            versch.append((os.path.relpath(a, g)[:-3], rc))
     return gleich, versch
 
 
@@ -144,6 +198,9 @@ def main():
     v.add_argument("--flags", default="")
     v.add_argument("--ext", default=".s", help="extension of the reference file (.s shipped c2, .sn c2x output)")
     v.add_argument("--gegen", help="compare with the output of the host build NAME (plain for the plain c2) instead of the files")
+    v.add_argument("--quelle", choices=("korpus", "gegen"), default="korpus", help="pairs from the committed corpus or from work/gegen")
+    k = sp.add_parser("korpus")
+    k.add_argument("--sichern", action="store_true", help="pack tests/data/hostc2/korpus.tar.gz anew from userspace/c2/work/gegen")
     a = ap.parse_args()
     os.makedirs(HOST, exist_ok=True)
     if a.cmd == "bauen":
@@ -153,12 +210,16 @@ def main():
         rc, err = lauf(a.variante, ein, aus, fl)
         sys.stderr.write(err.decode("latin-1"))
         sys.exit(rc)
+    elif a.cmd == "korpus":
+        print(korpus(a.sichern))
     else:
-        g, vs = vergleich(a.variante, a.flags.split(), a.ext, None if a.gegen is None else ("" if a.gegen == "plain" else a.gegen))
+        q = G.WORK if a.quelle == "gegen" else None
+        g, vs = vergleich(a.variante, a.flags.split(), a.ext, None if a.gegen is None else ("" if a.gegen == "plain" else a.gegen), q)
         print("equal %d  different %d" % (g, len(vs)))
         for n, rc in vs:
-            print("  ", n, "rc=%d" % rc)
-        sys.exit(1 if vs else 0)
+            print("  ", n, "rc=%d" % rc, "(known, doc/werkzeugkette/hostc2.md)" if n in BEKANNT and a.gegen is None else "")
+        neu = [n for n, _ in vs if not (n in BEKANNT and a.gegen is None)]
+        sys.exit(1 if neu else 0)
 
 
 if __name__ == "__main__":
