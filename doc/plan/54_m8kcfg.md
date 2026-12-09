@@ -1,6 +1,6 @@
 # Plan 54: `M8KCFG` -- Konfiguration von `M8KBOOT` (`mutos-plus`)
 
-Stand 2026-12-07.  Gilt nur im Branch `mutos-plus` (Regeln Plan 47 §2).  Setzt Plan 48 (CP/A-Lader) voraus; Stufe 2 haengt an Plan 49 B1/B3.
+Stand 2026-12-09: K1-K8 erledigt (K7 mit offenem Punkt: Emulatorprojekt, siehe unten).  Bedienung gesammelt: `doc/plus/m8kcfg_bedienung.md`.  Gilt nur im Branch `mutos-plus` (Regeln Plan 47 §2).  Setzt Plan 48 (CP/A-Lader) voraus; Stufe 2 haengt an Plan 49 B1/B3.
 Aussagen sind *gemessen*, *abgeleitet* oder *Entscheidung des Projektinhabers* (2026-12-07).
 
 ## 1. Ziel
@@ -59,9 +59,9 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 | K3 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §6, `tests/test_plus_cpa_k3.py`) | Parameter 2 und 3 (Laufwerkstabelle, Autostart) in `mutoscpa` | Boot mit vertauschten Laufwerken; Autostart bis `login:` ohne Tasten |
 | K4 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §7, `tests/test_plus_cpa_k4.py`) | Parameter 4 und 5 (Drucker, tty1) | Drucker-/tty-Tests aus Plan 48 C4 mit geaenderten Werten |
 | K5 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §8, `tests/test_plus_cpa_k5.py`) | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
-| K6 | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
+| K6 (**erledigt 2026-12-08**, K6.1-K6.6, `doc/plus/cpa.md` §10-§13, `doc/plan/54a_k6_detail.md`) | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
 
-| K7 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §9) | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv/Emulatorprojekt abgestimmt |
+| K7 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §9) | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv fuer das Emulatorprojekt gebaut (Abstimmung dort *offen*, siehe unten) |
 
 K3 *gemessen* (2026-12-07, `tests/test_plus_cpa_k3.py` 11 bestanden; uebrige CP/A-Tests 38 + 15 bestanden): (a) Standardblock: `kstart` OK, `cpa_lauf probe` und `boot` bestanden;
 (b) Einheit 2 -> D:, Wurzeldiskette in D: -> `login:`, Maske zeigt `0 1 3 2`; dazu Eingabe in der Maske (Einheit 0 fest auf C: mit dreimal Return; Standardblock mit getippter Vertauschung `1 0`);
