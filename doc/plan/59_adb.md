@@ -56,4 +56,6 @@ und `tools/emu.py`, nie pushen).  Zusaetzlich:
 | AP | Stand |
 |----|-------|
 | A0 | **erledigt** 2026-12-09 (`wk_a0.md`, Merge us-adb-a0): `--check adb` OK (0 Ueberlappungen), 93 Funktionen, 85 V7-nah, 8 eigen (alle in `opset`); Module in V7-Linkreihenfolge; Datengliederung |
-| A1 | laeuft |
+| A1 | **erledigt** 2026-12-09 (`wk_a1.md`, Merge us-adb-a1): V7-Geruest baut und bindet (`bau adb`, text 17984/data 2262/bss 3092, opset Platzhalter); 64 von 85 Funktionen befehlsgleich, 4716/5025 Befehle ohne opset (93,9 %); `--xcc` bindet nicht (kein `libc_alt` fuer adb) -> neues AP **A1b**; 4 statt 2 Gastbauten (Eigenfehler `defs.h`, fehlende xcc-Binaries im Worktree) |
+| A2 | laeuft |
+| A1b | offen: `libc_alt` fuer adb, `bau adb --xcc --libc alt` bindet, `vergleich` liefert Byte-Zahlen |
