@@ -132,6 +132,7 @@ CHAR		defcom;
 			    longpr=TRUE;
 			case 'l':
 			    /*search for exp*/
+			    /* Differs from V7: findflg is 1 for the whole search and cleared at the end (and when a match is found) */
 			    findflg=1;
 			    IF eqcom THEN error(BADEQ); FI
 			    dotinc=2; savdot=dot;

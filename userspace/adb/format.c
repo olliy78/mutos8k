@@ -155,10 +155,14 @@ STRING		ifp;
 			OD
 			dotinc=dot-savdot+1; dot=savdot; break;
 
+		    /* Differs from V7: w and W print hex like x and X (the original's switch sends 'w' to the %-8x block and 'W' to
+		     * %-16X; measured: bucket tables 5538, characters 0x77 and 0x57) */
 		    case 'x':
+		    case 'w':
 			printf("%-8x",w); break;
 
 		    case 'X':
+		    case 'W':
 			printf("%-16X", wx); break;
 
 		    case 'Y':
@@ -171,11 +175,9 @@ STRING		ifp;
 			printf("%-16Q", wx); break;
 
 		    case 'o':
-		    case 'w':
 			printf("%-8o", w); break;
 
 		    case 'O':
-		    case 'W':
 			printf("%-16O", wx); break;
 
 		    case 'i':

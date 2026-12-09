@@ -68,7 +68,7 @@ def entfalschen(prog):
     text = open(lst, errors="replace").read()
     weg = []
     while True:
-        falsch = {int(m.group(2), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}\s+DW\s+%[0-9A-F]{4}\s*\nL([0-9A-F]{4}):", text, re.M)
+        falsch = {int(m.group(2), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}\s+DW\s+%[0-9A-F]{4}\s*\n(?:;[^\n]*\n)*L([0-9A-F]{4}):", text, re.M)
                   if int(m.group(1), 16) + 2 == int(m.group(2), 16) and int(m.group(1), 16) < limit} - set(weg)
         if not falsch:
             break
@@ -79,7 +79,21 @@ def entfalschen(prog):
         text = uspace.listing(rp, kp)[0]
         if len(weg) > 200:
             break
-    if weg:
+    # A3: code that only a jump table reaches (switch targets behind an unconditional jump) shows as `DW` runs inside the own code (below the
+    # first libc member the built text is code only): make them code entries, relist, repeat (what `relist` does by hand, but on top of the
+    # false entries dropped above).  A run that directly follows a dropped false entry is skipped (it is the constant word, not code).
+    luecken = []
+    for _ in range(50):
+        neu = sorted({a for a in (int(m.group(1), 16) for m in re.finditer(r"^([0-9A-F]{4})  [0-9A-F ]+?\s+DW\s", text, re.M)) if a < limit}
+                     - set(luecken) - {w + 2 for w in weg} - {w - 2 for w in weg})
+        if not neu:
+            break
+        k = open(kp).read() + "".join("code %04X\n" % a for a in neu)
+        luecken += neu
+        open(kp0 + ".relist", "w").write(k)
+        kp = kp0 + ".relist"
+        text = uspace.listing(rp, kp)[0]
+    if weg or luecken:
         open(lst + ".relist", "w").write(text)
     return weg
 
