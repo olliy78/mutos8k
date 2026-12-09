@@ -68,7 +68,7 @@ def entfalschen(prog):
     text = open(lst, errors="replace").read()
     weg = []
     while True:
-        falsch = {int(m.group(2), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}\s+DW\s+%[0-9A-F]{4}\s*\nL([0-9A-F]{4}):", text, re.M)
+        falsch = {int(m.group(2), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}\s+DW\s+%[0-9A-F]{4}\s*\n(?:;[^\n]*\n)*L([0-9A-F]{4}):", text, re.M)
                   if int(m.group(1), 16) + 2 == int(m.group(2), 16) and int(m.group(1), 16) < limit} - set(weg)
         if not falsch:
             break
@@ -79,7 +79,21 @@ def entfalschen(prog):
         text = uspace.listing(rp, kp)[0]
         if len(weg) > 200:
             break
-    if weg:
+    # A3: code that only a jump table reaches (switch targets behind an unconditional jump) shows as `DW` runs inside the own code (below the
+    # first libc member the built text is code only): make them code entries, relist, repeat (what `relist` does by hand, but on top of the
+    # false entries dropped above).  A run that directly follows a dropped false entry is skipped (it is the constant word, not code).
+    luecken = []
+    for _ in range(50):
+        neu = sorted({a for a in (int(m.group(1), 16) for m in re.finditer(r"^([0-9A-F]{4})  [0-9A-F ]+?\s+DW\s", text, re.M)) if a < limit}
+                     - set(luecken) - {w + 2 for w in weg} - {w - 2 for w in weg})
+        if not neu:
+            break
+        k = open(kp).read() + "".join("code %04X\n" % a for a in neu)
+        luecken += neu
+        open(kp0 + ".relist", "w").write(k)
+        kp = kp0 + ".relist"
+        text = uspace.listing(rp, kp)[0]
+    if weg or luecken:
         open(lst + ".relist", "w").write(text)
     return weg
 
@@ -171,6 +185,7 @@ def tabelle(prog, o, b, ohne):
     lim = LIMIT.get(prog, 0x4800)
     ENTRIES.update(a for a, _ in functions(o) + functions(b))
     gl = ge = gs = mt = 0
+    gleich = []
     print("| Adresse O/B | Modul:Funktion | Byte O/B | Befehle gleich/gesamt | G/A |")
     print("|---|---|---|---|---|")
     mod = {}
@@ -197,7 +212,27 @@ def tabelle(prog, o, b, ohne):
         e[1] += 1
         e[2] += len(ko)
         e[3] += eq
+        if len(bi) and bf[1] == sz:
+            gleich.append((name, a, bf[0], sz))
     print()
+    # A3: the instruction key masks jump targets and addresses, so two case blocks that swap their targets stay `G` (exform: 'w' and 'W' went to the
+    # octal blocks).  Word check over all paired functions of equal size: every differing word must be a relocation (orig - built is one of the few
+    # constant shifts: code before/after the missing module, data, bss); a delta that occurs <= 3 times is listed with its function.
+    ro = os.path.join(ROOT, "userspace", prog, "work", prog + ".raw")
+    rb = os.path.join(os.path.dirname(paths(prog)[1]), os.environ.get("FNV_VAR", "neu_x") + ".raw")
+    if os.path.isfile(ro) and os.path.isfile(rb):
+        raw_o, raw_b = open(ro, "rb").read(), open(rb, "rb").read()
+        dl, bsp = {}, {}
+        for name, ao, ab, sz in gleich:
+            for i in range(0, sz, 2):
+                if raw_o[ao + i:ao + i + 2] != raw_b[ab + i:ab + i + 2]:
+                    d = (int.from_bytes(raw_o[ao + i:ao + i + 2], "big") - int.from_bytes(raw_b[ab + i:ab + i + 2], "big")) & 0xFFFF
+                    dl[d] = dl.get(d, 0) + 1
+                    bsp.setdefault(d, []).append("%s+%X" % (name, i))
+        print("relocation check (differing words of equal-size functions, delta orig-built): " + ", ".join("%04X x%d" % (d, n) for d, n in sorted(dl.items(), key=lambda x: -x[1])))
+        for d, n in dl.items():
+            if n <= 3:
+                print("  rare delta %04X: %s" % (d, " ".join(bsp[d])))
     print("functions G %d of %d paired (+%d placeholders); instructions equal %d of %d (original, all functions)" % (gl, gs, len(mitte), ge, mt))
     for m, (g, n, k, q) in mod.items():
         print("  module %-8s G %d of %d functions, %d of %d instructions equal" % (m, g, n, q, k))

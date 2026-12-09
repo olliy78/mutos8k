@@ -27,6 +27,7 @@ CHAR		*lp;
 INT		maxoff;
 INT		maxpos;
 INT		octal;
+INT		hexflg;
 
 /* symbol management */
 L_INT		localval;
@@ -149,11 +150,16 @@ printtrace(modif)
 		}
 		break;
 
+	    /* Differs from V7: $x selects hex input (hexflg, used in expr.c item) and clears octal; $o and $d clear hexflg
+	     * (measured at 36E2, 36F0, 36FE; the original's switch has the case x in its hash bucket 0, quotient 15) */
+	    case 'x':
+		octal = FALSE; hexflg = TRUE; break;
+
 	    case 'o':
-		octal = TRUE; break;
+		octal = TRUE; hexflg = FALSE; break;
 
 	    case 'd':
-		octal = FALSE; break;
+		octal = FALSE; hexflg = FALSE; break;
 
 	    case 'q': case 'Q': case '%':
 		done();
@@ -334,7 +340,9 @@ getreg(regnam)
 	REG STRING	regptr;
 	CHAR		regnxt;
 	regnxt=readchar();
-	FOR p=reglist; *p->rname; p++
+	/* Differs from V7: the loop stops at the null name of the table; the explicit != 0 gives the original's `testb @r2` (a bare
+	 * *p->rname would load the byte and widen it, 4 bytes more; measured with the host c2 over 11 source forms) */
+	FOR p=reglist; *p->rname != 0; p++
 	DO	regptr=p->rname;
 		IF (regnam == *regptr++) ANDF (regnxt == *regptr)
 		THEN	return(p->roffs);

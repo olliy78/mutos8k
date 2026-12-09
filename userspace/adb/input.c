@@ -68,8 +68,10 @@ STRING		deformat;
 {
 	REG STRING	fptr;
 	REG BOOL	quote;
+	/* Differs from V7: the loop condition is kept in a local (measured: 2 bytes of locals, stored at FFF2, 1B44) */
+	INT		more;
 	fptr=deformat; quote=FALSE;
-	WHILE (quote ? readchar()!=EOR : !eol(readchar()))
+	WHILE (more = (quote ? readchar()!=EOR : !eol(readchar())))
 	DO  IF (*fptr++ = lastc)=='"'
 	    THEN quote = ~quote;
 	    FI

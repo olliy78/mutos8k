@@ -33,7 +33,11 @@ L_INT	adr;
 POS	get(adr, space)
 L_INT		adr;
 {
-	return(access(RD,adr,space,0));
+	/* Differs from V7: the original keeps the result in a local (4 bytes of locals, result stored at FFF2, the second word unused) */
+	INT		w, w1;
+
+	w = access(RD,adr,space,0);
+	return(w);
 }
 
 POS	chkget(n, space)
@@ -60,7 +64,8 @@ L_INT	adr;
 	     w = ptrace(pmode, pid, shorten(adr&~01), value);
 	     IF adr&01
 	     THEN w1 = ptrace(pmode, pid, shorten(adr+1), value);
-		  w = (w>>8)&LOBYTE | (w1<<8);
+		  /* Differs from V7: the byte swap reads the second ptrace result shifted right and the first one shifted left (measured at 0140..0152) */
+		  w = (w1>>8)&LOBYTE | (w<<8);
 	     FI
 	     IF errno
 	     THEN errflg = (space&DSP ? BADDAT : BADTXT);

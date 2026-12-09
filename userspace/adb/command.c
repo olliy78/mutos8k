@@ -23,6 +23,9 @@ INT		mkfault;
 STRING		errflg;
 
 CHAR		lastc;
+/* Not V7: set while the search commands l/L run; item() (expr.c) then makes a quoted constant step by one byte (dotinc=1).
+ * Initialised word 5406 in front of eqformat, set at 050C, cleared at 05C8 and 05E2 (measured) */
+INT		findflg 0;
 /* Differs from V7: default formats are hex ("x"), not octal ("o") */
 CHAR		eqformat[128] "x";
 CHAR		stformat[128] "x\"= \"^i";
@@ -129,6 +132,8 @@ CHAR		defcom;
 			    longpr=TRUE;
 			case 'l':
 			    /*search for exp*/
+			    /* Differs from V7: findflg is 1 for the whole search and cleared at the end (and when a match is found) */
+			    findflg=1;
 			    IF eqcom THEN error(BADEQ); FI
 			    dotinc=2; savdot=dot;
 			    expr(1); locval=expv;
@@ -137,12 +142,13 @@ CHAR		defcom;
 				 IF longpr
 				 THEN w=itol(w,get(inkdot(2),itype));
 				 FI
-				 IF errflg ORF mkfault ORF (w&locmsk)==locval THEN break; FI
+				 IF errflg ORF mkfault ORF (w&locmsk)==locval THEN findflg=FALSE; break; FI
 				 dot=inkdot(dotinc);
 			    POOL
 			    IF errflg
 			    THEN dot=savdot; errflg=NOMATCH;
 			    FI
+			    findflg=FALSE;
 			    psymoff(dot,ptype,"");
 			    break;
 
@@ -169,7 +175,8 @@ CHAR		defcom;
 			    lp--;
 			    getformat(eqcom ? eqformat : stformat);
 			    IF !eqcom
-			    THEN psymoff(dot,ptype,":%8t");
+			    /* Differs from V7: the original prints the tab separately (strings 5515 ":" and 5517 "%8t") */
+			    THEN psymoff(dot,ptype,":"); printf("%8t");
 			    FI
 			    scanform(cntval,(eqcom?eqformat:stformat),itype,ptype);
 		}

@@ -122,7 +122,9 @@ C2_AUS = {"ld": {"R32", "R43"},
          # W10ag: c0 and cc are modelled by c2_c0_s (R130-R133) / c2_cc_s (R93-R96) ONLY (c2_emu_s c0=True / cc=True ignore the general rules), so c2x gets
          # no general letter for them (xpush/--auto gave c0 all letters and c2x applied R4 etc. where the model does not)
          # A1b: adb, like c1 and c2 (the shipped c2 built it): ALL model rules off (measured: with all general letters 42 of 85 functions G, wk_a1b.md)
-         "adb": {"R%d" % k for k in range(1, 134)} | {"R5T"},
+         # A3: except R130 (`inc SP,#%A ; push` -> `inc SP,#%8 ; ld @SP,x`, c2x letter b of the variant c2xc0): the original has the merged form in unox (`exit(16)`
+         # behind the 5-argument execl; the shipped c2's atoh knows no capital hex digit).  One site in adb (measured: the 12 functions equal with it, unox differs without).
+         "adb": ({"R%d" % k for k in range(1, 134)} - {"R130"}) | {"R5T"},
          "c0": {"R%d" % k for k in range(1, 101)},
          # W10ah: for cc R93-R96 stay ON (c2x letter y, c2_cc_s); everything else is off
          "cc": {"R%d" % k for k in range(1, 101)} - {"R93", "R94", "R95", "R96"},
@@ -165,7 +167,7 @@ C2_MIT_C1 = ("c1", "cmp", "icheck", "dcheck", "dd", "getty")
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0 - {"R130"} if name == "adb" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
 
 
 def pfad(name, *teile):
@@ -320,6 +322,8 @@ def xcc_einstellung(name, v):
     return dict(bins, flags=fl)
 
 
+# A3: the module of `adb` that holds the one site of R130 (c2x letter b): format.c, function unox
+ADB_B_MODULE = ("format.c",)
 # W7w: the modules of `as` that hold a site of the c2xas rules (letter D): mkpair (as_misc), yylex (as_lex), cpool (as_dir)
 AS_D_MODULE = ("as_misc.c", "as_lex.c", "as_dir.c")
 
@@ -350,6 +354,10 @@ def xcc_je_modul(name, v, ar, einst):
         fl[f] = einst["flags"] if any(k in c2gegen.FLAGBUCHSTABE for k in cnt) else None
         if fl[f] is not None and f[:-2] in c2gegen.SHARE_MODS:
             fl[f] += "S"        # W10z: shared strings above a heap use of XTHR (as_code fits only with them)
+    if name == "adb":       # A3: the host model has no R130 (c2_c0_s only), but format.c (unox: `inc SP,#%A ; push`) needs c2xc0 -xb; the other modules stay plain
+        for f in ADB_B_MODULE:
+            if f in fl:
+                fl[f] = einst["flags"]
     if name == "as":        # W7w (13th step): the modules with a rule of c2xas (letter D) go through c2x even without a model site;
         for f in AS_D_MODULE:       # measured on the host: with the as letters and without D the output equals the shipped c2 (byte for byte)
             if f in fl:

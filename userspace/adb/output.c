@@ -11,6 +11,9 @@
 INT		mkfault;
 INT		infile;
 INT		outfile 1;
+/* Not V7: set by printins (opset.c) while a Z8000 instruction is printed; printdbl then writes the hex prefix '%' instead of '#'
+ * (initialised word 67EC between outfile and printptr, measured; cleared by error() in main.c) */
+INT		hexpfx 0;
 INT		maxpos;
 
 CHAR		printbuf[MAXLIN];
@@ -90,9 +93,11 @@ printf(fmat,a1)
 	STRING		fptr, s;
 	INT		*vptr;
 	L_INT		*dptr;
+	/* Differs from V7: rptr and decpt are never used (the float case is gone) but the original still has their 4 bytes of locals */
+	L_REAL		*rptr;
 	INT		width, prec;
 	CHAR		c, adj;
-	INT		x, n;
+	INT		x, decpt, n;
 	L_INT		lx;
 	CHAR		digits[64];
 
@@ -105,7 +110,7 @@ printf(fmat,a1)
 		 width=convert(&fptr);
 		 IF *fptr=='.' THEN fptr++; prec=convert(&fptr); ELSE prec = -1; FI
 		 digitptr=digits;
-		 dptr=vptr; lx = *dptr; x = *vptr++;
+		 dptr=rptr=vptr; lx = *dptr; x = *vptr++;
 		 s=0;
 		 switch (c = *fptr++) {
 
@@ -114,10 +119,11 @@ printf(fmat,a1)
 			printnum(x,c,10); break;
 		    case 'o':
 			printoct(0,x,0); break;
+		    /* Differs from V7: q and Q (signed octal in V7) print hex like x and X; the original has one switch entry for each
+		     * pair (measured: table 67F0, entries 'q' and 'x' -> 2DEA, 'Q' and 'X' -> 2E3E), and the literal 'x' as format letter */
 		    case 'q':
-			lx=x; printoct(lx,-1); break;
 		    case 'x':
-			printdbl(0,x,c,16); break;
+			printdbl(0,x,'x',16); break;
 		    case 'Y':
 			printdate(lx); vptr++; break;
 		    case 'D':
@@ -126,7 +132,6 @@ printf(fmat,a1)
 		    case 'O':
 			printoct(lx,0); vptr++; break;
 		    case 'Q':
-			printoct(lx,-1); vptr++; break;
 		    case 'X':
 			printdbl(lx,'x',16); vptr++; break;
 		    case 'c':
@@ -138,13 +143,12 @@ printf(fmat,a1)
 		    case 'F':
 			error("no floating operations");
 			break;
+		    /* Differs from V7: m, M, T and t share one entry (table 67F0, 2E6C): M also aligns to the column grid like T */
 		    case 'm':
-			vptr--; break;
 		    case 'M':
-			width=x; break;
 		    case 'T':
 		    case 't':
-			IF c=='T'
+			IF c=='T' ORF c=='M'
 			THEN width=x;
 			ELSE vptr--;
 			FI
@@ -249,19 +253,26 @@ printoct(o,s)
 printdbl(lx,ly,fmat,base)
 INT lx, ly; char fmat; int base;
 {	int digs[20]; int *dptr; char k;
-	/* Differs from V7: long instead of double arithmetic (the original links no floating point support); A3 refines */
-	L_INT f ,g; long q;
+	/* Not V7: reconstructed from the MUTOS binary (listing address 31D8).  V7 computes with double (L_REAL f, g; long q) and
+	 * a float library; the original uses long only.  The counter cnt (128, minus base per digit) limits the number of digits;
+	 * a negative remainder (f is signed) is corrected by one unit of the quotient.  'x' prints '%' while a Z8000 instruction
+	 * is being printed (hexpfx, set by printins) and '#' otherwise. */
+	L_INT f, q; int cnt = 128;
 	dptr=digs;
 	IF fmat!='D'
 	THEN	f=leng(lx); f *= itol(1,0); f += leng(ly);
-		IF fmat=='x' THEN *digitptr++='#'; FI
+		IF fmat=='x' THEN *digitptr++ = (hexpfx ? '%' : '#'); FI
 	ELSE	f=itol(lx,ly);
 		IF f<0 THEN *digitptr++='-'; f = -f; FI
 	FI
-	WHILE f
-	DO  q=f/base; g=q;
-	    *dptr++ = f-g*base;
+	WHILE f ANDF cnt
+	DO  q=f/base;
+	    *dptr = f%base;
 	    f=q;
+	    IF *dptr<0
+	    THEN *dptr += base; f--;
+	    FI
+	    dptr++; cnt -= base;
 	OD
 	IF dptr==digs THEN *dptr++=0; FI
 	WHILE dptr!=digs

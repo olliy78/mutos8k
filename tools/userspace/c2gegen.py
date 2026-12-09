@@ -118,7 +118,7 @@ VARIANTEN = {"c2x": ("C2X",),                                   # base variant: 
              "c2xas": ("C2X", "C2X_AS"),                        # W7w: as (D), mkpair rule `and rN,#%FFFF` (c2x_as/c27.c, 11th step)
              "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
 GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E", "C2X_CPP": "P", "C2X_C1": "12MHB", "C2X_K": "K", "C2X_AS": "D"}
-PROGRAMM_VARIANTE = {"c1": "c2xc1", "cmp": "c2xc1", "icheck": "c2xc1", "dcheck": "c2xc1", "dd": "c2xc1", "getty": "c2xc1", "mkfs": "c2xc1", "sh": "c2xc1", "ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz", "as": "c2xas"}
+PROGRAMM_VARIANTE = {"c1": "c2xc1", "cmp": "c2xc1", "icheck": "c2xc1", "dcheck": "c2xc1", "dd": "c2xc1", "getty": "c2xc1", "mkfs": "c2xc1", "sh": "c2xc1", "ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz", "as": "c2xas", "adb": "c2xc0"}
 
 
 def c2x_variante(name):
