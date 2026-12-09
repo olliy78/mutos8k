@@ -185,6 +185,7 @@ def tabelle(prog, o, b, ohne):
     lim = LIMIT.get(prog, 0x4800)
     ENTRIES.update(a for a, _ in functions(o) + functions(b))
     gl = ge = gs = mt = 0
+    gleich = []
     print("| Adresse O/B | Modul:Funktion | Byte O/B | Befehle gleich/gesamt | G/A |")
     print("|---|---|---|---|---|")
     mod = {}
@@ -211,7 +212,27 @@ def tabelle(prog, o, b, ohne):
         e[1] += 1
         e[2] += len(ko)
         e[3] += eq
+        if len(bi) and bf[1] == sz:
+            gleich.append((name, a, bf[0], sz))
     print()
+    # A3: the instruction key masks jump targets and addresses, so two case blocks that swap their targets stay `G` (exform: 'w' and 'W' went to the
+    # octal blocks).  Word check over all paired functions of equal size: every differing word must be a relocation (orig - built is one of the few
+    # constant shifts: code before/after the missing module, data, bss); a delta that occurs <= 3 times is listed with its function.
+    ro = os.path.join(ROOT, "userspace", prog, "work", prog + ".raw")
+    rb = os.path.join(os.path.dirname(paths(prog)[1]), os.environ.get("FNV_VAR", "neu_x") + ".raw")
+    if os.path.isfile(ro) and os.path.isfile(rb):
+        raw_o, raw_b = open(ro, "rb").read(), open(rb, "rb").read()
+        dl, bsp = {}, {}
+        for name, ao, ab, sz in gleich:
+            for i in range(0, sz, 2):
+                if raw_o[ao + i:ao + i + 2] != raw_b[ab + i:ab + i + 2]:
+                    d = (int.from_bytes(raw_o[ao + i:ao + i + 2], "big") - int.from_bytes(raw_b[ab + i:ab + i + 2], "big")) & 0xFFFF
+                    dl[d] = dl.get(d, 0) + 1
+                    bsp.setdefault(d, []).append("%s+%X" % (name, i))
+        print("relocation check (differing words of equal-size functions, delta orig-built): " + ", ".join("%04X x%d" % (d, n) for d, n in sorted(dl.items(), key=lambda x: -x[1])))
+        for d, n in dl.items():
+            if n <= 3:
+                print("  rare delta %04X: %s" % (d, " ".join(bsp[d])))
     print("functions G %d of %d paired (+%d placeholders); instructions equal %d of %d (original, all functions)" % (gl, gs, len(mitte), ge, mt))
     for m, (g, n, k, q) in mod.items():
         print("  module %-8s G %d of %d functions, %d of %d instructions equal" % (m, g, n, q, k))
