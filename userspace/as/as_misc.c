@@ -123,7 +123,7 @@ char *q;
 	fl = 0;
 	/* W7w: layout as in the original (measured with the host c2: 0 differing lines).  The outer switch only selects K and jumps to
 	   `again`, which stands behind it; the inner switch has its bodies in the order 8/0x4000, 1/2, 0x40 (the original body order);
-	   the default of the outer switch goes to `out`, which ORs FL (0 then) into *R. */
+	   the default of the outer switch returns (15th step: a jump to the cret block, 1874). */
 	switch (*(q + 2)) {
 	case 14:
 	case 21:
@@ -149,7 +149,7 @@ char *q;
 	case 119:
 		goto again;
 	default:
-		goto out;
+		return;		/* 15th step: the original jumps to the final jp cret (1874), not to the OR of FL */
 	}
 again:
 	t = g90b0[k];

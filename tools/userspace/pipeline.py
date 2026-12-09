@@ -408,10 +408,10 @@ def cmd_xccgap(a):
 
 
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
-# `xccalle`.  `as` is only a sample (4140 of 5891 instructions expected, never byte-identical), so it is not in this list.
+# `xccalle`.  W7w (15th step): `as` is byte-identical too (35798 of 35798) and is in the list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1").split()   # W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
-XCC_STICHPROBE = ("as",)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1 as").split()   # W7w15: + as; W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+XCC_STICHPROBE = ()       # programs not yet byte-identical (none since W7w step 15)
 # W10ar: sh is built from the V7 source variant v7fix (doc/userspace/sh.md): bau --variante v7fix gives work/bau/v7fix.bin, compared with --ist v7fix
 XCC_VARIANTE = {"sh": "v7fix"}
 

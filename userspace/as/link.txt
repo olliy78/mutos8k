@@ -7,5 +7,6 @@ as_misc.c
 as_code.c noopt
 as_main.c
 as_dir.c
+as_ini.c
 as_tab.c noopt
 as_hash.c

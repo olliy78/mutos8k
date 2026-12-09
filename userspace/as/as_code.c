@@ -69,7 +69,9 @@ register struct mncl *mn;
 	case 51:
 	case 97:
 		if (*mn->mc_name == 'S')
-			g9276 = g9278 = 0;
+			g9278 = g9276 = 0;	/* 15th step: the original stores g9276 first */
+	default:	/* 15th step: the table default is the end jump of the switch body (original 1CE4); an empty statement, no second jump */
+		;
 	}
 	g90e2 = g90b0[g90c4];
 	ty = *g90e2;
@@ -101,6 +103,7 @@ len1:
 				if (g9278)
 					g9046 += 2;
 			}
+		default:	/* W7w (15th step): the table default (69B4..) is this break (original 1DE4), not the end of the switch */
 			break;
 		case 21:
 			g90e2 = g90b0[1];
@@ -464,8 +467,8 @@ L29DA:
 		xp = cws;
 		yp = rws;
 		while (xp < cwp) {
-			/* W7w: the original format is "%04x%c %04x %04x\n" (one byte shorter); kept as is until the data-table placement is solved, see doc/userspace/wk_w7w.md step 14 */
-			fprintf(lstfile, "%04x %c %04x %04x\n", g9046, segch[g90d0], *xp, *yp);
+			/* W7w (15th step): format as in the original (6BB4): no blank between the address and the section letter */
+			fprintf(lstfile, "%04x%c %04x %04x\n", g9046, segch[g90d0], *xp, *yp);
 			xp++;
 			yp++;
 		}

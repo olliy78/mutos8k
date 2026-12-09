@@ -252,6 +252,29 @@ Gesamtbau (3): 34358 von 35798 Byte gleich an gleicher Stelle (vorher 33830), te
   stehen im Original NACH den Zeichenketten (6F72), im Bau davor (6E4F: 26 Byte Tabellen eingeschoben).  Die Korrektur ist deshalb NICHT uebernommen (Kommentar in `as_code.c`); die Tabellenlage ist die naechste Aufgabe.
 * `as` bleibt in `XCC_STICHPROBE`, nicht in `XCC_GLEICH`.
 
+## Fuenfzehnter Schritt: Datenlage, `kwlook`, `iniput`, `symdump` -- `as` BYTEGLEICH (35798 von 35798)
+
+Gesamtbau (3), `bau as --xcc --libc alt`: text 22092, data 13706, bss 17744, **35798 von 35798 Byte gleich**, `fnvergleich.py fdiff as`: 0 Zeilen (vorher 34358).  Alles *gemessen*.
+* **Ursache der Datenabweichung (gemessen, `as.raw` gegen Bau, `difflib` ueber den Datenteil):** `as_dir.c` war im Original ZWEI Module.  Das Original hat hinter `secdir`-Tabelle (6E40) ein Wort 0 (6E48),
+  dann den Zeichenpool von `symout`..`inibeg` (bis `overflow of __constk__`, 6F64), dann ein Pad-Byte, `zl1` (long 0), die Sprungtabellen von `iniput`/`inibyte`/`nodeset` (6F6A..6F81) und erst DANACH die
+  Zeichen von `iniput`..`nodeset` (6F82 `'?' not supported`).  c1 legt Zeichenketten gesammelt ans MODULENDE; ein Modul kann diese Reihenfolge nicht erzeugen.  Neu: `as_ini.c` (ab `long zl1`: `iniput`, `inibyte`,
+  `textsec`, `labtyp`, `nodeset`), `link.txt`: `as_dir.c as_ini.c`.  `AS_D_MODULE` bleibt (`cpool` liegt in `as_dir.c`).
+* **`zl0`:** das Wort 0 bei 6E48 ist KEIN Literal `""` (die Zeichenketten fangen erst bei 6E4A an, mit `%s \n`): `outbyte` schreibt `&zl0` (`int zl0 = 0;` vor `outbyte`), nicht `""`.
+* **`as_code.c:467`:** Format `"%04x%c %04x %04x\n"` (Original 6BB4) uebernommen; mit der Modulteilung stimmt die Tabellenlage und data bleibt 13706.
+* **`as_y.c`:** die vier `yydebug`-`fprintf` schreiben nach `stderr` (Original `PUSH #8B42` = `_iob` + 16, `as_lex` benutzt dasselbe `%10+__iob`), nicht `stdout` (8B3A).  Die Kommentarbehauptung "stdout" (W10ac) war falsch.
+* **Sprungtabellen in `encode` (`as_code.c`):** im Original zeigt der Tabellen-`default` auf ein `break` (1DE4 bzw. 1CE4: `jp` auf das Ende), im Bau auf das Ende (1E24 bzw. 1D52).  Erstes Switch (Laengenpass):
+  `default:` vor dem `break` der Gruppe `len1`.  Zweites Switch (`case 51/97`): `default: ;` hinter dem `if` -- `default: break;` gab +4 Byte (c0 haengt hinter das Switch-Statement ohnehin ein `branch(brklab)`; Bau 2 mit `break;`: text +4).
+  Ausserdem Reihenfolge der Kettenzuweisungen: `g9278 = g9276 = 0` (Original speichert 9276 zuerst), `g8d0e = g8d0c = 0` in `inifin` (Original 8D0C zuerst).
+* **`opclass`:** `default: return;` statt `goto out` (Original `JR L1874` = der `jp cret`, nicht der OR von FL); die Befehlsfolge war gleich, nur das Sprungziel wich ab (fdiff maskiert Sprungziele < 4800 nicht, c2fnvgl normalisiert sie -- das war der Grund, warum es bei 0 Zeilen blieb).
+* **`kwlook` (46DA), 0 Abweichungen:** Quellform mit EINEM `return (0)` (Marke `ret0:` im ersten `if`-Block) und `goto ret0` fuer alle anderen Fehlschlaege (gemessen: 17 -> 0 am Host mit c2xas); dazu die c1-Reihenfolge der Original-Bloecke:
+  Klassenkette (`p >= ctab1` -> `goto chain`), kw-Zweig, `ct1`, `mn`, danach `chain:` (`p < ctab2` -> `ct1`, `p >= mnem` -> `mn`) und `dollar:` am Ende.  Varianten ohne diese Blockreihenfolge (alle `goto ret0` bei alter Reihenfolge) gaben 26.
+* **`iniput` (40A4):** `goto fin;` statt des ersten `return;` und `fin: return;` hinter `*a = -1;` -> `JP L427A` wie im Original (der Gesamtbau bestaetigt, das Schnipsel-Ergebnis des Vierzehnten Schritts maskierte `cret`).
+* **`symdump` (38B6):** die Widerspruchsfrage (Zeichenketten `0x%x`#2 vor `Number`, Block `Number`/`return` VOR dem Schleifenkoerper) loest eine Goto-Form: Koerper textlich zuerst, Ende `goto test;`, `test: if ((char *)++p < gc79e + 16) goto loop;`, danach `fprintf(Number)`.
+  Der Koerper endet dann mit einem `jbr`, der Befehl vor dem Testetikett ist ein Sprung, also verschiebt `codemove()` den Testblock samt `Number`-Aufruf und `return` an den Eintrittssprung (statt `ivloop` die Schleife umzukehren).
+  Gemessen am Host (c2 serienmaessig, c1-Text von `as_main`): `while`/`for(;;)`-Formen 14 Zeilen, Goto-Form 0 (Hand-c1-Texte A-F; nur die Form mit Eintrittssprung und Rueckspung auf dasselbe Testetikett gab 0).
+* Verbrauch: 4 Schnipsel-Gastlaeufe, 3 Gesamtbauten (413 s, 413 s, 420 s); Bau 1 (35687/35798) zeigte noch `symdump`, `stderr`, die Tabellen-Defaults und die Kettenzuweisungen; Bau 2 (text +4) den `default: break;`-Fehler.
+* `as` ist jetzt in `pipeline.XCC_GLEICH` (54 Programme, `XCC_STICHPROBE` leer), `tests/test_userspace_pipeline.py` angepasst; `pipeline.py --check as` OK, `pytest tests/test_hostc2.py tests/test_c2x_varianten.py tests/test_userspace_pipeline.py`: 20 passed, 1 skipped.
+
 ## Offen
 1. (erledigt im Dreizehnten Schritt: yylex/cpool/mkpair mit Regeln D.)  Ehemals c2x-Punkte: `default`-Lage in `yylex` (4 B), `mkpair` (`and r3,#%FFFF`), Blocklage in `cpool` (`inlist`/`iniput` sind seit dem Zwoelften Schritt Quellformen).  Die R5-Frage ist durch `C2_AUS` erledigt.
 2. Der libc-Code ist gleich (54F4/551A in `sizes` nur eine Kartenluecke des Bau-Listings).  Was zur Bytegleichheit fehlt, sind die text-Abweichungen
@@ -259,3 +282,4 @@ Gesamtbau (3): 34358 von 35798 Byte gleich an gleicher Stelle (vorher 33830), te
 3. Host-c2 (`tools/userspace/hostc2.py`, Bericht `doc/userspace/wk_w7w_hostc2.md`): c2 und alle c2x-Varianten laufen nativ; Experimente an `codemove()`/ivloop brauchen keinen Gastlauf mehr (Sekunden statt 6 + 25 min).
 4. Fuer Bytegleichheit von `as` fehlen nur noch die Datenpunkte 1 und 2 des Dreizehnten Schritts (Format in `as_code.c:467`, Stringreihenfolge `symdump`); danach `as` in `XCC_GLEICH`.
 5. (Vierzehnter Schritt) Offen fuer Bytegleichheit von `as`: `kwlook` (57 Zeilen), `iniput` (`jp L427A`), `symdump` (Zeichenkettenreihenfolge gegen Blocklage), Lage der Sprungtabellen von `as_dir` (im Original nach den Zeichenketten), danach das Format in `as_code.c:467`.
+6. (Fuenfzehnter Schritt) ERLEDIGT: Datenlage (Modulteilung `as_ini.c`, `zl0`, `stderr`, Format), `kwlook`, `iniput`, `symdump`, Sprungtabellen-Defaults, `opclass`-Default: `as` ist BYTEGLEICH (35798/35798) und in `XCC_GLEICH`.  Offen bleibt nur, den W7w-Zweig `us-wk-w7w` zu mergen (nicht Teil dieses Auftrags) und `adb` (`wk_w10x`-Liste).

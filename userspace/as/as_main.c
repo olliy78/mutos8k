@@ -520,17 +520,21 @@ symdump()
 		fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, symnbuf);
 	}
 	fprintf(lstfile, "\n\tLOCAL SYMBOLS:\n");
+	/* W7w (15th step): goto form, measured with the host c2 (0 differing lines): the body stands BEFORE the final fprintf (c0 writes
+	   the string literals in source order: second "0x%x" before "Number"), the body ends with a jump to the test (the preceding
+	   instruction of the test label is then a jump, so c2's codemove moves the test block together with the Number call and the
+	   return up to the entry jump instead of inverting the loop). */
 	p = (struct sym *)symend;
-	for (;;) {
-		p++;
-		if ((char *)p >= gc79e + 16) {
-			fprintf(lstfile, "\n\n\tNumber of input lines:\n");
-			return;
-		}
-		d = symnbuf;
-		s = p->s_name;
-		for (i = 0; i < 8; i++)
-			*d++ = *s++;
-		fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, symnbuf);
-	}
+	goto test;
+loop:
+	d = symnbuf;
+	s = p->s_name;
+	for (i = 0; i < 8; i++)
+		*d++ = *s++;
+	fprintf(lstfile, "0x%x\t0x%x\t0x%x\t0x%x\t\t%s\n", p->s_t, p->s_v, p->s_x, p->s_w, symnbuf);
+	goto test;
+test:
+	if ((char *)++p < gc79e + 16)
+		goto loop;
+	fprintf(lstfile, "\n\n\tNumber of input lines:\n");
 }

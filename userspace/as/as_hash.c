@@ -103,6 +103,8 @@ int ind;
 /* kwlook (original 46DA): look the name S up in the table (hashfind(s, 1)) and return the token of an entry of the
    keyword (706E..), condition (7102..), flag (722E..) or mnemonic (729A..) table; sets yylval and the scanner state.
    The original performs the lookup twice (the first result is thrown away). */
+/* W7w (15th step): block order as in the original (host c2xas: 0 differing lines): the one `return (0)` carries the label ret0 and
+   stands behind the first lookup, every other failure is `goto ret0`; the class chain (ctab2/mnem) and the `$` test come last. */
 kwlook(s)
 char *s;
 {
@@ -112,21 +114,18 @@ char *s;
 	register struct ctent *cp;
 	register int *q;
 
-	if ((p = hashfind(s, 1)) == 0)
+	if ((p = hashfind(s, 1)) == 0) {
+ret0:
 		return (0);
+	}
 	if ((p = hashfind(s, 1)) == 0)
-		return (0);
+		goto ret0;
 	if (p < (char *)kwtab || p >= (char *)&pass)
-		return (0);
+		goto ret0;
 	if (g9044)
 		goto dollar;
-	if (p >= (char *)ctab1) {
-		if (p < (char *)ctab2)
-			goto ct1;
-		if (p >= (char *)mnem)
-			goto mn;
-		goto dollar;
-	}
+	if (p >= (char *)ctab1)
+		goto chain;
 	yylval = (int)p;
 	if (((struct kwent *)p)->k_tok == 15) {
 		stpush();
@@ -171,9 +170,14 @@ m1:
 	yylval = (int)mp;
 	g90e0 = (int)mp;
 	return (0x131);
+chain:
+	if (p < (char *)ctab2)
+		goto ct1;
+	if (p >= (char *)mnem)
+		goto mn;
 dollar:
 	if (yytext[0] != '$')
-		return (0);
+		goto ret0;
 	cp = (struct ctent *)p;
 	yylval = cp->c_val;
 	return (cp->c_tok);
