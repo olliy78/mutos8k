@@ -51,10 +51,17 @@ getsig(sig)
 
 INT		userpc=1;
 
+/* Differs from V7: single stepping (runmode SINGLE, request 9) first checks whether the PC stands on a breakpoint instruction
+ * (scanbkpt(endhdr[pc]), measured 3FAE..3FCE).  If so the process is continued instead (runmode CONTIN) and rflag remembers
+ * to switch back to SINGLE after the stop (40A2: TEST rflag ; runmode=SINGLE); the loop count is then not raised again
+ * (4060: loopcnt++ only if rflag is 0).  Reason (*assumption*): the BPT word 0x7C06 is in memory at the PC, a single step
+ * would execute it and report SIGTRC at PC+2 without having run the original instruction.  A stop with runmode SINGLE is never
+ * taken for a breakpoint hit (4014: CP runmode,#9 ; JR Z), and rc is cleared (4090, 407A). */
 runpcs(runmode, execsig)
 {
 	INT		rc;
 	REG BKPTR	bkpt;
+	INT		rflag;
 	IF adrflg
 	THEN userpc=shorten(dot);
 	FI
@@ -67,22 +74,28 @@ runpcs(runmode, execsig)
 		printf("\ncontinue %d %d\n",userpc,execsig);
 #endif
 		stty(0,&usrtty);
+		rflag=0;
+		IF runmode==SINGLE ANDF scanbkpt(endhdr[pc])
+		THEN runmode=CONTIN; rflag=1;
+		FI
 		ptrace(runmode,pid,userpc,execsig);
 		bpwait(); chkerr(); readregs();
 
 		/*look for bkpt*/
-		IF signo==0 ANDF (bkpt=scanbkpt(endhdr[pc]-2))
+		IF signo==0 ANDF (bkpt=scanbkpt(endhdr[pc]-2)) ANDF runmode!=SINGLE
 		THEN /*stopped at bkpt*/
 		     userpc=endhdr[pc]=bkpt->loc;
 		     IF bkpt->flag==BKPTEXEC
 			ORF ((bkpt->flag=BKPTEXEC, command(bkpt->comm,':')) ANDF --bkpt->count)
-		     THEN execbkpt(bkpt); execsig=0; loopcnt++;
-			  userpc=1;
+		     THEN execbkpt(bkpt); execsig=0;
+			  IF rflag==0 THEN loopcnt++; FI
+			  userpc=1; rc=0;
 		     ELSE bkpt->count=bkpt->initcnt;
 			  rc=1;
 		     FI
 		ELSE rc=0; execsig=signo; userpc=1;
 		FI
+		IF rflag THEN rflag=0; runmode=SINGLE; FI
 	OD
 	return(rc);
 }
@@ -129,6 +142,8 @@ BKPTR	bkptr;
 	stty(0,&usrtty);
 	ptrace(SINGLE,pid,bkptloc,0);
 	bpwait(); chkerr();
+	/* Differs from V7: the registers are read again after the step (measured 422C, CALL readregs before the WIUSER) */
+	readregs();
 	ptrace(WIUSER,pid,bkptloc,BPT);
 	bkptr->flag=BKPTSET;
 }
@@ -240,13 +255,14 @@ readregs()
 {
 	/*get REG values from pcs*/
 	REG i;
-	/* Differs from V7: 18 Z8000 registers (provisional, A2) */
+	/* Differs from V7: 18 Z8000 registers (the reglist entries before the terminator; measured: CP R13,#12 at 4570) */
 	FOR i=0; i<18; i++
 	DO endhdr[reglist[i].roffs] =
 		    ptrace(RUREGS, pid, 2*(512+reglist[i].roffs), 0);
 	OD
 
-	/* floating point state: still read (measured: loop 4..0x35 in readregs), only not printed */
+	/* floating point state: still read (measured: loop 4..0x35 in readregs, unsigned compare because FROFF is a pointer, see defs.h),
+	 * only not printed */
 	FOR i=FROFF; i<FRLEN+FROFF; i++
 	DO corhdr[i] = ptrace(RUREGS,pid,i,0); OD
 }

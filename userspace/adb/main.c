@@ -10,6 +10,10 @@
 
 MSG		NOEOR;
 
+/* Not V7: option -m, the object file is treated as raw data (setup.c setsym); measured: initialised data word 55EE, set to 1
+ * at 1DBC when the argument "-m" (string 55F3) is seen.  Meaning inferred from its single use in setsym (*assumption*). */
+INT		mflag=0;
+
 INT		mkfault;
 INT		executing;
 INT		infile;
@@ -27,7 +31,9 @@ L_INT		datbas;
 L_INT		stksiz;
 STRING		errflg;
 INT		exitflg;
-INT		magic;
+/* Differs from V7: unsigned (measured 1CA4: XOR R2,R2 = zero extension when stored into the long var[VARM]; the magic numbers 0xE8xx
+ * would otherwise print as negative longs) */
+POS		magic;
 L_INT		entrypt;
 
 CHAR		lastc;
@@ -87,6 +93,8 @@ REG INT		argc;
 	WHILE argc>1
 	DO	IF eqstr("-w",argv[1])
 		THEN	wtflag=2; argc--; argv++;
+		ELIF eqstr("-m",argv[1])
+		THEN	mflag=1; argc--; argv++;
 		ELSE	break;
 		FI
 	OD
