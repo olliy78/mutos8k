@@ -34,8 +34,9 @@ L_INT		localval;
 /* breakpoints */
 BKPTR		bkpthead;
 
-/* Differs from V7: Z8000 register list, 18 entries ps pc sp fp r13..r0 (order and offsets measured at 68A4;
- * the offsets are the PROVISIONAL values of defs.h, A2 measures them against the kernel trap frame) */
+/* Differs from V7: Z8000 register list, 18 entries ps pc sp fp r13..r0 and a terminating entry 0,0 (the table is 19 entries =
+ * 76 bytes at 68A4; the loops of printregs and getreg stop at the null name; order and offsets measured at 68A4, offsets
+ * confirmed against the kernel trap frame, see defs.h) */
 REGLIST reglist [] {
 		"ps", ps,
 		"pc", pc,
@@ -55,6 +56,7 @@ REGLIST reglist [] {
 		"r2", r2,
 		"r1", r1,
 		"r0", r0,
+		0, 0,
 };
 
 char		lastc;
@@ -196,7 +198,10 @@ printtrace(modif)
 		return;
 
 	    case 'c': case 'C':
-		frame=(adrflg?adrval:endhdr[rfp])&EVEN; lastframe=0;
+		/* Differs from V7 only in the frame pointer: measured 380C (DEC R2,#16 = word -8 of the block): the original reads r5 as
+		 * V7 does, not the Z8000 frame pointer r14 (rfp) that item() in expr.c uses; so $c follows r5 (looks like an
+		 * unadapted V7 line, kept because the original binary has it) */
+		frame=(adrflg?adrval:endhdr[r5])&EVEN; lastframe=0;
 		callpc=(adrflg?get(frame+2,DSP):endhdr[pc]);
 		WHILE cntval--
 		DO	chkerr();
@@ -315,7 +320,7 @@ printregs()
 	REG REGPTR	p;
 	INT		v;
 
-	FOR p=reglist; p < &reglist[18]; p++
+	FOR p=reglist; p->rname; p++
 	DO	printf("%s%8t%x%8t", p->rname, v=endhdr[p->roffs]);
 		valpr(v,(p->roffs==pc?ISYM:DSYM));
 		printc(EOR);
@@ -329,7 +334,7 @@ getreg(regnam)
 	REG STRING	regptr;
 	CHAR		regnxt;
 	regnxt=readchar();
-	FOR p=reglist; p<&reglist[18]; p++
+	FOR p=reglist; *p->rname; p++
 	DO	regptr=p->rname;
 		IF (regnam == *regptr++) ANDF (regnxt == *regptr)
 		THEN	return(p->roffs);

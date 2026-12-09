@@ -24,7 +24,7 @@ TYPE	struct bkpt	BKPT;
 TYPE	BKPT		*BKPTR;
 
 
-/* file address maps */
+/* file address maps; 6 longs and the file descriptor = 26 bytes (measured: txtmap at 6C8C, f2 at 6CA0, ufd at 6CA4; datmap at 6CA6, f2 at 6CBA, ufd at 6CBE, setsym 45AC / setcor 47BA) */
 struct map {
 	L_INT	b1;
 	L_INT	e1;
@@ -42,6 +42,7 @@ struct symslave {
 	INT	typslave;
 };
 
+/* breakpoint: measured layout (runpcs 3F6E, setbp 43D8: loc +0, ins +2, count +4, initcnt +6, flag +8, comm +10 (MAXCOM 64), nxtbkpt +0x4A) */
 struct bkpt {
 	INT	loc;
 	INT	ins;
@@ -54,6 +55,7 @@ struct bkpt {
 
 TYPE	struct reglist	REGLIST;
 TYPE	REGLIST		*REGPTR;
+/* one entry of reglist[]: name pointer, word offset from the end of the user block (4 bytes, measured: stride 4 in printregs 3E3A) */
 struct reglist {
 	STRING	rname;
 	INT	roffs;
