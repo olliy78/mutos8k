@@ -1,0 +1,60 @@
+; fmttest -- CP/A test program of plan 57 F1: formats cylinders of a floppy with the track writer FMTRK (fmtrk.inc is appended by the test)
+; Parameter block at 0103H (patched by the test): drive (0 = A:), mode (0 MFM, 1 FM), nsec, size code, gap 3, first cyl, last cyl, heads, fill, FM/MFM
+	.Z80
+	CSEG
+BDOS	EQU	5
+	JP	START
+PARM:	DEFB	1,0,9,2,70,0,1,2,0E5H
+START:	LD	SP,STK
+	LD	A,(PARM)
+	LD	(FZ_DRV),A
+	LD	A,(PARM+1)
+	LD	(FZ_MODE),A
+	LD	A,(PARM+2)
+	LD	(FZ_NSEC),A
+	LD	A,(PARM+3)
+	LD	(FZ_N),A
+	LD	A,(PARM+4)
+	LD	(FZ_G3),A
+	LD	A,(PARM+8)
+	LD	(FZ_FILL),A
+	LD	A,(PARM+5)
+	LD	(CYL),A
+LOOPC:	LD	A,(CYL)
+	LD	(FZ_C),A
+	XOR	A
+	LD	(HEAD),A
+LOOPH:	LD	A,(HEAD)
+	LD	(FZ_H),A
+	CALL	FMT_TRACK
+	OR	A
+	JR	NZ,FAIL
+	LD	A,(HEAD)
+	INC	A
+	LD	(HEAD),A
+	LD	HL,PARM+7
+	CP	(HL)
+	JR	C,LOOPH
+	LD	A,(CYL)
+	LD	HL,PARM+6
+	CP	(HL)
+	JR	NC,DONE
+	INC	A
+	LD	(CYL),A
+	JR	LOOPC
+DONE:	LD	DE,T_OK
+	LD	C,9
+	CALL	BDOS
+	JP	0
+FAIL:	LD	(T_ERR+10),A
+	LD	DE,T_ERR
+	LD	C,9
+	CALL	BDOS
+	JP	0
+CYL:	DEFB	0
+HEAD:	DEFB	0
+T_OK:	DEFB	13,10,'FMT DONE',13,10,'$'
+T_ERR:	DEFB	13,10,'FMT ERR ?',13,10,'$'
+FZ_FILLB:	DEFS	1030
+	DEFS	128
+STK:	DEFB	0
