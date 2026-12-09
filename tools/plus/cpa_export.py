@@ -146,21 +146,91 @@ def archiv_schreiben(ziel, dat, her):
     return ziel
 
 
+# --- plan 58 Z4: archive of the 3-drive variant (A: MF3200 8" FM, B:/C: K5601) -----------------------------------------------------
+ARCHIV_NAME_8Z = "a5120_mutos8000_boot_cpa_mf3200.zip"
+NAMEN_8Z = ("@OS.COM", "M8KBOOT.COM", "M8KCFG.COM", "MUTOSIO.IMG", "SYSTEMSPUREN.BIN")
+VORLAGE_8Z = "fm 77 3 26 128 4 1024"        # arguments of tools/mk_disk_template (format fm_ss77_3t26x128-4x1024)
+
+
+def dateien_acht(arbeit):
+    """Like dateien(), but @OS.COM of the variant 'acht' (A: MF3200) and SYSTEMSPUREN.BIN = the 9984 B of the three system
+    tracks that CPABCGEN wrote on the 8" FM disk (they differ from the MFM ones, so the emulator project cannot reuse its GIDE disk)."""
+    arbeit = os.path.abspath(arbeit)
+    dat = dateien(arbeit)
+    dat["@OS.COM"] = cpa_system.os_com(arbeit, "acht")
+    sys8 = cpa_system.systemdiskette_8z(arbeit)
+    ziel = os.path.join(arbeit, "systemspuren.bin")
+    r = subprocess.run([emu.binary("k1520disktool"), "boot-get", sys8, ziel], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("boot-get: " + r.stdout + r.stderr)
+    with open(ziel, "rb") as f:
+        dat["SYSTEMSPUREN.BIN"] = f.read()
+    return dat
+
+
+def bauangaben_acht(her):
+    s, g = her["sha1"], her["groesse"]
+    z = [
+        "# Build recipe of the MUTOS CP/A boot disk for A: = 8 inch MF3200 (FM only), B:, C: = K5601 (3 drives).",
+        "# Flat `key: value`, one value per line.  Written by mutos8k tools/plus/cpa_export.py --variante acht.",
+        "art: cpa_bootdiskette_8z",
+        "# Empty 8 inch FM disk: tools/mk_disk_template <out.hfe> " + VORLAGE_8Z + "; SYSTEMSPUREN.BIN goes in with `k1520disktool boot-put`, then the files are put.",
+        "vorlage_mk_disk_template: " + VORLAGE_8Z,
+        "systemspuren: SYSTEMSPUREN.BIN",
+        "laufwerke: MF3200,K5601,K5601",
+        "dateien: " + " ".join(n for n in NAMEN_8Z if n != "SYSTEMSPUREN.BIN"),
+    ]
+    for n in NAMEN_8Z:
+        z.append("sha1_%s: %s" % (n.replace("@", "").replace(".", "_").lower(), s[n]))
+        z.append("groesse_%s: %d" % (n.replace("@", "").replace(".", "_").lower(), g[n]))
+    z += [
+        "# The kernel is NOT part of this archive: MUTOS.SYS = `mutos_1216` (original kernel, 36352 bytes) of the UDOS boot archive.",
+        "kernel_name: MUTOS.SYS",
+        "kernel_archiv: " + KERNEL_ARCHIV,
+        "kernel_datei: dateien/mutos_1216",
+        "kernel_groesse: 36352",
+        "herkunft_projekt: mutos8k",
+        "herkunft_zweig: " + her["zweig"],
+        "herkunft_commit: " + her["commit"] + (" (uncommitted changes in mutos_io/cpa or tools/plus)" if her["unsauber"] else ""),
+        "herkunft_workbench: CPA_Workbench " + her["workbench"] + ", variant gide_a5120, anzdisk=3, diskA=00877 (MF3200), crt=k7024",
+        "herkunft_plan: Plan 58 (mutos8k doc/plan/58_8zoll_cpa.md, doc/plus/cpa.md section 15)",
+    ]
+    return "\n".join(z) + "\n"
+
+
+def archiv_schreiben_acht(ziel, dat, her):
+    """Deterministic zip like archiv_schreiben (bauangaben.yaml, herkunft.txt, dateien/<name>)."""
+    os.makedirs(os.path.dirname(os.path.abspath(ziel)), exist_ok=True)
+    txt = herkunft_txt(her).replace("anzdisk=4", "anzdisk=3, diskA=00877").replace("boot disk contents (plan 48", "boot disk contents, A: = 8 inch MF3200 (plan 58")
+    txt += "SYSTEMSPUREN.BIN: system tracks of an 8 inch FM disk (CPABCGEN of the CP/A disk of the emulator project); the UL4 loader needs them.\n"
+    teile = [("bauangaben.yaml", bauangaben_acht(her).encode("ascii")), ("herkunft.txt", txt.encode("ascii"))] + \
+            [("dateien/" + n, dat[n]) for n in sorted(dat)]
+    with zipfile.ZipFile(ziel, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, b in teile:
+            zi = zipfile.ZipInfo(name, ZEIT)
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            z.writestr(zi, b)
+    return ziel
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=("archiv",))
     ap.add_argument("--arbeit", required=True, help="work folder, e.g. /tmp/mplus/emu_cpa")
-    ap.add_argument("--out", required=True, help="target zip, e.g. .../" + ARCHIV_NAME)
+    ap.add_argument("--out", required=True, help="target zip, e.g. .../" + ARCHIV_NAME + " or .../" + ARCHIV_NAME_8Z)
+    ap.add_argument("--variante", choices=("vier", "acht"), default="vier", help="vier = 4 x K5601 (default), acht = A: 8 inch MF3200 + B:/C: K5601")
     a = ap.parse_args(argv)
+    acht = a.variante == "acht"
     try:
-        dat = dateien(a.arbeit)
+        dat = dateien_acht(a.arbeit) if acht else dateien(a.arbeit)
     except Fehlt as e:
         print("SKIP:", e)
         return SKIP
     her = herkunft(dat)
-    archiv_schreiben(a.out, dat, her)
+    (archiv_schreiben_acht if acht else archiv_schreiben)(a.out, dat, her)
     print("written", a.out)
-    for n in NAMEN:
+    for n in (NAMEN_8Z if acht else NAMEN):
         print("  %-12s %6d  %s" % (n, her["groesse"][n], her["sha1"][n]))
     return 0
 

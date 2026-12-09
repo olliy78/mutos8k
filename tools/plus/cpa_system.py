@@ -8,8 +8,9 @@ The settings that differ from the variant default are in mutos_io/cpa/system/kon
 API:
   os_com(arbeit)          build; returns the bytes of @OS.COM (checks size/SHA-1)
   systemdiskette(arbeit)  boot disk <arbeit>/sys4.hfe = copy of cpa.GIDE_SYS with the new @OS.COM; returns the path
+  systemdiskette_8z(arbeit)  8" FM boot disk <arbeit>/sys8.hfe of the 3-drive variant (plan 58; A: MF3200, B:/C: K5601)
   pruefen(arbeit)         builds and boots it; returns (all ok, report lines)
-Command line: cpa_system.py bauen|pruefen --arbeit DIR.  Exit 77 when Workbench, emulator or tool chain is missing.
+Command line: cpa_system.py bauen|pruefen --arbeit DIR [--variante vier|acht] (acht: bauen only; plan 58 variant, see systemdiskette_8z).  Exit 77 when Workbench, emulator or tool chain is missing.
 """
 import argparse
 import hashlib
@@ -29,10 +30,18 @@ import emu  # noqa: E402
 SKIP = 77
 REPO = emu.repo()
 KONFIG = os.path.join(REPO, "mutos_io", "cpa", "system", "konfig.txt")
+KONFIG_8Z = os.path.join(REPO, "mutos_io", "cpa", "system", "konfig_8z.txt")
 VARIANTE = "gide_a5120"
 WB_STAND = "0045dc6"                    # Workbench commit the SHA-1 below was measured with
 OS_SHA1 = "97bbdca995953cc928e5b09cc0d3ae32d9a2ef45"
 OS_GROESSE = 16768
+# Second system variant (plan 58): A: = 8" MF3200 (FM only, BIOS type 00877), B:, C: = K5601, anzdisk = 3.
+# The drive types are literals in bios.mac (diskA equ 11580 ...), not Workbench options, so the build patches the copy.
+# SHA-1/size measured 2026-12-09 (Workbench 0045dc6; two builds gave the same SHA-1).
+VARIANTEN = {
+    "vier": dict(konfig=KONFIG, typen={}, sha1=OS_SHA1, groesse=OS_GROESSE),
+    "acht": dict(konfig=KONFIG_8Z, typen={"A": 877}, sha1="30f29b0ecfecd9a79a21d9914b3c01805ddaf0ec", groesse=16896),
+}
 KOPIE = ("src", "config", "prebuilt", "tools", "additions", "diskdefs", "cpaFormates.cfg")
 
 
@@ -61,8 +70,9 @@ def _stand(wb):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
-def _baue(arbeit):
-    """Fresh copy + build; returns (path of @os.com, report lines)."""
+def _baue(arbeit, variante="vier"):
+    """Fresh copy + build; returns (path of @os.com, report lines).  variante: key of VARIANTEN."""
+    v = VARIANTEN[variante]
     wb0 = workbench()
     if not os.path.isfile(os.path.join(wb0, "tools", "cpa_builder.py")):
         raise Fehlt("CPA_Workbench not found: " + wb0)
@@ -93,9 +103,10 @@ def _baue(arbeit):
             f.write("CONFIG_VARIANT_%s=y\n" % VARIANTE)
         b.run_patch_mac(cfgp, VARIANTE, "extract")      # values from setup.mac
         cfg = b.load_config(cfgp)
-        cfg.update(konfig())
+        cfg.update(konfig(v["konfig"]))
         b.save_config(cfg, cfgp)
         b.run_patch_mac(cfgp, VARIANTE, "patch")        # back into setup.mac
+        _typen(wb, v["typen"])
         b.build_os(cfg)
     finally:
         os.chdir(cwd)
@@ -105,13 +116,32 @@ def _baue(arbeit):
     return p, rep
 
 
-def os_com(arbeit):
-    p, _ = _baue(arbeit)
+def _typen(wb, typen):
+    """Set the drive type literals of bios.mac in the copy: {'A': 877} -> 'diskA equ 877' (BIOS drive type code, format.md 10.1).
+
+    Only the first (unconditional) definition of diskA is a plain `diskA equ <n>`; B:..D: sit in `if anzdisk gt n` blocks
+    and are replaced the same way (every occurrence of `diskX equ 11580`).  Exactly one change per letter is required."""
+    p = os.path.join(wb, "src", VARIANTE, "bios.mac")
+    with open(p, encoding="latin-1", newline="") as f:  # keep CRLF (M80)
+        t = f.read()
+    for buchstabe, code in typen.items():
+        t, n = re.subn(r"(?im)^(disk%s[ \t]+equ[ \t]+)11580\b" % buchstabe, r"\g<1>%d" % code, t)
+        if n != 1:
+            raise RuntimeError("bios.mac: expected one 'disk%s equ 11580', found %d" % (buchstabe, n))
+    with open(p, "w", encoding="latin-1", newline="") as f:
+        f.write(t)
+
+
+def os_com(arbeit, variante="vier"):
+    v = VARIANTEN[variante]
+    p, _ = _baue(arbeit, variante)
     with open(p, "rb") as f:
         b = f.read()
     h = hashlib.sha1(b).hexdigest()
-    if h != OS_SHA1 or len(b) != OS_GROESSE:
-        raise RuntimeError("@OS.COM differs: %d bytes, SHA-1 %s (expected %d, %s)" % (len(b), h, OS_GROESSE, OS_SHA1))
+    if v["sha1"] is None:
+        print("NOTE variant %s: %d bytes, SHA-1 %s (not pinned yet)" % (variante, len(b), h), file=sys.stderr)
+    elif h != v["sha1"] or len(b) != v["groesse"]:
+        raise RuntimeError("@OS.COM differs: %d bytes, SHA-1 %s (expected %d, %s)" % (len(b), h, v["groesse"], v["sha1"]))
     return b
 
 
@@ -119,6 +149,32 @@ def systemdiskette(arbeit):
     """Boot disk <arbeit>/sys4.hfe: the system tracks hold the fixed loader, @OS.COM comes from the file system (c1_8 sec.3)."""
     b = os_com(arbeit)
     return cpa.diskette(arbeit, "sys4.hfe", cpa.GIDE_SYS, {"@OS.COM": b})
+
+
+def systemdiskette_8z(arbeit):
+    """Boot disk <arbeit>/sys8.hfe of the 3-drive variant (plan 58 Z1): an 8" FM disk (77 tracks, 3 x 26 x 128 system tracks, then 4 x 1024).
+
+    The system tracks of an FM disk differ from the MFM ones (track 1 carries a copy of the loader with the DPB values of the
+    format), so they are NOT taken from the GIDE disk: CPABCGEN of the emulator's CP/A disk writes them (measured 2026-12-09:
+    the stock MFM tracks make the UL4 loader stop with `BOOT > X`).  Steps in the emulator (plain CP/A, no GIDE):
+    OSCOMB8 (BIOS with B: = MF3200), `CPABCGEN B: OS8Z.COM` on an empty FM template in B:; OS8Z.COM = our @OS.COM of variant 'acht'.
+    The result keeps @OS.COM = our BIOS."""
+    arbeit = os.path.abspath(arbeit)
+    if cpa.fehlt(werkzeug=True) or not (cpa.CPA_SYS and os.path.isfile(cpa.CPA_SYS)):
+        raise Fehlt("emulator, CP/M tool chain or the plain CP/A disk missing")
+    b = os_com(arbeit, "acht")
+    ref = cpa.diskette(arbeit, "ref8.hfe", cpa.CPA_SYS, {"OS8Z.COM": b})
+    vorlage = os.path.join(arbeit, "sys8.hfe")
+    # 8" FM template: 77 cylinders, 3 system cylinders 26 x 128, data 4 x 1024 (format fm_ss77_3t26x128-4x1024)
+    r = subprocess.run([emu.binary("mk_disk_template"), vorlage, "fm", "77", "3", "26", "128", "4", "1024"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("mk_disk_template: " + r.stdout + r.stderr)
+    zeilen = ["keys OSCOMB8\\r", 'gscreen "TPA ist OK" 300000000', "g 20000000",
+              "keys CPABCGEN\\sB:\\sOS8Z.COM\\r", "g 60000000", "screen"]
+    log = cpa.lauf_dbg(arbeit, zeilen, ref, vorlage, gide=False, rw=True, laufwerke="K5601,MF3200,MF6400", name="sys8")
+    if not re.search(r"^\s*\|OK\s", cpa.schirm(log) + "\n", re.M) and "OK" not in cpa.schirm(log).split("OS8Z.COM")[-1]:
+        raise RuntimeError("CPABCGEN did not report OK:\n" + cpa.schirm(log))
+    return vorlage
 
 
 def _bau_oder_skip(arbeit):
@@ -177,9 +233,14 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=("bauen", "pruefen"))
     ap.add_argument("--arbeit", required=True, help="work folder, e.g. /tmp/mplus/c2_2")
+    ap.add_argument("--variante", choices=("vier", "acht"), default="vier",
+                    help="vier = 4 x K5601 (default); acht = A: 8 inch MF3200 + B:/C: K5601 (plan 58; bauen only)")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "bauen":
+            if a.variante == "acht":
+                print("built", systemdiskette_8z(a.arbeit))
+                return 0
             p = _bau_oder_skip(a.arbeit)
             print("built", p)
             return 0

@@ -1,0 +1,4 @@
+# Plan 58: deviations for the 3-drive CP/A variant (A: 8" MF3200 FM, B:/C: K5601); the drive types themselves are set in cpa_system.py (VARIANTEN).
+CONFIG_SYSTEM_CRT_K7024=y
+CONFIG_SYSTEM_CRT_BWSHP=
+CONFIG_SYSTEM_ANZDISK=3

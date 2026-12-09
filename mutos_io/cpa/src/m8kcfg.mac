@@ -827,6 +827,8 @@ T_FMS:	DEFM	'  format: '
 T_FMH:	DEFM	'Note: format 1 needs a kernel that supports it (marker M8KCFG1),'
 	DEFB	13,10
 	DEFM	'      otherwise M8KBOOT returns to CP/A.'
+	DEFB	13,10
+	DEFM	'      Format 1 needs a double sided 5.25 inch drive, not the 8 inch drive.'
 	DEFB	13,10,'$'
 T_FMR:	DEFM	'Unit 2 is the root disk: format 1 needs a newer kernel (marker M8KCFG2)'
 	DEFB	13,10

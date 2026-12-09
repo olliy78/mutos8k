@@ -1,6 +1,7 @@
 # Plan 58: 8-Zoll-Laufwerke unter CP/A (`mutos-plus`)
 
-Stand 2026-12-08.  Auftrag des Projektinhabers.  **Grobplan**; Reihenfolge: nach Plan 54 (K6.5, K8), **vor** Plan 57 F6 (Formatieren in FM).
+Stand 2026-12-09.  Auftrag des Projektinhabers.  Reihenfolge: nach Plan 54 (K6.5, K8), **vor** Plan 57 F6 (Formatieren in FM).
+**Z1-Z4 erledigt im Emulator 2026-12-09** (Ergebnis, Messwerte und Grenzen: `doc/plus/cpa.md` §15, `tests/test_plus_cpa_acht.py`); **offen:** Erprobung an der echten Maschine (Lade-ROM unbekannt, nur `ul4` im Emulator), Anpassung von `bau_cpa.py` im Emulatorprojekt, Variante 3 x MF3200 (nicht gebaut).
 
 ## 1. Ausgangslage (gelesen, unter CP/A nichts erprobt)
 
@@ -20,10 +21,10 @@ Stand 2026-12-08.  Auftrag des Projektinhabers.  **Grobplan**; Reihenfolge: nach
 
 ## 3. Offene Fragen
 
-1. Ist die Speicherlage des BIOS bei der 8"-Variante gleich (BIOS-Anfang `CA00H`, Interrupttabelle `F700H`)?  `M8KBOOT` prueft beides und bricht sonst ab.
-2. Soll **eine** CP/A-Diskette beide Bestueckungen abdecken oder je eine Variante?
+1. ~~Speicherlage des BIOS~~ beantwortet (gemessen 2026-12-09): BIOS-Anfang **CB00H** (nicht CA00H), Interrupttabelle `F700H` unveraendert; `M8KBOOT` rechnet den BIOS-Anfang aus `(0001H)` und besteht beide Pruefungen.
+2. ~~Eine Diskette fuer beide Bestueckungen?~~ Nein, je eine Variante: die BIOS-Groesse, die Laufwerksbuchstaben der GIDE-Platten (D: statt E:) und die FM-Systemspuren unterscheiden sich; zwei Bootdisketten (`boot4.hfe`, `boot8.hfe`).
 3. ~~Typ des eingebauten 8"-Laufwerks~~ beantwortet (Projektinhaber 2026-12-08): **MF3200 (nur FM)**.  Die CP/A-Variante behaelt die **GIDE-Unterstuetzung** (Treiber, GIDE-Laufwerke hinter den drei Floppys, RTC).  MUTOS selbst auf der Festplatte bleibt Plan 51.
-4. Offen: Welches Lade-ROM hat die Maschine (bisher mit `ul4` getestet)?
+4. Offen: Welches Lade-ROM hat die Maschine (bisher mit `ul4` getestet)?  Der Emulator-`ul4` startet die FM-Diskette (probiert FM/MFM); fuer das echte ROM ungeprueft.
 
 ## 4. Zielbestueckung (echte Maschine des Projektinhabers, Angabe 2026-12-08)
 

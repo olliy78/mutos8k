@@ -481,3 +481,80 @@ Angepasste Tests, weil sie bisher ohne gueltige Wurzel den Kernel starteten: `te
 
 Ganze Suite in einem Durchgang, `K1520_PLUS_KERNEL=<mutos_1216, 68ce2816...> python3 -m pytest tests/test_plus_cpa*.py` (2026-12-09): **143 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 91:09 min.  Fixpunkt des Selbstbaus: `doc/plus/gastbau.md` §12.
 `build.py --check` gruen.  *Nicht gemessen:* echte Hardware; ein auf `swplo` 352 gepatchter Kernel (die Pruefung nimmt 250 / 1026 fest an).
+
+## 15. 8-Zoll-Variante: A: MF3200, B:/C: K5601 (Plan 58)
+
+Stand 2026-12-09, Branch `mutos-plus`.  Zielbestueckung des Projektinhabers: **A: 8" (MF3200, nur FM, eingebaut), B: und C: K5601 (extern)**, dazu GIDE (D: bis K:) und RTC wie bei der 4-Floppy-Fassung.
+Alles *gemessen* im Emulator (k1520dbg mit `--laufwerke MF3200,K5601,K5601`, Lade-ROM `ul4`); **das Lade-ROM der echten Maschine ist unbekannt** (Annahme `ul4` wie bisher), die Hardware wurde nicht erprobt.
+Tests: `tests/test_plus_cpa_acht.py` (10 Tests, 3 schnell, 7 im Gast), Werkzeuge `tools/plus/cpa_system.py` (`systemdiskette_8z`), `tools/plus/cpa_disk.py` (`bootdiskette(variante="acht")`), `tools/plus/cpa_acht.py` (Gastlauf), `tools/plus/cpa_export.py --variante acht`.
+
+### 15.1 Die System- und Bootdiskette (Z1)
+
+* **BIOS:** gleiche Workbench-Variante `gide_a5120` (`0045dc6`), `anzdisk = 3` (`mutos_io/cpa/system/konfig_8z.txt`), Laufwerkstyp A: `diskA equ 877` (= `00877`: SD, einseitig, 8", 77 Spuren, Typcodes `k1520emu: doc/format.md` §10.1).
+  Die Typen sind **Literale in `bios.mac`**, keine Workbench-Optionen: `cpa_system._typen` ersetzt in der frischen Kopie `diskA equ 11580` (CRLF bleibt, genau eine Aenderung je Buchstabe, sonst Abbruch).  B:/C: bleiben 11580 (K5601).
+  `@OS.COM` **16 896 B**, SHA-1 `30f29b0ecfecd9a79a21d9914b3c01805ddaf0ec` (zwei Bauten gleich; 4 Floppys: 16 768 B).
+* **Kopfzeile (gemessen):** `Disketten: A:8"(77,SD,SS)/B:5"(80,DD,DS)/C:5"(80,DD,DS)`, `GIDE-Laufwerke D: bis K:` (nicht E: bis L:), `RTC 72421 auf Adresse 0D5H`, `TPA 100H - 0BD05H`.
+* **Speicherlage (offene Frage 1 des Plans, beantwortet):** BIOS-Anfang **CB00H** (Warmstart CB03H, BDOS BD06H; mit vier K5601 CA00H, mit zwei CB00H), `I = F7H`, IM 2 -- die Interrupttabelle bleibt bei F700H.
+  `M8KBOOT` rechnet den BIOS-Anfang aus `(0001H)` und kennt keine feste Adresse: die Pruefungen (`OVERBI`, `I = F7H`) bestehen ohne Aenderung, `M8KBOOT` laeuft bis `ready (r)`.  Das Abbild (`9000H`..`C967H`) hat bis zum BIOS 408 B Luft (4 Floppys: 152 B).
+* **Systemspuren (der eigentliche Befund):** die Systemspuren der MFM-Diskette (GIDE-Systemdiskette) lassen den Lader auf einer FM-Diskette stehen: `BOOT > X` (kein GIDE-Boot-Laufwerk) bzw. Start von der GIDE-Platte; im RAM liegt danach bei `0400H` der Fuellwert `S` der Spur 1.
+  `CPABCGEN B:` (Programm der CP/A-Systemdiskette des Emulatorprojekts, BIOS `OSCOMB8` mit B: = MF3200) schreibt auf eine FM-Diskette (`mk_disk_template fm 77 3 26 128 4 1024`, Format `fm_ss77_3t26x128-4x1024`) Systemspuren, die sich von den MFM-Spuren **nur auf Spur 1 und in Kleinigkeiten auf Spur 2** unterscheiden:
+  Spur 0 ist gleich; Spur 1 traegt eine Kopie von Stufe 2 mit den DPB-Werten des FM-Formats (25 Byte Unterschied zu Spur 2: Sektorzahl, Blockgroesse, Spurzahl 77) statt des Fuellwerts.  Mit diesen Spuren bootet das Lade-ROM `ul4` die FM-Diskette (UL4 probiert FM und MFM, `laderom.md` des Emulatorprojekts).
+  Darum baut `systemdiskette_8z` die Diskette so: `@OS.COM` der Variante `acht` als `OS8Z.COM` auf eine Kopie der CP/A-Diskette, `OSCOMB8`, `CPABCGEN B: OS8Z.COM` auf der leeren FM-Vorlage in B: (Emulatorlauf, unter 1 min) -> `<arbeit>/sys8.hfe`; `bootdiskette(variante="acht")` legt `M8KBOOT.COM`, `M8KCFG.COM`, `MUTOS.SYS` dazu (`boot8.hfe`, 220 KB frei).
+  Die 9984 B der Systemspuren stehen als `SYSTEMSPUREN.BIN` im Archiv (§15.5), damit das Emulatorprojekt die Diskette ohne diesen Lauf bauen kann.
+* **Boot:** `M8KBOOT` bis `ready (r)` nach 24,65 Mio. Takten (4 Floppys: 24 Mio.); `DIR A:`/`B:`/`C:` zeigen die Dateien, `D:` ist die erste GIDE-Platte (`tests/test_plus_cpa_acht.py::test_system_acht`, `test_m8kboot_acht`).
+
+### 15.2 BIOS-Angaben der FM-Disketten (Z2, *gemessen* mit `versuche/plus_cpa/dpbtest.mac` im Laufwerk A:)
+
+| Diskette in A: (MF3200) | SPT | BSH | DSM (`+5`) | OFF (`+13`) | `+15` | Satzlaenge (`+16`) | log. Spuren (`+20`) |
+|---|---|---|---|---|---|---|---|
+| CP/A-Boot (3 x 26x128 + 4x1024) | 32 | 4 | 0093H | 3 | 03H | 3 (1024) | 77 |
+| MUTOS 26x128 (`cmd_fm`, `root_fm`) | 26 | 3 | 00F2H | 2 | 00H | 0 (128) | 77 |
+
+(B:/C: K5601 unveraendert: SPT 40, 80 Spuren.)  Der MUTOS-FM-Eintrag ist dem der MFM-Disketten gleich bis auf Spurzahl und DSM (Tabelle §10.1: SPT 26, `+15` = 00H); `mutoscpa` braucht keine neue Regel:
+Spurbasis `q + 1`, Verschraenkung/Spurversatz und die Umrechnung `INVT` (Satz `INV[ID]` ab OFF) tragen auch im 8"-Laufwerk (die Satztabelle des BIOS ist fuer 8" FM dieselbe wie fuer 5,25").
+Die Annahmen in `mutoscpa` (`PL_*`, Skew-Regel, DPB-Pruefungen, Superblock-Neuerkennung) wurden **nicht geaendert**.
+
+*Gemessen* (`test_fm_lesen_schreiben`, Abbilder `cmd_fm`/`cmd_mfm` des Emulatorprojekts, Einheit 3 = FM in A:, Einheit 1 = MFM-Zwilling in C:, Wurzel `root_mfm` in B:):
+* alle 36 Dateien von `bin/` und `etc/` (`cmp` im Gast): `cmp` FM gegen MFM ohne Abweichung; `icheck /dev/rrk3` und `/dev/rrk1` liefern dasselbe (`files 40 (r=37,d=3,b=0,c=0)`, `used 427`, `free 58`, `missing 0`) -- alle Bloecke und Inodes der FM-Diskette lesen sich richtig;
+* geschrieben: drei Dateien (6542, 4514, 3460 B) per `cp`, `sync`, im Gast zurueckgelesen gleich; auf dem Host: `k1520disktool check --full` ohne Befund, die drei Dateien gleich den Quellen, **jede der urspruenglichen Dateien byteweise unveraendert** (keine fremde Aenderung).
+* Lauf 143 s Wanduhr (ohne Bau der Diskette).
+
+### 15.3 MUTOS mit Wurzel im 8"-Laufwerk (Z3)
+
+Wurzel `root_fm` (FM, `s_fsize` 250) in A: als Einheit 2, `/tmp` in B:, `/usr` in C:, Einheit 3 ohne Laufwerk (D: gibt es nicht): Boot bis `login:`, dann Arbeitstests b1..b11, `pstat -p/-i/-f` mit `/tmp` als Arbeitsordner (`test_wurzel_8zoll`).
+*Gemessen* mit dem Original-Kernel **und** dem `mutos-plus`-Kernel (K8-Stand, `disks/gebaut/mutos_1216.plus-k8`): `gastbau.auswerten` ohne Fehlschlag; die Wurzeldiskette ist danach `check --full` ohne Befund.  Dauer des Tests 118 s Wanduhr (Plus-Kernel, einschliesslich Bau der Bootdiskette); 5,25"-Wurzel unveraendert (Rest der Suite).
+Die Pruefung der Wurzeldiskette (§14) gilt auch hier (Laufwerk A: in der Aufforderung); die Wurzeldiskette darf in A: bleiben oder in B:/C: liegen (A: wird nach dem Laden frei, K8).
+
+**Format 1 nur in B:/C:** `PL_FMT1` (§10.1) verlangt SPT 36, doppelseitig (`+15` AND BFH = 20H) und 160 logische Spuren; das 8"-Laufwerk meldet einseitig/77 Spuren, die Diskette wird abgewiesen -- **ohne Aenderung am Code**.
+* *Gemessen* (`test_format1_8zoll_abgelehnt`): Format 1 fuer Einheit 2 im Patch-Block, Wurzel in A: -> `root disk: cannot be read` (K8), kein `login:`, Abbild byteweise unveraendert.  Format 1 laesst sich fuer eine Einheit im 8"-Laufwerk also zwar eintragen, die Einheit ist aber unbenutzbar (`EIO`).
+* *Gemessen* (`test_format1_in_b`, `K1520_PLUS_KERNEL`): Wurzel Format 1 (1026 Bloecke) in B: bootet, `/tmp` in C:, Schreiben, `check --full` ohne Befund.
+* `M8KCFG` kennt die Laufwerkstypen nicht (BIOS-Abfrage ohne eingelegte Diskette nicht belegt); er zeigt statt dessen beim Format 1 den Hinweis `Format 1 needs a double sided 5.25 inch drive, not the 8 inch drive.` (`m8kcfg.com` 3328 -> 3456 B).  Die Abweisung selbst bleibt in `mutoscpa`.
+
+**Drei Laufwerke, vier Einheiten:** die Maske verlangt weiter vier verschiedene Laufwerke 0..3; die Einheit auf D: hat kein Laufwerk (`SELDSK` liefert HL = 0 -> `EIO`).  Vorschlag fuer die Bestueckung des Projektinhabers (*Vorschlag*, nicht voreingestellt; `M8KCFG` setzt Laufwerke fest, Standard bleibt "Maske fragt"):
+
+| Einheit | Rolle | Laufwerk |
+|---|---|---|
+| 2 | Wurzel (und Swap) | B: (K5601, Format 0 oder 1 = 720K) |
+| 0 | `/tmp` | C: |
+| 3 | `/mnt`: FM-Disketten des Originals (`*_fm`) | A: (MF3200) |
+| 1 | `/usr` | -- (nur nach Tausch gegen `/tmp` bzw. `/mnt`) |
+
+Die Original-Bestueckung (Wurzel `root_fm` in A: im 8"-Laufwerk, `/tmp` B:, `/usr` C:) geht ebenfalls (siehe oben); dann fehlt `/mnt`.
+
+### 15.4 Hinweistexte, Drucker, Tastatur (Z4)
+
+* Tastatur (K7637), Drucker (`PRN_*`, Port 5EH) und tty1 laufen ueber dieselben BIOS-Quellen und `mutoscpa`: **keine Aenderung**, nicht eigens erneut gemessen.  Texte der Maske (`floppy - drive 0 1 2 3`) und des Laders unveraendert; die vierte Spalte (D:) ist ohne Laufwerk.
+* Neu nur der Hinweis in `M8KCFG` (§15.3) und die Meldung der K8-Pruefung mit dem Laufwerksbuchstaben der Einheit 2.
+
+### 15.5 Archiv fuer das Emulatorprojekt
+
+`python3 -I tools/plus/cpa_export.py archiv --variante acht --arbeit DIR --out a5120_mutos8000_boot_cpa_mf3200.zip` schreibt (deterministisch) `bauangaben.yaml` (`art: cpa_bootdiskette_8z`, `vorlage_mk_disk_template: fm 77 3 26 128 4 1024`, `laufwerke: MF3200,K5601,K5601`),
+`herkunft.txt` und `dateien/` mit `@OS.COM` (16 896 B), `M8KBOOT.COM`, `M8KCFG.COM`, `MUTOSIO.IMG` (liest niemand mehr) und `SYSTEMSPUREN.BIN` (9984 B).  Das Emulatorprojekt baut daraus die Diskette: leere FM-Vorlage, `boot-put SYSTEMSPUREN.BIN`, `put` der Dateien.
+Der Kernel liegt wie beim 4-Floppy-Archiv nicht darin.  Die Anpassung von `tools/mutos8000/bau_cpa.py` ist Sache des Emulatorprojekts (hier nicht geaendert).
+
+### 15.6 Grenzen und offen
+
+* **Lade-ROM der echten Maschine unbekannt.**  Gemessen nur mit `ul4` im Emulator; der Emulator probiert FM/MFM wie das Lade-ROM V0.9.  Ob das ROM der Maschine eine FM-Diskette in einem 8"-Laufwerk startet, ist *ungeprueft*.  Ebenso die Wirkung der Taktbruecke (`/HF`) am echten K5122.
+* Die Systemspuren stammen aus `CPABCGEN` des Emulatorprojekts (Programm der CP/A-Auslieferung); auf echter Hardware ebenso zu erzeugen (`OSCOMB8`, `CPABCGEN B: <Quellsystem>` mit der echten 8"-Bestueckung in B:).
+* Nur die Einheit-zu-Laufwerk-Zuordnung kennt die Laufwerkstypen nicht: eine Einheit in A: mit einer MFM-Diskette ist im 8"-Laufwerk unlesbar (`EIO`, wie jede nicht erkannte Diskette).
+* Selbstbau-Fixpunkt: der Kernel ist unveraendert (nur Lader, Werkzeuge, Tests, Doku); der Fixpunkt wurde deshalb nicht neu gebaut.

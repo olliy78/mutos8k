@@ -37,6 +37,7 @@ DBG = os.path.join(REPO, "versuche", "dbg")
 KERNEL_LEN = 36352
 BIOS_4FLOPPY = 0xCA00
 LAUFWERKE = "K5601,K5601,K5601,K5601"
+LAUFWERKE_8Z = "MF3200,K5601,K5601"       # plan 58: A: 8" FM, B:, C: 5.25" MFM (variant "acht")
 Fehlt = cpa_system.Fehlt
 
 
@@ -59,10 +60,11 @@ def original_kernel(arbeit):
         return f.read()
 
 
-def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None):
+def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None, variante="vier"):
     """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS.  Returns the path.
 
-    com: bytes of an M8KBOOT.COM with a changed patch block (plan 54 K3 tests); default mutos_io/cpa/m8kboot.com."""
+    com: bytes of an M8KBOOT.COM with a changed patch block (plan 54 K3 tests); default mutos_io/cpa/m8kboot.com.
+    variante "acht" (plan 58): <arbeit>/boot8.hfe on the 8" FM system disk of the 3-drive variant (A: MF3200, B:, C: K5601)."""
     arbeit = os.path.abspath(arbeit)
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
@@ -81,8 +83,13 @@ def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None):
     com = b.einbetten(com, img)                 # embedded image = current mutoscpa.mac
     with open(os.path.join(CPA, "m8kcfg.com"), "rb") as f:
         cfg = f.read()
-    sysd = cpa_system.systemdiskette(arbeit)
-    return cpa.diskette(arbeit, "boot4.hfe", sysd, {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern})
+    if variante == "acht":
+        sysd = cpa_system.systemdiskette_8z(arbeit)
+        name = "boot8.hfe"
+    else:
+        sysd = cpa_system.systemdiskette(arbeit)
+        name = "boot4.hfe"
+    return cpa.diskette(arbeit, name, sysd, {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern})
 
 
 def release_adr():
