@@ -68,8 +68,9 @@ def entfalschen(prog):
     text = open(lst, errors="replace").read()
     weg = []
     while True:
-        falsch = {int(m.group(2), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}\s+DW\s+%[0-9A-F]{4}\s*\n(?:;[^\n]*\n)*L([0-9A-F]{4}):", text, re.M)
-                  if int(m.group(1), 16) + 2 == int(m.group(2), 16) and int(m.group(1), 16) < limit} - set(weg)
+        # A4: also a two-word `DW %1602,%FFFF` (the first words of a 6-byte instruction, ADDL RR2,#FFFFFFFC in printtrace) before the false entry
+        falsch = {int(m.group(3), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}(?: [0-9A-F]{4})?\s+DW\s+%[0-9A-F]{4}(,%[0-9A-F]{4})?\s*\n(?:;[^\n]*\n)*L([0-9A-F]{4}):", text, re.M)
+                  if int(m.group(1), 16) + (4 if m.group(2) else 2) == int(m.group(3), 16) and int(m.group(1), 16) < limit} - set(weg)
         if not falsch:
             break
         k = [z for z in open(kp).read().split("\n") if not (z.startswith("code ") and int(z.split()[1], 16) in falsch)]
@@ -85,7 +86,7 @@ def entfalschen(prog):
     luecken = []
     for _ in range(50):
         neu = sorted({a for a in (int(m.group(1), 16) for m in re.finditer(r"^([0-9A-F]{4})  [0-9A-F ]+?\s+DW\s", text, re.M)) if a < limit}
-                     - set(luecken) - {w + 2 for w in weg} - {w - 2 for w in weg})
+                     - set(luecken) - {w + 2 for w in weg} - {w - 2 for w in weg} - {w - 4 for w in weg})
         if not neu:
             break
         k = open(kp).read() + "".join("code %04X\n" % a for a in neu)
