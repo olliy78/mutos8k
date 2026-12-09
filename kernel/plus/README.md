@@ -28,7 +28,7 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 
 ## Plan 54a K6.1: `-DPLUSCFG` und `cfree` hinter dem Postfach
 
-* `rk.o` (`mk1`) wird mit `-DPLUSCFG` gebaut: Blockgrenze je Einheit aus der Tabelle des Laders (`rkblks`, `kernel/h/m8kc.h`) und Marke `M8KCFG1`.
+* `rk.o` (`mk1`) wird mit `-DPLUSCFG` gebaut: Blockgrenze je Einheit aus der Tabelle des Laders (`rkblks`, `kernel/h/m8kc.h`); die Marke `M8KCFG1` ersetzt seit K9.3 die Kennzeichenkette in `low.s` (unten).
   Ohne den Schalter ist `kernel/c/rk.c` die Originalfassung.  (`M8KC` selbst ist der Zeiger-Makroname im Header, daher heisst der Schalter anders.)
 * Die Zeichenbloecke `cfree` (49 x 16 B) liegen seit K6.1 nicht mehr in der BSS, sondern absolut bei **D590..D8A0** (`abs.s`) im freien Bereich
   D586..EB80.  `start` loescht diesen Bereich nicht; `cinit` setzt nur `c_next`, die Zeichen werden vor dem Lesen geschrieben.
@@ -45,7 +45,7 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 
 * `machdep.o` (`mk1`) wird seit K6.5 mit `-DPLUSCFG` gebaut: `startup()` ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`kernel/c/rk.c`).
 * `swapcfg` (seit Plan 54c K9.2 nach Diskettentypen; der Typ kommt aus der Tabelle, Kennung und Version werden geprueft): hat die Wurzeleinheit (minor von `rootdev`, `swapdev` gleich) Typ 3 und 1440 Bloecke, wird `swplo` = 1026 und `nswap` = 414; Typ 2 und 608 Bloecke: 352/256; sonst bleiben 250/244 aus `conf.c`.
-* Zweite Marke `M8KCFG2`: `M8KBOOT` verlangt sie, wenn die Wurzel nicht Typ 1 ist (K9.2).  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
+* Marken `M8KCFG1`/`M8KCFG2` (K6.1/K9.2) sind seit K9.3 durch die Kennzeichenkette ersetzt (Faehigkeit 1 bzw. 2).  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
 
 ## Plan 54b K8: Pruefung der Wurzel in `iinit`
 
@@ -82,3 +82,10 @@ Diff gegenueber der Ausgabe von `nat_quellen` (gemessen 2026-11-16, `diff` der A
 Die BSS-Grenzpruefung bis K6.1 (Ende von `_cfree` <= D266, nicht D256) stand in `tools/plus/basis.py` (`grenze_pruefen`); seither gilt `gastbau.lk_pruefen`.
 
 * P2.2/P2.3: `dn0.s`..`dn3.s` -> `daten.c`; `low.s` Wort bei 0x23C = `WV _cf_x88a`; `conf.c` `cf_proctop = &max_proc`.  Gegenueber P1.5b sind im Kernel genau 4 Byte anders (`gastbau.md` §3).
+
+## Plan 54c K9.3/K9.5: Kennzeichenkette an fester Adresse
+
+* `low.s` traegt hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`) bei **`023EH`** 24 Bytes: `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt (heute `MUTOS-PLUS 1.0 2`).  Die Stelle liegt im Text des ersten Moduls und ist daher unabhaengig von Aenderungen im Rest des Kernels fest (Adresse = Dateioffset, gemessen in K9.1); `L023E` und alles dahinter ruecken um 24 Bytes; Verweise in `low.s` sind symbolisch -- auch die fuenf Codeadressen, die vorher als Zahlen im Text standen (`L03F2`, `L03F6`, `L0462`, `L0548`, `L0594`, `doc/plus/cpa.md` §17.1); `tests/test_plus_selbstbau.py` wacht darueber.
+* Faehigkeit: 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2/3 (`swapcfg`).  Beim Aendern der Kette Adresse in `kernel/h/m8kc.h` (`M8KID`), `m8kboot.mac` (`KENNAD`) und `low.s` zusammen halten: `python3 -I mutos_io/cpa/build.py --check` prueft sie gegeneinander (mit `K1520_PLUS_KERNEL=<Datei>` auch gegen die Kerneldatei), `tools/plus/gastbau.py` prueft jeden Bau.
+* `startup` (`machdep.c`, `-DPLUSCFG`) gibt die Kette beim Start in der Zeile `mem = ...` aus (eine zweite Zeile bricht den Boot unter CP/A ab, `doc/plus/cpa.md` §17.3), `uname` (`userspace/ergaenzung/uname`) liest sie ueber `/dev/kmem`.
+* **Grenze:** Text + Daten des Kernels muessen unter `9000H` bleiben (`doc/plus/gastbau.md` §13, §14).

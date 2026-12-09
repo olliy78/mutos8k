@@ -18,3 +18,7 @@ struct m8kc {
 	struct m8kcu	mc_u[4];	/* +08 */
 };
 #define M8KC	((struct m8kc *)0xEB80)
+/* Identification string of a mutos-plus kernel (plan 54c K9.3): "MUTOS-PLUS <version> <capability digit>", NUL, 24 bytes at the fixed
+ * address 023EH, in the text of low.s behind the vector table (file offset == address).  M8KBOOT reads it from the file, startup
+ * prints it, uname reads it through /dev/kmem.  Capability: 1 = disk type 3 on any unit, 2 = also a root on type 2 or 3 (swapcfg). */
+#define M8KID	((char *)0x023E)

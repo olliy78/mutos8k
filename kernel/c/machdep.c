@@ -11,7 +11,7 @@
  *           against sendsig, kstub 100% (noise: empty function); file similarity 20% (V7), 23% (System III).  Only a weak skeleton.
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/machdep.md.
  * Deviations: all four functions are Z8001 specific; the V7 text is kept as a comment where it explains the structure.
- *           mutos-plus: with -DPLUSCFG startup calls swapcfg() (rk.c), doc/plus/abweichungen.md K6.5.
+ *           mutos-plus: with -DPLUSCFG startup prints the identification string (m8kc.h, plan 54c K9.5) and calls swapcfg() (rk.c), doc/plus/abweichungen.md K6.5.
  *
  * Hand assembler (mch.s, NOT rebuilt here): csv/cret, savu/resume, spl0..spl7/splx, fuword/fubyte/suword/subyte,
  * copyin/copyout/copyseg/clearseg, idle, trap entry 030E, start 027E.
@@ -25,6 +25,9 @@
 #include "user.h"
 #include "proc.h"
 #include "map.h"
+#ifdef PLUSCFG
+#include "m8kc.h"
+#endif
 
 extern int usegm;
 extern int maxmem;
@@ -58,7 +61,14 @@ startup()
 		maxmem++;
 		mfree(coremap, 1, c);
 	}
+#ifdef PLUSCFG
+	/* plan 54c K9.5: the identification string on the same line.  Measured: as a separate printf line it made mutoscpa stop with
+	 * fatal error B (busy DCB) under CP/A, putchar() waits at most 10000 rounds for the previous character (presumably the BIOS
+	 * scroll of the full screen takes longer). */
+	printf("mem = %D %s\n", (long)maxmem << 8, M8KID);
+#else
 	printf("mem = %D\n", (long)maxmem << 8);
+#endif
 	usegm = 0;
 	if (maxmem > 256)
 		maxmem = 256;

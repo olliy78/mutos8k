@@ -31,6 +31,7 @@ gastlauf = basis.gastlauf
 PLUS = os.path.join(G.WURZEL, "kernel", "plus")
 NICHT_AUF_DISK = ("README.md",)
 CMD_HFE = "a5120_mutos8000_cmd_mfm.hfe"
+KENN_ADR = 0x023E                         # identification string of the mutos-plus kernel (kernel/h/m8kc.h M8KID)
 FREI_VON, FREI_BIS = 0xD586, 0xEB80      # free range of kernel segment 0: behind the mailbox, below the table of M8KBOOT
 MAKE = "vmake"     # guest make program on /mnt: "vmake" (V7 make, default, plan 47 P3.4) or "make" (own make)
 VMAKE_BIN = os.path.join(G.WURZEL, "userspace", "ergaenzung", "vmake", "work", "bau", "vmake.bin")
@@ -186,6 +187,14 @@ def pruefen(erg):
     if kern != schnitt:
         n = next((i for i in range(min(len(kern), len(schnitt))) if kern[i] != schnitt[i]), min(len(kern), len(schnitt)))
         fehler.append("mutos_1216 differs from the host cut of lk (first difference at offset %d)" % n)
+    # plan 54c K9.3: identification string at the fixed address; text + data stay below 9000H (doc/plus/gastbau.md 13)
+    if kern[KENN_ADR:KENN_ADR + 11] != b"MUTOS-PLUS " or kern[KENN_ADR + 23] != 0:
+        fehler.append("no identification string 'MUTOS-PLUS ...' at %04X" % KENN_ADR)
+    if text + data != 0x8FD8:
+        print("WARNING: BSS starts at %04X, not 8FD8: the swap load tests (tests/test_plus_cpa_k65.py) depend on the addresses of the BSS "
+              "objects (measured 8F6E, 8FC8 ok; 9002 and 8FD8 without the reordering of bss.s hang, doc/plus/cpa.md 17.1): run them" % (text + data))
+    if text + data >= 0x9000:
+        fehler.append("text + data %04X reach 9000H (swap load test hangs, doc/plus/gastbau.md 13)" % (text + data))
     return fehler
 
 

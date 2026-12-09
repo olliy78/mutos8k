@@ -10,9 +10,10 @@
 ; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
 ;   36..39 disk type per unit (plan 54c K9.2): 1 = MUTOS 26x128 (default), 2 = MUTOS 8x512 single sided,
 ;     3 = WEGA 9x512 (80 cylinders, 2 sides, 720K); asked since plan 54a K6.6.
-;     Type 3 needs a kernel with the marker of K6.1.  Unit 2 holds root, swap and pipe (rootdev 0402): type 2 or 3 there
-;     needs the kernel of plan 54a K6.5 (marker M8KCFG2) and a root disk whose file system has at most 352 (type 2) or
-;     1026 (type 3) blocks (type 1: 250).  M8KBOOT checks the marker, M8KBOOT cannot check the disk (mutoscpa does).
+;     Type 3 needs a mutos-plus kernel (identification string at 023EH, capability >= 1, plan 54c K9.3).  Unit 2 holds root, swap and
+;     pipe (rootdev 0402): type 3 there needs capability 2; type 2 works with the original kernel (M8KBOOT patches swplo/nswap, K9.4)
+;     and with a mutos-plus kernel; the root disk's file system has at most 352 (type 2) or 1026 (type 3) blocks (type 1: 250).
+;     M8KBOOT checks the kernel, M8KBOOT cannot check the disk (mutoscpa does).
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
@@ -831,17 +832,17 @@ T_BADF:	DEFM	'Invalid type (use 1, 2 or 3)'
 	DEFB	13,10,'$'
 T_FMS:	DEFM	'  type: '
 	DEFB	'$'
-T_FMH:	DEFM	'Note: type 3 needs a kernel that supports it (marker M8KCFG1),'
+T_FMH:	DEFM	'Note: type 3 needs a mutos-plus kernel (capability 1 or higher),'
 	DEFB	13,10
 	DEFM	'      otherwise M8KBOOT returns to CP/A.'
 	DEFB	13,10
 	DEFM	'      Type 3 needs a double sided 5.25 inch drive, not the 8 inch drive.'
 	DEFB	13,10,'$'
-T_FM2:	DEFM	'Unit 2 is the root disk: type 2 needs a mutos-plus kernel (marker M8KCFG2)'
+T_FM2:	DEFM	'Unit 2 is the root disk: type 2 needs a file system of at most 352 blocks;'
 	DEFB	13,10
-	DEFM	'      and a root disk with a file system of at most 352 blocks.'
+	DEFM	'      M8KBOOT patches the swap area of the original kernel (352/256).'
 	DEFB	13,10,'$'
-T_FMR:	DEFM	'Unit 2 is the root disk: type 3 needs a newer kernel (marker M8KCFG2)'
+T_FMR:	DEFM	'Unit 2 is the root disk: type 3 needs a mutos-plus kernel (capability 2)'
 	DEFB	13,10
 	DEFM	'      and a root disk with a file system of at most 1026 blocks.'
 	DEFB	13,10,'$'

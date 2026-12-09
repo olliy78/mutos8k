@@ -1,11 +1,13 @@
 """Guard for plan 54a K6.6 (disk types since plan 54c K9.2): type choice in M8KCFG and the kernel check of M8KBOOT
-(marker 'M8KCFG1',0; type 3 = the former format 1, type 1 = the former format 0).
+(since plan 54c K9.3 the identification string of the kernel at 023EH, capability digit >= 1; type 3 = the former format 1, type 1 = the former
+format 0).
 
 Guest (`gast`):
  (a) type 3 on unit 3 with the original kernel: message, warm boot to A>, the U8001 is never released (`M8KBOOT` and
      `M8KBOOT K`);
  (c) type 1 boots the original and the new kernel (the full boot with work tests: test_plus_cpa_k5.py);
- (d) synthetic kernel files: the marker across the 4 KB pieces of the loader is found, partial matches are not taken for it;
+ (d) synthetic kernel files: the identification string at the fixed address is read (digit, NUL within 24 bytes), anything else is
+     refused (wrong place, old marker, no digit, no NUL);
  (b)+(e) with K1520_PLUS_KERNEL: type 3 for unit 3 TYPED into M8KCFG (unit 2, the root: test_plus_cpa_k65.py), saved, `M8KBOOT`, mount of a
      720K disk, a file behind block 608 is read.
 K66_ARBEIT=<dir> keeps the work files of (b)+(e) there.
@@ -18,7 +20,7 @@ import pytest
 from test_plus_cpa_k5 import _konfig
 from test_plus_cpa_k61 import _kern
 from test_plus_cpa_k63 import _disktool, parse
-from test_plus_cpa_lader import (LINIEN, _block, _com, _com_von, _kernel, _lauf, _mit_block, _need, _neu_summe,
+from test_plus_cpa_lader import (KENN_ADR, LINIEN, kennung, _block, _com, _com_von, _kernel, _lauf, _mit_block, _need, _neu_summe,
                                  _release_adr, cpa)
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
@@ -26,7 +28,6 @@ import cpa_lauf  # noqa: E402
 import gastlauf  # noqa: E402  (tools/plus)
 
 gast = pytest.mark.gast
-MARKE = b"M8KCFG1\0"
 MELDUNG = "M8KBOOT: KERNEL CANNOT USE THIS FORMAT"
 TYP3 = ((1, 1, 1, 3), (0xFF,) * 4)
 
@@ -40,11 +41,13 @@ def _reset16(arbeit):
 
 # ------------------------------------------------------------------------------------------ fast
 
-def test_marke_nicht_im_lader():
-    """The search pattern is stored inverted: neither the marker nor a second 'M8KCFG' is in M8KBOOT.COM."""
+def test_kennung_einmal_im_lader():
+    """M8KBOOT.COM holds the signature 'M8KCFG' once (the patch block) and the prefix 'MUTOS-PLUS ' once (the compare text of GETID, in
+    front of the patch block); the old marker strings are gone."""
     com = _com()
-    assert com.count(b"M8KCFG") == 1 and MARKE not in com
-    assert bytes(255 - c for c in MARKE) + b"\0" in com[:0x80], "inverted pattern in front of the patch block"
+    assert com.count(b"M8KCFG") == 1
+    assert com.count(b"MUTOS-PLUS ") == 1 and com.index(b"MUTOS-PLUS ") < 0x80
+    assert b"M8KCFG1" not in com and bytes(255 - c for c in b"M8KCFG1") not in com
 
 
 # -------------------------------------------------------------------------- (a) original kernel
@@ -55,7 +58,7 @@ def test_a_original_kernel_format1(tmp_path, aufruf):
     _need()
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
-    assert MARKE not in kern
+    assert kern[KENN_ADR:KENN_ADR + 11] != b"MUTOS-PLUS "
     log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*TYP3), "MUTOS.SYS": kern},
                 ["emlog %s/em.log" % arbeit, "b 0x9000", "b 0x%04X" % _release_adr(), "keys %s\\r" % aufruf,
                  'gscreen "THIS FORMAT" 600000000', "g 60000000", "screen", "emlog off"])
@@ -99,24 +102,25 @@ def _datei(muster, ab, laenge=3 * STUECK):
     return bytes(d)
 
 
-# the marker is there: the loader goes on to the release of the U8001
+# the identification string is there: the loader goes on to the release of the U8001 (unit 3 has type 3: capability >= 1)
 GEFUNDEN = {
-    "M_am_stueckende": _datei(MARKE, STUECK - 1),
-    "halb_halb": _datei(MARKE, STUECK - 4),
-    "nur_nul_im_naechsten": _datei(MARKE, STUECK - 7),
-    "MM_ueber_die_grenze": _datei(b"M" + MARKE, STUECK - 1),
-    "teiltreffer_dann_marke": _datei(b"M8KCFGM8KCFM" + MARKE, 2 * STUECK - 14),
-    "am_dateiende_kurzes_stueck": _datei(MARKE, STUECK + 256 - 8, STUECK + 256),
+    "kap1": _datei(kennung(1), KENN_ADR),
+    "kap2": _datei(kennung(2), KENN_ADR),
+    "kap9": _datei(kennung(9), KENN_ADR),
+    "version_lang": _datei(kennung(2, b"1234567.89"), KENN_ADR),      # 23 characters + NUL: the whole field
+    "ohne_polster": _datei(b"MUTOS-PLUS 1.0 2\0", KENN_ADR),         # the rest of the field is filler, not NUL
 }
-# no marker: refused
+# no usable string: refused (type 3 on unit 3 needs capability 1)
 FEHLT = {
-    "ohne_nul": _datei(b"M8KCFG1x", STUECK - 4),
-    "ziffer_2": _datei(b"M8KCFG2\0", STUECK - 6),
-    "ohne_ziffer": _datei(b"M8KCFG\0\0", STUECK - 6),
-    "byte_dazwischen": _datei(b"M8KCxFG1\0", STUECK - 4),
-    "doppeltes_8": _datei(b"M88KCFG1\0", STUECK - 2),
-    "rest_ohne_anfang": _datei(b"8KCFG1\0", STUECK),
-    "dateiende_vor_nul": _datei(b"M8KCFG1", STUECK + 256 - 7, STUECK + 256),
+    "alte_marke_hinten": _datei(b"M8KCFG1\0", STUECK - 4),
+    "alte_marke_am_platz": _datei(b"M8KCFG1\0", KENN_ADR),
+    "falsche_stelle": _datei(kennung(2), KENN_ADR + 2),
+    "zweites_stueck": _datei(kennung(2), STUECK + KENN_ADR),
+    "ziffer_0": _datei(kennung(0), KENN_ADR),
+    "ziffer_kein": _datei(b"MUTOS-PLUS 1.0 x\0", KENN_ADR),
+    "ohne_nul": _datei(kennung(2)[:16] + b"x" * 8, KENN_ADR),      # 24 characters, no NUL within the field
+    "anderer_name": _datei(b"MUTOS-PLIS 1.0 2\0", KENN_ADR),
+    "ohne_leerzeichen": _datei(b"MUTOS-PLUS1.0 2\0", KENN_ADR),
 }
 
 
@@ -126,7 +130,7 @@ def test_d_marke_gefunden(tmp_path, fall):
     _need()
     arbeit = str(tmp_path)
     kern = GEFUNDEN[fall]
-    assert MARKE in kern
+    assert kern[KENN_ADR:KENN_ADR + 11] == b"MUTOS-PLUS "
     halt = _release_adr()
     log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*TYP3), "MUTOS.SYS": kern},
                 ["keys M8KBOOT\\sK\\r", "b 0x%04X" % halt, "g 80000000", "screen"])
@@ -141,7 +145,7 @@ def test_d_teiltreffer_abgelehnt(tmp_path):
     dateien, zeilen = {}, ["b 0x%04X" % _release_adr(), "b 0x9000"]
     namen = sorted(FEHLT)
     for n, fall in enumerate(namen):
-        assert MARKE not in FEHLT[fall]
+        assert FEHLT[fall][KENN_ADR:KENN_ADR + 24] != kennung(2)[:24] or fall == "zweites_stueck"
 
         def a(b, n=n):
             b[8:19] = b"K%d      SYS" % n
@@ -250,9 +254,9 @@ def test_e_getippt_und_gemountet(tmp_path, monkeypatch):
     print("run %.0f s; mount %r; ls %r" % (info["dauer"], erg["r0"], erg["r2"]))
     print("hoch: %d bytes, disk blocks %d..%d" % (len(erg["r1"] or b""), min(bloecke), max(bloecke)))
     alles = cpa._alles(log)
-    assert "marker M8KCFG2" not in alles, "the root note belongs to unit 2 only"
+    assert "capability 2" not in alles, "the root note belongs to unit 2 only"
     for s in ("Invalid type (use 1, 2 or 3)",
-              "Unit 3 type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) [1]: 3", "marker M8KCFG1",
+              "Unit 3 type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) [1]: 3", "capability 1",
               "Unit 2 drive  : *  type: 1", "Unit 3 drive  : *  type: 3"):
         assert s in alles, (s, alles)
     com = _com_von(arbeit, os.path.join(lauf_dir, "boot4.hfe"))

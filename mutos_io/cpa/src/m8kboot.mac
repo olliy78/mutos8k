@@ -4,7 +4,8 @@
 ; Replaces the UDOS chain ACTIVATE / LOAD16 / mutos_io start by one CP/A command:
 ;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), move the embedded image of
 ;                mutoscpa to 9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
-;                (If a unit has disk type 3, or the root unit type 2 or 3, the kernel must carry the marker, see MARK and CHKFMT.)
+;                (A unit with disk type 3, or a root unit with type 3, needs a mutos-plus kernel: its identification string at 023EH, see GETID
+;                and CHKFMT.  A root unit with type 2 and an original kernel (no string): swplo/nswap are patched in the copy, see CHKPAT.)
 ;   M8KBOOT K    kernel only: load MUTOS.SYS, then do what mutos_io INIT does (A22, PIO),
 ;                count INT-16 interrupts at ICOUNT and release the U8001 (OUT (0A9H),2CH).
 ; Files (CP/M 8.3, current drive):  MUTOS.SYS = kernel image without UDOS header (36352 B).
@@ -14,7 +15,7 @@
 ;   reads them from this source and fails if the code is longer than IMGSRC allows, if the image length differs from
 ;   IMGLEN, or if the checked-in file does not hold exactly that image at IMGSRC (build.py --check).
 ; Memory (doc/plus/cpa.md section 9):
-;   0100H..067FH  code and patch block (marker search in front of the block)       0680H..3FE7H  embedded image (source of the move, below the window)
+;   0100H..067FH  code and patch block (kernel check in front of the block)       0680H..3FE7H  embedded image (source of the move, below the window)
 ;   4000H..7FFFH  EM window (A22 pages 4..7, as SEITE_ABBILDEN of mutos_io; one 4 KB page is used per piece)
 ;   8000H..81FFH  work area: variables, FCB, stack (top 8200H)
 ;   8200H..91FFH  4 KB buffer: kernel pieces, then the record of the configuration table (dead before the move)
@@ -38,6 +39,9 @@ IMGSRC	EQU	0680H		; embedded image: file offset IMGSRC-100H, a record boundary (
 IMGLEN	EQU	3968H		; length of the image (build.abbild()), 14696 bytes
 IMGDST	EQU	9000H		; load and start address of mutoscpa
 RECSIZ	EQU	128
+KENNAD	EQU	023EH		; identification string of a mutos-plus kernel (kernel/h/m8kc.h M8KID); file offset == EM address
+SWPADR	EQU	8884H		; original kernel: swplo (long 250) and nswap (word 244); file offset == EM address (plan 54c 6 b)
+SWPLEN	EQU	6
 TABADR	EQU	0EB80H		; EM address of the configuration table (record boundary)
 KRECS	EQU	471		; kernel limit = TABADR/128 records (literal: M80 divides signed), below the table
 ; work area outside the file, the image and the window; every cell is written before it is read
@@ -46,8 +50,10 @@ BIOSLO	EQU	8002H		; BIOS start (WBOOT - 3)
 EMADR	EQU	8004H		; EM address of the next kernel piece
 KRTOT	EQU	8006H		; kernel records read so far
 MODEK	EQU	8008H		; nonzero = M8KBOOT K
-NEEDM	EQU	8009H		; nonzero = a unit has type 3 or the root unit type 2/3: the kernel needs the marker
-MPTR	EQU	800AH		; marker search (word): next expected byte in MARK
+NEEDM	EQU	8009H		; capability the kernel must have: 1 = a unit has type 3, 2 = the root unit has type 3, 0 = none
+KCAP	EQU	800AH		; capability digit of the identification string of the kernel, 0 = no string (original kernel)
+PAT2	EQU	800BH		; nonzero = the root unit has type 2: an original kernel gets swplo/nswap patched (K9.4)
+SWPOK	EQU	800CH		; 1 = the swap area of the kernel follows the type of the root (mutos-plus kernel, or patched), else 250/244
 FCBBUF	EQU	8010H		; own FCB, 36 bytes
 STACK	EQU	8200H
 BUF	EQU	8200H		; 4 KB buffer, 8200H..91FFH
@@ -59,47 +65,72 @@ PIOBCT	EQU	0ABH
 A22PRT	EQU	0AFH
 
 START:	JP	INIT		; the patch block below must sit at file offset 128 (address 0180H)
-; The space between this jump and the patch block holds the kernel check of plan 54a K6.6 (code and data).
-; --- SCAN: search the C records at BUF for the marker; C is preserved.  Does nothing when no marker is needed (NEEDM = 0). ---
-; MPTR survives from piece to piece, so the marker may straddle a 4 KB boundary.  The first byte of the marker ('M')
-; occurs only once in it: after a mismatch the search restarts at position 1 if the byte is 'M', else at position 0.
-SCAN:	LD	A,(NEEDM)
+; The space between this jump and the patch block holds the kernel check (plan 54c K9.3/K9.4: GETID, CHKPAT and their data).
+; It must end at 0180H: M80 takes a negative DEFS below as a step back and the patch block would overlay the code (build.py --check).
+; --- GETID: the first piece of the kernel is at BUF: read the identification string at KENNAD (plan 54c K9.3), no search.  Kernel
+; text "MUTOS-PLUS <version> <capability digit>",0 : KCAP := the digit if the prefix and a NUL within 24 bytes are there, else 0.
+; Called for the first piece only; C is preserved.  A file shorter than 0280H bytes would show stale buffer bytes (never a real kernel).
+GETID:	PUSH	BC
+	LD	HL,BUF+KENNAD
+	LD	DE,IDTXT
+	LD	B,11
+GIPRE:	LD	A,(DE)
+	CP	(HL)
+	JR	NZ,GIEND
+	INC	HL
+	INC	DE
+	DJNZ	GIPRE
+	LD	BC,13		; the rest of the 24 bytes: find the NUL
+	XOR	A
+	CPIR
+	JR	NZ,GIEND
+	DEC	HL		; HL = NUL
+	DEC	HL
+	LD	A,(HL)		; last character before the NUL = capability digit
+	SUB	'0'
+	CP	10
+	JR	NC,GIEND
+	LD	(KCAP),A
+GIEND:	POP	BC
+	RET
+IDTXT:	DEFM	'MUTOS-PLUS '
+; --- CHKPAT: original kernel (KCAP = 0) with the root on type 2 (K9.4): in the piece at EM 8000H (C records at BUF) patch swplo/nswap
+; 250/244 -> 352/256 at SWPADR, only if the old values are there; SWPOK := 1 then.  Otherwise the kernel stays untouched (mutoscpa
+; then checks the root against 250).  C is preserved.
+CHKPAT:	LD	A,(PAT2)
 	OR	A
 	RET	Z
-	PUSH	BC
-	LD	H,C		; BC = C * 128 (1 <= C <= 32)
-	LD	L,0
-	SRL	H
-	RR	L
-	LD	B,H
-	LD	C,L
-	LD	HL,BUF
-	LD	DE,(MPTR)
-SCLP:	LD	A,(DE)
+	LD	A,(KCAP)
 	OR	A
-	JR	Z,SCEND		; end of MARK: already found
-	CPL
+	RET	NZ
+	LD	HL,(EMADR)
+	LD	DE,8000H
+	OR	A
+	SBC	HL,DE
+	RET	NZ		; only the piece at EM 8000H
+	LD	A,C
+	CP	18		; the piece must reach beyond the patch: (884H + 6 + 127) / 128 records
+	RET	C
+	PUSH	BC
+	LD	HL,BUF+SWPADR-8000H
+	LD	DE,SWOLD
+	LD	B,SWPLEN
+CPCMP:	LD	A,(DE)
 	CP	(HL)
-	JR	Z,SCHIT
-	LD	DE,MARK
-	LD	A,(HL)
-	CP	'M'
-	JR	NZ,SCNX
-SCHIT:	INC	DE
-SCNX:	CPI			; only for INC HL / DEC BC; P/V = bytes left
-	JP	PE,SCLP
-SCEND:	LD	(MPTR),DE
-	POP	BC
+	JR	NZ,CPEND
+	INC	HL
+	INC	DE
+	DJNZ	CPCMP
+	LD	HL,SWNEW	; DE = SWNEW, ordered behind SWOLD
+	LD	DE,BUF+SWPADR-8000H
+	LD	BC,SWPLEN
+	LDIR
+	LD	A,1
+	LD	(SWPOK),A
+CPEND:	POP	BC
 	RET
-; the marker 'M8KCFG1',0 of a kernel that reads the table at EB80H (plan 54a 2.2); CHKFMT makes it 'M8KCFG2' when the
-; root unit needs the swap area moved (plan 54a K6.5).  Stored inverted, 00H ends the list:
-; the plain signature 'M8KCFG' must occur only once in the .COM (the patch block).
-MARK:	IRP	C,<'M','8','K','C','F','G','1',0>
-	DEFB	(NOT C) AND 0FFH
-	ENDM
-	DEFB	0
-T_NOMK:	DEFM	'M8KBOOT: KERNEL CANNOT USE THIS FORMAT'
-	DEFB	13,10,'$'
+SWOLD:	DEFB	0,0,0,0FAH,0,0F4H	; swplo 250 (long), nswap 244
+SWNEW:	DEFB	0,0,01H,60H,01H,0	; swplo 352, nswap 256
 	DEFS	128-($-START)	; up to 0180H, a record boundary of the .COM
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
 ; M8KCFG reads/changes/writes this record.  Layout (offsets in the block; table in doc/plus/cpa.md):
@@ -178,9 +209,14 @@ INIT:	LD	A,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call
 	LD	(BIOSLO),HL
 	XOR	A
 	LD	(MODEK),A
-	LD	(NEEDM),A
-	LD	HL,MARK
-	LD	(MPTR),HL
+	LD	HL,NEEDM	; NEEDM, KCAP, PAT2, SWPOK := 0 (adjacent cells)
+	LD	(HL),A
+	INC	HL
+	LD	(HL),A
+	INC	HL
+	LD	(HL),A
+	INC	HL
+	LD	(HL),A
 	LD	A,(TAIL)	; command tail: any 'K' selects kernel-only mode
 	LD	B,A
 	LD	HL,TAIL+1
@@ -226,7 +262,11 @@ KPIECE:	LD	HL,BUF
 	OR	A
 	SBC	HL,DE
 	JP	NC,BIGSYS
-	CALL	SCAN		; marker search, if a disk type needs it (keeps C)
+	LD	HL,(EMADR)	; first piece (EM address 0): read the identification string; the piece at 8000H: swap patch (keep C)
+	LD	A,H
+	OR	L
+	CALL	Z,GETID
+	CALL	CHKPAT
 	PUSH	BC
 	CALL	COPYEM		; C records at BUF -> EM address EMADR
 	POP	BC
@@ -242,13 +282,20 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,H
 	OR	L
 	JP	Z,BIGSYS	; empty file
-	LD	A,(NEEDM)	; plan 54a K6.6: type 3 (root: type 2, too) needs a kernel with the marker (both modes);
-	OR	A		; the U8001 is in reset and the BDOS is intact
-	JR	Z,MKOK
-	LD	HL,(MPTR)
-	LD	A,(HL)
-	OR	A		; 00H = the whole marker was seen
+	LD	A,(KCAP)	; plan 54c K9.3: a unit with type 3 (root: type 3) needs the capability of the kernel (both modes);
+	DEC	A
+	JR	NZ,KC2		; capability 1 does not move the swap area: not for a root on type 2
+	LD	A,(PAT2)
+	OR	A
 	JP	NZ,NOMARK
+KC2:	LD	A,(KCAP)
+	LD	HL,NEEDM	; the U8001 is in reset and the BDOS is intact
+	CP	(HL)
+	JP	C,NOMARK	; capability < required
+	OR	A
+	JR	Z,MKOK		; original kernel: keeps SWPOK from the patch
+	LD	A,1
+	LD	(SWPOK),A	; mutos-plus kernel: swapcfg follows the type of the root
 MKOK:	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in reset)
 	JP	C,NOEM
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
@@ -285,7 +332,11 @@ POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is sti
 CPCFG:	LD	HL,CFG+31
 	LD	DE,CFGTAB
 	LDIR
-NOCFGT:	JP	9000H
+NOCFGT:	LD	A,(KCAP)	; plan 54c K9.3/K9.4: kernel capability (0 = original) and "swap area follows the type" for mutoscpa
+	LD	(CFGTAB+16),A
+	LD	A,(SWPOK)
+	LD	(CFGTAB+17),A
+	JP	9000H
 ; --- K mode: INT-16 counter ISR, release the U8001 --------------------------------------
 KMODE:	LD	A,I
 	CP	INTVEC/256
@@ -330,7 +381,12 @@ BADFMT:	LD	DE,T_BADF
 NOMARK:	LD	DE,T_NOMK
 	JR	FAIL
 BADI:	LD	DE,T_BADI
-FAIL:	LD	C,9
+FAIL:	PUSH	DE
+	LD	DE,T_PFX
+	LD	C,9
+	CALL	BDOS		; "M8KBOOT: " in front of every message
+	POP	DE
+	LD	C,9
 	CALL	BDOS
 	CALL	EMOFF
 	JP	0
@@ -368,7 +424,9 @@ CFGSIG:	IRP	C,<'M','8','K','C','F','G'>
 	DEFB	(NOT C) AND 0FFH
 	ENDM
 ; --- CHKFMT: carry = a disk type in the block is unknown (1..3 are known).  A block without the field passes (type 1). ---
-; NEEDM := nonzero if a unit has type 3 (it stays 0 for a block without the field).
+; NEEDM := 1 if a unit has type 3, 2 if the root unit (2) has type 3 (it stays 0 for a block without the field);
+; PAT2 := nonzero if the root unit has type 2 (plan 54c K9.4: an original kernel gets its swap area patched).
+; Type 2 on the root needs no capability here: a mutos-plus kernel (capability 2) moves the swap area itself.
 CHKFMT:	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,FMTOK
@@ -385,15 +443,17 @@ FMTLP:	LD	A,(HL)
 	LD	C,A
 	INC	HL
 	DJNZ	FMTLP
+	RRCA			; 0 or 2 -> 0 or 1
 	LD	(NEEDM),A
-; plan 54a K6.5: unit 2 holds root and swap (rootdev 0402).  Type 2 or 3 there needs the kernel that moves the swap
-; area (type 2: 352/256, type 3: 1026/414): marker 'M8KCFG2' instead of 'M8KCFG1' (a kernel with '2' carries '1', too).
-	LD	A,(CFG+38)	; type of unit 2
-	CP	1
-	JR	Z,FMTOK
-	LD	A,0FFH-'2'	; MARK is stored inverted
-	LD	(MARK+6),A
-	LD	(NEEDM),A	; nonzero
+	LD	A,(CFG+38)	; type of unit 2 (root and swap, rootdev 0402)
+	CP	2
+	JR	NZ,FMTRT3
+	LD	(PAT2),A
+	JR	FMTOK
+FMTRT3:	CP	3
+	JR	NZ,FMTOK
+	LD	A,2
+	LD	(NEEDM),A
 FMTOK:	OR	A
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---
@@ -595,21 +655,25 @@ EMPRES:	CALL	WAIT8
 TABPIA:	DEFB	0EAH,0CFH,0FFH,0B7H,0EFH	; as TAB_PIO_A of mutos_io
 TABPIB:	DEFB	0ECH,0CFH,80H,97H,7FH		; as TAB_PIO_B
 ; --- data ----------------------------------------------------------------------------------------
-T_NOEM:	DEFM	'M8KBOOT: NO EM'
+T_PFX:	DEFM	'M8KBOOT: '
+	DEFB	'$'
+T_NOMK:	DEFM	'KERNEL CANNOT USE THIS FORMAT'
 	DEFB	13,10,'$'
-T_NOSY:	DEFM	'M8KBOOT: MUTOS.SYS NOT FOUND'
+T_NOEM:	DEFM	'NO EM'
 	DEFB	13,10,'$'
-T_BIGS:	DEFM	'M8KBOOT: MUTOS.SYS EMPTY OR OVER 58 KB'
+T_NOSY:	DEFM	'MUTOS.SYS NOT FOUND'
 	DEFB	13,10,'$'
-T_OVER:	DEFM	'M8KBOOT: IMAGE REACHES INTO THE BIOS'
+T_BIGS:	DEFM	'MUTOS.SYS EMPTY OR OVER 58 KB'
 	DEFB	13,10,'$'
-T_RERR:	DEFM	'M8KBOOT: READ ERROR'
+T_OVER:	DEFM	'IMAGE REACHES INTO THE BIOS'
 	DEFB	13,10,'$'
-T_BADC:	DEFM	'M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)'
+T_RERR:	DEFM	'READ ERROR'
 	DEFB	13,10,'$'
-T_BADF:	DEFM	'M8KBOOT: UNKNOWN DISK TYPE IN PATCH BLOCK'
+T_BADC:	DEFM	'PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)'
 	DEFB	13,10,'$'
-T_BADI:	DEFM	'M8KBOOT: I REGISTER IS NOT F7H'
+T_BADF:	DEFM	'UNKNOWN DISK TYPE IN PATCH BLOCK'
+	DEFB	13,10,'$'
+T_BADI:	DEFM	'I REGISTER IS NOT F7H'
 	DEFB	13,10,'$'
 T_KRUN:	DEFM	'M8KBOOT: KERNEL LOADED, U8001 STARTED'
 	DEFB	13,10,'$'

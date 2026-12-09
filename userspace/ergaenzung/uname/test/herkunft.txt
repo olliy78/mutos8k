@@ -1,0 +1,4 @@
+Eigenentwurf fuer mutos-plus (Plan 54c K9.5, nur Branch mutos-plus): V7 kennt kein uname, aus System III wurde nichts uebernommen.
+Dieser Rahmentest (Original-Kernel im Gast, UDOS-Weg) prueft den Fall "kein Plus-Kernel": /dev/kmem an 023EH enthaelt dort
+Kernelcode, uname meldet "not a mutos-plus kernel" (Exit 1, Meldung auf stderr); ein falscher Schalter endet mit 2.
+Den Fall "Plus-Kernel" prueft tests/test_plus_cpa_k9.py::test_uname (CP/A-Weg, K1520_PLUS_KERNEL): Ausgabe == Bootmeldung == Kette in der Kerneldatei.

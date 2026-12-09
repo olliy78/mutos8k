@@ -160,8 +160,7 @@ dev_t dev;
 #ifdef PLUSCFG
 #include "m8kc.h"
 
-char m8kcid[] = "M8KCFG1";	/* marker for the loader: this kernel reads the table */
-char m8kcid2[] = "M8KCFG2";	/* marker: this kernel moves the swap area of a type 2 or 3 root (K6.5, K9.2) */
+/* The marker of the loader is the identification string at 023EH in low.s (plan 54c K9.3, kernel/h/m8kc.h M8KID). */
 
 /* block limit of a unit; 0x260 unless the loader left a valid table */
 unsigned

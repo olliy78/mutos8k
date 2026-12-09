@@ -145,6 +145,13 @@ L0006:
 	WV L024E;WV %000F;WV L024E;WV %000F
 	WV L024E;WV %000F;WV L024E
 	WV _cf_x88a
+! Kennzeichenkette (Plan 54c K9.3), feste Adresse 023E, 24 Bytes: MUTOS-PLUS Version Faehigkeit, NUL !
+! Alles dahinter rueckt um 24 Bytes: die Codeadressen, die vorher als Zahlen im Text standen (03F2, 03F6, 0462, 0548, 0594: Fehler- und Rueckkehrziele), sind Marken !
+! Faehigkeit 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2 und 3 (swapcfg) !
+Lid:
+	BV %4D;BV %55;BV %54;BV %4F;BV %53;BV %2D;BV %50;BV %4C
+	BV %55;BV %53;BV %20;BV %31;BV %2E;BV %30;BV %20;BV %32
+	BV %00;BV %00;BV %00;BV %00;BV %00;BV %00;BV %00;BV %00
 L023E:
 	push	@r15,#_trap
 	jp	L033A
@@ -182,7 +189,7 @@ start:
 	ld	r0,#%8800
 	ldctl	refresh,r0
 	ld	r1,#%0036
-	ld	r0,#%03F2
+	ld	r0,#L03F2
 	ex	r0,@r1
 	ei	nvi
 	pushl	@r15,rr0
@@ -307,6 +314,7 @@ L03B8:
 	pop	r0,@r15
 L03F2:
 	ldps	L875A
+L03F6:
 	iret
 _savfp:
 	test	%D57A
@@ -339,7 +347,7 @@ _addupc:
 	ld	r6,%0006(r15)
 	ld	r4,_usegm
 	ldctl	r0,fcw
-	ld	r1,#%0462
+	ld	r1,#L0462
 	di	vi,nvi
 	ex	r1,%D578
 	ld	r3,#%C000
@@ -350,6 +358,7 @@ _addupc:
 	ldctl	fcw,r3
 	xor	r2,r2
 	jr	L046C
+L0462:
 	ldctl	fcw,r3
 	clr	%0006(r6)
 	ld	r2,#%FFFF
@@ -411,7 +420,7 @@ _fuword:
 	res	r5,#0
 L04E6:
 	ld	r3,#%C000
-	ld	r1,#%0548
+	ld	r1,#L0548
 	ldctl	r0,fcw
 	di	vi,nvi
 	ex	r1,%D578
@@ -439,7 +448,7 @@ _suword:
 L0520:
 	ld	r2,%0004(r15)
 	ld	r3,#%C000
-	ld	r1,#%0548
+	ld	r1,#L0548
 	ldctl	r0,fcw
 	di	vi,nvi
 	ex	r1,%D578
@@ -455,6 +464,7 @@ L0542:
 	ldctl	fcw,r3
 	xor	r2,r2
 	jr	L054E
+L0548:
 	WV %7D3A;WV %2102;WV %FFFF
 L054E:
 	ld	%D578,r1
@@ -474,7 +484,7 @@ L0568:
 	resflg	c
 	rrc	r2,#1
 	ld	r3,#%C000
-	ld	r1,#%0594
+	ld	r1,#L0594
 	ldctl	r0,fcw
 	di	vi,nvi
 	ex	r1,%D578
@@ -483,6 +493,7 @@ L0568:
 	ldir	@r6,@r4,r2
 	ldctl	fcw,r3
 	jr	L059A
+L0594:
 	WV %7D3A;WV %2102;WV %FFFF
 L059A:
 	ld	%D578,r1
@@ -576,7 +587,7 @@ end _p_low
 I
 ! Datenteil des Abbilds: ab hier Tabellen und Texte (letzter Code: Sprung 8756) !
 L875A:
-	WV %C000;WV %03F6
+	WV %C000;WV L03F6
 L875E:
 	WV %0000;WV %1000;WV %0000;WV %0000
 end low

@@ -1,6 +1,6 @@
 # Plan 54c (K9): Diskettentypen 1/2/3, feste Aufteilung je Typ, Kernelmarke mit Version, `uname`
 
-Stand 2026-12-09, Branch `mutos-plus`.  Entscheidungen des Projektinhabers (2026-12-09) sind als solche gekennzeichnet; *gemessen* = im Emulator gemessen, *abgeleitet* = aus Quellen/Rechnung, *offen* = vor der Umsetzung zu messen.
+Stand 2026-12-09, Branch `mutos-plus`; **alle Pakete K9.1..K9.5 erledigt** (§6..§8).  Entscheidungen des Projektinhabers (2026-12-09) sind als solche gekennzeichnet; *gemessen* = im Emulator gemessen, *abgeleitet* = aus Quellen/Rechnung, *offen* = vor der Umsetzung zu messen.
 Voraussetzung: Plan 58 abgeschlossen (gleiche Dateien).  Danach Plan 57 (braucht die Typliste).  Vorgaenger: Plan 54, 54a, 54b (`doc/plus/m8kcfg_bedienung.md`).
 
 ## 1. Diskettentypen (Entscheidung)
@@ -47,9 +47,9 @@ Es gibt keinen Typ 0.  Neue Nummerierung (ersetzt die Format-IDs 0/1; **keine Ve
 |---|---|---|
 | K9.1 | Messung: Adresse der Marke, Adresse = Dateioffset (8884H), Platzplan (Segmente 9000H/9400H) | Messprotokoll im Plan  **erledigt 2026-12-09 (§6)** |
 | K9.2 | Typen 1/2/3 durchgaengig (Patch-Block-Deutung, `M8KCFG`, Lader, `mutoscpa`-Geometriepruefung, Kernel-Tabelle, Tests, Doku, Bootdisketten neu) | Suite gruen, `build.py --check`, Fixpunkt  **erledigt 2026-12-09 (§7)** |
-| K9.3 | Marke an fester Stelle + Flag; Lader ohne Suche; Typ 2 am Plus-Kernel (`swapcfg`, `iinit`) | Boot mit Typ 1/2/3 (Wurzeln 26x128, 8x512 (`DISK-ROOT` startet), WEGA) |
-| K9.4 | Originalkernel: Patch von `swplo`/`nswap` bei Typ 2 | `DISK-ROOT` mit `mutos_1216` bis `login:`, Swap ab 352 gemessen; Typ 3 abgelehnt |
-| K9.5 | Bootmeldung + `uname`; Doku (`cpa.md`, `abweichungen.md`, `m8kcfg_bedienung.md`, `gastbau.md`) | Gasttest `uname` |
+| K9.3 | Marke an fester Stelle + Flag; Lader ohne Suche; Typ 2 am Plus-Kernel (`swapcfg`, `iinit`) | Boot mit Typ 1/2/3 (Wurzeln 26x128, 8x512 (`DISK-ROOT` startet), WEGA)  **erledigt 2026-12-09 (§8)** |
+| K9.4 | Originalkernel: Patch von `swplo`/`nswap` bei Typ 2 | `DISK-ROOT` mit `mutos_1216` bis `login:`, Swap ab 352 gemessen; Typ 3 abgelehnt  **erledigt 2026-12-09 (§8)** |
+| K9.5 | Bootmeldung + `uname`; Doku (`cpa.md`, `abweichungen.md`, `m8kcfg_bedienung.md`, `gastbau.md`) | Gasttest `uname`  **erledigt 2026-12-09 (§8)** |
 
 Offene Punkte nach der Umsetzung: Emulatorprojekt wird erst bei einem auslieferungsfaehigen Stand mit vollstaendigem Diskettensatz aktualisiert (Entscheidung 2026-12-09); Boot-ROM der echten Maschine ist UL4 (Entscheidung).
 
@@ -87,3 +87,13 @@ Umgesetzt wie in §1/§3, mit diesen Entscheidungen (Rest siehe `doc/plus/cpa.md
 * 8-Zoll-Variante: Typ 3 unmoeglich (wie gemessen, Plan 58); Typ 2 im 8-Zoll-Laufwerk nicht gemessen.
 * **Neue Grenze fuer K9.3 (gemessen, `doc/plus/gastbau.md` §13): Text + Daten des Kernels muessen unter 9000H bleiben**; sie liegen jetzt bei 8FC8H (56 B Spielraum, die Kennzeichenkette braucht rund 24 B).  Ein Kernel mit BSS ab 9002H (Datei 37 376 B) bestand die Arbeitstests und den Fixpunkt, liess aber den Swap-Lasttest haengen (Ursache offen).  **Vor K9.3 klaeren oder den Spielraum einhalten.**
 * Platzplan §6 (c) gilt mit den dort gemessenen Zahlen (Segment 9000H nach K9.2: 51 B).
+
+## 8. Umsetzung K9.3-K9.5 (2026-12-09)
+
+Technik, Messwerte und Tests: `doc/plus/cpa.md` §17, `doc/plus/gastbau.md` §14, `doc/plus/abweichungen.md` K9.3-K9.5, Bedienung `doc/plus/m8kcfg_bedienung.md`.  Entscheidungen bei der Umsetzung:
+* **Kette:** `MUTOS-PLUS 1.0 2` an `023EH` (24 B, NUL-aufgefuellt).  Faehigkeit: 1 = Typ 3 an Datendisketten (altes `M8KCFG1`), 2 = dazu Wurzel auf Typ 2/3 (altes `M8KCFG2`); die dritte Faehigkeit aus dem Entwurf (§2: "3 = Typ 2") entfaellt, weil `swapcfg` Typ 2 und Typ 3 in einem Schritt behandelt (minimal, wie das heutige Verhalten).
+* **Flags:** `CFGTAB+16` = Faehigkeit, `CFGTAB+17` = Swap folgt dem Typ (Plus-Kernel oder gepatchter Original-Kernel); `WURZEL_PRUEFEN` rechnet bei `+17` = 0 mit 250.  Ein Kernel mit Faehigkeit 1 wird bei Typ 2 an der Wurzel abgewiesen (er stellt den Swap nicht um).
+* **Platzplan (§6 c) ausgefuehrt:** der Patch liegt im Lader; Segment 9000H +6 B (45 B frei); Lader-Code 14 B frei, nachdem das Praefix `M8KBOOT: ` der Fehlertexte nach `T_PFX` gezogen wurde (-62 B).  Der erste Entwurf lief ueber den Platz vor dem Patch-Block hinaus; M80 meldet das nicht (`DEFS` negativ = Schritt zurueck) und `--check` prueft es seither.
+* **Korrektur zu §6 (a):** hinter der Kette standen in `low.s` fuenf Codeadressen als Zahlen (`03F2`, `03F6`, `0462`, `0548`, `0594`); sie sind jetzt Marken (`doc/plus/cpa.md` §17.1), sonst bootet der Kernel nicht.  Der erste Bau mit der Kette tat es nicht (Sprung in Nullspeicher).
+* **Kerngroesse / BSS-Lage:** Text + Daten bis 8FD8H (40 B unter 9000H).  Die "9000H-Grenze" aus K9.2 ist keine: der Swap-Lasttest haengt von den Adressen der BSS-Objekte ab (8FD8H haengt, bis auf die Umstellung von sieben Variablen in `bss.s` ans BSS-Ende, dann besteht er; Kontrolle mit K9.2-Quellen + 16 B Daten haengt ebenfalls).  Ursache nicht ermittelt, `doc/plus/cpa.md` §17.1; `gastbau.py` warnt bei anderem BSS-Beginn.
+* `uname`: `uname` ohne Schalter gibt `MUTOS-PLUS 1.0`, `uname -a` die ganze Kette; die Bootmeldung gibt die ganze Kette aus.

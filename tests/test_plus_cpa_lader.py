@@ -82,6 +82,22 @@ def _com():
     return (CPA / "m8kboot.com").read_bytes()
 
 
+KENN_ADR = 0x023E           # identification string of a mutos-plus kernel (plan 54c K9.3), 24 bytes, file offset == address
+
+
+def kennung(kap=2, version=b"1.0"):
+    """The 24 bytes of the identification string: 'MUTOS-PLUS <version> <capability digit>', NUL padded."""
+    return b"MUTOS-PLUS " + version + b" " + b"%d" % kap + b"\0".ljust(24 - 11 - len(version) - 2, b"\0")
+
+
+def markiert(kern, kap=2, version=b"1.0"):
+    """`kern` with the identification string at 023EH.  Only for tests that stop the loader before the U8001 is released (the
+    bytes there are code of the kernel; for a boot test use a real mutos-plus kernel, K1520_PLUS_KERNEL)."""
+    k = bytearray(kern)
+    k[KENN_ADR:KENN_ADR + 24] = kennung(kap, version)
+    return bytes(k)
+
+
 def _release_adr():
     """Address of 'LD A,2CH' (the OUT that releases RESET16) in m8kboot.com; the pattern must be unique."""
     d = _com()[:IMGSRC - 0x100]

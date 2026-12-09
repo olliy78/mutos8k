@@ -54,8 +54,10 @@ def _kern():
 
 
 def test_marke_im_kernel():
-    """(c) the loader (K6.6) searches the image for these 8 bytes."""
-    assert _kern().count(b"M8KCFG1\0") == 1
+    """(c) the loader (K9.3) reads the identification string at the fixed address 023EH; the old markers are gone."""
+    k = _kern()
+    assert k[0x23E:0x23E + 11] == b"MUTOS-PLUS " and re.fullmatch(rb"MUTOS-PLUS [0-9.]+ [1-9]\0+", k[0x23E:0x23E + 24])
+    assert b"M8KCFG1" not in k and b"M8KCFG2" not in k
 
 
 def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u880_format0=False):

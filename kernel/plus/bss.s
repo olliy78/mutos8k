@@ -6,13 +6,6 @@ constant
 	B	:= byte
 $SECTION BSS_B
 G	_usegm	A[%2 B]
-G	L8DC2	A[%2 B]
-G	_runrun	A[%2 B]
-G	_rootdir	A[%2 B]
-G	_runq	A[%2 B]
-G	_lbolt	A[%2 B]
-G	_time	A[%4 B]
-G	_nblkdev	A[%2 B]
 G	_nchrdev	A[%2 B]
 G	_mpid	A[%2 B]
 G	_runin	A[%2 B]
@@ -74,5 +67,14 @@ G	_panicst	A[%2 B]
 G	_slpque	A[%80 B]
 ! trap.c: int nested (was an unnamed common behind the BSS) !
 G	_nested	A[%2 B]
+! Plan 54c K9.3: diese 16 Bytes standen vorn hinter _usegm (_usegm bleibt als erstes: start loescht ab _usegm) !
+! Mit der Kette rueckte die BSS 16 Bytes nach hinten, der Swap-Lasttest haengte; so liegt alles ab _nchrdev an den alten Adressen !
+G	L8DC2	A[%2 B]
+G	_runrun	A[%2 B]
+G	_rootdir	A[%2 B]
+G	_runq	A[%2 B]
+G	_lbolt	A[%2 B]
+G	_time	A[%4 B]
+G	_nblkdev	A[%2 B]
 $SDEFAULT
 end bss

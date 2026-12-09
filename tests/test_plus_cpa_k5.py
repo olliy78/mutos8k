@@ -3,7 +3,7 @@
 Guest (`gast`): (a) the loader writes exactly one 128-byte record (table + zeros) and the kernel, nothing else in EM segment 0
 (the segment is filled with a pattern first); (b) boot + work tests over CP/A leave EB80H..EBFFH untouched, a raw watchpoint
 sees no write after the loader's own 128 writes and one read of
-the record (fork of process 0 copies segment 0); a kernel with M8KCFG1 (K6.1) additionally reads the 24 bytes of the table.  (b) with the natural mutos-plus kernel needs K1520_PLUS_KERNEL=<file>.
+the record (fork of process 0 copies segment 0); a kernel with the identification string (K6.1, since K9.3) additionally reads the 24 bytes of the table.  (b) with the natural mutos-plus kernel needs K1520_PLUS_KERNEL=<file>.
 """
 import os
 import re
@@ -11,7 +11,7 @@ import sys
 
 import pytest
 
-from test_plus_cpa_lader import (_com, _kernel, _lauf, _mit_block, _need, _neu_summe, _release_adr, cpa)
+from test_plus_cpa_lader import (KENN_ADR, _com, _kernel, _lauf, _mit_block, _need, _neu_summe, _release_adr, cpa, markiert)
 
 import cpa_lauf  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 
@@ -64,7 +64,7 @@ def test_tabelle_im_em(tmp_path, fall, modus):
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
     if fall == "typ3":     # since K6.6 the loader wants the marker for it; the U8001 is not started here
-        kern += b"M8KCFG1\0".ljust(SATZ, b"\0")
+        kern = markiert(kern, 1)
     com, soll = FAELLE[fall][0](), FAELLE[fall][1]
     muster = os.path.join(arbeit, "muster.bin")
     open(muster, "wb").write(MUSTER)
@@ -149,7 +149,7 @@ def test_bereich_bleibt_unberuehrt(tmp_path, monkeypatch, welcher):
     assert len(schreiben) == SATZ and all("U880 " in ln for ln in schreiben), \
         "expected only the 128 writes of M8KBOOT: %r" % schreiben[SATZ:SATZ + 5]
     # one read of the whole record: newproc() of process 0 copies the kernel segment (proc[0].p_addr = 0, 256 clicks) with copyseg.
-    # A kernel with the marker M8KCFG1 (plan 54a K6.1) also reads the 24 bytes of the table in rkblks, once per disk request.
+    # A mutos-plus kernel (identification string, plan 54a K6.1) also reads the 24 bytes of the table in rkblks, once per disk request.
     assert all("U8001" in ln for ln in lesen), "a read by the U880: %r" % [ln for ln in lesen if "U8001" not in ln][:5]
     stellen = [(int(re.search(r"em:0?([0-9A-F]{4})\)?=", ln).group(1), 16), re.search(r"U8001 PC=(\S+)", ln).group(1)) for ln in lesen]
     kopie = {pc for a, pc in stellen if a >= TAB + 24}
@@ -157,7 +157,7 @@ def test_bereich_bleibt_unberuehrt(tmp_path, monkeypatch, welcher):
     ganz = [a for a, pc in stellen if pc in kopie]
     rest = [a for a, pc in stellen if pc not in kopie]
     assert sorted(ganz) == list(range(TAB, TAB + SATZ)), len(ganz)
-    if b"M8KCFG1\0" in kern:
+    if kern[KENN_ADR:KENN_ADR + 11] == b"MUTOS-PLUS ":
         assert rest and all(TAB <= a < TAB + 24 for a in rest), (len(rest), sorted(set(rest))[:30])
     else:
         assert not rest, (len(rest), pcs)

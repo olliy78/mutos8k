@@ -226,12 +226,13 @@ def test_falsche_disketten(tmp_path):
 
 
 @gast
-def test_falsche_disketten_typ2(tmp_path):
-    """Type 2 on unit 2 (K1520_PLUS_KERNEL: the loader wants the marker M8KCFG2): a 26 x 128 root, a type 3 root and 353
-    blocks are refused, the delivered 8 x 512 root (352 blocks) boots."""
+@pytest.mark.parametrize("welcher", ["plus", "original"])
+def test_falsche_disketten_typ2(tmp_path, welcher):
+    """Type 2 on unit 2 (plus: K1520_PLUS_KERNEL; original: M8KBOOT patches swplo/nswap to 352/256, plan 54c K9.4): a 26 x 128 root,
+    a type 3 root and 353 blocks are refused, the delivered 8 x 512 root (352 blocks) boots."""
     _need()
-    kern = _kern()
-    arbeit = _arbeit(tmp_path, "falsch2")
+    kern = _kern() if welcher == "plus" else None
+    arbeit = _arbeit(tmp_path, "falsch2" + welcher)
     m = _adressen()
     tmp, usr, root, d0 = _platten(arbeit)
     gut = _kopie(arbeit, "disk.hfe", gast_as.disk("a5120_mutos8000_root_8x512.hfe"))

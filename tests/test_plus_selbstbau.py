@@ -63,6 +63,24 @@ def test_feste_adressen_sind_verweise():
     assert "0x8A8C" not in code and "(struct proc *)&max_proc" in code
 
 
+def test_low_s_keine_codeadressen_als_zahlen():
+    """Plan 54c K9.3: the identification string (24 B at 023EH) moves everything behind it in low.s.  Code addresses must therefore be
+    labels, not numbers: a number in an immediate or in the data area of low.s between 0240H and 8FFFH (except the FCW constants
+    4000H / 8800H) would point to the wrong place (measured: fault recovery of fubyte/subyte/copyin, ldps return, NMI vector)."""
+    low = re.sub(r"![^!]*!", "", (PLUS / "low.s").read_text())
+    kopf, _, rest = low.partition("\nLid:\n")
+    code = rest.split("L023E:", 1)[1]
+    daten = code.split("L875A:", 1)[1]
+    # instructions: every number; the WV lines in the code part are undecoded opcodes (not addresses), only the data area counts
+    pruef = [z for z in code.split("L875A:", 1)[0].splitlines() if not z.strip().startswith("WV")] + daten.splitlines()
+    for n, zeile in enumerate(pruef, 1):
+        for m in re.finditer(r"%([0-9A-F]{4})\b", zeile):
+            v = int(m.group(1), 16)
+            if 0x0240 <= v < 0x9000 and v not in (0x4000, 0x8800) and not zeile.strip().startswith("WV %0000;WV %1000"):
+                raise AssertionError("low.s (after the string): number %04XH looks like a code address: %s" % (v, zeile.strip()))
+    assert "ld\tr1,#L0462" in code and "ld\tr0,#L03F2" in code and "WV %C000;WV L03F6" in code
+
+
 def test_kernel_plus_ist_ascii():
     for p in sorted(PLUS.iterdir()):
         if p.is_file() and p.name != "README.md":       # README.md is documentation (German, with section signs)

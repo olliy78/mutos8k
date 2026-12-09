@@ -231,8 +231,8 @@ def _platten(arbeit, root):
         shutil.copyfile(gast_as.disk(root), os.path.join(arbeit, "root.hfe"))
 
 
-# the delivered a5120_mutos8000_root_8x512.hfe (DISK-ROOT) has s_fsize 352 and needs a kernel patched to swplo = 352; with
-# swplo = 250 the swap would destroy it, so mutoscpa refuses it since plan 54b (tests/test_plus_cpa_k8.py).  The 8 x 512 read
+# the delivered a5120_mutos8000_root_8x512.hfe (DISK-ROOT) has s_fsize 352 and needs swplo = 352 (the loader patches the original
+# kernel since plan 54c K9.4; tests/test_plus_cpa_k9.py); with swplo = 250 the swap would destroy it.  The 8 x 512 read
 # path is exercised with the tree of the 26 x 128 root in a 250 block file system on 8 x 512 (disk type 2).
 ROOT_8X512 = "8x512"
 
@@ -260,11 +260,11 @@ def _c33_boot(arbeit, root="a5120_mutos8000_root_mfm.hfe", frist=300000000, rw=F
     _platten(arbeit, root)
     sym, _ = _symbole()
     if root == ROOT_8X512:
-        # plan 54c K9.2: the layout 8 x 512 is disk type 2; for the root the loader wants the marker M8KCFG2, so the original
-        # kernel gets one appended (its swap stays at 250, the 250 block file system fits)
+        # plan 54c K9.2/K9.4: the layout 8 x 512 is disk type 2; the loader patches the swap area of the original kernel to 352/256
+        # (the 250 block file system fits)
         from test_plus_cpa_k5 import _konfig
         from test_plus_cpa_lader import _kernel
-        platte = cpa_disk.bootdiskette(arbeit, kernel=_kernel(arbeit) + b"M8KCFG2\0".ljust(128, b"\0"),
+        platte = cpa_disk.bootdiskette(arbeit, kernel=_kernel(arbeit),
                                        com=_konfig((1, 1, 2, 1), (0xFF,) * 4))
     else:
         platte = cpa_disk.bootdiskette(arbeit)

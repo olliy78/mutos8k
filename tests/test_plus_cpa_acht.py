@@ -29,6 +29,7 @@ import cpa_disk  # noqa: E402
 import cpa_system  # noqa: E402
 import emu  # noqa: E402
 import gast_as  # noqa: E402
+from test_plus_cpa_lader import markiert  # noqa: E402
 
 gast = pytest.mark.gast
 SYS = PROJECT_ROOT / "mutos_io" / "cpa" / "system"
@@ -219,7 +220,7 @@ def test_typ3_8zoll_abgelehnt(tmp_path):
     disk (plan 54b K8) refuses it before the U8001 is released; the disk image stays as it was."""
     _need()
     arbeit = _arbeit(tmp_path, "format1")
-    kern = cpa_disk.original_kernel(arbeit) + b"M8KCFG2\0".ljust(128, b"\0")      # the loader wants the marker for type 3 on unit 2
+    kern = markiert(cpa_disk.original_kernel(arbeit), 2)      # the loader wants the identification string for type 3 on unit 2 (not started)
     com = cpa_acht.konfig_com((1, 2, 0, 3), (1, 1, 3, 1))
     boot = cpa_disk.bootdiskette(arbeit, kernel=kern, com=com, variante="acht")
     root = _kopie(arbeit, "root_fm.hfe", gast_as.disk("a5120_mutos8000_root_fm.hfe"))

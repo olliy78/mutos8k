@@ -196,6 +196,29 @@ def pruefe_cfgtab(com_quelle=None, marke=None):
     return []
 
 
+def pruefe_lader_anordnung():
+    """The code in front of the patch block of m8kboot.mac must end at or below it: M80 takes `DEFS 128-($-START)` with a negative
+    count as a step back and the block would overwrite the end of the code without an error message.  Error texts."""
+    quelle = os.path.join(HIER, 'src', 'm8kboot.mac')
+    with tempfile.TemporaryDirectory(prefix='m8kboot_lst_') as tmp:
+        text = open(quelle, 'r', encoding='ascii').read().replace('\r\n', '\n').replace('\n', '\r\n')
+        with open(os.path.join(tmp, 'M8KBOOT.MAC'), 'wb') as f:
+            f.write(text.encode('ascii'))
+        shutil.copy2(os.path.join(cpm_bau.CPA_TOOLS, 'm80.com'), tmp)
+        subprocess.run([cpm_bau._cparun(), 'm80', 'M8KBOOT,M8KBOOT=M8KBOOT'], cwd=tmp, capture_output=True, timeout=120)
+        prn = [f for f in os.listdir(tmp) if f.lower() == 'm8kboot.prn']
+        if not prn:
+            return ["M80 produced no listing of m8kboot.mac"]
+        listing = open(os.path.join(tmp, prn[0]), 'r', errors='replace').read()
+    m = re.search(r"^\s*([0-9A-F]{4})'\s+DEFS\s+128-\(\$-START\)", listing, re.M) or re.search(r"^\s*([0-9A-F]{4})'\s+\t?DEFS\s+128-", listing, re.M)
+    if not m:
+        return ["m8kboot listing: the DEFS line in front of the patch block was not found"]
+    if int(m.group(1), 16) > 0x80:
+        return ["m8kboot.mac: the code in front of the patch block ends at %04XH, beyond 0080H (relative): the block would be overlaid"
+                % int(m.group(1), 16)]
+    return []
+
+
 def pruefe_patchblock(com=None):
     """Plan 54 K1: patch block of m8kboot.com: signature once, at file offset = multiple of 128, 128 bytes with sum 0
     and the default values (MUTOS.SYS, MUTOSIO.IMG, current drive, K3 and K4 fields).  Returns a list of error texts."""
@@ -215,18 +238,49 @@ def pruefe_patchblock(com=None):
     return f
 
 
+def pruefe_kennung(kernel=None):
+    """Plan 54c K9.3: the identification string of the mutos-plus kernel.  KENNAD EQU of m8kboot.mac == M8KID of kernel/h/m8kc.h ==
+    offset of the string in kernel/plus/low.s (2 bytes per WV in front of it); the string there is 24 bytes "MUTOS-PLUS <version> <digit>"
+    + NUL; the kernel file `kernel` (optional, e.g. K1520_PLUS_KERNEL) holds the same bytes at that address.  Error texts."""
+    wurzel = os.path.dirname(IO)
+    f = []
+    adr = equ('KENNAD')
+    h = open(os.path.join(wurzel, 'kernel', 'h', 'm8kc.h'), encoding='ascii').read()
+    m = re.search(r'#define\s+M8KID\s+\(\(char \*\)(0x[0-9A-Fa-f]+)\)', h)
+    if not m or int(m.group(1), 16) != adr:
+        f.append("M8KID in kernel/h/m8kc.h is not %04XH (KENNAD in m8kboot.mac)" % adr)
+    low = open(os.path.join(wurzel, 'kernel', 'plus', 'low.s'), encoding='ascii').read()
+    kopf, sep, rest = low.partition('\nLid:\n')
+    if not sep:
+        return f + ["kernel/plus/low.s has no label Lid:"]
+    kopf = re.sub(r'![^!]*!', '', kopf)
+    if 2 * len(re.findall(r'\bWV\b[^;\n]*', kopf.split('L0000:', 1)[1])) + 0 != adr:
+        n = 2 * len(re.findall(r'\bWV\b[^;\n]*', kopf.split('L0000:', 1)[1]))
+        f.append("kernel/plus/low.s: the string lies at %04XH, KENNAD is %04XH" % (n, adr))
+    zeilen = rest.split('L023E:')[0]
+    b = bytes(int(x, 16) for x in re.findall(r'BV\s+%([0-9A-Fa-f]{2})', zeilen))
+    if len(b) != 24 or not re.fullmatch(rb'MUTOS-PLUS [0-9.]+ [1-9]\x00*', b):
+        f.append("kernel/plus/low.s: identification string %r is not 24 bytes 'MUTOS-PLUS <version> <digit>' + NUL" % b)
+    if kernel:
+        k = open(kernel, 'rb').read()
+        if k[adr:adr + 24] != b:
+            f.append("kernel file %s: bytes at %04XH are %r, low.s has %r" % (kernel, adr, k[adr:adr + 24], b))
+    return f
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['--check']:
         if not cpm_bau.werkzeugkette_da():
             sys.exit(cpm_bau.hauptprogramm(PROGRAMME, __doc__))    # prints the skip message, exit 77
-        fehler = pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung()
+        fehler = pruefe_lader_anordnung() + pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung() + pruefe_kennung(os.environ.get('K1520_PLUS_KERNEL'))
         for t in fehler:
             print("FEHLER:", t, file=sys.stderr)
         if fehler:
             sys.exit(1)
         print("OK: patch block of m8kboot.com aligned (offset mod 128 = 0), sum 0, defaults; CFGTAB EQU == label in mutoscpa.mac; "
-              "embedded image == abbild(), move source/destination/length == EQUs")
+              "embedded image == abbild(), move source/destination/length == EQUs; identification string: KENNAD == M8KID == low.s"
+              + (" == kernel file" if os.environ.get('K1520_PLUS_KERNEL') else ""))
     if a[:1] == ['abbild']:
         out = a[a.index('--out') + 1] if '--out' in a else os.path.join(HIER, 'build', 'MUTOSIO.IMG')
         os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)

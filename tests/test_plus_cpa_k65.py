@@ -3,7 +3,7 @@
 Fast: tools/disks/bau_wurzel_wega.py builds the root disk (tree equal to the 26 x 128 root, s_fsize 1026).
 Guest (`gast`), over CP/A:
  - the loader refuses a type 3 root for the original kernel and the K6.2c kernel (disks/gebaut/mutos_1216.plus-k62c or
-   K1520_K62C_KERNEL), and for any file with 'M8KCFG1' only; 'M8KCFG2' is accepted;
+   K1520_K62C_KERNEL), and for any file whose identification string (K9.3) has the capability digit 1 only; digit 2 or more is accepted;
  - with K1520_PLUS_KERNEL (a K6.5 kernel): type 3 typed into M8KCFG for unit 2, boot to the shell, work tests, ps/pstat,
    a load that swaps (every disk request is watched at the mailbox), the root file system stays intact; a second boot from
    the same disk; a type 1 root and a boot without the table keep swplo 250 / nswap 244.
@@ -19,7 +19,7 @@ from conftest import PROJECT_ROOT
 from test_plus_cpa_k5 import _konfig
 from test_plus_cpa_k61 import _kern
 from test_plus_cpa_k66 import MELDUNG, _datei, STUECK
-from test_plus_cpa_lader import (LINIEN, _block, _com_von, _kernel, _lauf, _need, _release_adr, cpa)
+from test_plus_cpa_lader import (KENN_ADR, LINIEN, _block, _com_von, _kernel, _lauf, _need, _release_adr, cpa, kennung)
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 import cpa_lauf  # noqa: E402
@@ -75,7 +75,7 @@ def test_alter_kernel_abgelehnt(tmp_path, welcher):
     _need()
     arbeit = str(tmp_path)
     kern = _kernel(arbeit) if welcher == "original" else _k62c()
-    assert (b"M8KCFG1\0" in kern) == (welcher == "k62c") and b"M8KCFG2\0" not in kern
+    assert kern[KENN_ADR:KENN_ADR + 11] != b"MUTOS-PLUS "      # neither kernel has the identification string (the k62c one: old marker M8KCFG1 only)
     log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*WURZEL1), "MUTOS.SYS": kern},
                 ["emlog %s/em.log" % arbeit, "b 0x9000", "b 0x%04X" % _release_adr(), "keys M8KBOOT\\r",
                  'gscreen "THIS FORMAT" 600000000', "g 60000000", "screen", "emlog off"])
@@ -87,12 +87,12 @@ def test_alter_kernel_abgelehnt(tmp_path, welcher):
 
 
 @gast
-@pytest.mark.parametrize("marken,angenommen", [(b"M8KCFG2\0", True), (b"M8KCFG1\0M8KCFG2\0", True),
-                                               (b"M8KCFG1\0", False)], ids=["nur2", "beide", "nur1"])
+@pytest.mark.parametrize("marken,angenommen", [(kennung(2), True), (kennung(3), True), (kennung(1), False),
+                                               (b"M8KCFG1\0M8KCFG2\0", False)], ids=["kap2", "kap3", "kap1", "alte_marken"])
 def test_marke_fuer_die_wurzel(tmp_path, marken, angenommen):
     _need()
     arbeit = str(tmp_path)
-    kern = _datei(marken, STUECK - 5)
+    kern = _datei(marken, KENN_ADR if marken[:5] == b"MUTOS" else STUECK - 17)
     halt = _release_adr()
     log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*WURZEL1), "MUTOS.SYS": kern},
                 ["b 0x%04X" % halt, "keys M8KBOOT\\sK\\r", "g 100000000", "screen"])
@@ -228,9 +228,10 @@ def _pruefe_zugriffe(anfragen, fmt):
 
 
 def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests=(), extra=(), rueck=(), loeschen=False,
-            tippen=()):
+            tippen=(), kernel=None, wurzel_fmt="ds80_9x512", ps_pruefen=True):
     """Boot over CP/A (root = `wurzel` on C: or the 26 x 128 root), run `tests`, the load with `last` children (0 = none)
-    and the commands `extra`.  -> (outputs, disk requests, log, boot disk)."""
+    and the commands `extra`.  kernel: kernel file (default K1520_PLUS_KERNEL), wurzel_fmt: mount format of `wurzel` ("" = by the
+    image file), ps_pruefen: judge the ps output (False: root disks whose /dev/swap is not unit 2).  -> (outputs, disk requests, log, boot disk)."""
     import gastbau
     dir_ = os.path.join(arbeit, name)
     os.makedirs(dir_, exist_ok=True)
@@ -245,7 +246,7 @@ def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests
         z[i:i] = list(tippen)
         if wurzel:
             k = z.index("mount C %s/root.hfe" % a)
-            z[k] = "mount C %s ds80_9x512" % wurzel
+            z[k] = ("mount C %s %s" % (wurzel, wurzel_fmt)).strip()
         k = z.index("keys r")
         vor = ["wpa em:D532..D53F"]
         if loeschen:        # the loader has written the table, the U8001 is still in reset
@@ -267,7 +268,7 @@ def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests
         namen += ["cc2.log", "swl.log", "psl", "pstl", "pipok"]
     befehle += list(extra)
     namen += list(rueck)
-    boot = cpa_disk.bootdiskette(dir_, kernel=_kern(), com=com)
+    boot = cpa_disk.bootdiskette(dir_, kernel=kernel or _kern(), com=com)
     info = {}
     erg = cpa_lauf.gast_befehle(os.path.join(dir_, "boot"), quellen, befehle, namen, boot_hfe=boot, schirm=True,
                                 ausfuehrbar=["ps", "pstat", "cmp"], frist=6_000_000_000, wanduhr=2400, ausgabe=info)
@@ -287,7 +288,8 @@ def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests
         print((erg["pstl"] or b"").decode("latin-1"))
         assert erg["swl.log"] == b"children %d good %d bad 0\n" % (last, last), erg["swl.log"]
         assert erg["pipok"] and b"/tmp/pip" in erg["pipok"], erg["pipok"]
-        _pruefe_ps(erg, last, zahl)
+        if ps_pruefen:
+            _pruefe_ps(erg, last, zahl)
     return erg, _anfragen(log), log, os.path.join(dir_, "boot", "boot4.hfe")
 
 
@@ -352,7 +354,7 @@ def test_wurzel_format1(tmp_path, monkeypatch):
     erg, anfragen, log, boot = _lauf65(arbeit, monkeypatch, "lauf1", 3, wurzel=wurzel, tests=gastbau.TESTS,
                                        tippen=_tippen_m8kcfg(), extra=["cat prf.c >/marke"])
     alles = cpa._alles(log)
-    for s in ("marker M8KCFG2", "at most 1026 blocks", "Unit 2 drive  : *  type: 3"):
+    for s in ("capability 2", "at most 1026 blocks", "Unit 2 drive  : *  type: 3"):
         assert s in alles, (s, alles)
     com = _com_von(os.path.join(arbeit, "lauf1"), boot)
     i = _block(com)
