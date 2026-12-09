@@ -11,7 +11,9 @@
 
 #include "defs.h"
 
-/* opcode table entry: instruction word pattern, mask, operand class, mnemonic, length (unit unclear, A5; class codes: wk_a4.md) */
+/* opcode table entry: instruction word pattern, mask, operand class, mnemonic, size code.  printins passes the size code on
+ * to opclass: 1 byte, 2 word, 3 long, 5 quad (all measured as arguments of opreg), 4 = byte or word by bit 8 of the instruction,
+ * 6 = floating point (size from the second word, becomes 7/8/9), 7 = no size.  So op_len is NOT a length in bytes. */
 struct opent {
 	int	op_code;
 	int	op_mask;
@@ -20,13 +22,17 @@ struct opent {
 	int	op_len;
 };
 
-/* common (bss) words used by printins and the operand output; original 6F5A..6F65 in this order (A3: 12 bytes before digitptr) */
-INT	opmode;
-INT	opbufp;
-INT	opoff;
-INT	opseen;
-INT	opins;
-INT	opcur;
+/* common (bss) words of the disassembler; original 6F5A..6F65 in this order (A3: 12 bytes before digitptr).
+ * Names are invented (Annahme) from the use in printins/opclass/opoperand. */
+INT		opmode;		/* 6F5A: address mode passed to psymoff (7 = DSYM, 2 = ISYM for code operands) */
+INT		opspace;	/* 6F5C: the idsp argument of printins */
+INT		opoff;		/* 6F5E: bytes of the instruction fetched so far (starts at 2: the first word is passed in) */
+INT		opseen;		/* 6F60: opcur holds a second instruction word that is valid */
+unsigned	opins;		/* 6F62: first instruction word */
+unsigned	opcur;		/* 6F64: second instruction word (valid if opseen), later the word an operand is taken from */
+
+extern INT	hexpfx;		/* output.c: printdbl writes '%' instead of '#' while set */
+extern INT	dotinc;		/* command.c: increment of dot (printins sets it to the instruction length) */
 
 /* 10-byte scratch buffer, module bss at the original 7834 (after the commons, behind crt0's bss word) */
 static char opbuf[10];
@@ -34,7 +40,8 @@ static char opbuf[10];
 /* 585A */
 char dbjnz[] = "dbjnz";
 
-/* 5860: control register names (index = register number), 5870: "user", 5872: rounding modes, 587A: FPU flag names (16 bits) */
+/* 5860: control register names (index = register number), 5870: "user", 5872: floating point names: 4 rounding modes, then the 16 flag
+ * names from 587A (opoperand indexes it at 5872+2*(f+3) and 5872+2*(x+11): ONE array in the original, A4 had it split in two) */
 char *ctlnam[] = {
 	"",
 	"flags",
@@ -46,13 +53,11 @@ char *ctlnam[] = {
 	"nsp",
 };
 char *usrnam = "user";
-char *rndnam[] = {
+char *fpnam[] = {
 	"rn",
 	"rz",
 	"rp",
 	"rm",
-};
-char *fpflnam[] = {
 	"inv",
 	"fov",
 	"",
@@ -70,8 +75,9 @@ char *fpflnam[] = {
 	"",
 	"ix",
 };
-/* 589A: six small numbers (used in opclass, 20D4: 589A and 58A0) */
-int clsnum[] = { 3, 4, 1, 2, 5, 1 };
+/* 589A: two arrays of three operand-mode codes, selected in opclass by the size bits of the instruction (bits 15-14) */
+int clsa[] = { 3, 4, 1 };
+int clsb[] = { 2, 5, 1 };
 /* 58A6: condition code names, index = 4-bit condition field */
 char *condnam[] = {
 	"f",
@@ -264,15 +270,103 @@ struct opent fpoptab[] = {
 	{ 0, 0, 0, 0, 0 },
 };
 
-/* 1E10, 670 bytes: V7 name, Z8000 body.  PLACEHOLDER: the switch has 5 table words as the original (5F42, cases 0..4) */
+/* 1E10, 670 bytes: V7 name, Z8000 body.  Decodes the instruction word ins (read by the caller, the next words are fetched by
+ * opnextw), looks it up in optab (or, after the escape entry "f", in fpoptab), prints mnemonic and operands.
+ * f is not used (the V7 argument is kept). */
 printins(f,idsp,ins)
+register unsigned ins;
 {
-	switch (ins) {
-	case 0:
-		return(1);
-	case 4:
-		return(2);
+	register struct opent *p;
+	INT sz, rep;
+	char *name, *dst, *src;
+
+	hexpfx = 1;
+	opseen = 0;
+	opcur = 0;
+	opins = ins;
+	dst = opbuf;
+	opmode = 7;
+	opspace = idsp;
+	opoff = 2;
+	for (p = optab; (opins & p->op_mask) != p->op_code; p++)
+		if (p->op_name == 0)
+			break;
+	if (*p->op_name == 'f') {
+		/* floating point escape: the second word selects the entry of the FPU table */
+		opcur = opnextw();
+		opseen = 1;
+		for (p = fpoptab; (opcur & p->op_mask) != p->op_code; p++)
+			if (p->op_name == 0)
+				break;
+		if (((opcur & 0xF0F0) == 0x4010 || (opcur & 0xF0F0) == 0x4020) && (opins & 0xF) == 0)
+			p++;		/* fcp/fcpx without the f variant (fcpf, fcpfx follow) */
 	}
-	printf("kein code %x\n", ins);
-	return(0);
+	if (p->op_name == 0) {
+		printf("kein code %x\n", opins);
+		return(0);
+	}
+	if ((opins & 0xFF00) == 0x7D00 && (opins & 0xF) < 8)
+		p++;			/* ldctl: second entry for the direction */
+	name = p->op_name;
+	if ((opins & 0xF000) == 0xF000 && (opins & 0x80))
+		sz = 2;			/* djnz */
+	else if ((opins & 0xF000) == 0xF000) {
+		sz = 1;
+		name = dbjnz;
+	}
+	if (p->op_class == 0x40) {
+		opcur = opnextw();
+		opseen = 1;
+	}
+	rep = 0;
+	if (p->op_class == 0x40 && (opcur & 0xF) == 0) {
+		/* block instruction with the repeat bit: copy the name into opbuf and shorten it (outi -> oti + r, soutd -> sotd + r) */
+		rep = 1;
+		src = name;
+		while (*dst++ = *src++)
+			;
+		if (opbuf[0] == 'o') {
+			opbuf[1] = 'o';
+			name = &opbuf[1];
+		} else if (opbuf[1] == 'o') {
+			opbuf[2] = 'o';
+			opbuf[1] = 's';
+			name = &opbuf[1];
+		}
+	}
+	if (p->op_class == 0xD || p->op_class == 0x18 || p->op_class == 0x2D || p->op_class == 0x2E)
+		opmode = 2;		/* jp, call, ldr: the operand is a code address */
+	prints(name);
+	if (rep)
+		printc('r');
+	if (p->op_len == 4) {
+		/* byte or word by bit 8 of the instruction */
+		if (opins & 0x100)
+			sz = 2;
+		else {
+			printc('b');
+			sz = 1;
+		}
+	} else if (p->op_len == 6) {
+		/* floating point: size from the low nibble of the second word (single, double) */
+		switch (opcur & 0xF) {
+		case 0:
+		case 4:
+			sz = 7;
+			break;
+		case 1:
+			sz = 8;
+			printc('s');
+			break;
+		case 3:
+			sz = 9;
+			printc('d');
+			break;
+		}
+	} else if (p->op_code != 0xF000)
+		sz = p->op_len;
+	printc('\t');
+	opclass(p->op_class, sz, idsp, f);
+	hexpfx = 0;
+	dotinc = opoff;
 }
