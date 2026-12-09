@@ -9,7 +9,10 @@
 TYPE	int		INT;
 TYPE	int		VOID;
 TYPE	long int	L_INT;
-/* Differs from V7: no REAL/L_REAL (no floating point in the MUTOS adb) */
+/* Differs from V7: floating point is gone from the MUTOS adb, but the original binary still allocates the V7 locals of type
+ * REAL/L_REAL (item: union real, exform: fw, printf: rptr), so the types stay (declarations only, no float code is generated) */
+TYPE	float		REAL;
+TYPE	double		L_REAL;
 TYPE	unsigned	POS;
 TYPE	char		BOOL;
 TYPE	char		CHAR;

@@ -27,6 +27,9 @@ INT		callpc;
 
 CHAR		*lp;
 INT		octal;
+/* Not V7: set by $x, numbers are then hex by default (measured: word 6D9C behind octal 6D9A; item 0BCE, 0C12) */
+INT		hexflg;
+INT		findflg;
 STRING		errflg;
 L_INT		localval;
 CHAR		isymbol[8];
@@ -119,11 +122,14 @@ term(a)
 
 item(a)
 {	/* name [ . local ] | number | . | ^ | <var | <register | 'x | | */
-	INT		base, d, regptr;
+	/* Differs from V7: the locals keep the V7 layout (frpt and the union real are unused, no floating point), but hex is an
+	 * int declared behind symp (measured: hex at FFDE, symp FFE0, frame FFE6, regptr FFEC), and dig (FFDC) holds the loop test */
+	INT		base, d, frpt, regptr;
 	CHAR		savc;
-	INT		hex;	/* Differs from V7: int (measured: word flag in item, 0BC6) */
 	L_INT		frame;
+	UNION{REAL r; L_INT i;} real;
 	SYMPTR		symp;
+	INT		hex, dig;
 
 	hex=FALSE;
 
@@ -156,10 +162,20 @@ item(a)
 		lp--;
 
 
-	ELIF digit(lastc) ORF (hex=TRUE, lastc=='#' ANDF hexdigit(readchar()))
+	/* Differs from V7: '#' introduces a hex number, and after $x (hexflg) a number starting with a hex digit is hex too
+	 * (measured at 0B94..0C36) */
+	ELIF digit(lastc) ORF (lastc=='#' ANDF hexdigit(readchar()) ANDF (hex=TRUE)) ORF (hexflg ANDF hexdigit(lastc))
 	THEN	expv = 0;
-		base = (lastc == '0' ORF octal ? 8 : (hex ? 16 : 10));
-		WHILE (hex ? hexdigit(lastc) : digit(lastc))
+		IF !hex
+		THEN IF lastc=='0' ORF octal
+		     THEN base=8;
+		     ELIF hexflg
+		     THEN base=16; hex=TRUE;
+		     ELSE base=10;
+		     FI
+		ELSE base=16;
+		FI
+		WHILE (dig = (hex ? hexdigit(lastc) : digit(lastc)))
 		DO  expv *= base;
 		    IF (d=convdig(lastc))>=base THEN error(BADSYN); FI
 		    expv += d; readchar();
@@ -202,10 +218,12 @@ item(a)
 
 	ELIF lastc=='\''
 	THEN	d=4; expv=0;
+		/* Differs from V7: during the search commands l/L (findflg) a quoted constant moves dot by one byte (measured: 0E0C) */
+		IF findflg THEN dotinc=1; FI
 		WHILE quotchar()
 		DO  IF d--
-		    THEN IF d==1 THEN expv =<<16; FI
-			 expv |= ((d&1)?lastc:lastc<<8);
+		    /* Differs from V7: big-endian, the characters are shifted in from the right (measured at 0E1A..0E2E) */
+		    THEN expv = (expv<<8) | lastc;
 		    ELSE error(BADSYN);
 		    FI
 		OD

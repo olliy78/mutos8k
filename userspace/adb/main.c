@@ -31,6 +31,7 @@ L_INT		datbas;
 L_INT		stksiz;
 STRING		errflg;
 INT		exitflg;
+INT		hexpfx;
 /* Differs from V7: unsigned (measured 1CA4: XOR R2,R2 = zero extension when stored into the long var[VARM]; the magic numbers 0xE8xx
  * would otherwise print as negative longs) */
 POS		magic;
@@ -68,6 +69,8 @@ error(n)
 	STRING		n;
 {
 	errflg=n;
+	/* Differs from V7: clears the disassembler's hex prefix flag (measured: CLR L67EC at 1BCC) */
+	hexpfx=FALSE;
 	iclose(); oclose();
 	longjmp(erradb,1);
 }

@@ -85,6 +85,8 @@ STRING		ifp;
 	L_INT		savdot, wx;
 	STRING		fp;
 	CHAR		c, modifier, longpr;
+	/* Differs from V7: fw is never used (no floating point formats) but the original keeps its 8 bytes of locals */
+	L_REAL		fw;
 
 	WHILE fcount>0
 	DO	fp = ifp; c = *fp;
@@ -97,6 +99,8 @@ STRING		ifp;
 		     ELSE wx=w;
 		     FI
 		FI
+		/* Differs from V7: the original refuses 'F' right after the fetch (string 5556, instruction 1456) */
+		IF c=='F' THEN error("no floating operations"); FI
 		IF errflg THEN return(fp); FI
 		IF mkfault THEN error(0); FI
 		var[0]=wx;
@@ -129,18 +133,19 @@ STRING		ifp;
 			printf("%-16U",wx); break;
 
 		    case 'c': case 'C':
+			/* Differs from V7: big-endian, the byte at dot is the high byte of the word (4 places: c, b, s) */
 			IF modifier=='C'
-			THEN printesc(w&LOBYTE);
-			ELSE printc(w&LOBYTE);
+			THEN printesc((w>>8)&LOBYTE);
+			ELSE printc((w>>8)&LOBYTE);
 			FI
 			dotinc=1; break;
 
 		    case 'b': case 'B':
-			printf("%-8o", w&LOBYTE); dotinc=1; break;
+			printf("%-8o", (w>>8)&LOBYTE); dotinc=1; break;
 
 		    case 's': case 'S':
 			savdot=dot; dotinc=1;
-			WHILE (c=get(dot,itype)&LOBYTE) ANDF errflg==0
+			WHILE (c=(get(dot,itype)>>8)&LOBYTE) ANDF errflg==0
 			DO dot=inkdot(1);
 			   IF modifier == 'S'
 			   THEN printesc(c);
@@ -182,12 +187,9 @@ STRING		ifp;
 		    case 'D':
 			printf("%-16D", wx); break;
 
-		    /* Differs from V7: no floating point formats.  OPEN (A3): the original also tests `c=='F'` right after the fetch of wx
-		     * (string 5556, instruction 1456) and has a 10-bucket hash switch; with a single case here the switch gets 8 buckets */
+		    /* Differs from V7: no floating point formats; 'f' and 'F' share one error call (string 55C1; with both case labels
+		     * the hash switch has the original's 10 buckets) */
 		    case 'f':
-			error("no floating operations");
-			break;
-
 		    case 'F':
 			error("no floating operations");
 			break;
