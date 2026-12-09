@@ -6,9 +6,9 @@ units are fixed to drives in the patch block of M8KBOOT.COM (plan 54 K3), so the
 to `A>`, `M8KBOOT`, wait for `ready (r)`, swap in the disk images of drives A:..C:, `r`, wait for `login:`, `root`, mounts, commands.
 
 API:
-  konfig_com(laufwerke, formate=(0, 0, 0, 0)) -> bytes of an M8KBOOT.COM whose patch block fixes unit i to drive laufwerke[i]
-                                                 (0..3 = A:..D:, 0FFH = ask) and format formate[i]
-  lauf(arbeit, platten, befehle, rueck, laufwerke=(1, 2, 0, 3), formate=(0,)*4, mounts=(), kernel=None, ...) -> {name: bytes|None}
+  konfig_com(laufwerke, formate=(1, 1, 1, 1)) -> bytes of an M8KBOOT.COM whose patch block fixes unit i to drive laufwerke[i]
+                                                 (0..3 = A:..D:, 0FFH = ask) and disk type formate[i] (1 = 26x128, 2 = 8x512, 3 = WEGA)
+  lauf(arbeit, platten, befehle, rueck, laufwerke=(1, 2, 0, 3), formate=(1,)*4, mounts=(), kernel=None, ...) -> {name: bytes|None}
         platten: {"A": path, "B": path, "C": path} images that are put in after the loader has been read (copies are made in `arbeit`);
         the unit 0 image is the one with the marker files and receives the results: it must be a mutos8k MFM/FM disk made by tmp_platte()
   tmp_platte(arbeit, befehle, fm=False) -> path of a fresh disk image that carries the marker files fertig1.. and fertigs
@@ -42,8 +42,8 @@ def _block(com):
     return i
 
 
-def konfig_com(laufwerke, formate=(0, 0, 0, 0), com=None):
-    """m8kboot.com with unit drives and formats set in the patch block (checksum fixed)."""
+def konfig_com(laufwerke, formate=(1, 1, 1, 1), com=None):
+    """m8kboot.com with unit drives and disk types set in the patch block (checksum fixed)."""
     if com is None:
         with open(os.path.join(cpa_disk.CPA, "m8kboot.com"), "rb") as f:
             com = f.read()
@@ -97,7 +97,7 @@ def skript(arbeit, platten, befehle, mounts, frist, schirm=False, marker="/tmp")
     for lw in "ABC":
         z.append("eject " + lw)
         if lw in platten:
-            # a raw sector image (.img) is the WEGA format 1 disk: its geometry must be named
+            # a raw sector image (.img) is the WEGA type 3 disk: its geometry must be named
             z.append("mount %s %s%s" % (lw, platten[lw], " ds80_9x512" if platten[lw].endswith(".img") else ""))
     z += ["keys r", 'gscreen "login:" 600000000', "g 3000000", "keys root\\r", "g 100000000"]
     for dev, pkt in mounts:
@@ -114,7 +114,7 @@ def skript(arbeit, platten, befehle, mounts, frist, schirm=False, marker="/tmp")
     return "\n".join(z) + "\n"
 
 
-def lauf(arbeit, platten, befehle, rueck, laufwerke=(1, 2, 0, 3), formate=(0, 0, 0, 0), mounts=(), kernel=None,
+def lauf(arbeit, platten, befehle, rueck, laufwerke=(1, 2, 0, 3), formate=(1, 1, 1, 1), mounts=(), kernel=None,
          frist=FRIST, ausgabe=None, schirm=True, wanduhr=None, tmp_laufwerk="B", com=None, marker="/tmp"):
     """Boot over the 3-drive variant and run `befehle` as root; fetch `rueck` (names on /tmp = the image in drive `tmp_laufwerk`).
 

@@ -66,7 +66,7 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 | 30 | 1 | Ladelaufwerk (0 = aktuelles, 1 = A: ...) | 0 | K1 |
 | 31..34 | 4 | CP/A-Laufwerk je MUTOS-Einheit 0..3: 0..3 = A:..D:, 0FFH = nicht festgelegt (die Bedienmaske fragt) | 0FFH x4 | K3 |
 | 35 | 1 | Autostart: 0 = Bedienmaske wie bisher, 1 = ohne Maske starten | 0 | K3 |
-| 36..39 | 4 | Format-ID je Einheit (0 = Standard, 1 = WEGA 9x512; andere lehnt `M8KBOOT` seit K5 ab; geht in `CFGTAB` und in die EM-Tabelle §8; `M8KCFG` fragt sie seit K6.6, §11) | 0 x4 | K3 |
+| 36..39 | 4 | **Diskettentyp** je Einheit (seit Plan 54c K9.2, §16: 1 = 26x128, 2 = 8x512 einseitig, 3 = WEGA 9x512 doppelseitig; alles andere, auch 0, lehnt `M8KBOOT` ab; geht in `CFGTAB` und in die EM-Tabelle §8; `M8KCFG` fragt ihn, §11).  Vor K9.2 war es die Format-ID 0/1 (nie ausgeliefert, Version blieb 1) | 1 x4 | K3, K9.2 |
 | 40..42 | 3 | Drucker (SIO A32 Kanal B): Werte fuer WR3, WR4, WR5 | 41H, 4DH, 28H (7O2) | K4 |
 | 43 | 1 | tty1: Zeitkonstante CTC 5AH Kanal 2 (Baud = 9600 / TC) | 1 | K4 |
 | 44..46 | 3 | tty1 (SIO A33 Kanal A): Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | K4 |
@@ -81,7 +81,7 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 |---|---|
 | +0..3 | Laufwerk je Einheit (0..3 oder 0FFH) |
 | +4 | Autostart |
-| +5..8 | Format-ID je MUTOS-Einheit (seit K6.2 ausgewertet, §10) |
+| +5..8 | Diskettentyp je MUTOS-Einheit (1..3, seit K6.2 ausgewertet, §10, §16; Standard 1) |
 | +9..11 | Drucker WR3, WR4, WR5 (K4) |
 | +12 | tty1 CTC-Zeitkonstante (K4) |
 | +13..15 | tty1 WR3, WR4, WR5 (K4) |
@@ -126,12 +126,12 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 |---|---|
 | 0..3 | `M8KC` |
 | 4, 5, 6..7 | Version 1, Anzahl Einheiten 4, 0 |
-| 8 + 4*i | Format-ID der Einheit i (Patch-Block 36+i) |
+| 8 + 4*i | Diskettentyp der Einheit i (Patch-Block 36+i; 1..3) |
 | 9 + 4*i | CP/A-Laufwerk (Patch-Block 31+i, **roh**: `0FFH` = die Maske fragt; die Wahl in der Maske geht nicht in die Tabelle ein) |
-| 10 + 4*i | Blockzahl, Wort, grossendig: Format 0 -> 608, Format 1 -> 1440, nie 0 |
+| 10 + 4*i | Blockzahl, Wort, grossendig: Typ 1 und 2 -> 608, Typ 3 -> 1440, nie 0 (K9.2: Typ 1 bleibt 608, nicht 494 -- Kernelgrenze wie bisher) |
 
-* Alter Block (belegte Laenge < 40): Format 0, Laufwerk `0FFH`.
-* **Unbekannte Format-ID (>= 2): Abbruch** `M8KBOOT: UNKNOWN DISK FORMAT IN PATCH BLOCK`, Warmstart nach `A>`, vor dem ersten Dateizugriff.  Grund: ein stilles Ersetzen durch 0 liesse `CFGTAB` (`mutoscpa`) und die EM-Tabelle (Kernel) auseinanderlaufen.
+* Alter Block (belegte Laenge < 40): Typ 1, Laufwerk `0FFH`.
+* **Unbekannter Typ (0 oder >= 4): Abbruch** `M8KBOOT: UNKNOWN DISK TYPE IN PATCH BLOCK` (bis K9.2 `... FORMAT ...`), Warmstart nach `A>`, vor dem ersten Dateizugriff.  Grund: ein stilles Ersetzen durch Typ 1 liesse `CFGTAB` (`mutoscpa`) und die EM-Tabelle (Kernel) auseinanderlaufen.
 * **Kernelgrenze:** `MUTOS.SYS` darf hoechstens 471 Records (60 288 B, Ende `EB80H`) haben, sonst `MUTOS.SYS EMPTY OR OVER 58 KB` (vorher 64 KB).  (M80 rechnet `0EB80H/128` vorzeichenbehaftet, daher steht 428 als Zahl in der Quelle.)
 * **Lage seit 2026-12-07:** `EB80H` (Entscheidung des Projektinhabers), vorher `D600H` (K5).  Grund: unter der Tabelle bleibt der freie Bereich `D586H`..`EB7FH` (5626 B) am Stueck fuer groessere Kerneltabellen (`doc/system/befund.md`).  Die Messungen unten wurden an der neuen Adresse mit dem Original-Kernel wiederholt (`tests/test_plus_cpa_k5.py`); mit dem `mutos-plus`-Kernel an der neuen Adresse mit K6.1 nachgeholt (unten).
 * **Seit K6.1** liest der neu gebaute `mutos-plus`-Kernel die Tabelle (Blockgrenze je Einheit, `doc/plus/gastbau.md` §9); `mutoscpa` wertet die Format-ID seit K6.2 aus (§10).  Der Original-Kernel liest die Tabelle nicht.
@@ -435,7 +435,7 @@ Nach `r` (bzw. beim Autostart sofort) liest `mutoscpa` Block 1 der Wurzeleinheit
 
 * der Block im Format der Einheit (`CFGTAB`+7) lesbar ist,
 * `2 <= s_isize < s_fsize` und `s_nfree <= 50` (Feldlagen 0, 2, 6, grossendig; `kernel/h/filsys.h`),
-* `s_fsize <= swplo`: Format 0 **250**, Format 1 **1026** (die Grenze selbst ist erlaubt).
+* `s_fsize <= swplo`: Typ 1 **250**, Typ 2 **352**, Typ 3 **1026** (die Grenze selbst ist erlaubt; seit K9.2, §16; vorher Format 0 = 250, Format 1 = 1026).
 
 Sonst erscheint der Grund (`root disk: cannot be read` / `no file system` / `file system reaches into the swap area`), danach `Insert the MUTOS root disk in drive C:, then press a key.` (Laufwerk der Einheit 2) mit Signalton; nach der Taste wird neu geprueft.
 Es gibt kein Weiter und keinen Rueckweg nach CP/A (Ausschalten/Reset).  Nach bestandener Pruefung, auch beim Autostart ohne Tastendruck:
@@ -453,7 +453,7 @@ Die Wurzeldiskette darf ins Laufwerk der Bootdiskette: mit Maske wechselt man vo
 | WEGA-Wurzel (`bau_wurzel_wega.py`) | 1026 | besteht (Format 1) |
 | DISK-ROOT: `disks/original/a5120_mutos8000_root.td0`, `..._root_8x512.hfe` | **352** | **abgewiesen** |
 
-DISK-ROOT gehoert zu einem Kernel mit `swplo` 352 / `nswap` 256 (UDOS-Ladediskette `k5601_8x512`, `mutos_patch.py`).  Ueber CP/A laeuft der Kernel mit 250: der Swap haette die Bloecke 250..351 ueberschrieben.  Ein auf 352 gepatchter Kernel wird von der Pruefung nicht erkannt (Plan 54b §5 Nr. 3).
+**Seit K9.2 (Typ 2, §16) wird DISK-ROOT mit Typ 2 an Einheit 2 und einem `mutos-plus`-Kernel angenommen; die Tabelle gilt fuer Typ 1.**  DISK-ROOT gehoert zu einem Kernel mit `swplo` 352 / `nswap` 256 (UDOS-Ladediskette `k5601_8x512`, `mutos_patch.py`).  Ueber CP/A laeuft der Kernel mit 250: der Swap haette die Bloecke 250..351 ueberschrieben.  Ein auf 352 gepatchter Kernel wird von der Pruefung nicht erkannt (Plan 54b §5 Nr. 3).
 `disk_root_26x128.td0` wurde nicht ausgelesen (Daten hinter dem Format).
 
 ### 14.3 Technik
@@ -558,3 +558,30 @@ Der Kernel liegt wie beim 4-Floppy-Archiv nicht darin.  Die Anpassung von `tools
 * Die Systemspuren stammen aus `CPABCGEN` des Emulatorprojekts (Programm der CP/A-Auslieferung); auf echter Hardware ebenso zu erzeugen (`OSCOMB8`, `CPABCGEN B: <Quellsystem>` mit der echten 8"-Bestueckung in B:).
 * Nur die Einheit-zu-Laufwerk-Zuordnung kennt die Laufwerkstypen nicht: eine Einheit in A: mit einer MFM-Diskette ist im 8"-Laufwerk unlesbar (`EIO`, wie jede nicht erkannte Diskette).
 * Selbstbau-Fixpunkt: der Kernel ist unveraendert (nur Lader, Werkzeuge, Tests, Doku); der Fixpunkt wurde deshalb nicht neu gebaut.
+
+## 16. Diskettentypen 1/2/3 (Plan 54c K9.2)
+
+Stand 2026-12-09.  Ab K9.2 heisst die "Format-ID" des Patch-Blocks **Diskettentyp**; es gibt keinen Typ 0.  Wo §8..§14 "Format 0" schreiben, ist **Typ 1 oder 2** gemeint, bei "Format 1" **Typ 3**; die Messwerte dieser Abschnitte gelten fuer das Verhalten vor K9.2 (Tests inzwischen auf Typen umgestellt).  Die Version des Patch-Blocks bleibt 1 (der Stand vor K9.2 wurde nie ausgeliefert).
+
+| Typ | Geometrie | EM-Blockzahl | Wurzel: Dateisystem hoechstens | Swap (`swplo`/`nswap`) | Marke des Kernels |
+|---|---|---|---|---|---|
+| 1 | 26x128, einseitig (BIOS: SPT 26) | 608 | 250 | 250 / 244 (`conf.c`) | keine; Wurzel: keine |
+| 2 | 8x512 einseitig (BIOS: SPT 32 oder 36, `+15` Bit 5 = 0) | 608 | 352 | 352 / 256 | Datenplatte: keine; **Wurzel: `M8KCFG2`** |
+| 3 | WEGA 9x512 doppelseitig, 80 Zylinder (SPT 36, `+15` AND BFH = 20H, 160 log. Spuren) | 1440 | 1026 | 1026 / 414 | Datenplatte `M8KCFG1`; Wurzel `M8KCFG2` |
+
+* **Lader (`M8KBOOT`):** `CHKFMT` lehnt Typ 0 und >= 4 ab; `NEEDM` (Markensuche) nur bei Typ 3 irgendwo oder Typ 2/3 an Einheit 2; Marke `M8KCFG2` statt `M8KCFG1`, wenn Einheit 2 nicht Typ 1 ist.  Alter Block (Laenge < 40): Typ 1.  Typ 2 an einer Datendiskette (Einheit 0, 1, 3) braucht **keine** Marke: der Original-Kernel liest 8x512 so wie bisher als "Format 0".
+* **`M8KCFG`:** Frage `Unit n type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) [1]:`, Meldung `Invalid type (use 1, 2 or 3)`, Zusammenfassung `Unit n drive  : X  type: t`.  Hinweise: Typ 3 irgendwo -> Marke `M8KCFG1` und "nur 5,25-Zoll-Laufwerk"; Einheit 2 Typ 2 -> Marke `M8KCFG2`, Dateisystem hoechstens 352 Bloecke; Einheit 2 Typ 3 -> `M8KCFG2`, 1026.  Alte Bloecke bekommen Typ 1 (`DEFK3`); ein Block der Laenge 47 mit Typ 0 wird beim Behalten abgewiesen und neu gefragt.  `m8kcfg.com` 3456 -> 3584 B.
+* **`mutoscpa`** (`PL_FMTID`, Segment 9000H, nach `SELDSK`): Typ 1 nur SPT 26; Typ 2 nur nicht-26 und einseitig (`+15` Bit 5 = 0); Typ 3 wie bisher (`PL_FMT1`).  Verletzung -> `PL_FEHLER` (EIO, Abmeldung), wie bisher: die Einheit bleibt benutzbar, eine falsche Diskette bricht nichts ab.  Einheiten 4..7 haben keinen Typ (keine Pruefung).  Vor K9.2 nahm "Format 0" jede 26x128- **und** 8x512-Diskette an (K6.2b).
+* **K8-Pruefung der Wurzel** (`WURZEL_PRUEFEN`): Grenze je Typ aus `CFGTAB+7`: 250 / 352 / 1026 (`SWPLO1`..`SWPLO3`).  Bei falscher Diskette weiter die Wechselschleife (§14.1), kein Abbruch.
+* **Kernel** (`kernel/c/rk.c`, nur `-DPLUSCFG`): `swapcfg` liest den Typ der Wurzeleinheit selbst aus der Tabelle (Kennung `M`, Version 1, Einheit < `mc_n`) und setzt bei `swapdev == rootdev` Typ 3 + 1440 Bloecke -> 1026/414, **Typ 2 + 608 Bloecke -> 352/256**, sonst bleibt `conf.c` (250/244).  `rkblks` prueft die ganze Tabelle (1440 gibt es nur bei gueltiger Tabelle; 608 ist auch der Ersatzwert: bei Typ 2 schuetzt nur Kennung `M` + Version 1 vor einer ungueltigen Tabelle).  `iinit` (K8) vergleicht mit dem so gesetzten `swplo` und folgt damit den Typen (Typ 2: 352; `s_fsize` 353 -> `panic`).  Marken `M8KCFG1`/`M8KCFG2` unveraendert (die Kennzeichenkette mit Version folgt in K9.3).  **Grenze der Kerngroesse: siehe `doc/plus/gastbau.md` §13 (Text + Daten muessen unter 9000H bleiben).**
+* **Typ 2 an der Wurzel mit dem Original-Kernel** (swap bleibt bei 250): in K9.2 vom Lader abgewiesen (er traegt keine Marke `M8KCFG2`); die Wurzel `DISK-ROOT` (352 Bloecke, 8x512) laeuft also nur mit einem `mutos-plus`-Kernel.  Der Patch von `swplo`/`nswap` im Original-Kernel folgt in K9.4 (Plan 54c §3).  Typ 2 an einer **Datendiskette** geht mit beiden Kerneln.
+
+### 16.1 Messwerte (K9.2, *gemessen* 2026-12-09, Kernel `aade376b...`, 36 864 B)
+
+* `build.py --check` gruen; Segment 9000H 51 B, 9400H 63 B frei (Plan 54c §6); `m8kcfg.com` 3584 B; `m8kboot.com` 16 128 B.
+* Suite `tests/test_plus_cpa*.py` und `test_header_layout.py` in vier Gruppen (alle gruen, mit `K1520_PLUS_KERNEL`): k8 + k9 + k61 **28**, k62 + k62b + k62c + k63 + k64 **19**, k65 + k66 + acht **32**, Rest **46**; Original-Kernel-Gruppe (k5, k9, k66, k3, k4, lader, io) **91 bestanden, 4 uebersprungen** (Plus-Kernel-Tests).
+* Neu: `tests/test_plus_cpa_k9.py` (Adresse = Dateioffset, Marke je Typ), `test_plus_cpa_k8.py::test_falsche_disketten_typ2` (Wurzel `DISK-ROOT` Typ 2 bootet mit Plus-Kernel bis `login:`; 26x128-Wurzel, WEGA-Wurzel und 353 Bloecke werden abgewiesen), `test_kernel_grenze` mit 352/353 (Typ 2: Start / `panic` in `iinit`), `test_plus_cpa_k5.py::test_unbekannter_typ` (Typ 0, 4, 255), `test_plus_cpa_k62.py::test_typ1_nur_26x128`.
+* Umgestellte Aussagen: Typ 1 nimmt 8x512 nicht mehr an (`test_typ1_26x128_gegen_8x512`, `test_sofortiger_wechsel_typ1`: gescheiterter `mount` meldet `EIO`, die Diskette bleibt unveraendert; die SELDSK-Zaehlung steht dort bei 6 statt 3); 8x512-Tests laufen mit Typ 2 (`test_typ2_*`).
+* Selbstbau-Fixpunkt: `doc/plus/gastbau.md` §13 (K1 == K2); Rundlauf ohne `-DPLUSCFG`: `rk` 13 von 13 bytegleich.
+* *Nicht gemessen:* echte Hardware; Typ 2 im 8-Zoll-Laufwerk; die Suite wurde in Teilen (parallel) gefahren, nicht in einem Durchgang.
+

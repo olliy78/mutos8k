@@ -165,8 +165,8 @@ def _muster():
 
 
 def _lauf(arbeit, monkeypatch, platten, laufwerke, befehle, wechsel=None, frist=3_000_000_000, wanduhr=1800,
-          formate=(0, 0, 0, 1), zusatz=()):
-    """Boot over CP/A with format 1 on unit 3.  platten: {drive letter: (image file name in `arbeit`, mount format or "")};
+          formate=(1, 1, 1, 3), zusatz=()):
+    """Boot over CP/A with disk type 3 on unit 3.  platten: {drive letter: (image file name in `arbeit`, mount format or "")};
     wechsel: {command number: (drive letter, file name, format)} changed before that command.  -> {k: output of command k}."""
     wechsel = wechsel or {}
     orig_disks, orig_skript = cpa_lauf._disks, cpa_lauf.skript
@@ -291,7 +291,7 @@ def _imd_lesen(pfad):
     return aus
 
 
-def _folge(arbeit, monkeypatch, schritte, formate=(0, 0, 0, 1), zusatz=()):
+def _folge(arbeit, monkeypatch, schritte, formate=(1, 1, 1, 3), zusatz=()):
     """schritte: [(disk, k62 arguments)] on the drive of unit 3, in this order; disk "wega" (9 x 512) or "ss8".
     -> (list of _p results, sorted (cylinder, sector) of the changed sectors of the ss8 disk, ss8 file unchanged)."""
     with open(os.path.join(arbeit, "wega.img"), "wb") as f:
@@ -368,14 +368,28 @@ def test_format1_wechsel_nach_anmeldung(tmp_path, monkeypatch):
 
 
 @gast
-def test_format0_wechsel_nach_anmeldung(tmp_path, monkeypatch):
-    """Format 0 unit, the double sided 9 x 512 disk first: rejected for reading and writing (K6.2b; before, it was read with
+def test_typ1_nur_26x128(tmp_path, monkeypatch):
+    """Type 1 unit (plan 54c): the single sided 8 x 512 disk and the 9 x 512 disk are both rejected for reading and writing
+    (before, format 0 took the 8 x 512 disk), the disks stay byte for byte."""
+    _need()
+    _kern()
+    schritte = [("ss8", "p 4 20"), ("ss8", "q 20"), ("wega", "p 4 20")]
+    w, anders, gleich = _folge(str(tmp_path), monkeypatch, schritte, formate=(1, 1, 1, 1))
+    _alle(w[0], 0, (4, 20), FEHLER)
+    _alle(w[1], 1, (20,), FEHLER)
+    _alle(w[2], 0, (4, 20), FEHLER)
+    assert not anders and gleich
+
+
+@gast
+def test_typ2_wechsel_nach_anmeldung(tmp_path, monkeypatch):
+    """Type 2 unit, the double sided 9 x 512 disk first: rejected for reading and writing (K6.2b; before, it was read with
     wrong data without an error), the disk stays byte for byte.  Then the single sided 8 x 512 disk: right data at once."""
     _need()
     _kern()
     arbeit = str(tmp_path)
     schritte = [("wega", "p 4 20"), ("wega", "q 20"), ("ss8", "p 4 12 20 28")]
-    w, anders, gleich = _folge(arbeit, monkeypatch, schritte, formate=(0, 0, 0, 0))
+    w, anders, gleich = _folge(arbeit, monkeypatch, schritte, formate=(1, 1, 1, 2))
     _alle(w[0], 0, (4, 20), FEHLER)
     _alle(w[1], 1, (20,), FEHLER)
     _alle(w[2], 0, (4, 12, 20, 28), GUT)
@@ -385,8 +399,8 @@ def test_format0_wechsel_nach_anmeldung(tmp_path, monkeypatch):
 
 
 @gast
-def test_format0_8x512_lesen_schreiben(tmp_path, monkeypatch):
-    """Format 0 on a single sided 8 x 512 disk (/mnt, unit 3): a file copied in the guest is equal on the host (original kernel)."""
+def test_typ2_8x512_lesen_schreiben(tmp_path, monkeypatch):
+    """Type 2 on a single sided 8 x 512 disk (/mnt, unit 3): a file copied in the guest is equal on the host (original kernel)."""
     _need()
     arbeit = str(tmp_path)
     create = gastlauf._create
@@ -399,7 +413,8 @@ def test_format0_8x512_lesen_schreiben(tmp_path, monkeypatch):
 
     monkeypatch.setattr(gastlauf, "_create", create_8x512)
     daten = bytes((i * 11 + (i >> 9)) % 256 for i in range(100_000))
-    cpa_lauf.lauf(arbeit, [{"a.dat": daten}], ["cat a.dat >b.dat", "sync"], [], wanduhr=900)
+    boot = cpa_disk.bootdiskette(arbeit, com=_konfig((1, 1, 1, 2), (0xFF,) * 4))
+    cpa_lauf.lauf(arbeit, [{"a.dat": daten}], ["cat a.dat >b.dat", "sync"], [], boot_hfe=boot, wanduhr=900)
     holen = os.path.join(arbeit, "holen")
     os.makedirs(holen)
     subprocess.run([emu.binary("k1520disktool"), "get", os.path.join(arbeit, "d0.hfe"), "b.dat", "--to", holen],

@@ -284,3 +284,19 @@ Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR machdep rk` 4 von 4 und 13 von
 **Fixpunkt:** `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`68ce2816c1f6f23214478a44ef38d056ccedb93d574269620efb9ab24d893579`), `bewerten: no failure`, `FIXPUNKT: ja`.
 Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR main` 3 von 3 bytegleich (`main`, `iinit`, `binit`).
 Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k8` (nicht eingecheckt).
+
+## 13. Plan 54c K9.2: Typ 2 an der Wurzel (`swapcfg`) (gemessen 2026-12-09)
+
+`rk.o` mit `-DPLUSCFG` (`mk1`), `doc/plus/cpa.md` §16.  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR`.
+
+| | K8 | K9.2, erster Bau (`rkfmt` + `swapcfg`) | K9.2, endgueltig (`swapcfg` allein) |
+|---|---|---|---|
+| `lk` text / data / bss | 35 038 / 1 680 / 16 776 | 35 186 / 1 680 / 16 776 | 35 128 / 1 680 / 16 776 |
+| Text + Daten = Beginn der BSS | 8F6EH | **9002H** | 8FC8H |
+| BSS-Ende (Grenze D266H) | D0F6H | D18AH | D150H |
+| `mutos_1216` | 36 864 B, `68ce2816...` | 37 376 B, `759a03a6...` | 36 864 B, `aade376b...` |
+
+**Befund (gemessen, nicht erklaert): Text + Daten ueber 9000H lassen den Swap-Lasttest haengen.**  Der erste Bau (`lk` 35 186 B, BSS ab 9002H, Datei 37 376 B) bestand Fixpunkt (K1 == K2) und Arbeitstests, aber `tests/test_plus_cpa_k65.py::test_wurzel_format0[*]` und `test_wurzel_format1` (acht bzw. vier Kinder zu je 12 KB mit Swap) scheiterten reproduzierbar (je Einzellauf wiederholt): `swl` kam nie zum Ende, `pstat -p` (zweiter Aufruf von `swl`) lieferte nichts; im Haltezustand (Registerauszug nach `cpu u8000`) stand der U8001 im Leerlauf (`idle`, Takt-Interrupt wird bedient), die Kinder 81..83 waren `SRUN`+`SLOAD` und untereinander verkettet, wurden aber nie ausgewaehlt (*abgeleitet*: nicht in der Laufschlange `runq`).  Der K8-Kernel (BSS ab 8F6EH) mit derselben Quelle des Tests besteht (392 s), ebenso der endgueltige Bau (BSS ab 8FC8H, 343 s).
+Ursache nicht geklaert; *Vermutung* (ungeprueft): irgendeine Stelle haengt an 9000H (Dateilaenge 36 864 B, Seitengrenze des Laders, Anfang der BSS).  **Folge: Text + Daten des Kernels bleiben unter 9000H; Spielraum jetzt 56 B** (K9.3 braucht fuer die Kennzeichenkette rund 24 B und muss das beachten; ein groesserer Kernel braeuchte erst die Ursache).
+Der endgueltige Bau liest den Typ direkt in `swapcfg` (keine Hilfsfunktion `rkfmt`): -58 B Text gegenueber dem ersten Bau.  Kopien: `disks/gebaut/mutos_1216.plus-k9-2` (erster Bau), `.plus-k9-2b` (endgueltig; nicht eingecheckt).
+**Fixpunkt (endgueltiger Bau):** K1 (`bauen`) wurde als Ausgangspunkt von `fixpunkt --k1` benutzt, Lauf 2 (Boot K1, Bau, `cmp` mit K1, Arbeitstests): `FIXPUNKT: ja`.  Rundlauf `rk` ohne `-DPLUSCFG`: 13 von 13 gleich.

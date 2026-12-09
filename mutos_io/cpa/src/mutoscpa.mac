@@ -343,8 +343,8 @@ V_KBLOCK:
 KS_FREI:
 	DB	00H
 ; ---- plan 54a K6.2: disk subroutines of PLATTE that do not fit into segment 9400H ----------------
-F1_BLOCKS	EQU	1440		; blocks of format 1 (80 x 2 x 9 sectors of 512 B)
-; PL_FMT1: checks of a format 1 request; E = SPT of the DPB, V_DPB13, V_BN, V_NREC set.
+F1_BLOCKS	EQU	1440		; blocks of type 3 (80 x 2 x 9 sectors of 512 B)
+; PL_FMT1: checks of a type 3 request; E = SPT of the DPB, V_DPB13, V_BN, V_NREC set.
 ; Out: carry = reject; else V_PERTRK = 36, V_BASE = 0.  Changes AF DE HL.
 ; SPT 36 alone proves nothing (single sided 8 x 512 reports it too).  Measured DPB of the CP/A BIOS (doc/plus/cpa.md 10):
 ;   +15 flags: 20H = double sided, odd BIOS tracks on side 1, no leading 26 x 128 track (single sided: 00H/01H)
@@ -389,22 +389,30 @@ PL_FMT1:
 F1_NEIN:
 	SCF
 	RET
-; PL_FMTID: layout checks of format id A (units 0..3) after SELDSK; B = records per track, E = SPT of the DPB.
-; Out: carry = reject; else B = records per track.  Changes AF DE HL.
-; Format 0 rejects a double sided disk with 512 byte sectors (DPB+15 bit 5): no MUTOS disk is double sided, and the
-; BIOS reports SPT 36 for it as for the single sided 8 x 512 disk (it would be read with wrong data, without an error).
+; PL_FMTID: layout checks of disk type A (1..3, units 0..3) after SELDSK; B = records per track, E = SPT of the DPB.
+; Out: carry = reject; else B = records per track.  Changes AF DE HL.  (Plan 54c K9.2.)
+; Type 1 = 26 x 128 only (SPT 26).  Type 2 = 8 x 512 single sided: SPT 32 or 36 and not double sided (DPB+15 bit 5): the
+; BIOS reports SPT 36 for the double sided 9 x 512 disk as for the single sided 8 x 512 disk (it would be read with
+; wrong data, without an error).  Type 3 = PL_FMT1.  Any other type is rejected.
 PL_FMTID:
-	OR A
-	JR Z,FI_NULL
 	DEC A
-	JR NZ,F1_NEIN		; unknown format id
+	JR Z,FI_T1
+	DEC A
+	JR Z,FI_T2
+	DEC A
+	JR NZ,F1_NEIN		; unknown type
 	CALL PL_FMT1
 	LD B,36			; (carry unchanged)
 	RET
-FI_NULL:
+FI_T1:
+	LD A,E
+	SUB 26
+	RET Z			; 26 x 128
+	JR F1_NEIN
+FI_T2:
 	LD A,E
 	CP 26
-	RET Z			; 26 x 128 (carry clear; SPT 32/36 leave it clear, too)
+	JR Z,F1_NEIN		; 26 x 128 is type 1
 	LD HL,(V_DPB13)
 	INC HL
 	INC HL			; DPB+15
@@ -457,14 +465,15 @@ PL_ABMELDEN:
 	RET
 ; ---- plan 54b K8: check the root disk before the U8001 is released --------------------------------
 ; The kernel keeps its swap area on the root disk, behind the file system.  WURZEL_PRUEFEN reads block 1 (super
-; block, big endian: s_isize +0, s_fsize +2, s_nfree +6) of unit 2 through PLATTE (format from CFGTAB, format
+; block, big endian: s_isize +0, s_fsize +2, s_nfree +6) of unit 2 through PLATTE (type from CFGTAB, format
 ; detection fresh: PL_SUPER) and returns only when it is a plausible file system (2 <= s_isize < s_fsize,
-; s_nfree <= 50) that ends below the swap area: s_fsize <= swplo (format 0: 250, format 1: 1026; as in conf.c and
-; swapcfg of the kernel).  Else: reason, request to change the disk, key (BIOS CONST/CONIN as in the mask), again.
+; s_nfree <= 50) that ends below the swap area: s_fsize <= swplo (type 1: 250, type 2: 352, type 3: 1026; as in conf.c
+; and swapcfg of the kernel, plan 54c).  Else: reason, request to change the disk, key (BIOS CONST/CONIN as in the mask), again.
 ; Runs before INIT: no interrupt of ours is active, the BIOS owns the keyboard.  PL_ENDE is a RET meanwhile.
 ; Changes everything (IX IY as the BIOS likes).
-SWPLO0	EQU	250
-SWPLO1	EQU	1026
+SWPLO1	EQU	250
+SWPLO2	EQU	352
+SWPLO3	EQU	1026
 WURZEL_PRUEFEN:
 	LD A,0C9H		; RET: PLATTE comes back here instead of the main loop
 	LD (PL_ENDE),A
@@ -510,13 +519,17 @@ WP_NEU:
 	SBC HL,BC
 	EX DE,HL
 	JR NC,WP_SCHLECHT	; s_isize >= s_fsize
-	LD HL,SWPLO0
-	LD A,(CFGTAB+7)		; format id of unit 2
-	OR A
-	JR Z,WP_GRENZE
 	LD HL,SWPLO1
+	LD A,(CFGTAB+7)		; disk type of unit 2 (1..3)
+	DEC A
+	JR Z,WP_GRENZE
+	LD HL,SWPLO2
+	DEC A
+	JR Z,WP_GRENZE
+	LD HL,SWPLO3
 WP_GRENZE:
-	SBC HL,BC		; carry = 0 (OR A)
+	OR A
+	SBC HL,BC
 	JR C,WP_GROSS
 	LD A,0C3H		; JP ENDE_WIEDER again
 	LD (PL_ENDE),A
@@ -1060,12 +1073,12 @@ T_WP_HINWEIS_E:
 ; SETSEC is the MUTOS sector ID (26 x 128: interleave 2, track skew 6) turned into the BIOS record number
 ; (doc/plus/cpa_analyse.md section 4): on tracks >= OFF (DPB+13) INV[ID], below OFF the ID itself;
 ; 8 x 512 (SPT 32 or 36 in the DPB): record = (l mod 32) + 1 on track l div 32 + 1.
-; Plan 54a K6.2: the format id of the MUTOS unit (CFGTAB+5+unit, not of the drive) selects the layout: 0 = as above;
-; 1 = WEGA 9 x 512 double sided, 1440 blocks: SPT must be 36, record = (l mod 36) + 1 on BIOS track l div 36 (base 0),
+; Plan 54a K6.2, 54c: the disk type of the MUTOS unit (CFGTAB+5+unit, not of the drive) selects the layout: 1 = 26 x 128 as above,
+; 2 = 8 x 512 single sided as above; 3 = WEGA 9 x 512 double sided, 1440 blocks: SPT must be 36, record = (l mod 36) + 1 on BIOS track l div 36 (base 0),
 ; no skew, no interleave.  The BIOS format alone cannot tell it from the single sided 8 x 512 disk (SPT 36 too),
 ; therefore PL_FMT1 also checks the CP/A extension of the DPB (double sided, 160 logical tracks).
 ; Every PL_FEHLER logs the unit off (PL_ABMELDEN): the next SELDSK detects the format of the disk again.  So does every
-; read request that covers block 1 (PL_SUPER).  Format 0 rejects double sided 512 byte sector disks (PL_FMTID).
+; read request that covers block 1 (PL_SUPER).  PL_FMTID checks the layout against the disk type (type 1: SPT 26, type 2: single sided 512 byte sectors).
 ; Result as in the UDOS version: IX+9 = 1 (good) or C0H (error, bit 6 set), IX+14/15 = transferred count.
 ; The BIOS may change IX: all message fields are copied to V_* first, IX := DCB0 again at the end.
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
@@ -1172,13 +1185,13 @@ PL_FORMAT:
 	LD A,B
 	LD (V_PERTRK),A		; records per track as MUTOS counts them
 	LD A,01H
-	LD (V_BASE),A		; format 0: BIOS track = q + 1
+	LD (V_BASE),A		; types 1 and 2: BIOS track = q + 1
 	LD A,(V_UNIT)
 	CP 04H
-	JR NC,PL_START		; units 4..7 have no format byte: format 0
+	JR NC,PL_START		; units 4..7 have no type byte: layout by the SPT
 	LD C,A
 	LD B,00H
-	LD HL,CFGTAB+5		; format id per MUTOS unit (M8KBOOT)
+	LD HL,CFGTAB+5		; disk type per MUTOS unit (M8KBOOT)
 	ADD HL,BC
 	LD A,(HL)
 	LD HL,V_PERTRK
@@ -1228,7 +1241,7 @@ PL_LOOP:
 	LD A,(V_TRK)
 	LD HL,V_BASE
 	ADD A,(HL)
-	LD C,A			; BIOS track = q + base (format 0: cylinder = q + 1; format 1: q)
+	LD C,A			; BIOS track = q + base (types 1, 2: cylinder = q + 1; type 3: q)
 	LD B,00H
 	CALL B_SETTRK
 	CALL PL_RECORD		; C = BIOS record number
@@ -1308,7 +1321,7 @@ PL_ENDE:
 PL_RECORD:
 	LD A,(V_PERTRK)
 	CP 26
-	JR NZ,PR_512		; 32 (8 x 512) and 36 (format 1): record = pos + 1
+	JR NZ,PR_512		; 32 (8 x 512) and 36 (type 3): record = pos + 1
 	LD A,(V_POS)		; 26 x 128: ID = ((x + skew) mod 26) + 1, x = 2*pos (+1 when >= 26)
 	ADD A,A
 	CP 26
@@ -2343,10 +2356,10 @@ PRN_CONTIN:
 ; ==========================================================================
 ; CFGTAB (32 bytes) is filled by M8KBOOT from its patch block (block offset 31 + n) right before it jumps to 9000H; M8KBOOT
 ; knows the address as EQU CFGTAB (build.py --check compares it with this label).  If M8KBOOT writes nothing (old block), the
-; defaults below stay: every unit "ask in the mask", no autostart, format 0.
+; defaults below stay: every unit "ask in the mask", no autostart, disk type 1.
 ;   +0..3  CP/A drive per MUTOS unit 0..3: 0..3 = A:..D:, 0FFH (or anything else) = not fixed, the mask asks
 ;   +4     autostart: 0 = operator mask as before, nonzero = no mask
-;   +5..8  format id per MUTOS unit (0 = standard, 1 = WEGA 9 x 512; plan 54a K6.2, evaluated by PLATTE)
+;   +5..8  disk type per MUTOS unit (1 = 26 x 128, 2 = 8 x 512 single sided, 3 = WEGA 9 x 512; plan 54c, evaluated by PLATTE)
 ;   plan 54 K4, ready register bytes (doc/plus/cpa.md section 6), used by CFG_SERIAL:
 ;   +9..11  printer (SIO A32 B): WR3, WR4, WR5
 ;   +12     tty1: time constant of CTC 5AH channel 2
@@ -2355,7 +2368,7 @@ PRN_CONTIN:
 CFGTAB:
 	DB	0FFH,0FFH,0FFH,0FFH
 	DB	00H
-	DB	00H,00H,00H,00H
+	DB	01H,01H,01H,01H		; disk type 1 for every unit
 	DB	41H,4DH,28H		; printer: 7 bit, odd parity, 2 stop bits
 	DB	01H,41H,45H,28H		; tty1: 9600 baud, 7 bit, odd parity, 1 stop bit
 	REPT	16

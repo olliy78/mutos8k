@@ -319,7 +319,7 @@ def _lauf(arbeit, monkeypatch, name, platte, skripte, extra=None, werkzeug=WERKZ
         m.setattr(cpa_lauf, "vorspann", vorspann)
         m.setattr(cpa_lauf, "_disks", disks)
         m.setattr(cpa_lauf, "skript", skript)
-        boot = cpa_disk.bootdiskette(arbeit, kernel=_kern(), com=_konfig((0, 0, 0, 1), (0xFF,) * 4))
+        boot = cpa_disk.bootdiskette(arbeit, kernel=_kern(), com=_konfig((1, 1, 1, 3), (0xFF,) * 4))
         befehle = ["cc -o k63 k63.c >r0 2>&1"] + ["sh s%d >r%d 2>&1" % (k, k) for k in range(1, len(skripte) + 1)]
         info = {}
         erg = cpa_lauf.lauf(lauf_dir, [], befehle, ["r%d" % k for k in range(len(befehle))], boot_hfe=boot, schirm=True,

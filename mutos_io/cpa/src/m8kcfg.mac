@@ -8,10 +8,11 @@
 ;   19..29 reserved (image name before plan 54 K7; not asked, kept as it is)  30 load drive (0 = current, 1 = A: ...)  127 checksum
 ;   (sum of all 128 bytes = 0 mod 256).
 ; Plan 54 K3 (used length 40): 31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = ask in the mask), 35 autostart (0/1),
-;   36..39 format id per unit: 0 = MUTOS standard, 1 = WEGA 9x512 (80 cylinders, 2 sides, 720K); asked since plan 54a K6.6.
-;     A format other than 0 needs a kernel with the marker of K6.1.  Unit 2 holds root, swap and pipe (rootdev 0402):
-;     format 1 there needs the kernel of plan 54a K6.5 (marker M8KCFG2) and a root disk whose file system has at most 1026
-;     blocks.  M8KBOOT checks the marker, it cannot check the disk.
+;   36..39 disk type per unit (plan 54c K9.2): 1 = MUTOS 26x128 (default), 2 = MUTOS 8x512 single sided,
+;     3 = WEGA 9x512 (80 cylinders, 2 sides, 720K); asked since plan 54a K6.6.
+;     Type 3 needs a kernel with the marker of K6.1.  Unit 2 holds root, swap and pipe (rootdev 0402): type 2 or 3 there
+;     needs the kernel of plan 54a K6.5 (marker M8KCFG2) and a root disk whose file system has at most 352 (type 2) or
+;     1026 (type 3) blocks (type 1: 250).  M8KBOOT checks the marker, M8KBOOT cannot check the disk (mutoscpa does).
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
@@ -397,7 +398,7 @@ DUPHIT:	POP	BC
 	POP	HL
 	OR	0FFH
 	RET
-; --- ASKFMT: format of every unit; Return keeps.  The value (typed or kept) is checked: 0 or 1. -----------------------
+; --- ASKFMT: disk type of every unit; Return keeps.  The value (typed or kept) is checked: 1..3. -----------------------
 ASKFMT:
 	LD	B,0
 AFNEXT:	PUSH	BC
@@ -425,8 +426,10 @@ AFTYP:	CP	1		; exactly one character
 	JR	NZ,AFBAD
 	LD	A,(INBUF+2)
 	SUB	'0'
-AFCHK:	CP	2
+AFCHK:	DEC	A		; 1..3 -> 0..2
+	CP	3
 	JR	NC,AFBAD
+	INC	A
 	LD	(HL),A
 	POP	BC
 	INC	B
@@ -438,34 +441,38 @@ AFBAD:	LD	DE,T_BADF
 	CALL	PRTS
 	POP	BC
 	JR	AFNEXT
-; --- FMTPTR: B = unit -> HL = its format byte in REC; A and BC are kept -----------------------------------------------
+; --- FMTPTR: B = unit -> HL = its disk type byte in REC; A and BC are kept -----------------------------------------------
 FMTPTR:	LD	HL,REC+36
 	LD	E,B
 	LD	D,0
 	ADD	HL,DE
 	RET
-; --- PRFMT: A = format id: print the digit, '?' for an unknown one ----------------------------------------------------
-PRFMT:	CP	2
+; --- PRFMT: A = disk type: print the digit, '?' for an unknown one ----------------------------------------------------
+PRFMT:	DEC	A
+	CP	3
 	LD	E,'?'
 	JP	NC,PUTC
-	ADD	A,'0'
+	ADD	A,'1'
 	LD	E,A
 	JP	PUTC
-; --- FMTHNT: if any unit has a format other than 0, say what the kernel must be able to do ----------------------------
+; --- FMTHNT: type 3 on any unit, type 2 or 3 on the root unit: say what the kernel must be able to do ----------------
 FMTHNT:	LD	HL,REC+36
 	LD	B,4
-	XOR	A
-FH1:	OR	(HL)
+FH1:	LD	A,(HL)
+	CP	3
+	JR	Z,FH2
 	INC	HL
 	DJNZ	FH1
-	OR	A
-	RET	Z
-	LD	DE,T_FMH
+	JR	FH3
+FH2:	LD	DE,T_FMH
 	CALL	PRTS
-	LD	A,(REC+38)	; unit 2 = root
-	OR	A
-	RET	Z
+FH3:	LD	A,(REC+38)	; unit 2 = root
+	LD	DE,T_FM2
+	CP	2
+	JP	Z,PRTS
 	LD	DE,T_FMR
+	CP	3
+	RET	NZ
 	JP	PRTS
 ; --- ASKAUTO: autostart Y/N; Return keeps -------------------------------------------------------------------------
 ASKAUTO:
@@ -818,19 +825,23 @@ T_BADU:	DEFM	'Invalid drive (use A..D or *)'
 	DEFB	13,10,'$'
 T_DUP:	DEFM	'A drive may serve only one unit: asked again'
 	DEFB	13,10,'$'
-T_FMQ:	DEFM	'Unit n format (0 = MUTOS, 1 = WEGA 9x512 720K) ['
+T_FMQ:	DEFM	'Unit n type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) ['
 	DEFB	'$'
-T_BADF:	DEFM	'Invalid format (use 0 or 1)'
+T_BADF:	DEFM	'Invalid type (use 1, 2 or 3)'
 	DEFB	13,10,'$'
-T_FMS:	DEFM	'  format: '
+T_FMS:	DEFM	'  type: '
 	DEFB	'$'
-T_FMH:	DEFM	'Note: format 1 needs a kernel that supports it (marker M8KCFG1),'
+T_FMH:	DEFM	'Note: type 3 needs a kernel that supports it (marker M8KCFG1),'
 	DEFB	13,10
 	DEFM	'      otherwise M8KBOOT returns to CP/A.'
 	DEFB	13,10
-	DEFM	'      Format 1 needs a double sided 5.25 inch drive, not the 8 inch drive.'
+	DEFM	'      Type 3 needs a double sided 5.25 inch drive, not the 8 inch drive.'
 	DEFB	13,10,'$'
-T_FMR:	DEFM	'Unit 2 is the root disk: format 1 needs a newer kernel (marker M8KCFG2)'
+T_FM2:	DEFM	'Unit 2 is the root disk: type 2 needs a mutos-plus kernel (marker M8KCFG2)'
+	DEFB	13,10
+	DEFM	'      and a root disk with a file system of at most 352 blocks.'
+	DEFB	13,10,'$'
+T_FMR:	DEFM	'Unit 2 is the root disk: type 3 needs a newer kernel (marker M8KCFG2)'
 	DEFB	13,10
 	DEFM	'      and a root disk with a file system of at most 1026 blocks.'
 	DEFB	13,10,'$'
@@ -848,7 +859,7 @@ T_YES:	DEFM	'Yes'
 	DEFB	'$'
 T_NO:	DEFM	'No'
 	DEFB	'$'
-DEFK3:	DEFB	0FFH,0FFH,0FFH,0FFH,0,0,0,0,0	; K3 fields 31..39 of a block without them
+DEFK3:	DEFB	0FFH,0FFH,0FFH,0FFH,0,1,1,1,1	; K3 fields 31..39 of a block without them
 DEFK4:	DEFB	41H,4DH,28H,01H,41H,45H,28H	; K4 fields 40..46 of a block without them
 ; --- line settings: prompt, summary label, descriptor (see ASKCH) -----------------------------------------------------
 NLINE	EQU	6

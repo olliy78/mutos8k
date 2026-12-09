@@ -233,7 +233,7 @@ def _platten(arbeit, root):
 
 # the delivered a5120_mutos8000_root_8x512.hfe (DISK-ROOT) has s_fsize 352 and needs a kernel patched to swplo = 352; with
 # swplo = 250 the swap would destroy it, so mutoscpa refuses it since plan 54b (tests/test_plus_cpa_k8.py).  The 8 x 512 read
-# path is exercised with the tree of the 26 x 128 root in a 250 block file system on 8 x 512.
+# path is exercised with the tree of the 26 x 128 root in a 250 block file system on 8 x 512 (disk type 2).
 ROOT_8X512 = "8x512"
 
 
@@ -259,7 +259,15 @@ def _c33_boot(arbeit, root="a5120_mutos8000_root_mfm.hfe", frist=300000000, rw=F
     os.makedirs(arbeit, exist_ok=True)
     _platten(arbeit, root)
     sym, _ = _symbole()
-    platte = cpa_disk.bootdiskette(arbeit)
+    if root == ROOT_8X512:
+        # plan 54c K9.2: the layout 8 x 512 is disk type 2; for the root the loader wants the marker M8KCFG2, so the original
+        # kernel gets one appended (its swap stays at 250, the 250 block file system fits)
+        from test_plus_cpa_k5 import _konfig
+        from test_plus_cpa_lader import _kernel
+        platte = cpa_disk.bootdiskette(arbeit, kernel=_kernel(arbeit) + b"M8KCFG2\0".ljust(128, b"\0"),
+                                       com=_konfig((1, 1, 2, 1), (0xFF,) * 4))
+    else:
+        platte = cpa_disk.bootdiskette(arbeit)
     zeilen = _skript("cpa_c3_3_boot.dbg", ARBEIT=arbeit, ISR_TAKT="0x%04X" % sym["ISR_TAKT"], ISR_ANFR="0x%04X" % sym["ISR_ANFRAGE"],
                      B_READ="0x%04X" % sym["B_READ"], B_WRITE="0x%04X" % sym["B_WRITE"], PL_ERG="0x%04X" % sym["PL_ERG"],
                      PL_FEHLER="0x%04X" % sym["PL_FEHLER"], STKLEN=0xC8B6 - 0xB936, FRIST=frist)

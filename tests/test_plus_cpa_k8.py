@@ -7,7 +7,7 @@ Guest (`gast`), over CP/A, every run with its own wall-clock limit:
  - the check itself with super blocks patched into the Z80 buffer (boundaries of every rule);
  - real disks, one after the other in the root drive (empty, no file system, CP/A disk, 251 blocks, wrong layout), then the
    right one: reason on the screen, U8001 in reset, image unchanged, boot to login:;
- - format 1 (with K1520_PLUS_KERNEL): 1027 blocks and a format 0 disk refused, the 1026 block root boots;
+ - type 3 (with K1520_PLUS_KERNEL): 1027 blocks and a type 1 disk refused, the 1026 block root boots; type 2 likewise (352 blocks);
  - autostart: notice without a key; with the boot disk in the root drive the request to change it;
  - kernel (K1520_PLUS_KERNEL), mutoscpa built WITHOUT its check: s_fsize = swplo boots, swplo + 1 panics, no disk write.
 K8_ARBEIT=<dir> keeps the work files below that directory.
@@ -88,7 +88,7 @@ def _platten(arbeit):
 
 
 def _lege(lw, bild):
-    """Debugger lines that change the disk in drive `lw` (None = empty drive; .img files are raw format 1 images)."""
+    """Debugger lines that change the disk in drive `lw` (None = empty drive; .img files are raw type 3 images)."""
     z = ["eject " + lw]
     if bild:
         z.append("mount %s %s%s" % (lw, bild, " ds80_9x512" if bild.endswith(".img") else ""))
@@ -116,11 +116,12 @@ def _grund(bild):
 def test_quelle():
     q = SRC.read_text(encoding="ascii")
     assert q.count(AUFRUF) == 1 and q.index("CALL MASKE\n") < q.index(AUFRUF) < q.index("CALL INIT\n")
-    assert re.search(r"^SWPLO0\s+EQU\s+250$", q, re.M) and re.search(r"^SWPLO1\s+EQU\s+1026$", q, re.M)
+    for n, v in ((1, 250), (2, 352), (3, 1026)):         # plan 54c: fixed limit per disk type
+        assert re.search(r"^SWPLO%d\s+EQU\s+%d$" % (n, v), q, re.M), (n, v)
     for t in HINWEIS:
         assert t in q and len(t) <= 80
     conf = (PROJECT_ROOT / "kernel" / "conf" / "conf.c").read_text(errors="replace")
-    assert re.search(r"swplo\s*=\s*250", conf), "limit of format 0 = swplo of conf.c"
+    assert re.search(r"swplo\s*=\s*250", conf), "limit of type 1 = swplo of conf.c"
 
 
 # ------------------------------------------------------------------------------ the rules, one by one
@@ -208,8 +209,8 @@ def _maske(tmp, usr, d0):
 
 @gast
 def test_falsche_disketten(tmp_path):
-    """Format 0: empty drive, a UDOS disk (no file system), a CP/A disk, 251 blocks, a format 1 root,
-    the delivered 8 x 512 root (352 blocks); then the original."""
+    """Type 1: empty drive, a UDOS disk (no file system), a CP/A disk, 251 blocks, a type 3 root,
+    the delivered 8 x 512 root (352 blocks: type 1 refuses the layout); then the original."""
     _need()
     arbeit = _arbeit(tmp_path, "falsch0")
     m = _adressen()
@@ -218,15 +219,32 @@ def test_falsche_disketten(tmp_path):
               ("UDOS disk", _kopie(arbeit, "udos.hfe", gast_as.disk(gast_as.PLATTEN["boot.hfe"])), KEIN),
               ("CP/A disk", cpa.diskette(arbeit, "cpa.hfe", cpa.GIDE_SYS), LESEN),
               ("251 blocks", _neu(arbeit, "gross.hfe", blocks=251), SWAPB),
-              ("format 1 root", _wurzel(arbeit, "wega.img"), LESEN),
+              ("type 3 root", _wurzel(arbeit, "wega.img"), LESEN),
               ("DISK-ROOT 8x512, 352 blocks", _kopie(arbeit, "disk.hfe", gast_as.disk("a5120_mutos8000_root_8x512.hfe")),
-               SWAPB)]
+               LESEN)]
     _folge(arbeit, m, faelle, root, _maske(tmp, usr, d0))
 
 
 @gast
-def test_falsche_disketten_format1(tmp_path):
-    """Format 1 on unit 2: 1027 blocks and a format 0 root are refused, the 1026 block root boots."""
+def test_falsche_disketten_typ2(tmp_path):
+    """Type 2 on unit 2 (K1520_PLUS_KERNEL: the loader wants the marker M8KCFG2): a 26 x 128 root, a type 3 root and 353
+    blocks are refused, the delivered 8 x 512 root (352 blocks) boots."""
+    _need()
+    kern = _kern()
+    arbeit = _arbeit(tmp_path, "falsch2")
+    m = _adressen()
+    tmp, usr, root, d0 = _platten(arbeit)
+    gut = _kopie(arbeit, "disk.hfe", gast_as.disk("a5120_mutos8000_root_8x512.hfe"))
+    faelle = [("26x128 root", root, LESEN),
+              ("type 3 root", _wurzel(arbeit, "wega.img"), LESEN),
+              ("353 blocks", _neu(arbeit, "gross2.hfe", "mutos8k_ss77_8x512", 353), SWAPB)]
+    com = _konfig((1, 1, 2, 1), (0xFF,) * 4)
+    _folge(arbeit, m, faelle, gut, _maske(tmp, usr, d0), com=com, kernel=kern)
+
+
+@gast
+def test_falsche_disketten_typ3(tmp_path):
+    """Type 3 on unit 2: 1027 blocks and a type 1 root are refused, the 1026 block root boots."""
     _need()
     kern = _kern()
     arbeit = _arbeit(tmp_path, "falsch1")
@@ -234,8 +252,8 @@ def test_falsche_disketten_format1(tmp_path):
     tmp, usr, root, d0 = _platten(arbeit)
     gut = _wurzel(arbeit, "wega.img")
     faelle = [("1027 blocks", _neu(arbeit, "gross.img", "wega_ds80_9x512", 1027), SWAPB),
-              ("format 0 root", root, LESEN)]
-    com = _konfig((0, 0, 1, 0), (0xFF,) * 4)
+              ("type 1 root", root, LESEN)]
+    com = _konfig((1, 1, 3, 1), (0xFF,) * 4)
     _folge(arbeit, m, faelle, gut, _maske(tmp, usr, d0), com=com, kernel=kern)
 
 
@@ -296,7 +314,7 @@ def _ohne_pruefung(arbeit):
 
 
 @gast
-@pytest.mark.parametrize("fmt,blocks", [(0, 250), (0, 251), (1, 1026), (1, 1027)])
+@pytest.mark.parametrize("fmt,blocks", [(1, 250), (1, 251), (2, 352), (2, 353), (3, 1026), (3, 1027)])
 def test_kernel_grenze(tmp_path, fmt, blocks):
     """s_fsize = swplo boots; swplo + 1: panic in iinit, no write request, the image stays byte for byte."""
     _need()
@@ -304,19 +322,21 @@ def test_kernel_grenze(tmp_path, fmt, blocks):
     arbeit = _arbeit(tmp_path, "kern%d_%d" % (fmt, blocks))
     quelle = _ohne_pruefung(arbeit)
     tmp, usr, root, d0 = _platten(arbeit)
-    gross = blocks > {0: 250, 1: 1026}[fmt]
+    gross = blocks > {1: 250, 2: 352, 3: 1026}[fmt]
     if gross:
-        wurzel = (_neu(arbeit, "gross.hfe", blocks=blocks) if fmt == 0
-                  else _neu(arbeit, "gross.img", "wega_ds80_9x512", blocks))
+        wurzel = {1: lambda: _neu(arbeit, "gross.hfe", blocks=blocks),
+                  2: lambda: _neu(arbeit, "gross.hfe", "mutos8k_ss77_8x512", blocks),
+                  3: lambda: _neu(arbeit, "gross.img", "wega_ds80_9x512", blocks)}[fmt]()
     else:
-        wurzel = root if fmt == 0 else _wurzel(arbeit, "wega.img")
+        wurzel = {1: root, 2: _kopie(arbeit, "disk.hfe", gast_as.disk("a5120_mutos8000_root_8x512.hfe")),
+                  3: None}[fmt] or _wurzel(arbeit, "wega.img")
     vorher = _roh(wurzel)
     z = _maske(tmp, usr, d0)(wurzel) + ["wpa em:D532..D53F", "keys r"]
     if gross:
         z += ['gscreen "panic:" 600000000', "g 100000000", "screen"]
     else:
         z += ['gscreen "login:" 600000000', "g 3000000", "screen"]
-    com = _konfig((0, 0, fmt, 0), (0xFF,) * 4)
+    com = _konfig((1, 1, fmt, 1), (0xFF,) * 4)
     log = _lauf(arbeit, z, com=com, kernel=kern, io_quelle=quelle, rw=True)
     t = cpa.schirm(log)
     anfragen = _anfragen(log)

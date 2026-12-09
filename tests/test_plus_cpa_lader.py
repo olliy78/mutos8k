@@ -279,7 +279,7 @@ def test_patchblock_ausrichtung_und_standard():
     assert len(blk) == 128 and sum(blk) % 256 == 0
     assert blk[6:8] == bytes([1, 47])      # K4: used length 47 (K3: 40, K1: 31)
     assert blk[8:19] == b"MUTOS   SYS" and blk[19:30] == b"MUTOSIO IMG" and blk[30] == 0
-    assert blk[31:40] == bytes([0xFF] * 4 + [0] * 5), "K3 defaults: unit drives 0FFH, autostart 0, formats 0"
+    assert blk[31:40] == bytes([0xFF] * 4 + [0] + [1] * 4), "K3 defaults: unit drives 0FFH, autostart 0, disk type 1"
     assert blk[40:47] == bytes([0x41, 0x4D, 0x28, 0x01, 0x41, 0x45, 0x28]), "K4 defaults: printer 7O2, tty1 9600 7O1"
     assert not any(blk[47:127])
 
@@ -344,9 +344,9 @@ def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("
     schritt(kern, "Load drive")
     schritt(drv, "Unit 0 drive")                       # plan 54 K3: four unit drives, then autostart
     for n, u in enumerate(units):
-        schritt(u, "Unit %d drive" % (n + 1) if n < 3 else "Unit 0 format")
+        schritt(u, "Unit %d drive" % (n + 1) if n < 3 else "Unit 0 type")
     for n, f in enumerate(fmt):                         # plan 54a K6.6: four formats
-        schritt(f, "Unit %d format" % (n + 1) if n < 3 else "Autostart")
+        schritt(f, "Unit %d type" % (n + 1) if n < 3 else "Autostart")
     schritt(auto, LINIEN[0])
     for n, a in enumerate(linie):
         schritt(a, LINIEN[n + 1] if n < 5 else "Save? (Y/N)")

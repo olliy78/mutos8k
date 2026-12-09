@@ -1,12 +1,12 @@
-"""Guard for plan 54a K6.5: root and swap on a format 1 disk (file system 1026 blocks, swap 414 blocks behind it).
+"""Guard for plan 54a K6.5: root and swap on a type 3 disk (file system 1026 blocks, swap 414 blocks behind it).
 
 Fast: tools/disks/bau_wurzel_wega.py builds the root disk (tree equal to the 26 x 128 root, s_fsize 1026).
 Guest (`gast`), over CP/A:
- - the loader refuses a format 1 root for the original kernel and the K6.2c kernel (disks/gebaut/mutos_1216.plus-k62c or
+ - the loader refuses a type 3 root for the original kernel and the K6.2c kernel (disks/gebaut/mutos_1216.plus-k62c or
    K1520_K62C_KERNEL), and for any file with 'M8KCFG1' only; 'M8KCFG2' is accepted;
- - with K1520_PLUS_KERNEL (a K6.5 kernel): format 1 typed into M8KCFG for unit 2, boot to the shell, work tests, ps/pstat,
+ - with K1520_PLUS_KERNEL (a K6.5 kernel): type 3 typed into M8KCFG for unit 2, boot to the shell, work tests, ps/pstat,
    a load that swaps (every disk request is watched at the mailbox), the root file system stays intact; a second boot from
-   the same disk; a format 0 root and a boot without the table keep swplo 250 / nswap 244.
+   the same disk; a type 1 root and a boot without the table keep swplo 250 / nswap 244.
 K65_ARBEIT=<dir> keeps the work files below that directory.
 """
 import os
@@ -29,8 +29,8 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "disks"))
 import bau_wurzel_wega as wega  # noqa: E402
 
 gast = pytest.mark.gast
-WURZEL1 = ((0, 0, 1, 0), (0xFF,) * 4)
-SWAP = {1: (1026, 414), 0: (250, 244)}      # format of the root -> (first swap block, swap blocks)
+WURZEL1 = ((1, 1, 3, 1), (0xFF,) * 4)
+SWAP = {3: (1026, 414), 2: (352, 256), 1: (250, 244)}      # disk type of the root -> (first swap block, swap blocks)
 
 
 def _arbeit(tmp_path, name):
@@ -320,15 +320,15 @@ def _intakt(wurzel, vorher, ausgabe=("etc/utmp", "etc/mtab")):
 
 
 def _tippen_m8kcfg():
-    """M8KCFG dialog: everything kept, except format 1 for unit 2 (the root disk)."""
+    """M8KCFG dialog: everything kept, except type 3 for unit 2 (the root disk)."""
     z = ["keys M8KCFG\\r", 'gscreen "Kernel file name" 300000000', "g 3000000"]
 
     def schritt(antwort, warte):
         z.extend(["keys " + antwort + "\\r", 'gscreen "%s" 300000000' % warte, "g 6000000"])
-    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 format",
-              "Unit 1 format", "Unit 2 format"):
+    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 type",
+              "Unit 1 type", "Unit 2 type"):
         schritt("", w)
-    schritt("1", "Unit 3 format")
+    schritt("3", "Unit 3 type")
     schritt("", "Autostart")
     z.append("screen")
     schritt("", LINIEN[0])
@@ -349,16 +349,16 @@ def test_wurzel_format1(tmp_path, monkeypatch):
     vorher = wega.baum(wurzel, os.path.join(arbeit, "vorher"))
     with open(wurzel, "rb") as f:
         leer = f.read()
-    erg, anfragen, log, boot = _lauf65(arbeit, monkeypatch, "lauf1", 1, wurzel=wurzel, tests=gastbau.TESTS,
+    erg, anfragen, log, boot = _lauf65(arbeit, monkeypatch, "lauf1", 3, wurzel=wurzel, tests=gastbau.TESTS,
                                        tippen=_tippen_m8kcfg(), extra=["cat prf.c >/marke"])
     alles = cpa._alles(log)
-    for s in ("marker M8KCFG2", "at most 1026 blocks", "Unit 2 drive  : *  format: 1"):
+    for s in ("marker M8KCFG2", "at most 1026 blocks", "Unit 2 drive  : *  type: 3"):
         assert s in alles, (s, alles)
     com = _com_von(os.path.join(arbeit, "lauf1"), boot)
     i = _block(com)
-    assert list(com[i + 36:i + 40]) == [0, 0, 1, 0], com[i:i + 48].hex(" ")
+    assert list(com[i + 36:i + 40]) == [1, 1, 3, 1], com[i:i + 48].hex(" ")
     assert gastbau.auswerten(erg), "work tests failed"
-    _, ende = _pruefe_zugriffe(anfragen, 1)
+    _, ende = _pruefe_zugriffe(anfragen, 3)
     assert ende > 1026 + 244, "the load did not use more than the old 244 swap blocks"
     ist = _intakt(wurzel, vorher)
     with open(gastbau.G.cpfad("prf"), "rb") as f:
@@ -371,7 +371,7 @@ def test_wurzel_format1(tmp_path, monkeypatch):
     assert len(geaendert) > 100
 
     # (c) a new boot from the same disk
-    erg, anfragen, _, _ = _lauf65(arbeit, monkeypatch, "lauf2", 1, wurzel=wurzel, com=_konfig(*WURZEL1), last=0,
+    erg, anfragen, _, _ = _lauf65(arbeit, monkeypatch, "lauf2", 3, wurzel=wurzel, com=_konfig(*WURZEL1), last=0,
                                   extra=["cat /marke >/tmp/marke", "(ls -l /; ls -l /dev /etc /bin) >/tmp/ls 2>&1"],
                                   rueck=["marke", "ls"])
     assert erg["marke"] == prf
@@ -388,11 +388,11 @@ def test_wurzel_format0(tmp_path, monkeypatch, tabelle):
     _kern()
     import gastbau
     arbeit = _arbeit(tmp_path, "f0_" + tabelle)
-    erg, anfragen, log, _ = _lauf65(arbeit, monkeypatch, "lauf", 0, last=4, tests=gastbau.TESTS,
+    erg, anfragen, log, _ = _lauf65(arbeit, monkeypatch, "lauf", 1, last=4, tests=gastbau.TESTS,
                                     loeschen=tabelle == "ohne")
     if tabelle == "ohne":
         assert re.search(r"EB80:?\s+00 00 00 00 01 04", log), "table signature not cleared"
     assert gastbau.auswerten(erg), "work tests failed"
-    _pruefe_zugriffe(anfragen, 0)
+    _pruefe_zugriffe(anfragen, 1)
     root = os.path.join(arbeit, "lauf", "boot", "root.hfe")
     assert "ohne Befund" in wega.disktool("check", root, "--full")

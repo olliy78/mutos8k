@@ -33,9 +33,9 @@ if emu.fehlt():
 cpm_bau = emu.cpm_bau()
 
 BASIS = 0x9000
-# defaults of the patch block bytes 31..46 = CFGTAB+0..15: unit drives, autostart, format ids (K3); printer WR3/WR4/WR5,
+# defaults of the patch block bytes 31..46 = CFGTAB+0..15: unit drives, autostart, disk types (K3, plan 54c: 1 = 26x128); printer WR3/WR4/WR5,
 # tty1 CTC time constant and WR3/WR4/WR5 (K4)
-DEFAULTS = bytes([0xFF] * 4 + [0] * 5 + [0x41, 0x4D, 0x28, 0x01, 0x41, 0x45, 0x28])
+DEFAULTS = bytes([0xFF] * 4 + [0] + [1] * 4 + [0x41, 0x4D, 0x28, 0x01, 0x41, 0x45, 0x28])
 
 
 COMS = ('m8kboot', 'm8kcfg')           # CP/A programs (.com); the rest are memory images (.bin)

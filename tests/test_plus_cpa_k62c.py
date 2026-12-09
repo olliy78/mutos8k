@@ -239,17 +239,17 @@ def _mounted(text):
 
 
 @gast
-def test_sofortiger_wechsel_format0(tmp_path, monkeypatch):
-    """(1) 26 x 128 -> another 26 x 128 (no format change: only the kernel cache matters) -> 8 x 512."""
+def test_sofortiger_wechsel_typ1(tmp_path, monkeypatch):
+    """(1) type 1 unit: 26 x 128 -> another 26 x 128 (no format change: only the kernel cache matters) -> 8 x 512 (rejected)."""
     _need()
     _kern()
-    aus, anmeld, _, _ = _lauf(_arbeit(tmp_path, "f0"), monkeypatch, ["a26", "b26", "s8"],
-                              "m w n u p m w n u p m w n u", (0, 0, 0, 0))
+    aus, anmeld, _, geaendert = _lauf(_arbeit(tmp_path, "f0"), monkeypatch, ["a26", "b26", "s8"],
+                              "m w n u p m w n u p m w n u", (1, 1, 1, 1))
     a, b, c = _abschnitte(aus)
     assert _mounted(a) and "/mnt/wer = a26" in a and "/mnt/neu -1 errno=2" in a, a
     assert _mounted(b) and "/mnt/wer = b26" in b and "/mnt/neu = neu-b26" in b, b
-    assert _mounted(c) and "/mnt/wer = s8" in c and "/mnt/neu -1 errno=2" in c, c
-    assert anmeld == 3, "every mount has to read block 1 from the device: %d" % anmeld
+    assert c.startswith("mount -1 errno=%d" % EIO) and not geaendert["s8"], c
+    assert anmeld == 6, "every mount has to read block 1 from the device: %d" % anmeld
 
 
 @gast
@@ -258,7 +258,7 @@ def test_sofortiger_wechsel_format1(tmp_path, monkeypatch):
     _need()
     _kern()
     aus, _, _, geaendert = _lauf(_arbeit(tmp_path, "f1"), monkeypatch, ["w9", "s8", "x9"],
-                                 "m w u p m p m w n u", (0, 0, 0, 1))
+                                 "m w u p m p m w n u", (1, 1, 1, 3))
     a, b, c = _abschnitte(aus)
     assert _mounted(a) and "/mnt/wer = w9" in a, a
     assert b.strip() == "mount -1 errno=%d" % EIO, b
@@ -272,7 +272,7 @@ def test_verzoegerte_schreibdaten(tmp_path, monkeypatch):
     the block device of the unmounted disk is on the disk right after the mount (binval writes before it drops)."""
     _need()
     _kern()
-    aus, _, pfade, _ = _lauf(_arbeit(tmp_path, "dw"), monkeypatch, ["w9"], "m c u m v u d m r w u", (0, 0, 0, 1))
+    aus, _, pfade, _ = _lauf(_arbeit(tmp_path, "dw"), monkeypatch, ["w9"], "m c u m v u d m r w u", (1, 1, 1, 3))
     assert aus.count("mount 0") == 6 and "created %d errno=0" % DATEI in aus, aus       # 3 mount + 3 umount
     assert "verify %d bad=0 errno=0" % DATEI in aus, aus
     assert "blockwrite %d errno=0" % len(ROHTEXT) in aus, aus

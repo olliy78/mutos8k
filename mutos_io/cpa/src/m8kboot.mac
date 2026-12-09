@@ -4,7 +4,7 @@
 ; Replaces the UDOS chain ACTIVATE / LOAD16 / mutos_io start by one CP/A command:
 ;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), move the embedded image of
 ;                mutoscpa to 9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
-;                (If a unit has a disk format other than 0, the kernel must carry the marker, see MARK and CHKFMT.)
+;                (If a unit has disk type 3, or the root unit type 2 or 3, the kernel must carry the marker, see MARK and CHKFMT.)
 ;   M8KBOOT K    kernel only: load MUTOS.SYS, then do what mutos_io INIT does (A22, PIO),
 ;                count INT-16 interrupts at ICOUNT and release the U8001 (OUT (0A9H),2CH).
 ; Files (CP/M 8.3, current drive):  MUTOS.SYS = kernel image without UDOS header (36352 B).
@@ -46,7 +46,7 @@ BIOSLO	EQU	8002H		; BIOS start (WBOOT - 3)
 EMADR	EQU	8004H		; EM address of the next kernel piece
 KRTOT	EQU	8006H		; kernel records read so far
 MODEK	EQU	8008H		; nonzero = M8KBOOT K
-NEEDM	EQU	8009H		; nonzero = a unit has a format other than 0: the kernel needs the marker
+NEEDM	EQU	8009H		; nonzero = a unit has type 3 or the root unit type 2/3: the kernel needs the marker
 MPTR	EQU	800AH		; marker search (word): next expected byte in MARK
 FCBBUF	EQU	8010H		; own FCB, 36 bytes
 STACK	EQU	8200H
@@ -60,7 +60,7 @@ A22PRT	EQU	0AFH
 
 START:	JP	INIT		; the patch block below must sit at file offset 128 (address 0180H)
 ; The space between this jump and the patch block holds the kernel check of plan 54a K6.6 (code and data).
-; --- SCAN: search the C records at BUF for the marker; C is preserved.  Does nothing when only format 0 is configured. ---
+; --- SCAN: search the C records at BUF for the marker; C is preserved.  Does nothing when no marker is needed (NEEDM = 0). ---
 ; MPTR survives from piece to piece, so the marker may straddle a 4 KB boundary.  The first byte of the marker ('M')
 ; occurs only once in it: after a mismatch the search restarts at position 1 if the byte is 'M', else at position 0.
 SCAN:	LD	A,(NEEDM)
@@ -108,7 +108,8 @@ T_NOMK:	DEFM	'M8KBOOT: KERNEL CANNOT USE THIS FORMAT'
 ;   30     load drive: 0 = current drive, 1 = A: ...
 ;   31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = not fixed: the operator mask asks)   [K3]
 ;   35     autostart (0 = operator mask as before, 1 = start without the mask)                         [K3]
-;   36..39 format id per unit (0 = standard, 1 = WEGA 9x512; others are refused; asked by M8KCFG since K6.6) [K3]
+;   36..39 disk type per unit (plan 54c K9.2: 1 = 26x128, 2 = 8x512 single sided, 3 = WEGA 9x512 double sided;
+;          others, also 0, are refused; asked by M8KCFG) [K3]
 ;   40..42 printer (SIO A32 B): WR3, WR4, WR5                                                          [K4]
 ;   43     tty1: time constant of CTC 5AH channel 2 (baud = 9600 / TC)                                 [K4]
 ;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
@@ -152,10 +153,10 @@ CFGDRV:	CB	0		; load drive: 0 = current
 	CB	0FFH
 	CB	0FFH
 	CB	0		; 35: autostart
-	CB	0		; 36..39: format id per unit
-	CB	0
-	CB	0
-	CB	0
+	CB	1		; 36..39: disk type per unit (1 = 26x128)
+	CB	1
+	CB	1
+	CB	1
 	CB	41H		; 40..42: printer WR3, WR4, WR5 (7 bit, odd parity, 2 stop bits)
 	CB	4DH
 	CB	28H
@@ -197,7 +198,7 @@ TAILNX:	INC	HL
 TAILEN:	LD	SP,STACK
 	CALL	CHKCFG		; patch block valid? (before the first file access)
 	JP	NZ,BADCFG
-	CALL	CHKFMT		; only known format ids
+	CALL	CHKFMT		; only known disk types
 	JP	C,BADFMT
 	CALL	EMINIT
 	JP	C,NOEM
@@ -225,7 +226,7 @@ KPIECE:	LD	HL,BUF
 	OR	A
 	SBC	HL,DE
 	JP	NC,BIGSYS
-	CALL	SCAN		; marker search, if a format needs it (keeps C)
+	CALL	SCAN		; marker search, if a disk type needs it (keeps C)
 	PUSH	BC
 	CALL	COPYEM		; C records at BUF -> EM address EMADR
 	POP	BC
@@ -241,7 +242,7 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,H
 	OR	L
 	JP	Z,BIGSYS	; empty file
-	LD	A,(NEEDM)	; plan 54a K6.6: a format other than 0 needs a kernel with the marker (both modes);
+	LD	A,(NEEDM)	; plan 54a K6.6: type 3 (root: type 2, too) needs a kernel with the marker (both modes);
 	OR	A		; the U8001 is in reset and the BDOS is intact
 	JR	Z,MKOK
 	LD	HL,(MPTR)
@@ -366,8 +367,8 @@ CKBAD:	OR	0FFH		; NZ
 CFGSIG:	IRP	C,<'M','8','K','C','F','G'>
 	DEFB	(NOT C) AND 0FFH
 	ENDM
-; --- CHKFMT: carry = a format id in the block is unknown (0 and 1 are known).  A block without the field passes. ---
-; NEEDM := OR of the four ids (it stays 0 for a block without the field).
+; --- CHKFMT: carry = a disk type in the block is unknown (1..3 are known).  A block without the field passes (type 1). ---
+; NEEDM := nonzero if a unit has type 3 (it stays 0 for a block without the field).
 CHKFMT:	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,FMTOK
@@ -375,27 +376,30 @@ CHKFMT:	LD	A,(CFG+7)
 	LD	B,4
 	LD	C,0
 FMTLP:	LD	A,(HL)
-	CP	2
-	CCF			; carry = id >= 2
+	DEC	A		; type 1..3 -> 0..2 (type 0 -> 0FFH)
+	CP	3
+	CCF			; carry = type not 1..3
 	RET	C
+	AND	2		; bit 1 = type 3
 	OR	C
 	LD	C,A
 	INC	HL
 	DJNZ	FMTLP
 	LD	(NEEDM),A
-; plan 54a K6.5: unit 2 holds root and swap (rootdev 0402).  A format other than 0 there needs the kernel that moves
-; the swap area: marker 'M8KCFG2' instead of 'M8KCFG1' (a kernel with '2' carries '1', too).  NEEDM is then nonzero.
-	LD	A,(CFG+38)	; format of unit 2
-	OR	A
+; plan 54a K6.5: unit 2 holds root and swap (rootdev 0402).  Type 2 or 3 there needs the kernel that moves the swap
+; area (type 2: 352/256, type 3: 1026/414): marker 'M8KCFG2' instead of 'M8KCFG1' (a kernel with '2' carries '1', too).
+	LD	A,(CFG+38)	; type of unit 2
+	CP	1
 	JR	Z,FMTOK
 	LD	A,0FFH-'2'	; MARK is stored inverted
 	LD	(MARK+6),A
+	LD	(NEEDM),A	; nonzero
 FMTOK:	OR	A
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---
-; Layout (plan 54a 2.1, big endian): 'M8KC', version 1, 4 units, 2 x 0; per unit format id, CP/A drive (0FFH = the
-; operator mask asks), block count (word: format 0 = 608, format 1 = 1440; never 0).  A block with used length < 40
-; has no such fields: format 0, drive 0FFH.
+; Layout (plan 54a 2.1, big endian): 'M8KC', version 1, 4 units, 2 x 0; per unit disk type, CP/A drive (0FFH = the
+; operator mask asks), block count (word: types 1 and 2 = 608, type 3 = 1440; never 0).  A block with used length < 40
+; has no such fields: type 1, drive 0FFH.
 WRTAB:	LD	HL,BUF		; clear the whole record
 	LD	DE,BUF+1
 	LD	BC,RECSIZ-1
@@ -409,12 +413,12 @@ WRTAB:	LD	HL,BUF		; clear the whole record
 	LD	DE,CFG+31
 	LD	B,4
 WRUNIT:	PUSH	BC
-	LD	BC,00FFH	; B = format 0, C = drive not fixed (old block)
+	LD	BC,01FFH	; B = type 1, C = drive not fixed (old block)
 	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,WRENT
 	PUSH	HL
-	LD	HL,5		; format id of the same unit: 5 bytes behind the drive
+	LD	HL,5		; disk type of the same unit: 5 bytes behind the drive
 	ADD	HL,DE
 	LD	B,(HL)
 	POP	HL
@@ -425,10 +429,10 @@ WRENT:	LD	(HL),B
 	LD	(HL),C
 	INC	HL
 	LD	A,B
-	OR	A
-	LD	BC,608		; format 0
-	JR	Z,WRBLK
-	LD	BC,1440		; format 1 (CHKFMT: no other id)
+	CP	3
+	LD	BC,608		; types 1 and 2
+	JR	NZ,WRBLK
+	LD	BC,1440		; type 3 (CHKFMT: no other type)
 WRBLK:	LD	(HL),B		; big endian
 	INC	HL
 	LD	(HL),C
@@ -603,7 +607,7 @@ T_RERR:	DEFM	'M8KBOOT: READ ERROR'
 	DEFB	13,10,'$'
 T_BADC:	DEFM	'M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)'
 	DEFB	13,10,'$'
-T_BADF:	DEFM	'M8KBOOT: UNKNOWN DISK FORMAT IN PATCH BLOCK'
+T_BADF:	DEFM	'M8KBOOT: UNKNOWN DISK TYPE IN PATCH BLOCK'
 	DEFB	13,10,'$'
 T_BADI:	DEFM	'M8KBOOT: I REGISTER IS NOT F7H'
 	DEFB	13,10,'$'

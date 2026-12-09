@@ -7,7 +7,7 @@ Guest (`gast`, emulator + CP/M tool chain + the plain CP/A disk of the emulator 
  - test_fm_lesen_schreiben (Z2): the original command disk (FM, 26 x 128, drive A: = MF3200) as unit 3: every file equal to the
    MFM twin (cmp), icheck of both gives the same result, files written to the FM disk leave the rest of it untouched;
  - test_wurzel_8zoll (Z3): root disk in the 8" drive (FM), boot to login, work tests b1..b11, pp, pi, pf; the root disk stays consistent;
- - test_format1_8zoll_abgelehnt: format 1 on unit 2 in the 8" drive is refused by the check of the root disk (K8), nothing starts.
+ - test_typ3_8zoll_abgelehnt: type 3 on unit 2 in the 8" drive is refused by the check of the root disk (K8), nothing starts.
 ACHT_ARBEIT=<dir> keeps the work files below that directory.  Tests with the mutos-plus kernel need K1520_PLUS_KERNEL=<file>.
 """
 import os
@@ -90,10 +90,10 @@ def test_typen_patch(tmp_path):
 
 
 def test_konfig_com():
-    com = cpa_acht.konfig_com((1, 2, 0, 3), (0, 0, 1, 0))
+    com = cpa_acht.konfig_com((1, 2, 0, 3), (1, 1, 3, 1))
     i = cpa_acht._block(com)
     b = com[i:i + 128]
-    assert sum(b) % 256 == 0 and b[31:35] == bytes([1, 2, 0, 3]) and b[36:40] == bytes([0, 0, 1, 0])
+    assert sum(b) % 256 == 0 and b[31:35] == bytes([1, 2, 0, 3]) and b[36:40] == bytes([1, 1, 3, 1])
     assert len(com) == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").stat().st_size
 
 
@@ -214,13 +214,13 @@ def test_wurzel_8zoll(tmp_path):
 
 
 @gast
-def test_format1_8zoll_abgelehnt(tmp_path):
-    """Format 1 (WEGA 9 x 512, double sided) needs a double sided 5.25" drive: for unit 2 in the 8" drive the check of the root
+def test_typ3_8zoll_abgelehnt(tmp_path):
+    """Type 3 (WEGA 9 x 512, double sided) needs a double sided 5.25" drive: for unit 2 in the 8" drive the check of the root
     disk (plan 54b K8) refuses it before the U8001 is released; the disk image stays as it was."""
     _need()
     arbeit = _arbeit(tmp_path, "format1")
-    kern = cpa_disk.original_kernel(arbeit) + b"M8KCFG2\0".ljust(128, b"\0")      # the loader wants the marker for format 1 on unit 2
-    com = cpa_acht.konfig_com((1, 2, 0, 3), (0, 0, 1, 0))
+    kern = cpa_disk.original_kernel(arbeit) + b"M8KCFG2\0".ljust(128, b"\0")      # the loader wants the marker for type 3 on unit 2
+    com = cpa_acht.konfig_com((1, 2, 0, 3), (1, 1, 3, 1))
     boot = cpa_disk.bootdiskette(arbeit, kernel=kern, com=com, variante="acht")
     root = _kopie(arbeit, "root_fm.hfe", gast_as.disk("a5120_mutos8000_root_fm.hfe"))
     vorher = open(root, "rb").read()
@@ -258,8 +258,8 @@ def test_archiv_acht(tmp_path):
 
 
 @gast
-def test_format1_in_b(tmp_path):
-    """The other half of the rule: format 1 root (1026 blocks) in the 5.25" double sided drive B: works on the 3-drive variant
+def test_typ3_in_b(tmp_path):
+    """The other half of the rule: type 3 root (1026 blocks) in the 5.25" double sided drive B: works on the 3-drive variant
     (K6.5 plus kernel, K1520_PLUS_KERNEL); A: stays free, /tmp on C:.  The root disk is a sound file system afterwards."""
     _need()
     if not os.environ.get("K1520_PLUS_KERNEL"):
@@ -275,7 +275,7 @@ def test_format1_in_b(tmp_path):
     tmp = cpa_acht.tmp_platte(arbeit, befehle, dateien={})
     kern = open(os.environ["K1520_PLUS_KERNEL"], "rb").read()
     aus = {}
-    erg = cpa_acht.lauf(arbeit, {"B": root, "C": tmp}, befehle, ["l1", "l2", "l3"], laufwerke=(2, 3, 1, 0), formate=(0, 0, 1, 0),
+    erg = cpa_acht.lauf(arbeit, {"B": root, "C": tmp}, befehle, ["l1", "l2", "l3"], laufwerke=(2, 3, 1, 0), formate=(1, 1, 3, 1),
                         mounts=[("/dev/rk0", "/tmp")], kernel=kern, tmp_laufwerk="C", ausgabe=aus, wanduhr=1500)
     print("run time %.0f s" % aus["dauer"])
     assert erg["l1"] and b".profile" in erg["l1"] and erg["l2"] and b"init" in erg["l2"].split()

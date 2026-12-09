@@ -20,11 +20,11 @@ TAB = 0xEB80
 SATZ = 128
 
 
-def _soll(formate=(0, 0, 0, 0), laufwerke=(0xFF,) * 4):
+def _soll(formate=(1, 1, 1, 1), laufwerke=(0xFF,) * 4):
     """The whole record as plan 54a 2.1 demands it (big endian), the rest of the 128 bytes zero."""
     t = b"M8KC" + bytes([1, 4, 0, 0])
     for f, d in zip(formate, laufwerke):
-        t += bytes([f, d]) + {0: 608, 1: 1440}[f].to_bytes(2, "big")
+        t += bytes([f, d]) + {1: 608, 2: 608, 3: 1440}[f].to_bytes(2, "big")
     assert len(t) == 24
     return t.ljust(SATZ, b"\0")
 
@@ -50,7 +50,8 @@ MUSTER = bytes((i * 7 + (i >> 8) + 3) % 256 for i in range(65536))
 
 FAELLE = {
     "standard": (_com, _soll()),
-    "format1": (lambda: _konfig((0, 0, 0, 1), (0xFF, 2, 0, 3)), _soll((0, 0, 0, 1), (0xFF, 2, 0, 3))),
+    "typ3": (lambda: _konfig((1, 1, 1, 3), (0xFF, 2, 0, 3)), _soll((1, 1, 1, 3), (0xFF, 2, 0, 3))),
+    "typ2": (lambda: _konfig((1, 2, 1, 1), (0xFF, 2, 0, 3)), _soll((1, 2, 1, 1), (0xFF, 2, 0, 3))),
     "alt31": (_alt31, _soll()),
 }
 
@@ -62,7 +63,7 @@ def test_tabelle_im_em(tmp_path, fall, modus):
     _need()
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
-    if fall == "format1":     # since K6.6 the loader wants the marker for it; the U8001 is not started here
+    if fall == "typ3":     # since K6.6 the loader wants the marker for it; the U8001 is not started here
         kern += b"M8KCFG1\0".ljust(SATZ, b"\0")
     com, soll = FAELLE[fall][0](), FAELLE[fall][1]
     muster = os.path.join(arbeit, "muster.bin")
@@ -84,13 +85,15 @@ def test_tabelle_im_em(tmp_path, fall, modus):
 
 
 @gast
-def test_unbekanntes_format(tmp_path):
+@pytest.mark.parametrize("typen", [(1, 4, 1, 1), (1, 1, 1, 0), (1, 1, 255, 1)])
+def test_unbekannter_typ(tmp_path, typen):
+    """Plan 54c K9.2: only the disk types 1..3 exist (0 and 4 ff. are refused before the first file access)."""
     _need()
     arbeit = str(tmp_path)
-    log = _lauf(arbeit, {"M8KBOOT.COM": _konfig((0, 2, 0, 0), (0xFF,) * 4), "MUTOS.SYS": _kernel(arbeit)},
+    log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(typen, (0xFF,) * 4), "MUTOS.SYS": _kernel(arbeit)},
                 ["keys M8KBOOT\\r", 'gscreen "M8KBOOT: " 400000000', "g 60000000", "screen"])
     t = cpa.schirm(log)
-    assert "UNKNOWN DISK FORMAT" in t, t
+    assert "UNKNOWN DISK TYPE" in t, t
     assert re.search(r"A>\.?$", t.rstrip()), ("warm boot back to the prompt", t)
 
 

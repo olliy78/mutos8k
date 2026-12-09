@@ -1,11 +1,12 @@
-"""Guard for plan 54a K6.6: format choice in M8KCFG and the kernel check of M8KBOOT (marker 'M8KCFG1',0).
+"""Guard for plan 54a K6.6 (disk types since plan 54c K9.2): type choice in M8KCFG and the kernel check of M8KBOOT
+(marker 'M8KCFG1',0; type 3 = the former format 1, type 1 = the former format 0).
 
 Guest (`gast`):
- (a) format 1 on unit 3 with the original kernel: message, warm boot to A>, the U8001 is never released (`M8KBOOT` and
+ (a) type 3 on unit 3 with the original kernel: message, warm boot to A>, the U8001 is never released (`M8KBOOT` and
      `M8KBOOT K`);
- (c) format 0 boots the original and the new kernel (the full boot with work tests: test_plus_cpa_k5.py);
+ (c) type 1 boots the original and the new kernel (the full boot with work tests: test_plus_cpa_k5.py);
  (d) synthetic kernel files: the marker across the 4 KB pieces of the loader is found, partial matches are not taken for it;
- (b)+(e) with K1520_PLUS_KERNEL: format 1 for unit 3 TYPED into M8KCFG (unit 2, the root: test_plus_cpa_k65.py), saved, `M8KBOOT`, mount of a
+ (b)+(e) with K1520_PLUS_KERNEL: type 3 for unit 3 TYPED into M8KCFG (unit 2, the root: test_plus_cpa_k65.py), saved, `M8KBOOT`, mount of a
      720K disk, a file behind block 608 is read.
 K66_ARBEIT=<dir> keeps the work files of (b)+(e) there.
 """
@@ -27,7 +28,7 @@ import gastlauf  # noqa: E402  (tools/plus)
 gast = pytest.mark.gast
 MARKE = b"M8KCFG1\0"
 MELDUNG = "M8KBOOT: KERNEL CANNOT USE THIS FORMAT"
-FMT1 = ((0, 0, 0, 1), (0xFF,) * 4)
+TYP3 = ((1, 1, 1, 3), (0xFF,) * 4)
 
 
 def _reset16(arbeit):
@@ -55,7 +56,7 @@ def test_a_original_kernel_format1(tmp_path, aufruf):
     arbeit = str(tmp_path)
     kern = _kernel(arbeit)
     assert MARKE not in kern
-    log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*FMT1), "MUTOS.SYS": kern},
+    log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*TYP3), "MUTOS.SYS": kern},
                 ["emlog %s/em.log" % arbeit, "b 0x9000", "b 0x%04X" % _release_adr(), "keys %s\\r" % aufruf,
                  'gscreen "THIS FORMAT" 600000000', "g 60000000", "screen", "emlog off"])
     t = cpa.schirm(log)
@@ -69,7 +70,7 @@ def test_a_original_kernel_format1(tmp_path, aufruf):
         assert "OUT PIO B-Daten=2C" not in f.read()
 
 
-# -------------------------------------------------------------------------- (c) format 0
+# -------------------------------------------------------------------------- (c) type 1
 
 @gast
 @pytest.mark.parametrize("welcher", ["original", "plus"])
@@ -127,7 +128,7 @@ def test_d_marke_gefunden(tmp_path, fall):
     kern = GEFUNDEN[fall]
     assert MARKE in kern
     halt = _release_adr()
-    log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*FMT1), "MUTOS.SYS": kern},
+    log = _lauf(arbeit, {"M8KBOOT.COM": _konfig(*TYP3), "MUTOS.SYS": kern},
                 ["keys M8KBOOT\\sK\\r", "b 0x%04X" % halt, "g 80000000", "screen"])
     assert re.search(r"bp.*PC=%04X" % halt, log, re.I), cpa.schirm(log)
 
@@ -145,7 +146,7 @@ def test_d_teiltreffer_abgelehnt(tmp_path):
         def a(b, n=n):
             b[8:19] = b"K%d      SYS" % n
             _neu_summe(b)
-        dateien["P%d.COM" % n] = _mit_block(_konfig(*FMT1), a)
+        dateien["P%d.COM" % n] = _mit_block(_konfig(*TYP3), a)
         dateien["K%d.SYS" % n] = FEHLT[fall]
         zeilen += ["keys P%d\\sK\\r" % n, "g 100000000", "screen"]
     log = _lauf(arbeit, dateien, zeilen)
@@ -181,17 +182,18 @@ def _platte(arbeit):
 
 
 def _tippen():
-    """M8KCFG dialog: everything kept, except format 1 for unit 3."""
+    """M8KCFG dialog: everything kept, except type 3 for unit 3."""
     z = ["keys M8KCFG\\r", 'gscreen "Kernel file name" 300000000', "g 3000000"]
 
     def schritt(antwort, warte):
         z.extend(["keys " + antwort + "\\r", 'gscreen "%s" 300000000' % warte, "g 6000000"])
-    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 format",
-              "Unit 1 format", "Unit 2 format"):
+    for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 type",
+              "Unit 1 type", "Unit 2 type"):
         schritt("", w)
-    schritt("", "Unit 3 format")            # unit 2 (root): Return keeps 0
-    schritt("2", "Invalid format")
-    schritt("1", "Autostart")
+    schritt("", "Unit 3 type")            # unit 2 (root): Return keeps 1
+    schritt("4", "Invalid type")
+    schritt("0", "Invalid type")          # plan 54c: there is no type 0
+    schritt("3", "Autostart")
     z.append("screen")
     schritt("", LINIEN[0])
     for w in LINIEN[1:] + ["Save? (Y/N)"]:
@@ -249,12 +251,12 @@ def test_e_getippt_und_gemountet(tmp_path, monkeypatch):
     print("hoch: %d bytes, disk blocks %d..%d" % (len(erg["r1"] or b""), min(bloecke), max(bloecke)))
     alles = cpa._alles(log)
     assert "marker M8KCFG2" not in alles, "the root note belongs to unit 2 only"
-    for s in ("Invalid format (use 0 or 1)",
-              "Unit 3 format (0 = MUTOS, 1 = WEGA 9x512 720K) [0]: 1", "marker M8KCFG1", "Unit 2 drive  : *  format: 0",
-              "Unit 3 drive  : *  format: 1"):
+    for s in ("Invalid type (use 1, 2 or 3)",
+              "Unit 3 type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) [1]: 3", "marker M8KCFG1",
+              "Unit 2 drive  : *  type: 1", "Unit 3 drive  : *  type: 3"):
         assert s in alles, (s, alles)
     com = _com_von(arbeit, os.path.join(lauf_dir, "boot4.hfe"))
     i = _block(com)
-    assert list(com[i + 36:i + 40]) == [0, 0, 0, 1] and sum(com[i:i + 128]) % 256 == 0, com[i:i + 48].hex(" ")
+    assert list(com[i + 36:i + 40]) == [1, 1, 1, 3] and sum(com[i:i + 128]) % 256 == 0, com[i:i + 48].hex(" ")
     assert erg["r1"] == text, erg
     assert b"fill" in erg["r2"] and b"hoch" in erg["r2"]

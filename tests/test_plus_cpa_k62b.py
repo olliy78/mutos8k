@@ -235,7 +235,7 @@ def test_format1_mount_wechsel(tmp_path, monkeypatch):
     _need()
     _kern()
     schritte = [("w9", _mount("w9")), ("s8", "l m"), ("w9", "l " + _mount("w9")), ("w9", "l m u m u")]
-    aus, logins, geaendert = _lauf(str(tmp_path), monkeypatch, schritte, (0, 0, 0, 1))
+    aus, logins, geaendert = _lauf(str(tmp_path), monkeypatch, schritte, (1, 1, 1, 3))
     _ok(aus[0], "w9")
     assert "leer 40" in aus[1] and "mount -1 errno=%d" % EIO in aus[1], aus[1]
     _ok(aus[2], "w9")
@@ -245,12 +245,12 @@ def test_format1_mount_wechsel(tmp_path, monkeypatch):
 
 
 @gast
-def test_format0_8x512_gegen_9x512(tmp_path, monkeypatch):
-    """Format 0 unit: s8, then w9 (double sided: rejected, nothing silently wrong, w9 unchanged), then s8 again."""
+def test_typ2_8x512_gegen_9x512(tmp_path, monkeypatch):
+    """Type 2 unit: s8, then w9 (double sided: rejected, nothing silently wrong, w9 unchanged), then s8 again."""
     _need()
     _kern()
     schritte = [("s8", _mount("s8")), ("w9", "l m b 4 1"), ("s8", "l " + _mount("s8"))]
-    aus, _, geaendert = _lauf(str(tmp_path), monkeypatch, schritte, (0, 0, 0, 0))
+    aus, _, geaendert = _lauf(str(tmp_path), monkeypatch, schritte, (1, 1, 1, 2))
     _ok(aus[0], "s8")
     assert "mount -1 errno=%d" % EIO in aus[1] and "b 4 1 n=-1 errno=%d" % EIO in aus[1], aus[1]
     _ok(aus[2], "s8")
@@ -258,17 +258,18 @@ def test_format0_8x512_gegen_9x512(tmp_path, monkeypatch):
 
 
 @gast
-def test_format0_26x128_gegen_8x512(tmp_path, monkeypatch):
-    """Format 0 unit, the usual change: 26 x 128 <-> 8 x 512, both directions, every mount sees the new disk.  Last
-    steps: which raw requests log in again (SELDSK with E bit 0 = 0): those that cover block 1, only when reading."""
+def test_typ1_26x128_gegen_8x512(tmp_path, monkeypatch):
+    """Type 1 unit (plan 54c: 26 x 128 only): the 8 x 512 disk in between is rejected (nothing written), every mount of a
+    26 x 128 disk sees the new disk.  Last steps: which raw requests log in again (SELDSK with E bit 0 = 0): those that cover block 1, only when reading."""
     _need()
     _kern()
     schritte = [("s26", _mount("s26")), ("s8", "l " + _mount("s8")), ("s26", "l " + _mount("s26")),
                 ("s26", "b 2 1"), ("s26", "b 0 1"), ("s26", "b 0 8"), ("s26", "b 1 1"), ("s26", "b 1 8"),
                 ("s26", "s 400 1")]
-    aus, logins, _ = _lauf(str(tmp_path), monkeypatch, schritte, (0, 0, 0, 0))
+    aus, logins, geaendert = _lauf(str(tmp_path), monkeypatch, schritte, (1, 1, 1, 1))
     _ok(aus[0], "s26")
-    _ok(aus[1], "s8")
+    assert "mount -1 errno=%d" % EIO in aus[1], aus[1]
+    assert not geaendert["s8"], "the wrong disk was written"
     _ok(aus[2], "s26")
     for k in range(3, 9):
         assert "errno=0" in aus[k], aus[k]
@@ -297,7 +298,7 @@ def test_schreibfehler_laesst_keinen_puffer(tmp_path, monkeypatch):
         f.write(d)
     vorher = _imd_lesen(imd)
     assert (2, 0, 2) not in vorher and vorher[(2, 0, 1)] == _block(8)
-    aus, _, _ = _lauf(arbeit, monkeypatch, [(imd, "b 12 1 s 8 1 a"), (imd, "b 12 1")], (0, 0, 0, 0))
+    aus, _, _ = _lauf(arbeit, monkeypatch, [(imd, "b 12 1 s 8 1 a"), (imd, "b 12 1")], (1, 1, 1, 2))
     assert "b 12 1 n=512 errno=0" in aus[0] and "s 8 1 n=-1 errno=%d" % EIO in aus[0], aus[0]
     assert "anderes 1024" in aus[0] and "b 12 1 n=512 errno=0" in aus[1], aus[1]
     nachher = _imd_lesen(imd)

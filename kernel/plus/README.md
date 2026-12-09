@@ -44,8 +44,8 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 ## Plan 54a K6.5: Swap nach dem Format der Wurzel
 
 * `machdep.o` (`mk1`) wird seit K6.5 mit `-DPLUSCFG` gebaut: `startup()` ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`kernel/c/rk.c`).
-* `swapcfg`: hat die Wurzeleinheit (minor von `rootdev`, `swapdev` gleich) laut Tabelle bei `EB80H` Format 1 und 1440 Bloecke, wird `swplo` = 1026 und `nswap` = 414; sonst bleiben 250/244 aus `conf.c`.
-* Zweite Marke `M8KCFG2`: `M8KBOOT` verlangt sie, wenn die Wurzel nicht Format 0 ist.  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
+* `swapcfg` (seit Plan 54c K9.2 nach Diskettentypen; der Typ kommt aus der Tabelle, Kennung und Version werden geprueft): hat die Wurzeleinheit (minor von `rootdev`, `swapdev` gleich) Typ 3 und 1440 Bloecke, wird `swplo` = 1026 und `nswap` = 414; Typ 2 und 608 Bloecke: 352/256; sonst bleiben 250/244 aus `conf.c`.
+* Zweite Marke `M8KCFG2`: `M8KBOOT` verlangt sie, wenn die Wurzel nicht Typ 1 ist (K9.2).  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
 
 ## Plan 54b K8: Pruefung der Wurzel in `iinit`
 

@@ -66,7 +66,7 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u88
     with open(null, "wb") as f:
         f.write(bytes(4))
     with open(os.path.join(arbeit, "null1.bin"), "wb") as f:
-        f.write(bytes(1))
+        f.write(bytes([1]))      # disk type 1 (plan 54c: there is no type 0)
     original = cpa_lauf.skript
 
     def skript(a, disketten, befehle, frist, schirm=False):
@@ -75,7 +75,7 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u88
         if loeschen:        # the loader has written the table, the U8001 is still in reset (control mask)
             i = z.index('gscreen "ready (r)" 300000000') + 1
             z[i:i] = ["load %s em:EB80" % null, "d em:EB80 8"]
-        if u880_format0:    # mutoscpa only: unit 3 format 0 (CFGTAB+8), the kernel table keeps 1440 blocks
+        if u880_format0:    # mutoscpa only: unit 3 type 1 (CFGTAB+8), the kernel table keeps 1440 blocks
             i = z.index('gscreen "ready (r)" 300000000') + 1
             adr = cpa_disk._build().marken()["CFGTAB"] + 8
             z[i:i] = ["load %s 0x%04X" % (os.path.join(arbeit, "null1.bin"), adr), "d 0x%04X 1" % adr]
@@ -137,7 +137,7 @@ def test_mit_tabelle_format1(tmp_path, monkeypatch):
     _need()
     _kern()
     proben = [(2, 400), (2, 607), (2, 608), (3, 1000), (3, 1439), (3, 1440)]
-    werte, bloecke, _, _ = _lauf(tmp_path, monkeypatch, proben, com=_konfig((0, 0, 0, 1), (0xFF,) * 4), u880_format0=True)
+    werte, bloecke, _, _ = _lauf(tmp_path, monkeypatch, proben, com=_konfig((1, 1, 1, 3), (0xFF,) * 4), u880_format0=True)
     assert werte[(2, 400)] == (512, 0)
     assert werte[(2, 607)] == (-1, EIO), "inside the kernel limit; the 26 x 128 disk ends before (U880 error)"
     assert werte[(2, 608)] == (-1, ENXIO)

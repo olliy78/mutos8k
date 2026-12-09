@@ -6,7 +6,7 @@
  * Deviations: whole file.
  */
 struct m8kcu {
-	char		mu_fmt;		/* +0 format id (0 standard 608 blocks, 1 WEGA 9x512) */
+	char		mu_fmt;		/* +0 disk type (1 = 26x128, 2 = 8x512 single sided: 608 blocks; 3 = WEGA 9x512: 1440 blocks) */
 	char		mu_drv;		/* +1 CP/A drive, information only */
 	unsigned	mu_blks;	/* +2 number of blocks, 0 = standard */
 };

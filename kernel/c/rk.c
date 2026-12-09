@@ -15,7 +15,7 @@
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/rk.md.
  * Deviations: see the comments before each function; the mailbox protocol and rkstart are own.
  *           mutos-plus: with -DPLUSCFG the block limit is per unit (rkblks, kernel/h/m8kc.h, doc/plus/abweichungen.md K6.1)
- *           and swapcfg() moves the swap area for a format 1 root (K6.5).
+ *           and swapcfg() moves the swap area for a type 2 or 3 root (K6.5, K9.2).
  *
  * Data: rktab 8E82 (layout as devtab, behind it: flag "command active" 8E8E, error counter 8E98), mailbox D532 (layout below),
  * rrkbuf CE94 (buffer for physio), usrseg 8DC0, cdevsw 8796.
@@ -161,7 +161,7 @@ dev_t dev;
 #include "m8kc.h"
 
 char m8kcid[] = "M8KCFG1";	/* marker for the loader: this kernel reads the table */
-char m8kcid2[] = "M8KCFG2";	/* marker: this kernel moves the swap area of a format 1 root (K6.5) */
+char m8kcid2[] = "M8KCFG2";	/* marker: this kernel moves the swap area of a type 2 or 3 root (K6.5, K9.2) */
 
 /* block limit of a unit; 0x260 unless the loader left a valid table */
 unsigned
@@ -179,18 +179,28 @@ int unit;
 }
 
 /*
- * Plan 54a 7: a format 1 root (1440 blocks) holds a file system of 1026 blocks and
- * the swap area behind it.  Called by startup() BEFORE swapmap and swplo are used.
- * rkblks() returns 1440 only for a valid table; otherwise swplo/nswap of conf.c stay.
+ * Plans 54a 7 and 54c K9.2: the swap area lies on the root disk behind the file system, at a fixed place per disk type
+ * (disk type m8kc.h mu_fmt: 1 = 26x128, 2 = 8x512 single sided, 3 = WEGA 9x512):
+ * type 1 250/244 (conf.c), type 2 (608 blocks) 352/256, type 3 (1440 blocks) 1026/414.
+ * Called by startup() BEFORE swapmap and swplo are used.  rkblks() returns 1440 only for a valid table, and 608 is its
+ * default, so the type is taken from the table only when it is valid (magic and version); otherwise swplo/nswap of
+ * conf.c stay (UDOS boot).
  */
 swapcfg()
 {
 	register int unit;
+	register struct m8kc *p;
 
 	unit = minor(rootdev);
-	if (swapdev == rootdev && rkblks(unit) == 1440 && M8KC->mc_u[unit].mu_fmt == 1) {
+	p = M8KC;
+	if (swapdev != rootdev || p->mc_mag[0] != 'M' || p->mc_ver != 1 || unit >= p->mc_n || unit >= 4)
+		return;
+	if (p->mc_u[unit].mu_fmt == 3 && rkblks(unit) == 1440) {
 		swplo = 1026L;
 		nswap = 414;
+	} else if (p->mc_u[unit].mu_fmt == 2 && rkblks(unit) == 608) {
+		swplo = 352L;
+		nswap = 256;
 	}
 }
 #define RKLIMIT(dev)	((long)rkblks(minor(dev)))

@@ -23,10 +23,10 @@ import cpa  # noqa: E402
 from test_plus_cpa_lader import LINIEN, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
 
 gast = pytest.mark.gast
-DEFAULTS = bytes([0xFF] * 4 + [0] * 5)
+DEFAULTS = bytes([0xFF] * 4 + [0] + [1] * 4)
 
 
-def _k3_com(units=(0xFF,) * 4, auto=0, fmt=(0,) * 4, laenge=47):
+def _k3_com(units=(0xFF,) * 4, auto=0, fmt=(1,) * 4, laenge=47):
     """m8kboot.com with changed K3 fields (checksum fixed)."""
     com = _com()
     i = _block(com)
@@ -210,7 +210,7 @@ def test_d_m8kcfg_liest_alten_block_schreibt_laenge_47(tmp_path):
 
 @gast
 def test_e_m8kcfg_k3_dialog(tmp_path):
-    """Unit drives d,*,c,b (letters in lower case) and autostart y -> bytes 31..35; format bytes stay 0; a drive twice is refused."""
+    """Unit drives d,*,c,b (letters in lower case) and autostart y -> bytes 31..35; type bytes stay 1; a drive twice is refused."""
     _need()
     arbeit = str(tmp_path)
     dlg = []
@@ -229,8 +229,8 @@ def test_e_m8kcfg_k3_dialog(tmp_path):
     schritt("d")                    # unit 0 -> D:
     schritt("")                     # unit 1 keeps A:
     schritt("c:")                   # unit 2 -> C:
-    schritt("*", "Unit 0 format")   # unit 3 -> not fixed; the format questions show up (the second pass is over)
-    for w in ("Unit 1 format", "Unit 2 format", "Unit 3 format", "Autostart"):        # K6.6: Return keeps
+    schritt("*", "Unit 0 type")   # unit 3 -> not fixed; the format questions show up (the second pass is over)
+    for w in ("Unit 1 type", "Unit 2 type", "Unit 3 type", "Autostart"):        # K6.6: Return keeps
         schritt("", w)
     dlg += ["keys y\\r", 'gscreen "Printer data bits" 300000000', "g 3000000"]
     for w in LINIEN[1:] + ["Save? (Y/N)"]:                    # K4 questions: Return keeps
@@ -242,5 +242,5 @@ def test_e_m8kcfg_k3_dialog(tmp_path):
     neu = _com_von(arbeit, plat)
     i = _block(neu)
     blk = neu[i:i + 128]
-    assert list(blk[31:40]) == [3, 0, 2, 0xFF, 1, 0, 0, 0, 0], list(blk[31:40])
+    assert list(blk[31:40]) == [3, 0, 2, 0xFF, 1, 1, 1, 1, 1], list(blk[31:40])
     assert blk[7] == 47 and sum(blk) % 256 == 0
