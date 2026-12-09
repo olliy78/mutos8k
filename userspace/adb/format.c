@@ -97,8 +97,6 @@ STRING		ifp;
 		     ELSE wx=w;
 		     FI
 		FI
-		/* Differs from V7: 'F' is refused here (measured: the string at 5556 is the first use, 1456), 'f' in the switch (55C1) */
-		IF c=='F' THEN error("no floating operations"); FI
 		IF errflg THEN return(fp); FI
 		IF mkfault THEN error(0); FI
 		var[0]=wx;
@@ -184,8 +182,13 @@ STRING		ifp;
 		    case 'D':
 			printf("%-16D", wx); break;
 
-		    /* Differs from V7: no floating point formats */
+		    /* Differs from V7: no floating point formats.  OPEN (A3): the original also tests `c=='F'` right after the fetch of wx
+		     * (string 5556, instruction 1456) and has a 10-bucket hash switch; with a single case here the switch gets 8 buckets */
 		    case 'f':
+			error("no floating operations");
+			break;
+
+		    case 'F':
 			error("no floating operations");
 			break;
 
