@@ -77,3 +77,15 @@ def test_guest_roundtrip_members_equal_original():
         pytest.skip("emulator or disk missing")
     assert "NO OBJECT" not in r.stdout, r.stdout
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_zusatz_von_bis_and_adb_members(tmp_path):
+    """A1b: `von=`/`bis=` in NAME.members.zusatz move a member's boundaries (adb: fakcu cut out of ctime); adb.members is consistent."""
+    z = tmp_path / "x.zusatz"
+    z.write_text("ctime bis=5154\n+ fakcu 5154 5156 exp=__cleanu@5154 src=S\n")
+    out = L.zusatz_anwenden("ctime 4CD6 5156 exp=_ctime@4CD6 src=G\nsetjmp 5156 5196 exp=_setjmp@5156 src=A", str(z))
+    assert out.split("\n")[0].startswith("ctime 4CD6 5154 ") and out.split("\n")[1].startswith("fakcu 5154 5156 ")
+    ms, _com, ext = L.parse(str(PROJECT_ROOT / "userspace" / "libc_alt" / "adb.members"))
+    assert [m.name for m in ms][:3] == ["cuexit", "ctime", "fakcu"] and len(ms) == 22
+    assert all(a.t1 == b.t0 for a, b in zip(ms, ms[1:])) and ms[0].t0 == 0x4CC8 and ms[-1].t1 == 0x53F2
+    assert ("_environ", 0x7832, 2) in ext

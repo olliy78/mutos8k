@@ -121,6 +121,8 @@ C2_AUS = {"ld": {"R32", "R43"},
          "tar": {"R%d" % k for k in range(1, 92)},
          # W10ag: c0 and cc are modelled by c2_c0_s (R130-R133) / c2_cc_s (R93-R96) ONLY (c2_emu_s c0=True / cc=True ignore the general rules), so c2x gets
          # no general letter for them (xpush/--auto gave c0 all letters and c2x applied R4 etc. where the model does not)
+         # A1b: adb, like c1 and c2 (the shipped c2 built it): ALL model rules off (measured: with all general letters 42 of 85 functions G, wk_a1b.md)
+         "adb": {"R%d" % k for k in range(1, 134)} | {"R5T"},
          "c0": {"R%d" % k for k in range(1, 101)},
          # W10ah: for cc R93-R96 stay ON (c2x letter y, c2_cc_s); everything else is off
          "cc": {"R%d" % k for k in range(1, 101)} - {"R93", "R94", "R95", "R96"},
