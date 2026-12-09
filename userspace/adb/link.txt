@@ -9,6 +9,7 @@ input.c
 main.c
 message.c
 opset.c
+opset2.c
 output.c
 pcs.c
 print.c
