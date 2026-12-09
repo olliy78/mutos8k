@@ -1,12 +1,19 @@
 /* opset2.c, part 2 of the Z8000 disassembler: operand table, system call names, operand and register output.
    The tables were read from the original image (data 62F4..65FB) by a host script; this C text is the source. */
 
-/* Not V7: reconstructed from the MUTOS binary (listing address 20AE-2B2D, data 62F4-67E9, doc/userspace/wk_a4.md).
- * Second module of the original opset (see opset.c).  The functions are PLACEHOLDERS (A5), names are role names; they carry the
- * switches (table words 65FC: 12, 6614: 2, 6618: 18) and the string literals in the original order, so that the pool lies at
- * the original addresses (663C: system call names, then 678C: the literals of the functions). */
+/* Not V7: reconstructed from the MUTOS binary (listing address 20AE-2B2D, data 62F4-67E9, doc/userspace/wk_a4.md, wk_a5.md).
+ * Second module of the original opset (see opset.c).  Names are role names, not the originals (unknown).  The string literals
+ * of the functions lie in source order behind the system call names (663C, then 678C). */
 
 #include "defs.h"
+
+/* common words and tables of opset.c */
+extern INT	opmode, opoff, opseen;
+extern unsigned	opins, opcur;
+extern INT	hexpfx;
+extern L_INT	dot;
+extern char	*ctlnam[], *usrnam, *fpnam[], *condnam[];
+extern int	clsa[], clsb[];
 
 /* operand table entry: class code and four mask/shift words (meaning: wk_a4.md) */
 struct opnd {
@@ -20,7 +27,8 @@ struct sysnam {
 	char	*sy_name;
 };
 
-/* 62F4: operand classes */
+/* 62F4: operand classes: class code, then mode and field mask of the first operand and of the second (mode -1/-2: depends on the
+ * instruction, 0: none; mask -1 = the operand is the next word) -- order of od_w: mode1, mode2, mask1, mask2 (read by opclass) */
 struct opnd opndtab[] = {
 	{ 0xA, { 0xFFFE, 0xFFFE, 0x0, 0x0 } },
 	{ 0xB, { 0xFFFF, 0x0, 0xF0, 0x0 } },
@@ -144,84 +152,414 @@ struct sysnam systab[] = {
 	{ 0, "63" },
 };
 
-/* 20AE, 38 bytes: fetch the next instruction word (inkdot + chkget) */
+/* 20AE, 38 bytes: fetch the next instruction word (the word at dot + the bytes read so far) */
 opnextw()
 {
-	return(0);
+	opoff += 2;
+	return(chkget(inkdot(opoff - 2), ISP));
 }
 
-/* 20D4, 1272 bytes: operand class decoder (calls opoperand).  PLACEHOLDER: two switches with 12 (65FC) and 2 (6614) table words */
-opclass(x)
+/* 20D4, 1272 bytes: operand class decoder.  cls = class code of the opcode table, sz = size code (see opset.c), space is passed
+ * on (unused by opoperand), f is unused.  Looks the class up in opndtab, which gives the mode and the field mask of two operands
+ * (a mode of -1/-2 means: depends on the size bits / the instruction), and prints the operands through opoperand. */
+opclass(cls,sz,space,f)
 {
-	switch (x) {
-	case 0: return(1);
-	case 1: return(2);
-	case 2: return(3);
-	case 11: return(4);
+	register struct opnd *t;
+	INT fld, mode2, mode1, wide2, wide1, size, mask2, mask1, regf, saved, k1, k2;
+
+	k1 = 0;
+	k2 = 0;
+	size = sz;
+	if (cls == 0x5D)
+		return;
+	for (t = opndtab; t->od_class != cls; t++)
+		;
+	mask2 = t->od_w[3];
+	mask1 = t->od_w[2];
+	mode2 = t->od_w[1];
+	mode1 = t->od_w[0];
+	wide2 = wide1 = 0;
+	if (mode2 == -1 || mode1 == -1) {
+		fld = (opins & 0xC000) >> 14;
+		regf = (cls == 0x19 || cls == 0x1A) ? opins & 0xF : opins & 0xF0;
+		if (mode2 == -1) {
+			mode2 = regf ? clsb[fld] : clsa[fld];
+			if (mode2 == 3)
+				mask2 = -1;
+		} else
+			mode1 = regf ? clsb[fld] : clsa[fld];
+	} else if (mode2 == -2) {
+		switch (((opins & 0xC000) >> 14) + (opins & 0xF)) {
+		/* The shared tails are written with goto: only this form gives the original block order (wk_a5.md 4.2). */
+		case 6:
+			mode1 = 15;
+			goto m1f0;
+		case 12:
+			mode1 = 2;
+			goto m1f0;
+	m1five:
+			mode1 = 5;
+	m1f0:
+			mask1 = 0xF0;
+			goto m2f00;
+		case 13:
+			opseen = 0;
+			k2 = 1;
+			if (opins & 0xF0)
+				goto m1five;
+			mode1 = 4;
+			mask1 = -1;
+	m2f00:
+			mask2 = 0xF00;
+			mode2 = 15;
+			break;
+		case 10:
+			mask2 = 0xF00;
+			mode2 = 1;
+			mask1 = 0xF0;
+			mode1 = 15;
+			break;
+		case 2:
+			mask2 = 0xF0;
+			mode2 = 15;
+			mask1 = 0xF00;
+			mode1 = 1;
+			break;
+		case 4:
+			mask2 = 0xF0;
+			mode2 = 2;
+			goto m1f00;
+		case 5:
+			k1 = 1;
+			if (opins & 0xF0) {
+				mask2 = 0xF0;
+				mode2 = 5;
+			} else {
+				mask2 = -1;
+				mode2 = 4;
+			}
+			k1 = 1;
+	m1f00:
+			mode1 = 15;
+			mask1 = 0xF00;
+			break;
+		}
+		if (mask2 == 0xF00)
+			wide2 = 1;
+		else if (mask1 == 0xF00)
+			wide1 = 1;
+		if (cls == 0x1D) {
+			if (mode2 == 15)
+				mode2 = 0x12;
+			else
+				mode1 = 0x12;
+		}
 	}
-	switch (x) {
-	case 0: return(5);
-	case 1: return(6);
+	switch (cls) {
+	case 0x14:
+		if ((opins & 0x3F00) == 0x1800 || (opins & 0x3F00) == 0x1A00)
+			size = 5;
+		else if ((opins & 0x3F00) == 0x1900 || (opins & 0x3F00) == 0x1B00)
+			size = 3;
+		break;
+	case 0x3D:
+	case 0x3F:
+	case 0x40:
+	case 0x41:
+	case 0x44:
+		wide1 = 1;
+		break;
+	case 0x3E:
+		if (mode1 != 2) {
+			saved = opnextw();
+			opcur = opnextw();
+			opseen = 1;
+		}
+		wide2 = 1;
+		break;
+	case 0x12:
+	case 0x42:
+	case 0x43:
+		wide2 = 1;
+		break;
 	}
-	return(0);
-}
-
-/* 25CC, 910 bytes: operand output.  PLACEHOLDER: a switch with 18 table words (6618) and the format literals in original order */
-opoperand(x)
-{
-	switch (x) {
-	case 0: return(1);
-	case 1: return(2);
-	case 2: return(3);
-	case 3: return(4);
-	case 4: return(5);
-	case 17: return(6);
+	if (k2)
+		saved = opcur;
+	opoperand(size, mode1, mask1, wide1, space);
+	if (cls == 0x3E && mode1 != 2 || k2)
+		opcur = saved;
+	if (mode2 == 0)
+		return;
+	if (mode1 == 8)
+		printc('\t');
+	else if (cls != 0x34)
+		printc(',');
+	if (cls == 0x42 || cls == 0x3F || cls == 0x33)
+		size = 2;
+	else
+		size = sz;
+	if (cls == 0x35)
+		opseen = 0;
+	if (cls == 0x3D && mode2 != 2) {
+		saved = opcur;
+		opcur = opnextw();
+		opseen = 1;
 	}
-	printf("");
-	printf("f%d");
-	printf("@SP");
-	printf("@FP");
-	printf("@r%d");
-	printf("nvi,vi");
-	printf("vi");
-	printf("nvi");
-	printf("#%x");
-	printf("");
-	printf("");
-	printf("%x(FP)");
-	printf("%x(r%d)");
-	printf("r%d(#");
-	printf("%x)");
-	printf("r%d(r%d)");
-	printf("def %x");
-	return(0);
+	if (k1) {
+		saved = opcur;
+		opseen = 0;
+	}
+	opoperand(size, mode2, mask2, wide2, space);
+	if (cls == 0x3D && mode2 != 2 || k1)
+		opcur = saved;
+	if (cls == 0x3D || cls == 0x3E) {
+		printc(',');
+		opoperand(2, 13, 15, 1);
+	} else if (cls == 0x10) {
+		opseen = 1;
+		printc(',');
+		opoperand(2, 3, 12, 1);
+	} else {
+		if (cls == 0x40 || cls == 0x41 || cls == 0x43 || cls == 0x44) {
+			printc(',');
+			opoperand(2, 1, 0xF00, 1);
+		}
+		if (cls == 0x41 || cls == 0x44) {
+			printc(',');
+			opoperand(2, 8, 0xF, 1);
+		}
+	}
 }
 
-/* 295A, 36 bytes: sign helper (prints '-', negates) */
-opsign()
+/* 25CC, 910 bytes: output of one operand.  sz = size code, mode = kind of operand (1..18, see the cases), mask = field of the
+ * instruction word, wide = the operand needs a word of its own (the next instruction word, fetched once into opcur) */
+opoperand(sz,mode,mask,wide)
 {
-	return(0);
+	register unsigned w;
+	register INT f, t;
+	register INT n = wide;
+	L_INT l;
+
+	if (mask == -1 || mode == 6 || mode == 7 || mode == 5 || mode == 4)
+		n = 1;
+	if (n && opseen)
+		w = opcur;
+	else if (n) {
+		opcur = w = opnextw();
+		opseen = 1;
+	} else
+		w = opins;
+	if (mode == 3 && sz == 3) {
+		l = leng(w);
+		l <<= 16;
+		l += leng(opnextw());
+		printc('#');
+		psymoff(l, DSYM, "");
+		return;
+	}
+	n = 0;
+	if (mask == 0xF0)
+		n = 4;
+	else if (mask == 0xF00)
+		n = 8;
+	else if (mask == 0xC)
+		n = 2;
+	switch (mode) {
+	case 1:
+		f = (w & mask) >> n;
+		opreg(f, sz);
+		break;
+	case 15:
+		f = (w & mask) >> n;
+		printf("f%d", f);
+		break;
+	case 2:
+		f = (w & mask) >> n;
+		if (f == 15)
+			printf("@SP");
+		else if (f == 14)
+			printf("@FP");
+		else
+			printf("@r%d", f);
+		break;
+	case 11:
+		f = opins & 3;
+		if (f == 0)
+			printf("nvi,vi");
+		else if (f == 1)
+			printf("vi");
+		else
+			printf("nvi");
+		break;
+	case 13:
+		f = (w & 0xF) + 1;
+		printf("#%x", f);
+		break;
+	case 14:
+		w &= 0xFF;
+		prints(systab[w].sy_name);
+		break;
+	case 16:
+		f = (opcur & mask) >> 1;
+		prints(fpnam[f]);
+		break;
+	case 17:
+		f = opcur & mask;
+		if (f)
+			prints(fpnam[f + 3]);
+		else
+			prints(fpnam[((opcur & 0xF00) >> 8) + 11]);
+		break;
+	case 3:
+		opimm(mask, sz, w, n);
+		break;
+	case 8:
+		prints(condnam[(w & mask) >> n]);
+		break;
+	case 4:
+		hexpfx = 0;
+		psymoff(leng(w), opmode, "");
+		hexpfx = 1;
+		break;
+	case 12:
+		f = w & mask;
+		if (mask == 0xFFF && (f & 0x800))
+			f |= 0xF000;
+		else if (mask == 0xFF && (f & 0x80))
+			f |= 0xFF00;
+		if (mask == 0xFFF || mask == 0x7F)
+			f *= -2;
+		else if (mask == 0xFF)
+			f <<= 1;
+		w = shorten(dot) + f + opoff;
+		psymoff(leng(w), ISYM, "");
+		break;
+	case 5:
+		f = opsign(w);
+		if ((t = (opins & mask) >> n) == 14)
+			printf("%x(FP)", f);
+		else
+			printf("%x(r%d)", f, t);
+		break;
+	case 18:
+		f = (w & mask) >> n;
+		prints(usrnam);
+		break;
+	case 9:
+		f = opins & 7;
+		prints(ctlnam[f]);
+		break;
+	case 6:
+		f = (opins & mask) >> n;
+		printf("r%d(#", f);
+		f = opsign(w);
+		printf("%x)", f);
+		break;
+	case 7:
+		f = (opins & mask) >> n;
+		t = (w & 0xF00) >> 8;
+		printf("r%d(r%d)", f, t);
+		break;
+	case 10:
+		opcond(opins);
+		break;
+	default:
+		printf("def %x", opins);
+	}
 }
 
-/* 297E, 146 bytes: register name output (r%d, rr, rl/rh, SP/FP) */
-opreg()
+/* 295A, 36 bytes: prints '-' for a negative number and returns its absolute value */
+opsign(x)
 {
-	printf("SP");
-	printf("FP");
-	printf("%d");
-	return(0);
+	if (x < 0) {
+		printc('-');
+		return(-x);
+	}
+	return(x);
 }
 
-/* 2A10, 160 bytes: immediate operand #%x */
-opimm()
+/* 297E, 146 bytes: register name: SP/FP for r15/r14 of a word register, else r<n>, rr<n> (long), rq<n> (quad), rh<n>/rl<n> (byte) */
+opreg(r,sz)
 {
-	printf("#%x");
-	printf("");
-	return(0);
+	if (r == 15 && sz == 2)
+		printf("SP");
+	else if (r == 14 && sz == 2)
+		printf("FP");
+	else {
+		printc('r');
+		if (sz == 3)
+			printc('r');
+		else if (sz == 5)
+			printc('q');
+		else if (sz == 1) {
+			if (r > 7) {
+				r -= 8;
+				printc('l');
+			} else
+				printc('h');
+		}
+		printf("%d", r);
+	}
 }
 
-/* 2AB0, 126 bytes: condition / flag names (7 x printc) */
-opcond()
+/* 2A10, 160 bytes: immediate operand.  mask = field, sz = size code, w = the word, n = shift of the field */
+opimm(mask,sz,w,n)
+unsigned w;
 {
-	return(0);
+	register INT v;
+
+	if (mask == -1) {
+		if (sz == 1) {
+			v = w & 0xFF;
+			if (v > 0xF0) {
+				w = v;
+				w |= 0xFF00;
+				v = w;		/* a byte above F0 is a small negative number */
+			}
+		} else
+			v = w;
+	} else
+		v = (w & mask) >> n;
+	if (mask == 3) {
+		if (v == 0)
+			return;
+		printc(',');
+	}
+	if (mask == 12 || mask == 3)
+		printf("#%x", v);
+	else {
+		printc('#');
+		psymoff(leng(v), DSYM, "");
+	}
+}
+
+/* 2AB0, 126 bytes: flag names C Z S V of the bits 7..4 of x, separated by commas */
+opcond(x)
+unsigned x;
+{
+	register INT n, f;
+
+	n = 0;
+	f = (x & 0xF0) >> 4;
+	if (f & 8) {
+		printc('C');
+		n = 1;
+	}
+	if (f & 4) {
+		if (n)
+			printc(',');
+		n++;
+		printc('Z');
+	}
+	if (f & 2) {
+		if (n)
+			printc(',');
+		n++;
+		printc('S');
+	}
+	if (f & 1) {
+		if (n)
+			printc(',');
+		printc('V');
+	}
 }
