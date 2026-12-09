@@ -80,8 +80,12 @@
 #define	SINGLE	9
 #define	EXIT	8
 
-/* Differs from V7: no floating point registers.
- * Not V7, OPEN (A2 measures the trap frame): offsets of the saved registers in the core header / ptrace register area,
+/* Differs from V7: no floating point register printing; the state is still read: words FROFF..FROFF+FRLEN-1 (measured in readregs:
+ * loop 4..0x35).  OPEN (A2): meaning of the words. */
+#define FROFF	4
+#define FRLEN	50
+
+/* Not V7, OPEN (A2 measures the trap frame): offsets of the saved registers in the core header / ptrace register area,
  * PROVISIONAL values taken from the reglist table of the original adb (68A4: "ps" FFFD, "pc" FFFF, "sp" FFFB, "fp" FFEF,
  * "r13" FFEE .. "r8" FFE9, "r7" FFFA .. "r0" FFF3).  `rfp` is the frame pointer (R14); `fp` itself is a local name in format.c. */
 #define	ps	-3
@@ -108,7 +112,8 @@
 #define ctob(x)	((x)<<8)
 
 #define MAXOFF	255
-#define MAXPOS	80
+/* Differs from V7: 72 columns (measured: main stores #0048 into maxpos, 1C86) */
+#define MAXPOS	72
 #define MAXLIN	128
 #define EOF	0
 #define EOR	'\n'

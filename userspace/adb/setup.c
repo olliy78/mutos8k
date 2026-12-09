@@ -92,9 +92,10 @@ setcor()
 	fcor=getfile(corfil,2);
 	datmap.ufd=fcor;
 	IF read(fcor, corhdr, ctob(USIZE))==ctob(USIZE)
-	THEN	txtsiz = corhdr->u_tsize << 6;
-		datsiz = corhdr->u_dsize << 6;
-		stksiz = corhdr->u_ssize << 6;
+	/* Differs from V7: MUTOS click is 256 bytes (measured: SLL #8 in setcor) */
+	THEN	txtsiz = corhdr->u_tsize << 8;
+		datsiz = corhdr->u_dsize << 8;
+		stksiz = corhdr->u_ssize << 8;
 		datmap.b1 = datbas = (magic==0410?round(txtsiz,TXTRNDSIZ):0);
 		datmap.e1=(magic==0407?txtsiz:datmap.b1)+datsiz;
 		datmap.f1 = ctob(USIZE);

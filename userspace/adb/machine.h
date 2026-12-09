@@ -16,7 +16,7 @@ TYPE	unsigned SYMV;
 /* symbol table in a.out file */
 struct symtab {
 	char	symc[8];
-	int	symf;
+	char	symf;	/* Differs from V7: char (measured: LDB in lookupsym 0EC6) */
 	SYMV	symv;
 };
 #define SYMTABSIZ (sizeof (struct symtab))

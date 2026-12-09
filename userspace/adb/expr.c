@@ -121,7 +121,7 @@ item(a)
 {	/* name [ . local ] | number | . | ^ | <var | <register | 'x | | */
 	INT		base, d, regptr;
 	CHAR		savc;
-	BOOL		hex;
+	INT		hex;	/* Differs from V7: int (measured: word flag in item, 0BC6) */
 	L_INT		frame;
 	SYMPTR		symp;
 

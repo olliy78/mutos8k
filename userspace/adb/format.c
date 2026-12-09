@@ -97,6 +97,8 @@ STRING		ifp;
 		     ELSE wx=w;
 		     FI
 		FI
+		/* Differs from V7: 'F' is refused here (measured: the string at 5556 is the first use, 1456), 'f' in the switch (55C1) */
+		IF c=='F' THEN error("no floating operations"); FI
 		IF errflg THEN return(fp); FI
 		IF mkfault THEN error(0); FI
 		var[0]=wx;
@@ -182,12 +184,8 @@ STRING		ifp;
 		    case 'D':
 			printf("%-16D", wx); break;
 
-		    /* Differs from V7: no floating point formats (the string occurs twice in the original) */
+		    /* Differs from V7: no floating point formats */
 		    case 'f':
-			error("no floating operations");
-			break;
-
-		    case 'F':
 			error("no floating operations");
 			break;
 

@@ -240,11 +240,15 @@ readregs()
 {
 	/*get REG values from pcs*/
 	REG i;
-	/* Differs from V7: 18 Z8000 registers, no floating point registers (provisional, A2) */
+	/* Differs from V7: 18 Z8000 registers (provisional, A2) */
 	FOR i=0; i<18; i++
 	DO endhdr[reglist[i].roffs] =
 		    ptrace(RUREGS, pid, 2*(512+reglist[i].roffs), 0);
 	OD
+
+	/* floating point state: still read (measured: loop 4..0x35 in readregs), only not printed */
+	FOR i=FROFF; i<FRLEN+FROFF; i++
+	DO corhdr[i] = ptrace(RUREGS,pid,i,0); OD
 }
 
 
