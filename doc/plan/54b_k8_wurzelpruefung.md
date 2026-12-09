@@ -1,6 +1,7 @@
 # Plan 54b: K8 -- Pruefung der Wurzeldiskette vor dem Kernelstart (`mutos-plus`)
 
 Stand 2026-12-08.  Auftrag des Projektinhabers.  Ergaenzt Plan 54; Umsetzung **nach K6.5**.
+**Erledigt 2026-12-09** (`doc/plus/cpa.md` §14, `doc/plus/gastbau.md` §12, `tests/test_plus_cpa_k8.py`).  Befund gegen die Erwartung: DISK-ROOT (8 x 512, `s_fsize` 352) besteht die Grenze 250 nicht und wird abgewiesen (§14.2).
 
 ## 1. Problem
 

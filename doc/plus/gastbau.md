@@ -269,3 +269,18 @@ Lauf 2 (Boot mit K1, 858 s): `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`27aa2
 `lk` sha256 `c29ce360d69c63c74cb8ed1005b57d78f82571163f734ea21110eb682a790a9c`; Quelldisketten 197 520 / 206 130 B (dritte 109 013 B).
 **Fixpunkt:** `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`81b9619ffa5b8a16402dfd7ffc4e78210e19152154845f0a283ec9cbe8b26fa9`), `bewerten: no failure`, `FIXPUNKT: ja`.
 Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR machdep rk` 4 von 4 und 13 von 13 bytegleich.
+
+## 12. Plan 54b K8: Pruefung der Wurzel in `iinit` (gemessen 2026-12-09)
+
+`main.o` mit `-DPLUSCFG` (`mk1`), `doc/plus/cpa.md` §14.  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR`: Lauf 1 762 s, Lauf 2 726 s Gast.
+
+| | K6.5 | K8 |
+|---|---|---|
+| `lk` text / data / bss | 34 998 / 1 654 / 16 776 | 35 038 / 1 680 / 16 776 |
+| BSS-Ende (Grenze D266H) | D0B4H | D0F6H |
+| `mutos_1216` | 36 864 B, `81b9619f...` | 36 864 B, `68ce2816...` |
+
+`lk` sha256 `48a1170ecfdab9797181bdaa63a08f55d770319be88abfe4e420b6915494b0da`; Quelldisketten 198 084 / 206 130 B (dritte 109 013 B).
+**Fixpunkt:** `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`68ce2816c1f6f23214478a44ef38d056ccedb93d574269620efb9ab24d893579`), `bewerten: no failure`, `FIXPUNKT: ja`.
+Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR main` 3 von 3 bytegleich (`main`, `iinit`, `binit`).
+Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k8` (nicht eingecheckt).

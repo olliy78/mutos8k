@@ -47,6 +47,11 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 * `swapcfg`: hat die Wurzeleinheit (minor von `rootdev`, `swapdev` gleich) laut Tabelle bei `EB80H` Format 1 und 1440 Bloecke, wird `swplo` = 1026 und `nswap` = 414; sonst bleiben 250/244 aus `conf.c`.
 * Zweite Marke `M8KCFG2`: `M8KBOOT` verlangt sie, wenn die Wurzel nicht Format 0 ist.  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
 
+## Plan 54b K8: Pruefung der Wurzel in `iinit`
+
+* `main.o` (`mk1`) wird seit K8 mit `-DPLUSCFG` gebaut: `iinit` ruft `panic("root fs reaches into swap")`, wenn `swapdev == rootdev` und `s_fsize > swplo + 1` (`startup` hat `swplo--` schon ausgefuehrt; `s_fsize` = erster Swap-Block ist erlaubt).
+* Die Pruefung steht vor `mount[0].m_bufp = cp`: das `update()` in `panic` findet nichts zu schreiben.  Ohne den Schalter ist `kernel/c/main.c` die Originalfassung.
+
 ## `-D`-Namensabgleiche (zwei C-Namen fuer eine Variable)
 
 Das Original hat dieselbe Variable in verschiedenen Modulen unter verschiedenen Namen angesprochen; die C-Quellen benutzen je Datei den

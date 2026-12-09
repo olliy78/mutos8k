@@ -74,6 +74,8 @@ K4 *gemessen* (2026-12-07, `tests/test_plus_cpa_k4.py`): Block-Laenge 47, fertig
 
 K6.6 (**erledigt 2026-12-08**, `doc/plus/cpa.md` §11): Formatwahl in `M8KCFG`, Kennungspruefung in `M8KBOOT`.  K6.4 (**erledigt 2026-12-08**, §12) und K6.5 (**erledigt**, Wurzel auf Format 1, §13): K6 ist abgeschlossen.
 
+K8 (**erledigt 2026-12-09**, `doc/plan/54b_k8_wurzelpruefung.md`, `doc/plus/cpa.md` §14): Pruefung der Wurzeldiskette vor dem Kernelstart, zweite Sicherung im Kernel.
+
 K7 *offen:* Emulatorprojekt (`a5120emu`) auf das neue `M8KBOOT.COM` abstimmen; `MUTOSIO.IMG` bleibt bis dahin im Archiv.  Das Abbild kann nur noch 24 B wachsen.
 
 Reihenfolge K1 -> K2 -> K3 -> K4 -> K5 -> **K7** -> K6 (Detailplan: `doc/plan/54a_k6_detail.md`; K6 wird danach auf den umgebauten Lader aufgesetzt).  Jedes AP klein; Gastlaeufe im Hintergrund mit Frist (CLAUDE.md).

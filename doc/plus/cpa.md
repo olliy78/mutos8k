@@ -395,7 +395,7 @@ Aufteilung der 1440 Bloecke: **Dateisystem 0..1025** (57 Zylinder), **Swap 1026.
 3. **`M8KCFG`:** bei `Unit 2 format` eine `1`, `Save? (Y/N)` mit `Y`.
 4. **`M8KBOOT`**, die neue Wurzel in das Laufwerk der Einheit 2 (Bedienmaske, Standard C:), `r`.
 
-**Achtung:** `M8KBOOT` prueft nur den Kernel, nicht die Diskette.  Eine Wurzel mit einem Dateisystem ueber 1026 Bloecke (z. B. `mkfs /dev/rrk2 1440` oder `create --blocks 1440`) wird vom Swap **zerstoert**.
+**Wurzeldiskette:** `M8KBOOT` prueft nur den Kernel.  Eine Wurzel mit einem Dateisystem ueber 1026 Bloecke (z. B. `mkfs /dev/rrk2 1440` oder `create --blocks 1440`) wird seit K8 vor dem Kernelstart abgewiesen (§14).
 Nach dem UDOS-Start gilt weiter nur Format 0; steht dann noch eine alte Tabelle mit Format 1 im EM (Restrisiko, Plan 54a §2.1), fuehrt der Kernel den Swap hinter dem Ende der kleinen Diskette (*abgeleitet*: Plattenfehler, `IO err in swap`).
 
 ### 13.2 Kernel und Lader
@@ -425,4 +425,59 @@ Last: ein Programm mit 8 (Format 0: 4) Kindern zu je 12 KB Daten, die alle gleic
 (f) Fixpunkt des Selbstbaus: `doc/plus/gastbau.md` §11.
 
 *Nicht gemessen:* echte Hardware, `.hfe`-Abbild der WEGA-Wurzel, `out of swap space` an der Grenze von 414 Bloecken.
-**Offen:** eine Pruefung, ob die eingelegte Wurzel zur Aufteilung passt, gibt es noch nicht (Plan 54b, K8).
+Die Pruefung, ob die eingelegte Wurzel zur Aufteilung passt, folgte mit K8 (§14).
+
+## 14. Pruefung der Wurzeldiskette vor dem Kernelstart (Plan 54b K8)
+
+### 14.1 Verhalten
+
+Nach `r` (bzw. beim Autostart sofort) liest `mutoscpa` Block 1 der Wurzeleinheit 2, solange der U8001 im Reset ist.  Gueltig ist die Diskette, wenn
+
+* der Block im Format der Einheit (`CFGTAB`+7) lesbar ist,
+* `2 <= s_isize < s_fsize` und `s_nfree <= 50` (Feldlagen 0, 2, 6, grossendig; `kernel/h/filsys.h`),
+* `s_fsize <= swplo`: Format 0 **250**, Format 1 **1026** (die Grenze selbst ist erlaubt).
+
+Sonst erscheint der Grund (`root disk: cannot be read` / `no file system` / `file system reaches into the swap area`), danach `Insert the MUTOS root disk in drive C:, then press a key.` (Laufwerk der Einheit 2) mit Signalton; nach der Taste wird neu geprueft.
+Es gibt kein Weiter und keinen Rueckweg nach CP/A (Ausschalten/Reset).  Nach bestandener Pruefung, auch beim Autostart ohne Tastendruck:
+
+    Do not remove the root disk while MUTOS runs:
+    swapping would destroy the file system of another disk.
+
+Die Wurzeldiskette darf ins Laufwerk der Bootdiskette: mit Maske wechselt man vor `r`, beim Autostart fordert die Pruefung dazu auf.
+
+### 14.2 Vorhandene Wurzeln (*gemessen*, Superblock der Abbilder)
+
+| Wurzel | `s_fsize` | Pruefung |
+|---|---|---|
+| `root_mfm`, `root_fm`, `m8k2_root.td0`, Archiv `m8k_root.zip` (`bloecke: 250`) | 250 | besteht |
+| WEGA-Wurzel (`bau_wurzel_wega.py`) | 1026 | besteht (Format 1) |
+| DISK-ROOT: `disks/original/a5120_mutos8000_root.td0`, `..._root_8x512.hfe` | **352** | **abgewiesen** |
+
+DISK-ROOT gehoert zu einem Kernel mit `swplo` 352 / `nswap` 256 (UDOS-Ladediskette `k5601_8x512`, `mutos_patch.py`).  Ueber CP/A laeuft der Kernel mit 250: der Swap haette die Bloecke 250..351 ueberschrieben.  Ein auf 352 gepatchter Kernel wird von der Pruefung nicht erkannt (Plan 54b §5 Nr. 3).
+`disk_root_26x128.td0` wurde nicht ausgelesen (Daten hinter dem Format).
+
+### 14.3 Technik
+
+* `WURZEL_PRUEFEN` (Segment 9000H) baut in `DCB0` einen Auftrag wie der Kernel (Einheit 2, Block 1, 512 B) und ruft `PLATTE`; deren Ende `PL_ENDE` ist solange ein `RET`.  `PL_SUPER` erzwingt jedes Mal die Formaterkennung; nach bestandener Pruefung meldet `PL_ABMELDEN` die Einheit wieder ab.
+* Die Taste kommt ueber `GETC` (BIOS `CONST`/`CONIN`) wie in der Maske; vorher `KBD_FLUSH`.  Vor `INIT` laeuft keine eigene Interruptroutine, die Tastatursperre (`V_KBLOCK`, nur im 50-Hz-ISR noetig) spielt hier keine Rolle.
+* Platz (*gemessen*, M80-Listing): Segment 9000H endet vor 93BCH (**68 B** frei); der Hinweistext (105 B) liegt im frueheren Fueller (139 B) vor `PLATTE`.  `CFGTAB` A286H und Abbild (14 696 B) unveraendert, `mutoscpa.bin` 5632 -> 5888 B.  Der Umbau des Speicherplans (Plan 57 F2) war nicht noetig.
+* Zweite Sicherung im Kernel: `iinit` (`kernel/c/main.c`, `-DPLUSCFG`), siehe `kernel/plus/README.md`; sie greift auch ueber UDOS.
+
+### 14.4 Messwerte
+
+*Gemessen* mit `tests/test_plus_cpa_k8.py`:
+
+| Lauf | Ergebnis |
+|---|---|
+| 13 Superbloecke in den Lesepuffer gesetzt (Grenzen jeder Regel, `s_fsize` 251, 65 536; zuletzt `2/250/50`) | Gruende wie oben, die letzte besteht |
+| leeres Laufwerk, UDOS-Diskette, CP/A-Diskette, 251 Bloecke, WEGA-Wurzel in Format 0, DISK-ROOT 8x512; danach die Originalwurzel | lesbar nein / kein Dateisystem / nein / Swap / nein / Swap; `RESET16` bleibt 1, Abbilder byteweise unveraendert; `login:` |
+| Format 1: 1027 Bloecke, Format-0-Wurzel, danach WEGA-Wurzel | Swap / nicht lesbar; `login:` |
+| Autostart mit richtiger Wurzel | Hinweis, `login:`, keine Taste |
+| Autostart, Einheit 2 auf A: (Bootdiskette) | Aufforderung `drive A:`, Wechsel, `login:` |
+| Kernel, `mutoscpa` ohne Pruefung: `s_fsize` 250 / 1026 | `login:` |
+| ebenso 251 / 1027 | `panic: root fs reaches into swap`; einziger Plattenauftrag = Lesen von Block 1, Abbild unveraendert |
+
+Angepasste Tests, weil sie bisher ohne gueltige Wurzel den Kernel starteten: `test_plus_cpa_io.py::test_start_maske_kernel` und `test_plus_cpa_k4.py::test_init_outs` (in C: lag eine CP/A-Diskette), `test_plus_cpa_io.py::test_boot_bis_login_c3_3[8x512]` (DISK-ROOT; jetzt der Baum der 26x128-Wurzel in 250 Bloecken auf 8 x 512).
+
+Ganze Suite in einem Durchgang, `K1520_PLUS_KERNEL=<mutos_1216, 68ce2816...> python3 -m pytest tests/test_plus_cpa*.py` (2026-12-09): **143 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 91:09 min.  Fixpunkt des Selbstbaus: `doc/plus/gastbau.md` §12.
+`build.py --check` gruen.  *Nicht gemessen:* echte Hardware; ein auf `swplo` 352 gepatchter Kernel (die Pruefung nimmt 250 / 1026 fest an).
