@@ -13,6 +13,9 @@ Gilt auf `main` (bytegleiche Rekonstruktion).  Vorgaenger: Plan 44 Stufe 5 (`doc
   232 neu: Z8000-Mnemonik-Tabellen (~6 KB Daten), Hex-Operandformate, `kein code %x` (deutsch), Registernamen `r10`..`r13`, Systemaufrufnamen.
 * *Annahme:* V7-nah sind `access command expr findfn input main message output pcs sym`; MUTOS-Eigenbau sind `opset.c` (Z8000-Disassembler),
   `machine.h`/`defs.h`, `print.c`, `runpcs.c`, `setup.c`, Formate in `format.c`.  V7-Quelle: `original/unix-v7/usr/src/cmd/adb/` (3244 Zeilen).
+* **Korrektur nach A0 (gemessen, `wk_a0.md`):** nur `opset` ist Eigenbau (3358 B Code, 3984 B Daten: Befehlstabelle 136x10 B, FPU-Tabelle 27,
+  Operandtabelle 52, Systemrufnamen 64); `print`, `runpcs`, `setup`, `format` folgen der V7-Gliederung mit Hex-/Fliesskomma-Aenderungen.
+  Module in V7-Linkreihenfolge access command expr findfn format input main message opset output pcs print runpcs setup sym; `message` reine Daten.
 * Groesse vergleichbar mit `as` (text 22092), das 23 Pakete brauchte (W7a-W7w).  *Schaetzung:* 8-12 Pakete, weil Werkzeuge und Erfahrung
   aus W6n/W7w vorhanden sind (`hostc2.py`, `fnvergleich.py fdiff/relist/snip`, c2x-Varianten).
 
@@ -52,4 +55,5 @@ und `tools/emu.py`, nie pushen).  Zusaetzlich:
 
 | AP | Stand |
 |----|-------|
-| A0 | offen |
+| A0 | **erledigt** 2026-12-09 (`wk_a0.md`, Merge us-adb-a0): `--check adb` OK (0 Ueberlappungen), 93 Funktionen, 85 V7-nah, 8 eigen (alle in `opset`); Module in V7-Linkreihenfolge; Datengliederung |
+| A1 | laeuft |
