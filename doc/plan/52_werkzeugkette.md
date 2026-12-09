@@ -153,6 +153,7 @@ Reihenfolge danach:
    gegen das Original, dann in `XCC_GLEICH`.
    **Gesamtziel:** alle 55 Programme in `PROGRAMME` mit xcc bytegleich (Stand 2026-12-03: 43; offen c1, as, adb und diese 9).
    adb ist noch nicht rekonstruiert (Z8000-Disassembler ohne Quelle, `cmd_s5.md`) und braucht zuerst eine Quellrekonstruktion.
+   **ERLEDIGT 2026-12-09 (Plan 59, A0-A5): adb mit xcc BYTEGLEICH (27754/27754 B) -- alle 55 Programme in `XCC_GLEICH`.**
 4. **Kleinkram (Restliste W10):**
    * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
    * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;

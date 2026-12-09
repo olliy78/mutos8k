@@ -18,7 +18,7 @@ so zurueckbauen, dass der MUTOS-`cc -O` im Emulator-Gast aus unserer Quelle das 
 | `cmd_b2.md` | `/etc`: ncheck, icheck (ganzdatei bytegleich), c2-Regeln R42-R48 |
 | `cmd_b3.md` | `/etc`: mkfs (ganzdatei bytegleich), c2-Regeln R49-R59 (nur mkfs) |
 | `cmd_s3b1.md` .. `cmd_s3b6.md` | `cmd`-Diskette, Stufe 3b: nm strip chown; dd pr passwd; ar; ps pstat; hex convert (kein V7, Quelle aus dem Binary rekonstruiert); ed (s3b3 Befund, s3b6 bytegleich, c2-Regeln R80-R91 nur fuer ed) |
-| `cmd_s5.md` | `bin`-Diskette, Stufe 5: mt, tar (ganzdatei bytegleich), adb (A, nicht rekonstruiert); c2-Regel R92 nur fuer tar |
+| `cmd_s5.md` | `bin`-Diskette, Stufe 5: mt, tar (ganzdatei bytegleich), adb (A, spaeter G mit Plan 59); c2-Regel R92 nur fuer tar |
 | `wk_w0.md` | Werkzeugkette (Plan 52) W0: Triage cc ld as cpp c0 c1 c2, libc.a, crt0 |
 | `wk_w13.md` | Werkzeugkette W1/W3: cc, ld (ganzdatei bytegleich), c2-Regeln R93-R100 nur fuer cc/ld; Stufenbau in drei Gastbefehlen |
 | `wk_w2.md` | Werkzeugkette W2: cpp (A, 13 Restbloecke Codeanordnung); Gast-yacc erzeugt die cpp-Tabellen wortgleich; c2-Regeln R101-R112 nur fuer cpp |
@@ -184,7 +184,7 @@ Die Regeln R65-R77 sind je an 1 bis 2 Stellen belegt, also schwach (siehe Punkt 
 |----------|-----------|--------|----|----------|
 | mt | 4342 | **kein V7** (V7 hat kein `mt.c`), aus dem Binary rekonstruiert | ohne Regeln (`alles mt --libc alt --ist neu`; das c2-Modell wuerde es zerstoeren) | G |
 | tar | 17000 | Text nach `original/sys3/cmd/tar.c` als **Vergleichsquelle** (die V7-Quelle von `tar` liegt hier nicht vor), 8 markierte Abweichungen | R92 (1 Stelle, nur `tar`) | G |
-| adb | 27770 | etwa die Haelfte V7 (`message.c`-Texte), dazu ein Z8000-Disassembler (Meldung `kein code %x`) ohne Quelle | -- | **A** (nicht rekonstruiert, `--check` Ueberlappung 28) |
+| adb | 27770 | V7-`adb` (alle Module ausser `opset`, mit Hex-Formaten, ohne Fliesskomma), dazu Z8000-Disassembler `opset.c`/`opset2.c` aus dem Binary (Plan 59, `wk_a0.md`..`wk_a5.md`) | R130 nur `format.c` (c2xc0 `-Xb`), sonst c2 ohne Regeln | **G** mit xcc (27754/27754 B, A5) |
 
 Dass MUTOS-`tar` dem System-III-Text entspricht, ist durch die Bytegleichheit gemessen; ob die gemeinsame Vorlage ein V7-`tar` war, ist *Annahme*.  Das ist keine Ergaenzung aus System III (Grundsatz Plan 45), sondern der Rueckbau eines vorhandenen MUTOS-Programms.
 Werkzeugaenderungen: `libc_alt` nimmt das Datenglied `ctype_` mit, wenn `doscan` gebunden ist; `--check` liest `karte_extra.txt`.

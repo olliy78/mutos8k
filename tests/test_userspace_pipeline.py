@@ -149,7 +149,7 @@ def test_adb_c2x_nur_r130_buchstabe_b():
 
 def test_xccalle_liste_und_parser():
     import pipeline as P
-    assert len(P.XCC_GLEICH) == len(set(P.XCC_GLEICH)) == 54
+    assert len(P.XCC_GLEICH) == len(set(P.XCC_GLEICH)) == 55
     assert all(n in P.PROGRAMME for n in P.XCC_GLEICH + list(P.XCC_STICHPROBE))
     z = P.xcc_zeile("x", "== neu_x\nbytes    10 of 12 equal at the same offset (built image 12 B)\n", 1)
     assert z == ("x", 10, 12, False)
