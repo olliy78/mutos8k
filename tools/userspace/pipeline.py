@@ -76,7 +76,10 @@ PROGRAMME = {
                 [V7INC + "sys/" + h for h in ("param.h", "ino.h", "filsys.h", "fblk.h", "dir.h")]),   # not V7: doc/userspace/cmd_s3b5.md
     "mt": ("bin", "mt", "userspace/mt/mt.c", []),   # not V7: doc/userspace/cmd_s5.md
     "tar": ("bin", "tar", "userspace/tar/tar.c", [V7INC + "sys/dir.h"]),   # not V7: doc/userspace/cmd_s5.md
-    "adb": ("bin", "adb", "userspace/adb", []),   # doc/userspace/cmd_s5.md
+    # adb: V7 sources + MUTOS changes (doc/userspace/wk_a1.md); the MUTOS /usr/include lacks sys/param.h, dir.h, reg.h, user.h and setjmp.h:
+    # defs.h includes the kernel headers (kernel/h, measured layouts, flat next to the source) and V7 setjmp.h
+    "adb": ("bin", "adb", "userspace/adb",
+            ["kernel/h/" + h for h in ("types.h", "param.h", "dir.h", "reg.h", "user.h")] + [V7INC + "setjmp.h"]),
     "cc": ("usr", "bin/cc", "userspace/cc/cc.c", []),   # toolchain, holen/karte only: doc/userspace/wk_w0.md
     "ld": ("usr", "bin/ld", "userspace/ld/ld.c", []),   # toolchain, holen/karte only: doc/userspace/wk_w0.md
     "as": ("usr", "bin/as", "userspace/as", []),   # toolchain, linking skeleton: doc/userspace/wk_w7c.md

@@ -10,6 +10,11 @@
                                                  compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
                                          writes DIR/NAME.s.  Use a fresh DIR for every experiment.
 
+  fnvergleich.py tabelle PROG [MODULE]   (A1, Plan 59) table per function of the original (userspace/PROG/v7zuordnung.txt) against the
+                                         build: instructions equal / total, G (all instructions equal, addresses masked) or A.  Pairing by position:
+                                         the functions before and after the module without counterpart (default `opset`, built as stubs) are
+                                         paired in order.  Variant of the build: env FNV_VAR (default neu_x).
+
   fnvergleich.py fdiff PROG [ADDR]        instruction comparison at EQUAL addresses (address operands masked; lines with `DW` on either side
                                          skipped) for all functions (entries = `call csv` of the original) whose size is equal; counts per
                                          function, with ADDR (hex) also the differing lines of that function.  `sizes` only compares lengths.
@@ -24,7 +29,8 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LIMIT = {"as": 0x4800, "c1": 0x7000}          # first value treated as an address
+LIMIT = {"as": 0x4800, "c1": 0x7000, "adb": 0x4000}          # first value treated as an address
+ENTRIES = set()       # tabelle: function entries of both listings (function addresses as immediates are masked)
 LINE = re.compile(r"^([0-9A-F]{4})  ([0-9A-F ]+?)  +(\S.*)$")
 
 
@@ -34,10 +40,14 @@ def listing(path):
 
 def paths(prog):
     w = os.path.join(ROOT, "userspace", prog, "work")
-    b = os.path.join(w, "bau", "neu_x_a", "neu_x.lst")
+    var = os.environ.get("FNV_VAR", "neu_x")
+    b = os.path.join(w, "bau", var + "_a", var + ".lst")
     if os.path.exists(b + ".relist") and os.path.getmtime(b + ".relist") >= os.path.getmtime(b):
         b += ".relist"
-    return os.path.join(w, prog + ".lst"), b
+    o = os.path.join(w, prog + ".lst")
+    if not os.path.exists(o):       # adb: the original listing is checked in next to the sources
+        o = os.path.join(ROOT, "userspace", prog, prog + ".lst")
+    return o, b
 
 
 def relist(prog, lo, hi):
@@ -71,7 +81,7 @@ def key(text, limit):
 
     def mask(m):
         v = int(m.group(1), 16)
-        return "ADDR" if v >= limit and v < 0xF000 else m.group(0)
+        return "ADDR" if (v >= limit and v < 0xF000) or v in ENTRIES else m.group(0)
 
     # `L69A8` has no word boundary between L and the digits: the prefix is an alternative of its own (W7w)
     return mn + " " + re.sub(r"(?:\bL|%|\b)([0-9A-F]{4})\b", mask, ops.strip())
@@ -101,8 +111,70 @@ def fdiff(o, b, fo, limit, show):
     return 0
 
 
+def tabelle(prog, o, b, ohne):
+    """A1: per-function table original <-> build (see the module docstring)."""
+    zeilen = []
+    for l in open(os.path.join(ROOT, "userspace", prog, "v7zuordnung.txt")):
+        f = l.split()
+        if f and re.match(r"^[0-9A-F]{4}$", f[0]) and len(f) >= 4:
+            zeilen.append((int(f[0], 16), int(f[1]), f[2], f[2].split(":")[0][:-2] if ":" in f[2] else ("opset" if f[3] == "eigen" else f[3])))
+    namen = os.path.join(os.path.dirname(paths(prog)[1]), os.environ.get("FNV_VAR", "neu_x") + ".namen")
+    ends = [int(m.group(1), 16) for m in (re.match(r"^([0-9A-F]{4})\s+\d+\s+cuexit", l) for l in open(namen)) if m]
+    if ends:
+        fb = [x for x in functions(b) if x[0] < ends[0]]
+    else:       # no libc linked (xcc build without libc_alt: undefined libc symbols): the last function ends at its `JP cret`
+        fb = functions(b)
+        last = [a for a, t in b if re.match(r"CALL\s+csv$", t)][-1]
+        jp = [a for a, t in b if a > last and t.startswith("JP") and "cret" in t][0]
+        fb.append((last, jp + 4 - last))
+    lo = min(y[0] for y in zeilen if y[3] == ohne)
+    hi = max(y[0] for y in zeilen if y[3] == ohne)
+    vor = [z for z in zeilen if z[0] < lo]
+    nach = [z for z in zeilen if z[0] > hi]
+    mitte = [z for z in zeilen if z[3] == ohne]
+    paare = list(zip(vor, fb[:len(vor)])) + list(zip(nach, fb[len(fb) - len(nach):])) + [(z, None) for z in mitte]
+    print("original functions %d, built own functions %d (paired before %d, after %d, without partner %d)" % (len(zeilen), len(fb), len(vor), len(nach), len(mitte)))
+    lim = LIMIT.get(prog, 0x4800)
+    ENTRIES.update(a for a, _ in functions(o) + functions(b))
+    gl = ge = gs = mt = 0
+    print("| Adresse O/B | Modul:Funktion | Byte O/B | Befehle gleich/gesamt | G/A |")
+    print("|---|---|---|---|---|")
+    mod = {}
+    for (a, sz, name, m), bf in sorted(paare, key=lambda x: x[0][0]):
+        oi = [(x, t) for x, t in o if a <= x < a + sz]
+        e = mod.setdefault(m, [0, 0, 0, 0])
+        if bf is None:
+            print("| %04X | %s | %d/- | 0/%d | A (placeholder) |" % (a, name, sz, len(oi)))
+            mt += len(oi)
+            e[1] += 1
+            e[2] += len(oi)
+            continue
+        bi = [(x, t) for x, t in b if bf[0] <= x < bf[0] + bf[1]]
+        ko, kb = [key(t, lim) for _, t in oi], [key(t, lim) for _, t in bi]
+        sm = difflib.SequenceMatcher(None, ko, kb, autojunk=False)
+        eq = sum(blk.size for blk in sm.get_matching_blocks())
+        g = ko == kb
+        print("| %04X/%04X | %s | %d/%d | %d/%d | %s |" % (a, bf[0], name, sz, bf[1], eq, len(ko), "G" if g else "A"))
+        ge += eq
+        mt += len(ko)
+        gl += g
+        gs += 1
+        e[0] += g
+        e[1] += 1
+        e[2] += len(ko)
+        e[3] += eq
+    print()
+    print("functions G %d of %d paired (+%d placeholders); instructions equal %d of %d (original, all functions)" % (gl, gs, len(mitte), ge, mt))
+    for m, (g, n, k, q) in mod.items():
+        print("  module %-8s G %d of %d functions, %d of %d instructions equal" % (m, g, n, q, k))
+    return 0
+
+
 def main(argv):
     cmd, prog = argv[1], argv[2]
+    if cmd == "tabelle":
+        o, b = (listing(p) for p in paths(prog))
+        return tabelle(prog, o, b, argv[3] if len(argv) > 3 else "opset")
     if cmd == "relist":
         relist(prog, int(argv[3], 16), int(argv[4], 16))
         return 0
