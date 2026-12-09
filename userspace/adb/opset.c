@@ -5,8 +5,8 @@
  * The original opset is TWO modules (the string pool of a module lies behind its data and switch tables; the first pool
  * 5F4C-62F3 ends at "kein code %x" and the operand table 62F4 follows it): this file (tables, printins) and opset2.c
  * (operand table, system call names, operand/register output).  All names are invented (Annahme); the 8-character limit holds.
- * printins is still a PLACEHOLDER (A5): it only carries what the layout needs (a switch of 5 table words at 5F42, the literal
- * "kein code %x", the static buffer at 7834 and the six common words 6F5A..6F65).
+ * printins (A5) decodes one instruction; the byte image of the whole adb built from these sources is identical to the original
+ * (doc/userspace/wk_a5.md).
  * Every pointer in a table gets its own string (no merging, "" too): the pool is the strings in table order. */
 
 #include "defs.h"

@@ -10,7 +10,7 @@
                                                  compile DIR/*.c in the guest with the shipped `cc -O -S` (headers of userspace/PROG);
                                          writes DIR/NAME.s.  Use a fresh DIR for every experiment.
 
-  fnvergleich.py tabelle PROG [MODULE]   (A1, Plan 59) table per function of the original (userspace/PROG/v7zuordnung.txt) against the
+  fnvergleich.py tabelle PROG [MODULE|-] (A1, Plan 59; `-` (A5): all functions of the build are real, pair them all in order) table per function of the original (userspace/PROG/v7zuordnung.txt) against the
                                          build: instructions equal / total, G (all instructions equal, addresses masked) or A.  Pairing by position:
                                          the functions before and after the module without counterpart (default `opset`, built as stubs) are
                                          paired in order.  Variant of the build: env FNV_VAR (default neu_x).
@@ -176,11 +176,14 @@ def tabelle(prog, o, b, ohne):
         last = [a for a, t in b if re.match(r"CALL\s+csv$", t)][-1]
         jp = [a for a, t in b if a > last and t.startswith("JP") and "cret" in t][0]
         fb.append((last, jp + 4 - last))
-    lo = min(y[0] for y in zeilen if y[3] == ohne)
-    hi = max(y[0] for y in zeilen if y[3] == ohne)
-    vor = [z for z in zeilen if z[0] < lo]
-    nach = [z for z in zeilen if z[0] > hi]
-    mitte = [z for z in zeilen if z[3] == ohne]
+    if ohne == "-":     # A5: no module is a placeholder any more: pair all functions in order
+        vor, nach, mitte = zeilen, [], []
+    else:
+        lo = min(y[0] for y in zeilen if y[3] == ohne)
+        hi = max(y[0] for y in zeilen if y[3] == ohne)
+        vor = [z for z in zeilen if z[0] < lo]
+        nach = [z for z in zeilen if z[0] > hi]
+        mitte = [z for z in zeilen if z[3] == ohne]
     paare = list(zip(vor, fb[:len(vor)])) + list(zip(nach, fb[len(fb) - len(nach):])) + [(z, None) for z in mitte]
     print("original functions %d, built own functions %d (paired before %d, after %d, without partner %d)" % (len(zeilen), len(fb), len(vor), len(nach), len(mitte)))
     lim = LIMIT.get(prog, 0x4800)

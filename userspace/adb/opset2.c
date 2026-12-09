@@ -27,7 +27,8 @@ struct sysnam {
 	char	*sy_name;
 };
 
-/* 62F4: operand classes */
+/* 62F4: operand classes: class code, then mode and field mask of the first operand and of the second (mode -1/-2: depends on the
+ * instruction, 0: none; mask -1 = the operand is the next word) -- order of od_w: mode1, mode2, mask1, mask2 (read by opclass) */
 struct opnd opndtab[] = {
 	{ 0xA, { 0xFFFE, 0xFFFE, 0x0, 0x0 } },
 	{ 0xB, { 0xFFFF, 0x0, 0xF0, 0x0 } },
@@ -513,9 +514,10 @@ unsigned w;
 			if (v > 0xF0) {
 				w = v;
 				w |= 0xFF00;
+				v = w;		/* a byte above F0 is a small negative number */
 			}
-		}
-		v = w;
+		} else
+			v = w;
 	} else
 		v = (w & mask) >> n;
 	if (mask == 3) {
