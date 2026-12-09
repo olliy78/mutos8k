@@ -50,6 +50,40 @@ def paths(prog):
     return o, b
 
 
+def entfalschen(prog):
+    """A1b: a constant word that --vorschlaege took for a code target falls into an instruction: the build listing shows a one-word
+    `DW` followed by a label two bytes later (A2: 270A 3020 3400 45A6; A1b: 2538 2D00 2E2C 303A) and makes functions look like `A`.
+    Drops those `code` entries from the build map (neu_x.k), re-lists, repeats until none is left, writes neu_x.lst.relist (which
+    paths() prefers while it is newer than the .lst).  Returns the dropped addresses.  Only entries below the first libc member
+    (neu_x.namen `cuexit`); nothing happens for a listing without such a DW."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
+    import uspace
+    d = os.path.dirname(paths(prog)[1])
+    var = os.environ.get("FNV_VAR", "neu_x")
+    lst = os.path.join(d, var + ".lst")
+    kp0, rp = os.path.join(d, var + ".k"), os.path.join(d, var + ".raw")
+    kp = kp0
+    ends = [int(m.group(1), 16) for m in (re.match(r"^([0-9A-F]{4})\s+\d+\s+cuexit", l) for l in open(os.path.join(d, var + ".namen"))) if m]
+    limit = ends[0] if ends else 0x10000
+    text = open(lst, errors="replace").read()
+    weg = []
+    while True:
+        falsch = {int(m.group(2), 16) for m in re.finditer(r"^(?![0-9A-F]{4}  [0-9A-F ]+?\s+DW\s)[^\n]*\n([0-9A-F]{4})  [0-9A-F]{4}\s+DW\s+%[0-9A-F]{4}\s*\nL([0-9A-F]{4}):", text, re.M)
+                  if int(m.group(1), 16) + 2 == int(m.group(2), 16) and int(m.group(1), 16) < limit} - set(weg)
+        if not falsch:
+            break
+        k = [z for z in open(kp).read().split("\n") if not (z.startswith("code ") and int(z.split()[1], 16) in falsch)]
+        weg += sorted(falsch)
+        open(kp0 + ".relist", "w").write("\n".join(k))
+        kp = kp0 + ".relist"
+        text = uspace.listing(rp, kp)[0]
+        if len(weg) > 200:
+            break
+    if weg:
+        open(lst + ".relist", "w").write(text)
+    return weg
+
+
 def relist(prog, lo, hi):
     sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
     import uspace
@@ -173,6 +207,9 @@ def tabelle(prog, o, b, ohne):
 def main(argv):
     cmd, prog = argv[1], argv[2]
     if cmd == "tabelle":
+        weg = entfalschen(prog)
+        if weg:
+            print("false code entries dropped from the build map (constant word read as a code target): " + " ".join("%04X" % a for a in weg))
         o, b = (listing(p) for p in paths(prog))
         return tabelle(prog, o, b, argv[3] if len(argv) > 3 else "opset")
     if cmd == "relist":
