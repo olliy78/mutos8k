@@ -12,9 +12,8 @@ input()
 {
 	char c;
 
-	if ((yytchar = yysptr > yysbuf ? *--yysptr : getc(yyin)) == '\n')
-		yylineno++;
-	c = yytchar == EOF ? 0 : yytchar;
+	/* W7w: the lex input() macro as one expression (the original compiles to a shared `ld r2,yytchar` of both branches) */
+	c = ((yytchar = yysptr > yysbuf ? *--yysptr : getc(yyin)) == '\n' ? (yylineno++, yytchar) : yytchar) == EOF ? 0 : yytchar;
 	if (yycnt + 1 > yysptr)		/* int against pointer, as in the binary (unsigned compare) */
 		yycnt = 0;
 	if (pass == 1 && lflag) {
@@ -78,8 +77,10 @@ yylex()
 			yytext[yyleng] = 0;
 			d831e = 30;
 		l0bb6:
-			if (g8d06 == 258)
+			switch (g8d06) {	/* W7w: the original loads g8d06 into r2 (a one-case switch) */
+			case 258:
 				goto l0e78;
+			}
 			if (brk == 0)
 				goto l0eb0;
 			ty = 30;
@@ -162,18 +163,15 @@ yylex()
 				v = 0;
 				if (g9048 == 4) {
 					s = (char *)p + 2;
-					e = escchar();
-					if (e == 512)
+					if ((e = escchar()) == 512)
 						goto l0dd4;
 					*s++ = e;
-					e = escchar();
-					if (e == 512)
+					if ((e = escchar()) == 512)
 						goto l0dd4;
 					*s++ = e;
 				} else
 					s = (char *)&v;
-				e = escchar();
-				if (e == 512)
+				if ((e = escchar()) == 512)
 					goto l0dd4;
 				*s++ = e;
 				*s = escchar();
@@ -184,12 +182,8 @@ yylex()
 				p->o_val = v;
 				return (314);
 			}
-			for (;;) {
-				e = escchar();
-				if (e == 512)
-					break;
+			while ((e = escchar()) != 512)
 				inibyte(e);
-			}
 			return (302);
 		case 1:
 		case 3:
@@ -199,7 +193,8 @@ yylex()
 				goto l0bb6;
 			s++;
 			v = 0;
-			if ((cls[ch = *s++] & 4) == 0)
+			ch = *s++;
+			if (!(cls[ch] & 4))	/* W7w: `!(..)` gives `bit @r2,#2`, `(.. & 4) == 0` gives ld/and */
 				goto l0bb6;
 			v = ch - '0';
 			if (v > 7)
@@ -207,8 +202,8 @@ yylex()
 			yylval = v;
 			return (311);
 		l0e78:
-			yylval = (int)(sp = (struct sym *)symget(6));
-			if (sp)
+			/* W7w: one expression without (int): the original keeps the copy `ld r2,r13` of the inner assignment */
+			if (yylval = sp = (struct sym *)symget(6))
 				goto l0f20;
 			sp = (struct sym *)symadd(6);
 			yylval = (int)sp;
@@ -228,8 +223,7 @@ yylex()
 				sp = 0;
 			if (sp)
 				goto l0f20;
-			yylval = (int)(sp = (struct sym *)symget(6));
-			if (sp)
+			if (yylval = sp = (struct sym *)symget(6))
 				goto l0f20;
 			ty = 6;
 			if (d831e)
@@ -280,7 +274,7 @@ yylex()
 				g904a = 2;
 				goto l10b8;
 			l1056:
-				if ((cls[ch] & 4) == 0)
+				if (!(cls[ch] & 4))
 					goto l0bb6;
 				v *= 10;
 				v += ch - '0';
@@ -396,7 +390,19 @@ l13f6:
 	*p++ = c;
 	if (mask &= cls[c])
 		goto l13ee;
-	UNPUT(*--p);
+	/* UNPUT(*--p) written out (W7w): the else branch ends with an explicit goto, so that the shipped c2 puts it behind the
+	   return as in the original (snippets in the guest: the macro form and three others keep it in place) */
+	yytchar = *--p;
+	if (yytchar == '\n')
+		yylineno--;
+	*yysptr++ = yytchar;
+	if (pass == 1 && lflag)
+		if (yyskip || yycnt)
+			yyskip++;
+		else {
+			*--lptr = 0;
+			goto l145a;
+		}
 l145a:
 	*p = 0;
 	yyleng = p - yytext;
@@ -408,10 +414,13 @@ inlist(p, v)
 int *p;
 int v;
 {
-	if (p)
-		while (*p)
-			if (*p++ == v)
-				return (1);
+	/* W7w: this form (early return for p == 0, then the loop) gives the original sequence with the shipped c2 (the test
+	   block ends up behind the loop as in the original; snippet with real c1 output: 0 differing lines) */
+	if (p == 0)
+		return (0);
+	while (*p)
+		if (*p++ == v)
+			return (1);
 	return (0);
 }
 
@@ -425,13 +434,15 @@ yywrap()
 cmp8(a, b)
 register char *a, *b;
 {
-	register int c, n;
+	register char c;	/* W7w: register char: c1 then masks into r3 first, as in the original */
+	register int n;
 	char d;
 
 	n = 8;
 	while (n--) {
 		c = *b++ & 0x7f;
-		if ((d = *a++ & 0x7f) != c)
+		d = *a++ & 0x7f;
+		if (d != c)
 			return (0);
 		if (d == 0)
 			break;

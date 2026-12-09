@@ -1,0 +1,264 @@
+diff --git a/userspace/c2/c20.c b/userspace/c2/c20.c
+index 5629aff..2166ff7 100644
+--- a/userspace/c2/c20.c
++++ b/userspace/c2/c20.c
+@@ -533,6 +533,10 @@ xdeny(c)
+ }
+ #endif
+ 
++#ifdef C2X_AS
++extern int xhyp;
++#define XH(n)	((xfl3 & XRAS) && (xhyp & (1 << (n))))
++#endif
+ xparse(s)
+ register char *s;
+ {
+@@ -616,6 +620,9 @@ register char *s;
+ 			xfl3 |= XRK;
+ #endif
+ #ifdef C2X_AS
++		for (i = 0; i < 12; i++)
++			if ("FGIJLNOQRUXZ"[i] == c)
++				xhyp |= 1 << i;
+ 		if (c == 'D')
+ 			xfl3 |= XRAS;
+ #endif
+@@ -643,6 +650,9 @@ char **argv;
+ #ifdef C2X
+ 	xfl2 = 0;
+ 	xfl3 = 0;
++#ifdef C2X_AS
++	xhyp = 0;
++#endif
+ 	xfl = 0;	/* explicit: flag-less guest runs showed stray bits in the BSS word (W10o) */
+ 	while (argc>1 && argv[1][0]=='-' && argv[1][1]=='x') {
+ 		xparse(argv[1]+2);	/* -x<letters>, -xpush, -xcmpmem, -xhzero, -xA (all) */
+@@ -688,8 +698,14 @@ char **argv;
+ 		/* Differs from V7: no movedat(), no jumpsw(); retopt(); shortjmp() loop */
+ 		do {
+ 			refcount();
++#ifdef C2X_AS
++			xdump("refcount");
++#endif
+ 			do {
+ 				iterate();
++#ifdef C2X_AS
++				xdump("iterate");
++#endif
+ 				niter++;
+ 			} while (nchange);
+ 			clearreg();
+@@ -698,13 +714,17 @@ char **argv;
+ 				break;
+ 			rmove();
+ #ifdef C2X_AS
+-			if (xfl3 & XRAS)
++			if ((xfl3 & XRAS) && (xhyp & 2))
+ 				xaslate();	/* c2x -xD: the labels that decref() kept go before the loop test, so that another round removes the code behind them */
+ #endif
+ 		} while (nchange);
+ #ifdef C2X_AS
+-		if (xfl3 & XRAS)
++		if ((xfl3 & XRAS) && (xhyp & 2))
+ 			xaslate();	/* c2x -xD: delete the labels that decref() kept (W7w) */
++#endif
++#ifdef C2X_AS
++		if (xfl3 & XRAS)
++			xasand();	/* c2x -xD: mkpair of `as`: `and rN,#%FFFF` behind `xor rM,rM` (c2x_as/c27.c, W7w) */
+ #endif
+ 		addsob();
+ 		do {
+@@ -1229,7 +1249,17 @@ iterate()
+ 
+ 	nchange = 0;
+ 	for (p = first.forw; p!=0; p = p->forw) {
+-		if (p->op<=JSW) {
++#ifdef C2X_AS
++		if (XH(9) && (p->op==JBR || p->op==JMP)) {
++			xjump(p);
++			p = codemove(p);
++		}
++#endif
++		if (p->op<=JSW
++#ifdef C2X_AS
++		 && !(XH(10) && p->op<=CBR)
++#endif
++		 ) {
+ 			rp = nonlab(p->ref);
+ 			if ((rp->op==JBR || rp->op==JMP) && rp->labno && p->labno!=rp->labno) {
+ 				nbrbr++;
+@@ -1289,8 +1319,24 @@ iterate()
+ 			}
+ 		}
+ 		if (p->op==JBR || p->op==JMP) {
+-			xjump(p);
+-			p = codemove(p);
++#ifdef C2X_AS
++			if (XH(9))
++				;
++			else if (XH(4)) {
++				p = codemove(p);
++				xjump(p);
++			} else if (XH(3))
++				p = codemove(p);
++			else
++#endif
++			{
++				xjump(p);
++				p = codemove(p);
++			}
++#ifdef C2X_AS
++			if (xhyp & 1)
++				xdump("after codemove");
++#endif
+ 		}
+ 		if (p->op<JSW && p->ref == p->forw) {
+ 			decref(p->forw);
+@@ -1370,6 +1416,10 @@ struct node *p;
+ 			return(p1);
+ 	if (p2->op!=JBR && p2->op!=JMP)
+ 		goto ivloop;
++#ifdef C2X_AS
++	if (XH(7))
++		return(p1);
++#endif
+ 	p2 = p2->forw;
+ 	p3 = p1->ref;
+ 	while (p3) {
+@@ -1391,6 +1441,10 @@ struct node *p;
+ 	}
+ 	return(p1);
+ ivloop:
++#ifdef C2X_AS
++	if (XH(8))
++		return(p1);
++#endif
+ 	if (p1->forw->op!=LABEL)
+ 		return(p1);
+ 	p3 = p2 = p2->forw;
+diff --git a/userspace/c2/c21.c b/userspace/c2/c21.c
+index 0155d60..cd5e784 100644
+--- a/userspace/c2/c21.c
++++ b/userspace/c2/c21.c
+@@ -730,6 +730,9 @@ register struct node *p2;
+ 	return(0);
+ }
+ 
++#ifdef C2X_AS
++extern int xhyp;
++#endif
+ decref(p)
+ register struct node *p;
+ {
+@@ -738,7 +741,7 @@ register struct node *p;
+ #endif
+ #ifdef C2X_AS
+ 	/* c2x -xD: a label that falls to 0 in front of an unconditional jump stays until the next refcount() / xaslate() (W7w, 2nd form) */
+-	if ((xfl3 & XRAS) && p->refc <= 1 && (q = nonlab(p)) && (q->op == JBR || q->op == JMP)) {
++	if ((xfl3 & XRAS) && (xhyp & 2) && p->refc <= 1 && (q = nonlab(p)) && (q->op == JBR || q->op == JMP)) {
+ 		p->refc--;
+ 		return;
+ 	}
+diff --git a/userspace/c2/c2x_as/c27.c b/userspace/c2/c2x_as/c27.c
+index 4fd2a19..45cbf25 100644
+--- a/userspace/c2/c2x_as/c27.c
++++ b/userspace/c2/c2x_as/c27.c
+@@ -10,12 +10,14 @@
+ 
+ #include "c2.h"
+ 
++int xhyp;	/* experiment selector (host only) */
++
+ #ifdef C2X_AS
+ /* refcount(): the deletion of an unreferenced label; under -xD decref() would only count down */
+ xadecr(p)
+ register struct node *p;
+ {
+-	if (xfl3 & XRAS) {
++	if ((xfl3 & XRAS) && (xhyp & 2)) {
+ 		nrlab++;
+ 		delnode(p);
+ 	} else
+@@ -34,3 +36,82 @@ xaslate()
+ 		}
+ }
+ #endif
++
++#ifdef C2X_AS
++/* host experiments (W7w): dump the node list to stderr when -x0 is given */
++xdump(s)
++char *s;
++{
++	register struct node *p;
++
++	if (!(xhyp & 1))
++		return;
++	fprintf(stderr, "---- %s\n", s);
++	for (p = first.forw; p != 0; p = p->forw) {
++		if (p->op == LABEL) {
++			fprintf(stderr, "L%d:", p->labno);
++			fprintf(stderr, "(%d)\n", p->refc);
++		} else if (p->op <= JMP && p->op >= CBRS) {
++			fprintf(stderr, "\t%s", p->op == CBRS ? "cbrs" : p->op == CBR ? "cbr" : p->op == JBR ? "jr" : "jp");
++			fprintf(stderr, "%d", p->subop);
++			fprintf(stderr, " L%d\n", p->labno);
++		} else if (p->op == END)
++			break;
++		else {
++			fprintf(stderr, "\t[%d]", p->op);
++			fprintf(stderr, " %s\n", p->code ? p->code : "");
++		}
++	}
++}
++#endif
++
++#ifdef C2X_AS
++/* number N of the word register `rN` at s (-1: no register there); *np gets the length of the name */
++xasreg(s, np)
++register char *s;
++int *np;
++{
++	register n;
++
++	if (s[0] != 'r' || s[1] < '0' || s[1] > '9')
++		return(-1);
++	n = s[1] - '0';
++	*np = 2;
++	if (s[2] >= '0' && s[2] <= '9') {
++		n = n * 10 + s[2] - '0';
++		*np = 3;
++	}
++	return(n);
++}
++
++/* c2x -xD (mkpair of `as`, W7w): the older c2 dropped the word `and rN,#%FFFF` (all ones) behind `xor rM,rM` of the high word of the same
++ * pair when the pair is stored by `ldl X,rrM` right after: `xor r2,r2 ; and r3,#%FFFF ; ldl %2(r9),rr2` -> `xor r2,r2 ; ldl %2(r9),rr2`.
++ * Runs once, behind the last jump pass (it changes no label). */
++xasand()
++{
++	register struct node *p, *a, *l;
++	register char *s;
++	int m, n, k, k2;
++
++	for (p = first.forw; p != 0; p = p->forw) {
++		if (p->op != XOR || p->subop != 0 || p->code == 0 || (a = p->forw) == 0)
++			continue;
++		if (a->op != BIC || a->subop != 0 || a->code == 0 || (l = a->forw) == 0)
++			continue;
++		if (l->op != MOV || l->subop != LONG || l->code == 0)
++			continue;
++		m = xasreg(p->code, &k);			/* xor rM,rM */
++		if (m < 0 || p->code[k] != ',' || xasreg(p->code + k + 1, &k2) != m || p->code[k + 1 + k2] != 0)
++			continue;
++		n = xasreg(a->code, &k);			/* and rN,#%FFFF with N = M+1 */
++		if (n != m + 1 || !equstr(a->code + k, ",#%FFFF"))
++			continue;
++		for (s = l->code; *s && *s != ','; s++)		/* ldl X,rrM: the last operand is the pair */
++			;
++		if (s[0] != ',' || s[1] != 'r' || s[2] != 'r' || xasreg(s + 2, &k) != m || s[2 + k] != 0)
++			continue;
++		p->forw = l;
++		l->back = p;
++	}
++}
++#endif

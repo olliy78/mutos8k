@@ -79,42 +79,42 @@ nt5	: IDENT MODULE	{
 	$<u>$ = $<u>1;
 	passini($<u>1);
 };
-nt19	: 	{ /* action 3 */ };
-nt19	: nt19 nt20	{ /* action 4 */ };
-nt20	: nt21	{ /* action 5 */ };
-nt20	: nt22	{ /* action 6 */ };
-nt20	: nt23	{ /* action 7 */ };
-nt20	: nt24	{ /* action 8 */ };
-nt20	: nt25	{ /* action 9 */ };
-nt20	: nt26	{ /* action 10 */ };
-nt20	: error	{ /* action 11 */ };
-nt21	: nt27 nt28	{ /* action 12 */ };
+nt19	:;
+nt19	: nt19 nt20;
+nt20	: nt21;
+nt20	: nt22;
+nt20	: nt23;
+nt20	: nt24;
+nt20	: nt25;
+nt20	: nt26;
+nt20	: error;
+nt21	: nt27 nt28;
 nt27	: CONSTANT	{
 	/* action 13 */
 	g8d06 = 258;
 };
-nt28	: 	{ /* action 14 */ };
-nt28	: nt28 nt29	{ /* action 15 */ };
-nt22	: nt30 nt31	{ /* action 16 */ };
+nt28	:;
+nt28	: nt28 nt29;
+nt22	: nt30 nt31;
 nt30	: TYPE	{
 	/* action 17 */
 	g8d06 = 5;
 };
-nt31	: 	{ /* action 18 */ };
-nt31	: nt31 nt32	{ /* action 19 */ };
-nt23	: nt33 nt34	{ /* action 20 */ };
+nt31	:;
+nt31	: nt31 nt32;
+nt23	: nt33 nt34;
 nt33	: GLOBAL	{
 	/* action 21 */
 	g8d06 = 6;
 };
-nt24	: nt35 nt34	{ /* action 22 */ };
+nt24	: nt35 nt34;
 nt35	: INTERNAL	{
 	/* action 23 */
 	g8d06 = 7;
 };
-nt25	: nt36 nt37	{ /* action 24 */ };
-nt37	: 	{ /* action 25 */ };
-nt37	: nt37 nt38	{ /* action 26 */ };
+nt25	: nt36 nt37;
+nt37	:;
+nt37	: nt37 nt38;
 nt36	: EXTERNAL	{
 	/* action 27 */
 	g8d06 = 32;
@@ -152,7 +152,7 @@ nt32	: IDENT nt7	{
 	/* action 34 */
 	symdef($<u>1, $<u>2);
 };
-nt32	: nt26	{ /* action 35 */ };
+nt32	: nt26;
 nt7	: nt8	{
 	/* action 36 */
 	$<u>$ = $<u>1;
@@ -194,22 +194,22 @@ nt39	: '['	{
 	/* action 45 */
 	g8d0a = 1;
 };
-nt34	: 	{ /* action 46 */ };
-nt34	: nt34 nt40	{ /* action 47 */ };
-nt40	: nt41	{ /* action 48 */ };
-nt40	: nt42	{ /* action 49 */ };
-nt40	: nt43	{ /* action 50 */ };
-nt40	: nt44	{ /* action 51 */ };
-nt40	: nt26	{ /* action 52 */ };
+nt34	:;
+nt34	: nt34 nt40;
+nt40	: nt41;
+nt40	: nt42;
+nt40	: nt43;
+nt40	: nt44;
+nt40	: nt26;
 nt43	: IDENT ':'	{
 	/* action 53 */
 	labsym($<u>1, 58);
 };
-nt41	: nt45	{ /* action 54 */ };
-nt41	: nt46	{ /* action 55 */ };
-nt38	: nt32	{ /* action 56 */ };
-nt38	: nt11	{ /* action 57 */ };
-nt38	: nt46	{ /* action 58 */ };
+nt41	: nt45;
+nt41	: nt46;
+nt38	: nt32;
+nt38	: nt11;
+nt38	: nt46;
 nt47	: IDENT nt8	{
 	/* action 59 */
 	inibeg($<u>1, $<u>2, 1);
@@ -253,9 +253,9 @@ nt45	: nt48	{
 	/* action 68 */
 	inifin();
 };
-nt51	: nt52 nt3	{ /* action 69 */ };
-nt52	: nt52 nt3	{ /* action 70 */ };
-nt52	: 	{ /* action 71 */ };
+nt51	: nt52 nt3;
+nt52	: nt52 nt3;
+nt52	:;
 nt3	: nt1	{
 	/* action 72 */
 	$<u>$ = iniput($<u>1);
@@ -280,10 +280,10 @@ nt11	: IDENT PROCEDURE	{
 	/* action 77 */
 	$<u>$ = procnam($<u>1);
 };
-nt55	: 	{ /* action 78 */ };
-nt55	: nt55 nt56	{ /* action 79 */ };
-nt54	: 	{ /* action 80 */ };
-nt54	: nt54 nt57	{ /* action 81 */ };
+nt55	:;
+nt55	: nt55 nt56;
+nt54	:;
+nt54	: nt54 nt57;
 nt57	: TOK297 ':'	{
 	/* action 82 */
 	nodeset($<u>1, 0, 0);
@@ -297,25 +297,25 @@ nt58	: LOCAL	{
 	g8d10 = 1;
 	g8d0e = 1;
 };
-nt59	: 	{ /* action 85 */ };
-nt59	: nt59 nt41	{ /* action 86 */ };
-nt53	: 	{ /* action 87 */ };
-nt53	: nt53 nt60	{ /* action 88 */ };
-nt53	: nt61 nt53	{ /* action 89 */ };
-nt60	: nt62	{ /* action 90 */ };
-nt60	: 	{ /* action 91 */ };
-nt60	: nt61 nt60	{ /* action 92 */ };
-nt60	: nt63	{ /* action 93 */ };
-nt60	: nt64	{ /* action 94 */ };
-nt60	: nt65	{ /* action 95 */ };
-nt60	: nt66	{ /* action 96 */ };
-nt60	: nt67	{ /* action 97 */ };
-nt60	: nt68	{ /* action 98 */ };
-nt60	: nt26	{ /* action 99 */ };
-nt60	: nt56	{ /* action 100 */ };
-nt60	: nt44	{ /* action 101 */ };
-nt60	: nt69	{ /* action 102 */ };
-nt60	: error	{ /* action 103 */ };
+nt59	:;
+nt59	: nt59 nt41;
+nt53	:;
+nt53	: nt53 nt60;
+nt53	: nt61 nt53;
+nt60	: nt62;
+nt60	:;
+nt60	: nt61 nt60;
+nt60	: nt63;
+nt60	: nt64;
+nt60	: nt65;
+nt60	: nt66;
+nt60	: nt67;
+nt60	: nt68;
+nt60	: nt26;
+nt60	: nt56;
+nt60	: nt44;
+nt60	: nt69;
+nt60	: error;
 nt69	: TOK297 ':' '=' IDENT	{
 	/* action 104 */
 	nodeset($<u>1, 1, $<u>4);
@@ -357,17 +357,17 @@ nt61	: '$' NUMBER ':'	{
 	/* action 113 */
 	labsym($<u>2, 293);
 };
-nt63	: EXIT nt72	{ /* action 114 */ };
-nt64	: REPEAT nt72	{ /* action 115 */ };
-nt72	: 	{ /* action 116 */ };
-nt72	: FROM IDENT	{ /* action 117 */ };
-nt65	: IF nt73 THEN nt53 nt74 FI	{ /* action 118 */ };
-nt73	: CCODE	{ /* action 119 */ };
-nt73	: CCODE2	{ /* action 120 */ };
-nt66	: IF nt75 CASE nt1 THEN nt53 nt74 FI	{ /* action 121 */ };
-nt74	: 	{ /* action 122 */ };
-nt74	: ELSE nt53	{ /* action 123 */ };
-nt75	: TOK294	{ /* action 124 */ };
+nt63	: EXIT nt72;
+nt64	: REPEAT nt72;
+nt72	:;
+nt72	: FROM IDENT;
+nt65	: IF nt73 THEN nt53 nt74 FI;
+nt73	: CCODE;
+nt73	: CCODE2;
+nt66	: IF nt75 CASE nt1 THEN nt53 nt74 FI;
+nt74	:;
+nt74	: ELSE nt53;
+nt75	: TOK294;
 nt2	: nt2 nt1	{
 	/* action 125 */
 	$<u>$ = exprdo($<u>1, 42, $<u>2);
@@ -384,7 +384,7 @@ nt67	: TOK305 error TOK315	{
 	/* action 128 */
 	error(" error in operands ");
 };
-nt76	: 	{ /* action 129 */ };
+nt76	:;
 nt76	: nt76 nt4	{
 	/* action 130 */
 	oppush($<u>2);
@@ -413,9 +413,9 @@ nt4	: '#' nt1	{
 	/* action 136 */
 	$<u>$ = mkopnd($<u>2, 16);
 };
-nt4	: nt14	{ /* action 137 */ };
-nt4	: nt15	{ /* action 138 */ };
-nt4	: nt16	{ /* action 139 */ };
+nt4	: nt14;
+nt4	: nt15;
+nt4	: nt16;
 nt4	: nt1	{
 	/* action 140 */
 	$<u>$ = mkopnd($<u>1, 34);
@@ -524,8 +524,8 @@ nt1	: SIZEOF '(' IDENT ')'	{
 	/* action 166 */
 	$<u>$ = valobj($<u>3);
 };
-nt1	: NUMBER	{ /* action 167 */ };
-nt1	: TOK314	{ /* action 168 */ };
-nt17	: SPV	{ /* action 169 */ };
-nt17	: CCODE	{ /* action 170 */ };
-nt17	: CCODE2	{ /* action 171 */ };
+nt1	: NUMBER;
+nt1	: TOK314;
+nt17	: SPV;
+nt17	: CCODE;
+nt17	: CCODE2;

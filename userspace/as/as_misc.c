@@ -2,6 +2,11 @@
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
 
+/* Not V7.  W7w: the segment letters of the listing (index g90d0), original data 68DC, read by encode and asmdir; a named
+   array, not a literal (all four uses address 68DC).  Name *Annahme*; that it opens as_misc and does not close as_lex is *Annahme*
+   (same layout). */
+char segch[] = "*ATDB";
+
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
 /* mklabs (original 167A): saves the parser state (stpush) and opens two generic labels: g90cc = first, g8d12 = second
    (labset gets the first one) */
@@ -25,34 +30,40 @@ register int t;
 	char buf[8];
 
 	sp = a;
-	if (t == 0x125) {
-		t = a->s_x;
-		sprintf(buf, "#%6d", t);
-		if (pass == 0) {
-			sp = (struct sym *)symadd(30);
-			sp->s_v = g9046;
-			sp->s_t = 2;
-		} else {
-			sp = (struct sym *)symget(30);
-			iniobj();
-		}
+	/* W7w: block order as in the original (measured with the host c2: 0 differing lines): the shared return `done` stands between the
+	   numeric-label part and the rest, which is reached by `goto other` */
+	if (t != 0x125)
+		goto other;
+	t = a->s_x;
+	sprintf(buf, "#%6d", t);
+	if (pass == 0) {
+		sp = (struct sym *)symadd(30);
+		sp->s_v = g9046;
+		sp->s_t = 2;
 		return ((int)sp);
 	}
-	if (pass)
-		return ((int)sp);
-	if (t == 0x1B) {
+	sp = (struct sym *)symget(30);
+	iniobj();
+	return ((int)sp);
+done:
+	return ((int)sp);
+other:
+	if (pass != 0)
+		goto done;
+	switch (t) {
+	case 0x1B:
 		if (g8d06 == 14 || g8d06 == 6)
 			a->s_t |= 32;
-		return ((int)sp);
+		break;
+	case ':':
+		sp->s_v = g9046;
+		if (g90ce)
+			sp->s_t |= 1;
+		else
+			sp->s_t |= g90d0;
+		break;
 	}
-	if (t != ':')
-		return ((int)sp);
-	sp->s_v = g9046;
-	if (g90ce)
-		sp->s_t |= 1;
-	else
-		sp->s_t |= g90d0;
-	return ((int)sp);
+	goto done;
 }
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
@@ -110,6 +121,9 @@ char *q;
 
 	k = 0;
 	fl = 0;
+	/* W7w: layout as in the original (measured with the host c2: 0 differing lines).  The outer switch only selects K and jumps to
+	   `again`, which stands behind it; the inner switch has its bodies in the order 8/0x4000, 1/2, 0x40 (the original body order);
+	   the default of the outer switch returns (15th step: a jump to the cret block, 1874). */
 	switch (*(q + 2)) {
 	case 14:
 	case 21:
@@ -133,25 +147,29 @@ char *q;
 	case 115:
 	case 116:
 	case 119:
-again:
-		t = g90b0[k];
-		switch (*t) {
-		case 1:
-		case 2:
-			fl = 0x4000;
-			break;
-		case 8:
-		case 0x4000:
-			fl = 0100000;
-			break;
-		case 0x40:
-			k = 1;
-			if (g90de > 1)
-				goto again;
-			break;
-		}
-		*r |= fl;
+		goto again;
+	default:
+		return;		/* 15th step: the original jumps to the final jp cret (1874), not to the OR of FL */
 	}
+again:
+	t = g90b0[k];
+	switch (*t) {
+	case 8:
+	case 0x4000:
+		fl = 0100000;
+		break;
+	case 1:
+	case 2:
+		fl = 0x4000;
+		break;
+	case 0x40:
+		k = 1;
+		if (g90de > 1)
+			goto again;
+		break;
+	}
+out:
+	*r |= fl;
 }
 
 /* oppush (original 191A): append the operand cell P to the operand list g90b0 */
@@ -172,9 +190,11 @@ register int m;
 	register struct obj *r11;
 	register struct obj *r10;
 
-	if (m == 16 || m == 34) {
+	switch (m) {
+	case 16:
+	case 34:
 		r10 = (struct obj *)a;
-		r10->o_t = m;
+		((struct obj *)a)->o_t = m;
 		return (a);
 	}
 	r10 = getobj();
@@ -187,13 +207,13 @@ register int m;
 		a = 1 << a;
 		r10->o_val = a;
 	case 256:
-		if (g90de != 0) {
-			r11 = (struct obj *)g90b0[g90de - 1];
-			if (r11->o_t == m) {
-				r11->o_val |= a;
-				g90de--;
-				return ((int)r11);
-			}
+		if (g90de == 0)
+			return ((int)r10);
+		r11 = (struct obj *)g90b0[g90de - 1];
+		if (r11->o_t == m) {
+			r11->o_val |= a;
+			g90de--;
+			return ((int)r11);
 		}
 	}
 	return ((int)r10);
@@ -269,21 +289,21 @@ register int m;
 		r9 = (struct obj *)a;
 		r10 = b;
 		break;
+	case 1024:
+		r9 = (struct obj *)b;
+		r10 = a;
+		break;
 	case 512:
 		r9 = getobj();
 		r9->o_val = a;
 		r10 = b;
-		break;
-	case 1024:
-		r9 = (struct obj *)b;
-		r10 = a;
 		break;
 	default:
 		prmsg("fatal error: opxba: wrong =Q= ");
 		fatal();
 	}
 	r9->o_t = m;
-	r9->o_val = r9->o_val & 65535L;
+	r9->o_val &= 0xFFFFL;
 	r9->o_val |= (long)r10 << 16;
 	return ((int)r9);
 }

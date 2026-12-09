@@ -1,12 +1,109 @@
-/* as_dir.c: reconstructed /usr/bin/as, original addresses 3B78..43AE (function order measured, module boundaries *Annahme*).
+/* as_dir.c: reconstructed /usr/bin/as, original addresses 3988..40A3 (iniput..nodeset: as_ini.c) (function order measured).
+   W7w: symout .. clsini (formerly the second part of as_expr.c) belong to this module: the switch table of secdir (6E40) comes
+   before the string of prmsg (6E4A); where the module starts between 3988 and 3A9C is *Annahme*.
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
+
+/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
+/* symout (original 3988): write the 12-byte record of the symbol cell SP to the file fd_s: 8 name characters (7 bits),
+   type byte, 0, value (bytes swapped with cflag).  Number -1 counts as 0; type 0x20: the number is the value. */
+struct orec { char or_nm[8]; char or_t; char or_z; int or_v; int or_x; };
+
+symout(sp)
+register struct sym *sp;
+{
+	struct orec rec;
+	register char *d;
+	register char *s;
+	register int i;
+
+	d = rec.or_nm;
+	s = sp->s_name;
+	for (i = 0; i < 8; i++)
+		*d++ = *s++ & 0177;
+	rec.or_t = sp->s_t;
+	rec.or_v = sp->s_v;
+	if ((rec.or_x = sp->s_x) == -1)	/* W7w: the original compares r2, not the cell */
+		rec.or_x = 0;
+	if (sp->s_t == 32)
+		rec.or_v = rec.or_x;
+	rec.or_z = 0;
+	swabw(2, &rec.or_v);
+	owrite(fd_s, &rec, 12);
+}
+
+/* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
+/* upname (original 3A18): the token text yytext in upper case, in ucbuf; returns ucbuf */
+char *upname()
+{
+	register char *d;
+	register unsigned c;	/* W7w: unsigned compares (jr ugt/c), registers d r13, c r12, sp r11 as in the original */
+	register char *sp;
+
+	d = ucbuf;
+	sp = yytext;
+	while (c = *sp++)
+		*d++ = (c <= 'z' && c >= 'a') ? c - 32 : c;
+	*d = 0;
+	return (ucbuf);
+}
+
+/* upstr (original 3A5A, lies behind 3A18 without a stub of its own): as upname, for the string S */
+char *upstr(s)
+register char *s;
+{
+	register char *d;
+	register unsigned c;	/* W7w: s r13, d r12, c r11 as in the original */
+
+	d = ucbuf;
+	while (c = *s++)
+		*d++ = (c <= 'z' && c >= 'a') ? c - 32 : c;
+	*d = 0;
+	return (ucbuf);
+}
+
+/* Not V7: reconstructed from the MUTOS binary */
+/* debug message to stderr (original 3A9C, called from the parser and the scanner) */
+prmsg(s)
+char *s;
+{
+	fprintf(stderr, "%s \n", s);
+}
+
+/* Not V7: reconstructed from the MUTOS binary */
+/* yyerror of the generated parser: reports through error() (original 3AB6) */
+yyerror(s)
+char *s;
+{
+	error(s);
+}
+
+/* clsini (original 3AC8): fills the character class table cls[] (class masks, see setcls) */
+clsini()
+{
+	setcls("01234567", 15);
+	setcls("89", 7);
+	setcls("abcdefABCDEF", 3);
+	setcls("abcdefghijklmnopqrstuvwxyz", 0x901);
+	setcls("ABCDEFGHIJKLMNOPQRSTUVWXYZ", 0x811);
+	setcls("_", 1);
+	setcls("#|.?@<>()[]+-*/:=%", 0x20);
+	setcls("rRfFhHlLqQ0123456789", 0x40);
+	setcls("\f;\n\r", 0x400);
+	setcls(" ,\t", 0x200);
+	setcls("$", 0x800);
+	setcls("'!~", 0x80);
+}
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
 /* secdir (original 3B78): section/directive switch.  A != 0: A is a cell (name in the cell at +8); K = 2: the section is named
    by the last letter of the name (b/B bss, d/D data, p/P text: section 4, 3, 2), 4: label-fixing directive (value from A+4),
    5: fill up to A+4 with bytes.  A == 0: K = 1 sets the flag gca80, 3 and 6 select section 3, 7 section 2, 4 and 5 clear
-   or set the locality flag g90ce, 0x6F ("o": even the location counter). */
+   or set the locality flag g90ce, 0x6F ("o": even the location counter).  W7w (snippets in the guest, instruction-equal with
+   the shipped c2): ONE error call (string 6EEC once) as the first case of the second switch; the first switch reaches it with
+   default: goto bad (c2 retargets the table entry) and has no statement after it, so c2 lays the compare chain of the second
+   switch right behind the table; case bodies 4, 5, 2; the name loop leaves straight to the letter switch;
+   if (*(p = yytext + 8)) is the only form that loads the byte first. */
 secdir(k, a)
 int k;
 register int *a;
@@ -19,17 +116,31 @@ register int *a;
 	if (a) {
 		secsave();
 		switch (k) {
+		case 4:
+			secsave();
+			g90ce = 1;
+			g9046 = sp[2];
+			*sp = -1;
+			return;
+		case 5:
+			secsave();
+			p = (char *)sp[2];
+			*sp = -1;
+			while ((char *)g9046 < p) {
+				outbyte(0);
+				g9046++;
+			}
+			g90ce = 0;
+			return;
 		case 2:
 			i = 0;
 			for (p = (char *)a + 8; i < 8; i++, p++)
 				if (*p == 0)
-					break;
-			if (i == 8) {
-				p = yytext + 8;
-				if (*p)
-					while (*++p)
-						;
-			}
+					goto sel;
+			if (*(p = yytext + 8))
+				while (*++p)
+					;
+sel:
 			switch (p[-1]) {
 			case 'P':
 			case 'p':
@@ -48,58 +159,46 @@ register int *a;
 			}
 			if (*a == 0)
 				*a = 30;
-			break;
-		case 4:
-			secsave();
-			g90ce = 1;
-			g9046 = sp[2];
-			*sp = -1;
-			break;
-		case 5:
-			secsave();
-			p = (char *)sp[2];
-			*sp = -1;
-			while ((char *)g9046 < p) {
-				outbyte(0);
-				g9046++;
-			}
-			g90ce = 0;
-			break;
+			return;
 		default:
-			error(" unimplmented ASSDIR");
+			goto bad;
 		}
-		return;
 	}
 	switch (k) {
 	default:
+bad:
 		error(" unimplmented ASSDIR");
 		break;
 	case 1:
 		gca80 = 1;
-		break;
+		return;
 	case 0x6F:
 		if (g9046 & 1) {
 			g9046++;
 			outbyte(0);
 		}
-		break;
+		return;
 	case 4:
 		secsave();
 		g90ce = 1;
-		break;
+		return;
 	case 5:
 		secsave();
 		g90ce = 0;
-		break;
+		return;
 	case 7:
 		secsel(2);
-		break;
+		return;
 	case 3:
 	case 6:
 		secsel(3);
-		break;
+		return;
 	}
 }
+
+/* zero word of the original (6E48): data for the second file of outbyte (15th step: formerly the literal ""; the original has no
+   string pool entry there, the word stands between the table of secdir and the first string "%s \n" at 6E4A) */
+int zl0 = 0;
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
 /* outbyte (original 3CEA): writes the byte C to the first file of the current section and a 0 byte to the second one
@@ -109,7 +208,7 @@ char c;
 {
 	if (g90d0 != 4) {
 		owrite(sectab[g90d0].se_a, &c, 1);
-		owrite(sectab[g90d0].se_b, "", 1);
+		owrite(sectab[g90d0].se_b, &zl0, 1);
 	}
 }
 
@@ -137,16 +236,13 @@ stpush()
 		error("nesting too deep");
 		return;
 	}
-	*(int *)bufp3 = g90cc;
-	bufp3 += 2;
-	*(int *)bufp3 = g8d12;
-	bufp3 += 2;
-	*(int *)bufp4 = g8d22;
-	bufp4 += 2;
-	*(int *)bufp4 = g9042;
-	bufp4 += 2;
-	*(int *)bufp4 = g8d0e;
-	bufp4 += 2;
+	/* W7w: the increment follows the load of the pointer (post-increment through a cast), as in the original: ld r2,bufp3 ; inc bufp3,#2 */
+	*((int *)bufp3)++ = g90cc;
+	*((int *)bufp3)++ = g8d12;
+	*((int *)bufp4)++ = g8d22;
+	*((int *)bufp4)++ = g9042;
+	*((int *)bufp4)++ = g8d0e;
+	return;		/* W7w: explicit return: c2 then places the return block behind the first error return, as in the original */
 }
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
@@ -216,6 +312,8 @@ register int *a;
    the file, 0 on overflow (message "overflow of __constk__") */
 cpool()
 {
+	/* W7w: `return;` (r2 still holds input()'s -1, the original jumps straight to cret) and the case order '\n', default,
+	   '!' are the closest snippet forms; the remaining block placement (overflow block before cret) is an open c2x point */
 	register int c;
 
 	if (pass == 0)
@@ -224,22 +322,17 @@ cpool()
 		c = input();
 	while (c == ' ' || c == '\t');
 	if (c == -1)
-		return (c);
+		return;
 	for (;;) {
 		switch (c) {
 		case '\n':
 		case '\f':
 		case '\r':
 			do
-				c = *--gca06 & 0377;
+				c = *--gca06;	/* W7w: no & 0377 in the original (chars are unsigned) */
 			while (c == ' ' || c == '\t');
 			gca06++;
 			return ((int)(gca06 - 1));
-		case '!':
-			do
-				c = input();
-			while (c != '!');
-			break;
 		default:
 			if (gca06 >= (char *)&gca06) {
 				prmsg(" overflow of __constk__ ");
@@ -247,10 +340,16 @@ cpool()
 			}
 			if (pass == 0)
 				*gca06++ = c;
+			break;
+		case '!':
+			do
+				c = input();
+			while (c != '!');
+			break;
 		}
 		c = input();
 		if (c == -1)
-			return (c);
+			return;
 	}
 }
 
@@ -269,11 +368,15 @@ secsave()
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme* (the name follows the message text or the use). */
 /* secsel (original 3FB0): switches to section N (saves the location counter of the old one) */
 secsel(n)
-int n;
+register int n;
 {
+	register struct sect *p;
+
 	secsave();
+	/* W7w: the cell address is computed before g90d0 is stored (r12 = &sectab[n], N in r13), as in the original */
+	p = &sectab[n];
 	g90d0 = n;
-	g9046 = sectab[n].se_pc;
+	g9046 = p->se_pc;
 }
 
 /* inifin (original 3FD6): end of an initialization list: the symbol cell gccb8 gets its size if it has none, the
@@ -291,7 +394,7 @@ inifin()
 		}
 		gccb8 = 0;
 	}
-	g8d0c = g8d0e = 0;
+	g8d0e = g8d0c = 0;	/* 15th step: the original stores g8d0c first */
 }
 
 /* inibeg (original 404A): start of an initialization: cell A, unit size B, item count C (-1 = unknown).  Pass 1:
@@ -311,143 +414,4 @@ int b, c;
 		if (g8d06 == 6)
 			*a |= 32;
 	}
-}
-
-/* zero block of the original (6F66): the data written to the relocation file of an initializer */
-long zl1 = 0;
-
-/* iniput (original 40A4): one initializer item from the operand cell A (value +2..+5, word +4): pass 2 writes it (1 byte,
-   2/3 bytes as the word of opreg(), 4 bytes) to the file pair of the section (TEXT or DATA) and prints the listing
-   line; the location counter advances by g9048.  The cell becomes -1 */
-iniput(a)
-register int *a;
-{
-	register int *p;
-	register int fa;
-	register int fb;
-	int w;
-	char cb;
-
-	if (a == 0)
-		error("'?' not supported");
-	else {
-		if (gccba-- != 0) {
-			if (g9048 > 4)
-				error("longer then long not supported");
-			else {
-				if (pass == 1) {
-					switch (g90d0) {
-					case 2:
-						fa = fd_o;
-						fb = fd_q;
-						break;
-					case 3:
-						fa = fd_p;
-						fb = fd_r;
-						break;
-					default:
-						error("initialization only in TEXT or DATA!");
-					}
-					p = a + 1;
-					if (g9048 < 4) {
-						if (g9048 == 1) {
-							cb = ((char *)a)[5];
-							owrite(fa, &cb, 1);
-							owrite(fb, &zl1, 1);
-						} else {
-							p++;
-							g90e2 = a;
-							w = opreg();
-							swabw(g9048, &w);
-							swabw(g9048, p);
-							owrite(fa, p, g9048);
-							owrite(fb, &w, g9048);
-							swabw(g9048, &w);
-							swabw(g9048, p);
-						}
-						if (lflag)
-							fprintf(lstfile, "%04x%c %04x\n", g9046, "*ATDB"[g90d0], a[2]);
-					} else {
-						swabw(g9048, p);
-						swabw(g9048, &zl1);
-						owrite(fa, p, g9048);
-						owrite(fb, &zl1, g9048);
-						swabw(g9048, p);
-						swabw(g9048, &zl1);
-						if (lflag)
-							fprintf(lstfile, "%04x%c %08lx\n", g9046, "*ATDB"[g90d0], *(long *)(a + 1));
-					}
-				}
-				g9046 += g9048;
-			}
-		} else {
-			gccba = 0;
-			error("more initiators then expected");
-		}
-		*a = -1;
-	}
-}
-
-/* zero block of the original (6F6E) */
-long zl2 = 0;
-
-/* inibyte (original 4298): one initializer item with the value C (a byte, from a character constant) in the data file
-   pair of section 3: pass 2 writes it as word (units 1 and 2) or long (unit 4) */
-inibyte(c)
-char c;
-{
-	int w;
-	long l;
-
-	if (gccba-- != 0) {
-		if (g9048 > 4)
-			error("longer then 'long' not supported");
-		else {
-			if (pass == 1 && lflag)
-				fprintf(lstfile, "%04x%c %04x\n", g9046, "*ATDB"[g90d0], c);
-			w = c;
-			l = c;
-			switch (g9048) {
-			case 1:
-			case 2:
-				owrite(fd_p, &w, g9048);
-				break;
-			case 4:
-				owrite(fd_p, &l, g9048);
-				break;
-			default:
-				error("type longer LVAL");
-				return;
-			}
-			owrite(fd_r, &zl2, g9048);
-			g9046 += g9048;
-		}
-	} else {
-		gccba = 0;
-		error("more initiators then expected");
-	}
-}
-
-/* textsec (original 4372): selects section 2 (TEXT); the cell A is defined there in pass 1 (type 2, bit 5 with g8d06 == 6);
-   returns A */
-textsec(a)
-register int *a;
-{
-	secsel(2);
-	if (pass == 0) {
-		a[1] = g9046;
-		*a = 2;
-		if (g8d06 == 6)
-			*a |= 32;
-	}
-	g8d10 = 0;
-	d831e = 0;
-	return ((int)a);
-}
-
-/* labtyp (original 43AE): the symbol of the cell A with the token 0x1B (see labsym) */
-labtyp(a)
-register int a;
-{
-	labsym(a, 27);
 }

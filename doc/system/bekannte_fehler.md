@@ -71,6 +71,15 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **Behandlung:** auf `main` muss es **bleiben** (Bytegleichheit; der Heap-Inhalt ist Teil des Originalverhaltens). Auf `mutos-plus`: `p->refc = 0` bzw. echte Knotennummerierung (V7 `jumpsw`-Schritt) in `input()` setzen -- das aendert dann die djnz-Entscheidung gegenueber dem Original und ist dort bewusst zu pruefen.
 * **Nicht geprueft:** ob weitere Knotenfelder unbelegt gelesen werden (`ref` wird nur nach `op <= JSW` gelesen, stichprobenhaft).
 
+### F7 Kernel `smount`/`sumount`: Puffer ueberleben `umount` (Diskettenwechsel liefert alten Superblock)
+
+* **Ort:** `kernel/c/sys3.c`, `smount()` liest den Superblock mit `bread`; `sumount()` schreibt aus (`update()`), entwertet aber keine Puffer des Geraets.  UNIX V7 (`original/unix-v7/usr/sys/sys/sys3.c`) macht es ebenso.
+* **Fehler:** Nach `umount`, Diskettenwechsel und `mount` kommen Superblock und weitere Bloecke aus dem Puffercache, solange sie nicht verdraengt sind (`NBUF` = 20).  Freiliste und Inodes der alten Diskette koennen dann auf die neue geschrieben werden.
+* **Im Original verdeckt:** wenige andere Blockzugriffe zwischen `umount` und `mount` verdraengen die Puffer (*Annahme*).
+* **Gemessen (2026-12-08, Branch `mutos-plus`, ueber CP/A):** mit einem Kernel, dessen `bio.c`/`sys3.c` unveraendert sind (K6.1, sha256 `537b2648...`), sah `mount` nach zwei Wechseln dreimal die erste Diskette; eine falsche Diskette liess sich einhaengen und wurde beschrieben (`tests/test_plus_cpa_k62c.py` und `doc/plus/cpa.md` auf `mutos-plus`, Commit `cdf44c7`).  *Nicht gemessen:* der ausgelieferte `mutos_1216` und der UDOS-Weg (*abgeleitet* aus dem gleichen Quelltext).
+* **Auf `main`:** bleibt (gehoert zum Original).  **Bedienung:** nach einem Diskettenwechsel vor `mount` neu starten oder viel anderes lesen.
+* **Behoben auf `mutos-plus`:** `binval(dev)` (`bio.c`) in `smount` vor dem `bread`, nur mit `-DPLUSCFG`.
+
 ## 2. Gleiches Schadensbild, aber Fehler der Rekonstruktion (behoben)
 
 Zur Abgrenzung -- diese Faelle sahen aus wie F1, lagen aber an uns:

@@ -124,6 +124,27 @@ Reihenfolge danach:
    Rest laut `wk_w10ao.md`: 8 fehlende BSS-Bytes (verschieben ~23 Datenadressen), Blocklage in `cexpr`, `cbranch`, `getree`,
    fehlende `BIT`-Umsetzung in `unoptim` (494C), fremdes `atof`.  Ziel: c1 mit xcc bytegleich (`XCC_GLEICH`).
 2. **W7-Fortsetzung: as-Quelle.**  as mit xcc 4140/5891, Normalbau 4155/5891 (`wk_w10ac.md`); as_code nur mit c2x-Schalter `S`.
+   *Messung 2026-12-07 (W7v, `bau as --xcc --libc alt`, 411 s, `vergleich as --ist neu_x`):* text 21596 gegen 22092, data 13718 gegen 13706, bss 17724 gegen 17744;
+   Befehle 5462 gegen 5891 (429 fehlen), 4140 gleich, 725 Bloecke; nur 3386 von 35798 Byte an gleicher Stelle.  Groesste Luecken: `main` (0030, Original 2468 B, gebaut 2784 B)
+   und der Kodierer `encode` (1C0C, Original 4512 B), in der Berichtsliste 136 Bloecke; die Funktionsfolge verschiebt sich dahinter (Original 96, gebaut 89 Funktionen mit `csv`-Rumpf).
+   Das ist Quellarbeit an hunderten Stellen (anders als c1, wo 23 Bloecke blieben) -- Vorschlag: je Funktion mit Schnipseln im Gast (Weg W6n, `wk_w6n.md`), zuerst die kurzen Funktionen 1330-1BDA, dann `encode`.
+   *Stand 2026-12-07 nach vier Baeuen:* 4216/5891 Befehle gleich, 709 Bloecke, text 21290.  Erledigt: 79 leere yacc-Aktionen entfernt (`main` hat jetzt Originalgroesse 2468 B),
+   `cmp8`, `mkopnd`, `labsym` (`switch` statt `if`), `mkpair` (bis auf ein ueberzaehliges `and r3,#%FFFF`, braucht spaeter eine c2x-Regel).  Offen im kurzen Bereich: 0AA8 (+20 B),
+   13C8 (Blocklage; Bericht und Arbeitsweg `wk_w7v.md`); danach `encode` (3556 von 4512 B, groesste Luecke) und die Funktionen ab 2DCC.
+   *W7w 2026-12-07 (`wk_w7w.md`):* `encode` BEFEHLSGLEICH (4512 B): das Original-`encode` ist unoptimierte c1-Ausgabe (eigenes `noopt`-Modul `as_code.c`,
+   Rest nach `as_emit.c`); dazu `segch[]` = "*ATDB" als benanntes Feld (68DC).  text 22246, data 13700 (Original 22092 / 13706); 6564 von 35798 Byte an gleicher Stelle.
+   Danach Modulgrenzen aus der Datenlage: setcon..symdump ein Modul (`as_main.c`), symout..clsini zu `as_dir.c`; 31EC = `tracel` ergaenzt.  text 22310, data 13738
+   (+32 B: zwei doppelte Fehlermeldungen in `exprdo`/`asmdir`), 4659/5891 matching.  Dann `exprdo` GLEICH, `secdir` bis auf eine c2x-R5-Stelle; 4713/5891, data 13680.
+   Dann `yylex` (0AA8) bis auf 4 B Blocklage, R3/R5/R10/R32 fuer as aus (`as` jetzt ganz mit dem ausgelieferten c2), `secdir` gleich; 4756/5891.
+   Dann 13C8 und ab 2DCC: `plzlook`, `symdef`, `passini`, `main`, `nodeset` (gehoert zu `as_dir`) gleich; 4858/5891.
+   Dann 448A = `tabmsg` (nie aufgerufen, die 26 B Daten), hashfind.. als optimiertes Modul `as_hash.c`, R42 aus: text 22092 und data 13706 = Original,
+   5011/5891, 20392 B an gleicher Stelle.
+   Dann BSS-Definitionen nach `as_y.c` (ld ordnet Commons nach erster Begegnung): BSS bis `environ` wie im Original, 5521/5891.
+   Dann `static` Puffer D0F0/D0FA in `as_main.c` (ld: Commons, dann das `.bss` jedes Moduls): bss 17744 und data = Original, text -2; 5526/5891.
+   Dann `inlist`/`iniput` als Quellformen (Zwoelfter Schritt) und c2xas-Regeln D fuer `yylex`/`cpool`/`mkpair` (Dreizehnter Schritt): text 22092 = Original, 33830 von 35798 Byte gleich, 5616/5891;
+   Vierzehnter Schritt (Korrektur: der Rest war NICHT nur Daten): `fnvergleich.py fdiff` zeigt Code-Abweichungen; `input`, `cmp8`, `secsel`, `stpush`, `inibyte`, `opclass`, `labsym` als Quellformen, 34358 von 35798 Byte gleich.
+   Fuenfzehnter Schritt (2026-12-09): `as_dir.c` war im Original zwei Module (`as_ini.c` ab `zl1`; Zeichenpool-Lage), `zl0` statt `""`, `stderr` in `as_y.c`, Tabellen-Defaults in `encode`, `kwlook`/`iniput`/`symdump`/`opclass` als Quellformen:
+   **`as` BYTEGLEICH, 35798 von 35798** (`bau as --xcc --libc alt`), in `XCC_GLEICH` (54 Programme); offen von W7w nur noch das Mergen des Zweigs (`wk_w7w.md`).  Werkzeug fuer spaetere c2-Arbeit (Quellformen, c2x-Regeln ohne Gastlauf): `doc/werkzeugkette/hostc2.md`.
    Ziel: as mit xcc bytegleich.
 3. **ERLEDIGT 2026-12-07 (W10ar, `wk_w10ar.md`): 52 von 55 Programmen mit xcc bytegleich; offen c1, as, adb.**  (Auftrag war:) **Die 9 uebersehenen Programme mit xcc bytegleich machen** (Entscheidung Projektinhaber 2026-12-03; Pflicht wie c1, as, adb).
    Sie sind im Normalbau (Original-Kette + Host-c2-Modell) bytegleich, wurden mit xcc aber nie gebaut; ihre c2-Regeln fehlen in c2x:
