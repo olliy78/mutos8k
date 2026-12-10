@@ -569,7 +569,7 @@ def c2_cpp_hz(s):
     return "\n".join(out), {"R117": n}
 
 
-def c2_cpp_s(s, r110=True):
+def c2_cpp_s(s, r110=True, pre=False):
     """Rules R101-R129 (R113 since W10am) for `usr/lib/cpp` ONLY (doc/userspace/wk_w2.md), applied after c2_emu_s (standard model R1-R91).  MODEL of the old c2.
       R101  two consecutive stores of one register variable to globals, `ld M1,rV ; ld M2,rV` (V7 `outp = inp = p;`), and the form the
             standard model makes of it, `ld r2,rV ; ld M1,r2 ; ld M2,rV`  ->  `ld r2,rV ; ld M1,r2 ; ld M2,r2` (both stores through r2)
@@ -703,10 +703,27 @@ def c2_cpp_s(s, r110=True):
             i += 2
             continue
         m = re.match(r"inc\t(r(?:8|9|1[0-3])),#%1$", a)
-        if m and i + 1 < len(z) and re.match(r"ldb\t@r2,#%[0-9A-F]+$", z[i + 1]) and not (out and out[-1] == "ld\tr2," + m.group(1)):
+        if (m and i + 1 < len(z) and (re.match(r"ldb\t@r2,#%[0-9A-F]+$", z[i + 1]) or (pre and i + 2 < len(z) and re.match(r"ldk?\tr3,#%[0-9A-F]+$", z[i + 1]) and z[i + 2] == "ldb\t@r2,rl3"))
+                and not (out and out[-1] == "ld\tr2," + m.group(1))):
             out.append("ld\tr2," + m.group(1))
             n["R104"] += 1
             out.append(a)
+            i += 1
+            continue
+        m = re.match(r"ld[k]?\tr([23]),#%([0-9A-F]+)$", a)
+        if pre and m and i + 1 < len(z) and z[i + 1].startswith("ldb\t") and z[i + 1].endswith(",rl" + m.group(1)):
+            out.append(a)       # K1: R102 already done before the optimiser (c2x order); only the repeated constant goes away
+            i += 1
+            continue
+        m = re.match(r"ldb\t(.+),rl([23])$", a)
+        if pre and m and out and re.match(r"ld[k]?\tr%s,#%%[0-9A-F]+$" % m.group(2), out[-1]):
+            ld = out[-1]
+            k = int(ld.split("#%")[1], 16)
+            if cst == (m.group(2), k):
+                out.pop()
+            out.append(a)
+            cst = (m.group(2), k)
+            n["R102"] += 1
             i += 1
             continue
         m = re.match(r"ldb\t([^,]+),#%([0-9A-F]+)$", a)

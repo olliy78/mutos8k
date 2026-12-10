@@ -89,3 +89,20 @@ def test_c2_program_takes_no_rule_letter():
     import xcc
     g = _g()
     assert g.c2x_flags("c2", xcc.REGELN, ("R3",)) == ""
+
+
+def test_host_deny_covers_every_group_letter():
+    """K1: pipeline.xcc_pruefe_flags refuses ANY group letter (also E P 1 2 M H B K D, which c2x itself ignores silently) that the variant lacks."""
+    import pipeline
+    import pytest
+    g = _g()
+    for var, defs in g.VARIANTEN.items():
+        ok = g.variante_erlaubt(var)
+        for grp, letters in g.GRUPPENBUCHSTABEN.items():
+            for c in letters:
+                if c in ok:
+                    pipeline.xcc_pruefe_flags("x", c, var)
+                else:
+                    with pytest.raises(SystemExit):
+                        pipeline.xcc_pruefe_flags("x", c, var)
+    pipeline.xcc_pruefe_flags("x", {"a.c": None, "b.c": "pcm"}, "c2x")      # general letters and None are fine
