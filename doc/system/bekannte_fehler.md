@@ -1,6 +1,6 @@
 # Bekannte Fehler im Originalcode (latente Fehler)
 
-Stand 2026-11-23.  Gesammelt bei der Rekonstruktion der Werkzeugkette (Plan 52, W7 `as`, W10 `c2`/`c2x`).
+Stand 2026-12-10.  Gesammelt bei der Rekonstruktion der Werkzeugkette (Plan 52, W7 `as`, W10 `c2`/`c2x`).
 
 Gemeint sind Fehler, die **im Original stecken**, dort aber nicht wirken, weil die konkrete Anordnung im Speicher oder die
 Laufzeitumgebung sie verdeckt.  Sie werden sichtbar, sobald sich Anordnung oder Compilerregeln aendern (anderer `c2`-Stand,
@@ -79,6 +79,15 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **Gemessen (2026-12-08, Branch `mutos-plus`, ueber CP/A):** mit einem Kernel, dessen `bio.c`/`sys3.c` unveraendert sind (K6.1, sha256 `537b2648...`), sah `mount` nach zwei Wechseln dreimal die erste Diskette; eine falsche Diskette liess sich einhaengen und wurde beschrieben (`tests/test_plus_cpa_k62c.py` und `doc/plus/cpa.md` auf `mutos-plus`, Commit `cdf44c7`).  *Nicht gemessen:* der ausgelieferte `mutos_1216` und der UDOS-Weg (*abgeleitet* aus dem gleichen Quelltext).
 * **Auf `main`:** bleibt (gehoert zum Original).  **Bedienung:** nach einem Diskettenwechsel vor `mount` neu starten oder viel anderes lesen.
 * **Behoben auf `mutos-plus`:** `binval(dev)` (`bio.c`) in `smount` vor dem `bread`, nur mit `-DPLUSCFG`.
+
+### F8 Kernel `wakeup()`: verschachteltes `wakeup(&runout)` zerschneidet `runq` (lauffaehige Prozesse gehen verloren)
+
+* **Ort:** `kernel/c/slp.c`, `wakeup()` (Kernel `19A8`) mit `setrun()` (`1A7C`); UNIX V7 (`original/unix-v7/usr/sys/sys/slp.c`, `wakeup`/`setrun`) ist gleich.
+* **Fehler:** `wakeup(chan)` laeuft die Hash-Kette `slpque[HASH(chan)]` mit Vorgaenger `q` ab und ruft fuer jeden Treffer `setrun(p)`.  Ist `p` ausgelagert und schlaeft der Swapper auf `runout`, ruft `setrun` selbst `wakeup(&runout)`.  Liegt `&runout` in **derselben** Kette, nimmt dieses innere `wakeup` den Swapper heraus und haengt ihn in `runq` -- ist der Swapper gerade `q`, schreibt das aeussere `wakeup` beim naechsten Treffer `q->p_link = p->p_link` in den `runq`-Zeiger des Swappers: alle in `runq` hinter ihm stehenden Prozesse (`SRUN`, im Speicher) sind abgehaengt und werden nie mehr ausgewaehlt.  Das System steht im Leerlauf.
+* **Im Original verdeckt:** es braucht eine Hash-Kollision (`HASH(x) = (x >> 5) & 077`) zwischen `&runout` und dem Kanal, auf dem ein ausgelagerter Prozess schlaeft, und einen schlafenden Swapper davor in der Kette.  Im ausgelieferten `mutos_1216` liegt `runout` bei `8DD8` (Kette 46); dieselbe Kette hat der Pipe-Kanal `ip+2` des Inode-Eintrags 46 (`9DC8`) -- *abgeleitet* aus den Adressen, im Original nicht ausgeloest.
+* **Gemessen (2026-12-10, Branch `mutos-plus`, ueber CP/A):** der Swap-Lasttest (`tests/test_plus_cpa_k65.py::test_wurzel_format*`) haengt reproduzierbar, sobald die BSS so liegt, dass `runout` und der Pipe-Kanal der wartenden Kinder kollidieren (dort Kette 63); Schreibueberwachung auf `runq`, `slpque` und `p_link` zeigt genau die beschriebene Folge (`doc/plus/gastbau.md` §17 auf `mutos-plus`).
+* **Auf `main`:** bleibt (gehoert zum Original).
+* **Behoben auf `mutos-plus`:** `wakeup` beginnt nach jedem `setrun` wieder am Kopf der Kette (wie 4BSD, `goto restart`), nur mit `-DPLUSCFG` (`slp.o`).
 
 ## 2. Gleiches Schadensbild, aber Fehler der Rekonstruktion (behoben)
 
