@@ -7,7 +7,9 @@ Result files in DIR (default userspace/w9/work):
   usr_A.hfe  usr disk with cc cpp c0 c1 c2 as ld replaced (original libc.a, crt0.o, mcrt0.o)
   usr_B.hfe  A plus libc.a / crt0.o / mcrt0.o from our member objects (userspace/libc/work/bau, needs `wk_w8.py cbau/sbau`)
   cmd_A.hfe  cmd disk with ar nm size strip replaced
-Use them with  MUTOS_USR_DISK=.../usr_B.hfe  (and MUTOS_CMD_DISK) -- hook in tools/kernel/gast_as.py disk().
+  root_A.hfe root disk (W9b): every root program of pipeline.PROGRAMME (sh init login getty mount umount sync cat stty date ls)
+             replaced by its guest build (sh: v7fix.bin, else neu_x.bin)
+Use them with  MUTOS_USR_DISK=.../usr_B.hfe  (and MUTOS_CMD_DISK, MUTOS_ROOT_DISK) -- hook in tools/kernel/gast_as.py disk().
 Mode, owner and mtime of the original entries are kept (disktool attr); a binary that differs from the original is NOT installed
 (the original stays, the table says so), so every disk is a superset of the proof "built == original".
 """
@@ -25,10 +27,16 @@ REPO = emu.repo()
 SKIP = 77
 USR = "a5120_mutos8000_usr_mfm.hfe"
 CMD = "a5120_mutos8000_cmd_mfm.hfe"
+ROOT = "a5120_mutos8000_root_mfm.hfe"
 # (disk, path on the disk, program whose guest build is installed there)
 BINARIES = [("usr", "bin/cc", "cc"), ("usr", "lib/cpp", "cpp"), ("usr", "lib/c0", "c0"), ("usr", "lib/c1", "c1"),
             ("usr", "lib/c2", "c2"), ("usr", "bin/as", "as"), ("usr", "bin/ld", "ld"),
             ("cmd", "bin/ar", "ar"), ("cmd", "bin/nm", "nm"), ("cmd", "bin/size", "size"), ("cmd", "bin/strip", "strip")]
+# W9b: root programs (same list as pipeline.PROGRAMME, disk "root"); the built file is neu_x.bin, for sh the variant v7fix.bin
+BINARIES += [("root", "bin/sh", "sh"), ("root", "etc/init", "init"), ("root", "bin/login", "login"), ("root", "etc/getty", "getty"),
+             ("root", "etc/mount", "mount"), ("root", "etc/umount", "umount"), ("root", "bin/sync", "sync"),
+             ("root", "bin/cat", "cat"), ("root", "bin/stty", "stty"), ("root", "bin/date", "date"), ("root", "bin/ls", "ls")]
+VARIANTE = {"sh": "v7fix"}
 LIBC_WORK = os.path.join(REPO, "userspace", "libc", "work")
 
 
@@ -90,7 +98,7 @@ def ersetzen(img, dateien):
 
 
 def gebaut(prog):
-    p = os.path.join(REPO, "userspace", prog, "work", "bau", "neu_x.bin")
+    p = os.path.join(REPO, "userspace", prog, "work", "bau", VARIANTE.get(prog, "neu_x") + ".bin")
     return open(p, "rb").read() if os.path.isfile(p) else None
 
 
@@ -118,8 +126,8 @@ def libc_b():
 def bau(work):
     os.makedirs(work, exist_ok=True)
     tmp = tempfile.mkdtemp(prefix="w9h_")
-    imgs = {"usr": orig_disk(USR), "cmd": orig_disk(CMD)}
-    ersatz = {"usr": {}, "cmd": {}}
+    imgs = {"usr": orig_disk(USR), "cmd": orig_disk(CMD), "root": orig_disk(ROOT)}
+    ersatz = {"usr": {}, "cmd": {}, "root": {}}
     zeilen = []
     for disk, pfad, prog in BINARIES:
         o = holen(imgs[disk], pfad, os.path.join(tmp, disk))
@@ -131,7 +139,7 @@ def bau(work):
             zeilen.append((disk, pfad, len(o), len(g), "identical, replaced"))
         else:
             zeilen.append((disk, pfad, len(o), len(g), "DIFFERENT, original kept"))
-    for disk, name in (("usr", "usr_A"), ("cmd", "cmd_A")):
+    for disk, name in (("usr", "usr_A"), ("cmd", "cmd_A"), ("root", "root_A")):
         shutil.copyfile(imgs[disk], os.path.join(work, name + ".hfe"))
         if ersatz[disk]:
             ersetzen(os.path.join(work, name + ".hfe"), ersatz[disk])
@@ -154,7 +162,7 @@ def bau(work):
     print("%-4s %-22s %7s %7s  %s" % ("disk", "file", "orig", "built", "result"))
     for z in zeilen:
         print("%-4s %-22s %7s %7s  %s" % z)
-    for d in ("usr_A", "usr_B", "cmd_A"):
+    for d in ("usr_A", "usr_B", "cmd_A", "root_A"):
         print(run(dt(), "check", os.path.join(work, d + ".hfe")).strip().splitlines()[-1], "<-", d)
     return 0
 
