@@ -1,0 +1,65 @@
+Stufe 1: 230 von 230 C-Funktionen verwendet, 2 Segmente (1 C)
+Mitgebundene Datenstuecke: 0, 0 Byte
+Text 34650 Byte (Original 34650), Daten 1638 Byte (Original 1638), Auffuellung bis 8DC0: 0 Byte
+Quellen/Objekte fuer den Gast: 4 Dateien, 92974 Byte
+Gast-Laufzeit (Wanduhr): 60 s, Protokoll /home/olliy/projects/mutos8k/.claude/worktrees/w9a/userspace/w9/k_A/gast/lauf.log
+lk: Text 34650 Daten 19196 bss 0
+Kernel: Text+Daten 36288 Byte (Original 36288), Datei 36352 Byte, Ende der Daten 8DC0, BSS bis D256 (Grenze D256)
+Gesamt: BYTEGLEICH (0 Byte ungleich; erste bei )
+Boot-Test Laufzeit (Wanduhr): 73 s, Protokoll /home/olliy/projects/mutos8k/.claude/worktrees/w9a/userspace/w9/k_A/boot/lauf.log
+--- ls -l / >/tmp/b1 2>&1  (ok)
+total 8
+-rw-rw-r-- 1 root      108 Jan  9  1986 .profile
+drwxrwxrwx 2 root      144 Jan  9  1986 bin
+drwxrwxrwx 2 root      336 Jan  9  1986 dev
+drwxrwxrwx 2 root      192 Jan  9  1986 etc
+drwxrwxrwx 2 root      640 Dec 10 18:20 mnt
+drwxrwxrwx 2 root       48 Oct 26 13:02 tmp
+drwxrwxr-x 5 root       80 Jan  9  1986 usr
+--- (ls /etc | cat) >/tmp/b2 2>&1  (ok)
+getty
+group
+init
+motd
+mount
+mtab
+passwd
+ttys
+umount
+utmp
+--- (cat t.c | cat | cat) >/tmp/b3 2>&1  (ok)
+int f(a)
+int a;
+{
+	return a + 1;
+}
+--- cc -c t.c >/tmp/b4 2>&1  (ok)
+
+--- ls -l t.o >/tmp/b5 2>&1  (ok)
+-rw-rw-r-- 1 root      164 Oct 26 13:05 t.o
+--- date >/tmp/b6 2>&1  (ok)
+Mon Oct 26 13:06:16 GMT 2026
+--- (cat t.c >/tmp/e1; cat /tmp/e1; ls -l /tmp/e1) >/tmp/b7 2>&1  (ok)
+int f(a)
+int a;
+{
+	return a + 1;
+}
+-rw-rw-r-- 1 root       35 Oct 26 13:06 /tmp/e1
+--- (cc t2.c; a.out; a.out | cat) >/tmp/b8 2>&1  (ok)
+summe = 5050
+summe = 5050
+--- (cc -O -c prf.c; ls -l prf.o) >/tmp/b9 2>&1  (ok)
+-rw-rw-r-- 1 root     1600 Oct 26 13:12 prf.o
+--- ps >/tmp/b10 2>&1  (ok)
+tty owner     pid status      size cptime     command
+--- -----     --- ------      ---- ------ --- -------
+% -             0 SLP*runout    0k  13:30 97% system scheduler 
+  ->            1 slp proc[01] 64k   0:01     /etc/init 
+C -             2 slp*proc[02] 64k   0:03     -sh  
+  ->           49 RUN*         64k   0:01  2% ps
+--- (ls -l /dev/lp; cat t.c >/dev/lp && ls -l t.c; cat t.c t.c t.c t.c >/dev/lp && ls -l t.c) >/tmp/b11 2>&1  (ok)
+crw-rw-r-- 1 root    5,  0 Jan  9  1986 /dev/lp
+-rw-r--r-- 1 root       35 Dec 10 18:20 t.c
+-rw-r--r-- 1 root       35 Dec 10 18:20 t.c
+timeout -k 30 3000 python3 -I tools/kernel/gesamtbau.py --arbeit   --xcc  1   1394.88s user 134.00s system 378% cpu 6:43.51 total

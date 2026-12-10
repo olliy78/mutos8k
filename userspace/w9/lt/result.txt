@@ -1,0 +1,4 @@
+ls: orig-libc == B-libc (9620 B)
+ed: orig-libc == B-libc (11410 B)
+od: orig-libc == B-libc (6918 B)
+finished
