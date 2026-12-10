@@ -30,7 +30,7 @@ def _cpp(defs):
 
 
 # groups whose letter the variants without it do not refuse inside c2x (see the module docstring)
-KEIN_XDENY = ("C2X_ED", "C2X_CPP", "C2X_C1", "C2X_K", "C2X_AS")     # W7w: D (c2xas) host-side only, like E
+KEIN_XDENY = ()     # K2: every group letter is refused inside c2x (patch wk_k1_xdeny.patch)
 
 
 def test_program_gets_variant_with_its_letters():
