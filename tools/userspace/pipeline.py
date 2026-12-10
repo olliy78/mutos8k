@@ -311,9 +311,7 @@ def xcc_einstellung(name, v):
     # W7w (experiment): XCC_C2X_VAR / XCC_EXTRA_LETTERS select another c2x variant and add letters (e.g. c2xas + D for `as`)
     var = os.environ.get("XCC_C2X_VAR", var)
     fl += os.environ.get("XCC_EXTRA_LETTERS", "")
-    fremd = set(fl) & set("".join(c2gegen.GRUPPENBUCHSTABEN.values())) - set(c2gegen.variante_erlaubt(var))
-    if fremd:
-        raise SystemExit("%s: flags %s need another c2x variant than %s" % (name, "".join(sorted(fremd)), var))
+    xcc_pruefe_flags(name, fl, var)     # K1: one check for all group letters (was inline, same message)
     bins = {"xcc": os.path.join(U.REPO, "userspace", "cc", "work", "bau", "xcc_c2_s.bin"),
             "c2x": c2gegen.c2x_bin(var)}
     for b in bins.values():
@@ -328,6 +326,19 @@ ADB_B_MODULE = ("format.c",)
 AS_D_MODULE = ("as_misc.c", "as_lex.c", "as_dir.c")
 
 
+def xcc_pruefe_flags(name, flags, var=None):
+    """K1: the host side of `xdeny` for ALL group letters (c2x itself refuses only f h i j y b l V; E P 1 2 M H B K D it ignores silently):
+    a letter of a rule group that the c2x variant of the program lacks aborts the build.  `flags` is a string or a {module: string|None} dict."""
+    import c2gegen
+    var = var or os.environ.get("XCC_C2X_VAR", c2gegen.c2x_variante(name))
+    alle = set("".join(c2gegen.GRUPPENBUCHSTABEN.values()))
+    erlaubt = set(c2gegen.variante_erlaubt(var))
+    for f, fl in (flags.items() if isinstance(flags, dict) else [("*", flags)]):
+        fremd = (set(fl or "") & alle) - erlaubt
+        if fremd:
+            raise SystemExit("%s: flags %s (%s) need another c2x variant than %s" % (name, "".join(sorted(fremd)), f, var))
+
+
 def xcc_je_modul(name, v, ar, einst):
     """W10y: per-module selection for `bau --xcc`.  A module whose `cc -O -S` text (work/bau/neu_s/<module>.s, plain build) has no site
     of any rule with a c2x letter (host model c2gegen.modell = the program's own rule set) gets flag None = built by plain `cc -O`
@@ -335,7 +346,9 @@ def xcc_je_modul(name, v, ar, einst):
     (F5).  Modules with a site keep the program's full letter set (as before W10y).  Single-file programs and missing .s texts: unchanged."""
     import c2gegen
     if name == "c1":       # W6: plain cc -O everywhere; only c12.c has the one BIT site c2x must undo (letter B of c2xc1)
-        return dict(einst, flags={"c10.c": "B", "c11.c": None, "c12.c": "B", "c13.c": None})
+        fl = {"c10.c": "B", "c11.c": None, "c12.c": "B", "c13.c": None}
+        xcc_pruefe_flags(name, fl)
+        return dict(einst, flags=fl)
     bd = os.path.join(ar, "bau", "neu_s")
     if not os.path.isdir(bd):       # W10ar: sh is built from the variant v7fix (plain cc -O texts in v7fix_s)
         bd = os.path.join(ar, "bau", "v7fix_s")
@@ -362,6 +375,7 @@ def xcc_je_modul(name, v, ar, einst):
         for f in AS_D_MODULE:       # measured on the host: with the as letters and without D the output equals the shipped c2 (byte for byte)
             if f in fl:
                 fl[f] = (fl[f] or einst["flags"]) + "D"
+    xcc_pruefe_flags(name, fl)      # K1: also the per-module letters (c1: B, adb: b, as: D) against the variant
     return dict(einst, flags=fl)
 
 
