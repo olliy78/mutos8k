@@ -318,3 +318,41 @@ Neuer Kernelcode (`rkioctl`, `rkfmt`, Zaehler `rkmnt` in `rkopen`/`rkclose`, Son
 Platz und BSS-Lage (§13/§14, Swap-Lasttest) zugleich: `fdioctl` (426 B) entfaellt unter `-DPLUSCFG` (`dev0.c`, `conf.c`: `cdevsw[10].d_ioctl = nodev`, `dev0.o` mit `-DPLUSCFG`); text 34 996, data 1 648, BSS ab `8F24H` (nicht `8FD8H`); die Fuelldatei `char fdpad[180] = {1}` (`kernel/plus/daten.c`) bringt Text + Daten wieder auf `8FD8H`.
 Gemessen (`gastbau.py bauen`, 2026-12-10): `lk: text 34996 data 1828 bss 16780`, BSS `8FD8H..D164H` (Grenze `D266H`), Kerneldatei 36 864 B, Kennung `MUTOS-PLUS 1.0 2` bei `023EH`.  Swap-Lasttest (`test_plus_cpa_k65.py -k wurzel_format`, 3 Tests): bestanden (688 s).
 Rundlauf ohne `-DPLUSCFG`: `rk` 13/13, `machdep` 4/4, `main` 3/3, `bio` 19/19, `sys3` 8/8, `dev0` 11/11 (`OHNE_O=1`, enthaelt `fdioctl` 426 B gleich).
+
+## 16. Fixpunkt nach Plan 57 und das offene BSS-Problem (2026-12-10)
+
+**Fixpunkt** (`gastbau.py fixpunkt --arbeit DIR`, Stand `1bca9f1`, Kernel mit `rkioctl`/`fdpad`): `FIXPUNKT: ja`, Exit 0 (*gemessen*, Lauf vom 2026-12-10).
+
+### 16.1 Das Problem (*gemessen*, Ursache *nicht geklaert*)
+
+Der Swap-Lasttest `tests/test_plus_cpa_k65.py::test_wurzel_format0[*]` / `test_wurzel_format1` (vier bzw. acht Kinder mit je 12 KB, die auslagern) haengt bei bestimmten Kernel-Bauten reproduzierbar:
+
+* Das Programm `swl` kommt nie zum Ende; im Haltezustand (Registerauszug) steht der U8001 im Leerlauf (`idle`, der Takt-Interrupt wird bedient).
+* Die Kinder sind `SRUN` + `SLOAD` und untereinander verkettet, aber **nicht in der Laufschlange `runq`** (*abgeleitet*): ein lauffaehiger Prozess ausserhalb von `runq` wird nie ausgewaehlt.
+* Es haengt **nur an den Adressen der BSS-Objekte**, nicht am Code:
+
+| Kernel | Beginn der BSS (Text + Daten) | Swap-Lasttest |
+|---|---|---|
+| K8 | 8F6EH | besteht |
+| K9.2, erster Bau (`rkfmt` + `swapcfg`) | 9002H | haengt |
+| K9.2, endgueltig (`swapcfg` allein) | 8FC8H | besteht |
+| K9.3, erster Bau (Kennzeichenkette, `-k9-5`) | 8FD8H | haengt |
+| Kontrolle: Quellen von K9.2 + 16 B initialisierte Daten in `daten.c`, **kein Codeunterschied** | 8FD8H | haengt |
+| K9.3 mit sieben Variablen (`L8DC2`, `_runrun`, `_rootdir`, `_runq`, `_lbolt`, `_time`, `_nblkdev`) ans BSS-Ende (`-k9-5b`) | 8FD8H | besteht |
+| Plan 57 F4 (`rkioctl`, `fdioctl` entfaellt, `fdpad[180]`) | 8FD8H, BSS bis D164H | besteht |
+
+* Mit dem Verschieben der sieben Variablen liegen alle BSS-Objekte ab `_nchrdev` wieder an den Adressen des K9.2-Kernels (der besteht).  Der K9.2-Kernel besteht auch mit dem neuen Lader: der Lader ist nicht die Ursache.
+* Die Kennzeichenkette und Lader/`mutoscpa`-Aenderungen sind es ebenfalls nicht (die Kontrolle ohne jeden Codeunterschied haengt).
+* Die fruehere Vermutung "Text + Daten ueber 9000H" (§13) ist **widerlegt** (§14): auch Kernel unter 9000H haengen.
+* Heute faengt nur `gastbau.py` die Abweichung ab: es bricht bei Text + Daten >= 9000H ab und **warnt bei BSS-Beginn != 8FD8H**.  Das ist kein Schutz vor dem Fehler, nur ein Hinweis, den Swap-Lasttest zu fahren.
+
+### 16.2 Verdacht (*Annahme*, ungeprueft)
+
+1. **Latenter Speicherfehler im Kernel:** irgendein Code schreibt ueber ein Array hinaus oder an eine falsche Adresse.  Im einen Layout trifft das ein harmloses Objekt, im anderen ein Objekt der Laufschlange.  Dafuer spricht: (a) die Kinder stehen auf `SRUN` ausserhalb von `runq`; (b) geholfen hat gerade das Verschieben von `_runq`, `_runrun`, `_lbolt`, `_time` u. a.; (c) 16 B zusaetzliche Daten ohne Codeaenderung genuegen zum Haengen.
+2. **Kandidaten fuer die Stelle** (nur Vermutung): Swap-/Puffer-Pfad (`swbuf1`/`swbuf2`, `bio.c` `swap`), `setrq`/`sched`/`swtch` (`slp.c`), die Mailbox bei D532H (die U880-Seite schreibt in Segment 0!), die EM-Konfigurationstabelle bei EB80H, `cfree` bei D590H (K6.1b).  Die Mailbox und die Tabelle liegen ausserhalb der BSS; ein Zeiger, der durch eine verschobene BSS-Adresse falsch wird, ist denkbar.
+3. **Seitengrenzen:** Lage von Objekten relativ zu 16-KB-Grenzen (`C000H`) oder zum EM-Fenster 4000H-7FFFH der U880-Seite (Puffer, die ein Fenster kreuzen).  Nicht untersucht.
+4. **Original-Kernel:** ob der Fehler schon im Original steckt (dann gehoert er in `doc/system/bekannte_fehler.md` auf `main`), ist nicht untersucht.
+
+### 16.3 Auftrag
+
+Analyse und Behebung: Plan `doc/plan/54d_bss_problem.md`.
