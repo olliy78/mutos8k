@@ -58,7 +58,7 @@ Die Kette laeuft im Gast (K1, `doc/werkzeugkette/k1_cc_im_gast.md`); Quellen ab 
 | W6 | `c1` (V7 `c10.c`-`c13.c`, `c1.h`, Z8000-`table.s`, `cvopt`) | W0, nach W4 (gemeinsame Header-Kenntnis `c0.h`/`c1.h`) | gross |
 | W7 | `as` (Z8000-Assembler, yacc) | W2 (yacc-Befund) | sehr gross; Ergebnis A ist zulaessig |
 | W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel |
-| W9 | **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
+| W9 | **erledigt 2026-12-10 (W9a/W9b)** **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
 | W10 | **Angepasste Werkzeugkette: `cc` mit waehlbarem `c2`, `c2` mit Schaltern fuer aeltere Staende** (eingeplant 2026-11-18, Abschnitt 6a; Vorrang vor W11, Entscheidung Projektinhaber) | W5 (c2-Quelle), W5e (Gegenprobe), W6 (c1) | gross, in kleinen Schritten |
 | W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
 
@@ -170,6 +170,7 @@ Reihenfolge danach:
 5. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
    *W9a 2026-12-10 (`wk_w9a.md`):* `usr`/`cmd`-Diskette aus den im Gast gebauten Binaries (`w9.py`, Haken `MUTOS_USR_DISK`): Kernel 230/230 bytegleich + Boot, sh/ed/ls `--xcc` bytegleich (Diskette A und B mit eigener libc.a: 111/140 Glieder G); ohne `--xcc` Original-libc == B-libc (ls/ed/od); offen: `xccalle` 55/55 mit Diskette B.
+   *W9b 2026-12-10 (`wk_w9b.md`):* auch `root`-Diskette mit den 11 Gast-gebauten Root-Programmen (`MUTOS_ROOT_DISK`); **`xccalle` 55/55 BYTE-IDENTICAL** mit root + usr B + cmd; Kernel 230/230 bytegleich + Boot; libc: die 29 nicht-G-Glieder sind in Text/Daten/BSS/Relokation gleich, nur Symboltabellen verschieden (`w9_libc.py`) -- **W9 erledigt**.
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)

@@ -1,0 +1,31 @@
+member    same  sect    sym    linked into
+getgrent  no    equal   equal/~ok ls:no ed:no od:no
+getpwent  no    equal   equal/~ok ls:no ed:no od:no
+timezone  no    equal   equal/~ok ls:no ed:no od:no
+popen     no    equal   equal/~ok ls:no ed:no od:no
+rdwr      no    equal   equal/~ok ls:yes ed:no od:yes
+scanf     no    equal   equal/~ok ls:no ed:no od:no
+doscan    no    equal   equal/~ok ls:no ed:no od:no
+fltpr     no    equal   equal/~ok ls:yes ed:no od:yes
+ecvt      no    equal   equal/~DIFF ls:yes ed:no od:yes
+flsbuf    no    equal   equal/~ok ls:yes ed:no od:yes
+endopen   no    equal   equal/~ok ls:yes ed:no od:yes
+execvp    no    equal   equal/~ok ls:no ed:no od:no
+getenv    no    equal   equal/~ok ls:no ed:no od:no
+getlogin  no    equal   equal/~ok ls:no ed:no od:no
+sleep     no    equal   equal/~ok ls:no ed:no od:no
+ttyslot   no    equal   equal/~ok ls:no ed:no od:no
+ttyname   no    equal   equal/~ok ls:no ed:no od:no
+atof      no    equal   equal/~DIFF ls:no ed:no od:no
+crypt     no    equal   equal/~ok ls:no ed:no od:no
+ctime     no    equal   equal/~ok ls:yes ed:no od:no
+calloc    no    equal   equal/~ok ls:no ed:no od:no
+malloc    no    equal   equal/~ok ls:yes ed:yes od:yes
+frexp     no    equal   equal/~ok ls:no ed:no od:no
+ldexp     no    equal   equal/~ok ls:no ed:no od:no
+l3        no    equal   equal/~ok ls:no ed:no od:no
+nlist     no    equal   equal/~ok ls:no ed:no od:no
+qsort     no    equal   equal/~ok ls:yes ed:no od:no
+rand      no    equal   equal/~ok ls:no ed:no od:no
+stty      no    equal   equal/~ok ls:yes ed:yes od:yes
+non-G members: 29
