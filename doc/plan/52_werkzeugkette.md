@@ -159,6 +159,8 @@ Reihenfolge danach:
    R80-R91/R113-R116 nach Lesen eher Regeln als Quellformen (*Annahme*), Schnipsel-Gastlauf K3.
    *K2 2026-12-10 (`wk_k2.md`):* c2x lehnt fremde Gruppenbuchstaben selbst ab (Exit 1); alle 12 Varianten neu gebaut (je +60..96 B), in main `userspace/c2/work/bau` installiert (alte in `vor_k2/`);
    Regression ohne Schalter 72/73 (`sh/fault` unter c2xc1 +9 B, schon vorher so); `xccalle` 55/55 bytegleich, Kernel `gesamtbau.py --xcc` 230/230, bootet.
+   *K3 2026-12-10 (`wk_k3.md`):* fuer R80-R91 und R113-R116 keine Quellform gefunden (34 Kandidaten an den getesteten Stellen; die Regelstellen stehen im V7-Text, der Unterschied liegt im aelteren c2); Regeln bleiben; R90 ist eine `x4cnt`-Folge.
+   **Punkt 4 damit abgeschlossen** bis auf `xpush` cpp.cpp (Modellluecke ohne Folgen fuer die Bytegleichheit, `wk_k1.md`).
    * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
    * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
    * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
