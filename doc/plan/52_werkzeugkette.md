@@ -154,7 +154,9 @@ Reihenfolge danach:
    **Gesamtziel:** alle 55 Programme in `PROGRAMME` mit xcc bytegleich (Stand 2026-12-03: 43; offen c1, as, adb und diese 9).
    adb ist noch nicht rekonstruiert (Z8000-Disassembler ohne Quelle, `cmd_s5.md`) und braucht zuerst eine Quellrekonstruktion.
    **ERLEDIGT 2026-12-09 (Plan 59, A0-A5): adb mit xcc BYTEGLEICH (27754/27754 B) -- alle 55 Programme in `XCC_GLEICH`.**
-4. **Kleinkram (Restliste W10):**
+4. **Kleinkram (Restliste W10):**  *K1 2026-12-10 (`wk_k1.md`, Host):* passwd-Punkt war Fehlablesung (`neu_c2_s` bytegleich, R69 feuert), as_code-Punkt hinfaellig (`as_code.c noopt` seit W7w), sync erledigt (W10ar);
+   Host-`xdeny` fuer alle Gruppenbuchstaben (`xcc_pruefe_flags`), c2x-Patch vorbereitet (`wk_k1_xdeny.patch`, Gastbau K2); `xpush` ed/mkfs ohne `--spezial`, Host 68/71, cpp.cpp bleibt offen (Schleifenblock `cotoken`, R1/R4/R5-Knotenzahlen);
+   R80-R91/R113-R116 nach Lesen eher Regeln als Quellformen (*Annahme*), Schnipsel-Gastlauf K3.
    * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
    * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
    * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
