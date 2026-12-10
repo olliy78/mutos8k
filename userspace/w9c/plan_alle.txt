@@ -1,0 +1,31 @@
+kap 205 KB, core 32256 B
+quell1: 200 KB  variants c2x
+   echo(7) rm(19) wc(14) cat(14) df(18) size(14) chmod(12) chown(19) clri(12) ln(14)
+quell2: 192 KB  variants c2x
+   mkdir(13) mknod(13) rmdir(14) pwd(16) kill(13) who(23) stty(17) umount(13) mount(14)
+quell3: 198 KB  variants c2x
+   init(19) login(33) ls(31) hex(15) pstat(22) mv(21)
+quell4: 189 KB  variants c2x
+   ncheck(27) nm(19) ar(28) cp(12) date(18) strip(13) od(16)
+quell5: 201 KB  variants c2x
+   pr(25) ps(26) tar(49) passwd(28) mt(15) sync(1)
+quell6: 193 KB  variants c2xas
+   as(136)
+quell7: 148 KB  variants c2xc0
+   c0(93)
+quell8: 175 KB  variants c2xc0
+   adb(120)
+quell9: 199 KB  variants c2xc1
+   cmp(14) dd(23) dcheck(24) icheck(30) mkfs(34) getty(6)
+quell10: 150 KB  variants c2xc1
+   sh(84)
+quell11: 203 KB  variants c2xc1
+   c1(137)
+quell12: 162 KB  variants c2xcc,c2xcpp
+   cc(19) cpp(58)
+quell13: 140 KB  variants c2xcv,c2xed
+   convert(23) ed(33)
+quell14: 160 KB  variants c2xhz
+   c2(104)
+quell15:  90 KB  variants c2xld
+   ld(35)
