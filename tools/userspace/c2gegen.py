@@ -370,14 +370,15 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
             # W10ag: tar/cc/c0 are modelled by their own rule functions ONLY (as in pipeline.py; c2x has the letter v for R92 and none for the rest), so the
             # model call needs tar/cc/c0=True, otherwise R92 is missing (tar).  mkfs/ed add letterless rules (R49-R59, ed rules) on top of the general ones:
             # only with spezial=True (--spezial), they would show as differences that are known gaps (xcc_luecken).
-            y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), spezial and n == "mkfs", spezial and n == "ed", n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
+            sp_mkfs, sp_ed = (spezial or "R49" in akt) and n == "mkfs", (spezial or "R80" in akt) and n == "ed"   # K1: the letterless program rules count whenever the rule set holds them (E, M)
+            y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), sp_mkfs, sp_ed, n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
             if n == "ld":   # W10af: R97-R100 are model rules of ld only (c2_ld_s), applied after c2_emu_s
                 y, _c3 = U.c2_ld_s(y)
             if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
                 y, _c3 = U.c2_cpp_s(y, False)
                 y, _c3 = U.c2_cpp_hz(y)   # W10am2: R117, the third member of a compare chain keeps its xorb (c2x -xP in rmove)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
-            if spezial and n == "ed":
+            if sp_ed:
                 # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
                 y, sn = relabel(y), relabel(sn)
             if y == sn:
