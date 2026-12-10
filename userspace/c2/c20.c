@@ -520,7 +520,7 @@ xcvpass()
 char	xl1[] = "pcmzkws73tr5T46W";
 char	xl2[] = "eandgSoquvfhijbl";
 
-#if !defined(C2X_LD) || !defined(C2X_CC) || !defined(C2X_C0) || !defined(C2X_CV)
+#if 1
 /* W10aj: refuse a switch whose rule group is not built into this c2x variant (exit 1) */
 xdeny(c)
 {
@@ -577,6 +577,26 @@ register char *s;
 #endif
 #ifndef C2X_CV
 		if (c == 'V')
+			xdeny(c);
+#endif
+#ifndef C2X_ED
+		if (c == 'E')
+			xdeny(c);
+#endif
+#ifndef C2X_CPP
+		if (c == 'P')
+			xdeny(c);
+#endif
+#ifndef C2X_C1
+		if (c == '1' || c == '2' || c == 'B' || c == 'M' || c == 'H')
+			xdeny(c);
+#endif
+#ifndef C2X_K
+		if (c == 'K')
+			xdeny(c);
+#endif
+#ifndef C2X_AS
+		if (c == 'D')
 			xdeny(c);
 #endif
 		for (i = 0; i < 16; i++) {
