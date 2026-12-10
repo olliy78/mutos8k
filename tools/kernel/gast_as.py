@@ -24,9 +24,10 @@ DISKS = os.path.join(WURZEL, "disks", "gebaut")      # fallback: emu.mutos_disk(
 
 def disk(name):
     """Finished guest disk (disks/gebaut, else the emulator's disks/a5120_16_MUTOS)."""
-    # W9a hook: MUTOS_USR_DISK / MUTOS_CMD_DISK replace the usr / cmd disk by a copy with the guest-built tool chain
+    # W9a hook: MUTOS_USR_DISK / MUTOS_CMD_DISK / MUTOS_ROOT_DISK replace the usr / cmd / root disk by a copy with the guest-built tool chain
     # (tools/userspace/w9.py); unset = unchanged behaviour.  The copies are read only here (callers copy before mounting).
-    for var, orig in (("MUTOS_USR_DISK", "a5120_mutos8000_usr_mfm.hfe"), ("MUTOS_CMD_DISK", "a5120_mutos8000_cmd_mfm.hfe")):
+    for var, orig in (("MUTOS_USR_DISK", "a5120_mutos8000_usr_mfm.hfe"), ("MUTOS_CMD_DISK", "a5120_mutos8000_cmd_mfm.hfe"),
+                      ("MUTOS_ROOT_DISK", "a5120_mutos8000_root_mfm.hfe")):     # W9b: root disk
         if name == orig and os.environ.get(var):
             return os.path.abspath(os.environ[var])
     return emu.mutos_disk(name)
