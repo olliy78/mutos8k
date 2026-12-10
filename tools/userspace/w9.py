@@ -66,6 +66,8 @@ def attrs(img, path):
 
 
 def holen(img, path, d):
+    if os.path.exists(os.path.join(d, path)):     # `get` refuses to overwrite
+        os.remove(os.path.join(d, path))
     run(dt(), "get", img, path, "--to", d)
     return open(os.path.join(d, path), "rb").read()
 

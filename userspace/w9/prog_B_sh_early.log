@@ -1,0 +1,8 @@
+xcc per module: plain cc -O for args.c blok.c builtin.c cmd.c ctype.c error.c fault.c io.c msg.c name.c setbrk.c stak.c
+xcc build of sh: -X{'args.c': None, 'blok.c': None, 'builtin.c': None, 'cmd.c': None, 'ctype.c': None, 'error.c': None, 'expand.c': 'H', 'fault.c': None, 'io.c': None, 'macro.c': 'H', 'main.c': 'H', 'msg.c': None, 'name.c': None, 'print.c': 'H', 'service.c': 'H', 'setbrk.c': None, 'stak.c': None, 'string.c': 'H', 'word.c': 'H', 'xec.c': 'H'}; model rules without a c2x letter: none
+v7fix: binary 18296 B, 548 s wall clock
+== B sh bau rc=0 553 s
+== v7fix
+header   original: text 16746 data 1534 bss 330 syms 0   built: text 16746 data 1534 bss 330 syms 0
+bytes    18280 of 18280 equal at the same offset (built image 18280 B)  => BYTE-IDENTICAL
+== B sh vergleich rc=0
