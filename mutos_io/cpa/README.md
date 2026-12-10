@@ -13,6 +13,9 @@ Branch `mutos-plus`; `mutos_io/src/`, `mutos_io/build.py`, `mutos_io/mutosio.bin
 * Plattenformate je MUTOS-Einheit (Plan 54a K6.2, `CFGTAB`+5..8): 0 = 26 x 128 / 8 x 512 wie bisher, 1 = WEGA `wega_ds80_9x512` (1440 Bloecke).  Rechenweg, Messwerte und die Grenze beim Diskettenwechsel: `doc/plus/cpa.md` §10.
 * Formatwahl (Plan 54a K6.6): `M8KCFG` fragt das Format je Einheit; `M8KBOOT` verlangt bei Typ 3 die Kennzeichenkette `MUTOS-PLUS <Version> <Faehigkeit>` an `023EH` des Kernels (seit K9.3; vorher die Marke `M8KCFG1`).  Anleitung "WEGA-Format benutzen": `doc/plus/cpa.md` §11.
 * Wurzel auf Format 1 (Plan 54a K6.5): `M8KCFG` laesst es fuer Einheit 2 zu; `M8KBOOT` verlangt dann Faehigkeit 2 der Kennzeichenkette (seit K9.3; vorher `M8KCFG2`, `doc/plus/cpa.md` §13, §17).
+* Diskettentypen seit Plan 54c K9.2: 1 = 26x128x77, 2 = 8x512x77 (Swap ab 352), 3 = WEGA 9x512x160; die frueheren Namen "Format 0/1" in den Zeilen davor meinen Typ 1/3.  Kennzeichenkette `MUTOS-PLUS <Version> <Faehigkeit>` bei 023EH (ersetzt die Marken `M8KCFG1/2`), Typ 2 am Original-Kernel durch Patch im Lader: `doc/plus/cpa.md` §16/§17.
+* Wurzelpruefung vor dem Kernelstart (Plan 54b K8): `doc/plus/cpa.md` §14.  8-Zoll-Variante `acht` (Plan 58, `boot8.hfe`): §15.  Formatieren unter MUTOS (Plan 57, Segment B936H, `format`): §18, `doc/plus/formatieren.md`.
+* Gesamtanleitung `M8KCFG`/Start: `doc/plus/m8kcfg_bedienung.md`.
 * `build.py` -- Bau aller `src/*.mac` (M80 + LINKMT ueber `tools/emu.py` -> `cpm_bau`); `m8kboot` ergibt `.com`, sonst `.bin`.
 
 ```
