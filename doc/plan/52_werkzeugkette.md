@@ -157,6 +157,8 @@ Reihenfolge danach:
 4. **Kleinkram (Restliste W10):**  *K1 2026-12-10 (`wk_k1.md`, Host):* passwd-Punkt war Fehlablesung (`neu_c2_s` bytegleich, R69 feuert), as_code-Punkt hinfaellig (`as_code.c noopt` seit W7w), sync erledigt (W10ar);
    Host-`xdeny` fuer alle Gruppenbuchstaben (`xcc_pruefe_flags`), c2x-Patch vorbereitet (`wk_k1_xdeny.patch`, Gastbau K2); `xpush` ed/mkfs ohne `--spezial`, Host 68/71, cpp.cpp bleibt offen (Schleifenblock `cotoken`, R1/R4/R5-Knotenzahlen);
    R80-R91/R113-R116 nach Lesen eher Regeln als Quellformen (*Annahme*), Schnipsel-Gastlauf K3.
+   *K2 2026-12-10 (`wk_k2.md`):* c2x lehnt fremde Gruppenbuchstaben selbst ab (Exit 1); alle 12 Varianten neu gebaut (je +60..96 B), in main `userspace/c2/work/bau` installiert (alte in `vor_k2/`);
+   Regression ohne Schalter 72/73 (`sh/fault` unter c2xc1 +9 B, schon vorher so); `xccalle` 55/55 bytegleich, Kernel `gesamtbau.py --xcc` 230/230, bootet.
    * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
    * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
    * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
