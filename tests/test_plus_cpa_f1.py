@@ -24,6 +24,14 @@ def _need():
         pytest.skip("emulator / CP/M tool chain / plain CP/A disk missing")
 
 
+def test_block_gleich_mutoscpa():
+    """The track writer of the test program is the block FMTRK of mutoscpa.mac (build.py --check checks the same)."""
+    q = (PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac").read_text(encoding="ascii")
+    i = (PROJECT_ROOT / "versuche" / "plus_cpa" / "fmtrk.inc").read_text(encoding="ascii")
+    a, e = "; ==== FMTRK BEGIN", "; ==== FMTRK END ===="
+    assert q[q.index(a):q.index(e)] == i[i.index(a):i.index(e)]
+
+
 def test_quelle_uebersetzt(tmp_path):
     _need()
     meld = []

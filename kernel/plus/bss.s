@@ -76,5 +76,7 @@ G	_runq	A[%2 B]
 G	_lbolt	A[%2 B]
 G	_time	A[%4 B]
 G	_nblkdev	A[%2 B]
+! Plan 57 F4: block device opens per unit (rkopen/rkclose, -DPLUSCFG); at the end like the 16 bytes above !
+G	_rkmnt	A[%4 B]
 $SDEFAULT
 end bss

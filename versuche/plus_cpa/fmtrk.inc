@@ -4,7 +4,7 @@
 ; In:  FZ_DRV = BIOS logical drive (0 = A:), FZ_MODE = 0 MFM / 1 FM, FZ_NSEC, FZ_N (size code 0..3), FZ_G3 (gap 3 length),
 ;      FZ_C (cylinder), FZ_H (head 0/1), FZ_FILL (data byte), FZ_ILP = list of the sector IDs (FZ_NSEC bytes) or 0 = 1..NSEC.
 ;      Outside this block: FZ_FILLB (n+2 bytes of buffer, n = 128 << FZ_N).
-; Out: A = 0 and Z when good, else an error letter ('W' write protected, 'D' BIOS could not position, 'L' track too long).
+; Out: A = 0 and Z when good, else an error letter ('W' write protected, 'D' BIOS could not position).
 ; Time budget: the byte period of the K5122 is 78 T (2.4576 MHz; MFM 5 1/4", FM 8"); ZVE2 never puts more than ~55 T of other
 ; instructions between two writes to port 14H (the stream is paced by the hardware).  FZ_FILLB must not lie in 0000H..00FFH.
 FZ_MODE:	DEFB	0
@@ -74,38 +74,8 @@ FZ_ISR:		LD	(HL),3EH
 		RETI
 ; ---- FMT_TRACK
 FMT_TRACK:
-; (1) position the head: BIOS diskio, physical track and side, no transfer (count 0)
-		LD	HL,FZ_CDB
-		LD	A,(FZ_H)
-		OR	A
-		LD	A,50H		; diofps + dioftr
-		JR	Z,FZ_P1
-		OR	80H		; diofs1: side 1
-FZ_P1:		LD	(HL),A
-		INC	HL
-		LD	A,(FZ_DRV)
-		LD	(HL),A
-		INC	HL
-		LD	A,(FZ_C)
-		LD	(HL),A
-		INC	HL
-		LD	A,(FZ_H)
-		LD	(HL),A
-		INC	HL
-		LD	(HL),1
-		INC	HL
-		LD	A,(FZ_N)
-		LD	(HL),A
-		INC	HL
-		LD	(HL),0
-		LD	HL,FZ_CDB
-		LD	A,21H
-		CALL	FZ_BIOSX
-		JR	Z,FZ_P2
-		LD	A,'D'
-		RET
 ; (2) sector table: R and the CRC of the ID field
-FZ_P2:		LD	A,(FZ_NSEC)
+		LD	A,(FZ_NSEC)
 		LD	B,A
 		LD	IX,FZ_IDTAB
 		LD	HL,(FZ_ILP)
@@ -222,15 +192,52 @@ FZ_C2:		LD	(FZ_CTL),DE
 		LD	(FZ_LW1+1),A
 		LD	A,L
 		LD	(FZ_LW2+1),A
-; (6) start
+; (6) start: FC_BUSY (outside of this block) tells the 50 Hz interrupt of mutoscpa not to poll the keyboard through the BIOS; the BIOS 1 s timer is switched off first (it counts the motor time out down and then stops the motor and the index
+; interrupt in the middle of the track), then the head is positioned
+		LD	A,1
+		LD	(FC_BUSY),A
+		LD	A,0CH		; BIOS: tim1of
+		CALL	FZ_BIOSX
+; (6a) position the head: BIOS diskio, physical track and side, no transfer (count 0)
+		LD	HL,FZ_CDB
+		LD	A,(FZ_H)
+		OR	A
+		LD	A,50H		; diofps + dioftr
+		JR	Z,FZ_P1
+		OR	80H		; diofs1: side 1
+FZ_P1:		LD	(HL),A
+		INC	HL
+		LD	A,(FZ_DRV)
+		LD	(HL),A
+		INC	HL
+		LD	A,(FZ_C)
+		LD	(HL),A
+		INC	HL
+		LD	A,(FZ_H)
+		LD	(HL),A
+		INC	HL
+		LD	(HL),1
+		INC	HL
+		LD	A,(FZ_N)
+		LD	(HL),A
+		INC	HL
+		LD	(HL),0
+		LD	HL,FZ_CDB
+		LD	A,21H
+		CALL	FZ_BIOSX
+		JR	Z,FZ_P2
+		CALL	FZ_T1ON
+		LD	A,'D'
+		RET
+FZ_P2:
 		IN	A,(12H)
 		BIT	5,A		; /WP = 0: write protected
 		JR	NZ,FZ_S1
+		CALL	FZ_T1ON
 		LD	A,'W'
 		RET
-FZ_S1:		LD	A,18H		; BIOS: delay the special keys
-		CALL	FZ_BIOSX
-		DI
+FZ_S1:		DI			; (FORMAT.COM delays the special keys here with BIOS call 18H; mutoscpa polls the keyboard in its 50 Hz interrupt, and with
+				; the special keys delayed the BIOS CONIN waits there forever)
 		LD	A,03H
 		OUT	(11H),A		; index interrupt off
 		LD	A,I
@@ -296,20 +303,14 @@ FZ_SPIN:	JR	FZ_SPIN		; until ZVE2 has written the second index count and cleared
 		EX	DE,HL
 		LDIR			; restore slot E8
 		EI
-		LD	A,1BH		; BIOS: special keys again
-		CALL	FZ_BIOSX
-		LD	HL,(FZ_COUNT)
-		LD	A,H
-		OR	A
-		JR	NZ,FZ_OK
-		LD	A,L
-		CP	8
-		JR	NC,FZ_OK
-		LD	A,'L'
-		RET
-FZ_OK:		XOR	A
-		RET
+FZ_OK:		CALL	FZ_T1ON
+		XOR	A		; FZ_COUNT (bytes written behind the last sector) is for diagnosis only: the emulator's time model does not tell whether
+		RET			; the stream ended before the second index pulse (the verify read of `format` finds a damaged track)
 FZ_CRCV:	DEFW	0
+FZ_T1ON:	XOR	A
+		LD	(FC_BUSY),A
+		LD	A,09H		; BIOS: tim1on
+		JP	FZ_BIOSX
 ; ---- ZVE2 program, MFM (System 34): gap 80, 12 x 00, C2 C2 C2 FC, gap 50; per sector 12 x 00, A1 A1 A1 FE C H R N CRC, gap 22, 12 x 00,
 ; A1 A1 A1 FB data CRC, gap 3; then 4E up to the next index pulse.  Bank 1: B/C loop counter and port 14H, D sector count, E gap byte;
 ; bank 2: C = port 10H, D'/E' control words (mark on/off), HL' fill pointer; IX = sector table.

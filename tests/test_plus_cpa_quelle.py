@@ -50,7 +50,7 @@ def test_check_und_abbild():
     sys.path.insert(0, str(PROJECT_ROOT / "mutos_io"))
     import ladediskette
     daten, segs = ladediskette.baue(quelle=str(CPA / "src" / "mutoscpa.mac"))
-    assert [a for a, _ in segs] == [0x9000, 0x9400, 0xA400, 0xC8B6]
+    assert [a for a, _ in segs] == [0x9000, 0x9400, 0xA400, 0xB936, 0xC8B6]   # B936: plan 57
     for (a, n), (nxt, _) in zip(segs, segs[1:]):
         assert a + n <= nxt, "segment %04X overlaps the next one" % a
     assert len(img) == segs[-1][0] + segs[-1][1] - 0x9000

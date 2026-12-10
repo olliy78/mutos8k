@@ -29,7 +29,8 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 | 0100H-3FFFH, 8000H-91FFH | nur `M8KBOOT` (Code, eingebettetes Abbild, Arbeitsbereich, Puffer; Aufteilung §9) |
 | 4000H-7FFFH | EM-Fenster (nur waehrend des Ladens, `OUT 38H`..`3CH`) |
 | 9000H-C967H | Abbild `mutoscpa` (14 696 B; Segmente 9000H, 9400H, A400H, C8B6H); Postfach/Tabellen A5A8H.. wie unter UDOS |
-| B936H-C8B5H | Stapel (3968 B, mit E5H gefuellt); `SP` = C8B6H; tiefste benutzte Stelle C87CH nach allen Arbeitstests (3910 B frei) |
+| B936H-BED2H | Formatcode (Plan 57, Segment `B936H`, `doc/plus/formatieren.md` F2) |
+| BF00H-C8B5H | Stapel (2486 B, mit E5H gefuellt, `STKBOT` = BF00H); `SP` = C8B6H; tiefste benutzte Stelle C87CH nach allen Arbeitstests (vor Plan 57: 3910 B frei) |
 | BC06H-C9FFH | CP/A-BDOS bis BIOS-Anfang **CA00H** (4 Floppys; 2 Floppys: CB00H); TPA 100H-BC05H |
 | F700H-F7FFH | Interrupttabelle (`I` = F7H): `F7EAH` Anforderung, `F7ECH` Paritaet, `F7FAH` 50-Hz-Takt, `F7F0H`-`F7F6H` Drucker |
 
@@ -631,3 +632,9 @@ Stand 2026-12-09.  *Gemessen* = Lauf angegeben (Ergebnisse in §17.4), *abgeleit
 * **Lauf der Suiten** (mit dem Kernel `-k9-5b`, Gruppen parallel): k9 + k8 + k61 **48 bestanden** (1216 s), k65 + k66 + acht + header_layout **54 bestanden** (1498 s), k62 + k62b + k62c + k63 + k64 **19 bestanden** (2961 s), Original-Kernel-Gruppe (k3, k4, k5, k66, lader, io, acht, cpa, quelle, lampe, lang) **98 bestanden, 5 uebersprungen** (2784 s).  Schnelle Tests (`-m "not gast"`): alle gruen bis auf `test_mutos8000_werkzeuge.py::test_bau_alle_kennt_genau_die_fertigen_disketten` (eine zusaetzliche Datei `a5120_mutos8000_boot_cpa_k5601.hfe` im Fertigordner; nicht von K9, *nicht untersucht*).
 * Selbstbau-Fixpunkt (`gastbau.py fixpunkt`): `FIXPUNKT: ja`; Rundlauf ohne `-DPLUSCFG`: `rk` 13/13, `machdep` 4/4, `main` 3/3, `bio` 19/19, `sys3` 8/8 bytegleich.
 * *Nicht gemessen:* echte Hardware; Typ 2 im 8-Zoll-Laufwerk; die Ursache der BSS-Lage-Abhaengigkeit (§17.1).
+
+## 18. Formatieren unter MUTOS (Plan 57)
+
+Neues Ladesegment `B936H` (Spurschreiber, Auftrag "formatieren", Etikett) im oberen Teil des bisherigen Stackbereichs; `STKBOT` = `BF00H`; Mailbox-Richtungsbyte 2; Kernel `rkioctl` (`ioctl(fd, 0x6D10, buf)` am Rohgeraet) mit Sperre fuer eingehaengte Einheiten und die Wurzel; Programm `format`.
+Technik, Messwerte, Tests und die beiden Abweichungen von `FORMAT.COM` (keine `delsps`, `tim1of`): `doc/plus/formatieren.md`; Bedienung: `doc/plus/m8kcfg_bedienung.md` §6; Abweichungen F1-F5 in `doc/plus/abweichungen.md`.
+Der Plus-Kernel hat dafuer `fdioctl` (Rohfloppy, ohne Gegenstelle in `mutoscpa`) verloren und eine Fuelldatei `fdpad` (180 B) bekommen, damit Text + Daten `8FD8H` bleiben (§17.1).

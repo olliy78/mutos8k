@@ -20,6 +20,7 @@ import pytest
 from conftest import PROJECT_ROOT
 
 SRC = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac"
+STKBOT = int(re.search(r"^STKBOT\s+EQU\s+0([0-9A-F]+)H", SRC.read_text(encoding="ascii"), re.M).group(1), 16)   # lower end of the stack (plan 57 F2)
 DBG = PROJECT_ROOT / "versuche" / "dbg"
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
@@ -84,7 +85,7 @@ def test_platte_ruft_bios_c3_3():
 def test_stapel_unter_c8b6():
     t = SRC.read_text(encoding="ascii")
     assert re.search(r"^INITSP\s+EQU\s+SEG4_BASE\b", t, re.M)
-    assert re.search(r"^STKBOT\s+EQU\s+0B936H\b", t, re.M)
+    assert re.search(r"^STKBOT\s+EQU\s+0BF00H\b", t, re.M)   # plan 57 F2: segment B936H below it
     assert re.search(r"^INTVEC\s+EQU\s+0F700H\b", t, re.M)
     assert re.search(r"^SEG4_BASE\s+EQU\s+0C8B6H\b", t, re.M)
 
@@ -148,7 +149,8 @@ def _boot_und_lauf(arbeit, skriptname, **ers):
     return cpa.lauf_dbg(arbeit, zeilen, platte, b, c, d, laufwerke=cpa_disk.LAUFWERKE, name=skriptname[:-4])
 
 
-def _tiefste_adresse(pfad, basis=0xB936):
+def _tiefste_adresse(pfad, basis=None):
+    basis = STKBOT if basis is None else basis
     """Lowest address in the painted stack area that is no longer E5H (None: untouched)."""
     d = open(pfad, "rb").read()
     benutzt = [i for i, b in enumerate(d) if b != 0xE5]
@@ -163,9 +165,9 @@ def test_start_maske_kernel(tmp_path):
         pytest.skip("emulator or CP/M tool chain missing")
     arbeit = os.environ.get("MPLUS_ARBEIT") or str(tmp_path)
     sym, call_init = _symbole()
-    stklen = 0xC8B6 - 0xB936
+    stklen = 0xC8B6 - STKBOT
     log = _boot_und_lauf(arbeit, "cpa_c3_2_start.dbg", CALL_INIT="0x%04X" % call_init, ISR_TAKT="0x%04X" % sym["ISR_TAKT"],
-                         ISR_ANFR="0x%04X" % sym["ISR_ANFRAGE"], STKLEN=stklen)
+                         ISR_ANFR="0x%04X" % sym["ISR_ANFRAGE"], STKLEN=stklen, STKBOT="0x%04X" % STKBOT)
     scr = cpa._alles(log)
     schirme = cpa.schirme(log)
     # probe 1: the mask on the screen (BIOS CONOUT), "r" accepted, run stopped right after CALL MASKE
@@ -196,9 +198,9 @@ def test_start_maske_kernel(tmp_path):
     assert 49000 < mittel < 49500, mittel            # c1_7: 49 249 cycles per tick
     # a lost tick would show as a gap of ~2 periods; since C3.3 the kernel reads the disk here, so single ticks may be late (DI sections of MELDEN)
     assert max(luecken) < 49152 * 1.5, max(luecken)
-    # stack: never below B936H (area intact at its low end), depth reported by the test run
+    # stack: never below STKBOT (area intact at its low end), depth reported by the test run
     ende = _tiefste_adresse(os.path.join(arbeit, "stack_end.bin"))
-    assert ende is None or ende >= 0xB936 + 0x100, hex(ende)
+    assert ende is None or ende >= STKBOT + 0x100, hex(ende)
     assert ende is not None and ende > 0xC000, hex(ende)       # the stack is really used, and only slightly
 
 
@@ -270,7 +272,7 @@ def _c33_boot(arbeit, root="a5120_mutos8000_root_mfm.hfe", frist=300000000, rw=F
         platte = cpa_disk.bootdiskette(arbeit)
     zeilen = _skript("cpa_c3_3_boot.dbg", ARBEIT=arbeit, ISR_TAKT="0x%04X" % sym["ISR_TAKT"], ISR_ANFR="0x%04X" % sym["ISR_ANFRAGE"],
                      B_READ="0x%04X" % sym["B_READ"], B_WRITE="0x%04X" % sym["B_WRITE"], PL_ERG="0x%04X" % sym["PL_ERG"],
-                     PL_FEHLER="0x%04X" % sym["PL_FEHLER"], STKLEN=0xC8B6 - 0xB936, FRIST=frist)
+                     PL_FEHLER="0x%04X" % sym["PL_FEHLER"], STKLEN=0xC8B6 - STKBOT, STKBOT="0x%04X" % STKBOT, FRIST=frist)
     log = cpa.lauf_dbg(arbeit, zeilen, platte, laufwerke=cpa_disk.LAUFWERKE, rw=rw, frist=3600, name="cpa_c3_3_boot")
     return log, sym
 
@@ -372,7 +374,7 @@ def test_betrieb_c3_4(tmp_path):
     sym, _ = _symbole()
     stuecke, soll_k = _folge()
     ers = dict(ARBEIT=arbeit, ISR_ANFR="0x%04X" % sym["ISR_ANFRAGE"], B_READ="0x%04X" % sym["B_READ"], PL_ERG="0x%04X" % sym["PL_ERG"],
-               PL_FEHLER="0x%04X" % sym["PL_FEHLER"], STKLEN=0xC8B6 - 0xB936, VERLUST="0x%04X" % sym["V_VERLUST"])
+               PL_FEHLER="0x%04X" % sym["PL_FEHLER"], STKLEN=0xC8B6 - STKBOT, STKBOT="0x%04X" % STKBOT, VERLUST="0x%04X" % sym["V_VERLUST"])
     for i, s in enumerate(stuecke, 1):
         ers["F%d" % i] = s
     platte = cpa_disk.bootdiskette(arbeit)

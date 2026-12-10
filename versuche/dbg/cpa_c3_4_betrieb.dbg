@@ -93,6 +93,6 @@ gscreen "MARK9" 400000000
 g 3000000
 screen
 d @VERLUST@ 1
-save @ARBEIT@/stack_end.bin 0xB936 @STKLEN@
+save @ARBEIT@/stack_end.bin @STKBOT@ @STKLEN@
 lpl
 q

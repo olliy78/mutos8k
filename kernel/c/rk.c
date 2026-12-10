@@ -47,6 +47,9 @@ extern struct rkt rktab;
 extern struct buf rrkbuf;
 extern int usrseg;
 #define MBX	((struct rkmbx *)0xD532)
+#ifdef PLUSCFG
+extern char rkmnt[4];			/* plan 57 F4: block device opens (mount, root) per unit, kept by rkopen/rkclose */
+#endif
 
 /*
  *	Memory special file
@@ -142,6 +145,10 @@ dev_t dev;
 	d = minor(dev);
 	if (d >= 4)
 		u.u_error = ENXIO;
+#ifdef PLUSCFG
+	else if (major(dev) == 4)
+		rkmnt[d]++;
+#endif
 }
 
 /* MUTOS: empty */
@@ -150,6 +157,10 @@ rkclose(dev)
 dev_t dev;
 {
 	register i;
+#ifdef PLUSCFG
+	if (major(dev) == 4 && rkmnt[minor(dev) & 3] != 0)
+		rkmnt[minor(dev) & 3]--;
+#endif
 }
 
 /*
@@ -202,6 +213,36 @@ swapcfg()
 		nswap = 256;
 	}
 }
+/*
+ * Plan 57 F4: format a track.  ioctl(fd, RKFMTIOC, buf) on /dev/rrkN (buf = a 512 byte buffer of the data segment, buf[0] = the track number trk, 0..255) becomes a raw write of 512 bytes at block
+ * RKFMT + trk.  rkstrategy lets such a write pass the media limit (rkfmt) only for a unit that is neither mounted nor the root
+ * (rkmnt counts the opens of the block device: mount, iinit); rkstart passes it on with direction 2 and the track number as block number,
+ * and the U880 side (mutoscpa) formats track trk of the unit's disk type.  Nothing is transferred (the 512 bytes only satisfy physio).
+ */
+rkfmt(bp)
+register struct buf *bp;
+{
+	if (bp->b_blkno < RKFMT || bp->b_blkno >= RKFMT + 256 || (bp->b_flags & B_READ) || rkmnt[minor(bp->b_dev) & 3] != 0)
+		return (0);
+	return (1);
+}
+
+rkioctl(dev, cmd, addr, flag)
+dev_t dev;
+caddr_t addr;
+{
+	register t;
+
+	if (cmd != RKFMTIOC || (t = fuword(addr)) < 0) {
+		u.u_error = ENXIO;
+		return;
+	}
+	u.u_offset = ((long)RKFMT + t) << 9;
+	u.u_base = addr;
+	u.u_count = 512;		/* physio takes whole blocks only */
+	u.u_segflg = 0;
+	rkwrite(dev);
+}
 #define RKLIMIT(dev)	((long)rkblks(minor(dev)))
 #else
 #define RKLIMIT(dev)	0x260L
@@ -218,7 +259,11 @@ swapcfg()
 rkstrategy(bp)
 register struct buf *bp;
 {
+#ifdef PLUSCFG
+	if (bp->b_blkno >= RKLIMIT(bp->b_dev) && !rkfmt(bp)) {
+#else
 	if (bp->b_blkno >= RKLIMIT(bp->b_dev)) {
+#endif
 		bp->b_flags |= B_ERROR;
 		bp->b_error = ENXIO;
 		iodone(bp);
@@ -263,6 +308,12 @@ rkstart()
 		mp->mb_dir = 0;
 	else
 		mp->mb_dir = 1;
+#ifdef PLUSCFG
+	if (bp->b_blkno >= RKFMT) {
+		mp->mb_dir = 2;
+		mp->mb_blk = bp->b_blkno - RKFMT;
+	}
+#endif
 	mapalloc(mp, 0);
 }
 

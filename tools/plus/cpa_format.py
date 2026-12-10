@@ -74,3 +74,21 @@ def verify(img, sys_img):
 def measure(img):
     r = subprocess.run([emu.binary("k1520disktool"), "measure", img], capture_output=True, text=True)
     return r.stdout + r.stderr
+
+
+def lauf_acht(arbeit, parm, frist=900, takte=3_000_000_000):
+    """Like lauf(), but on the 3-drive variant (A: 8" MF3200 = FM): FMTTEST.COM sits on a copy of the 8" boot disk (drive A:); the cylinders given
+    in `parm` of drive A: are formatted (use cylinders behind the system tracks and the files, e.g. 70..76).  Returns (screen, image of A:)."""
+    import cpa_disk
+    cpa._need(True)
+    shutil.rmtree(arbeit, ignore_errors=True)
+    os.makedirs(arbeit)
+    c = bytearray(com(arbeit=os.path.join(arbeit, "src")))
+    c[3:3 + len(parm)] = bytes(parm)
+    boot0 = cpa_disk.bootdiskette(arbeit, variante="acht")
+    a = cpa.diskette(arbeit, "a.hfe", boot0, {"FMTTEST.COM": bytes(c)})
+    b = cpa.diskette(arbeit, "b.hfe", cpa.GIDE_SYS)
+    d = cpa.diskette(arbeit, "c.hfe", cpa.GIDE_SYS)
+    log = cpa.lauf_dbg(arbeit, ["keys FMTTEST\\r", 'gscreen /FMT (DONE|ERR)/ %d' % takte, "g 3000000", "screen"], a, b, d,
+                       laufwerke=cpa_disk.LAUFWERKE_8Z, rw=True, frist=frist, name="acht")
+    return cpa.schirm(log), a

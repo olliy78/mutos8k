@@ -22,3 +22,6 @@ struct m8kc {
  * address 023EH, in the text of low.s behind the vector table (file offset == address).  M8KBOOT reads it from the file, startup
  * prints it, uname reads it through /dev/kmem.  Capability: 1 = disk type 3 on any unit, 2 = also a root on type 2 or 3 (swapcfg). */
 #define M8KID	((char *)0x023E)
+/* Plan 57 F4: format request through the raw device: ioctl(fd, RKFMTIOC, &trk) = raw write at block RKFMT + trk (see rk.c) */
+#define RKFMT		0x4000
+#define RKFMTIOC	0x6D10

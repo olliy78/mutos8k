@@ -55,8 +55,17 @@ Eine Einheit hat **einen festen Typ**; die eingelegte Diskette muss dazu passen 
 ## 5. Bekannte Grenzen (gesamt)
 
 * Nichts an echter Hardware gemessen.
-* Das 8-Zoll-Laufwerk kennt nur die Typen 1 und 2 (Plan 58; Typ 2 im 8-Zoll-Laufwerk nicht gemessen, nur Typ 1).  Formatieren unter MUTOS: Plan 57 (offen).
+* Das 8-Zoll-Laufwerk kennt nur die Typen 1 und 2 (Plan 58; Typ 2 im 8-Zoll-Laufwerk nicht gemessen, nur Typ 1).  Formatieren unter MUTOS: Abschnitt 6.
 * Der Lader verlangt die Bootdiskette in A: (Start von der Platte: Plan 51).
 * Kernelgroesse: `MUTOS.SYS` hoechstens 471 Records (`OVER 58 KB`); das eingebettete Abbild kann nur noch wenige Bytes wachsen (`cpa.md` §9).
 * Emulatorprojekt (`a5120emu`): auf das neue `M8KBOOT.COM` noch nicht abgestimmt; `MUTOSIO.IMG` bleibt im Archiv (K7 offen).
 * Weitere Typ-3-Grenzen: `cpa.md` §10.3, §12.3.
+
+## 6. Disketten unter MUTOS formatieren (Plan 57, `format`)
+
+Voraussetzung: `mutos-plus`-Kernel mit `rkioctl` (Kennzeichenkette `MUTOS-PLUS 1.0 2` aus der Fassung mit Formatier-`ioctl`), `mutoscpa` aus dem gleichen Stand (`M8KBOOT.COM` neu bauen) und das Programm `format` (Diskette `v7erg3`).  Alles *gemessen* nur im Emulator.
+
+1. Der **Typ der Einheit** kommt aus `M8KCFG` (Abschnitt 2/3): `format` formatiert die Diskette im Laufwerk dieser MUTOS-Einheit in genau diesem Typ: Typ 1 = 77 Spuren je 26x128; Typ 2 = Spur 0 26x128 mit Etikett (`ERMAP`, `VOL1MUTOS`), Spuren 1..76 je 8x512; Typ 3 = WEGA, 80 Zylinder x 2 Seiten je 9x512.  Die Aufzeichnung (FM am 8-Zoll-Laufwerk, sonst MFM) folgt dem Laufwerk.  Die Einheit darf **nicht eingehaengt** und nicht die Wurzel sein (`ENXIO`; Wurzel = Einheit 2, auch Swap und Pipe).
+2. `format [-y] [-b Bloecke] /dev/rrkN` (N = MUTOS-Einheit; nur der Eigentuemer des Geraets): ohne `-y` Rueckfrage, dann Fortschritt je Spur und ein Pruefleselauf (Typ 1/2: die ersten 494 Bloecke, Typ 3: alle 1440; Typ 2 voll mit `-b 608`); Fehler: Spurnummer und Grund.  Mehrere Zeilen Ausgabe auf dem Bildschirm kollidieren mit eingetippten Zeichen, wenn die Ausgabe nicht umgeleitet ist (`2>f`).
+3. Danach `mkfs /dev/rrkN <Bloecke>` (Typ 1: 494, Typ 2: 608, Typ 3: 1440; die Wurzel behaelt ihre 250/352/1026-Grenze) und `mount /dev/rkN /mnt` ohne Neustart.  Das Dateisystem der formatierten Diskette liest auch das Original-MUTOS und der DiskTool des Emulators.
+4. Dauer *gemessen* (Emulator): rund 1,7 Mio. Maschinentakte je Spur (0,7 s bei 2,4576 MHz, davon etwa zwei Umdrehungen; Index zu Index 0,42 Mio. Takte), 77 Spuren also rund 130 Mio. Takte (53 s Maschinenzeit); der Emulator rechnet dafuer 10-30 s Wanduhr; der Pruefleselauf dauert laenger (Typ 2 mit `-b 608` insgesamt rund 500 s Wanduhr).  Grenzen: kein Schutz gegen ein leeres Laufwerk (die Spur wartet auf den Index), Zeitverhalten auf echter Hardware unbekannt, nur der Pruefleselauf zeigt, ob eine Spur wirklich vor dem zweiten Index fertig wurde.

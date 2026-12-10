@@ -39,7 +39,7 @@ tty2.o: $(SRC)/tty2.c $(SRC)/param.h
 ureg.o: $(SRC)/ureg.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/ureg.c
 conf.o: $(SRC)/conf.c $(SRC)/param.h
-	cc -O -Dcf_a620=ipc -Dcf_a628=buffers -Dcf_ceac=rfdbuf -I$(SRC) -c $(SRC)/conf.c
+	cc -O -DPLUSCFG -Dcf_a620=ipc -Dcf_a628=buffers -Dcf_ceac=rfdbuf -I$(SRC) -c $(SRC)/conf.c
 sysent.o: $(SRC)/sysent.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sysent.c
 daten.o: $(SRC)/daten.c $(SRC)/param.h $(SRC)/proc.h

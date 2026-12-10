@@ -311,3 +311,10 @@ Der endgueltige Bau liest den Typ direkt in `swapcfg` (keine Hilfsfunktion `rkfm
 * **Selbstbau-Fixpunkt** (`fixpunkt --k1 <bauen-Ergebnis>`: K1 mit dem Original-Kernel als Betriebssystem gebaut, Lauf 2: Boot K1, Bau K2, `cmp` K1 mit K2, Arbeitstests): `FIXPUNKT: ja`, `bewerten: no failure` (auch fuer die Kernel ohne die BSS-Umstellung).
 * **Rundlauf ohne `-DPLUSCFG`** (`tools/herkunft/rundlauf.sh`, `rk machdep main bio sys3`): 13 von 13, 4 von 4, 3 von 3, 19 von 19, 8 von 8 bytegleich.
 * Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k9-5b` (nicht eingecheckt; `-k9-5` ist der erste Bau mit BSS ab 8FD8H ohne Umstellung, haengt).
+
+## 15. Plan 57 F4: `rkioctl`, `fdioctl` entfaellt, `fdpad` (2026-12-10)
+
+Neuer Kernelcode (`rkioctl`, `rkfmt`, Zaehler `rkmnt` in `rkopen`/`rkclose`, Sonderfall in `rkstrategy`/`rkstart`; alles `-DPLUSCFG`) kostet **266 B Text** (erster Bau: text 35 422, BSS ab `90E2H`, Ende `D26EH` -- ueber `D266H`, `gastbau.py` bricht ab: "BSS reaches over cfreelist").
+Platz und BSS-Lage (§13/§14, Swap-Lasttest) zugleich: `fdioctl` (426 B) entfaellt unter `-DPLUSCFG` (`dev0.c`, `conf.c`: `cdevsw[10].d_ioctl = nodev`, `dev0.o` mit `-DPLUSCFG`); text 34 996, data 1 648, BSS ab `8F24H` (nicht `8FD8H`); die Fuelldatei `char fdpad[180] = {1}` (`kernel/plus/daten.c`) bringt Text + Daten wieder auf `8FD8H`.
+Gemessen (`gastbau.py bauen`, 2026-12-10): `lk: text 34996 data 1828 bss 16780`, BSS `8FD8H..D164H` (Grenze `D266H`), Kerneldatei 36 864 B, Kennung `MUTOS-PLUS 1.0 2` bei `023EH`.  Swap-Lasttest (`test_plus_cpa_k65.py -k wurzel_format`, 3 Tests): bestanden (688 s).
+Rundlauf ohne `-DPLUSCFG`: `rk` 13/13, `machdep` 4/4, `main` 3/3, `bio` 19/19, `sys3` 8/8, `dev0` 11/11 (`OHNE_O=1`, enthaelt `fdioctl` 426 B gleich).

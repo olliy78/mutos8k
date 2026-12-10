@@ -5,5 +5,5 @@ fs: mutos8k_26x128_fm
 fs_mfm: mutos8k_26x128_mfm
 inodes: 48
 bloecke: 494
-bin: fsck lpr lpd su newgrp chgrp wall write update makekey crypt col deroff tabs cb diff3 checkeq quot uname
+bin: fsck lpr lpd su newgrp chgrp wall write update makekey crypt col deroff tabs cb diff3 checkeq quot uname format
 lib:

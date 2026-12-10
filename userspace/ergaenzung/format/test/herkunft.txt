@@ -1,0 +1,2 @@
+Eigenentwurf fuer mutos-plus (Plan 57 F5, nur Branch mutos-plus): V7 kennt kein format.  Dieser Rahmentest (Original-Kernel, UDOS-Weg) prueft nur
+die Aufrufpruefung (Exit 2), ein fehlendes Geraet (Exit 1).  Das Formatieren selbst prueft tests/test_plus_cpa_f5.py (CP/A-Weg mit mutoscpa und Plus-Kernel).

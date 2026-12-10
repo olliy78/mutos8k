@@ -268,12 +268,35 @@ def pruefe_kennung(kernel=None):
     return f
 
 
+def pruefe_formatsegment():
+    """Plan 57 F2: the track writer block of mutoscpa.mac is the text of versuche/plus_cpa/fmtrk.inc (the test program FMTTEST uses the
+    same text), and the segment B936H ends below STKBOT (the stack area is painted from STKBOT).  Error texts."""
+    f = []
+    q = open(os.path.join(HIER, 'src', 'mutoscpa.mac'), 'r', encoding='ascii').read()
+    inc = open(os.path.join(os.path.dirname(IO), 'versuche', 'plus_cpa', 'fmtrk.inc'), 'r', encoding='ascii').read()
+    a, e = '; ==== FMTRK BEGIN', '; ==== FMTRK END ===='
+    try:
+        blk_q = q[q.index(a):q.index(e)]
+        blk_i = inc[inc.index(a):inc.index(e)]
+    except ValueError:
+        return ["FMTRK BEGIN/END markers missing in mutoscpa.mac or versuche/plus_cpa/fmtrk.inc"]
+    if blk_q != blk_i:
+        f.append("the FMTRK block of mutoscpa.mac differs from versuche/plus_cpa/fmtrk.inc")
+    m = marken()
+    stk = re.search(r'^STKBOT\s+EQU\s+0([0-9A-F]+)H', q, re.M)
+    if 'SEGB936E' not in m or not stk:
+        f.append("SEGB936E or STKBOT not found")
+    elif m['SEGB936E'] > int(stk.group(1), 16):
+        f.append("segment B936H ends at %04XH, above STKBOT %sH" % (m['SEGB936E'], stk.group(1)))
+    return f
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['--check']:
         if not cpm_bau.werkzeugkette_da():
             sys.exit(cpm_bau.hauptprogramm(PROGRAMME, __doc__))    # prints the skip message, exit 77
-        fehler = pruefe_lader_anordnung() + pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung() + pruefe_kennung(os.environ.get('K1520_PLUS_KERNEL'))
+        fehler = pruefe_lader_anordnung() + pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung() + pruefe_formatsegment() + pruefe_kennung(os.environ.get('K1520_PLUS_KERNEL'))
         for t in fehler:
             print("FEHLER:", t, file=sys.stderr)
         if fehler:

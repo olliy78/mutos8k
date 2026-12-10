@@ -31,6 +31,14 @@ extern struct callo callout[];
 extern int cf_8c94, cf_a620, cf_a628, cf_a464, cf_ceac;
 int fdopen(), fdclose(), fdstrategy(), fdread(), fdwrite(), fdioctl();
 int rkopen(), rkclose(), rkstrategy(), rkread(), rkwrite();
+#ifdef PLUSCFG
+int rkioctl();				/* plan 57 F4: format a track */
+#define RKIOCTL		rkioctl
+#define FDIOCTL		nodev		/* fdioctl is left out under PLUSCFG (dev0.c) */
+#else
+#define RKIOCTL		nodev
+#define FDIOCTL		fdioctl
+#endif
 int tcopen(), tcclose(), tcread(), tcwrite(), tcioctl();
 int syopen(), syread(), sywrite(), syioctl(), mmread(), mmwrite();
 int lpopen(), lpclose(), lpwrite();
@@ -57,10 +65,10 @@ struct cdevsw cdevsw[] = {
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 7 = unused */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 8 = unused */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 9 = unused */
-	{ fdopen,  fdclose,  fdread,  fdwrite, fdioctl, nulldev, 0 },	/* 10 = fd raw */
+	{ fdopen,  fdclose,  fdread,  fdwrite, FDIOCTL, nulldev, 0 },	/* 10 = fd raw */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 11 = unused */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 12 = unused */
-	{ rkopen,  rkclose,  rkread,  rkwrite, nodev,   nulldev, 0 },	/* 13 = rk raw */
+	{ rkopen,  rkclose,  rkread,  rkwrite, RKIOCTL, nulldev, 0 },	/* 13 = rk raw */
 	{ 0,       0,        0,       0,       0,       0,       0 }	/* 14 = end */
 };
 

@@ -28,3 +28,7 @@ int szicode = 26;				/* 8B4C */
 int cf_8c94 = 4;				/* 8C94 number of terminals (nkl11 of ps/pstat via cf_nlist[3]) */
 char *conptr = conlog;				/* 8C96 write pointer in the console log ring */
 int nlp = 1;					/* 8C98 number of printers */
+
+/* plan 57 F4: fdioctl (dev0.c) is left out under PLUSCFG and rkioctl/rkfmt (rk.c) are added; this filler keeps text + data at 8FD8 so that the
+ * BSS objects stay where the swap load test needs them (doc/plus/cpa.md 17.1): 36824 - 36644 (text 34996 + data 1648 without the filler) */
+char fdpad[180] = { 1 };

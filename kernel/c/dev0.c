@@ -377,6 +377,7 @@ dev_t dev;
 /* Mailbox commands of fdioctl 6D01 (command 0..6): read track 61H, 45H, 47H, 25H/27H track forward/back, 51H, 6 */
 int fdcmd[] = { 0x61, 0x45, 0x47, 0x25, 0x27, 0x51, 6 };
 
+#ifndef PLUSCFG
 /* fdioctl: 6D01 request to the controller (command code, count), 6D02 read the state */
 /* KERNEL 85B0 */
 fdioctl(dev, cmd, arg, flag)
@@ -455,3 +456,9 @@ caddr_t arg;
 		u.u_error = ENXIO;
 	}
 }
+#endif
+/*
+ * mutos-plus (plan 57 F4): with -DPLUSCFG fdioctl is left out (cdevsw[10].d_ioctl = nodev, kernel/conf/conf.c).  The raw floppy driver
+ * (mailbox class 3, "no caller in the kernel, never run" above) has no counterpart on the U880 side of mutoscpa; its ioctl text frees the
+ * room for rkioctl (rk.c) -- the BSS of the mutos-plus kernel must not move (doc/plus/cpa.md 17.1), see kernel/plus/daten.c fdpad.
+ */
