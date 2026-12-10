@@ -297,7 +297,7 @@ Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k8` (nicht eingecheckt).
 | `mutos_1216` | 36 864 B, `68ce2816...` | 37 376 B, `759a03a6...` | 36 864 B, `aade376b...` |
 
 **Befund (gemessen, nicht erklaert): Text + Daten ueber 9000H lassen den Swap-Lasttest haengen.**  Der erste Bau (`lk` 35 186 B, BSS ab 9002H, Datei 37 376 B) bestand Fixpunkt (K1 == K2) und Arbeitstests, aber `tests/test_plus_cpa_k65.py::test_wurzel_format0[*]` und `test_wurzel_format1` (acht bzw. vier Kinder zu je 12 KB mit Swap) scheiterten reproduzierbar (je Einzellauf wiederholt): `swl` kam nie zum Ende, `pstat -p` (zweiter Aufruf von `swl`) lieferte nichts; im Haltezustand (Registerauszug nach `cpu u8000`) stand der U8001 im Leerlauf (`idle`, Takt-Interrupt wird bedient), die Kinder 81..83 waren `SRUN`+`SLOAD` und untereinander verkettet, wurden aber nie ausgewaehlt (*abgeleitet*: nicht in der Laufschlange `runq`).  Der K8-Kernel (BSS ab 8F6EH) mit derselben Quelle des Tests besteht (392 s), ebenso der endgueltige Bau (BSS ab 8FC8H, 343 s).
-Ursache nicht geklaert; *Vermutung* (ungeprueft): irgendeine Stelle haengt an 9000H (Dateilaenge 36 864 B, Seitengrenze des Laders, Anfang der BSS).  **Folge (K9.2): Text + Daten des Kernels bleiben unter 9000H; Spielraum jetzt 56 B.**  *Korrigiert in K9.3 (§14): auch Kernel unter 9000H haengen, es kommt auf die Lage der BSS-Objekte an.*
+Ursache nicht geklaert; *Vermutung* (ungeprueft): irgendeine Stelle haengt an 9000H (Dateilaenge 36 864 B, Seitengrenze des Laders, Anfang der BSS).  **Folge (K9.2): Text + Daten des Kernels bleiben unter 9000H; Spielraum jetzt 56 B.**  *Korrigiert in K9.3 (§14): auch Kernel unter 9000H haengen, es kommt auf die Lage der BSS-Objekte an.*  *Erklaert und behoben in §17 (Plan 54d): Fehler in `wakeup`; die Grenze 9000H entfaellt.*
 Der endgueltige Bau liest den Typ direkt in `swapcfg` (keine Hilfsfunktion `rkfmt`): -58 B Text gegenueber dem ersten Bau.  Kopien: `disks/gebaut/mutos_1216.plus-k9-2` (erster Bau), `.plus-k9-2b` (endgueltig; nicht eingecheckt).
 **Fixpunkt (endgueltiger Bau):** K1 (`bauen`) wurde als Ausgangspunkt von `fixpunkt --k1` benutzt, Lauf 2 (Boot K1, Bau, `cmp` mit K1, Arbeitstests): `FIXPUNKT: ja`.  Rundlauf `rk` ohne `-DPLUSCFG`: 13 von 13 gleich.
 
@@ -307,7 +307,7 @@ Der endgueltige Bau liest den Typ direkt in `swapcfg` (keine Hilfsfunktion `rkfm
 
 * **Aenderungen:** `kernel/plus/low.s` (24 B Kennzeichenkette bei `023EH`, fuenf bisher als Zahlen geschriebene Codeadressen werden Marken: der erste Bau bootete bis `mem = ...` und sprang dann in Nullspeicher), `rk.c` (ohne `m8kcid`/`m8kcid2`), `machdep.c` (Kette in der `mem`-Zeile), `bss.s` (sieben Variablen ans Ende).  `gastbau.pruefen` prueft jetzt die Kette bei `023EH`, bricht bei Text + Daten >= 9000H ab und warnt bei BSS-Beginn != 8FD8H.
 * **Groessen:** `lk` text 35 156 / data 1668 / bss 16 776, Text + Daten = BSS-Beginn **8FD8H** (K9.2: 8FC8H; Spielraum bis 9000H 40 B), BSS-Ende D160H (Grenze D266H); `mutos_1216` 36 864 B.
-* **Swap-Lasttest und BSS-Lage (Korrektur zu §13):** Text + Daten unter 9000H genuegen nicht.  Mit BSS-Beginn 8FD8H haengten `test_wurzel_format1` und `test_wurzel_format0[format0|ohne]`, ebenso eine **Kontrolle** (Quellen von K9.2 + 16 B initialisierte Daten in `daten.c`, also ohne jeden Codeunterschied); der K9.2-Kernel (8FC8H) besteht auch mit dem neuen Lader.  Nach dem Verschieben von `L8DC2`, `_runrun`, `_rootdir`, `_runq`, `_lbolt`, `_time`, `_nblkdev` (16 B) hinter `_nested` bestehen alle drei Tests (277 s und 378 s Wanduhr): alle BSS-Objekte ab `_nchrdev` liegen dann wieder an den Adressen des K9.2-Kernels.  Ursache nicht ermittelt (Tabelle in `cpa.md` §17.1).
+* **Swap-Lasttest und BSS-Lage (Korrektur zu §13):** Text + Daten unter 9000H genuegen nicht.  Mit BSS-Beginn 8FD8H haengten `test_wurzel_format1` und `test_wurzel_format0[format0|ohne]`, ebenso eine **Kontrolle** (Quellen von K9.2 + 16 B initialisierte Daten in `daten.c`, also ohne jeden Codeunterschied); der K9.2-Kernel (8FC8H) besteht auch mit dem neuen Lader.  Nach dem Verschieben von `L8DC2`, `_runrun`, `_rootdir`, `_runq`, `_lbolt`, `_time`, `_nblkdev` (16 B) hinter `_nested` bestehen alle drei Tests (277 s und 378 s Wanduhr): alle BSS-Objekte ab `_nchrdev` liegen dann wieder an den Adressen des K9.2-Kernels.  Ursache nicht ermittelt (Tabelle in `cpa.md` §17.1); *ermittelt in §17 (Plan 54d), die Umstellung ist dort zurueckgenommen*.
 * **Selbstbau-Fixpunkt** (`fixpunkt --k1 <bauen-Ergebnis>`: K1 mit dem Original-Kernel als Betriebssystem gebaut, Lauf 2: Boot K1, Bau K2, `cmp` K1 mit K2, Arbeitstests): `FIXPUNKT: ja`, `bewerten: no failure` (auch fuer die Kernel ohne die BSS-Umstellung).
 * **Rundlauf ohne `-DPLUSCFG`** (`tools/herkunft/rundlauf.sh`, `rk machdep main bio sys3`): 13 von 13, 4 von 4, 3 von 3, 19 von 19, 8 von 8 bytegleich.
 * Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k9-5b` (nicht eingecheckt; `-k9-5` ist der erste Bau mit BSS ab 8FD8H ohne Umstellung, haengt).
@@ -356,3 +356,43 @@ Der Swap-Lasttest `tests/test_plus_cpa_k65.py::test_wurzel_format0[*]` / `test_w
 ### 16.3 Auftrag
 
 Analyse und Behebung: Plan `doc/plan/54d_bss_problem.md`.
+**Erledigt:** Ursache und Behebung in §17.
+
+## 17. Plan 54d: Ursache des BSS-Lage-Problems ist `wakeup()`, Behebung (2026-12-10)
+
+### 17.1 Ursache (*gemessen*)
+
+Kein Speicherfehler: niemand schreibt an eine falsche Adresse.  Die Lage der BSS entscheidet nur, **welche Schlafkanaele in dieselbe Hash-Kette fallen** (`slp.c`: `HASH(x) = (x >> 5) & 077`, 64 Ketten `slpque[]`, verkettet ueber `p_link`, dasselbe Feld wie `runq`).
+
+* **Fehler in `wakeup(chan)`** (`kernel/c/slp.c`, Original `19A8`, gleich UNIX V7): die Schleife merkt sich den Vorgaenger `q` und ruft fuer jeden Treffer `setrun(p)`.  Ist `p` ausgelagert und `runout` gesetzt, ruft `setrun` seinerseits `wakeup(&runout)`.  Liegt `&runout` in **derselben Kette**, nimmt dieses innere `wakeup` den Swapper (Prozess 0) aus der Kette und haengt ihn in `runq`.  War der Swapper das `q` der aeusseren Schleife, schreibt deren naechster Treffer `q->p_link = p->p_link` in den `runq`-Zeiger des Swappers: alles, was in `runq` hinter ihm stand, ist abgehaengt.  Diese Prozesse sind `SRUN` + `SLOAD`, `swtch` findet sie nie wieder, `sched` (nur nicht geladene) auch nicht -- Leerlauf.
+* **Ausloesung im Swap-Lasttest:** die Kinder von `swl` warten auf der Pipe (Kanal `ip+2`), der Swapper schlaeft auf `runout`.  Im Kernel `-k9-5` (BSS ab 8FD8H) liegt `runout` bei 8FF0H (Kette 63) und der Pipe-Kanal der Kinder ebenfalls in Kette 63 (*abgeleitet*: Inode-Eintrag 46 bei 9FDEH, `ip+2` = 9FE0H).
+* **Messung** (Kernel `-k9-5`, Ablauf wie `test_wurzel_format0[format0]`, Debugger-Schreibueberwachung ab `swl` auf `runq` 8FE0H, `usegm`, die `p_link`-Felder von `proc[0..8]` und `slpque` D0DEH..D15DH; deterministisch, zweimal gleich): bei Takt 4 214 335 405 schlaeft der Swapper (`A334`) als Kopf von Kette 63 vor den Kindern `A3F8`, `A3DC`, `A3C0` und `A3A4`.  Das Schreiben der Pipe weckt die Kinder: `A334.p_link := A3DC`, `A3C0`, `A3A4` (Entfernen hinter `q` = Swapper, PC 4C7EH), `setrq` je Kind (`runq` = `A3F8`, `A3DC`, `A3C0`); dann das innere `wakeup(&runout)`: `slpque[63] := A3A4` (PC 4C74H), `setrq(A334)` (`A334.p_link := A3C0`, `runq := A334`); danach schreibt die aeussere Schleife fuer `A3A4` **`A334.p_link := 0`** (PC 4C7EH, `q` ist noch der Swapper).  Ab hier enthaelt `runq` nur noch Swapper -> `A3A4` -> ...; die Kinder 81..83 (`A3C0` -> `A3DC` -> `A3F8`, `SRUN` + `SLOAD`) haengen ausserhalb.  Haltebild nach 2*10^9 Takten: `runq` = 0, `runout` = 1, Swapper schlaeft auf `runout`, U8001 in `idle`.
+* **Kein anderer Schreiber:** `runq` schreiben im ganzen Lauf nur `setrq` (PC 4CF2H) und `swtch` (50E4H).  Mailbox, EM-Tabelle, `cfree`, 16-KB-Grenzen spielen keine Rolle (Verdacht aus §16.2 widerlegt).
+* **Warum die Messtabelle aus §16 so aussieht** (*abgeleitet* aus den Adressen, Inode-Eintrag 46 angenommen wie gemessen): `runout` / Pipe-Kanal -- K8 8F86H/9F76H (Ketten 60/59, besteht); K9.2 endgueltig 8FE0H/9FD0H (63/62, besteht); K9.2 erster Bau 901AH/A00AH (0/0, haengt); K9.3 und Kontrolle 8FF0H/9FE0H (63/63, haengt); K9.3 mit Umstellung (`-k9-5b`) und F4: `runout` 8FE0H (63), Inodes wie K9.2 (62, besteht).  Das Verschieben der sieben Variablen hat also nur die Kollision aufgeloest.  Die Aufrufe von `swl` ohne die vorausgehenden Arbeitstests bestehen auch mit `-k9-5` (anderer Inode-Eintrag der Pipe, gemessen: `swl 4` allein 43 s, nach den Arbeitstests ohne `swv` 130 s).
+* **Im Original:** `runout` 8DD8H und der Pipe-Kanal des Inode-Eintrags 46 (9DC8H) liegen beide in Kette 46 (*abgeleitet*, nicht ausgeloest).  Eintrag F8 in `doc/system/bekannte_fehler.md` (auf `main`, Zweig `doku-f8-wakeup`).
+
+### 17.2 Behebung
+
+* `kernel/c/slp.c`, `wakeup`, nur `-DPLUSCFG`: nach `setrun(p)` beginnt die Suche wieder am Kopf der Kette (`p = slpque[i]; q = NULL;`) statt bei `sp`.  So macht es 4BSD (`goto restart`).  Jeder Neubeginn folgt auf ein Entfernen, die Schleife endet also.  `slp.o` wird mit `-DPLUSCFG` uebersetzt (`kernel/plus/Makefile`); Text -4 B (34 992).
+* Die Umstellung der sieben BSS-Variablen aus K9.3 (§14) ist zurueckgenommen: `bss.s` hat wieder die Reihenfolge des Originals (`_rkmnt` am Ende).  `fdpad` 180 -> **184 B**, damit die BSS wie im haengenden `-k9-5` bei 8FD8H beginnt: der Kernel selbst liegt damit in der Kollisionslage und ist sein eigener Waechter.
+* `tools/plus/gastbau.py`: Warnung "BSS-Beginn != 8FD8H" und Abbruch "Text + Daten >= 9000H" entfallen (beides war Symptom dieses Fehlers); geprueft wird weiter das BSS-Ende gegen `cfreelist` (D266H).  Schneller Waechter `tests/test_plus_selbstbau.py::test_54d_wakeup_neu_von_vorn`.
+
+### 17.3 Nachweis (*gemessen* 2026-12-10)
+
+Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` auf der Quelldiskette geaendert), Swap-Lasttest `K1520_PLUS_KERNEL=<Kernel> pytest tests/test_plus_cpa_k65.py -k wurzel_format` (3 Tests: `test_wurzel_format1`, `test_wurzel_format0[format0|ohne]`; sechs Laeufe parallel, je rund 22 Min. Wanduhr):
+
+| Variante | `fdpad` | BSS-Beginn..Ende | Kerneldatei | Swap-Lasttest |
+|---|---|---|---|---|
+| ohne Fix (`slp.o` ohne `-DPLUSCFG`), sonst wie unten | 180 | 8FD8H..D164H | 36 864 B | **haengt** (alle 3 gescheitert: `swl` endet nie, `swl.log` fehlt; 2478 s) |
+| **mit Fix** (eingecheckter Stand) | 184 | 8FD8H..D164H | 36 864 B, `fb5e0d40...` | 3 bestanden |
+| mit Fix, BSS +2 B | 186 | 8FDAH..D166H | 36 864 B | 3 bestanden |
+| mit Fix, BSS +16 B | 200 | 8FE8H..D174H | 36 864 B | 3 bestanden |
+| mit Fix, BSS +32 B | 216 | 8FF8H..D184H | 36 864 B | 3 bestanden |
+| mit Fix, BSS +64 B (ueber 9000H) | 248 | 9018H..D1A4H | 37 376 B | 3 bestanden |
+
+* **Suite** mit dem eingecheckten Stand (`K1520_PLUS_KERNEL` = Kernel `fb5e0d40...`, `tests/test_plus_cpa*.py` in fuenf parallelen Gruppen): k9 + k8 + k61 **48 bestanden** (1693 s); k65 + k66 + acht **32 bestanden** (2015 s); k62 + k62b + k62c + k63 + k64 **19 bestanden** (3617 s); k3 + k4 + k5 + lader + io + f1 + f5 **79 bestanden** (2666 s); cpa + quelle + lampe + lang + lauf + disk + export + system **24 bestanden, 1 uebersprungen** (`test_plus_cpa_lang`, braucht `K1520_PLUS=1`; 639 s).
+* **Selbstbau-Fixpunkt** (`gastbau.py fixpunkt`, beide Laeufe, 1326 s + 1144 s Gast): K1 = K2 = `lk` `efb1d890...`, `mutos_1216` `fb5e0d40...` (gleich dem Variantenbau mit `fdpad` 184), `bewerten: no failure`, `FIXPUNKT: ja`.
+* **Rundlauf ohne `-DPLUSCFG`** (`tools/herkunft/rundlauf.sh DIR slp`): 11 von 11 Funktionen bytegleich (`wakeup` 136 B).  Die anderen Kernelquellen sind unveraendert.
+* `K1520_PLUS_KERNEL=<Kernel> python3 -I mutos_io/cpa/build.py --check`: gruen.  Schnelle Tests `tests/test_plus_selbstbau.py`: 11 bestanden.
+* Kopie des Kernels: `disks/gebaut/mutos_1216.plus-54d` (nicht eingecheckt).
+* *Nicht gemessen:* echte Hardware; der Fehler im ausgelieferten `mutos_1216` (nur abgeleitet, §17.1).

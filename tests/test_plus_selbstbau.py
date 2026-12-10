@@ -117,6 +117,16 @@ def test_k62c_bauweg_binval():
         assert "-DPLUSCFG" in re.search(r"^%s\.o: .*\n\t(.*)$" % o, mk[n], re.M).group(1), o
 
 
+def test_54d_wakeup_neu_von_vorn():
+    """Plan 54d: slp.o is built with -DPLUSCFG, and wakeup() scans the chain again from the head after setrun() (which may
+    call wakeup(&runout) on the same chain and unlink q); without the switch the original 'p = sp' stays."""
+    assert "-DPLUSCFG" in re.search(r"^slp\.o: .*\n\t(.*)$", _makefiles()["Makefile"], re.M).group(1)
+    slp = (PROJECT_ROOT / "kernel" / "c" / "slp.c").read_text()
+    teil = slp[slp.index("\nwakeup(chan)"):slp.index("\nsetrq(p)")]
+    assert re.search(r"setrun\(p\);\n#ifdef PLUSCFG\n(?:.*\n)*?\t\t\tp = slpque\[i\];\n\t\t\tq = NULL;\n#else\n\t\t\tp = sp;\n#endif\n",
+                     teil), teil
+
+
 def test_bewerten_trennt_gut_und_schlecht():
     import gastbau
     gut = {"b1": ".profile\nbin\n", "b2": "getty\ninit\n", "b3": "int f(a)\n\treturn a + 1;\n", "b4": "",

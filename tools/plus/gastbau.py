@@ -187,14 +187,11 @@ def pruefen(erg):
     if kern != schnitt:
         n = next((i for i in range(min(len(kern), len(schnitt))) if kern[i] != schnitt[i]), min(len(kern), len(schnitt)))
         fehler.append("mutos_1216 differs from the host cut of lk (first difference at offset %d)" % n)
-    # plan 54c K9.3: identification string at the fixed address; text + data stay below 9000H (doc/plus/gastbau.md 13)
+    # plan 54c K9.3: identification string at the fixed address
     if kern[KENN_ADR:KENN_ADR + 11] != b"MUTOS-PLUS " or kern[KENN_ADR + 23] != 0:
         fehler.append("no identification string 'MUTOS-PLUS ...' at %04X" % KENN_ADR)
-    if text + data != 0x8FD8:
-        print("WARNING: BSS starts at %04X, not 8FD8: the swap load tests (tests/test_plus_cpa_k65.py) depend on the addresses of the BSS "
-              "objects (measured 8F6E, 8FC8 ok; 9002 and 8FD8 without the reordering of bss.s hang, doc/plus/cpa.md 17.1): run them" % (text + data))
-    if text + data >= 0x9000:
-        fehler.append("text + data %04X reach 9000H (swap load test hangs, doc/plus/gastbau.md 13)" % (text + data))
+    # plan 54d: no rule for the start of the BSS any more (the former limits "text + data < 9000H" and "BSS at 8FD8" were the
+    # symptom of the wakeup() fault in slp.c, doc/plus/gastbau.md 17); only the end of the BSS is checked (lk_pruefen)
     return fehler
 
 

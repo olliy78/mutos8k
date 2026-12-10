@@ -19,7 +19,7 @@ bss.o: $(SRC)/bss.s
 abs.o: $(SRC)/abs.s
 	as -u -o abs.o $(SRC)/abs.s
 slp.o: $(SRC)/slp.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/slp.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/slp.c
 subr.o: $(SRC)/subr.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/subr.c
 sys1.o: $(SRC)/sys1.c $(SRC)/param.h

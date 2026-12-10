@@ -129,7 +129,20 @@ register caddr_t chan;
 				sp = q->p_link = p->p_link;
 			p->p_wchan = 0;
 			setrun(p);
+#ifdef PLUSCFG
+			/*
+			 * mutos-plus (plan 54d): setrun() calls wakeup(&runout) when p is
+			 * swapped out.  If runout hashes to this chain, that inner wakeup
+			 * unlinks the swapper, which may be q, and puts it on runq; the
+			 * next "q->p_link = ..." would then cut runq behind the swapper and
+			 * lose every process queued after it.  So scan again from the head
+			 * (4BSD does the same, "goto restart").
+			 */
+			p = slpque[i];
+			q = NULL;
+#else
 			p = sp;
+#endif
 			continue;
 		}
 		q = p;

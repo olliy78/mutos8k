@@ -52,6 +52,11 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 * `main.o` (`mk1`) wird seit K8 mit `-DPLUSCFG` gebaut: `iinit` ruft `panic("root fs reaches into swap")`, wenn `swapdev == rootdev` und `s_fsize > swplo + 1` (`startup` hat `swplo--` schon ausgefuehrt; `s_fsize` = erster Swap-Block ist erlaubt).
 * Die Pruefung steht vor `mount[0].m_bufp = cp`: das `update()` in `panic` findet nichts zu schreiben.  Ohne den Schalter ist `kernel/c/main.c` die Originalfassung.
 
+## Plan 54d: `wakeup` (`slp.o` mit `-DPLUSCFG`)
+
+* `slp.o` (`Makefile`) wird mit `-DPLUSCFG` gebaut: `wakeup` sucht nach jedem `setrun` wieder vom Kopf der Hash-Kette, weil `setrun` ein inneres `wakeup(&runout)` auf derselben Kette ausloesen kann, das den gemerkten Vorgaenger aus der Kette nimmt (sonst wird `runq` zerschnitten, `doc/plus/gastbau.md` §17).  Ohne den Schalter ist `slp.c` die Originalfassung (Rundlauf 11 von 11).
+* `bss.s` hat wieder die Reihenfolge des Originals (die Umstellung aus K9.3 war nur eine Umgehung); `fdpad` (`daten.c`) 184 B haelt die BSS bei `8FD8H`, also in der Lage, in der der Fehler vorher ausgeloest wurde.
+
 ## `-D`-Namensabgleiche (zwei C-Namen fuer eine Variable)
 
 Das Original hat dieselbe Variable in verschiedenen Modulen unter verschiedenen Namen angesprochen; die C-Quellen benutzen je Datei den
@@ -88,4 +93,4 @@ Die BSS-Grenzpruefung bis K6.1 (Ende von `_cfree` <= D266, nicht D256) stand in 
 * `low.s` traegt hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`) bei **`023EH`** 24 Bytes: `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt (heute `MUTOS-PLUS 1.0 2`).  Die Stelle liegt im Text des ersten Moduls und ist daher unabhaengig von Aenderungen im Rest des Kernels fest (Adresse = Dateioffset, gemessen in K9.1); `L023E` und alles dahinter ruecken um 24 Bytes; Verweise in `low.s` sind symbolisch -- auch die fuenf Codeadressen, die vorher als Zahlen im Text standen (`L03F2`, `L03F6`, `L0462`, `L0548`, `L0594`, `doc/plus/cpa.md` §17.1); `tests/test_plus_selbstbau.py` wacht darueber.
 * Faehigkeit: 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2/3 (`swapcfg`).  Beim Aendern der Kette Adresse in `kernel/h/m8kc.h` (`M8KID`), `m8kboot.mac` (`KENNAD`) und `low.s` zusammen halten: `python3 -I mutos_io/cpa/build.py --check` prueft sie gegeneinander (mit `K1520_PLUS_KERNEL=<Datei>` auch gegen die Kerneldatei), `tools/plus/gastbau.py` prueft jeden Bau.
 * `startup` (`machdep.c`, `-DPLUSCFG`) gibt die Kette beim Start in der Zeile `mem = ...` aus (eine zweite Zeile bricht den Boot unter CP/A ab, `doc/plus/cpa.md` §17.3), `uname` (`userspace/ergaenzung/uname`) liest sie ueber `/dev/kmem`.
-* **Grenze:** Text + Daten des Kernels muessen unter `9000H` bleiben (`doc/plus/gastbau.md` §13, §14).
+* Die fruehere Grenze "Text + Daten unter `9000H`" entfaellt mit Plan 54d (die Haenger waren der `wakeup`-Fehler, `doc/plus/gastbau.md` §17); es gilt nur noch BSS-Ende < `D266H`.
