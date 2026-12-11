@@ -52,7 +52,12 @@ def _laufzeit(t):
     return re.sub(r"\b\d+:\d\d\b", "<TIME>", t)
 
 
-NORMAL = {"zeit": _zeit, "adressen": _adressen, "laufzeit": _laufzeit}
+def _uhr(t):
+    """Clock line of the CP/A screen (`HH:MM:SS` alone on a line, top right): the host's wall clock at the time of the run."""
+    return re.sub(r"(?m)^\s*\d\d:\d\d:\d\d\s*$", "<CLOCK>", t)
+
+
+NORMAL = {"zeit": _zeit, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr}
 
 
 def normalisieren(test, text):
@@ -101,7 +106,33 @@ def zeilen_regel(text):
     return m
 
 
-EIGENE_REGELN = {"zeilen": zeilen_regel}
+def bootmsg_regel(text):
+    """Transitional rule of the BOOT screen (the screen at the login prompt): the M8KBOOT control mask with the unit -> drive
+    assignment, the kernel's `mem = N` line (the kernel got to startup()), and the `single user login:` prompt (init and the
+    console are up).  Everything else (clock, texts) is compared only once expected outputs exist (R4)."""
+    m = []
+    for rx, what in ((r"remove mutos8000 boot - disk", "loader text 'remove mutos8000 boot - disk'"),
+                     (r"insert mutos8000 root - disk on rk2", "root disk on rk2 (root unit = 2)"),
+                     (r"floppy - drive\.+:\s+0\s+1\s+2\s+3", "drive row 0 1 2 3"),
+                     (r"mutos\s+- rk\.+:\s+0\s+1\s+2\s+3", "unit row 0 1 2 3 (M8KCFG table: unit k on drive k)"),
+                     (r"(?m)^mem = \d+", "kernel line 'mem = N'"),
+                     (r"single user login:", "prompt 'single user login:' on the screen"),
+                     (r"(?m)^login_in_time: ok$", "prompt within the limit (login_in_time: ok)")):
+        if not re.search(rx, text):
+            m.append("boot screen lacks " + what)
+    return m
+
+
+def uname_regel(text):
+    """`uname -a`: the mutos-plus kernel prints its identification string, the original kernel reports that it is none (a wanted
+    difference between the references, plan 60 section 2 rule 1).  Anything else is a failure."""
+    z = [x.strip() for x in text.replace("\r", "").split("\n") if x.strip()]
+    if len(z) == 1 and (z[0] == "uname: not a mutos-plus kernel" or re.fullmatch(r"MUTOS-PLUS \d+\.\d+ \d", z[0])):
+        return []
+    return ["unexpected uname output: %r" % z]
+
+
+EIGENE_REGELN = {"zeilen": zeilen_regel, "bootmsg": bootmsg_regel, "uname": uname_regel}
 
 
 def stufe0(katalog=None):
@@ -140,6 +171,11 @@ def stufe0(katalog=None):
             p = soll_pfad("original", n)
             if not os.path.isfile(p):
                 f.append("%s: expected output missing: %s" % (n, os.path.relpath(p, WURZEL)))
+        for pf, rel in t["extern"].items():
+            if not os.path.isfile(os.path.join(WURZEL, rel)):
+                f.append("%s: extern file %s missing (%s)" % (n, pf, rel))
+        if t["host"] and t["host"] not in HOST:
+            f.append("%s: unknown host extractor %s" % (n, t["host"]))
         for pf in t["fertig"]:
             b, q, s = (os.path.join(FERTIG_DIR, pf + e) for e in (".bin", ".quelle", ""))
             c = os.path.join(SRC_DIR, pf + ".c")
@@ -189,6 +225,8 @@ def bereitstellen(arbeit, tests):
     for t in tests:
         for pf in t["fertig"]:
             d[pf] = open(os.path.join(FERTIG_DIR, pf + ".bin"), "rb").read()
+        for pf, rel in t["extern"].items():
+            d[pf] = open(os.path.join(WURZEL, rel), "rb").read()
     fehlt = sorted(brauch - set(d))
     if fehlt:
         raise SystemExit("files not available for the source disk: %s" % " ".join(fehlt))
@@ -200,6 +238,24 @@ def kernel_bytes(arg, arbeit):
     if arg == "original":
         return cpa_disk.original_kernel(arbeit)
     return open(arg, "rb").read()
+
+
+def bootschirm(log, arbeit):
+    """Host extractor `bootschirm`: the screen at the login prompt (the first `screen` block of the debugger log, taken by
+    gastlauf right after `login:` appeared) = boot message of the kernel + prompt, followed by the line `login_in_time: ok`
+    when the debugger found the prompt within its limit (`gscreen "login:" <limit>` = machine cycles; the number of cycles it
+    needed is machine state and not part of the result).  Lines as text; plan 60 2.4: no masking here."""
+    import cpa
+    text = open(log, errors="replace").read()
+    b = cpa.schirme(text)
+    if not b:
+        return None
+    m = re.search(r'gscreen "login:" (\d+)\n\s+screen matched after (\d+) cyc', text)
+    zeile = "login_in_time: ok" if m and int(m.group(2)) <= int(m.group(1)) else "login_in_time: FAIL (prompt not found within the limit)"
+    return ("\n".join(b[0]) + "\n" + zeile + "\n").encode("latin-1", "replace")
+
+
+HOST = {"bootschirm": bootschirm}
 
 
 def gastlauf(kern, tests, arbeit):
@@ -214,9 +270,22 @@ def gastlauf(kern, tests, arbeit):
         befehle += t["befehle"]
         rueck += [r for r in t["rueck"] if r not in rueck]
     aus = {}
-    erg = cpa_lauf.gast_befehle(os.path.join(arbeit, "boot"), bereitstellen(arbeit, tests), befehle, rueck, frist=20_000_000_000,
-                                ausgabe=aus, boot_hfe=boot, schirm=True, ausfuehrbar=["ps", "pstat"] + [p for t in tests for p in t["fertig"]],
-                                wanduhr=WANDUHR)
+    orig = cpa_lauf.vorspann
+
+    def vorspann(a):
+        # one `screen` right after the login prompt: the boot message is on it (it scrolls off during the run)
+        return orig(a) + ["screen"]
+    cpa_lauf.vorspann = vorspann
+    try:
+        erg = cpa_lauf.gast_befehle(os.path.join(arbeit, "boot"), bereitstellen(arbeit, tests), befehle, rueck, frist=20_000_000_000,
+                                    ausgabe=aus, boot_hfe=boot, schirm=True,
+                                    ausfuehrbar=["ps", "pstat"] + [p for t in tests for p in list(t["fertig"]) + list(t["extern"])],
+                                    wanduhr=WANDUHR)
+    finally:
+        cpa_lauf.vorspann = orig
+    for t in tests:
+        if t["host"]:
+            erg[t["name"]] = HOST[t["host"]](aus["log"], arbeit)
     print("guest run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
     return erg, aus["dauer"]
 

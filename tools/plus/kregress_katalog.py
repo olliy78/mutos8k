@@ -11,6 +11,8 @@ One entry per test (a dict, see `test()`):
   soll        True when expected-output files are already required (stage 0 checks them), False while `regel` judges
   regel       transitional rule: name of a gastbau.bewerten test, used while `soll` is False
   fertig      names of prebuilt test programs (userspace/kregress/fertig/NAME.bin) the test needs
+  extern      {name on /mnt: path relative to the repository} files of other projects that go onto the source disk (mode 0755)
+  host        name of a host extractor (kregress.HOST): the result is made on the host from the debugger log, not fetched from /tmp
   seit        plan / work package that added the test
 """
 import os
@@ -27,10 +29,10 @@ REFERENZEN = ("original", "plus")
 ALT_DATEIEN = ("t.c", "t2.c", "prf.c", "ps", "pstat")
 
 
-def test(name, gruppe, stufe, befehle, dateien=(), rueck=None, normal=(), soll=False, regel=None, fertig=(), seit="Plan 60"):
+def test(name, gruppe, stufe, befehle, dateien=(), rueck=None, normal=(), soll=False, regel=None, fertig=(), seit="Plan 60", extern=None, host=None):
     return {"name": name, "gruppe": gruppe, "stufe": stufe, "befehle": list(befehle), "dateien": tuple(dateien),
             "rueck": list(rueck) if rueck else [name], "normal": tuple(normal), "soll": soll, "regel": regel,
-            "fertig": tuple(fertig), "seit": seit}
+            "fertig": tuple(fertig), "seit": seit, "extern": dict(extern or {}), "host": host}
 
 
 def katalog():
@@ -50,4 +52,16 @@ def katalog():
     prog("sig", "SIG", "ksig")
     prog("pipe", "PIPE", "kpipe", "2>/tmp/pipe_i")
     prog("mem", "MEM", "kmem")
+    # AP R3: groups FS, DEV (stage 1 part), BOOT.  Same output form and transitional rule as R2.
+    prog("fs", "FS", "kfs")
+    prog("fsb", "FS", "kfb")
+    prog("fsa", "FS", "kfa")
+    prog("dev", "DEV", "kdev", "2>/tmp/dev_i")
+    prog("boot", "BOOT", "kboot", "2>/tmp/boot_i")
+    # the boot screen at the login prompt (host extractor "bootschirm"): no guest command of its own (`sync` is harmless)
+    k.append(test("bootmsg", "BOOT", 1, ["sync"], regel="bootmsg", host="bootschirm", normal=("uhr",), seit="Plan 60 R3"))
+    # uname (V7 addition, userspace/ergaenzung/uname): the mutos-plus kernel answers with its identification string, the original
+    # kernel with "not a mutos-plus kernel": a wanted difference between the references (plan 60 section 2, rule 1)
+    k.append(test("uname", "BOOT", 1, ["/mnt/uname -a >/tmp/uname 2>&1"], regel="uname", seit="Plan 60 R3",
+                  extern={"uname": "userspace/ergaenzung/uname/fertig/uname.bin"}))
     return k

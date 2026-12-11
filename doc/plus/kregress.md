@@ -403,3 +403,154 @@ an der Click-Grenze.  Nicht getestet (Plan 60 §3): F5 (Halde gegen Stapel; `sbr
 * Erste Laeufe zeigten Fehlbilder, die auf Annahmen des Testprogramms zurueckgingen und dort korrigiert wurden (Erklaerung in 6.1-6.5): `ENOMEM` statt `EAGAIN` bei `fork` (Swap-Grenze, echter Befund), `nice` als Nicht-root liefert `EPERM`,
   `pause`/`alarm` der `libc` ohne Fehlercode/Rueckgabewert, Rest des angebrochenen Clicks bei `sbrk`, Haenger von `pipe_capacity` (Alarm schon abgelaufen).
   Ein Fehler des Originalkernels ist dabei nicht aufgetreten; die Befunde betreffen Grenzen (Swap vor NPROC/MAXUPRC) und die Bibliothek.
+
+## 7. Testprogramme II: FS, DEV, BOOT (AP R3)
+
+Stand 2026-12-11.  Quellen `userspace/kregress/src/{kfs,kfb,kfa,kdev,kboot}.c`, Binaerdateien `userspace/kregress/fertig/` (Bau wie §6, *gemessen* 73-176 s je
+Programm, parallel).  Ausgabeform und Uebergangsregel `zeilen` wie §6; `lauf` legt die Infodateien (stderr) neben die Ergebnisse (`<arbeit>/ergebnis/`).
+Katalog (Stufe 1): `fs` (kfs), `fsb` (kfb), `fsa` (kfa) -- Gruppe FS; `dev` (kdev) -- DEV; `boot` (kboot), `bootmsg`, `uname` -- BOOT.
+
+**Aufteilung von FS (Abweichung vom Plan-Text, der ein Programm vorsah).**  Die erste Fassung (ein Programm, `main` mit 600 Zeilen, 29 KB) brach nach 28 Min. in
+`cc` nicht ab (Abbruch von Hand; `uspace.STUFEN_AB` = 20000 Byte schaltet ausserdem auf den Stufenbau um).  Gleicher Inhalt in drei Programmen unter 15 KB mit je einer
+Funktion je Abschnitt: 2-3 Min. je Programm.  Merke fuer kuenftige Testprogramme: **kleine Funktionen, Quellen < 15 KB**.  Jedes FS-Programm arbeitet in einem eigenen
+Verzeichnis (`/tmp/kfs.d`, `/tmp/kfb.d`, `/tmp/kfa.d`), legt es mit V7-`mkdir`-Technik an (`mknod` mit Verzeichnismodus 040777, dann `link` fuer `.` und `..`, denn die
+Wurzeldiskette hat weder `mkdir` noch `rmdir` noch `rm`) und raeumt rekursiv auf (letzte Zeile vor `end: ok` ist `cleanup: ok` = das Verzeichnis ist weg).  Beim Start raeumt
+es Reste eines frueheren, abgebrochenen Laufs weg.  `umask(0)` zu Beginn, die alte Maske wird am Ende zurueckgesetzt.  Plan §8.3 beachtet: nichts fuellt die Diskette
+(die grosse Datei hat 150 Bloecke = 75 KB, ein Fuenftel der Diskette; die Lochdatei bis Block 3000 belegt nur ~14 Bloecke).
+Aufruf: `/mnt/kfs [Abschnittszeichen]` (Ziffern 1-9, `a` = 10, `b` = 11) fuehrt nur die genannten Abschnitte aus.
+
+### 7.1 `kfs` (FS: Dateien, Verzeichnisse, Zaehler)
+
+| Zeile | Pruefung |
+|---|---|
+| `mkdir_make`, `mkdir_stat`, `mkdir_type`, `mkdir_perm` | `mknod(dir, 040755, 0)` + `link` ".", "..": Datei ist Verzeichnis, Modus 0755 |
+| `mkdir_nlink`, `mkdir_size`, `mkdir_dot`, `mkdir_dotdot`, `mkdir_parent_nlink` | Zaehler 2, Groesse 32 (zwei Eintraege), `.` = es selbst, `..` = der Vater, Zaehler des Vaters + 1 (der Kernel legt `.`/`..` nie selbst an) |
+| `mkdir_exists`, `mknod_noent` | `mknod` auf vorhandenen Namen: `EEXIST` (17); in fehlendem Verzeichnis: `ENOENT` (2) |
+| `mknod_reg`, `mknod_reg_mode`, `mknod_reg_size`, `mknod_reg_unlink` | `mknod(f, 0100640, 0)` legt eine leere gewoehnliche Datei an |
+| `dirfile_in_sub`, `rmdir_run`, `rmdir_gone`, `rmdir_parent_nlink` | Datei im Verzeichnis, dann V7-`rmdir` (`unlink` von `.`, `..`, Verzeichnis): weg, Zaehler des Vaters wieder 2 |
+| `creat_write`, `creat_size`, `creat_mode`, `creat_nlink` | 1000 Byte Muster in zwei Bloecken, Groesse, Modus 0644 (Maske 0), Zaehler 1 |
+| `open_rd`, `read_len`, `read_data`, `read_eof` | Lesen in 300-Byte-Stuecken: Laenge 1000, jedes Byte stimmt, dann 0 (EOF) |
+| `write_rdonly`, `read_wronly` | `write` auf Nur-Lese-Deskriptor und `read` auf Nur-Schreib-Deskriptor: `EBADF` (9) |
+| `open_noent`, `open_dir_write`, `creat_nodir` | fehlende Datei `ENOENT`; Verzeichnis zum Schreiben `EISDIR` (21); `creat` in fehlendem Verzeichnis `ENOENT` |
+| `open_empty_name`, `open_empty_is_cwd` | **V7: der leere Name ist das aktuelle Verzeichnis** (`open("")` geht; `rmdir` benutzt `stat("")` dafuer): gleiche Inode wie `.` |
+| `creat_trunc`, `creat_trunc_size`, `creat_trunc_mode`, `creat_trunc_read` | `creat` auf vorhandene Datei leert sie und behaelt den Modus (der neue Modus 0600 wird ignoriert) |
+| `rw_size`, `rw_middle`, `rw_around`, `rw_append` | `open(f, 2)`, mitten ueberschreiben, mit `lseek(fd,0,2)` anhaengen; Rest unveraendert |
+| `lseek_set` .. `lseek_past_read` | `lseek` mit 0/1/2: Rueckgabe = neuer Offset (100, 160, 100, 1000, 990, 5000); Lesen hinter dem Ende liefert 0 |
+| `lseek_negative`, `lseek_after_neg` | negativer Offset: `EINVAL` (22) **und der Offset wird 0** (`sys2.c` `seek`: `uap->off = 0`), nicht unveraendert |
+| `lseek_pipe` | `lseek` auf Pipe: `ESPIPE` (29) |
+| `dup_offset`, `open_offset`, `dup_still_open` | `dup` teilt den Offset, ein zweites `open` nicht |
+| `link_rc`, `link_nlink`, `link_same_inode`, `link_unlink_one`, `link_nlink_after`, `link_data` | `link` -> Zaehler 2, gleiche Inode; ein Name weg -> Zaehler 1, Daten da |
+| `link_exists`, `link_noent`, `link_xdev`, `unlink_noent` | `EEXIST`; `ENOENT`; `/tmp` -> `/mnt`: `EXDEV` (18); `unlink` eines fehlenden Namens `ENOENT` |
+| `unlink_open`, `unlink_open_gone`, `unlink_open_nlink`, `unlink_open_read`, `unlink_recreate` | geoeffnete Datei nach `unlink`: Name weg, `fstat` Zaehler 0, Daten noch lesbar, Name sofort wieder benutzbar |
+| `link_three`, `link_last`, `link_all_gone` | drei Namen -> Zaehler 3, 1, dann 0/weg |
+
+### 7.2 `kfb` (FS: Loecher, grosse Dateien, grosses Verzeichnis)
+
+V7-Inode: 10 direkte Bloecke, Block 10..137 ueber den einfach indirekten, ab Block 138 doppelt indirekt (128 x 128).
+
+| Zeile | Pruefung |
+|---|---|
+| `hole_size`, `hole_read_len`, `hole_read_data` | "A" bei 0, "B" bei 20000: Groesse 20001, Lesen = A, Nullen, B |
+| `sparse_size`, `sparse_markers`, `sparse_holes` | Markerbyte in den Bloecken 0, 9, 10, 137, 138, 139, 266, 267, 3000 (je Grenze direkt/einfach/doppelt, Blattwechsel im doppelt indirekten Bereich); jeder Marker kommt zurueck, die Loecher dazwischen lesen als Nullen.  Der letzte Block hat nur 8 Byte (Lesen liefert 8, nicht 512) |
+| `big_write`, `big_size`, `big_data` | dichte Datei aus 150 Bloecken (ueber die Grenze 138), blockweise geschrieben, Muster Byte fuer Byte (= Pruefsumme) gelesen |
+| `big_border_overwrite` | Bloecke 137 und 138 mit "Z" ueberschrieben, die Nachbarn 136 und 139 bleiben |
+| `big_truncate`, `big_rewrite`, `big_rewrite_data`, `big_unlinked` | `creat` gibt die Bloecke frei (Groesse 0), die Datei passt erneut, `unlink` |
+| `bigdir_create`, `bigdir_size`, `bigdir_read_entries`, `bigdir_read_names`, `bigdir_lookup` | 40 Dateien + `.` + `..` = 42 Eintraege, Groesse 672 (> 512 = zwei Bloecke), Lesen des Verzeichnisses (16-Byte-Eintraege) findet jeden Namen genau einmal, Oeffnen jeder Datei nach Namen |
+| `bigdir_reuse`, `bigdir_reuse_size` | jede zweite Datei weg, 20 neue: freie Plaetze werden wiederverwendet, das Verzeichnis waechst nicht |
+| `name_cut`, `name_cut_other` | Namen werden bei 14 Zeichen abgeschnitten (21 Zeichen angelegt, ueber die ersten 14 und mit anderem Ende gefunden) |
+| `path_deep`, `path_dots`, `path_updown`, `path_notdir` | Pfad ueber drei Ebenen, `.`/`..` im Pfad, Datei als Verzeichnis: `ENOTDIR` (20) |
+| `chdir_deep`, `chdir_relative`, `chdir_dotdot`, `chdir_file` | `chdir` und relative Namen; `chdir` auf eine Datei: `ENOTDIR` |
+
+### 7.3 `kfa` (FS: Rechte, `stat`, Zeitstempel)
+
+| Zeile | Pruefung |
+|---|---|
+| `chmod_rc`, `chmod_mode`, `chmod_suid`, `chmod_sticky_root`, `chmod_noent` | `chmod` aendert nur die Bits 07777 (0600, 04755; als root bleibt das Sticky-Bit 01000), fehlende Datei `ENOENT` |
+| `chown_rc`, `chown_ids`, `chown_keeps_mode`, `chown_keeps_suid` | `chown` setzt uid/gid, der Modus bleibt; **V7: das set-uid-Bit bleibt** beim `chown` |
+| `umask_ret`, `umask_creat`, `umask_mode`, `umask_022` | `umask` liefert die alte Maske; wirkt auf `creat` (0666 -> 0600 bzw. 0644) |
+| `user_*` (14 Zeilen) | **Entscheidung 8.2:** ein Kind macht `setuid(1000)`; es meldet 0 (Aufruf ging) oder `errno`: eigene Dateien 0600 root: `open` `EACCES`; fremde 0644: Lesen 0, Schreiben `EACCES`; eigene Datei 1000: Lesen/Schreiben 0; Verzeichnis 0700 ohne Suchrecht `EACCES`; `creat`/`unlink` in Verzeichnis 0755 `EACCES`, in 0777 0; `chmod` fremder Datei `EPERM` (1), eigener 0; `chown` `EPERM`; `mknod` `EPERM`; `access(f, 4)` meldet `EACCES`/0 nach dem wirklichen Benutzer; `stime` `EPERM`; `setuid(0)` nach `setuid(1000)` `EPERM` (die Rechte kommen nicht zurueck); `link` in beschreibbares Verzeichnis 0 |
+| `root_open_mode0`, `root_access_rw`, `root_access_x`, `root_exec_nobit` | root ist von den Rechtebits frei (`open` einer Datei mit Modus 0, `access` auch fuer x: 0 -- V7 `access()`), aber `exec` ohne irgendein x-Bit: `EACCES` |
+| `stat_fstat_same`, `stat_type`, `stat_ids`, `stat_size`, `stat_nlink`, `stat_same_dev`, `stat_ino_nonzero`, `stat_ino_differ`, `stat_dev_differ`, `stat_dir_type`, `stat_root_ino`, `stat_chr_type`, `stat_blk_type`, `stat_noent`, `fstat_ebadf`, `stat_trailing_slash` | `stat`-Felder: `fstat` = `stat`; Typ-, Modus-, uid/gid-, Groessen-, Zaehlerfelder; Geraet gleich im selben Dateisystem, `/tmp` und `/mnt` verschieden; Wurzel hat Inode 2; `/dev/null` Zeichen-, `/dev/rk0` Blockgeraet; Fehler `ENOENT`/`EBADF`; Name mit `/` am Ende |
+| `time_create_*`, `time_read_atime`, `time_write_mtime`, `time_chmod_ctime`, `time_link_ctime` | Zeitstempel (jeweils 2 s Abstand, Vergleich mit `time()`): neue Datei hat alle drei Stempel = jetzt; Lesen hebt nur `atime`, Schreiben `mtime`+`ctime`, `chmod` und `link` nur `ctime` |
+| `utime_rc`, `utime_atime`, `utime_mtime`, `utime_ctime_now`, `utime_noent` | `utime` setzt Zugriffs- und Aenderungszeit genau, `ctime` = jetzt |
+| `stime_rc`, `stime_clock`, `stime_file_mtime`, `stime_runs`, `stime_restored` | **`date`-Stellen:** `stime(600000000)` setzt die Uhr, `time()` liest sie, eine neue Datei traegt die neue Zeit, die Uhr laeuft weiter (2 s Wartezeit), danach wird die Uhr auf "alte Zeit + vergangene Sekunden" zurueckgestellt (weicht um hoechstens 1 s ab) |
+| `fd_lowest`, `fd_reuse_lowest`, `close_twice`, `read_ebadf`, `write_ebadf`, `dup_ebadf`, `write_zero` | niedrigste freie Deskriptornummer, `close` doppelt / `read`/`write`/`dup` auf ungueltige Nummer: `EBADF`; `write` mit 0 Byte |
+
+Risiko `stime`: bricht das Programm zwischen `stime_rc` und `stime_restored` ab (z. B. Frist des Laufers), bleibt die Gastuhr im Jahr 1989; nachfolgende Tests der selben
+Sitzung sehen dann andere Zeiten (die Gastuhr geht nach jedem Boot neu auf).
+
+### 7.4 `kdev` (DEV, Stufe-1-Teil)
+
+Roh gegen Blockgeraet (`dd` von `rk`/`rrk`, Pruefsumme gegen Dateiinhalt) ist Stufe 2 und nicht hier.  `/dev/lp`: nur ein Zugriff, den auch der Arbeitstest `b11` schon macht (kein Haenger ohne
+Drucker, gemessen); er schreibt 8 Byte "kdev lp" und schickt beim `close` einen Seitenvorschub an den (emulierten) Drucker.
+
+| Zeile | Pruefung |
+|---|---|
+| `null_open` .. `null_write_many` | `/dev/null`: `write` nimmt immer alles (1000, 2048 Byte, 0 Byte, 40 x 2048), `read` liefert 0 (zweimal), `lseek` wird angenommen |
+| `null_as_stdin_fd`, `null_as_stdin_read`, `null_stdin_back` | als Standardeingabe (fd 0 geschlossen, `open` liefert 0): leere Datei; danach ist das Terminal wieder fd 0 |
+| `null_group_rw`, `null_other_read`, `null_other_write` | **Fund:** `/dev/null` hat Modus 0664 (root, Gruppe 1): Benutzer der Gruppe 1 duerfen lesen und schreiben, ein Benutzer mit anderer Gruppe (Kind mit `setgid(77)`, `setuid(1000)`) nur lesen: `EACCES` beim Schreiben |
+| `null_ioctl`, `null_type`, `null_rdev` | `ioctl` auf `/dev/null`: `ENODEV` (19; `cdevsw[2]` hat kein `ioctl`); Typ Zeichengeraet, `rdev` 0x0202 (`mm`, Nebennummer 2) |
+| `tty_open`, `tty_write_zero`, `tty_isatty`, `tty_stdin_isatty`, `tty_stdout_not_tty`, `tty_type`, `tty_group_rw` | `/dev/tty` (`cdevsw[1]`, `sy`) ist das Steuerterminal; `isatty` auf fd 0 wahr, auf fd 1 falsch (der Laufer lenkt um) |
+| `tty_geta`, `tty_getp`, `tty_speeds_equal`, `tty_erase_kill_set`, `tty_flags_echo_crmod`, `tty_flags_not_raw`, `tty_getp_stdin` | Terminalparameter: `TIOCGETA` (alle 12 Byte `sgttyb`) und `TIOCGETP` (die ersten 6 Byte) stimmen ueberein; Geschwindigkeiten gleich; Erase und Kill gesetzt und verschieden; `ECHO` und `CRMOD` an, `RAW`/`CBREAK` aus; fd 0 und `/dev/tty` liefern dasselbe |
+| `tty_getc`, `tty_intr_quit`, `tty_start_stop`, `tty_eof_brk` | `TIOCGETC`: ^C, ^\, ^Q, ^S, **^Z als Dateiende** (so beendet der Laufer Eingaben, `kernel/h/tty.h`), Trennzeichen 0xFF |
+| `tty_setn`, `tty_setn_back`, `tty_setn_rest_same`, `tty_seta_unchanged`, `tty_restore`, `tty_restored` | `TIOCSETN` setzt Erase `#`/Kill `@`, `TIOCGETP` zeigt sie; Rest unveraendert; `TIOCSETN`/`SETP` betreffen nur die ersten 6 Byte (Seitenlaenge und Breite bleiben); zurueckgesetzt |
+| `tty_seta`, `tty_seta_back`, `tty_seta_restore`, `tty_seta_restored` | `TIOCSETA` setzt die Breite 80, `TIOCGETA` zeigt sie; Seitenlaenge bleibt (ein Wert > 0 haelt die Ausgabe am Seitenende an: nicht angefasst); zurueckgesetzt, Struktur bytegleich |
+| `file_ioctl`, `file_not_tty`, `ioctl_ebadf` | `ioctl` auf gewoehnliche Datei: `ENOTTY` (25); `isatty` falsch; ungueltiger Deskriptor `EBADF` |
+| `kmem_read_count`, `kmem_table_magic`, `mem_read_count`, `mem_equals_kmem`, `kmem_stable`, `kmem_big_read`, `kmem_pieces`, `kmem_text_not_zero` | `/dev/kmem` (Nebennummer 1, Segment 0) liest die Tabelle von `M8KBOOT` bei 0xEB80 ("M8KC", 24 Byte); `/dev/mem` mit Offset 0xEB80 (Segment 0) liefert dasselbe; zweimal gelesen gleich; 2048 Byte aus dem freien Bereich D600 ohne Fehler; stueckweises Lesen = Lesen am Stueck; Vektortabelle bei Adresse 0 nicht nur Nullen.  Nur bekannte, unkritische Adressen, nie geschrieben |
+| `kmem_other_read`, `kmem_other_write`, `mem_other_read`, `mem_other_write`, `kmem_rdev`, `mem_rdev` | Modus 0664 root/Gruppe 1: jeder darf lesen (`ps`/`pstat` laufen als Benutzer), mit fremder Gruppe nicht schreiben (`EACCES`); `rdev` 0x0201 / 0x0200.  **Fund:** Gruppe 1 darf `/dev/kmem` und `/dev/mem` **schreiben** (Modus 0664) |
+| `lp_open`, `lp_open_twice`, `lp_write`, `lp_close`, `lp_type`, `lp_read`, `lp_reopen` | Zeilendrucker ist exklusiv (zweites `open` bei offenem ersten: `EIO` (5), `lp.c` `lpopen`), `write` nimmt 8 Byte an, `close` ok, `read` `ENODEV` (kein Leser), nach dem Schliessen wieder frei |
+| `dev_*` (18 Zeilen) | Geraetedateien der Wurzeldiskette, Typ + `rdev` + Modus: `console` 0,0 und `tty1` 0,1 (Modus 0622), `tty` 1,0, `mem` 2,0, `kmem` 2,1, `null` 2,2, `lp`/`lp0` 5,0, `rlp`/`rlp0` **5,4** (Nebennummer 4 = Rohbetrieb, `lpopen` Bit 04), `rk0..3` Block 4,0..3, `rrk0..3` Zeichen 13,0..3 (alle sonst 0664) |
+
+### 7.5 `kboot` (BOOT, Teil im Gast), `bootmsg`, `uname`
+
+Der Bootschirm: `gastlauf` (`kregress.py`) setzt direkt nach dem Erscheinen von `login:` ein `screen` in das Debuggerskript (`cpa_lauf.vorspann` wird fuer den Lauf umhuellt, `cpa_lauf.py`
+bleibt unveraendert) und liest den ersten `screen`-Block des Logs als Ergebnis `bootmsg` (Host-Extraktor `bootschirm`, Katalogfeld `host`).  Der Text ist der Bildschirm der Maske von `M8KBOOT`
+samt Meldung des Kernels.  **Normalisierung nach Plan §2.4:** nur die Uhrzeit (`HH:MM:SS` allein in der ersten Zeile, Maske `uhr`); sonst nichts.
+
+| Test / Zeile | Pruefung |
+|---|---|
+| `bootmsg` (Regel `bootmsg`) | auf dem Schirm: `remove mutos8000 boot - disk`, `insert mutos8000 root - disk on rk2` (Wurzel = Einheit 2), Zeilen `floppy - drive......: 0 1 2 3` und `mutos  - rk.........: 0 1 2 3` (die `M8KCFG`-Zuordnung Einheit -> Laufwerk), die Kernelzeile `mem = N`, der Prompt `single user login:`, und `login_in_time: ok` (der Debugger fand den Prompt innerhalb seiner Frist von 600 Mio. Zyklen; gemessen gebraucht: rund 30 Mio.) |
+| `uname` (Regel `uname`) | `/mnt/uname -a` (V7-Ergaenzung, `userspace/ergaenzung/uname/fertig/uname.bin`, per Katalogfeld `extern` auf die Quelldiskette gelegt): Originalkernel `uname: not a mutos-plus kernel`, Plus-Kernel `MUTOS-PLUS 1.0 2`; die Regel nimmt beides, die Soll-Dateien (R4) unterscheiden |
+| `cfg_read`, `cfg_magic`, `cfg_version`, `cfg_units`, `cfg_unit0..3` | Tabelle bei 0xEB80 (`kernel/h/m8kc.h`): "M8KC", Version 1, 4 Einheiten, je Einheit Format 1..3 und Blockzahl 0..0x3FFF (Laufwerksfeld nur Information) |
+| `unit0_super` .. `unit3_super` | Block 1 von `/dev/rk0..3` (Blockgeraet, nur Superblock) ist ein Dateisystem: `s_isize` > 2, `s_fsize` > `s_isize` und <= Blockzahl der Tabelle (Einheiten wirken: jede Einheit liest ihre eigene Diskette).  Das ist nicht der `dd`-Rohtest (Stufe 2) |
+| `root_dev`, `usr_dev`, `tmp_dev`, `mnt_dev` | `st_dev` von `/`, `/usr`, `/tmp`, `/mnt` = 0x0402, 0x0401, 0x0400, 0x0403: die Wurzel liegt auf Einheit 2, die vom Laufer eingehaengten Disketten auf 1, 0, 3 |
+| `kvars_rootdev`, `kvars_swapdev`, `kvars_pipedev`, `kvars_swplo`, `kvars_nswap`, `kvars_swap_behind_fs` | **nur wenn** bei 0x887C `rootdev` = 0x0402 liest (Adressen des Originalkernels, `kernel/karte/karte.txt`): Wurzel/Swap/Pipe-Geraet = 0x0402; `swplo`/`nswap` nach dem Format der Wurzeleinheit aus der Tabelle (1: 249/244 -- `startup` zaehlt `swplo` um 1 herunter --, 2: 351/256, 3: 1025/414); Swap beginnt direkt hinter dem Dateisystem der Wurzel (`swplo + 1` = `s_fsize`, 250) |
+| `ident_plus` | nur im Plus-Kernel: 24 Byte bei 0x023E beginnen mit "MUTOS-PLUS " |
+| `clock_runs`, `init_alive` | die Uhr laeuft (2 s Wartezeit = 1..3 s Differenz), `kill(1, 0)` = 0 |
+
+### 7.6 Abnahme R3 (*gemessen* 2026-12-11, Arbeitsordner `/tmp/mplus/r3/`)
+
+* Stufe 1 gesamt (ALT 14 + R2 5 + R3 7 = 26 Tests, 0 Abweichungen), Original-Kernel, CP/A-Boot: Gastlauf **194 s** und **189 s** (zwei Laeufe, dabei gleichzeitig drei Emulatoren; allein 181 s).
+  Mit `mutos_1216.plus-54d` (sha256 fb5e0d40...; nur zur Information): ebenfalls 0 Abweichungen nach der Uebergangsregel, 194 s.
+* Zweiter Lauf des Originalkernels gegen den ersten: alle Ergebnisdateien von `fs`, `fsa`, `fsb`, `dev`, `boot`, `uname` und der Infodateien bytegleich.  Unterschiede nur dort, wo noch nichts
+  normalisiert wird: `b1` (`ls -l`-Zeiten) und `bootmsg` (Uhrzeit der Maske -- die Maske `uhr` gleicht sie aus, Test in `test_boot_regeln_und_uhr`).
+* Stufe 0 und `pytest tests/test_plus_kregress.py -m "not gast"` gruen (11 Tests, 2 neu).
+
+**Gewollte Abweichungen Original <-> Plus-Kernel (fuer die Soll-Dateien `plus` in R4, Plan §2 Regel 1):**
+
+| Ergebnis | Original | Plus (`plus-54d`) | Grund |
+|---|---|---|---|
+| `uname` | `uname: not a mutos-plus kernel` | `MUTOS-PLUS 1.0 2` | Kennzeichenkette bei 0x023E (K9.3), nur im Plus-Kernel |
+| `bootmsg`, Zeile `mem = ...` | `mem = 196608` | `mem = 196608 MUTOS-PLUS 1.0 2` | `startup` gibt die Kette aus (`kernel/plus/README.md`) |
+| `boot`: `ident_plus` | fehlt | `ident_plus: ok` | dieselbe Kette |
+| `boot`: `kvars_*` (6 Zeilen) | vorhanden | fehlen | bei 0x887C liest `rootdev` im Plus-Kernel nicht 0x0402 (gemessen EEFC): die BSS/Daten liegen anders (Plan 54d); die Zeilen gelten nur fuer das Layout des Originals.  Die Swap-Pruefung des Plus-Kernels (Typ 1/2/3) ist damit **nicht** abgedeckt -- offen fuer R4/R5 (Adressen aus der Linkkarte des jeweiligen Kernels holen oder `ps`-aehnlich ueber das Symbolfeld) |
+
+Alle anderen Zeilen (`fs`, `fsa`, `fsb`, `dev`, `proc`, `fork`, `sig`, `pipe`, `mem`) sind auf beiden Kerneln bytegleich, auch die Infodateien `dev_i`, `fork_i`, `pipe_i` (nicht `boot_i`: `s_isize` der
+Diskette D haengt von der Zahl der Dateien darauf ab).  `ps`/`pstat` (`b10`, `pp`, `pi`, `pf`) und `b7` unterscheiden sich in den Rohdateien (Adressen, Zeiten): R4 normalisiert.
+
+**Funde und Ueberraschungen (alle als Annahme des Testprogramms gefunden und dort berichtigt; der Originalkernel zeigte keinen Fehler):**
+
+1. **Compiler:** `main` mit 600 Zeilen: `cc` laeuft > 28 Min. ohne Ende.  Aufgeteilt (siehe oben).
+2. **Compiler, ungeklaert:** in `kfb` (Verzeichnis lesen) zaehlte eine Schleife `if (de.d_name[0] == 'f' && de.d_name[3] == 0) { j = ...; seen[j]++; }` mit `de` als anonymer Struktur in
+   einem Block nie hoch (alle 40 Zaehler 0, obwohl die Namen richtig gelesen waren); mit benannter Struktur (`struct dent`), einer Funktion `fidx()` fuer die Namenspruefung und `seen[j] = seen[j] + 1`
+   ist das Ergebnis richtig.  Welche der drei Aenderungen es behoben hat, wurde **nicht** eingegrenzt (Verdacht Optimierer `c2 -O` oder anonyme Struktur im Block; *Annahme*, nicht gemessen).
+3. **`libc` `lseek`:** bei einem Fehler wird nur `r2 = -1` gesetzt (`cerror`), der Rest der `long`-Rueckgabe ist undefiniert; ein Fehler ist nur an `< 0L` zu erkennen (nicht an einem `int`-Wert).
+   `lseek` mit negativem Offset setzt den Offset **auf 0** (`sys2.c`), nicht unveraendert.
+4. **V7-Eigenheiten, die der Kernel einhaelt:** leerer Name = aktuelles Verzeichnis; `chown` laesst das set-uid-Bit stehen; `access()` fuer root immer 0 (auch fuer x), `exec` verlangt trotzdem ein x-Bit.
+5. **Rechte der Geraetedateien:** alle 0664 root/Gruppe 1 (`console`, `tty1` 0622): ein Benutzer mit anderer Gruppe als 1 darf `/dev/null` **nicht beschreiben**, Gruppe 1 darf `/dev/kmem` und `/dev/mem`
+   **schreiben**.  Das ist so installiert (Wurzeldiskette, gemessen mit `k1520disktool ls`), kein Kernelverhalten; fuer die Pruefung wichtig, weil der Test mit `setuid(1000)` allein die Gruppe des Aufrufers behaelt (die Gruppe von root = 1).
+6. **Wurzel `.profile` und Terminal:** im Lauf stehen Breite und Seitenlaenge des Terminals auf 0 (das `stty length 23 width 80` der `.profile` wirkt auf der Konsole nicht oder nicht mehr).  Gemessen `sgttyb: ... flags 2430 width 0 length 0`.
+7. **Tabelle `M8KBOOT`:** das Laufwerksfeld jeder Einheit liest 255 (nur Information, `m8kc.h`); alle vier Einheiten Format 1, 608 Bloecke (Vorgabe); die Dateisysteme sind 494 Bloecke gross, die Wurzel 250 (+ 244 Swap = 494).
+
+Nicht geprueft (bewusst): Platte voll/Inodes voll (Stufe 2, Plan §8.3), `ETXTBSY`, Rohzugriff auf `/dev/rrkN` (Stufe 2), `/dev/tty1` und `/dev/console` (Terminalzustand der Sitzung, kein Mehrwert gegen `/dev/tty`),
+Schreiben nach `/dev/mem`/`/dev/kmem`, `M8KCFG` mit anderen Typen (Gruppe TYPEN, Stufe 2).
