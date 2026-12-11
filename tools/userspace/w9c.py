@@ -517,6 +517,7 @@ def main(argv):
     ap.add_argument("--jobs", type=int, default=5, help="alles: guest boots running in parallel")
     ap.add_argument("--neu", action="store_true", help="alles: ignore the saved state and run every job again")
     ap.add_argument("--nur", help="alles: only these jobs (comma list of job names, see `alles --liste`)")
+    ap.add_argument("--boot", action="store_true", help="kernel: boot the result via gesamtbau.boot_pruefen after an identical compare")
     ap.add_argument("--liste", action="store_true", help="alles: print the job table and exit")
     a = ap.parse_args(argv)
     work = os.path.abspath(a.work)
@@ -555,7 +556,10 @@ def main(argv):
         elif a.cmd == "kernel":     # python3 -I w9c.py kernel XCC_DISK VAR_DISK(c2xk) : the kernel built guest-only (W9c2e, tools/kernel/kbau.py)
             import kbau
             b, out = kbau.kern_lauf(work, os.path.abspath(a.rest[0]), os.path.abspath(a.rest[1]))
-            return kbau.vergleich(b)
+            rc = kbau.vergleich(b)
+            if rc == 0 and a.boot:
+                rc = 0 if kbau.boot_test(b, os.path.join(work, "kernel_boot")) else 1
+            return rc
         elif a.cmd == "variante":   # python3 -I w9c.py variante c2xc1 : c2x variant built in the guest (W9c2c)
             return 0 if variante_lauf(a.rest[0], work)[1] else 1
         elif a.cmd == "gruppe":     # python3 -I w9c.py gruppe TAG XCC_DISK VAR_DISK PROG..
@@ -990,7 +994,8 @@ def alles(work, njobs, neu, nur, liste):
         import kbau
         kb = holen(disk("kernel"), ["o/kern"], os.path.join(work, "lauf_kernel", "ergebnis"))["o/kern"]
         print("kernel (guest-only):")
-        kbau.vergleich(kb)
+        if kbau.vergleich(kb) == 0:
+            print("kernel boot test:", "ok" if kbau.boot_test(kb, os.path.join(work, "kernel_boot")) else "FAILED")
     gut = [n for n, g in ergebnis.items() if g]
     print("alles: %d of %d programs byte-identical, wall %.0f s (sum of guest times %.0f s), jobs=%d" % (
         len(gut), len(ergebnis), wall, sum(v["sek"] for v in st.values()), njobs))
@@ -1092,6 +1097,8 @@ def lib_lauf(namen, work):
 
 def check():
     """Host side: script generation for echo (single file) and a multi-file program; disk build + `disktool check` when the emulator is there."""
+    import kbau
+    kbau.check()
     p = plan_von("echo")
     s = mk_script(p)
     assert "/tmp/xcc -O -s -X" in s and "-o o/echo /tmp/echo/echo.c /tmp/echo/libc_alt0.a" in s, s

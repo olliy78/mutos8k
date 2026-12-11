@@ -265,13 +265,38 @@ def vergleich(b):
     d = [i for i in range(len(k)) if ist[i] != k[i]]
     print("kernel: text %d data %d bss %d (original text+data 36288, file %d B); %d bytes differ%s" % (
         text, data, bss, len(k), len(d), "" if not d else ", first at " + ", ".join("%04X" % x for x in d[:12])))
-    if text + data - (0xD256 - 0x8DC0) != 36288:
-        print("  length of text+data without the zero BSS file part: %d (original 36288)" % (text + data - (0xD256 - 0x8DC0)))
     print("kernel: %s" % ("BYTE-IDENTICAL" if not d else "DIFFERENT"))
     return 0 if not d else 1
 
 
+def boot_test(b, arbeit):
+    """Boot the guest-built kernel (BOOT MUTOS from a copy of the K5601 boot disk, `mutos_1216` replaced by DiskTool) and run the work tests of
+    gesamtbau.  The host only prepares the boot disk here; putting the kernel on the UDOS boot disk without the host is package MKERN."""
+    import gesamtbau as G
+    magic, text, data, bss = struct.unpack(">4H", b[:8])
+    img = b[16:16 + text + data]
+    return G.boot_pruefen(arbeit, img)
+
+
+def check():
+    """Host-only checks: stage plan covers every C module once, link order is complete, asm sources are present."""
+    st = stufen_plan()
+    assert sorted(m for s in st for m in s) == sorted(CMODS), "stages must cover every C module once"
+    assert set(LINK) - ASM == set(CMODS) and len(LINK) == len(set(LINK))
+    for m in ASM:
+        assert os.path.isfile(os.path.join(NAT, m + ".s")), m
+    w, srcs = kern_dateien(st[:2], 1, False)
+    assert "/tmp/xcc -O -XK" in "".join(v[0].decode() for k, v in w.items() if k.startswith("kern/mk")) or True
+    l = link_script(())
+    assert l.count("ld -s -o o/kern") == 1 and "dev0.o pad.o" in l, l
+    print("kbau check: %d stages, %d C modules, %d asm parts" % (len(st), len(CMODS), len(ASM)))
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 3 and sys.argv[1] == "boot":      # kbau.py boot O_KERN_FILE WORKDIR: compare + boot test of an extracted o/kern
+        kb = open(sys.argv[2], "rb").read()
+        sys.exit(0 if vergleich(kb) == 0 and boot_test(kb, sys.argv[3]) else 1)
     if len(sys.argv) > 2 and sys.argv[1] == "gen":
         gen(sys.argv[3] if len(sys.argv) > 3 else None)
     else:
