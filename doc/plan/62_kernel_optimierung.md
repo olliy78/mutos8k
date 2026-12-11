@@ -1,0 +1,138 @@
+# Plan 62: Optimierter Bau des Kernels -- Groesse und Geschwindigkeit (`mutos-plus`)
+
+Stand 2026-12-11.  Gilt nur im Branch `mutos-plus` (Regeln Plan 47 §2).  Auftrag des Projektinhabers 2026-12-11: die auf `main` entstandene Moeglichkeit,
+Module mit verschiedenen c2-Optimierern zu bauen (c2x-Varianten, `xcc`, Buchstaben je Modul), fuer einen **eigens optimierten Kernelbau** nutzen.
+Ziele: (1) **Platz in Segment 0 sparen** -- Code, initialisierte Daten, BSS; (2) **oft ausgefuehrte Pfade schneller** machen; (3) Kernelquelle und Optimierer
+aufeinander abstimmen.  Nur Planung; Umsetzung spaeter je AP durch einen Sonnet-5.5-Agenten, fuer Compilerregeln und Ursachensuche Opus.
+Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* oder *Annahme*.
+
+## 1. Rahmen
+
+* `main` bleibt unberuehrt: bytegleiche Rekonstruktion von Kernel **und** Werkzeugkette.  Hier ist Bytegleichheit kein Ziel; Massstab ist die **Funktion**
+  (Regression Plan 60) und der **Selbstbau im Gast** (Plan 47 Ziel 1): der optimierende Compiler wird selbst im Gast aus eingecheckter Quelle gebaut, liegt
+  auf der Baudiskette, und der Kernel erreicht weiter den Fixpunkt.
+* **Verhaeltnis zu Plan 53** (einheitlicher Regelsatz): Plan 53 will fuer den Userspace *keine* programmgebundenen Nachbildungsregeln mehr.  Dieser Plan fuehrt
+  bewusst eine **Optimierungsstufe fuer den Kernel** ein -- neue, allgemein gueltige Regeln mit Nachweis, keine Nachbildung des alten c2.  Beides vertraegt sich,
+  wenn die Kernelvariante auf dem fehlerbereinigten c2 aufsetzt (Plan 53 B1: F1, F2, F6) und als dokumentierte Ausnahme in `abweichungen.md` steht.
+* **Werkzeuge von `main` nicht umschreiben** (Plan 47 §2.2): neue Regeln in eigenen Dateien als eigene c2x-Variante (Muster `c2x_as/c27.c`, Variante `c2xas`),
+  auf `main`-Dateien nur ein `#ifdef`-Haken und ein Eintrag in `VARIANTEN` (`tools/userspace/c2gegen.py`).
+
+## 2. Ausgangslage (Stand 2026-12-11)
+
+* **Platz** (`doc/plus/speicher_seg0.md`): Text+Daten 36 824 B (darin `fdpad` 184 B), BSS 16 780 B, Reserve bis zur Grenze D266 nur 442 B;
+  nach Plan 61 M0b (feste Objekte unter EB80) ~5,1 KB.  Absehbarer Bedarf der Plaene 50/51/61: 1-2 KB.
+* **Bau heute** (`kernel/plus/Makefile`): jedes Modul mit dem ausgelieferten `cc -O` im Gast (`slp.c` u. a. mit `-DPLUSCFG`); keine c2x-Buchstaben.
+* **Werkzeuge** (gemessen auf `main`, Plan 52, `doc/werkzeugkette/hostc2.md`): `cc c0 c1 c2 as ld` aus rekonstruierter Quelle **bytegleich**, also aenderbar;
+  c2x mit Regelgruppen hinter Schaltern und Laufzeitbuchstaben (`-x...`), Varianten in `c2gegen.VARIANTEN`, `xcc` gibt Buchstaben **je Modul** weiter
+  (`uspace.xcc_je_modul`); `hostc2.py` laesst c2 nativ in Millisekunden laufen (Regelentwicklung ohne Gastlauf); Kernel mit `c2xk` 230/230 bytegleich (W10ap).
+* **Laufzeitprofil:** der Emulator zaehlt jeden ausgefuehrten U8001-Befehl je Adresse (`k1520dbg` `cpu u8000; cover on|report`, `tools/kernel/lauf.py`,
+  Ergebnisse `kernel/abdeckung/`).  Damit sind heisse Pfade **messbar** statt vermutet.
+* **Erste Zahlen aus der Referenzdisassemblierung** (`kernel/asm/ref/*.s`, Originalkernel, *gemessen* mit `rg`): 1456 `jr`, 493 `jp`, davon 223 `jp cret`,
+  58 `jp eq`, 54 `jp ne`, 13 `jp @r`; 226 `call csv`.  c2 behandelt **jeden Vorwaertssprung als zu weit** (`toofar`, `userspace/c2/c21.c:589`): ein Teil der
+  bedingten `jp` (4 B) koennte `jr` (2 B) sein.  Wie viele im Bereich liegen: O0.
+* **Bekannte Fehler im c2** (`doc/system/bekannte_fehler.md` F1, F2, F6): latente Fehler, die bei geaenderter Eingabe wirken koennen -- jede neue Regel erhoeht
+  dieses Risiko.
+
+## 3. Hebel (nach Nutzen/Risiko geordnet; Groessen *Annahme*, O0 misst)
+
+### 3.1 Kernelquelle (sicherster Hebel, unabhaengig vom Compiler)
+* **Tote Stummel und ihre Aufrufe:** 11 leere Funktionen (`sureg`, `expand`, 8 in `text.c`, `kstub`) und 2 minimale mit ~20 Aufrufstellen (`doc/herkunft/speicher.md` §4).
+  Unter `-DPLUSCFG` Aufrufe streichen, Funktionen entfernen.
+* **Doppelter Code:** z. B. die zweimal vorhandene u-Kopie in `newproc`; gemeinsame Hilfsfunktionen.
+* **Texte:** `panic`/`printf`-Texte (`kernel/abdeckung/textpool.txt`) kuerzen oder teilen.
+* **Daten:** Felder mit Statistik- oder Fuellzweck (`fdpad`; `bufcount[NBUF]` long, `conlog` 128 B, `cf_a464` 180 B -- Zweck pruefen), Ausrichtungsluecken in
+  `bss.s`, Strukturen mit zu breiten Feldern (`char` statt `int`, wo der Wertebereich es zulaesst).  **Achtung:** `ps`/`pstat`/`uname` lesen Strukturen ueber
+  `/dev/kmem` -- jede Layoutaenderung zieht diese Programme nach.
+* **Abstimmung auf den Optimierer:** Quellformen, die c1/c2 besser uebersetzen (Registervariablen, Zeiger statt Index, gemeinsame Ausdruecke), gezielt an den
+  groessten und den heissesten Funktionen.
+
+### 3.2 c2-Regeln fuer Groesse (Variante `c2xkopt`, Buchstabengruppe "Groesse")
+Kandidaten (je mit Zaehlung im Kernelkorpus vor der Umsetzung): Vorwaerts-`jp cc` -> `jr cc` wenn im Bereich (Laengen kennt c2, `ilen`); Sprung auf Sprung;
+gemeinsame Funktionsenden (`jp cret`-Folgen, Kreuzspruenge); kurze Befehlsformen (`ldk`, `inc`/`dec`, `clr`); doppelte Lade-/Speicherbefehle; tote Befehle
+hinter unbedingten Spruengen.  Jede Regel: Begruendung der Gleichwertigkeit (Flags!), Host-Test gegen den Kernelkorpus, Gastbau.
+
+### 3.3 Geschwindigkeit der heissen Pfade
+Erst messen (O1), dann gezielt.  *Erwartete* Kandidaten: Trapeintritt/-ruecksprung, `clock`, `resume` (kopiert je Prozesswechsel 2 KB), `copyin`/`copyout`/`iomove`/
+`bcopy`, `getblk` (lineare Suche), `sleep`/`wakeup`, tty-Eingang.  Mittel: handoptimierter Assembler (Blockbefehle, Schleifen entrollen), C-Umbau, c2-Buchstaben
+"Geschwindigkeit" **nur fuer diese Module** (z. B. kein `csv`/`cret` in heissen Blattfunktionen: eigener Prolog statt `call csv`, groesser aber schneller).
+Granularitaet: c2 arbeitet je Datei -- heisse Funktionen werden dazu in **eigene Quelldateien** gelegt (`kernel/plus/heiss*.c`), der Rest bekommt die Groessenstufe.
+
+### 3.4 Codeerzeuger c0/c1 (groesster Aufwand, optional)
+Aufrufsequenz (Argumente, `inc SP,#n` nach jedem Aufruf), Registerzuteilung, Hilfsaufrufe fuer `long`.  Nur, wenn O0 zeigt, dass ein Muster viele Bytes kostet,
+das c2 nicht erreicht.  Teuer: c1-Bau im Gast ~13 Min., Selbstbau der Werkzeugkette (Plan 52 W9) muss gruen bleiben.
+
+## 4. Werkzeugkette fuer den Kernel
+
+* **Profile:** `s` (Groesse, Vorgabe fuer alle Kernelmodule) und `p` (Geschwindigkeit, nur heisse Module).  Ein Profil = Satz c2x-Buchstaben;
+  Zuordnung je Modul im `kernel/plus/Makefile` (Aufruf `xcc` mit Buchstaben).  Ohne Buchstaben verhaelt sich c2x wie der ausgelieferte c2 (gemessen 65/65, `hostc2.md`):
+  jeder Schritt ist einzeln abschaltbar.
+* **Quelle:** `userspace/c2/c2x_kopt/` (neue Regelmodule) + Haken in `c20.c`/`c21.c` unter `C2X_KOPT`; Variante `c2xkopt` = `C2X` + `C2X_KOPT` + Fehlerbehebungen F1/F2/F6.
+* **Bau im Gast:** `c2xkopt` und `xcc` werden im Gast gebaut und liegen auf der Quelldiskette des Kernelbaus (Platz pruefen: Diskette 1 ist bei ~207 KB, `gastbau.md`);
+  `gastbau.py` bekommt den Profilschalter; Fixpunkt (K1 baut K2, K1 == K2) bleibt Abnahme.
+* **Nachweis je Regel:** (1) Host: Kernelkorpus (c1-Ausgabe aller Kernelmodule, einmal im Gast erzeugt, eingecheckt wie `tests/data/hostc2/korpus.tar.gz`) mit und
+  ohne Buchstaben; Zahl der Anwendungen und Bytes; (2) Gast: Kernel bauen, Plan 60 Stufe 1+2; (3) je Profilstand Stufe 3 (LAGE, Fixpunkt).
+* **Messung:** Groesse aus dem `lk`-Kopf und je Funktion (`fnvergleich.py sizes`); Geschwindigkeit mit den Lastprofilen aus Plan 61 M1 (`tools/plus/messung.py`,
+  Maschinenzeit) und den Befehlszaehlern von `cover`.
+
+## 5. Arbeitspakete
+
+| AP | Inhalt | Gastlauf | Abnahme |
+|---|---|---|---|
+| **O0** | **Groessenbestand (keine Aenderung):** Text/Daten/BSS je Modul und Funktion des Plus-Kernels; Texte; Ausrichtungsluecken; Felder mit unklarem Zweck (`bufcount`, `conlog`, `cf_a464` ...); Kernelkorpus (c1-Ausgabe aller Module) erzeugen und einchecken; jeden Kandidaten aus §3.1/§3.2 **zaehlen** (z. B. Vorwaerts-`jp cc` im `jr`-Bereich) und in Bytes schaetzen. | ja, ein Lauf | `doc/plus/kopt.md` §1: Rangliste der Kandidaten mit Bytes; Entscheidungsvorlage, ob §3.4 noetig ist |
+| **O1** | **Laufzeitprofil:** `cover` ueber die Lastprofile (Plan 61 M1; bis dahin Plan 60 Stufe 1 + Kernel-Selbstbau als Last); Befehle je Funktion, Rangliste der 20 heissesten Funktionen, Anteil an allen Befehlen; Aufrufhaeufigkeit von `csv`/`cret`. | ja | `kopt.md` §2: Rangliste mit Anteilen |
+| **O2** | **Quelleinsparungen (§3.1)** unter `-DPLUSCFG`: Stummel und Aufrufe, doppelter Code, Texte, Datenfelder; `ps`/`pstat` nachziehen, falls Layouts sich aendern. | ja | Ersparnis gemessen (B); Plan 60 Stufe 1+2 gruen; Rundlauf ohne `-DPLUSCFG` bytegleich |
+| **O3** | **Werkzeugkette:** Variante `c2xkopt` (zunaechst nur F1/F2/F6, keine neue Regel), `xcc` im Kernelbau, Profilschalter in `gastbau.py`, Kernelkorpus-Test auf dem Host. | ja | Kernel mit `c2xkopt` ohne Buchstaben == Kernel mit ausgeliefertem c2 (bytegleich, da keine Regel aktiv -- ausser wo F1/F2/F6 greifen: dann Unterschied erklaert); Fixpunkt |
+| **O4** | **Groessenregeln (§3.2)**, eine Regel je Schritt, Reihenfolge nach O0-Rangliste; Profil `s` fuer alle Module. | ja, je Regel | je Regel: Host-Korpus mit Zahl/Bytes, Gastbau, Stufe 1+2 gruen; am Ende Stufe 3 (LAGE, Fixpunkt) |
+| **O5** | **Daten und BSS:** Strukturen packen, Ausrichtung, Reihenfolge in `bss.s`; Kernelstapeltiefe gegenpruefen (`speicher_seg0.md` §3). | ja | Ersparnis gemessen; Stufe 1-3 gruen |
+| **O6** | **Geschwindigkeit (§3.3):** heisse Funktionen in eigene Dateien, Profil `p`, Assembler/C-Umbau der Top-Kandidaten aus O1. | ja | Maschinenzeit der Lastprofile besser (Zahl je Profil), keine Groesse ueber dem Budget (§6); Stufe 1-3 gruen |
+| **O7** | *(optional, Entscheidung nach O0)* **c0/c1** (§3.4). | ja | wie O4, zusaetzlich Selbstbau der Werkzeugkette (W9) gruen |
+| **O8** | **Abschluss:** Werkzeuge auf der Baudiskette, Doku (`abweichungen.md`, `gastbau.md`, `speicher_seg0.md`, `kopt.md`), Regel fuer kuenftige Kernelaenderungen (Profil je neues Modul). | ja | Fixpunkt mit dem endgueltigen Profil; Schnelltests gruen |
+
+Ein Commit je AP (bei O4 je Regel) mit Betreff `Plan 62 O<N>: ...`; kein Push.
+
+## 6. Budget statt Selbstzweck
+
+Ergebnis ist ein **Platzbudget**: jede Ersparnis wird in `speicher_seg0.md` gebucht, jede Geschwindigkeitsmassnahme darf hoechstens so viel Platz kosten,
+wie vorher festgelegt (Vorschlag: Profil `p` zusammen <= 25 % der Ersparnis aus O2+O4+O5).  So bleiben Groesse und Geschwindigkeit gegeneinander abgewogen.
+
+## 7. Zeitpunkt (Empfehlung)
+
+Voraussetzungen: **Plan 60** (Regression Stufe 1+2, fuer O4/O5 auch Stufe 3 mit LAGE -- jede Groessenaenderung verschiebt die BSS, F8 hat gezeigt, wie empfindlich
+das ist) und **Plan 53 B1** (F1/F2/F6 im c2 behoben).  Dann:
+1. **O0 und O1 frueh**, direkt nach Plan 60: reine Messung, sie bestimmt den Nutzen und hilft Plan 61 bei der Platzplanung.
+2. **O2-O5 (Groesse) nach Plan 61 M0b** und vor Plan 61 M3: M0b schafft den groben Platz durch Verschieben, O2-O5 den Rest durch Einsparung; der Kernelumbau von
+   Plan 61 wird dann gleich mit dem Profil `s` gebaut.
+3. **O6 (Geschwindigkeit) nach Plan 61 M7**: erst dann stehen die heissen Pfade (u-Segment, `resume`, Plattencache) und das Messwerkzeug aus Plan 61 M1.
+4. O7 nur bei Bedarf; O8 zum Schluss.
+
+Gesamtfolge damit: Plan 60 -> Plan 53 B1 -> Plan 62 O0/O1 -> Plan 61 M0..M1 -> Plan 62 O2..O5 -> Plan 61 M2..M10 -> Plan 62 O6..O8.
+
+## 8. Risiken
+
+* **Compilerfehler sind schwer zu finden:** eine falsche Regel kann an einer seltenen Stelle wirken.  Gegenmittel: eine Regel je Schritt, Zahl der Anwendungen im
+  Korpus, jede Anwendung im Kernel einzeln ansehbar (Host-Diff), Regression nach jedem Schritt; Regel abschaltbar (Buchstabe).
+* **Lageempfindlichkeit (F8):** jede Ersparnis verschiebt Daten; Stufe 3 LAGE nach jeder Groessenstufe.
+* **Konflikte mit `main`:** c2-Quellen werden auf `main` noch geaendert -> eigene Regeldateien, minimale Haken; nach jedem Merge von `main` Host-Korpus-Test.
+* **Diskettenplatz** fuer `c2xkopt` und `xcc` auf der Baudiskette (Selbstbau): in O3 messen, sonst dritte Quelldiskette.
+* **Selbstbau-Fixpunkt mit eigenem Compiler:** der Kernel haengt dann von `c2xkopt` ab; dessen Bau im Gast gehoert zum Fixpunkt (Plan 47 Ziel 1).
+
+## 9. Entscheidungen des Projektinhabers (Empfehlung in Klammern)
+
+1. Codeerzeuger c0/c1 im Umfang? (nur nach O0 und nur bei klarem Gewinn)
+2. Granularitaet der Geschwindigkeitsstufe: je Modul, heisse Funktionen in eigene Dateien (empfohlen) -- oder Schalter je Funktion im c2 (aufwendiger).
+3. Platzbudget fuer Geschwindigkeit (Vorschlag §6: hoechstens 25 % der Ersparnis).
+4. Zeitplan wie §7.
+
+## 10. Stand
+
+| AP | Stand | Datum | Commit |
+|---|---|---|---|
+| O0 | offen | | |
+| O1 | offen | | |
+| O2 | offen | | |
+| O3 | offen | | |
+| O4 | offen | | |
+| O5 | offen | | |
+| O6 | offen | | |
+| O7 | offen | | |
+| O8 | offen | | |
