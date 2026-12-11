@@ -5,9 +5,14 @@
   kregress.py soll   --kernel original|FILE --referenz original|plus --arbeit DIR [--nur GRUPPE,...] [--stufe N]
   kregress.py bauen  [NAME ...] [--neu]  build the prebuilt test programs (userspace/kregress/src) in the guest into fertig/
   kregress.py stufe0                     host checks of the catalog (no guest)
+  kregress.py job    --job J ...         (internal) one guest session of `lauf`/`soll`, see kregress_lauf.py
 
-`lauf` boots the kernel over CP/A (cpa_lauf), runs the commands of all selected tests in ONE guest session, fetches the result
-files from /tmp, normalises them (section 2.4 of the plan) and compares them with the expected output
+Stage N = all tests up to stage N (stage 2 contains stage 1).  The tests are grouped into jobs (catalog JOBS): stage 1 is the single job s1 (one
+boot); stage 2 adds jobs for the table limits/mount/raw devices/consistency (g2), the swap load (sw, sw3) and the root types 2 and 3 (t2, t3), which
+run side by side (at most 4 emulator processes).  Tests that the original kernel cannot do (kern "plus": a type 3 root) are skipped for it.
+
+`lauf` boots the kernel over CP/A (cpa_lauf), runs the commands of the tests of a job in ONE guest session (a second boot from the same floppies
+where the tests say so), fetches the result files from /tmp, normalises them (section 2.4 of the plan) and compares them with the expected output
 tests/kregress/soll/<referenz>/<name>.txt.  Tests without expected output (catalog field soll False) are judged by their rule alone; the rule of the others
 (plausibility) is applied in addition to the comparison.  Report: text on stdout, JSON in <arbeit>/kregress.json (or --json).
 Exit 0 = all equal, 1 = deviation, 77 = emulator / tool chain missing.
@@ -18,7 +23,9 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
+import time
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -199,8 +206,21 @@ def stufe0(katalog=None):
             f.append("%s: unknown group %s" % (n, t["gruppe"]))
         if t["stufe"] not in (1, 2, 3):
             f.append("%s: stage %r not in 1..3" % (n, t["stufe"]))
-        if not t["befehle"] or not all(isinstance(b, (str, tuple)) for b in t["befehle"]):
+        if (not t["befehle"] and not t["host"]) or not all(isinstance(b, (str, tuple)) for b in t["befehle"]):
             f.append("%s: no commands" % n)
+        if t["job"] not in kat.JOBS:
+            f.append("%s: unknown job %s" % (n, t["job"]))
+        elif t["kern"] != kat.JOBS[t["job"]]["kern"]:
+            f.append("%s: kern %s differs from the job's" % (n, t["kern"]))
+        if t["boot"] not in (1, 2):
+            f.append("%s: boot %r not in 1..2" % (n, t["boot"]))
+        for b in t["befehle"]:
+            if isinstance(b, tuple) and (b[0] != "wechsel" or not (b[1] == 0 or b[1] in kat.PLATTEN) or len(b) > 3 or (len(b) == 3 and b[2] != "roh")):
+                f.append("%s: bad command %r" % (n, b))
+            if isinstance(b, str) and len(b) > 200:
+                f.append("%s: command longer than 200 characters (tty line limit 256): %s" % (n, b[:40]))
+        if t["boot"] == 2 and any(isinstance(b, tuple) for b in t["befehle"]):
+            f.append("%s: no floppy change in the second boot" % n)
         if n not in t["rueck"]:
             f.append("%s: result file %s not among rueck" % (n, n))
         for r in t["rueck"]:
@@ -216,7 +236,9 @@ def stufe0(katalog=None):
             if t["regel"] not in [x for x, _ in gastbau.TESTS]:
                 f.append("%s: regel %s is not a gastbau test" % (n, t["regel"]))
         if t["soll"]:
-            p = soll_pfad("original", n)
+            p = soll_pfad("original" if t["kern"] == "alle" else "plus", n)         # plus-only tests have a Soll under `plus` only
+            if t["kern"] == "plus" and os.path.isfile(soll_pfad("original", n)):
+                f.append("%s: plus-only test must not have a Soll under original" % n)
             if not os.path.isfile(p):
                 f.append("%s: expected output missing: %s" % (n, os.path.relpath(p, WURZEL)))
         for pf, rel in t["extern"].items():
@@ -224,7 +246,7 @@ def stufe0(katalog=None):
                 f.append("%s: extern file %s missing (%s)" % (n, pf, rel))
         if t["host"] and t["host"] not in HOST:
             f.append("%s: unknown host extractor %s" % (n, t["host"]))
-        for pf in t["fertig"]:
+        for pf in t["fertig"] + tuple(x for pn in kat.PLATTEN for x in kat.PLATTEN[pn].get("fertig", ())):
             b, q, s = (os.path.join(FERTIG_DIR, pf + e) for e in (".bin", ".quelle", ""))
             c = os.path.join(SRC_DIR, pf + ".c")
             if not (os.path.isfile(b) and os.path.isfile(q) and os.path.isfile(c)):
@@ -245,8 +267,13 @@ def stufe0(katalog=None):
 
 # ---- guest run ------------------------------------------------------------------------------------------------------------
 
-def auswaehlen(stufe, nur=None):
+def auswaehlen(stufe, nur=None, kernel=None, jobs=None):
+    """Tests of stage <= `stufe` (stage 2 contains stage 1), of the groups `nur`; for the original kernel without the plus-only tests."""
     k = [t for t in kat.katalog() if t["stufe"] <= stufe]
+    if kernel == "original":
+        k = [t for t in k if t["kern"] == "alle"]
+    if jobs:
+        k = [t for t in k if t["job"] in {x.strip() for x in jobs.split(",")}]
     if nur:
         g = {x.strip().upper() for x in nur.split(",")}
         unbekannt = g - set(kat.GRUPPEN)
@@ -254,31 +281,6 @@ def auswaehlen(stufe, nur=None):
             raise SystemExit("unknown group(s): %s" % ",".join(sorted(unbekannt)))
         k = [t for t in k if t["gruppe"] in g]
     return k
-
-
-def bereitstellen(arbeit, tests):
-    """Source disk D (/mnt): the files the selected tests need.  ALT files come from gastbau.testdateien, prebuilt programs from fertig/."""
-    import gastbau
-    pool = gastbau.testdateien(arbeit)
-    brauch = set()
-    for t in tests:
-        brauch.update(t["dateien"])
-    d = {}
-    for n in sorted(brauch):
-        if n in pool:
-            d[n] = pool[n]
-    for n in sorted(pool):                 # kernel headers: prf.c includes them
-        if n.endswith(".h") and "prf.c" in brauch:
-            d[n] = pool[n]
-    for t in tests:
-        for pf in t["fertig"]:
-            d[pf] = open(os.path.join(FERTIG_DIR, pf + ".bin"), "rb").read()
-        for pf, rel in t["extern"].items():
-            d[pf] = open(os.path.join(WURZEL, rel), "rb").read()
-    fehlt = sorted(brauch - set(d))
-    if fehlt:
-        raise SystemExit("files not available for the source disk: %s" % " ".join(fehlt))
-    return d
 
 
 def kernel_bytes(arg, arbeit):
@@ -303,39 +305,116 @@ def bootschirm(log, arbeit):
     return ("\n".join(b[0]) + "\n" + zeile + "\n").encode("latin-1", "replace")
 
 
-HOST = {"bootschirm": bootschirm}
+def _host_bootschirm(ctx, t):
+    return bootschirm(ctx["log"], ctx["arbeit"])
 
 
-def gastlauf(kern, tests, arbeit):
-    """One CP/A boot, all commands of all tests.  -> ({result file: bytes|None}, wall clock seconds)."""
-    import cpa_disk
-    import cpa_lauf
-    arbeit = os.path.abspath(arbeit)
-    os.makedirs(arbeit, exist_ok=True)
-    boot = cpa_disk.bootdiskette(arbeit, kernel=kern)
-    befehle, rueck = [], []
-    for t in tests:
-        befehle += t["befehle"]
-        rueck += [r for r in t["rueck"] if r not in rueck]
-    aus = {}
-    orig = cpa_lauf.vorspann
-
-    def vorspann(a):
-        # one `screen` right after the login prompt: the boot message is on it (it scrolls off during the run)
-        return orig(a) + ["screen"]
-    cpa_lauf.vorspann = vorspann
+def _host_swapreq(ctx, t):
+    """Host extractor `swapreq`: every disk request of the root unit seen at the mailbox (watched in the job with `wpa`) lies in the buffer cache
+    or inside the swap area of the root's disk type; the load did swap (tools/plus/swap_last.pruefe_zugriffe, the logic of test_plus_cpa_k65.py)."""
+    import swap_last
+    fmt = ctx["wurzel"]
+    anf = swap_last.anfragen(open(ctx["log"], errors="replace").read())
+    z = []
     try:
-        erg = cpa_lauf.gast_befehle(os.path.join(arbeit, "boot"), bereitstellen(arbeit, tests), befehle, rueck, frist=20_000_000_000,
-                                    ausgabe=aus, boot_hfe=boot, schirm=True,
-                                    ausfuehrbar=["ps", "pstat"] + [p for t in tests for p in list(t["fertig"]) + list(t["extern"])],
-                                    wanduhr=WANDUHR)
-    finally:
-        cpa_lauf.vorspann = orig
-    for t in tests:
-        if t["host"]:
-            erg[t["name"]] = HOST[t["host"]](aus["log"], arbeit)
-    print("guest run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
-    return erg, aus["dauer"]
+        schreiben, ende = swap_last.pruefe_zugriffe(anf, fmt)
+        z.append("swap_requests: ok")
+        ab, zahl = swap_last.SWAP[fmt]
+        z.append("swap_beyond_old_area: ok" if fmt != 3 or ende > ab + 244 else "swap_beyond_old_area: FAIL end=%d" % ende)
+    except AssertionError as e:
+        z.append("swap_requests: FAIL %s" % str(e).replace("\n", " ")[:300])
+    z.append("end: ok")
+    return ("\n".join(z) + "\n").encode()
+
+
+def _host_diskcheck(ctx, t):
+    """Host extractor `diskcheck`: `k1520disktool check --full` of every floppy image the job used, after its last boot: the independent counterpart of
+    icheck/dcheck of the guest.  Line per image: `NAME: ok` (clean), `NAME: warnings=N` (exit 1: warnings only, e.g. the orphan inode that the delivered
+    DISK-ROOT carries), `NAME: FAIL ...` (errors)."""
+    import emu
+    d = ctx["dirs"][-1]
+    imgs = [(n[:-4], os.path.join(d, n)) for n in sorted(os.listdir(d)) if n.endswith(".hfe") and n != "boot4.hfe"]
+    # floppies that a test damages on purpose (catalog PLATTEN[...]["pruefen"] False: m1 of the F7 test) are not checked; d<k> = ctx["platten"][k]
+    imgs = [(n, p) for n, p in imgs if not (re.fullmatch(r"d\d+", n) and int(n[1:]) < len(ctx.get("platten", []))
+                                            and not kat.PLATTEN.get(ctx["platten"][int(n[1:])], {}).get("pruefen", True))]
+    if ctx["wurzel_img"]:
+        imgs = [(n, p) for n, p in imgs if n != "root"] + [("root", ctx["wurzel_img"])]
+    z = []
+    for n, p in imgs:
+        r = subprocess.run(emu.tool_cmd("k1520disktool") + ["check", p, "--full"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, cwd=WURZEL)
+        out = r.stdout.decode("latin-1")
+        if r.returncode == 0:
+            z.append("%s: ok" % n)
+        elif r.returncode == 1:
+            w = len([x for x in out.splitlines() if re.search(r"warn|WARN|Warn", x)])
+            z.append("%s: warnings=%d" % (n, w))
+        else:
+            z.append("%s: FAIL exit %d %s" % (n, r.returncode, " ".join(out.split())[-200:]))
+    z.append("end: ok")
+    return ("\n".join(z) + "\n").encode()
+
+
+HOST = {"bootschirm": _host_bootschirm, "swapreq": _host_swapreq, "diskcheck": _host_diskcheck}
+
+
+def swapps_regel(text):
+    """The `ps` and `pstat -p` output of the swap load (psl, `==`, pstl): ps names the swapped children (a child that is not in core shows `SLP`/`RUN`
+    without the `*` and its command line `/tmp/swl 8`), ps itself is there, and pstat -p lists the processes (at least 4 children + 3 others).
+    Which child is where depends on timing, so the output is judged by this rule and not compared (catalog: soll False)."""
+    ps, _, pst = text.replace("\r", "").partition("\n==\n")
+    m = []
+    ausgelagert = [z for z in ps.splitlines() if re.search(r"(slp|SLP|RUN) ", z) and "swl" in z]
+    if not ausgelagert:
+        m.append("ps shows no swapped child")
+    if not all(re.search(r"/tmp/swl [48]\b", z) for z in ausgelagert):
+        m.append("a swapped child with a wrong command line")
+    if not re.search(r"\bps\b", ps):
+        m.append("ps does not list itself")
+    zeilen = [z for z in pst.splitlines() if re.match(r"^[0-9A-F]{4} ", z, re.I)]
+    if len(zeilen) < 4 + 3:
+        m.append("pstat -p lists only %d processes" % len(zeilen))
+    return m
+
+
+def diskcheck_regel(text):
+    """Result of the host extractor `diskcheck`: `NAME: ok` or `NAME: warnings=N` per image (anything else is a failure), last line `end: ok`."""
+    z = [x.rstrip() for x in text.replace("\r", "").split("\n") if x.strip()]
+    m = [x for x in z[:-1] if not re.fullmatch(r"[a-z0-9_]+: (ok|warnings=\d+)", x)]
+    if not z or z[-1] != "end: ok" or len(z) < 4:
+        m.append("incomplete result (need the images of the job and a final 'end: ok')")
+    return m
+
+
+def kons_regel(text, orphan=False):
+    """KONS (icheck + dcheck of the guest on the raw devices of the four file systems after a sync): per file system the icheck lines `files`, `used`,
+    `free`, `missing 0` and the device line of icheck and of dcheck (dcheck prints nothing else when the directories are fine); nothing else may
+    be there (a `dup`, `bad`, `missing N` or a dcheck complaint is a finding).  The second boot's text also holds `ksave_*: ok` and the `ls -l` of the
+    saved files.  orphan: the delivered 8 x 512 root DISK-ROOT (type 2) carries an orphan inode 26 (link count 1, no directory entry; the host check
+    reports it as a warning too), which dcheck prints for /dev/rrk2: that one complaint is accepted there (and only there)."""
+    m, dev, miss = [], 0, 0
+    for z in [x.rstrip() for x in text.replace("\r", "").split("\n") if x.strip()]:
+        if re.fullmatch(r"ksave_\w+: ok", z) or re.match(r"-rw", z):
+            continue
+        if orphan and (re.fullmatch(r"\s*entries\s+link cnt", z) or re.fullmatch(r"26\s+0\s+1", z)):
+            continue
+        if re.fullmatch(r"/dev/rrk[0-3]:", z):
+            dev += 1
+        elif re.fullmatch(r"files\s+\d+ \(r=\d+,d=\d+,b=\d+,c=\d+\)", z) or re.fullmatch(r"used\s+\d+ \(i=\d+,ii=\d+,iii=\d+,d=\d+\)", z) \
+                or re.fullmatch(r"free\s+\d+", z):
+            pass
+        elif re.fullmatch(r"missing\s+0", z):
+            miss += 1
+        else:
+            m.append("unexpected line: %s" % z)
+    if dev != 8 or miss != 4:
+        m.append("expected 8 device lines (icheck + dcheck of 4 file systems) and 4 `missing 0`, got %d and %d" % (dev, miss))
+    return m
+
+
+EIGENE_REGELN["swapps"] = swapps_regel
+EIGENE_REGELN["kons"] = kons_regel
+EIGENE_REGELN["kons_t2"] = lambda text: kons_regel(text, True)
+EIGENE_REGELN["diskcheck"] = diskcheck_regel
 
 
 def bewerten_test(t, referenz, erg):
@@ -384,31 +463,68 @@ def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad):
     return n == 0
 
 
+def fuehre_aus(a, tests, kern):
+    """Run the guest jobs of `tests` (one job in this process, several as parallel processes).  -> ({result file: bytes|None}, wall clock seconds,
+    {job: seconds}).  The job folders are <arbeit>/<job>; the raw result files stay in <arbeit>/<job>/ergebnis."""
+    import kregress_lauf as L
+    jobs = L.jobs_von(tests)
+    t0 = time.time()
+    fertig = L.parallel(jobs, a.kernel, os.path.abspath(a.arbeit))
+    erg, dauern = {}, {}
+    for j, ts in jobs:
+        rc, sek = fertig[j]
+        dauern[j] = sek
+        e = L.lies_ergebnis(os.path.join(os.path.abspath(a.arbeit), j), ts)
+        if rc:
+            print("FAILURE: job %s ended with exit %d, see %s" % (j, rc, os.path.join(a.arbeit, j, "job.log")))
+        erg.update(e)
+    return erg, time.time() - t0, dauern
+
+
+def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad, dauern=None):
+    res = []
+    for t in tests:
+        s, modus, m, d = bewerten_test(t, referenz, erg)
+        res.append({"name": t["name"], "gruppe": t["gruppe"], "stufe": t["stufe"], "job": t["job"], "status": s, "modus": modus, "meldungen": m, "diff": d})
+    for r in res:
+        print("%-9s %-6s %-5s %-10s (%s)" % (r["name"], r["gruppe"], r["job"], r["status"], r["modus"]))
+        for m in r["meldungen"]:
+            print("    FAILURE: %s" % m)
+        if r["diff"]:
+            print(r["diff"].rstrip())
+    n = sum(1 for r in res if r["status"] != "gleich")
+    print("kregress: %d tests, %d deviation(s) -- kernel %s, reference %s, stage %d, wall clock %.0f s%s" % (
+        len(res), n, kernel_arg, referenz, stufe, dauer, "".join(", %s %.0f s" % (j, v) for j, v in sorted((dauern or {}).items()))))
+    json.dump({"kernel": kernel_arg, "sha256": hashlib.sha256(kern).hexdigest(), "referenz": referenz, "stufe": stufe,
+               "dauer_s": round(dauer, 1), "job_dauer_s": {j: round(v, 1) for j, v in (dauern or {}).items()}, "abweichungen": n, "tests": res},
+              open(jpfad, "w"), indent=1)
+    print("JSON:", jpfad)
+    return n == 0
+
+
 def cmd_lauf(a):
-    tests = auswaehlen(a.stufe, a.nur)
+    tests = auswaehlen(a.stufe, a.nur, a.kernel, a.jobs)
     if not tests:
         print("no tests selected")
         return 1
+    uebersprungen = [t["name"] for t in auswaehlen(a.stufe, a.nur, None, a.jobs) if t not in tests]
+    if uebersprungen:
+        print("skipped for the original kernel (plus only): %s" % " ".join(uebersprungen))
     f = stufe0()
     if f:
         print("\n".join("FAILURE (stage 0): " + x for x in f))
         return 1
     kern = kernel_bytes(a.kernel, a.arbeit)
     print("kernel %s: %d B sha256 %s; reference %s; %d tests" % (a.kernel, len(kern), hashlib.sha256(kern).hexdigest(), a.referenz, len(tests)))
-    erg, dauer = gastlauf(kern, tests, a.arbeit)
-    ed = os.path.join(a.arbeit, "ergebnis")         # raw result files, for inspection (info files of the R2 programs too)
-    os.makedirs(ed, exist_ok=True)
-    for k, v in erg.items():
-        if v is not None:
-            open(os.path.join(ed, k), "wb").write(v)
-    ok = bericht(a.kernel, kern, a.referenz, a.stufe, tests, erg, dauer, a.json or os.path.join(a.arbeit, "kregress.json"))
+    erg, dauer, dauern = fuehre_aus(a, tests, kern)
+    ok = bericht(a.kernel, kern, a.referenz, a.stufe, tests, erg, dauer, a.json or os.path.join(a.arbeit, "kregress.json"), dauern)
     return 0 if ok else 1
 
 
 def cmd_soll(a):
     """Record expected outputs (deliberate: the diff is committed with a reason).  Only tests with soll True are written (--test NAME,...: only those; for
     the reference `plus` only the tests whose output differs wantedly from the original)."""
-    tests = [t for t in auswaehlen(a.stufe, a.nur) if t["soll"]]
+    tests = [t for t in auswaehlen(a.stufe, a.nur, a.kernel, a.jobs) if t["soll"]]
     if a.test:
         w = {x.strip() for x in a.test.split(",")}
         tests = [t for t in tests if t["name"] in w]
@@ -416,7 +532,8 @@ def cmd_soll(a):
         print("no test with expected output (soll True) selected; nothing to record")
         return 0
     kern = kernel_bytes(a.kernel, a.arbeit)
-    erg, _ = gastlauf(kern, tests, a.arbeit)
+    erg, dauer, dauern = fuehre_aus(a, tests, kern)
+    print("guest runs: wall clock %.0f s%s" % (dauer, "".join(", %s %.0f s" % (j, v) for j, v in sorted(dauern.items()))))
     for t in tests:
         roh = erg.get(t["name"])
         if roh is None:
@@ -426,6 +543,16 @@ def cmd_soll(a):
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "w", encoding="latin-1").write(normalisieren(t, roh.decode("latin-1")))
         print("recorded", os.path.relpath(p, WURZEL))
+    return 0
+
+
+def cmd_job(a):
+    """Internal: one guest session of one job (started by kregress_lauf.parallel).  Result files in <arbeit>/ergebnis."""
+    import kregress_lauf as L
+    namen = set(a.tests.split(","))
+    tests = [t for t in kat.katalog() if t["job"] == a.job and t["name"] in namen]
+    kern = kernel_bytes(a.kernel, a.arbeit)
+    L.lauf_job(a.job, tests, kern, a.arbeit, HOST)
     return 0
 
 
@@ -507,16 +634,22 @@ def main(argv=None):
     sp = ap.add_subparsers(dest="cmd", required=True)
     for n in ("lauf", "soll"):
         p = sp.add_parser(n)
-        p.add_argument("--stufe", type=int, default=1, choices=(1, 2, 3))
+        p.add_argument("--stufe", type=int, default=1, choices=(1, 2, 3), help="all tests up to this stage (default 1)")
         p.add_argument("--kernel", required=True, help="'original' or a kernel file")
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
         p.add_argument("--nur", help="comma separated groups")
+        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
         if n == "soll":
             p.add_argument("--test", help="comma separated test names (record only these)")
             p.add_argument("--soll-dir", help="write below this folder instead of tests/kregress/soll (for the second recording)")
     sp.add_parser("stufe0")
+    j = sp.add_parser("job")
+    j.add_argument("--job", required=True)
+    j.add_argument("--kernel", required=True)
+    j.add_argument("--arbeit", required=True)
+    j.add_argument("--tests", required=True)
     b = sp.add_parser("bauen")
     b.add_argument("namen", nargs="*")
     b.add_argument("--neu", action="store_true", help="build even when fertig/ is current")
@@ -533,7 +666,7 @@ def main(argv=None):
         if cpa.fehlt(werkzeug=True):
             raise cpa_disk.Fehlt("emulator or CP/M tool chain")
         gast_as.pruefe_hilfsmittel()
-        return {"lauf": cmd_lauf, "soll": cmd_soll}[a.cmd](a)
+        return {"lauf": cmd_lauf, "soll": cmd_soll, "job": cmd_job}[a.cmd](a)
     except Exception as e:                       # noqa: BLE001
         if type(e).__name__ == "Fehlt":
             print("skip: missing", e)

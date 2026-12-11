@@ -1,8 +1,10 @@
 """Plan 60 R1: pytest shell of the kernel regression runner tools/plus/kregress.py.
 
 Stage 0 (host, always):      python3 -m pytest -q tests/test_plus_kregress.py -m "not gast"
-Stage 1 (guest, ~3 min):     K1520_PLUS=1 [K1520_PLUS_KERNEL=original|FILE] python3 -m pytest -q tests/test_plus_kregress.py
+Stage 1 (guest, ~3 min):     K1520_PLUS=1 [K1520_PLUS_KERNEL=original|FILE] python3 -m pytest -q tests/test_plus_kregress.py -k stufe1
+Stage 2 (guest, ~45 min):    K1520_PLUS=1 [K1520_PLUS_KERNEL=original|FILE] python3 -m pytest -q tests/test_plus_kregress.py -k stufe2
 K1520_PLUS_KERNEL: 'original' or a kernel file; without it the kernel is built freshly in the guest (gastbau.py bauen, ~25 min).
+Stage 2 contains stage 1 (stage N = all tests up to N); it runs several guest sessions in parallel (up to 4 emulators).
 Start guest runs in the background.
 """
 import os
@@ -105,6 +107,39 @@ def test_normalisierung_ps_pstat():
     assert "907A" not in kregress.normalisieren(k["pi"], pi) and "41FF" in kregress.normalisieren(k["pi"], pi)
 
 
+def _kernel(arbeit):
+    kern = os.environ.get("K1520_PLUS_KERNEL")
+    if not kern:
+        r = subprocess.run([sys.executable, "-I", str(GASTBAU), "bauen", "--arbeit", os.path.join(arbeit, "bau")],
+                           cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode == 77:
+            pytest.skip("emulator or tool chain missing")
+        assert r.returncode == 0, r.stdout.decode("latin-1")[-4000:]
+        kern = os.path.join(arbeit, "bau", "mutos_1216")
+    return kern
+
+
+def _stufe(arbeit, stufe):
+    kern = _kernel(arbeit)
+    ref = "original" if kern == "original" else "plus"             # `plus` falls back to the original expected output per test
+    r = subprocess.run([sys.executable, "-I", str(KREGRESS), "lauf", "--stufe", str(stufe), "--kernel", kern, "--referenz", ref,
+                        "--arbeit", os.path.join(arbeit, "lauf%d" % stufe)],
+                       cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = r.stdout.decode("latin-1")
+    if r.returncode == 77:
+        pytest.skip("emulator or tool chain missing")
+    assert r.returncode == 0, out[-6000:]
+    assert " 0 deviation(s)" in out, out[-6000:]
+    assert "FAILURE" not in out, out[-6000:]
+
+
+@pytest.mark.gast
+@pytest.mark.skipif(os.environ.get("K1520_PLUS") != "1", reason="long guest run (K1520_PLUS=1)")
+def test_stufe2_ueber_cpa(tmp_path):
+    """Stage 2 (contains stage 1): GRENZ, MOUNT, DEV raw, KONS, TYPEN, SWAP; parallel guest sessions."""
+    _stufe(os.environ.get("MPLUS_ARBEIT") or str(tmp_path), 2)
+
+
 @pytest.mark.gast
 @pytest.mark.skipif(os.environ.get("K1520_PLUS") != "1", reason="long guest run (K1520_PLUS=1)")
 def test_stufe1_ueber_cpa(tmp_path):
@@ -142,7 +177,7 @@ def test_stufe0_r2_gruppen_und_programme():
         for pf in k[n]["fertig"]:       # source and prebuilt binary belong together (hash of .c plus extra files)
             assert kregress.fertig_stand(pf) == "aktuell", pf
     # every source of the folder is used by a catalog test
-    benutzt = {pf for t in k.values() for pf in t["fertig"]}
+    benutzt = {pf for t in k.values() for pf in t["fertig"]} | {pf for p in kat.PLATTEN.values() for pf in p.get("fertig", ())}
     assert set(kregress.programme()) == benutzt
 
 
@@ -217,3 +252,91 @@ def test_boot_regeln_und_uhr():
     b = kregress.normalisieren(t, schirm.replace("14:26:12", "09:01:55"))
     assert a == b and "<CLOCK>" in a
     assert "mem = 196608" in a                                  # nothing else is masked
+
+
+# ---- AP R5: stage 2 (jobs, floppy changes, host extractors) ------------------------------------------------------------------
+
+def test_stufe0_r5_jobs_und_gruppen():
+    import kregress
+    import kregress_katalog as kat
+    k = {t["name"]: t for t in kat.katalog()}
+    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN"}
+    assert all(t["job"] == "s1" and t["boot"] == 1 and t["kern"] == "alle" for t in k.values() if t["stufe"] == 1)     # stage 1 stays one boot
+    assert all(k[n]["kern"] == "plus" for n in k if k[n]["job"] in ("t3", "sw3"))          # the original kernel cannot boot a type 3 root
+    assert all(k[n]["boot"] == 2 for n in ("kons2", "t2kons2", "t3kons2"))
+    # stage N contains stage 1 ... N; plus-only tests drop out for the original kernel
+    s1 = kregress.auswaehlen(1)
+    s2 = kregress.auswaehlen(2)
+    assert [t["name"] for t in s2[:len(s1)]] == [t["name"] for t in s1]
+    assert not [t for t in kregress.auswaehlen(2, None, "original") if t["kern"] == "plus"]
+    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "g2", "sw", "t2"}
+    assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS)
+    assert kregress.stufe0() == [] or all("expected output missing" in x for x in kregress.stufe0())
+
+
+def test_befehle_uebersetzen_und_marken():
+    import kregress_lauf as L
+    b, namen, evict = L.befehle_uebersetzen(["a", ("wechsel", "voll"), "b", ("wechsel", "m1", "roh"), "c", ("wechsel", 0), ("wechsel", "voll")])
+    assert namen == ["haupt", "voll", "m1"]
+    assert b == ["a", ("wechsel", 1), "b", ("wechsel", 2), "c", ("wechsel", 0), ("wechsel", 1)]
+    # marker numbers as in gastlauf.skript: one per command, two per change; the change is announced by the first of its two
+    assert evict == [2, 8, 10]
+    import gastlauf
+    text, nmark = gastlauf.skript("/x", [{}] * 3, b, 1000)
+    for n in evict:
+        assert "/etc/umount\\s/dev/rk3;cat\\s/tmp/fertig%d\\r" % n in text
+    assert nmark == 11
+
+
+def test_skript_flicken():
+    import kregress_lauf as L
+    import gastlauf
+    b, _, evict = L.befehle_uebersetzen([("wechsel", "voll"), "x", ("wechsel", "m1", "roh")])
+    text, _ = gastlauf.skript("/x", [{}] * 3, b, 1000)
+    t = L.skript_flicken(text, 1, evict)
+    assert t.count("cat\\s/usr/lib/libc.a>/dev/null;cat\\s/tmp/fertig1\\r") == 1       # change 1: with eviction
+    assert "cat\\s/usr/lib/libc.a>/dev/null;cat\\s/tmp/fertig4" not in t               # the "roh" change: without
+    t2 = L.skript_flicken(text, 2, evict)
+    assert "/bin/mount" in t2 and "/etc/mount" not in t2 and "/etc/umount" not in t2
+
+
+def test_konfig_patchblock():
+    import kregress_lauf as L
+    com = L.konfig((1, 1, 3, 1))
+    i = com.find(b"M8KCFG")
+    blk = com[i:i + 128]
+    assert list(blk[36:40]) == [1, 1, 3, 1] and sum(blk) % 256 == 0
+    assert list(L.konfig((1, 1, 2, 1))[i + 36:i + 40]) == [1, 1, 2, 1]
+
+
+def test_regeln_swapps_und_diskcheck():
+    import kregress
+    ps = "tty owner pid status size cptime command\n" + "".join("-  - %2d SLP  12k 0:01 1%% /tmp/swl 8\n" % i for i in range(4)) + "-  - 30 RUN* 20k 0:01 1% ps\n"
+    pst = " LOC S  F\n" + "".join("A1%02X 3  1\n" % i for i in range(12))
+    assert kregress.swapps_regel(ps + "==\n" + pst) == []
+    assert kregress.swapps_regel(ps.replace("SLP", "SLP*") + "==\n" + pst)          # nobody swapped out
+    assert kregress.swapps_regel(ps + "==\n" + pst.split("\n")[0] + "\nA100 3 1\n")   # too few processes
+    assert kregress.diskcheck_regel("tmp: ok\nusr: ok\nroot: warnings=2\nd0: ok\nend: ok\n") == []
+    assert kregress.diskcheck_regel("tmp: ok\nusr: FAIL exit 2 x\nroot: ok\nd0: ok\nend: ok\n")
+    assert kregress.diskcheck_regel("tmp: ok\nend: ok\n")
+
+
+def test_swap_last_gemeinsam():
+    """test_plus_cpa_k65.py and kregress use the same swap logic (tools/plus/swap_last.py)."""
+    import swap_last
+    assert "int main" not in swap_last.SWL_C and "children %d good %d bad %d" in swap_last.SWL_C
+    assert swap_last.SWAP[3] == (1026, 414)
+    log = "".join("[wp16] x WR em:%04X)=%02X U8001\n" % (0xD532 + i, v) for i, v in [(0, 0), (1, 2), (4, 0), (5, 0), (6, 0xC0), (7, 0), (8, 2), (9, 0), (10, 0),
+                                                                                  (11, 0), (12, 4), (13, 0), (2, 1)])
+    anf = swap_last.anfragen(log)
+    assert isinstance(anf, list)
+
+
+def test_kons_regel():
+    import kregress
+    gut = "".join("/dev/rrk%d:\nfiles %6d (r=1,d=1,b=0,c=0)\nused %6d (i=1,ii=0,iii=0,d=4)\nfree %6d\nmissing    0\n/dev/rrk%d:\n" % (i, 5, 9, 99, i) for i in range(4))
+    assert kregress.kons_regel(gut) == []
+    assert kregress.kons_regel(gut.replace("missing    0", "missing    3", 1))              # a finding
+    assert kregress.kons_regel(gut + "dup 5\n")
+    orph = gut.replace("/dev/rrk2:\nfiles", "/dev/rrk2:\nfiles") + "     entries  link cnt\n26\t0\t1\n"
+    assert kregress.kons_regel(orph) and kregress.EIGENE_REGELN["kons_t2"](orph) == []       # only the type 2 root may carry the orphan inode

@@ -1,0 +1,26 @@
+/dev/rrk0:
+files      9 (r=8,d=1,b=0,c=0)
+used      21 (i=0,ii=0,iii=0,d=21)
+free     446
+missing    0
+/dev/rrk0:
+/dev/rrk1:
+files     30 (r=25,d=5,b=0,c=0)
+used     479 (i=9,ii=1,iii=0,d=469)
+free       8
+missing    0
+/dev/rrk1:
+/dev/rrk2:
+files     67 (r=37,d=7,b=7,c=16)
+used     311 (i=10,ii=0,iii=0,d=301)
+free      29
+missing    0
+/dev/rrk2:
+     entries  link cnt
+26	0	1
+/dev/rrk3:
+files     24 (r=23,d=1,b=0,c=0)
+used     154 (i=5,ii=0,iii=0,d=149)
+free     330
+missing    0
+/dev/rrk3:

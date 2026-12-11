@@ -1,0 +1,12 @@
+inode_errno: ok
+inode_many: ok
+inode_still_full: ok
+inode_existing_ok: ok
+inode_existing_write: ok
+inode_mknod: ok
+inode_unlink_all: ok
+inode_refill_errno: ok
+inode_refill_same: ok
+inode_unlink_again: ok
+inode_usable: ok
+end: ok

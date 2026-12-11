@@ -129,6 +129,6 @@ Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4
 | R2 | erledigt | 2026-12-11 | (siehe git log) |
 | R3 | erledigt | 2026-12-11 | (siehe git log) |
 | R4 | erledigt (nicht committet) | 2026-12-11 | (siehe git log) |
-| R5 | offen | | |
+| R5 | erledigt 2026-12-11 (nicht committet) | Stufe 2 (48 Tests Original / 60 Plus), Soll `original` + `plus` zweimal gleich; Original 422 s, Plus-54d 474 s, 0 Abweichungen | `doc/plus/kregress.md` §9 |
 | R6 | offen | | |
 | R7 | offen | | |

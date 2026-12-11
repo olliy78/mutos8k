@@ -1,0 +1,15 @@
+<CLOCK>
+- - - - - - - - - - - - - - - - - - -
+remove mutos8000 boot - disk
+insert mutos8000 root - disk on rk2
+- - - - - - - - - - - - - - - - - - -
+- - - - - - - - - - - - - - - - - - -
+floppy - drive......:   0   1   2   3
+mutos  - rk.........:   0   1   2   3
+- - - - - - - - - - - - - - - - - - -
+change / ready (r)..:   r
+Do not remove the root disk while MUTOS runs:
+swapping would destroy the file system of another disk.
+mem = 196608 MUTOS-PLUS 1.0 2
+single user login: .
+login_in_time: ok

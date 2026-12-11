@@ -27,10 +27,11 @@ import emu  # noqa: E402  (tools)
 
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "disks"))
 import bau_wurzel_wega as wega  # noqa: E402
+# plan 60 R5: the swap load and the swap checks live in tools/plus/swap_last.py (shared with tools/plus/kregress.py)
+from swap_last import SWAP, SWL_C, SWV_C, anfragen as _anfragen, pruefe_zugriffe as _pruefe_zugriffe  # noqa: E402,F401
 
 gast = pytest.mark.gast
 WURZEL1 = ((1, 1, 3, 1), (0xFF,) * 4)
-SWAP = {3: (1026, 414), 2: (352, 256), 1: (250, 244)}      # disk type of the root -> (first swap block, swap blocks)
 
 
 def _arbeit(tmp_path, name):
@@ -102,130 +103,6 @@ def test_marke_fuer_die_wurzel(tmp_path, marken, angenommen):
 
 
 # -------------------------------------------------------------------------- guest with a K6.5 kernel
-
-SWL_C = """/* load: n children with 12 KB of data each; they wait on a pipe until the parent has run ps and pstat (so all of them
-   exist then, however slow the swapping is), then check their data */
-char feld[12288];
-int kind[16];
-int n, gut, schlecht;
-int fd[2];
-
-zaehle(p, st)
-{
-	int i;
-
-	for (i = 0; i < n; i++)
-		if (kind[i] == p)
-			if (st == 0)
-				gut++;
-			else
-				schlecht++;
-}
-
-rufe(prog, arg, aus)
-char *prog, *arg, *aus;
-{
-	int p, q, st;
-
-	if ((p = fork()) == 0) {
-		close(1);
-		creat(aus, 0644);
-		execl(prog, prog, arg, 0);
-		exit(9);
-	}
-	while ((q = wait(&st)) != p && q != -1)
-		zaehle(q, st);
-}
-
-main(argc, argv)
-char **argv;
-{
-	int i, j, p, st;
-	char c;
-
-	n = atoi(argv[1]);
-	pipe(fd);
-	for (i = 0; i < n; i++) {
-		if ((kind[i] = fork()) == 0) {
-			for (j = 0; j < sizeof feld; j++)
-				feld[j] = i * 7 + j + (j >> 8);
-			close(fd[1]);
-			read(fd[0], &c, 1);
-			for (j = 0; j < sizeof feld; j++)
-				if (feld[j] != (char)(i * 7 + j + (j >> 8)))
-					exit(1);
-			exit(0);
-		}
-		if (kind[i] < 0)
-			printf("fork %d failed\\n", i);
-	}
-	rufe("/mnt/ps", 0, "/tmp/psl");
-	rufe("/mnt/pstat", "-p", "/tmp/pstl");
-	for (i = 0; i < n; i++)
-		write(fd[1], "x", 1);
-	while ((p = wait(&st)) != -1)
-		zaehle(p, st);
-	printf("children %d good %d bad %d\\n", n, gut, schlecht);
-}
-"""
-
-# the kernel's table of addresses as ps reads it; entry 20 = &swplo, nswap lies behind it (conf.c)
-SWV_C = """long lseek();
-
-main()
-{
-	int fd, ns;
-	unsigned w, a[29];
-	long sl;
-
-	fd = open("/dev/kmem", 0);
-	lseek(fd, (long)0x23C, 0);
-	read(fd, (char *)&w, 2);
-	lseek(fd, (long)(w + 2), 0);
-	read(fd, (char *)a, sizeof a);
-	lseek(fd, (long)a[20], 0);
-	read(fd, (char *)&sl, 4);
-	read(fd, (char *)&ns, 2);
-	printf("swplo=%ld nswap=%d\\n", sl, ns);
-}
-"""
-
-
-def _anfragen(log):
-    """Disk requests of the kernel from the writes to the mailbox D532..D53F -> [(unit, dir, seg, addr, cnt, blk)].
-    rkstart writes cmd first and the direction (+2) last."""
-    aus, box = [], {}
-    for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?(D53[2-9A-F])\)?=([0-9A-F]{2}).*U8001", log, re.M):
-        a, v = int(m.group(1), 16) - 0xD532, int(m.group(2), 16)
-        if a == 0:
-            box = {}
-        box[a] = v
-        if a == 2:
-            if all(i in box for i in (1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)):
-                w = lambda i, k=2: int.from_bytes(bytes(box[j] for j in range(i, i + k)), "big")
-                aus.append((box[1], v, w(4), w(6), w(8), w(10, 4)))
-            box = {}
-    return aus
-
-
-def _pruefe_zugriffe(anfragen, fmt):
-    """Root unit: buffer cache requests (segment 0, 512 B) anywhere on the disk; every other request is swap I/O and must
-    lie inside the swap area.  -> (swap writes, highest swap block + 1)."""
-    ab, zahl = SWAP[fmt]
-    platte = [r for r in anfragen if r[0] == 2]
-    swap = [r for r in platte if not (r[2] == 0 and r[4] == 512)]
-    schreiben = [r for r in swap if r[1] == 1]
-    lesen = [r for r in swap if r[1] == 0]
-    enden = [r[5] + (r[4] + 511) // 512 for r in swap]
-    print("requests unit 2: %d, swap writes %d, swap reads %d, swap blocks %s..%s, highest block of all %d" % (
-        len(platte), len(schreiben), len(lesen), min((r[5] for r in swap), default=None), max(enden, default=None),
-        max(r[5] for r in platte)))
-    assert len(schreiben) > 20 and len(lesen) > 20, "swap was not used"
-    assert min(r[5] for r in swap) >= ab, [r for r in swap if r[5] < ab][:5]
-    assert max(enden) <= ab + zahl, [r for r in swap if r[5] + (r[4] + 511) // 512 > ab + zahl][:5]
-    assert max(r[5] for r in platte) < ab + zahl
-    return len(schreiben), max(enden)
-
 
 def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests=(), extra=(), rueck=(), loeschen=False,
             tippen=(), kernel=None, wurzel_fmt="ds80_9x512", ps_pruefen=True):

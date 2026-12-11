@@ -17,6 +17,13 @@ One entry per test (a dict, see `test()`):
   extern      {name on /mnt: path relative to the repository} files of other projects that go onto the source disk (mode 0755)
   host        name of a host extractor (kregress.HOST): the result is made on the host from the debugger log, not fetched from /tmp
   seit        plan / work package that added the test
+  job         the guest session (one boot, or two: see `boot`) the test runs in: a key of JOBS.  Stage 1 tests are all in job s1 (one boot);
+              stage 2 adds jobs, so stage N = all tests with stufe <= N (stage 2 contains stage 1) and the jobs run in parallel
+  boot        1 or 2: the test runs in the first or in the second boot of its job (second boot = same disks as left by the first, plan 60 KONS)
+  kern        "alle" or "plus": the test runs against every kernel / only against a mutos-plus kernel (the original cannot do it: e.g. a type 3
+              root, which the loader refuses for it); plus-only tests have a Soll under `plus` only
+  wechsel     commands may contain ("wechsel", NAME[, "roh"]): swap drive D to the floppy PLATTEN[NAME] (NAME 0 = the main floppy); "roh" = no
+              eviction of the buffer cache before the change (shows F7 of the original kernel)
 """
 import os
 import sys
@@ -25,6 +32,33 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import gastbau  # noqa: E402
 
+# the guest sessions of stage 2 (one emulator process each, up to 4 in parallel).  wurzel: disk type of the root (1: delivered 26 x 128 root, 2: delivered
+# 8 x 512 root DISK-ROOT, 3: root rebuilt for 9 x 512 with the swap behind the file system); wpa: watch the mailbox (swap requests);
+# kern: "plus" = the original kernel cannot do it; wanduhr: wall clock limit of one boot in seconds
+JOBS = {
+    "s1": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 1500},
+    "g2": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 2400},
+    "sw": {"wurzel": 1, "wpa": True, "kern": "alle", "wanduhr": 2400},
+    "t2": {"wurzel": 2, "wpa": False, "kern": "alle", "wanduhr": 1500},
+    "t3": {"wurzel": 3, "wpa": False, "kern": "plus", "wanduhr": 1500},
+    "sw3": {"wurzel": 3, "wpa": True, "kern": "plus", "wanduhr": 2400},
+}
+JOB_REIHE = ("sw3", "t3", "g2", "sw", "t2", "s1")       # start order: the longest first
+
+# floppies that are put into drive D by ("wechsel", NAME): "fertig" = prebuilt programs, "text" = files with this content
+PLATTEN = {
+    "voll": {"fertig": ("kfull",)},
+    "inode": {"fertig": ("kfull",)},
+    # m1: for F7 (the original kernel keeps the cache blocks of an unmounted device): two identical big files that fill the data area up to block ~265,
+    # where the free list of the main floppy (stale in the original kernel after the change) points; `pruefen` False: the host check skips it
+    # (it is damaged on purpose in the original kernel)
+    "m1": {"cmd": ("cmp", "echo"), "pruefen": False,
+           "text": {"wer": "this is the floppy m1\n", "nurm1": "only on m1\n", "big": "0123456789abcdef\n" * 3750, "big2": "0123456789abcdef\n" * 3750}},
+}
+# programs of the cmd disk (bin/ or etc/) that tests put on D
+CMD_BIN = ("dd", "cmp", "cp", "echo")
+CMD_ETC = ("icheck", "dcheck")
+
 GRUPPEN = ("ALT", "BOOT", "PROC", "SIG", "PIPE", "MEM", "FS", "GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "BAU", "LAGE", "LAST")
 REFERENZEN = ("original", "plus")
 
@@ -32,10 +66,12 @@ REFERENZEN = ("original", "plus")
 ALT_DATEIEN = ("t.c", "t2.c", "prf.c", "ps", "pstat")
 
 
-def test(name, gruppe, stufe, befehle, dateien=(), rueck=None, normal=(), soll=True, regel=None, fertig=(), seit="Plan 60", extern=None, host=None):
+def test(name, gruppe, stufe, befehle, dateien=(), rueck=None, normal=(), soll=True, regel=None, fertig=(), seit="Plan 60", extern=None, host=None,
+         job="s1", boot=1):
     return {"name": name, "gruppe": gruppe, "stufe": stufe, "befehle": list(befehle), "dateien": tuple(dateien),
             "rueck": list(rueck) if rueck else [name], "normal": tuple(normal), "soll": soll, "regel": regel,
-            "fertig": tuple(fertig), "seit": seit, "extern": dict(extern or {}), "host": host}
+            "fertig": tuple(fertig), "seit": seit, "extern": dict(extern or {}), "host": host,
+            "job": job, "boot": boot, "kern": JOBS[job]["kern"]}
 
 
 def katalog():
@@ -70,4 +106,80 @@ def katalog():
     # kernel with "not a mutos-plus kernel": a wanted difference between the references (plan 60 section 2, rule 1)
     k.append(test("uname", "BOOT", 1, ["/mnt/uname -a >/tmp/uname 2>&1"], regel="uname", seit="Plan 60 R3",
                   extern={"uname": "userspace/ergaenzung/uname/fertig/uname.bin"}))
+    k += stufe2()
+    return k
+
+
+# ---- AP R5: stage 2 --------------------------------------------------------------------------------------------------------
+
+CHECKS = ("icheck", "dcheck")
+
+
+def kons_befehle(pfx):
+    """KONS, first boot: files on every writable file system, sync, then icheck/dcheck of the cmd disk on the raw device of each of the four
+    file systems (a file system is checked right after a `sync` and only written to afterwards, so the check sees it quiet: the results of
+    the check of /tmp go to /mnt, all others to /tmp).  Every command stays below the 256 characters of a tty line."""
+    k = "/tmp/" + pfx + "kons1"
+    return ["cat /mnt/dcheck >/tmp/ksave; cat /mnt/dcheck >/mnt/ksave; cat /etc/ttys /etc/passwd /etc/motd >/ksave",
+            "sync; /mnt/icheck /dev/rrk0 >/mnt/ki0 2>&1; /mnt/dcheck /dev/rrk0 >/mnt/kd0 2>&1",
+            "sync; /mnt/icheck /dev/rrk1 >/tmp/ki1 2>&1; /mnt/dcheck /dev/rrk1 >/tmp/kd1 2>&1",
+            "sync; /mnt/icheck /dev/rrk2 >/tmp/ki2 2>&1; /mnt/dcheck /dev/rrk2 >/tmp/kd2 2>&1",
+            "sync; /mnt/icheck /dev/rrk3 >/tmp/ki3 2>&1; /mnt/dcheck /dev/rrk3 >/tmp/kd3 2>&1",
+            "cat /mnt/ki0 /mnt/kd0 /tmp/ki1 /tmp/kd1 /tmp/ki2 /tmp/kd2 /tmp/ki3 /tmp/kd3 >" + k]
+
+
+def kons2_befehle(pfx):
+    """KONS, second boot (same floppies as the first boot left them): the files are still there and equal; the four file systems check clean again."""
+    k = "/tmp/" + pfx + "kons2"
+    return ["(cmp /mnt/ksave /tmp/ksave && echo ksave_tmp: ok || echo ksave_tmp: FAIL) >" + k + " 2>&1",
+            "(cmp /mnt/ksave /mnt/dcheck && echo ksave_mnt: ok || echo ksave_mnt: FAIL) >>" + k + " 2>&1",
+            "cat /etc/ttys /etc/passwd /etc/motd >/tmp/kref; (cmp /tmp/kref /ksave && echo ksave_root: ok || echo ksave_root: FAIL) >>" + k + " 2>&1",
+            "(ls -l /ksave /tmp/ksave /mnt/ksave) >>" + k + " 2>&1",
+            "sync; /mnt/icheck /dev/rrk0 >/mnt/ki0 2>&1; /mnt/dcheck /dev/rrk0 >/mnt/kd0 2>&1",
+            "sync; /mnt/icheck /dev/rrk1 >/tmp/ki1 2>&1; /mnt/dcheck /dev/rrk1 >/tmp/kd1 2>&1",
+            "sync; /mnt/icheck /dev/rrk2 >/tmp/ki2 2>&1; /mnt/dcheck /dev/rrk2 >/tmp/kd2 2>&1",
+            "sync; /mnt/icheck /dev/rrk3 >/tmp/ki3 2>&1; /mnt/dcheck /dev/rrk3 >/tmp/kd3 2>&1",
+            "cat /mnt/ki0 /mnt/kd0 /tmp/ki1 /tmp/kd1 /tmp/ki2 /tmp/kd2 /tmp/ki3 /tmp/kd3 >>" + k]
+
+
+def stufe2():
+    """AP R5 (plan 60 section 7): GRENZ, MOUNT, DEV (raw), KONS, TYPEN, SWAP."""
+    k = []
+    cmds = ("icheck", "dcheck", "echo", "cmp")
+    # -- job g2: the table limits, mount, raw devices, consistency (type 1 root)
+    k.append(test("gr", "GRENZ", 2, ["/mnt/kgr >/tmp/gr 2>/tmp/gr_i"], fertig=("kgr",), rueck=["gr", "gr_i"], regel="zeilen", job="g2", seit="Plan 60 R5"))
+    for n, a in (("grspace", "space"), ("grinode", "inode")):
+        k.append(test(n, "GRENZ", 2, [("wechsel", "voll" if a == "space" else "inode"), "/mnt/kfull %s >/tmp/%s 2>/tmp/%s_i" % (a, n, n), ("wechsel", 0)],
+                      rueck=[n, n + "_i"], regel="zeilen", job="g2", seit="Plan 60 R5"))
+    k.append(test("mount", "MOUNT", 2, ["/mnt/cp /mnt/kmount /tmp/kmount", "cd /; /tmp/kmount >/tmp/mount 2>/tmp/mount_i; cd /mnt"],
+                  fertig=("kmount",), dateien=("cp",), rueck=["mount", "mount_i"], regel="zeilen", job="g2", seit="Plan 60 R5"))
+    # F7: change to m1 without cache eviction, read, write a file, compare the two big files (the programs come from m1: the main floppy is gone)
+    k.append(test("mntf7", "MOUNT", 2, [("wechsel", "m1", "roh"), "(ls /mnt; cat /mnt/wer) >/tmp/mntf7 2>&1", "cat /mnt/nurm1 >/mnt/neu 2>>/tmp/mntf7",
+                                        "(/mnt/cmp /mnt/big /mnt/big2 && /mnt/echo big_equal || /mnt/echo big_DIFFERENT; cat /mnt/neu) >>/tmp/mntf7 2>&1",
+                                        ("wechsel", 0)], job="g2", seit="Plan 60 R5"))
+    k.append(test("raw", "DEV", 2, ["/mnt/kraw >/tmp/raw 2>/tmp/raw_i"], fertig=("kraw",), dateien=("dd", "cmp"), rueck=["raw", "raw_i"], regel="zeilen", job="g2",
+                  seit="Plan 60 R5"))
+    k.append(test("kons1", "KONS", 2, kons_befehle(""), dateien=cmds, job="g2", seit="Plan 60 R5", normal=("zeit",), regel="kons"))
+    k.append(test("kons2", "KONS", 2, kons2_befehle(""), dateien=cmds, job="g2", boot=2, seit="Plan 60 R5", normal=("zeit",), regel="kons"))
+    # -- host check of all floppy images of a job after its last boot (the independent counterpart of icheck/dcheck: k1520disktool check --full)
+    for j in ("s1", "g2", "sw", "t2", "t3", "sw3"):
+        k.append(test("kh_" + j, "KONS", 2, [], host="diskcheck", regel="diskcheck", soll=True, job=j, seit="Plan 60 R5"))
+    # -- job sw / sw3: the swap load of tests/test_plus_cpa_k65.py (tools/plus/swap_last.py), type 1 and type 3 root
+    for j, p, nk in (("sw", "", 4), ("sw3", "3", 8)):      # children: 4 on the 244 swap blocks of type 1 (as test_plus_cpa_k65 format0; 8 children halt the machine there), 8 on type 3
+        sc = [("cc -o /tmp/swv swv.c >/tmp/cc1.log 2>&1"), "/tmp/swv >/tmp/swv.out", "cc -o /tmp/swl swl.c >/tmp/cc2.log 2>&1", "/tmp/swl %d >/tmp/swl.log 2>&1" % nk,
+              "(cat prf.c | cat | cat | cat | cat >/tmp/pip && cmp prf.c /tmp/pip && ls -l /tmp/pip) >/tmp/pipok 2>&1",
+              "(cat /tmp/cc1.log /tmp/swv.out /tmp/cc2.log /tmp/swl.log /tmp/pipok) >/tmp/swap%s 2>&1" % p]
+        k.append(test("swap" + p, "SWAP", 2, sc, dateien=("swl.c", "swv.c", "prf.c", "ps", "pstat", "cmp", "echo"), normal=("zeit",), job=j, seit="Plan 60 R5",
+                      ))
+        k.append(test("swapps" + p, "SWAP", 2, ["(cat /tmp/psl; echo ==; cat /tmp/pstl) >/tmp/swapps%s 2>&1" % p], soll=False, regel="swapps", job=j, seit="Plan 60 R5"))
+        k.append(test("swapreq" + p, "SWAP", 2, [], host="swapreq", regel="zeilen", job=j, seit="Plan 60 R5"))
+    # -- jobs t2, t3: root of disk type 2 / 3: BOOT + FS + KONS subset
+    for j, p in (("t2", "t2"), ("t3", "t3")):
+        for n, prog, extra in (("boot", "kboot", "2>/tmp/%sboot_i"), ("fs", "kfs", "2>&1"), ("fsb", "kfb", "2>&1"), ("fsa", "kfa", "2>&1")):
+            e = extra % p if "%s" in extra else extra
+            k.append(test(p + n, "TYPEN", 2, ["/mnt/%s >/tmp/%s%s %s" % (prog, p, n, e)], fertig=(prog,), regel="zeilen", job=j, seit="Plan 60 R5",
+                          rueck=[p + n] + ([p + n + "_i"] if n == "boot" else [])))
+        k.append(test(p + "msg", "TYPEN", 2, ["sync"], regel="bootmsg", host="bootschirm", normal=("uhr",), job=j, seit="Plan 60 R5"))
+        k.append(test(p + "kons1", "TYPEN", 2, kons_befehle(p), dateien=cmds, job=j, seit="Plan 60 R5", normal=("zeit",), regel="kons_t2" if j == "t2" else "kons"))
+        k.append(test(p + "kons2", "TYPEN", 2, kons2_befehle(p), dateien=cmds, job=j, boot=2, seit="Plan 60 R5", normal=("zeit",), regel="kons_t2" if j == "t2" else "kons"))
     return k

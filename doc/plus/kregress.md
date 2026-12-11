@@ -585,3 +585,77 @@ Grenze: das Soll von `b1` haengt von der Zahl der Dateien auf `/mnt` ab (Verzeic
 Die `fork`-Grenze (ENOMEM/EAGAIN) ist auf beiden Kerneln gleich (Test `fork` gleich).  Die `kvars_*`-Zeilen sind in beiden Soll-Mengen vorhanden.
 
 **Laeufe (Wanduhr, ein Boot, Stufe 1 = 26 Tests):** Original 194 s / 180 s / 189 s / Verifikationslauf gegen Soll: 0 Abweichungen; Plus-54d (sha256 fb5e0d40...) gegen Soll `plus`: **160 s**, 0 Abweichungen, `kvars`: rootdev bei 8DAA, swplo 249, nswap 244 (wie Original).  Ziel <= 10 Min. erreicht.
+
+## 9. Stufe 2 (AP R5)
+
+*Gemessen* 2026-12-11, Arbeitsordner `/tmp/mplus/r5/`.
+
+**Aufruf:** `timeout 3000 python3 -I tools/plus/kregress.py lauf --stufe 2 --kernel original|DATEI [--referenz original|plus] --arbeit DIR` (Hintergrund).
+**Stufe N = alle Tests bis N** (Stufe 2 enthaelt Stufe 1; Entscheidung R5).  Die Tests sind in **Jobs** gegliedert (Katalog `JOBS`; Felder `job`, `boot`, `kern`), jeder Job
+ist ein Emulatorprozess (`kregress.py job`, gestartet von `kregress_lauf.parallel`, hoechstens 4 gleichzeitig; Prozesse statt Threads, weil jeder Job Globale von `cpa_lauf`
+patcht).  `--jobs g2,sw` waehlt Jobs.  `kern = plus`: der Originalkernel kann es nicht (Lader lehnt eine Typ-3-Wurzel ab) -> fuer ihn uebersprungen, Soll nur unter `plus`.
+
+| Job | Wurzel | Tests (Gruppe) | Besonderheit |
+|---|---|---|---|
+| `s1` | Typ 1 | die 26 Stufe-1-Tests, unveraendert; `kh_s1` | Diskette D unveraendert (b1 haengt von der Dateizahl auf D ab) |
+| `g2` | Typ 1 | `gr` (GRENZ), `grspace`, `grinode` (GRENZ), `mount`, `mntf7` (MOUNT), `raw` (DEV), `kons1`, `kons2`, `kh_g2` (KONS) | Diskettenwechsel in D; zweiter Boot |
+| `sw` | Typ 1 | `swap`, `swapps`, `swapreq`, `kh_sw` (SWAP, KONS) | Mailbox ueberwacht (`wpa`) |
+| `t2` | Typ 2 (DISK-ROOT 8 x 512) | `t2boot`, `t2fs`, `t2fsb`, `t2fsa`, `t2msg`, `t2kons1`, `t2kons2`, `kh_t2` (TYPEN) | Skriptfehler `/bin/mount` statt `/etc/mount` |
+| `t3` | Typ 3 (1026 + 414 Bloecke) | wie `t2`, `t3*` (TYPEN), nur Plus | Wurzelbild `wega.bauen` |
+| `sw3` | Typ 3 | `swap3`, `swapps3`, `swapreq3`, `kh_sw3` (SWAP), nur Plus | wie `sw` |
+
+Hilfsmittel: `tools/plus/swap_last.py` (SWL_C/SWV_C/SWAP/`anfragen`/`pruefe_zugriffe`, **unveraendert aus `tests/test_plus_cpa_k65.py` ausgelagert**, k65 importiert sie von dort;
+`test_wurzeldiskette` und die Gasttests `-k format0` (2 passed, 467 s, Plus-54d) laufen nach der Auslagerung weiter; Begruendung der Aenderung an `test_plus_cpa_k65.py`: zwei Tests brauchen dieselbe Last, ein Import aus einem Testmodul in `tools/` ist nicht moeglich, also Verschiebung ohne Inhaltsaenderung, k9 importiert `_pruefe_zugriffe` weiter ueber k65); `kregress_lauf.py` (Jobs, Diskettenwechsel, zweiter Boot aus
+den Disketten des ersten); neue Programme von der cmd-Diskette auf D: `dd cmp cp echo icheck dcheck`.  Diskettenwechsel `("wechsel", NAME[, "roh"])`: vor dem Wechsel liest das Skript
+`/usr/lib/libc.a` nach `/dev/null` (mehr als 20 Bloecke eines anderen Laufwerks: der Originalkernel behaelt die Puffer eines ausgehaengten Geraets, F7), "roh" laesst das weg.
+Das `NAME`-Diskettenbild entsteht wie die Quelldiskette (`PLATTEN` im Katalog).
+
+### 9.1 Pruefzeilen
+
+**`gr` (`kgr`, GRENZ, /tmp als A):** `nofile_*` -- 17 `open` von `/dev/null` (20 minus fd 0..2), dann `EMFILE` (24); auch `dup`, `creat`, `pipe` -> `EMFILE`; nach `close` kommt die niedrigste Nummer zurueck;
+`nofile_again` = 17 nach dem Schliessen.  `nfile_*` -- vier Kinder oeffnen dieselbe Datei bis `open` fehlschlaegt und warten an einer Pipe; Kinder 1-3 erreichen `EMFILE`, das letzte `ENFILE` (23);
+der Elternprozess bekommt nichts mehr (`nfile_parent_enfile`: `ENFILE`), auch `/etc/passwd` nicht; Summe der Kinder + Eltern < 50 (der Rest sind Eintraege des Systems und der Pipe); nach dem Loslassen
+17 `open` wieder moeglich.  Die Tabelle hat laut Disassemblat 50 Eintraege (`falloc`, 9EEE..A07E).  Der erste Lauf zeigte "59" geoeffnete Dateien: das Testprogramm hatte nicht lange genug gewartet
+und seine eigenen fds nicht geschlossen -- Fehler des Tests, korrigiert (`sleep(3)`, `closefrom`).  `ninode_*` -- 60 verschiedene Dateien in `/tmp`; vier Kinder oeffnen sie der Reihe nach, 41 sind
+moeglich (Inodetabelle 50, davon 9 vom System: Mount-Punkte, Arbeitsverzeichnisse, ...); `ENFILE` ab da.
+**Ursache ungeklaert:** solange die Inodetabelle voll ist, scheitert **jeder** Pfadname mit `ENFILE`, auch der einer Datei, deren Inode im Kern liegt (ein Kind haelt sie offen); `iget` selbst
+findet im Kern liegende Inodes ohne freien Platz.  Vermutung: der Namenslauf braucht unterwegs (`/tmp` ist ein Mount-Punkt) einen freien Platz.  Der Test haelt das gemessene Verhalten fest
+(`ninode_probe_enfile`: alle 60 Oeffnungen scheitern); die Infodatei `gr_i` zeigt es.  **Kein Beweis, dass es ausser der Inodetabelle nichts anderes ist.**
+**`grspace`, `grinode` (`kfull`):** auf leerer Diskette in D (nicht /tmp): Datei bis `write` -1 `ENOSPC` (28), Groesse = Zahl der geschriebenen Bloecke, Lesen gleich Muster, zweite Datei anlegbar aber
+nicht beschreibbar, nach `unlink` Muster-Datei von 20 Bloecken, zweite Fuellung schreibt **genau so viele** Bloecke wie die erste (437 = 437, Platz vollstaendig zurueck).  Inodes: `creat` bis `ENOSPC`
+(44), bestehender Name noch oeffenbar, `mknod` `ENOSPC`, nach `unlink` aller wieder 44.
+**`mount` (`kmount`, als Kopie /tmp/kmount):** Zeilen `busy_cwd`/`busy_open` (`EBUSY` 16), `busy_root_dev`/`busy_root_mount` (`EBUSY`), `umount_twice` `EINVAL`, Zeichengeraet `ENXIO` (6, nicht `ENOTBLK`:
+`getmdev` setzt zuletzt `ENXIO`, weil die Hauptnummer 13 ueber `nblkdev` liegt), `mount_noent_*` `ENOENT`, `mount_unit7` (`mknod` Einheit 7) `ENXIO`, `mount_point_busy`, `mount_twice` `EBUSY`,
+8 Zyklen umount/mount.  **V7 hat in `sys3.c` keinen `suser()`-Test** (mount/umount nur ueber den Dateimodus der Befehle geschuetzt): ein Benutzer (`setuid(1000)`) kann umounten und mounten
+(`user_umount`, `user_mount` = 0); gemessen, kein Fehler dieses Satzes.  **NMOUNT (5) laesst sich nicht ausschoepfen:** vier Einheiten, jede nur einmal mountbar (zweites Mal `EBUSY`), die Tabelle
+(Wurzel, /usr, /tmp, /mnt) ist nie voll; geprueft wird nur die Rueckgabe des Platzes (8 Zyklen > NMOUNT).
+**`mntf7`:** Wechsel nach m1 ohne Entleeren des Cache (`roh`), lesen, eine Datei schreiben, die zwei grossen Dateien auf m1 vergleichen (`cmp`).  **F7 war mit diesem Aufbau am Originalkernel nicht sichtbar**
+(Listing und Inhalt richtig, `big_equal`): die Zeile haelt den heutigen Stand fest (Original und Plus gleich).  Eine Abweichung des Originals (alter Superblock) zeigte nur ein Aufbau mit Mount
+einer Diskette anderen Formats (`test_plus_cpa_k62b.py`).
+**`raw` (`kraw`, DEV):** `/mnt/kraw.dat` (16 Bloecke, je mit Kennung `KRAWnnnn`) wird geschrieben und synchronisiert; die 16 Bloecke werden im Rohgeraet `/dev/rrk3` gesucht (`raw_found`), Muster gleich ueber Roh-,
+Block-Geraet und Datei (`raw_pattern`, `blk_pattern`, `file_pattern`), der ganze Datenbereich (Block `isize+2`..`fsize`, 4096 Byte je Lesen) ueber `rk` und `rrk` gleich (`area_equal`, `area_sum`),
+`dd` von `rrk3` und `rk3` fuer den ersten und letzten Block gegen den erwarteten Block (`dd_raw_*`, `dd_blk_*`, `cmp`).
+**`kons1`, `kons2` (und `t2kons*`, `t3kons*`):** Dateien auf allen vier Dateisystemen (`/ksave`, `/tmp/ksave`, `/mnt/ksave`), `sync`, `icheck` und `dcheck` auf `/dev/rrk0..3`; Regel `kons`: je Dateisystem
+`files`, `used`, `free`, `missing 0`, kein anderer Text.  Pruefungen laufen auf **gemounteten** Dateisystemen nach `sync` und ohne Befund.  Die Ausgabe von /tmp geht nach /mnt, alle anderen nach /tmp,
+damit das geprueft Dateisystem nach dem `sync` still bleibt.  `kons2` im zweiten Boot (Disketten des ersten): `cmp` der Dateien (`ksave_tmp/mnt/root: ok`), `ls -l`, erneut `icheck`/`dcheck`.
+`kh_*`: `k1520disktool check --full` der Abbilder nach dem letzten Boot als unabhaengige Gegenprobe (`NAME: ok`; `warnings=N`).
+**Typ 2 hat bekannte Befunde in der gelieferten Wurzel (DISK-ROOT):** `dcheck /dev/rrk2` meldet Inode 26 (Linkzaehler 1, ohne Eintrag), `kh_t2` `root: warnings=3` -- Zustand der ausgelieferten
+Diskette (auch in `bau_8x512.py` erwaehnt), kein Kernelfehler; die Regel `kons_t2` erlaubt genau diese Meldung.
+**`swap*`:** `SWL_C`/`SWV_C` aus `swap_last.py` im Gast uebersetzt; Typ 1: **4 Kinder** (`swplo=249 nswap=244`), Typ 3: 8 Kinder (`swplo=1025 nswap=414`); `swapps*` pruefen `ps`/`pstat -p` waehrend
+der Last nach Regel (ausgelagerte Kinder namentlich, Prozesszahl; Zeitpunkte nicht verglichen); `swapreq*` = `pruefe_zugriffe` auf den Mailbox-Zugriffen (jede Plattenanfrage der Wurzel liegt im Cache
+oder im Swapbereich; bei Typ 3 auch ueber die alten 244 Bloecke hinaus).  **Fund:** mit **8** Kindern auf Typ 1 (244 Swapbloecke) bleibt die Maschine stehen (U8001 HALT, kein `panic`-Text auf dem
+Schirm, Plus-54d); `test_plus_cpa_k65.py` benutzt dort ebenfalls nur 4.  Der Swapbereich ist erschoepft; kein Auftrag fuer R5, aber nicht beschoenigt: die Zahl 4 steht im Katalog.
+**`t2*`, `t3*`:** `kboot`, `kfs`, `kfb`, `kfa`, Bootschirm, `kons`, mit Wurzel Typ 2/3 (M8KCFG-Tabelle wie `k65`/`k9`).  `kvars_*` bestaetigen swplo/nswap je Typ (Typ 2: 351/256, Typ 3: 1025/414).
+
+### 9.2 Aufnahme und Laeufe
+
+* Soll `original`: Stufe 2 mit `kregress.py soll --stufe 2 --kernel original` **zweimal** (getrennte Ordner), `diff -r` **gleich**; die 26 Stufe-1-Dateien aus s1 dabei **bytegleich** zu R4.
+  Neu: 22 Dateien (`gr grspace grinode mount mntf7 raw kons1 kons2 kh_s1 kh_g2 kh_sw kh_t2 swap swapreq t2boot t2fs t2fsb t2fsa t2msg t2kons1 t2kons2`).
+* Soll `plus` (Plus-54d, zweimal, gleich): nur `t2boot`, `t2msg` weichen vom Original ab (Kennzeichenkette, Eintrag `abweichungen.md` 60 R5); Tests nur fuer Plus: `t3*`, `swap3`, `swapreq3`, `kh_t3`, `kh_sw3`
+  (13 Dateien).  Alle anderen Stufe-2-Tests (inkl. `mntf7`, `gr`, `kons*`) sind auf Original und Plus **bytegleich**.  **Keine ungewollte Abweichung des Plus-Kernels gefunden.**
+* **Laeufe gegen die Soll-Dateien (Wanduhr, 4 Jobs parallel):** Original 48 Tests, **0 Abweichungen, 422 s** (g2 422, s1 313, sw 187, t2 284); Plus-54d 60 Tests, **0 Abweichungen, 474 s** (g2 455, s1 278, sw 182, sw3 190, t2 255, t3 284).
+  Ziel <= 45 min weit unterschritten.  Aufnahmen: 437/434 s (original, zweimal), 500 s (plus).  Stufe 0: 60 Tests ok, `pytest -m "not gast"` 20 passed.
+* Beim ersten Verifikationslauf gegen das Original fielen zwei Regeln auf (nicht ungewollte Kernelabweichungen, sondern Regeln des Satzes): `swapps` pruefte `ps`-Zeilen, bevor `echo` auf D lag (jetzt auf der Diskette),
+  `kons` kannte die Waise des Typ-2-Wurzelbildes nicht (jetzt `kons_t2`); `kh_*` nutzt die Regel `diskcheck`.
+* **Funde (offen):** (1) Typ 1 mit 8 `swl`-Kindern: Maschine HALT (Swapbereich 244 Bloecke), Plus-54d; am Original nicht gemessen.  (2) `ninode`: jeder Pfadname scheitert mit `ENFILE`, auch fuer im Kern liegende Inodes -- Ursache ungeklaert,
+  Test haelt den Befund fest.  (3) F7 mit `mntf7` nicht reproduziert (siehe oben).  (4) NFILE-Grenze erst durch EMFILE der Kinder sichtbar (Kinder 1-3 EMFILE, 4. ENFILE; Swap-ENOMEM bei `fork` trat nicht auf).
