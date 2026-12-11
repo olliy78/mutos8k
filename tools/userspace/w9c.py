@@ -271,7 +271,7 @@ def lib_dateien(name, nur_g=False):
     from the init archive (A) / libc.a (S) -- see wk_w9c2a.md for what the guest build showed."""
     import uspace as U
     gl = lib_glieder(name)
-    d = {}
+    d = {"%s/s/KEEP" % name: (b"objects of the libc_alt members are made here\n", "0644")}      # the directory must exist (no mkdir in the guest)
     tmp = tempfile.mkdtemp(prefix="w9ca_")
     try:
         plat, pf = _pipe()[0].PROGRAMME["ar"][:2]
@@ -286,8 +286,9 @@ def lib_dateien(name, nur_g=False):
             z.append("%s/ar x /usr/lib/libc.a %s.o >%s.err 2>&1" % (MNT, m, m))
         else:                 # G: the program's own gap member; A: the member as rebuilt from init (libc_alt/init/M.s), as libc_alt.bauen does
             q = os.path.join(LIBDIR, name if src == "G" else "init", m + ".s")
-            d["%s/s/%s.s" % (name, m)] = (open(q, "rb").read(), "0644")
-            z += [">asm.out", "as -u %s.s >%s.err 2>&1" % (m, m), "cat asm.out >%s.o" % m]
+            sp = "%s/s/%s.s" % (name, m) if src == "G" else "ia/%s.s" % m      # ia/: the init sources, one copy per disk for all programs
+            d[sp] = (open(q, "rb").read(), "0644")
+            z += [">asm.out", "as -u %s/%s >%s.err 2>&1" % (MNT, sp, m), "cat asm.out >%s.o" % m]
         objs.append(m + ".o")
     z.append("%s/ar r ../libc_alt0.a %s >%s.lib.err 2>&1" % (MNT, " ".join(objs), "ar"))
     d["%s/mklib" % name] = (("\n".join(z) + "\n").encode(), "0644")
@@ -467,7 +468,7 @@ def vergleich(ausgang, namen):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["xcc", "stufen", "lib", "bau", "lauf", "vergleich"])
+    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "lib", "bau", "lauf", "vergleich"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--programme")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9c", "work"))
@@ -479,7 +480,16 @@ def main(argv):
         if a.check:
             return check()
         namen = a.programme.split(",") if a.programme else programme_alle()
-        if a.cmd == "xcc":
+        if a.cmd == "plan":
+            rows = [(n, bedarf(plan_von(n))) for n in namen]
+            for n, (b, bs) in sorted(rows, key=lambda r: -r[1][0]):
+                print("%-8s need %5.0f KB (base %4.0f KB)  %s" % (n, b, bs, "single disk" if b <= CAP_KB else "STAGES (%.0f KB over)" % (b - CAP_KB)))
+        elif a.cmd == "gruppen":
+            ds, gr = gruppen(namen)
+            for i, g in enumerate(ds, 1):
+                print("disk %2d: %s" % (i, " ".join(g)))
+            print("%d group disks + staged programs %s" % (len(ds), " ".join(gr)))
+        elif a.cmd == "xcc":
             d = xcc_dateien()
             img = os.path.join(work, "arbeit_xcc.hfe")
             os.makedirs(work, exist_ok=True)
@@ -552,6 +562,55 @@ def stufen_lauf(name, stufen, work, lib_gast=True):
     if r["o/" + name]:
         open(os.path.join(work, "stufen_" + name), "wb").write(r["o/" + name])
     return r["o/" + name], kb
+
+
+CAP_KB = 228           # free KB of a fresh work disk with ~60 inodes (measured: xcc disk 228 KB free)
+TEMP_FAKTOR = 3.6      # peak temporary files of one `-O` module compile / its C source size (measured c10: 100 KB / 32.4 KB = 3.1; c11 assumed 3.6)
+OBJ_FAKTOR = 1.5       # object file / C source size (measured: c1 modules 0.74 .. 1.09, all 20 modules of sh 1.45)
+
+
+def bedarf(p, xcc_b=8248):
+    """(KB needed on one single work disk with truncating each source after its compile, base KB) -- an ESTIMATE from the measured
+    factors above: base data of the disk + the worst point of the compile sequence (remaining sources + objects so far + temporaries of
+    the module in progress); the link needs the objects + result (original binary size)."""
+    d = disk_dateien([p], b"x" * xcc_b, lib_gast=True)
+    base = sum(blocks(len(b)) * 512 for b, _ in d.values())
+    srcs = [(f, len(b)) for f, b in p["quellen"].items()]
+    obj = 0
+    worst = 0
+    for f, n in srcs:
+        temp = n * (TEMP_FAKTOR if f.endswith(".c") else 1.0)
+        worst = max(worst, base + obj + temp)
+        base -= blocks(n) * 512
+        obj += n * OBJ_FAKTOR if f.endswith(".c") else n * 0.5
+    return max(worst, base + obj) / 1024.0, base / 1024.0
+
+
+def gruppen(namen, kap=CAP_KB):
+    """ESTIMATE of the work disks needed: programs with the same c2x variant share one disk while  shared files (xcc, c2x, ar) + the
+    own data of all programs + the largest transient need (objects + temporaries of one program) + the results fit into `kap` KB.
+    Programs that do not fit alone (bedarf > kap) are counted as `stages` extra disks each (c1: 3 disks measured)."""
+    plaene = [plan_von(n) for n in namen]
+    gross = [p for p in plaene if bedarf(p)[0] > kap]
+    klein = sorted([p for p in plaene if p not in gross], key=lambda p: (p["variante"], p["name"]))
+    shared = (blocks(8248) + blocks(os.path.getsize(__import__("c2gegen").c2x_bin("c2x"))) + 16) * 512 / 1024.0 + 26    # xcc + c2x + ar + ia/ (init .s)
+    disks, akt, own, trans, res, var = [], [], 0.0, 0.0, 0.0, None
+    for p in klein:
+        d = disk_dateien([p], b"", lib_gast=True)
+        eig = sum(blocks(len(v[0])) * 512 for k, v in d.items() if k.startswith(p["name"] + "/")) / 1024.0
+        tr = max(bedarf(p)[0] - shared - eig, 0)         # what its build needs on top of shared + own files (objects, temporaries)
+        ergebnis = 15.0                                  # result binary + messages (generous: avg original binary ~8 KB)
+        if akt and (p["variante"] != var or shared + own + eig + max(trans, tr) + res + ergebnis > kap):
+            disks.append(akt)
+            akt, own, trans, res = [], 0.0, 0.0, 0.0
+        akt.append(p["name"])
+        var = p["variante"]
+        own += eig
+        trans = max(trans, tr)
+        res += ergebnis
+    if akt:
+        disks.append(akt)
+    return disks, [p["name"] for p in gross]
 
 
 def lib_lauf(namen, work):
