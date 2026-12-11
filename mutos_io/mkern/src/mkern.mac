@@ -1,0 +1,692 @@
+	.Z80
+; ==========================================================================
+; MKERN - install a guest-built MUTOS kernel on the UDOS boot disk (W9c2f)
+; ==========================================================================
+; UDOS program (type P, load 4000H).  Reads the "transfer disk" in drive B (raw, no file
+; system, written by MUTOS with dd; format v1 in doc/mutos_io/mkern.md), checks it and
+; replaces the UDOS file mutos_1216 on drive 0 through the normal UDOS file service.
+;
+; Transfer disk v1:
+;   MUTOS block 0 (512 B): ASCII "MKRN 1 <length decimal>", rest NUL (reserved).
+;   MUTOS blocks 1..:      the kernel image, exactly the bytes of the UDOS file.
+;   MUTOS block b = 4 sectors of 128 B, logical sector l = 4*b + k, mapped as in
+;   mutos_io (BLOCK_START / SEKTOR_BERECHNEN / SEKTOR_WEITER, K8X512 = 0):
+;     cyl_rel = l div 26, pos = l mod 26, track = cyl_rel + 1,
+;     V = (6 * cyl_rel) mod 26 (track offset),
+;     sector index (0 based, IY+11 low 5 bits) = (2*pos + (pos >= 13) + V) mod 26.
+;
+; What it does:
+;   1. read block 0, check magic MKRN, version 1 (anything else aborts) and a decimal
+;      length 1..65535 (at most 128 blocks, the disk holds 493, so it always fits);
+;   2. delete the old mutos_1216 (status C7 = none there is fine);
+;   3. create mutos_1216 (type P, record length 128): block by block read from drive B and
+;      written with the UDOS write request; the file header (record count, bytes in the
+;      last record, entry 0, LOW 0, HIGH CEFFH, stack 0) is COMPUTED from the length and
+;      handed to UDOS in the attribute block (open + close), nothing is copied from the
+;      old file;
+;   4. read the new file back and compare it with drive B (second read of the disk);
+;   5. print length and checksum (16 bit sum of all bytes).
+;
+; ---- UDOS services (found by tracing DELETE and COPY, doc/mutos_io/mkern.md) -------------
+;   CALL 1003H, IY = request block:  +0 channel (class 2 = console), +1 request,
+;   +2/3 buffer, +4/5 length, +6/7 completion, +8/9 error routine (both 0), +10 status
+;   (80H = done, bit 6 = condition/error, C9H = end of file), +11/12 option pointer.
+;   02 bind channel and set name: option = 81H, drive char, name length, name
+;   04 open: option = mode byte, drive char, name length, name; buffer/length = first
+;      7 bytes of the attribute block (type, record count, record length, second length)
+;   0AH read, 0EH write (multiples of the 128 B record), 06 close (buffer = attribute
+;   block 128 B), 1AH delete (channel bound with 02).
+;   CALL 0BFDH = floppy driver (request 0AH read, +11 = drive<<5 | sector index, +12 track).
+UDFILE	EQU	1003H
+FLOPPY	EQU	0BFDH
+UDERR	EQU	0FB4H
+CHAN	EQU	6		; file channel
+
+; ---- RAM beyond the file image (HIGH ADDRESS of the file covers it) ----------------------
+BUF1	EQU	5000H		; 512 B block of drive B / data to write
+BUF2	EQU	5200H		; 512 B file data read back
+HDRB	EQU	5400H		; 512 B block 0
+ATTR	EQU	5600H		; 128 B attribute block (new file)
+ATTR2	EQU	5680H		; 128 B attribute block (read back)
+LINE	EQU	5700H		; 96 B console line
+STK	EQU	5FF0H
+
+	CSEG
+	.PHASE	4000H
+SEG4000:
+MKERN:	JR	START
+	DB	'MKERN 1 (C) mutos8k'
+START:	LD	(SAVSP),SP
+	LD	SP,STK
+	LD	HL,LINE
+	LD	(LPTR),HL
+	CALL	RUN
+	LD	SP,(SAVSP)
+	RET
+
+; ---- main flow -------------------------------------------------------------------------------
+RUN:	LD	HL,TBANN
+	CALL	ADDS
+	CALL	FLUSH
+	; --- 1. header block 0 ---
+	LD	HL,0
+	LD	DE,HDRB
+	CALL	RDBLK
+	LD	HL,TRDHDR
+	AND	A
+	JP	NZ,FAILST
+	LD	HL,HDRB
+	LD	DE,MAGIC
+	LD	B,5
+CHKMG:	LD	A,(DE)
+	CP	(HL)
+	JR	NZ,NOMAG
+	INC	HL
+	INC	DE
+	DJNZ	CHKMG
+	LD	A,(HL)		; version: exactly "1" followed by a blank
+	CP	'1'
+	JR	NZ,BADVER
+	INC	HL
+	LD	A,(HL)
+	CP	' '
+	JR	NZ,BADVER
+SKB:	INC	HL		; skip blanks (wc -c pads its number with blanks)
+	LD	A,(HL)
+	CP	' '
+	JR	Z,SKB
+	PUSH	HL
+	POP	IX		; IX -> decimal length
+	LD	DE,0
+	LD	B,0		; digit count
+PLEN:	LD	A,(IX+0)
+	SUB	'0'
+	CP	10
+	JR	NC,PLENE
+	LD	C,A
+	LD	H,D
+	LD	L,E
+	ADD	HL,HL		; *2
+	JR	C,BADLEN
+	ADD	HL,HL		; *4
+	JR	C,BADLEN
+	ADD	HL,DE		; *5
+	JR	C,BADLEN
+	ADD	HL,HL		; *10
+	JR	C,BADLEN
+	LD	E,C
+	LD	D,0
+	ADD	HL,DE
+	JR	C,BADLEN
+	EX	DE,HL
+	INC	B
+	INC	IX
+	JR	PLEN
+PLENE:	LD	A,B
+	AND	A
+	JR	Z,BADLEN
+	LD	A,(IX+0)	; end: NUL, LF, CR or blank
+	AND	A
+	JR	Z,LENOK
+	CP	0AH
+	JR	Z,LENOK
+	CP	0DH
+	JR	Z,LENOK
+	CP	' '
+	JR	NZ,BADLEN
+LENOK:	LD	A,D
+	OR	E
+	JR	NZ,LEN1
+BADLEN:	LD	HL,TBADLN
+	JP	FAIL
+NOMAG:	LD	HL,TNOMAG
+	JP	FAIL
+BADVER:	LD	HL,TBADVR
+	JP	FAIL
+LEN1:	LD	(KLEN),DE
+	; records = LEN div 128 + (LEN mod 128 != 0); bytes in the last record
+	LD	A,E
+	AND	7FH
+	LD	(LASTB),A
+	LD	A,E
+	RLCA			; carry = bit 7 of E
+	LD	A,D
+	RLA			; A = low byte of LEN >> 7, carry = bit 7 of D
+	LD	L,A
+	LD	A,0
+	RLA
+	LD	H,A		; HL = LEN >> 7
+	LD	A,(LASTB)
+	AND	A
+	JR	NZ,REC1
+	LD	A,128
+	LD	(LASTB),A
+	JR	REC2
+REC1:	INC	HL
+REC2:	LD	(RECS),HL
+	; --- report ---
+	LD	HL,TLEN
+	CALL	ADDS
+	LD	HL,(KLEN)
+	CALL	ADDDEC
+	LD	HL,TBYTES
+	CALL	ADDS
+	CALL	FLUSH
+	; --- 2. attribute block ---
+	CALL	MKATTR
+	; --- 3. delete the old file ---
+	LD	A,CHAN
+	LD	C,02H
+	LD	IX,OPTD
+	LD	HL,0
+	LD	DE,0
+	CALL	FREQ
+	BIT	6,A
+	JR	Z,DEL1
+	CP	0C7H		; no such file: fine
+	LD	HL,TDELER
+	JP	NZ,FAILST
+	JR	DEL2
+DEL1:	LD	A,CHAN
+	LD	C,1AH
+	LD	IX,0
+	LD	HL,0
+	LD	DE,0
+	CALL	FREQ
+	BIT	6,A
+	LD	HL,TDELER
+	JP	NZ,FAILST
+DEL2:	; --- 4. create ---
+	LD	A,CHAN
+	LD	C,04H
+	LD	IX,OPTC
+	LD	HL,ATTR
+	LD	DE,7
+	CALL	FREQ
+	BIT	6,A
+	LD	HL,TCREER
+	JP	NZ,FAILST
+	; --- 5. copy blocks drive B -> file ---
+	LD	HL,1
+	LD	(BLKNO),HL
+	LD	HL,(KLEN)
+	LD	(REMAIN),HL
+WRLP:	LD	HL,(BLKNO)
+	LD	DE,BUF1
+	CALL	RDBLK
+	LD	HL,TRDERR
+	AND	A
+	JP	NZ,FAILST
+	LD	HL,(REMAIN)
+	LD	DE,512
+	AND	A
+	SBC	HL,DE
+	JR	NC,WRFULL
+	; last partial block: clear the tail, length = REMAIN rounded up to 128
+	LD	HL,(REMAIN)
+	LD	DE,BUF1
+	ADD	HL,DE
+	PUSH	HL		; first byte past the data
+	EX	DE,HL
+	LD	HL,BUF1+512
+	AND	A
+	SBC	HL,DE
+	LD	B,H
+	LD	C,L		; BC = bytes to clear (1..511)
+	POP	HL
+	LD	D,H
+	LD	E,L
+	INC	DE
+	DEC	BC
+	LD	(HL),0
+	LD	A,B
+	OR	C
+	JR	Z,WRL2
+	LDIR
+WRL2:	LD	HL,(REMAIN)
+	LD	DE,127
+	ADD	HL,DE
+	LD	A,L
+	AND	80H
+	LD	E,A
+	LD	D,H		; DE = rounded length
+	LD	HL,0
+	LD	(REMAIN),HL
+	JR	WRGO
+WRFULL:	LD	(REMAIN),HL
+	LD	DE,512
+WRGO:	LD	A,CHAN
+	LD	C,0EH
+	LD	IX,0
+	LD	HL,BUF1
+	CALL	FREQ
+	BIT	6,A
+	LD	HL,TWRERR
+	JP	NZ,FAILST
+	LD	HL,(BLKNO)
+	INC	HL
+	LD	(BLKNO),HL
+	LD	HL,(REMAIN)
+	LD	A,H
+	OR	L
+	JR	NZ,WRLP
+	; --- 6. close with the computed attribute block ---
+	LD	A,CHAN
+	LD	C,06H
+	LD	IX,0
+	LD	HL,ATTR
+	LD	DE,80H
+	CALL	FREQ
+	BIT	6,A
+	LD	HL,TCLOER
+	JP	NZ,FAILST
+	; --- 7. verify: open, read back, compare with a second read of drive B ---
+	LD	A,CHAN
+	LD	C,04H
+	LD	IX,OPTR
+	LD	HL,ATTR2
+	LD	DE,80H
+	CALL	FREQ
+	BIT	6,A
+	LD	HL,TVEROP
+	JP	NZ,FAILST
+	LD	HL,1
+	LD	(BLKNO),HL
+	LD	HL,(KLEN)
+	LD	(REMAIN),HL
+	LD	HL,0
+	LD	(SUM),HL
+VRLP:	LD	HL,(BLKNO)
+	LD	DE,BUF1
+	CALL	RDBLK
+	LD	HL,TRDERR
+	AND	A
+	JP	NZ,FAILST
+	LD	HL,(REMAIN)	; chunk = min(512, REMAIN)
+	LD	DE,512
+	AND	A
+	SBC	HL,DE
+	JR	NC,VRFUL
+	LD	DE,(REMAIN)
+	LD	HL,0
+	LD	(REMAIN),HL
+	JR	VRGO
+VRFUL:	LD	(REMAIN),HL
+VRGO:	LD	(CHUNK),DE
+	LD	A,CHAN
+	LD	C,0AH
+	LD	IX,0
+	LD	HL,BUF2
+	LD	DE,512
+	CALL	FREQ
+	LD	B,A
+	LD	HL,(PBLK+4)	; bytes transferred
+	LD	DE,(CHUNK)
+	AND	A
+	SBC	HL,DE
+	LD	A,B
+	JR	Z,VRLEN
+	LD	HL,TVERLN
+	JP	FAILST
+VRLEN:	BIT	6,A
+	JR	Z,VRCMP
+	CP	0C9H		; end of file together with the last piece is fine
+	LD	HL,TRDFIL
+	JP	NZ,FAILST
+VRCMP:	LD	HL,BUF1
+	LD	DE,BUF2
+	LD	BC,(CHUNK)
+VRC1:	LD	A,(DE)
+	CP	(HL)
+	JR	NZ,VRDIF
+	INC	HL
+	INC	DE
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,VRC1
+	LD	HL,BUF2		; checksum over the verified bytes
+	LD	BC,(CHUNK)
+	LD	DE,(SUM)
+VRS1:	LD	A,(HL)
+	ADD	A,E
+	LD	E,A
+	LD	A,0
+	ADC	A,D
+	LD	D,A
+	INC	HL
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,VRS1
+	LD	(SUM),DE
+	LD	HL,(BLKNO)
+	INC	HL
+	LD	(BLKNO),HL
+	LD	HL,(REMAIN)
+	LD	A,H
+	OR	L
+	JP	NZ,VRLP
+	LD	A,CHAN
+	LD	C,06H
+	LD	IX,0
+	LD	HL,0
+	LD	DE,0
+	CALL	FREQ
+	; --- 8. report ---
+	LD	HL,TOK
+	CALL	ADDS
+	LD	HL,(KLEN)
+	CALL	ADDDEC
+	LD	HL,TSUM
+	CALL	ADDS
+	LD	HL,(SUM)
+	CALL	ADDHEX
+	CALL	FLUSH
+	RET
+VRDIF:	LD	HL,TVERDF
+	JP	FAIL
+
+; ---- failure exits ----------------------------------------------------------------------------
+; FAILST: HL = text, A = status byte (appended in hex);  FAIL: HL = text only
+FAILST:	PUSH	AF
+	CALL	ADDS
+	LD	HL,TSTAT
+	CALL	ADDS
+	POP	AF
+	CALL	ADDHB
+	JR	FAIL2
+FAIL:	CALL	ADDS
+FAIL2:	CALL	FLUSH
+	LD	A,44H
+	LD	(UDERR),A
+	LD	SP,(SAVSP)
+	RET
+
+; ---- attribute block ----------------------------------------------------------------------------
+; Block offsets are the file header offsets minus 12 (type at 0, ... LOW address at 110).
+MKATTR:	LD	HL,ATTR
+	LD	DE,ATTR+1
+	LD	BC,127
+	LD	(HL),0FFH
+	LDIR
+	LD	A,80H
+	LD	(ATTR+0),A	; type P
+	LD	HL,(RECS)
+	LD	(ATTR+1),HL	; record count
+	LD	HL,0080H
+	LD	(ATTR+3),HL	; record length 128
+	LD	(ATTR+5),HL	; second length (= record length for 128)
+	XOR	A
+	LD	(ATTR+7),A	; properties none
+	LD	H,A
+	LD	L,A
+	LD	(ATTR+8),HL	; entry 0
+	LD	A,(LASTB)
+	LD	(ATTR+10),A	; bytes in the last record
+	XOR	A
+	LD	(ATTR+11),A
+	LD	HL,0
+	LD	(ATTR+28),HL	; segment list: empty (terminator 00 00 00 00)
+	LD	(ATTR+30),HL
+	LD	(ATTR+32),HL	; header 44..47 (second segment) zero, as in the original kernel file
+	LD	(ATTR+34),HL
+	LD	HL,0FA2H	; UDOS system date (8 bytes) as creation and as last-change stamp
+	LD	DE,ATTR+12
+	LD	BC,8
+	LDIR
+	LD	HL,0FA2H
+	LD	DE,ATTR+20
+	LD	BC,8
+	LDIR
+	LD	(ATTR+110),HL	; LOW ADDRESS 0
+	LD	HL,0CEFFH
+	LD	(ATTR+112),HL	; HIGH ADDRESS
+	LD	HL,0
+	LD	(ATTR+114),HL	; STACK SIZE
+	RET
+
+; ---- UDOS file request ----------------------------------------------------------------------------
+; A = channel, C = request, HL = buffer, DE = length, IX = option pointer; returns A = status
+FREQ:	LD	IY,PBLK
+	LD	(IY+0),A
+	LD	(IY+1),C
+	LD	(IY+2),L
+	LD	(IY+3),H
+	LD	(IY+4),E
+	LD	(IY+5),D
+	PUSH	IX
+	POP	HL
+	LD	(IY+11),L
+	LD	(IY+12),H
+	XOR	A
+	LD	(IY+6),A
+	LD	(IY+7),A
+	LD	(IY+8),A
+	LD	(IY+9),A
+	LD	(IY+10),A
+	CALL	UDFILE
+	LD	A,(IY+10)
+	RET
+
+; ---- floppy driver: MUTOS block HL (512 B) of drive B -> DE ---------------------------------
+RDBLK:	LD	(RBDST),DE
+	ADD	HL,HL
+	ADD	HL,HL		; l = 4 * block
+	LD	B,4
+RB1:	PUSH	BC
+	PUSH	HL
+	CALL	RDLOG
+	POP	HL
+	POP	BC
+	AND	A
+	RET	NZ
+	INC	HL
+	PUSH	HL
+	LD	HL,(RBDST)
+	LD	DE,0080H
+	ADD	HL,DE
+	LD	(RBDST),HL
+	POP	HL
+	DJNZ	RB1
+	XOR	A
+	RET
+
+; RDLOG: logical 128-byte sector l (HL) -> (RBDST); A = 0 or status with bit 6
+RDLOG:	LD	C,0		; cyl_rel
+	LD	DE,26
+RL1:	AND	A
+	SBC	HL,DE
+	JR	C,RL2
+	INC	C
+	JR	RL1
+RL2:	ADD	HL,DE
+	LD	B,L		; pos
+	LD	E,C
+	INC	E
+	XOR	A		; V = (6 * cyl_rel) mod 26
+	JR	RLVT
+RLV:	ADD	A,6
+	CP	26
+	JR	C,RLVT
+	SUB	26
+RLVT:	DEC	E
+	JR	NZ,RLV
+	LD	D,A
+	LD	A,B
+	ADD	A,A
+	CP	26
+	JR	C,RLS
+	INC	A
+RLS:	ADD	A,D
+RLM:	CP	26
+	JR	C,RLD
+	SUB	26
+	JR	RLM
+RLD:	OR	20H		; drive 1 (B) in bits 7..5
+	LD	IY,PBLK
+	LD	(IY+11),A
+	LD	A,C
+	INC	A
+	LD	(IY+12),A	; track = cyl_rel + 1
+	XOR	A
+	LD	(IY+0),A
+	LD	(IY+6),A
+	LD	(IY+7),A
+	LD	(IY+8),A
+	LD	(IY+9),A
+	LD	(IY+10),A
+	LD	A,0AH
+	LD	(IY+1),A	; read, wait for completion
+	LD	HL,(RBDST)
+	LD	(IY+2),L
+	LD	(IY+3),H
+	LD	HL,0080H
+	LD	(IY+4),L
+	LD	(IY+5),H
+	CALL	FLOPPY
+	LD	A,(IY+10)
+	BIT	6,A
+	RET	NZ
+	XOR	A
+	RET
+
+; ---- console line: ADDS / ADDCH / ADDDEC / ADDHEX / ADDHB / FLUSH ---------------------------
+; FLUSH: terminate the line with CR, write it with class 2 request 10H, start a new line
+FLUSH:	LD	HL,(LPTR)
+	LD	(HL),0DH
+	INC	HL
+	LD	DE,LINE
+	AND	A
+	SBC	HL,DE
+	LD	B,H
+	LD	C,L
+	LD	IY,PBLK
+	LD	A,02H
+	LD	(IY+0),A	; class console
+	LD	A,10H
+	LD	(IY+1),A	; write text line
+	LD	HL,LINE
+	LD	(IY+2),L
+	LD	(IY+3),H
+	LD	(IY+4),C
+	LD	(IY+5),B
+	XOR	A
+	LD	(IY+6),A
+	LD	(IY+7),A
+	LD	(IY+8),A
+	LD	(IY+9),A
+	CALL	UDFILE
+	LD	HL,LINE
+	LD	(LPTR),HL
+	RET
+; ADDS: append the 0-terminated text at HL
+ADDS:	LD	DE,(LPTR)
+AS1:	LD	A,(HL)
+	AND	A
+	JR	Z,AS2
+	LD	(DE),A
+	INC	HL
+	INC	DE
+	JR	AS1
+AS2:	LD	(LPTR),DE
+	RET
+ADDCH:	LD	DE,(LPTR)
+	LD	(DE),A
+	INC	DE
+	LD	(LPTR),DE
+	RET
+; ADDDEC: HL as decimal, no leading zeros
+ADDDEC:	LD	IX,POW10
+	LD	B,5
+	LD	C,0		; 1 once a digit was written
+ADL:	LD	E,(IX+0)
+	LD	D,(IX+1)
+	INC	IX
+	INC	IX
+	XOR	A
+ADS:	AND	A
+	SBC	HL,DE
+	JR	C,ADR
+	INC	A
+	JR	ADS
+ADR:	ADD	HL,DE
+	LD	D,A		; digit
+	OR	C
+	JR	NZ,ADP
+	LD	A,B
+	CP	1
+	JR	NZ,ADN
+ADP:	LD	A,D
+	ADD	A,'0'
+	CALL	ADDCH
+	LD	C,1
+ADN:	DJNZ	ADL
+	RET
+; ADDHEX: HL as 4 hex digits;  ADDHB: A as 2 hex digits
+ADDHEX:	LD	A,H
+	PUSH	HL
+	CALL	ADDHB
+	POP	HL
+	LD	A,L
+ADDHB:	PUSH	AF
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	CALL	HEXD
+	POP	AF
+HEXD:	AND	0FH
+	CP	10
+	JR	C,HEXD1
+	ADD	A,7
+HEXD1:	ADD	A,'0'
+	JP	ADDCH
+
+; ---- data (written at run time: image bytes FFH unless set) -----------------------------------
+POW10:	DW	10000,1000,100,10,1
+MAGIC:	DB	'MKRN '
+; option blocks: byte 0 = mode (02 create new, 00 existing) or 81H (bind), drive '0', name length, name
+OPTD:	DB	81H,'0',10
+	DB	'mutos_1216'
+OPTC:	DB	02H,'0',10
+	DB	'mutos_1216'
+OPTR:	DB	00H,'0',10
+	DB	'mutos_1216'
+TBANN:	DB	'MKERN 1: kernel from drive B -> UDOS file mutos_1216',0
+TLEN:	DB	'transfer disk: ',0
+TBYTES:	DB	' bytes',0
+TOK:	DB	'MKERN OK: mutos_1216 ',0
+TSUM:	DB	' bytes, checksum (16 bit byte sum) ',0
+TSTAT:	DB	' STATUS ',0
+TNOMAG:	DB	'ABORT: block 0 is not MKRN (no transfer disk in drive B)',0
+TBADVR:	DB	'ABORT: unsupported transfer disk version (only 1)',0
+TBADLN:	DB	'ABORT: bad length in block 0 (1..65535 decimal)',0
+TRDHDR:	DB	'ABORT: cannot read drive B',0
+TRDERR:	DB	'ABORT: read error on drive B',0
+TDELER:	DB	'ERROR: cannot delete old mutos_1216',0
+TCREER:	DB	'ERROR: cannot create mutos_1216 (old one is gone!)',0
+TWRERR:	DB	'ERROR: write error (mutos_1216 incomplete!)',0
+TCLOER:	DB	'ERROR: close error (mutos_1216 incomplete!)',0
+TVEROP:	DB	'ERROR: cannot open mutos_1216 for verify',0
+TVERLN:	DB	'ERROR: verify: file shorter than disk data',0
+TRDFIL:	DB	'ERROR: verify: read error on mutos_1216',0
+TVERDF:	DB	'ERROR: verify: file differs from drive B!',0
+PBLK:	DB	0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH
+SAVSP:	DW	0FFFFH
+LPTR:	DW	LINE
+KLEN:	DW	0FFFFH
+RECS:	DW	0FFFFH
+LASTB:	DB	0FFH
+BLKNO:	DW	0FFFFH
+REMAIN:	DW	0FFFFH
+SUM:	DW	0FFFFH
+CHUNK:	DW	0FFFFH
+RBDST:	DW	0FFFFH
+SEG4000E:
+; pad the file to a multiple of 128 bytes (UDOS record) with FFH
+	REPT	(128 - (SEG4000E - SEG4000) MOD 128) MOD 128
+	DB	0FFH
+	ENDM
+	.DEPHASE
+	END
