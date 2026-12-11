@@ -21,7 +21,7 @@ Plan 53 neu gefasst, Speicherkarte `doc/plus/speicher_seg0.md`.  Alles nur gepla
 
 **Kernelstrang** (Reihenfolge Plan 62 §7):
 1. **Plan 60: Regressionstests fuer den Kernel** -- R0 (Bestand, Abdeckungsmatrix, kein Gastlauf) ist der Einstieg der naechsten Sitzung; R0 -> R1 -> R2/R3 -> R4 -> R5 -> R7 -> R6.
-   Offene Punkte vor R1: Plan 60 §8 (Empfehlungen dort).
+   Plan 60 §8 entschieden 2026-12-11 (Empfehlungen angenommen); R0 kann starten.
 2. **Plan 53 B0/B1:** Bestand mit 64-KB-Abstand je Programm; bekannte Fehler F1/F2/F3/F6 (Werkzeuge), F5 (`sbreak`) beheben.  B1 ist Voraussetzung fuer Plan 62.
 3. **Plan 62 O0/O1:** Groessenbestand und Laufzeitprofil (nur Messung).
 4. **Plan 61 M0, M0b, M1:** Bestand EM1024; **Speicherreserve** (heute nur 442 B fuer Kernelwachstum: `fdpad` weg, feste Objekte unter EB80 -> ~5,1 KB); Messrahmen und Basislinie.
@@ -29,7 +29,7 @@ Plan 53 neu gefasst, Speicherkarte `doc/plus/speicher_seg0.md`.  Alles nur gepla
 6. **Plan 61 M2-M10:** U880-Seite, Slot-Umbau, 1 MB (Kernel erkennt die Groesse selbst), `ps`/`pstat`, Zusatzpuffer, Plattencache, Tests, Auswertung.
 7. **Plan 62 O6-O8:** Geschwindigkeit der heissen Pfade, Abschluss.
 Entscheidungen 2026-12-11: Plan 60 vor 61 und 62; EM1024: eigenes u-Segment + Plattencache + 7 Zusatzpuffer, EM256 unveraendert; Speichergroesse nur automatisch;
-Plan 53: bewusster Einsatz der Optimierer (Profile `o`/`s`/`p`/`n`).  Noch offen: Plan 60 §8, Plan 61 §5.4, Plan 62 §9.
+Plan 53: bewusster Einsatz der Optimierer (Profile `o`/`s`/`p`/`n`).  Noch offen: Plan 61 §5.4, Plan 62 §9.
 
 **Weitere Plaene** (danach oder dazwischen, je ein Agent zugleich):
 * Plan 53 B2-B4 (Basisbau `o`, Fehlersuche durch Variation) parallel zum Kernelstrang; B5/B6 nach Plan 62 O4/O6.

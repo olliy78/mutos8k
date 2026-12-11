@@ -114,10 +114,10 @@ ein Commit je AP mit Betreff `Plan 60 R<N>: ...`, Schnelltests gruen; kein Push)
 Reihenfolge: R0 -> R1 -> R2/R3 (nacheinander, gleiche Dateien) -> R4 -> R5 -> R7 -> R6.  R7 vor R6, weil die Wirksamkeit von Stufe 1/2 die
 Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4 ist der Satz bereits fuer Plan 50 benutzbar.
 
-## 8. Offene Punkte (vor R1 zu klaeren, Empfehlung in Klammern)
+## 8. Entscheidungen (Projektinhaber, 2026-12-11; vorher offene Punkte)
 
-1. Referenz fuer gewollte Abweichungen: eine Soll-Menge `plus` fuer den jeweils letzten abgenommenen Stand (empfohlen) oder je Plan eine eigene.
-2. `su`/zweiter Benutzer: ueber `setuid()` im Testprogramm als root (empfohlen, kein Passwortdialog) statt `login`.
+1. Referenz fuer gewollte Abweichungen: **eine** Soll-Menge `plus` fuer den jeweils letzten abgenommenen Stand (nicht je Plan eine eigene).
+2. Zweiter Benutzer: ueber `setuid()` im Testprogramm als root, kein `login`/`su` ueber die Tastatur.
 3. Platte voll/Inodes voll: auf einer eigenen leeren Diskette in D (Wechsel ueber `gastlauf`), nicht auf `/tmp` (A), damit `cc` danach weiterlaeuft.
 
 ## 9. Stand
