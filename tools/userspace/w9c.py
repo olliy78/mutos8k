@@ -108,6 +108,36 @@ def cc_von(fl, f=None):
     return "cc" if isinstance(fl, dict) and fl.get(f, "") is None else MNT + "/xcc"     # xcc is not on the guest PATH
 
 
+TMP_I, TMP_1, TMP_2, TMP_5, TMP_3 = "t.i", "t.1", "t.2", "t.5", "t.3"      # not ci/c1/c2/c5/c3: /tmp/c1 and /tmp/c2 are program directories
+
+
+def pass_befehle(p, f, err, einzel=False):
+    """cc -O -c of the C module f pass by pass (cpp, c0, c1, [c2|c2x], as), each pass truncating the temp file it consumed (the guest has no
+    rm on PATH; `>file` frees the blocks).  Peak = the c1 output t.5 + the optimizer output t.3 (measured c10: 101 KB).  Result: f.o in /tmp
+    (einzel: name.o).  Temp names t.i t.1 t.2 t.5 t.3 (W9c2b: the old ci/c1/c2 collided with the program directories c1 and c2)."""
+    n = p["name"]
+    d = MNT + "/" + n
+    fl = p["flags"]
+    obj = (n if einzel else f[:-2]) + ".o"
+    opt = f not in p["noopt"]
+    z = ["/usr/lib/cpp -I%s %s/%s %s >>%s 2>&1" % (d, d, f, TMP_I, err),
+         "/usr/lib/c0 %s %s %s >>%s 2>&1" % (TMP_I, TMP_1, TMP_2, err), ">" + TMP_I]
+    if not einzel:
+        z.append(">%s/%s" % (d, f))     # the source is not needed after cpp: frees 40 KB for the peak of c1/c2 (c2: 44 KB module)
+    if opt:
+        z += ["/usr/lib/c1 %s %s %s >>%s 2>&1" % (TMP_1, TMP_2, TMP_5, err), ">" + TMP_1, ">" + TMP_2]
+        x = xf(fl, f)
+        if x == "":                 # plain cc: the original optimizer
+            z.append("/usr/lib/c2 %s %s >>%s 2>&1" % (TMP_5, TMP_3, err))
+        else:                       # xcc -X<letters>: c2x -x<letters>
+            z.append("%s/c2x%s %s %s >>%s 2>&1" % (MNT, " -x" + x[3:] if x[3:] else "", TMP_5, TMP_3, err))
+        z.append(">" + TMP_5)
+    else:
+        z += ["/usr/lib/c1 %s %s %s >>%s 2>&1" % (TMP_1, TMP_2, TMP_3, err), ">" + TMP_1, ">" + TMP_2]
+    z += ["/usr/bin/as -u -o %s %s >>%s 2>&1" % (obj, TMP_3, err), ">" + TMP_3]
+    return z
+
+
 def mk_script(p, multi_var=False, mods=None, link=True, trunc=False, errsuf=""):
     """Build script of one program (V7 sh, runs in the guest with `sh /mnt/NAME/mk`)."""
     n = p["name"]
@@ -125,13 +155,8 @@ def mk_script(p, multi_var=False, mods=None, link=True, trunc=False, errsuf=""):
         stufen = p["text_len"] > p["stufen_ab"] or p["stufen_env"]
         if stufen:
             # uspace.stufen_befehl by hand (cpp, c0, c1, c2x, as, ld): each pass truncates what it consumed (guest has no rm on PATH)
-            c2 = MNT + "/c2x -x" + xf(fl, f)[3:]
-            z += ["/usr/lib/cpp -I%s %s/%s ci >>%s 2>&1" % (d, d, f, err),
-                  "/usr/lib/c0 ci c1 c2 >>%s 2>&1" % err, ">ci",
-                  "/usr/lib/c1 c1 c2 c5 >>%s 2>&1" % err, ">c1", ">c2",
-                  "%s c5 c3 >>%s 2>&1" % (c2, err), ">c5",
-                  "/usr/bin/as -u -o %s.o c3 >>%s 2>&1" % (n, err), ">c3",
-                  "cc -s -o o/%s %s.o%s >>%s 2>&1" % (n, n, lib, err), ">%s.o" % n]
+            z += pass_befehle(p, f, err, True)
+            z += ["cc -s -o o/%s %s.o%s >>%s 2>&1" % (n, n, lib, err), ">%s.o" % n]
         else:
             z.append("%s -O -s%s -I%s -o o/%s %s/%s%s >>%s 2>&1" % (cc_von(fl, f), xf(fl, f), d, n, d, f, lib, err))
     else:
@@ -391,15 +416,23 @@ def bauen(namen, work, lib_gast=False):
 
 # ---------------------------------------------------------------- guest session (three drives)
 def dbg_skript(arbeit, befehle, frist, schirm=False):
-    """k1520dbg script: A = /usr, B = work disk on /tmp, C = root (fixed by the kernel: rootdev = swapdev = 0402).  Each command is
-    typed followed by `;cat /tmp/fertigN` (marker ENDEN); the last one is `sync`."""
+    """k1520dbg script: A = /usr, B = work disk on /tmp, C = root (fixed by the kernel: rootdev = swapdev = 0402).  `befehle` is a list of
+    guest commands (typed one after the other, each followed by an end marker the debugger waits for) or of ("swap", IMAGE) items: the
+    debugger ejects drive A and inserts IMAGE (a file name inside `arbeit`) -- the guest must have unmounted /dev/rk0 before and mounts
+    the new disk itself with the next command.  A command line must stay below ca. 200 characters (the guest tty loses characters on
+    longer lines, measured).  The last command is `sync`."""
     z = ["g 80000000", "keys BOOT\\sMUTOS\\r", "g 100000000", "eject A",
          "mount A %s/usr.hfe udos_ss77" % arbeit, "mount B %s/work.hfe udos_ss77" % arbeit, "mount C %s/root.hfe udos_ss77" % arbeit,
          "keys r", "g 100000000", "keys root\\r", "g 100000000",
          "keys /etc/mount\\s/dev/rk0\\s/usr\\r", "g 30000000",
          "keys /etc/mount\\s/dev/rk1\\s/tmp\\r", "g 30000000",
          "keys cd\\s/tmp\\r", "g 26000000", "keys PATH=/bin:/usr/bin:.\\r", "g 26000000"]
-    for i, k in enumerate(befehle, 1):
+    i = 0
+    for k in befehle:
+        if isinstance(k, tuple):            # ("swap", image): the guest has unmounted /dev/rk0 (waited for by the previous command's marker)
+            z += ["eject A", "mount A %s/%s udos_ss77" % (arbeit, k[1]), "g 20000000"]
+            continue
+        i += 1
         z.append("keys %s;cat\\s/tmp/fertig%d\\r" % (k.replace(" ", "\\s"), i))
         z.append('gscreen "ENDE%d" %d' % (i, frist))
         z.append("g 4000000")
@@ -410,8 +443,9 @@ def dbg_skript(arbeit, befehle, frist, schirm=False):
     return "\n".join(z) + "\n"
 
 
-def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000):
-    """Boot the ORIGINAL root/usr with 3 drives, work disk on /tmp, type `befehle` one after the other; returns (disk copy, seconds, log)."""
+def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None):
+    """Boot the ORIGINAL root/usr with 3 drives, work disk on /tmp, type `befehle` one after the other; returns (disk copy, seconds, log).
+    extra: {name: image path} further disk images copied into `arbeit` (source disks for ("swap", name) items)."""
     import gast_as
     gast_as.pruefe_hilfsmittel()
     shutil.rmtree(arbeit, ignore_errors=True)
@@ -419,6 +453,8 @@ def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000):
     for ziel, quelle in gast_as.PLATTEN.items():
         shutil.copyfile(gast_as.disk(quelle), os.path.join(arbeit, ziel))
     shutil.copyfile(work_hfe, os.path.join(arbeit, "work.hfe"))
+    for ziel, quelle in (extra or {}).items():
+        shutil.copyfile(quelle, os.path.join(arbeit, ziel))
     skript = os.path.join(arbeit, "lauf.dbg")
     open(skript, "w").write(dbg_skript(arbeit, befehle, frist))
     log = os.path.join(arbeit, "lauf.log")
@@ -468,7 +504,7 @@ def vergleich(ausgang, namen):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "lib", "bau", "lauf", "vergleich"])
+    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "lib", "bau", "lauf", "vergleich"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--programme")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9c", "work"))
@@ -501,6 +537,9 @@ def main(argv):
                 open(os.path.join(work, "xcc_gast"), "wb").write(r["o/xcc"])
         elif a.cmd == "stufen":     # c1 as the heavy case: python3 -I w9c.py stufen c1
             return 0 if stufen_lauf(a.rest[0], STUFEN[a.rest[0]], work)[0] else 1
+        elif a.cmd == "instage":    # python3 -I w9c.py instage sh|c1|c2 : one boot, stages over swapped source disks
+            b, out = instage_lauf(a.rest[0], work)
+            return vergleich(out, [a.rest[0][:2] if a.rest[0] == "c2z" else a.rest[0]])
         elif a.cmd == "lib":
             return lib_lauf(a.rest, work)
         elif a.cmd == "bau":
@@ -562,6 +601,137 @@ def stufen_lauf(name, stufen, work, lib_gast=True):
     if r["o/" + name]:
         open(os.path.join(work, "stufen_" + name), "wb").write(r["o/" + name])
     return r["o/" + name], kb
+
+
+# ---------------------------------------------------------------- W9c2b: stages inside ONE boot, source disks swapped into drive A
+# Work disk W stays on /tmp (drive B).  Stage 1 sources are on W itself; the sources of every later stage sit on a source disk of their
+# own.  Between two stages the guest unmounts /usr (nothing of /usr is open: sh, cat, mount, umount run from the root disk), the debugger
+# ejects drive A and inserts the source disk, the guest mounts it on /mnt (an empty directory of the root disk), `cat`s the sources onto
+# /tmp (`sh /mnt/get`), unmounts, the debugger puts the usr disk back and the guest mounts /usr again.  Objects never leave the guest.
+STAGEN = {      # program: [modules of stage 1, stage 2, ..]; the last stage links (and builds libc_alt0.a); "*" = all modules
+    "sh": [["args.c", "blok.c", "builtin.c", "cmd.c", "ctype.c", "error.c", "expand.c", "fault.c", "io.c", "macro.c"],
+           ["main.c", "msg.c", "name.c", "print.c", "service.c", "setbrk.c", "stak.c", "string.c", "word.c", "xec.c"]],
+    "c1": [["c10.c", "c12.c"], ["c11.c", "c13.c"], ["atof.s", "table_z8k.s"]],
+    "c2": [["c20.c"], ["c21.c"], []],
+    "as": [["as_y.c", "as_lex.c", "as_hash.c"], ["as_code.c", "as_main.c", "as_tab.c"], ["as_misc.c", "as_dir.c", "as_ini.c"]],
+    "c2z": [["c20.c"], ["c21.c"]],      # variant of c2: 2 stages (the lib sources travel with c21.c)
+}
+HEAVY_AB = int(os.environ.get("W9C_HEAVY_AB", "20000"))        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
+
+
+def uses_xcc(p):
+    fl = p["flags"]
+    return any(v is not None for v in fl.values()) if isinstance(fl, dict) else fl is not None
+
+
+def mk_stufe(p, mods, nr, last, kill_x):
+    """Script NAME/mkNR: the modules `mods` (each source truncated after its compile), `last`: libc_alt0.a + link.  kill_x: truncate xcc and
+    c2x afterwards (no later stage needs them: frees 40 KB for the objects and the link)."""
+    n = p["name"]
+    d = MNT + "/" + n
+    err = "o/%s.err.%d" % (n, nr)
+    z = [": 'stage %d of %s, generated by tools/userspace/w9c.py (W9c2b)'" % (nr, n), "cd /tmp", ">" + err]
+    for f in mods:
+        if f.endswith(".c") and len(p["quellen"][f]) >= HEAVY_AB:
+            z += pass_befehle(p, f, err)
+        elif f.endswith(".c"):
+            opt = "" if f in p["noopt"] else "-O"
+            z.append("%s %s%s -c -I%s %s/%s >>%s 2>&1" % (cc_von(p["flags"], f), opt, xf(p["flags"], f) if opt else "", d, d, f, err))
+        else:
+            z.append("cc -c -I%s %s/%s >>%s 2>&1" % (d, d, f, err))
+        z.append(">%s/%s" % (d, f))
+    if kill_x:
+        z += [">" + MNT + "/xcc", ">" + MNT + "/c2x"]
+    if last:
+        z.append("sh %s/%s/mklib" % (MNT, n))
+        objs = " ".join(f[:-2] + ".o" for f in p["quellen"])
+        lib = "".join(" %s/%s" % (d, k) for k in sorted(p["libs"]))
+        z.append("cc -s -o o/%s %s%s >>o/%s.err 2>&1" % (n, objs, lib, n))
+        z += [">%s.o" % f[:-2] for f in p["quellen"]]
+    z.append(": 'end of stage %d'" % nr)
+    return "\n".join(z) + "\n"
+
+
+def instage_dateien(p, xcc, stufen, lib_gast=True):
+    """({work disk files}, [source disk files per stage 2..]) of the in-boot stage flow of p."""
+    n = p["name"]
+    allm = [f for st in stufen for f in st]
+    assert sorted(allm) == sorted(p["quellen"]), "stages must cover every module exactly once"
+    # xcc/c2x are needed up to the last stage that compiles a module with xcc (plain `cc -O` modules use /usr/lib/c2); then they are truncated
+    lastc = max([i for i, st in enumerate(stufen) if any(f.endswith(".c") and xf(p["flags"], f) for f in st)] or [-1])
+    w = marken()
+    if uses_xcc(p):
+        w["xcc"] = (xcc, "0755")
+        w["c2x"] = (c2x_bytes(p["variante"]), "0755")
+    w["bau"] = (BAU.encode(), "0644")
+    for f, b in p["heads"].items():
+        w["%s/%s" % (n, f)] = (b, "0644")
+    for f in stufen[0]:
+        w["%s/%s" % (n, f)] = (p["quellen"][f], "0644")
+    w["%s/KEEP" % n] = (b"directory placeholder\n", "0644")
+    lib = lib_dateien(n)
+    lib_src = {k: v for k, v in lib.items() if k.endswith(".s") and (k.startswith(n + "/s/") or k.startswith("ia/"))}
+    w["ia/KEEP"] = (b"directory placeholder\n", "0644")
+    for k, v in lib.items():
+        if k not in lib_src:
+            w[k] = v
+    for i, st in enumerate(stufen, 1):
+        w["%s/mk%d" % (n, i)] = (mk_stufe(p, st, i, i == len(stufen), uses_xcc(p) and i - 1 == lastc).encode(), "0644")
+    srcs = []
+    for i, st in enumerate(stufen[1:], 2):
+        s = {}
+        files = [("%s/%s" % (n, f), p["quellen"][f]) for f in st]
+        if i == len(stufen):
+            files += [(k, v[0]) for k, v in lib_src.items()]
+        for pf, b in files:
+            s[pf] = (b, "0644")
+        # `get`: runs on the root disk's sh and cat, source disk on /mnt, work disk on /tmp
+        s["get"] = (("".join("cat /mnt/%s >/tmp/%s\n" % (pf, pf) for pf, _ in files)).encode(), "0644")
+        srcs.append(s)
+    return w, srcs
+
+
+def instage_befehle(name, nstufen):
+    """Guest commands and swap items of the whole flow (see dbg_skript)."""
+    b = ["sh /tmp/%s/mk1" % name]
+    for i in range(2, nstufen + 1):
+        b += ["/etc/umount /dev/rk0", ("swap", "src%d.hfe" % i),
+              "/etc/mount /dev/rk0 /mnt;sh /mnt/get;/etc/umount /dev/rk0", ("swap", "usr.hfe"),
+              "/etc/mount /dev/rk0 /usr;sh /tmp/%s/mk%d" % (name, i)]
+    return b
+
+
+def instage_lauf(key, work, stufen=None):
+    """Build `name` in ONE guest boot over a work disk + source disks (swapped into drive A); returns (result bytes or None, info)."""
+    name = key.rstrip("z") if key == "c2z" else key
+    p = plan_von(name)
+    stufen = stufen or STAGEN[key]
+    xb = xcc_gast(work)
+    w, srcs = instage_dateien(p, xb, stufen)
+    nb = len(instage_befehle(name, len(stufen))) - sum(1 for x in instage_befehle(name, len(stufen)) if isinstance(x, tuple))
+    for i in range(1, nb + 2):          # one marker file per command (+ sync)
+        w.setdefault("fertig%d" % i, (b"ENDE%d\n" % i, "0644"))
+    img = os.path.join(work, "instage_%s_w.hfe" % name)
+    hfe_bauen(img, w, inodes_fuer(w, 80 + 3 * len(lib_glieder(name)) + 2 * len(p["quellen"])))
+    extra = {}
+    kb0 = freie_kb(img)
+    for i, s in enumerate(srcs, 2):
+        q = os.path.join(work, "instage_%s_src%d.hfe" % (name, i))
+        hfe_bauen(q, s, inodes_fuer(s, 20))
+        extra["src%d.hfe" % i] = q
+        print("source disk %d: %d files, %s KB free" % (i, len(s), freie_kb(q)))
+    print("work disk: %d files, %s KB free before" % (len(w), kb0))
+    out, sek, log = sitzung(os.path.join(work, "lauf_instage_" + name), img, instage_befehle(name, len(stufen)), extra=extra)
+    ziel = os.path.join(work, "lauf_instage_" + name, "ergebnis")
+    names = ["o/" + name, "o/%s.err" % name] + ["o/%s.err.%d" % (name, i) for i in range(1, len(stufen) + 1)]
+    r = holen(out, names, ziel)
+    print("guest %.0f s, %s KB free after" % (sek, freie_kb(out)))
+    for k in names[1:]:
+        if r[k]:
+            print("  %s: %r" % (k, r[k][:300]))
+    if r["o/" + name]:
+        open(os.path.join(work, "instage_" + name), "wb").write(r["o/" + name])
+    return r["o/" + name], out
 
 
 CAP_KB = 228           # free KB of a fresh work disk with ~60 inodes (measured: xcc disk 228 KB free)
