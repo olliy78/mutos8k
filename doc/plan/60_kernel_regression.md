@@ -36,7 +36,7 @@ Umsetzung spaeter je Arbeitspaket durch einen Sonnet-5.5-Agenten (Regeln §7).  
 ## 3. Grundumfang (Testkatalog, Gruppen)
 
 Kernelgroessen, gegen die die Grenztests laufen (gemessen aus `kernel/h/param.h`): NPROC 30, MAXUPRC 15, NOFILE 20, NFILE 50, NINODE 50,
-NBUF 20, NMOUNT 5, NCALL 9, NSIG 17, HZ 50.  Systemaufrufe: `kernel/conf/sysent.c` (64 Eintraege, davon 18 `nosys`; R0 prueft die Zahlen).
+NBUF 20, NMOUNT 5, NCALL 9, NSIG 17, HZ 50.  Systemaufrufe: `kernel/conf/sysent.c` (64 Eintraege, davon 15 `nosys` und 3 `nullsys`, gemessen R0; R0 prueft die Zahlen).
 
 | Gruppe | Inhalt (Grundumfang) | Stufe |
 |---|---|---|
@@ -124,7 +124,7 @@ Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| R0 | offen | | |
+| R0 | erledigt | 2026-12-11 | (siehe git log) |
 | R1 | offen | | |
 | R2 | offen | | |
 | R3 | offen | | |
