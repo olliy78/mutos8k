@@ -22,7 +22,7 @@ _restfp	L
 G
 _display	L
 G
-_save	L
+_backup	L
 G
 _addupc	L
 G
@@ -63,6 +63,8 @@ G
 cret	L
 G
 _savu	L
+G
+_save	L
 G
 _resume	L
 G
@@ -319,7 +321,7 @@ L040A:
 	ret
 _display:
 	ret
-_save:
+_backup:
 	WV %2102;WV %FFFF;WV %9E08
 _addupc:
 	ld	r7,%0002(r15)
@@ -538,6 +540,7 @@ cret:
 	pop	r14,@r15
 	ret
 _savu:
+_save:
 	pop	r7,@r15
 	ld	r1,@r15
 	ldm	@r1,r7,#9

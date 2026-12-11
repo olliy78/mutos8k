@@ -33,7 +33,7 @@ ASM = {"low", "abs", "pad", "dn0", "dn1", "dn2", "dn3", "dn4"}
 # data pieces of the original that no C file defines: (from, to) in mutos_1216
 PIECES = [(0x88CC, 0x88D4), (0x88D4, 0x88E0), (0x8A8C, 0x8A8E), (0x8B32, 0x8B4E), (0x8C94, 0x8C9A)]
 # name adjustments between the C sources and the kernel's names (-D on the command line, no source change)
-DEFS = {"bio": "-Dusrseg=usegm", "rk": "-Dusrseg=usegm", "trap": "-Dbackup=sigret", "machdep": "-Dmchinit=ttyinit",
+DEFS = {"bio": "-Dusrseg=usegm", "rk": "-Dusrseg=usegm", "machdep": "-Dmchinit=ttyinit",
         "conf": "-Dcf_a620=ipc -Dcf_a628=buffers -Dcf_ceac=rfdbuf"}
 NOOPT = {"dev0"}
 CMODS = [m for m in LINK if m not in ASM]
@@ -90,7 +90,8 @@ def gen(objdir):
         absb.append((n, a))
         a += sz
     assert a == 0xD256, "%04X" % a
-    lw = open(os.path.join(NAT, "low.s")).read().replace("L040E", "_save")      # the kernel's save() (not savu) sits at 040E
+    lw = open(os.path.join(NAT, "low.s")).read().replace("L040E", "_backup")      # backup() of trap.c sits at 040E (measured: the original's call at 0A56)
+    lw = lw.replace("G\n_savu\tL\n", "G\n_savu\tL\nG\n_save\tL\n").replace("_savu:\n", "_savu:\n_save:\n")      # save() = savu (adressen.txt, call at 09F0)
     open(os.path.join(NAT, "low.s"), "w", newline="\n").write(lw)
     open(os.path.join(NAT, "abs.s"), "w", newline="\n").write(abs_source(sorted(absn, key=lambda x: x[1]) + absb))
     open(os.path.join(NAT, "pad.s"), "w", newline="\n").write(
