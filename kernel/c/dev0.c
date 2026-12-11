@@ -298,7 +298,7 @@ ok:
 		goto start;
 
 	default:
-		printf("tmintr\n");
+		printf("tmintr");
 		bp->b_flags |= B_ERROR;
 		break;
 	}
