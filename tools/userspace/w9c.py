@@ -539,7 +539,7 @@ def main(argv):
             return 0 if stufen_lauf(a.rest[0], STUFEN[a.rest[0]], work)[0] else 1
         elif a.cmd == "instage":    # python3 -I w9c.py instage sh|c1|c2 : one boot, stages over swapped source disks
             b, out = instage_lauf(a.rest[0], work)
-            return vergleich(out, [a.rest[0]])
+            return vergleich(out, [a.rest[0][:2] if a.rest[0] == "c2z" else a.rest[0]])
         elif a.cmd == "lib":
             return lib_lauf(a.rest, work)
         elif a.cmd == "bau":
@@ -613,8 +613,10 @@ STAGEN = {      # program: [modules of stage 1, stage 2, ..]; the last stage lin
            ["main.c", "msg.c", "name.c", "print.c", "service.c", "setbrk.c", "stak.c", "string.c", "word.c", "xec.c"]],
     "c1": [["c10.c", "c12.c"], ["c11.c", "c13.c"], ["atof.s", "table_z8k.s"]],
     "c2": [["c20.c"], ["c21.c"], []],
+    "as": [["as_y.c", "as_lex.c", "as_hash.c"], ["as_code.c", "as_main.c", "as_tab.c"], ["as_misc.c", "as_dir.c", "as_ini.c"]],
+    "c2z": [["c20.c"], ["c21.c"]],      # variant of c2: 2 stages (the lib sources travel with c21.c)
 }
-HEAVY_AB = 20000        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
+HEAVY_AB = int(os.environ.get("W9C_HEAVY_AB", "20000"))        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
 
 
 def uses_xcc(p):
@@ -699,10 +701,11 @@ def instage_befehle(name, nstufen):
     return b
 
 
-def instage_lauf(name, work, stufen=None):
+def instage_lauf(key, work, stufen=None):
     """Build `name` in ONE guest boot over a work disk + source disks (swapped into drive A); returns (result bytes or None, info)."""
+    name = key.rstrip("z") if key == "c2z" else key
     p = plan_von(name)
-    stufen = stufen or STAGEN[name]
+    stufen = stufen or STAGEN[key]
     xb = xcc_gast(work)
     w, srcs = instage_dateien(p, xb, stufen)
     nb = len(instage_befehle(name, len(stufen))) - sum(1 for x in instage_befehle(name, len(stufen)) if isinstance(x, tuple))
