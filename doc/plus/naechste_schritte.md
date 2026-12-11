@@ -17,7 +17,7 @@ Letzte Messwerte: volle Suite `tests/test_plus_cpa*.py` und Selbstbau-Fixpunkt g
 ## 2. Naechste Schritte (Empfehlung, in dieser Reihenfolge)
 
 0. **Plan 60: Regressionstests fuer den Kernel** (Auftrag 2026-12-11) -- vor weiteren Kernelaenderungen; ab R4 fuer Plan 50 nutzbar.
-0. **Plan 61: 1 MB Hauptspeicher (EM1024)** (Auftrag 2026-12-11) -- nach Plan 60 R4; Entscheidungen in Plan 61 §5.
+0. **Plan 61: 1 MB Hauptspeicher (EM1024)** (Auftrag 2026-12-11) -- nach Plan 60 R4; Entscheidungen in Plan 61 §5.  Vorher Speicherreserve (M0b): heute nur 442 B fuer Kernelwachstum, `doc/plus/speicher_seg0.md`.
 1. **Checkliste fuer die echte Hardware** (klein): alle Annahmen sammeln, die nur an der Maschine zu pruefen sind: Lade-ROM `UL4` startet die FM-Diskette im 8"-Laufwerk (Systemspuren aus `CPABCGEN`, Plan 58), Luecken und Verschraenkung beim Formatieren (`format`, geschaetzte Werte), FM Typ 2, tty1-Baudrate (Bruecke W1:7 der K8025), Drucker, `MUTOS.SYS`-Groesse, Zeitverhalten (kein Zeitlimit beim leeren Laufwerk).  Ablage: `doc/plus/hardware_pruefliste.md`.
 2. **Plan 50: Echtzeituhr (RTC 72421)** -- Grobplan vorhanden, Plan 48 ist Voraussetzung und erledigt.  Erst Detailplan (wie K6/54a), dann Sonnet-Agent.
 3. **Plan 51: Festplatte (GIDE), Typ 4** -- Grobplan; vorher ausarbeiten: Dateisystem-/Swap-Aufteilung je Typ (fest, wie 1-3), Treiber in `mutoscpa` (Platz!), `M8KCFG`, `format`; Entscheidungen des Projektinhabers einholen.
@@ -26,7 +26,7 @@ Letzte Messwerte: volle Suite `tests/test_plus_cpa*.py` und Selbstbau-Fixpunkt g
 
 ## 3. Kleinkram
 
-* `kernel/plus/daten.c`: `fdpad[184]` hat keinen technischen Zweck mehr (haelt nur die fruehere Haengelage als Waechter); entfernen, wenn Platz gebraucht wird.
+* `kernel/plus/daten.c`: `fdpad[184]` hat keinen technischen Zweck mehr (haelt nur die fruehere Haengelage als Waechter); Entfernen eingeplant in Plan 61 M0b.
 * `cpa.md` §10-§13 sprechen noch von "Format 0/1" (= Typ 1/3, Uebersetzung am Anfang von §16); Messtexte nicht verfaelschen.
 * Luecken beim Formatieren (`format`): aus `FORM.M` ableiten statt schaetzen; Vergleich Sektor fuer Sektor nur fuer Spur 0 gemacht.
 * Grenzen aus Plan 54a: `dcheck`/`mkfs`/`fsck`/`ncheck` (siehe `cpa.md` §12.3), fremde Disketten mit gleicher Geometrie nicht unterscheidbar, Rohzugriff/Wechsel unter eingehaengtem Dateisystem ungeschuetzt.
