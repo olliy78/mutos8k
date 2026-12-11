@@ -1,4 +1,4 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-11)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-11, Planung ergaenzt)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.
 
@@ -14,16 +14,31 @@ Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an ec
 
 Letzte Messwerte: volle Suite `tests/test_plus_cpa*.py` und Selbstbau-Fixpunkt gruen mit dem Kernel `disks/gebaut/mutos_1216.plus-54d` (nicht eingecheckt, per `gastbau.py bauen` neu zu erzeugen).  Schnelltest `test_mutos8000_werkzeuge.py::test_bau_alle_kennt_genau_die_fertigen_disketten` scheitert (Referenzsatz des Emulatorprojekts hat eine Zusatzdatei), gehoert nicht zu unserer Arbeit.
 
-## 2. Naechste Schritte (Empfehlung, in dieser Reihenfolge)
+## 2. Naechste Schritte (Planung 2026-12-11, Reihenfolge entschieden bzw. empfohlen)
 
-0. **Plan 60: Regressionstests fuer den Kernel** (Auftrag 2026-12-11) -- vor weiteren Kernelaenderungen; ab R4 fuer Plan 50 nutzbar.
-0. **Plan 62: optimierter Kernelbau (Groesse/Geschwindigkeit)** (Auftrag 2026-12-11) -- nach Plan 60; Einordnung zwischen Plan 61 in Plan 62 §7.
-0. **Plan 61: 1 MB Hauptspeicher (EM1024)** (Auftrag 2026-12-11) -- nach Plan 60 R4 (entschieden 2026-12-11); Speichergroesse erkennt der Kernel selbst.  Vorher Speicherreserve (M0b): heute nur 442 B fuer Kernelwachstum, `doc/plus/speicher_seg0.md`.
-1. **Checkliste fuer die echte Hardware** (klein): alle Annahmen sammeln, die nur an der Maschine zu pruefen sind: Lade-ROM `UL4` startet die FM-Diskette im 8"-Laufwerk (Systemspuren aus `CPABCGEN`, Plan 58), Luecken und Verschraenkung beim Formatieren (`format`, geschaetzte Werte), FM Typ 2, tty1-Baudrate (Bruecke W1:7 der K8025), Drucker, `MUTOS.SYS`-Groesse, Zeitverhalten (kein Zeitlimit beim leeren Laufwerk).  Ablage: `doc/plus/hardware_pruefliste.md`.
-2. **Plan 50: Echtzeituhr (RTC 72421)** -- Grobplan vorhanden, Plan 48 ist Voraussetzung und erledigt.  Erst Detailplan (wie K6/54a), dann Sonnet-Agent.
-3. **Plan 51: Festplatte (GIDE), Typ 4** -- Grobplan; vorher ausarbeiten: Dateisystem-/Swap-Aufteilung je Typ (fest, wie 1-3), Treiber in `mutoscpa` (Platz!), `M8KCFG`, `format`; Entscheidungen des Projektinhabers einholen.
-4. **Auslieferungsstand:** vollstaendiger Diskettensatz (Boot 4-Floppy und 8", Wurzel, Datentraeger mit `format`/`uname`, Anleitung) als eigener Plan; **erst danach** Emulatorprojekt (`a5120emu`, `tools/mutos8000/bau_cpa.py`, neues Archiv, Testliste) aktualisieren (Entscheidung 2026-12-09).
-5. Plan 53 (Fehlerbereinigung, bewusster Einsatz der Optimierer mit Profilen; Neufassung 2026-12-11; B0/B1 direkt nach Plan 60), Plan 55 (`man`), Plan 56 (V7 vollstaendig): unabhaengig von der Hardware; Plan 53 ist seit F8 wichtiger (weitere latente Fehler im Kernel moeglich).
+Seit der Uebergabe: `main` bis `aed6c13` gemergt (`8bb4b01`: adb, K1-K3, W9a-W9c1; Schnelltests 292 gruen, 1 bekannter Fehlschlag, s. o.); neue Plaene 60, 61, 62,
+Plan 53 neu gefasst, Speicherkarte `doc/plus/speicher_seg0.md`.  Alles nur geplant, nichts umgesetzt.
+
+**Kernelstrang** (Reihenfolge Plan 62 §7):
+1. **Plan 60: Regressionstests fuer den Kernel** -- R0 (Bestand, Abdeckungsmatrix, kein Gastlauf) ist der Einstieg der naechsten Sitzung; R0 -> R1 -> R2/R3 -> R4 -> R5 -> R7 -> R6.
+   Offene Punkte vor R1: Plan 60 §8 (Empfehlungen dort).
+2. **Plan 53 B0/B1:** Bestand mit 64-KB-Abstand je Programm; bekannte Fehler F1/F2/F3/F6 (Werkzeuge), F5 (`sbreak`) beheben.  B1 ist Voraussetzung fuer Plan 62.
+3. **Plan 62 O0/O1:** Groessenbestand und Laufzeitprofil (nur Messung).
+4. **Plan 61 M0, M0b, M1:** Bestand EM1024; **Speicherreserve** (heute nur 442 B fuer Kernelwachstum: `fdpad` weg, feste Objekte unter EB80 -> ~5,1 KB); Messrahmen und Basislinie.
+5. **Plan 62 O2-O5:** Groesse (Quelle, Optimierer `c2xkopt` mit Profil `s`, Daten).
+6. **Plan 61 M2-M10:** U880-Seite, Slot-Umbau, 1 MB (Kernel erkennt die Groesse selbst), `ps`/`pstat`, Zusatzpuffer, Plattencache, Tests, Auswertung.
+7. **Plan 62 O6-O8:** Geschwindigkeit der heissen Pfade, Abschluss.
+Entscheidungen 2026-12-11: Plan 60 vor 61 und 62; EM1024: eigenes u-Segment + Plattencache + 7 Zusatzpuffer, EM256 unveraendert; Speichergroesse nur automatisch;
+Plan 53: bewusster Einsatz der Optimierer (Profile `o`/`s`/`p`/`n`).  Noch offen: Plan 60 §8, Plan 61 §5.4, Plan 62 §9.
+
+**Weitere Plaene** (danach oder dazwischen, je ein Agent zugleich):
+* Plan 53 B2-B4 (Basisbau `o`, Fehlersuche durch Variation) parallel zum Kernelstrang; B5/B6 nach Plan 62 O4/O6.
+* **Checkliste fuer die echte Hardware** (klein): Lade-ROM `UL4` und FM-Diskette 8" (Plan 58), Luecken/Verschraenkung beim Formatieren, FM Typ 2, tty1-Baudrate
+  (Bruecke W1:7 der K8025), Drucker, `MUTOS.SYS`-Groesse, Zeitverhalten beim leeren Laufwerk.  Ablage: `doc/plus/hardware_pruefliste.md`.  (EM1024 gibt es nicht als Hardware.)
+* **Plan 50: Uhr (RTC 72421)** -- Detailplan, dann Agent; braucht Plan 60 (Regression) und die Speicherreserve (Plan 61 M0b).
+* **Plan 51: Festplatte (GIDE), Typ 4** -- Grobplan; Entscheidungen des Projektinhabers einholen.
+* **Auslieferungsstand:** vollstaendiger Diskettensatz als eigener Plan; **erst danach** Emulatorprojekt aktualisieren (Entscheidung 2026-12-09).
+* Plan 55 (`man`), Plan 56 (V7 vollstaendig): unabhaengig.
 
 ## 3. Kleinkram
 
@@ -38,5 +53,5 @@ Letzte Messwerte: volle Suite `tests/test_plus_cpa*.py` und Selbstbau-Fixpunkt g
 * Eine Sonnet-5.5-Agentin/ein Agent je Paket, ich pruefe vor dem naechsten; fuer Ursachensuche Opus 5.5 (so wurde Plan 54d geloest).  Agenten bei Rate-Limit mit SendMessage fortsetzen, nicht neu starten.
 * Kein Push ohne Auftrag; `mutos-plus` nie nach `main` mergen, `main` darf nach `mutos-plus`.  Aenderungen am Original/`main` nur ueber einen eigenen temporaeren Worktree (der Haupt-Checkout `/home/olliy/projects/mutos8k` gehoert einer anderen Sitzung).
 * Nicht `git add -A`, kein stash/reset, nur eigene Pfade committen; keine ganzen `/tmp/pytest-of-*`-Verzeichnisse loeschen; nach Gastlaeufen nur eigene Dateien entfernen (die Platte war schon einmal voll).
-* Kernelstaende: nach jeder Kerneländerung Swap-Lasttest (`test_plus_cpa_k65.py`), Rundlauf ohne `-DPLUSCFG` bytegleich, Selbstbau-Fixpunkt, `python3 -I mutos_io/cpa/build.py --check`.
+* Kernelstaende (bis Plan 60 R7 die Stufenregel einfuehrt): nach jeder Kernelaenderung Swap-Lasttest (`test_plus_cpa_k65.py`), Rundlauf ohne `-DPLUSCFG` bytegleich, Selbstbau-Fixpunkt, `python3 -I mutos_io/cpa/build.py --check`.
 * Platz in `mutoscpa`: Segment 9000H 45 B, 9400H 63 B frei, Lader-Code 14 B; Formatsegment B936H im Stackbereich (Stack 2486 B).

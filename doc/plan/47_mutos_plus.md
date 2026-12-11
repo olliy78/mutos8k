@@ -46,7 +46,7 @@ Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* (aus Quelle gelesen, nic
 | **P2** | **Fest eingetragene Adressen entfernen:** `low.s` `WV %888A` -> `WV _cf_x88a`; `cf_proctop` = Adresse der Variablen `max_proc` statt 0x8A8C (Berichtigung 2026-11-15, §7 P2.3); weitere feste Zahlen in `low.s`/`conf.c`/`NAT_DATEN` suchen (Liste in `abweichungen.md`).  Das feste Auffuellfeld `pad` entfaellt; die BSS darf schwimmen, muss aber unter D256 enden (Pruefung bleibt). | `ps`, `pstat` liefern im Gast die richtige Tabelle (scheduler, init, sh, ps); Arbeitstests |
 | **P3** | **Funktionsnachweis und Fixpunkt:** Arbeitstests wie Stufe 2 (11, mit `ps`, `lp`); der selbstgebaute Kernel baut den Kernel erneut, `cmp` beider Kernel im Gast == gleich; Waechter als pytest (Marke `gast`, Exit/Skip 77 ohne Emulator) | `tests/test_plus_selbstbau.py` gruen |
 | **P4** | Folgeplaene: 48 `mutos_io` nach CP/A, dann 49 groessere Disketten und 50 RTC (unabhaengig voneinander), zuletzt 51 Festplatte; Detailplanung dort | je AP nach dem jeweiligen Plan |
-| **P5** | Weitere Verbesserungen nach Bedarf (Kandidaten, *nicht entschieden*): `NBUF`, EM1024 (1 MB), `/etc/rc` mit Einhaengen, `/etc/mtab` | je Aenderung ein Funktionstest |
+| **P5** | Weitere Verbesserungen nach Bedarf (Kandidaten, *nicht entschieden*): `NBUF`, EM1024 (1 MB; jetzt Plan 61, mit Plan 60 Regression und Plan 62 optimiertem Kernelbau), `/etc/rc` mit Einhaengen, `/etc/mtab` | je Aenderung ein Funktionstest |
 
 Reihenfolge: P0 -> P1 -> P2 -> P3; P4 erst, wenn der Gastbau ohne Host-Schritt steht (jede spaetere Kernelaenderung soll diesen Weg nehmen).
 Die Detailplanung von P1-P3 in Agentenschritten steht in §6-§8.
