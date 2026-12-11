@@ -125,7 +125,7 @@ Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
 | R0 | erledigt | 2026-12-11 | (siehe git log) |
-| R1 | offen | | |
+| R1 | erledigt | 2026-12-11 | (siehe git log) |
 | R2 | offen | | |
 | R3 | offen | | |
 | R4 | offen | | |

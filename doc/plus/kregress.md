@@ -240,3 +240,38 @@ Nicht in der Tabelle, aber abzudecken (Verhalten unter Last/Grenzen, nicht nur A
 * **Zwei Bootwege:** Die Arbeitstests laufen sowohl ueber UDOS (`gastbau.py boot`, Selbstbau) als auch ueber CP/A (`cpa_lauf boot`); Plan 60 legt CP/A fest (§2.1).  Der Fixpunkt benutzt den UDOS-Weg.
 * **`passwd` hat nur `root`** (kein Passwort): `login`/`su` mit zweitem Benutzer ist ohne Aenderung der Wurzeldiskette unmoeglich; `setuid()` im Testprogramm (Entscheidung 8.2) ist richtig.
 * **`.profile` der Wurzeldiskette** ruft `stty length 23 width 80` und `date` auf: ein Teil von `ioctl`/`ftime` wird also bei jeder Anmeldung durchlaufen (*abgeleitet* aus dem Inhalt, `L`).
+
+## 5. Rahmen und Aufruf (AP R1)
+
+Stand 2026-12-11.  Dateien: `tools/plus/kregress.py` (Laeufer), `tools/plus/kregress_katalog.py` (Katalog als Python-Daten),
+`tests/test_plus_kregress.py` (pytest-Huelle).  Soll-Dateien: `tests/kregress/soll/<referenz>/<test>.txt` (noch keine; Stufe 0 verlangt sie erst, wenn ein Katalogeintrag `soll=True` traegt).
+
+Aufruf (Gastlaeufe im Hintergrund, mit `timeout`):
+
+```
+python3 -I tools/plus/kregress.py stufe0                                   # Host, Sekunden
+timeout 900 python3 -I tools/plus/kregress.py lauf --stufe 1 --kernel original|DATEI [--referenz original|plus] --arbeit DIR [--nur ALT,...] [--json F]
+python3 -I tools/plus/kregress.py soll --kernel original --referenz original --arbeit DIR   # nimmt Soll auf (nur Tests mit soll=True)
+python3 -I tools/plus/kregress.py bauen                                    # Geruest fuer AP R2 (vorgebaute Testprogramme)
+K1520_PLUS=1 K1520_PLUS_KERNEL=original|DATEI python3 -m pytest -q tests/test_plus_kregress.py   # Stufe 0 + Stufe 1
+```
+
+Exit 0 = alles gleich, 1 = Abweichung, 77 = Emulator fehlt.  Bericht: Text (je Test `gleich`/`ABWEICHUNG`, bei Soll-Vergleich mit Unified Diff) und `<arbeit>/kregress.json`.
+
+Ablauf von `lauf`: Stufe 0 -> Katalog nach Stufe/Gruppe filtern -> Quelldiskette D wie `gastbau.testdateien` (`t.c`, `t2.c`, `prf.c`, Kernelheader, `ps`, `pstat`)
+plus `fertig/*.bin` -> **ein** CP/A-Boot (`cpa_disk.bootdiskette`, `cpa_lauf.gast_befehle`), alle Befehle in einer Sitzung -> Ergebnisdateien `/tmp/<name>` holen ->
+Normalisierung (`zeit`, `adressen`, `laufzeit`; nur was im Katalogeintrag steht) -> Vergleich mit Soll der Referenz (`plus` faellt auf `original` zurueck, wenn es keine eigene Datei gibt).
+Tests ohne Soll (`soll=False`, derzeit alle) beurteilt die Uebergangsregel `gastbau.bewerten`; Modus steht im Bericht (`regel`/`soll`).
+
+Stufe 0 (`kregress.stufe0`, auch `pytest -m "not gast"`): Namen eindeutig und als Gastdateiname brauchbar, Gruppe/Stufe gueltig, Ergebnisdateien nicht doppelt,
+Normalisierungsnamen bekannt, Soll-Datei `original` je `soll=True`-Test vorhanden, keine Soll-Datei ohne Test, `regel` ist ein `gastbau`-Test,
+`fertig/NAME.bin` + `.quelle` (sha256 von `src/NAME.c`) passen -- die letzten beiden Pruefungen greifen, sobald R2 Testprogramme einfuehrt.
+
+Abnahme R1, Gruppe ALT (14 Tests, 0 Abweichungen), *gemessen* 2026-12-11 (Arbeitsordner `/tmp/mplus/r1/`):
+
+| Kernel | Gastlauf (Wanduhr) | Gesamt |
+|---|---|---|
+| Original (`mutos_1216` aus der Original-Bootdiskette, sha256 5e105bc0...) | 78 s | -- (nicht einzeln gestoppt) |
+| Plus `disks/gebaut/mutos_1216.plus-54d` (sha256 fb5e0d40...) ueber `pytest` mit `K1520_PLUS_KERNEL` | 81 s | 124 s (6 Tests, inkl. Stufe 0 und Aufbau der Disketten) |
+
+Der Gastlauf ist damit deutlich kuerzer als die ~5 Min. der Planannahme; die Dauer wird mit R2/R3 (mehr Tests) wachsen.
