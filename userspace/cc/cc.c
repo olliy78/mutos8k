@@ -37,7 +37,11 @@ char	passp[20] = "/usr/lib/cpp";
 char	*pref = "/usr/lib/crt0.o";
 #ifdef XCC
 /* xcc (Plan 52 W10r): -X<letters> runs the adapted optimizer c2x instead of c2 and passes it -x<letters> */
+#ifdef C2XPATH
+char	pass2x[20] = C2XPATH;	/* W9c2a: -DC2XPATH=\"/tmp/c2x\" for a build in the guest (no patched binary) */
+#else
 char	pass2x[20] = "/usr/lib/c2x";
+#endif
 char	xopt[40];
 int	xflag;
 #endif
