@@ -855,7 +855,7 @@ def gruppe_lauf(tag, names, work, xcc_disk, var_disk):
     hfe_bauen(img, w, inodes_fuer(w, 40 + sum(2 * len(lib_glieder(n)) + 4 for n in names)))
     kb0 = freie_kb(img)
     out, sek, log = sitzung(os.path.join(work, "lauf_gruppe_" + tag), img, gruppe_befehle(names),
-                            frist=20_000_000_000, extra={"xcc.hfe": xcc_disk, "var.hfe": var_disk})
+                            frist=60_000_000_000, extra={"xcc.hfe": xcc_disk, "var.hfe": var_disk})
     print("group %s: %s; %d files, %s KB free before, %s KB after, guest %.0f s" % (tag, " ".join(names), len(w), kb0, freie_kb(out), sek))
     return out
 
@@ -878,7 +878,7 @@ def alle_jobs():
         ps = ps.split()
         vs = {plan_von(n)["variante"] for n in ps}
         assert len(vs) == 1, (tag, vs)
-        j.append(("gruppe_" + tag, "gruppe", [tag] + ps, vs.pop(), ps, 3000 if tag == "tar2" else 2400))
+        j.append(("gruppe_" + tag, "gruppe", [tag] + ps, vs.pop(), ps, 3600))
     for n in STUFENPROG:
         p = plan_von(n)
         j.append(("instage_" + n, "instage", [n], p["variante"] if uses_xcc(p) else None, [n], 3600))
