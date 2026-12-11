@@ -644,6 +644,13 @@ def mk_stufe(p, mods, nr, last, kill_x):
         z += [">" + MNT + "/xcc", ">" + MNT + "/c2x"]
     if last:
         z.append("sh %s/%s/mklib" % (MNT, n))
+        # W9c2c: the archive holds the member objects now; the member .o/.s/.err files and asm.out only take blocks the link needs
+        # (as: the link ran out of space, 'no space on dev 4/1', result cut at 25088/26112 B).  `>file` frees them (no rm in the guest).
+        for m, src in lib_glieder(n):
+            z += [">%s/s/%s.o" % (d, m), ">%s/s/%s.err" % (d, m)]
+            if src != "S":
+                z.append(">%s/%s.s" % (MNT, ("%s/s/%s" % (n, m)) if src == "G" else "ia/" + m))
+        z.append(">%s/s/asm.out" % d)
         objs = " ".join(f[:-2] + ".o" for f in p["quellen"])
         lib = "".join(" %s/%s" % (d, k) for k in sorted(p["libs"]))
         z.append("cc -s -o o/%s %s%s >>o/%s.err 2>&1" % (n, objs, lib, n))
