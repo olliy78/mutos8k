@@ -506,7 +506,7 @@ def vergleich(ausgang, namen):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich", "alles"])
+    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich", "alles", "kernel"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--programme")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9c", "work"))
@@ -552,6 +552,10 @@ def main(argv):
             return vergleich(out, [a.rest[0][:2] if a.rest[0] == "c2z" else a.rest[0]])
         elif a.cmd == "alles":
             return alles(work, a.jobs, a.neu, a.nur.split(",") if a.nur else None, a.liste)
+        elif a.cmd == "kernel":     # python3 -I w9c.py kernel XCC_DISK VAR_DISK(c2xk) : the kernel built guest-only (W9c2e, tools/kernel/kbau.py)
+            import kbau
+            b, out = kbau.kern_lauf(work, os.path.abspath(a.rest[0]), os.path.abspath(a.rest[1]))
+            return kbau.vergleich(b)
         elif a.cmd == "variante":   # python3 -I w9c.py variante c2xc1 : c2x variant built in the guest (W9c2c)
             return 0 if variante_lauf(a.rest[0], work)[1] else 1
         elif a.cmd == "gruppe":     # python3 -I w9c.py gruppe TAG XCC_DISK VAR_DISK PROG..
@@ -882,6 +886,8 @@ def alle_jobs():
     for n in STUFENPROG:
         p = plan_von(n)
         j.append(("instage_" + n, "instage", [n], p["variante"] if uses_xcc(p) else None, [n], 3600))
+    j.insert(1, ("var_c2xk", "variante", ["c2xk"], None, [], 1800))        # W9c2e: kernel variant of c2x (rules K1-K6)
+    j.append(("kernel", "kernel", [], "c2xk", [], 10800))
     return j
 
 
@@ -911,7 +917,8 @@ def alles(work, njobs, neu, nur, liste):
 
     def disk(n):
         k = n.split("_", 1)
-        sub = {"xcc": "lauf_xcc", "var": "lauf_instage_var_" + n[4:], "gruppe": "lauf_gruppe_" + n[7:], "instage": "lauf_instage_" + n[8:]}[k[0]]
+        sub = {"xcc": "lauf_xcc", "var": "lauf_instage_var_" + n[4:], "gruppe": "lauf_gruppe_" + n[7:], "instage": "lauf_instage_" + n[8:],
+               "kernel": "lauf_kernel"}[k[0]]
         return os.path.join(work, sub, "work.hfe")
 
     def lauf(job):
@@ -938,6 +945,8 @@ def alles(work, njobs, neu, nur, liste):
             cmd = [kind] + args
         elif kind == "gruppe":
             cmd = [kind, args[0], disk("xcc"), disk("var_" + var)] + args[1:]
+        elif kind == "kernel":
+            cmd = [kind, disk("xcc"), disk("var_" + var)]
         else:
             cmd = [kind, args[0]] + (["--xcc-disk", disk("xcc"), "--var-disk", disk("var_" + var)] if var else [])
         with sem:
@@ -977,6 +986,11 @@ def alles(work, njobs, neu, nur, liste):
             rr = io_capture(vergleich, disk(n), [pn])
             ergebnis[pn] = rr[0] == 0
             print(rr[1].strip())
+    if st.get("kernel", {}).get("rc") is not None and os.path.isfile(disk("kernel")):       # W9c2e: host compare of the guest-built kernel
+        import kbau
+        kb = holen(disk("kernel"), ["o/kern"], os.path.join(work, "lauf_kernel", "ergebnis"))["o/kern"]
+        print("kernel (guest-only):")
+        kbau.vergleich(kb)
     gut = [n for n, g in ergebnis.items() if g]
     print("alles: %d of %d programs byte-identical, wall %.0f s (sum of guest times %.0f s), jobs=%d" % (
         len(gut), len(ergebnis), wall, sum(v["sek"] for v in st.values()), njobs))
