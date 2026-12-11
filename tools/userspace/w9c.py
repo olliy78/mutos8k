@@ -122,6 +122,8 @@ def pass_befehle(p, f, err, einzel=False):
     opt = f not in p["noopt"]
     z = ["/usr/lib/cpp -I%s %s/%s %s >>%s 2>&1" % (d, d, f, TMP_I, err),
          "/usr/lib/c0 %s %s %s >>%s 2>&1" % (TMP_I, TMP_1, TMP_2, err), ">" + TMP_I]
+    if not einzel:
+        z.append(">%s/%s" % (d, f))     # the source is not needed after cpp: frees 40 KB for the peak of c1/c2 (c2: 44 KB module)
     if opt:
         z += ["/usr/lib/c1 %s %s %s >>%s 2>&1" % (TMP_1, TMP_2, TMP_5, err), ">" + TMP_1, ">" + TMP_2]
         x = xf(fl, f)
@@ -610,6 +612,7 @@ STAGEN = {      # program: [modules of stage 1, stage 2, ..]; the last stage lin
     "sh": [["args.c", "blok.c", "builtin.c", "cmd.c", "ctype.c", "error.c", "expand.c", "fault.c", "io.c", "macro.c"],
            ["main.c", "msg.c", "name.c", "print.c", "service.c", "setbrk.c", "stak.c", "string.c", "word.c", "xec.c"]],
     "c1": [["c10.c", "c12.c"], ["c11.c", "c13.c"], ["atof.s", "table_z8k.s"]],
+    "c2": [["c20.c"], ["c21.c"], []],
 }
 HEAVY_AB = 20000        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
 
@@ -652,7 +655,8 @@ def instage_dateien(p, xcc, stufen, lib_gast=True):
     n = p["name"]
     allm = [f for st in stufen for f in st]
     assert sorted(allm) == sorted(p["quellen"]), "stages must cover every module exactly once"
-    lastc = max(i for i, st in enumerate(stufen) if any(f.endswith(".c") for f in st))
+    # xcc/c2x are needed up to the last stage that compiles a module with xcc (plain `cc -O` modules use /usr/lib/c2); then they are truncated
+    lastc = max([i for i, st in enumerate(stufen) if any(f.endswith(".c") and xf(p["flags"], f) for f in st)] or [-1])
     w = marken()
     if uses_xcc(p):
         w["xcc"] = (xcc, "0755")
