@@ -315,7 +315,7 @@ def lib_dateien(name, nur_g=False):
             d[sp] = (open(q, "rb").read(), "0644")
             z += [">asm.out", "as -u %s/%s >%s.err 2>&1" % (MNT, sp, m), "cat asm.out >%s.o" % m]
         objs.append(m + ".o")
-    z.append("%s/libar r ../libc_alt0.a %s >%s.lib.err 2>&1" % (MNT, " ".join(objs), "ar"))
+        z += ["%s/libar r ../libc_alt0.a %s.o >>ar.lib.err 2>&1" % (MNT, m), ">%s.o" % m]    # W9c2c: member by member, frees its blocks (tar: 64 members did not fit twice)
     d["%s/mklib" % name] = (("\n".join(z) + "\n").encode(), "0644")
     return d
 
@@ -619,6 +619,7 @@ STAGEN = {      # program: [modules of stage 1, stage 2, ..]; the last stage lin
     "c1": [["c10.c", "c12.c"], ["c11.c", "c13.c"], ["atof.s", "table_z8k.s"]],
     "c2": [["c20.c"], ["c21.c"], []],
     "as": [["as_y.c", "as_lex.c", "as_hash.c"], ["as_code.c", "as_main.c", "as_tab.c"], ["as_misc.c", "as_dir.c", "as_ini.c"]],
+    "c0": [["c00.c", "c01.c", "c02.c"], ["c03.c", "c04.c", "c05.c"]],
     "c2z": [["c20.c"], ["c21.c"]],      # variant of c2: 2 stages (the lib sources travel with c21.c)
 }
 HEAVY_AB = int(os.environ.get("W9C_HEAVY_AB", "20000"))        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
@@ -794,12 +795,18 @@ def gruppe_dateien(progs, xcc_platz=True):
     for p in progs:
         n = p["name"]
         mk = d["%s/mk" % n][0].decode()
-        z = [">%s/%s" % (MNT, k) for k in ("%s/libc_alt0.a" % n,)]
+        # member objects/messages/sources are dead as soon as the archive exists: free them BEFORE the compile (peak of tar: 'no space on dev 4/1'
+        # with the 64 member objects + archive + 3.6 x 17 KB of compile temporaries); the archive and the module sources go after the link
+        z = []
         for m, src in lib_glieder(n):
-            z += [">%s/%s/s/%s.o" % (MNT, n, m), ">%s/%s/s/%s.err" % (MNT, n, m)]
+            z.append(">%s/%s/s/%s.o" % (MNT, n, m))       # the .err files stay: empty = no block, non-empty = the diagnostics
             if src == "G":
                 z.append(">%s/%s/s/%s.s" % (MNT, n, m))       # ia/*.s are shared by the programs of the disk: kept
-        z += [">%s/%s/s/asm.out" % (MNT, n)] + [">%s/%s/%s" % (MNT, n, f) for f in p["quellen"]]
+        z.append(">%s/%s/s/asm.out" % (MNT, n))
+        k = "sh %s/%s/mklib\n" % (MNT, n)
+        assert k in mk
+        mk = mk.replace(k, k + "\n".join(z) + "\n")
+        z = [">%s/%s/libc_alt0.a" % (MNT, n)] + [">%s/%s/%s" % (MNT, n, f) for f in p["quellen"]]
         d["%s/mk" % n] = ((mk + "\n".join(z) + "\n").encode(), "0644")
     return d
 
