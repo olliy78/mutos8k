@@ -1,7 +1,7 @@
 """Plan 60 R1: pytest shell of the kernel regression runner tools/plus/kregress.py.
 
 Stage 0 (host, always):      python3 -m pytest -q tests/test_plus_kregress.py -m "not gast"
-Stage 1 (guest, ~5 min):     K1520_PLUS=1 [K1520_PLUS_KERNEL=original|FILE] python3 -m pytest -q tests/test_plus_kregress.py
+Stage 1 (guest, ~3 min):     K1520_PLUS=1 [K1520_PLUS_KERNEL=original|FILE] python3 -m pytest -q tests/test_plus_kregress.py
 K1520_PLUS_KERNEL: 'original' or a kernel file; without it the kernel is built freshly in the guest (gastbau.py bauen, ~25 min).
 Start guest runs in the background.
 """
@@ -40,7 +40,7 @@ def test_stufe0_erkennt_fehler():
     import kregress_katalog as kat
     k = kat.katalog()
     assert kregress.stufe0(k + [dict(k[0])])                         # duplicate name
-    schlecht = dict(k[0], soll=True)                                 # expected output required but absent
+    schlecht = dict(k[0], name="nosoll")                             # expected output required but absent
     assert any("expected output missing" in x for x in kregress.stufe0([schlecht]))
     assert any("unknown group" in x for x in kregress.stufe0([dict(k[0], gruppe="XYZ")]))
     assert any("incomplete" in x for x in kregress.stufe0([dict(k[0], fertig=("nope",))]))
@@ -54,14 +54,55 @@ def test_normalisierung():
     assert kregress.normalisieren({"normal": ()}, "a  \n\n b\n") == "a\n b\n"
 
 
-def test_bewerten_als_uebergangsregel():
+def test_bewerten_nur_regel():
+    """A regel-only test (soll False) is judged by its rule alone."""
     import kregress
     import kregress_katalog as kat
-    t = [x for x in kat.katalog() if x["name"] == "b3"][0]
+    t = dict([x for x in kat.katalog() if x["name"] == "b3"][0], soll=False)
     ok = kregress.bewerten_test(t, "original", {"b3": b"\treturn a + 1;\n"})
     assert ok[0] == "gleich"
     assert kregress.bewerten_test(t, "original", {"b3": b"x\n"})[0] == "ABWEICHUNG"
     assert kregress.bewerten_test(t, "original", {})[0] == "ABWEICHUNG"
+
+
+def test_bewerten_soll_und_regel(tmp_path, monkeypatch):
+    """With an expected output the comparison AND the plausibility rule decide; `plus` falls back to the `original` file."""
+    import kregress
+    import kregress_katalog as kat
+    t = dict([x for x in kat.katalog() if x["name"] == "b3"][0])
+    (tmp_path / "original").mkdir()
+    (tmp_path / "original" / "b3.txt").write_text("\treturn a + 1;\n")
+    monkeypatch.setattr(kregress, "SOLL_DIR", str(tmp_path))
+    assert kregress.bewerten_test(t, "original", {"b3": b"\treturn a + 1;\n"})[:2] == ("gleich", "soll")
+    assert kregress.bewerten_test(t, "plus", {"b3": b"\treturn a + 1;\n"})[0] == "gleich"      # fallback to original
+    s, _, m, d = kregress.bewerten_test(t, "original", {"b3": b"\treturn a + 2;\n"})
+    assert s == "ABWEICHUNG" and d
+    (tmp_path / "plus").mkdir()
+    (tmp_path / "plus" / "b3.txt").write_text("\treturn a + 2;\n")
+    assert kregress.bewerten_test(t, "plus", {"b3": b"\treturn a + 2;\n"})[0] == "ABWEICHUNG"   # soll equal, but the rule fails
+    assert kregress.bewerten_test(t, "original", {"b3": b"\treturn a + 1;\n"})[0] == "gleich"
+
+
+def test_normalisierung_ps_pstat():
+    import kregress
+    import kregress_katalog as kat
+    k = {x["name"]: x for x in kat.katalog()}
+    ps = ("tty owner     pid status      size cptime     command\n--- -----     --- ------      ---- ------ --- -------\n"
+          "% -             0 SLP*runout    0k  15:24 97% system scheduler\n  ->           49 RUN*         64k   0:01  2% ps\n")
+    ps2 = ps.replace("49", "57").replace("15:24", "15:30").replace("97%", "96%")
+    assert kregress.normalisieren(k["b10"], ps) == kregress.normalisieren(k["b10"], ps2)
+    assert "<P>" in kregress.normalisieren(k["b10"], ps) and "         0 SLP" in kregress.normalisieren(k["b10"], ps)
+    assert kregress.normalisieren(k["b10"], ps) != kregress.normalisieren(k["b10"], ps.replace("SLP", "RUN"))
+    pp = " LOC S  F PY  SIG UI TI CP NI PGR  PI PPI ADD SIZ  WCH LINK TEXT CLKT\nA11C 1  3  0    0  0 7F DD 14   0   0   0   0   0 8DD8    0    0     0\n" \
+         "A170 3  1 32    0  0  C  0 14   2  57   2 200 100    0    0    0     0\n"
+    pp2 = pp.replace("A11C", "A334").replace("8DD8", "8FF0").replace(" DD ", " DF ").replace(" 57 ", " 63 ")
+    assert kregress.normalisieren(k["pp"], pp) == kregress.normalisieren(k["pp"], pp2)
+    assert kregress.normalisieren(k["pp"], pp) != kregress.normalisieren(k["pp"], pp.replace("   0    0    0     0\n", "   0    5    0     0\n"))  # LINK
+    assert kregress.normalisieren(k["pp"], pp) != kregress.normalisieren(k["pp"], pp.replace("1  3  0", "2  3  0"))      # state stays
+    pf = "3 open files\n LOC FLG CNT INOD OFFS\n9EEE RW    5 91A2 3CD\n9EFE R     1 951A 9EEE\n"
+    assert "3CD" in kregress.normalisieren(k["pf"], pf) and "9EEE" not in kregress.normalisieren(k["pf"], pf)
+    pi = "8 active inodes\n LOC FLAGS  CNT DEVICE   INO   MODE NLK UID  SIZE/DEV\n907A   A      3  4,  2     2   41FF   8   0       144\n"
+    assert "907A" not in kregress.normalisieren(k["pi"], pi) and "41FF" in kregress.normalisieren(k["pi"], pi)
 
 
 @pytest.mark.gast
@@ -76,7 +117,8 @@ def test_stufe1_ueber_cpa(tmp_path):
             pytest.skip("emulator or tool chain missing")
         assert r.returncode == 0, r.stdout.decode("latin-1")[-4000:]
         kern = os.path.join(arbeit, "bau", "mutos_1216")
-    r = subprocess.run([sys.executable, "-I", str(KREGRESS), "lauf", "--stufe", "1", "--kernel", kern,
+    ref = "original" if kern == "original" else "plus"             # `plus` falls back to the original expected output per test
+    r = subprocess.run([sys.executable, "-I", str(KREGRESS), "lauf", "--stufe", "1", "--kernel", kern, "--referenz", ref,
                         "--arbeit", os.path.join(arbeit, "lauf")],
                        cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = r.stdout.decode("latin-1")

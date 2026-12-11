@@ -1,0 +1,8 @@
+total 9
+-rw-rw-r-- 1 root      108 Jan  9  1986 .profile
+drwxrwxrwx 2 root      144 Jan  9  1986 bin
+drwxrwxrwx 2 root      336 Jan  9  1986 dev
+drwxrwxrwx 2 root      192 Jan  9  1986 etc
+drwxrwxrwx 2 root     1072 <MTIME> mnt
+drwxrwxrwx 2 root       64 <MTIME> tmp
+drwxrwxr-x 5 root       80 Jan  9  1986 usr

@@ -1,0 +1,6 @@
+int f(a)
+int a;
+{
+	return a + 1;
+}
+-rw-rw-r-- 1 root       35 <MTIME> /tmp/e1

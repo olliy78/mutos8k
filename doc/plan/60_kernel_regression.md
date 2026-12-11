@@ -128,7 +128,7 @@ Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4
 | R1 | erledigt | 2026-12-11 | (siehe git log) |
 | R2 | erledigt | 2026-12-11 | (siehe git log) |
 | R3 | erledigt | 2026-12-11 | (siehe git log) |
-| R4 | offen | | |
+| R4 | erledigt (nicht committet) | 2026-12-11 | (siehe git log) |
 | R5 | offen | | |
 | R6 | offen | | |
 | R7 | offen | | |

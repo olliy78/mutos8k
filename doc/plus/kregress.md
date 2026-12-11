@@ -244,7 +244,7 @@ Nicht in der Tabelle, aber abzudecken (Verhalten unter Last/Grenzen, nicht nur A
 ## 5. Rahmen und Aufruf (AP R1)
 
 Stand 2026-12-11.  Dateien: `tools/plus/kregress.py` (Laeufer), `tools/plus/kregress_katalog.py` (Katalog als Python-Daten),
-`tests/test_plus_kregress.py` (pytest-Huelle).  Soll-Dateien: `tests/kregress/soll/<referenz>/<test>.txt` (noch keine; Stufe 0 verlangt sie erst, wenn ein Katalogeintrag `soll=True` traegt).
+`tests/test_plus_kregress.py` (pytest-Huelle).  Soll-Dateien: `tests/kregress/soll/<referenz>/<test>.txt` (seit R4 vorhanden, siehe §8).
 
 Aufruf (Gastlaeufe im Hintergrund, mit `timeout`):
 
@@ -261,7 +261,7 @@ Exit 0 = alles gleich, 1 = Abweichung, 77 = Emulator fehlt.  Bericht: Text (je T
 Ablauf von `lauf`: Stufe 0 -> Katalog nach Stufe/Gruppe filtern -> Quelldiskette D wie `gastbau.testdateien` (`t.c`, `t2.c`, `prf.c`, Kernelheader, `ps`, `pstat`)
 plus `fertig/*.bin` -> **ein** CP/A-Boot (`cpa_disk.bootdiskette`, `cpa_lauf.gast_befehle`), alle Befehle in einer Sitzung -> Ergebnisdateien `/tmp/<name>` holen ->
 Normalisierung (`zeit`, `adressen`, `laufzeit`; nur was im Katalogeintrag steht) -> Vergleich mit Soll der Referenz (`plus` faellt auf `original` zurueck, wenn es keine eigene Datei gibt).
-Tests ohne Soll (`soll=False`, derzeit alle) beurteilt die Uebergangsregel `gastbau.bewerten`; Modus steht im Bericht (`regel`/`soll`).
+Seit R4 haben alle 26 Tests ein Soll; die frueheren Uebergangsregeln (`gastbau.bewerten`, `zeilen`, `bootmsg`, `uname`) laufen als Plausibilitaetsregel zusaetzlich auf dem Rohtext (§8).
 
 Stufe 0 (`kregress.stufe0`, auch `pytest -m "not gast"`): Namen eindeutig und als Gastdateiname brauchbar, Gruppe/Stufe gueltig, Ergebnisdateien nicht doppelt,
 Normalisierungsnamen bekannt, Soll-Datei `original` je `soll=True`-Test vorhanden, keine Soll-Datei ohne Test, `regel` ist ein `gastbau`-Test,
@@ -554,3 +554,34 @@ Diskette D haengt von der Zahl der Dateien darauf ab).  `ps`/`pstat` (`b10`, `pp
 
 Nicht geprueft (bewusst): Platte voll/Inodes voll (Stufe 2, Plan §8.3), `ETXTBSY`, Rohzugriff auf `/dev/rrkN` (Stufe 2), `/dev/tty1` und `/dev/console` (Terminalzustand der Sitzung, kein Mehrwert gegen `/dev/tty`),
 Schreiben nach `/dev/mem`/`/dev/kmem`, `M8KCFG` mit anderen Typen (Gruppe TYPEN, Stufe 2).
+
+## 8. Soll-Aufnahme Stufe 1 (AP R4)
+
+*Gemessen* 2026-12-11, Arbeitsordner `/tmp/mplus/r4/`.
+
+**Befehle:** `kregress.py soll --kernel original --referenz original --arbeit DIR` (zweimal, getrennte Gastlaeufe, zweiter Lauf 80 s spaeter gestartet, Ausgabe mit `--soll-dir` in einen Vergleichsordner);
+`kregress.py soll --kernel disks/gebaut/mutos_1216.plus-54d --referenz plus --test bootmsg,boot,uname --arbeit DIR`; Pruefung `kregress.py lauf --stufe 1 --kernel ... --referenz original|plus`.
+
+**Ergebnis:** 26 Soll-Dateien `tests/kregress/soll/original/`, beide Aufnahmen **bytegleich** (`diff -r`).  Nach dem ersten Versuch (ohne Normalisierung) unterschieden sich Plus- und Originalrohdaten in `b1`, `b7`, `b10`, `pp`, `pi`, `pf`;
+dafuer wurden die Normalisierungen praezisiert (Plan §2.4, nur das, was legitim abweicht; Katalogfeld `normal`):
+
+| Test | Maske | Was |
+|---|---|---|
+| `b1`, `b7` | `zeit` | `ls -l`-Zeit `Mon TT HH:MM` (mtime von `/mnt`, `/tmp/e1`; **mitmaskiert** werden dadurch auch die stabilen `Oct 26 13:01` von `/tmp` -- Muster kann es nicht trennen; Daten mit Jahr, `Jan  9  1986`, bleiben) |
+| `b10` | `ps`, `laufzeit` | Spalte pid (ausser 0, 1, 2), CPU-Anteil `NN%`, cptime `m:ss` |
+| `pp` | `pstat_p` | LOC, CP (CPU-Nutzung), PI (ausser 0, 1, 2), WCH/LINK/TEXT wenn ungleich 0 (0 bleibt sichtbar) |
+| `pi` | `adressen` | LOC |
+| `pf` | `pstat_f` | LOC, INOD, OFFS nur wenn es dem LOC einer anderen Zeile gleicht (Zeigerrest der Konsole) |
+| `bootmsg` | `uhr` | Uhrzeit der Maske |
+
+Die Regeln (`regel`) bleiben als Plausibilitaetspruefung auf dem Rohtext **zusaetzlich** zum Soll-Vergleich (`bootmsg`: Maske, Zuordnung Einheit -> Laufwerk, Prompt in der Frist; `uname`; `zeilen`; `gastbau.bewerten`), Bericht: Modus `soll`, Meldung `rule ...`.
+Grenze: das Soll von `b1` haengt von der Zahl der Dateien auf `/mnt` ab (Verzeichnisgroesse 1072): gilt fuer den vollen Lauf Stufe 1, nicht fuer `--nur`.
+
+**`kboot`, kvars:** `kboot.c` sucht `rootdev` selbst (Muster `0402 0402 0402 0001` in Segment 0, 0x6000..0xC000, genau ein Treffer = Zeile `kvars_found`) und liest `swplo`/`nswap` relativ dazu.  Damit laufen die `kvars_*`-Zeilen (Swap-Pruefung) auch im Plus-Kernel
+(dort liegt `rootdev` bei 0x8DAA, Dateioffset gleich Adresse, gemessen am Kernelabbild; Original 0x887C).  Die Luecke aus §7.6 ist geschlossen; `fertig/kboot.bin` neu gebaut (7550 B, 50 s).
+
+**Gewollte Abweichungen Original <-> Plus (`tests/kregress/soll/plus/`, nur diese drei Dateien; fuer alle anderen Tests gilt Rueckfall auf `original`):**
+`uname` (`MUTOS-PLUS 1.0 2` statt `uname: not a mutos-plus kernel`), `bootmsg` (`mem = 196608 MUTOS-PLUS 1.0 2`), `boot` (Zeile `ident_plus: ok`); Grund K9.3/K9.5, `doc/plus/abweichungen.md` (Zeile Plan 60 R4).
+Die `fork`-Grenze (ENOMEM/EAGAIN) ist auf beiden Kerneln gleich (Test `fork` gleich).  Die `kvars_*`-Zeilen sind in beiden Soll-Mengen vorhanden.
+
+**Laeufe (Wanduhr, ein Boot, Stufe 1 = 26 Tests):** Original 194 s / 180 s / 189 s / Verifikationslauf gegen Soll: 0 Abweichungen; Plus-54d (sha256 fb5e0d40...) gegen Soll `plus`: **160 s**, 0 Abweichungen, `kvars`: rootdev bei 8DAA, swplo 249, nswap 244 (wie Original).  Ziel <= 10 Min. erreicht.

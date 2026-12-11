@@ -8,8 +8,8 @@
 
 `lauf` boots the kernel over CP/A (cpa_lauf), runs the commands of all selected tests in ONE guest session, fetches the result
 files from /tmp, normalises them (section 2.4 of the plan) and compares them with the expected output
-tests/kregress/soll/<referenz>/<name>.txt.  Tests without expected output yet (catalog field soll False) are judged by their
-transitional rule (gastbau.bewerten).  Report: text on stdout, JSON in <arbeit>/kregress.json (or --json).
+tests/kregress/soll/<referenz>/<name>.txt.  Tests without expected output (catalog field soll False) are judged by their rule alone; the rule of the others
+(plausibility) is applied in addition to the comparison.  Report: text on stdout, JSON in <arbeit>/kregress.json (or --json).
 Exit 0 = all equal, 1 = deviation, 77 = emulator / tool chain missing.
 """
 import argparse
@@ -57,7 +57,55 @@ def _uhr(t):
     return re.sub(r"(?m)^\s*\d\d:\d\d:\d\d\s*$", "<CLOCK>", t)
 
 
-NORMAL = {"zeit": _zeit, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr}
+def _spalten(t, kopf, n, aktion):
+    """Apply `aktion(felder)` (in place) to the data lines of a pstat table: lines that follow the header line starting with
+    `kopf` and have exactly `n` whitespace-separated fields.  The line is rebuilt with single blanks (only normalised text)."""
+    aus, dabei = [], False
+    for z in t.split("\n"):
+        f = z.split()
+        if z.lstrip().startswith(kopf):
+            dabei = True
+        elif dabei and len(f) == n:
+            aktion(f)
+            z = " ".join(f)
+        aus.append(z)
+    return "\n".join(aus)
+
+
+def _ps(t):
+    """`ps` (b10): the pid column (right-aligned in columns 14..16; the number of earlier processes shifts it; pid 0, 1, 2 =
+    scheduler, init, console shell are fixed and stay) and the CPU
+    percentage `NN%` (time share).  The cptime column is masked by `laufzeit`."""
+    t = re.sub(r"(?m)^(?!tty|---)(.{14})(?!  [012]\b)[ \d]{3}(?= )", r"\1<P>", t)
+    return re.sub(r"\b\d+%", "<CPU>", t)
+
+
+def _pstat_p(t):
+    """`pstat -p` (pp): per process the table address LOC, the pid PI (not 0, 1, 2), the CPU usage CP (time) and the kernel addresses in WCH,
+    LINK and TEXT when they are not 0 (0 = no wait channel / not linked / no text: that stays visible)."""
+    def a(f):
+        f[0], f[7] = "<ADR>", "<CP>"
+        if f[10] not in ("0", "1", "2"):           # pid 0, 1, 2: scheduler, init, console shell (fixed)
+            f[10] = "<PID>"
+        for i in (14, 15, 16):
+            if f[i] != "0":
+                f[i] = "<ADR>"
+    return _spalten(t, "LOC S", 18, a)
+
+
+def _pstat_f(t):
+    """`pstat -f` (pf): file table address LOC, inode address INOD, and an OFFS that is only a stale kernel pointer (it
+    equals the LOC of another line: the console entry has no offset)."""
+    locs = {z.split()[0] for z in t.split("\n") if len(z.split()) == 5 and re.fullmatch(r"[0-9A-F]{4}", z.split()[0])}
+
+    def a(f):
+        if f[4] in locs:
+            f[4] = "<ADR>"
+        f[0], f[3] = "<ADR>", "<ADR>"
+    return _spalten(t, "LOC FLG", 5, a)
+
+
+NORMAL = {"zeit": _zeit, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr, "ps": _ps, "pstat_p": _pstat_p, "pstat_f": _pstat_f}
 
 
 def normalisieren(test, text):
@@ -71,8 +119,8 @@ def normalisieren(test, text):
 
 # ---- stage 0: host only -------------------------------------------------------------------------------------------------
 
-def soll_pfad(referenz, name):
-    return os.path.join(SOLL_DIR, referenz, name + ".txt")
+def soll_pfad(referenz, name, wurzel=None):
+    return os.path.join(wurzel or SOLL_DIR, referenz, name + ".txt")
 
 
 def quelle_sha(pfad):
@@ -297,20 +345,24 @@ def bewerten_test(t, referenz, erg):
     if roh is None:
         return "ABWEICHUNG", "-", ["no result file /tmp/%s" % t["name"]], ""
     text = roh.decode("latin-1")
+    # plausibility rule on the raw text (always, when the test has one); with soll False it is the only judge
+    regel = []
+    if t["regel"]:
+        regel = EIGENE_REGELN[t["regel"]](text) if t["regel"] in EIGENE_REGELN else gastbau.bewerten(t["regel"], text)
+        regel = ["rule %s: %s" % (t["regel"], x) for x in regel]
     if not t["soll"]:
-        m = EIGENE_REGELN[t["regel"]](text) if t["regel"] in EIGENE_REGELN else gastbau.bewerten(t["regel"], text)
-        return ("ABWEICHUNG" if m else "gleich"), "regel", m, ""
+        return ("ABWEICHUNG" if regel else "gleich"), "regel", regel, ""
     ist = normalisieren(t, text)
     p = soll_pfad(referenz, t["name"])
     if not os.path.isfile(p) and referenz != "original":
         p = soll_pfad("original", t["name"])
     if not os.path.isfile(p):
-        return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)], ""
+        return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)] + regel, ""
     soll = open(p, encoding="latin-1").read()
     if soll == ist:
-        return "gleich", "soll", [], ""
+        return ("ABWEICHUNG" if regel else "gleich"), "soll", regel, ""
     d = "".join(difflib.unified_diff(soll.splitlines(True), ist.splitlines(True), "soll", "ist"))
-    return "ABWEICHUNG", "soll", ["output differs from %s" % os.path.relpath(p, WURZEL)], d
+    return "ABWEICHUNG", "soll", ["output differs from %s" % os.path.relpath(p, WURZEL)] + regel, d
 
 
 def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad):
@@ -354,8 +406,12 @@ def cmd_lauf(a):
 
 
 def cmd_soll(a):
-    """Record expected outputs (deliberate: the diff is committed with a reason).  Only tests with soll True are written."""
+    """Record expected outputs (deliberate: the diff is committed with a reason).  Only tests with soll True are written (--test NAME,...: only those; for
+    the reference `plus` only the tests whose output differs wantedly from the original)."""
     tests = [t for t in auswaehlen(a.stufe, a.nur) if t["soll"]]
+    if a.test:
+        w = {x.strip() for x in a.test.split(",")}
+        tests = [t for t in tests if t["name"] in w]
     if not tests:
         print("no test with expected output (soll True) selected; nothing to record")
         return 0
@@ -366,7 +422,7 @@ def cmd_soll(a):
         if roh is None:
             print("FAILURE: %s: no result" % t["name"])
             return 1
-        p = soll_pfad(a.referenz, t["name"])
+        p = soll_pfad(a.referenz, t["name"], a.soll_dir)
         os.makedirs(os.path.dirname(p), exist_ok=True)
         open(p, "w", encoding="latin-1").write(normalisieren(t, roh.decode("latin-1")))
         print("recorded", os.path.relpath(p, WURZEL))
@@ -457,6 +513,9 @@ def main(argv=None):
         p.add_argument("--arbeit", required=True)
         p.add_argument("--nur", help="comma separated groups")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
+        if n == "soll":
+            p.add_argument("--test", help="comma separated test names (record only these)")
+            p.add_argument("--soll-dir", help="write below this folder instead of tests/kregress/soll (for the second recording)")
     sp.add_parser("stufe0")
     b = sp.add_parser("bauen")
     b.add_argument("namen", nargs="*")

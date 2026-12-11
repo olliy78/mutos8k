@@ -2,9 +2,7 @@
  *
  * One output line per check:  "name: ok"  |  "name: rc=-1 errno=N"  |  "name: FAIL got=X want=Y".
  * Run as /mnt/kboot (root: it reads /dev/kmem).  Reads the M8KBOOT table at EB80 (m8kc.h), the file systems of the four
- * units, and (when the layout is that of the original kernel) rootdev, swapdev, pipedev, swplo and nswap.
- * Without a line for a check that does not apply: a mutos-plus kernel has other addresses of the kernel variables, the
- * lines "kvars_*" then do not appear (the program tells on stderr why).
+ * units, and rootdev, swapdev, pipedev, swplo and nswap (found by a pattern scan: the address differs between kernels).
  * Measured numbers go to stderr (the infofile).
  */
 #include <stdio.h>
@@ -101,7 +99,9 @@ main()
 	struct stat st;
 	struct { unsigned short s_isize; long s_fsize; } *sb;
 	int fd, i, k, n, fmt[4], blks[4], rootfmt;
-	long rootfs;
+	long rootfs, a, kv;
+	char kbuf[1024];
+	int nhit;
 	long t0, t1, fsize;
 	unsigned isize;
 
@@ -151,23 +151,38 @@ main()
 	stat("/mnt", &st);
 	chk("mnt_dev", st.st_dev, 0x0403);
 
-	/* the kernel variables (addresses of the original kernel, kernel/karte/karte.txt): rootdev 887C, swapdev 887E, pipedev 8880,
-	   swplo 8884 (long), nswap 8888.  A mutos-plus kernel has other addresses; then rootdev does not read 0402 and the lines
-	   are left out. */
-	if (kword(0x887CL) == 0x0402 && kword(0x887EL) == 0x0402 && kword(0x8880L) == 0x0402) {
-		chk("kvars_rootdev", kword(0x887CL), 0x0402);
-		chk("kvars_swapdev", kword(0x887EL), 0x0402);
-		chk("kvars_pipedev", kword(0x8880L), 0x0402);
+	/* the kernel variables rootdev, swapdev, pipedev, (word 1), swplo (long), nswap (word): conf.c puts them side by side.  Their
+	   address depends on the kernel (original: 887C, mutos-plus: other, the data moved), so they are searched in segment 0 by the
+	   pattern 0402 0402 0402 0001 (rootdev swapdev pipedev, the word behind them); exactly one hit is required.  Then
+	   rootdev + 8 = swplo, rootdev + 12 = nswap.  Chunks of 1024 bytes advance by 1016: only offsets below 1016 count. */
+	nhit = 0;
+	kv = 0L;
+	for (a = 0x6000L; a < 0xC000L; a += 1016L) {
+		n = kread(a, kbuf, 1024);
+		if (n != 1024)
+			continue;
+		for (i = 0; i < 1016; i++)
+			if (kbuf[i] == 4 && kbuf[i + 1] == 2 && kbuf[i + 2] == 4 && kbuf[i + 3] == 2 && kbuf[i + 4] == 4 &&
+			    kbuf[i + 5] == 2 && kbuf[i + 6] == 0 && kbuf[i + 7] == 1) {
+				nhit++;
+				kv = a + i;
+			}
+	}
+	chk("kvars_found", nhit, 1);
+	if (nhit == 1) {
+		fprintf(stderr, "kvars: rootdev at %lx\n", kv);
+		chk("kvars_rootdev", kword(kv), 0x0402);
+		chk("kvars_swapdev", kword(kv + 2L), 0x0402);
+		chk("kvars_pipedev", kword(kv + 4L), 0x0402);
 		/* swap behind the root file system, at a place that depends on the disk type of the root unit (table format):
 		   1: 250/244 (conf.c; startup decrements swplo: 249), 2: 352/256, 3: 1026/414.  The original kernel ignores the
 		   table and always has the type 1 values; the harness boots type 1 disks. */
-		fprintf(stderr, "swplo %ld nswap %d\n", klong(0x8884L), kword(0x8888L));
-		chkl("kvars_swplo", klong(0x8884L), rootfmt == 3 ? 1025L : rootfmt == 2 ? 351L : 249L);
-		chk("kvars_nswap", kword(0x8888L), rootfmt == 3 ? 414 : rootfmt == 2 ? 256 : 244);
+		fprintf(stderr, "swplo %ld nswap %d\n", klong(kv + 8L), kword(kv + 12L));
+		chkl("kvars_swplo", klong(kv + 8L), rootfmt == 3 ? 1025L : rootfmt == 2 ? 351L : 249L);
+		chk("kvars_nswap", kword(kv + 12L), rootfmt == 3 ? 414 : rootfmt == 2 ? 256 : 244);
 		/* the swap area starts right behind the root file system (startup has decremented swplo: swplo + 1 = first swap block) */
-		chkl("kvars_swap_behind_fs", klong(0x8884L) + 1L, rootfs);
-	} else
-		fprintf(stderr, "kvars: rootdev at 887C reads %04x, not the layout of the original kernel; no kvars lines\n", kword(0x887CL));
+		chkl("kvars_swap_behind_fs", klong(kv + 8L) + 1L, rootfs);
+	}
 
 	/* identification string of a mutos-plus kernel at 023E (m8kc.h M8KID); the original kernel has none: the line is left out */
 	n = kread(0x023EL, id, 24);

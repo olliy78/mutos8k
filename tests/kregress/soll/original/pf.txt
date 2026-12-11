@@ -1,0 +1,5 @@
+3 open files
+ LOC FLG CNT INOD OFFS
+<ADR> RW 5 <ADR> 3CD
+<ADR> W 2 <ADR> 0
+<ADR> R 1 <ADR> <ADR>
