@@ -1,0 +1,23 @@
+xcc per module: plain cc -O for args.c blok.c builtin.c cmd.c ctype.c error.c fault.c io.c msg.c name.c setbrk.c stak.c
+xcc build of sh: -X{'args.c': None, 'blok.c': None, 'builtin.c': None, 'cmd.c': None, 'ctype.c': None, 'error.c': None, 'expand.c': 'H', 'fault.c': None, 'io.c': None, 'macro.c': 'H', 'main.c': 'H', 'msg.c': None, 'name.c': None, 'print.c': 'H', 'service.c': 'H', 'setbrk.c': None, 'stak.c': None, 'string.c': 'H', 'word.c': 'H', 'xec.c': 'H'}; model rules without a c2x letter: none
+v7fix: binary 18296 B, 554 s wall clock
+== B sh bau rc=0 558 s
+== v7fix
+header   original: text 16746 data 1534 bss 330 syms 0   built: text 16746 data 1534 bss 330 syms 0
+bytes    18280 of 18280 equal at the same offset (built image 18280 B)  => BYTE-IDENTICAL
+== B sh vergleich rc=0
+xcc build of ed: -XpcmzkwWs73tr56andgoquvE; model rules without a c2x letter: {'R81': 2, 'R82': 2, 'R84': 4, 'R85': 1, 'R86': 1, 'R87': 2, 'R88': 2, 'R89': 1, 'R90': 1, 'R91': 1}
+neu_x: binary 11472 B, 147 s wall clock
+== B ed bau rc=0 151 s
+== neu_x
+header   original: text 11222 data 234 bss 4900 syms 0   built: text 11222 data 234 bss 4900 syms 0
+bytes    11456 of 11456 equal at the same offset (built image 11456 B)  => BYTE-IDENTICAL
+== B ed vergleich rc=0
+xcc build of ls: -XpcmzkwWs73tr546eandgoquv; model rules without a c2x letter: none
+neu_x: binary 8260 B, 44 s wall clock
+== B ls bau rc=0 48 s
+== neu_x
+header   original: text 7540 data 704 bss 3840 syms 0   built: text 7540 data 704 bss 3840 syms 0
+bytes    8244 of 8244 equal at the same offset (built image 8244 B)  => BYTE-IDENTICAL
+== B ls vergleich rc=0
+finished

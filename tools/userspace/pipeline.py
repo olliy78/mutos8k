@@ -76,7 +76,10 @@ PROGRAMME = {
                 [V7INC + "sys/" + h for h in ("param.h", "ino.h", "filsys.h", "fblk.h", "dir.h")]),   # not V7: doc/userspace/cmd_s3b5.md
     "mt": ("bin", "mt", "userspace/mt/mt.c", []),   # not V7: doc/userspace/cmd_s5.md
     "tar": ("bin", "tar", "userspace/tar/tar.c", [V7INC + "sys/dir.h"]),   # not V7: doc/userspace/cmd_s5.md
-    "adb": ("bin", "adb", "userspace/adb", []),   # doc/userspace/cmd_s5.md
+    # adb: V7 sources + MUTOS changes (doc/userspace/wk_a1.md); the MUTOS /usr/include lacks sys/param.h, dir.h, reg.h, user.h and setjmp.h:
+    # defs.h includes the kernel headers (kernel/h, measured layouts, flat next to the source) and V7 setjmp.h
+    "adb": ("bin", "adb", "userspace/adb",
+            ["kernel/h/" + h for h in ("types.h", "param.h", "dir.h", "reg.h", "user.h")] + [V7INC + "setjmp.h"]),
     "cc": ("usr", "bin/cc", "userspace/cc/cc.c", []),   # toolchain, holen/karte only: doc/userspace/wk_w0.md
     "ld": ("usr", "bin/ld", "userspace/ld/ld.c", []),   # toolchain, holen/karte only: doc/userspace/wk_w0.md
     "as": ("usr", "bin/as", "userspace/as", []),   # toolchain, linking skeleton: doc/userspace/wk_w7c.md
@@ -118,6 +121,10 @@ C2_AUS = {"ld": {"R32", "R43"},
          "tar": {"R%d" % k for k in range(1, 92)},
          # W10ag: c0 and cc are modelled by c2_c0_s (R130-R133) / c2_cc_s (R93-R96) ONLY (c2_emu_s c0=True / cc=True ignore the general rules), so c2x gets
          # no general letter for them (xpush/--auto gave c0 all letters and c2x applied R4 etc. where the model does not)
+         # A1b: adb, like c1 and c2 (the shipped c2 built it): ALL model rules off (measured: with all general letters 42 of 85 functions G, wk_a1b.md)
+         # A3: except R130 (`inc SP,#%A ; push` -> `inc SP,#%8 ; ld @SP,x`, c2x letter b of the variant c2xc0): the original has the merged form in unox (`exit(16)`
+         # behind the 5-argument execl; the shipped c2's atoh knows no capital hex digit).  One site in adb (measured: the 12 functions equal with it, unox differs without).
+         "adb": ({"R%d" % k for k in range(1, 134)} - {"R130"}) | {"R5T"},
          "c0": {"R%d" % k for k in range(1, 101)},
          # W10ah: for cc R93-R96 stay ON (c2x letter y, c2_cc_s); everything else is off
          "cc": {"R%d" % k for k in range(1, 101)} - {"R93", "R94", "R95", "R96"},
@@ -160,7 +167,7 @@ C2_MIT_C1 = ("c1", "cmp", "icheck", "dcheck", "dd", "getty")
 
 def c2_aus(name):
     """Set of c2 rules switched off for program NAME."""
-    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
+    return C2_AUS.get(name, set()) | (set() if name == "sh" else C2_NUR_SH) | (set() if name == "ld" else C2_NUR_LD) | (set() if name == "c0" else C2_NUR_C0 - {"R130"} if name == "adb" else C2_NUR_C0) | (set() if name == "cc" else C2_NUR_CC) | (set() if name == "convert" else C2_NUR_CV) | (set() if name == "ed" else C2_NUR_ED) | (set() if name == "cpp" else C2_NUR_CPP) | (set() if name in C2_MIT_C1 else C2_NUR_C1) | (set() if name == "mkfs" else C2_NUR_MK)
 
 
 def pfad(name, *teile):
@@ -304,9 +311,7 @@ def xcc_einstellung(name, v):
     # W7w (experiment): XCC_C2X_VAR / XCC_EXTRA_LETTERS select another c2x variant and add letters (e.g. c2xas + D for `as`)
     var = os.environ.get("XCC_C2X_VAR", var)
     fl += os.environ.get("XCC_EXTRA_LETTERS", "")
-    fremd = set(fl) & set("".join(c2gegen.GRUPPENBUCHSTABEN.values())) - set(c2gegen.variante_erlaubt(var))
-    if fremd:
-        raise SystemExit("%s: flags %s need another c2x variant than %s" % (name, "".join(sorted(fremd)), var))
+    xcc_pruefe_flags(name, fl, var)     # K1: one check for all group letters (was inline, same message)
     bins = {"xcc": os.path.join(U.REPO, "userspace", "cc", "work", "bau", "xcc_c2_s.bin"),
             "c2x": c2gegen.c2x_bin(var)}
     for b in bins.values():
@@ -315,8 +320,23 @@ def xcc_einstellung(name, v):
     return dict(bins, flags=fl)
 
 
+# A3: the module of `adb` that holds the one site of R130 (c2x letter b): format.c, function unox
+ADB_B_MODULE = ("format.c",)
 # W7w: the modules of `as` that hold a site of the c2xas rules (letter D): mkpair (as_misc), yylex (as_lex), cpool (as_dir)
 AS_D_MODULE = ("as_misc.c", "as_lex.c", "as_dir.c")
+
+
+def xcc_pruefe_flags(name, flags, var=None):
+    """K1: the host side of `xdeny` for ALL group letters (c2x itself refuses only f h i j y b l V; E P 1 2 M H B K D it ignores silently):
+    a letter of a rule group that the c2x variant of the program lacks aborts the build.  `flags` is a string or a {module: string|None} dict."""
+    import c2gegen
+    var = var or os.environ.get("XCC_C2X_VAR", c2gegen.c2x_variante(name))
+    alle = set("".join(c2gegen.GRUPPENBUCHSTABEN.values()))
+    erlaubt = set(c2gegen.variante_erlaubt(var))
+    for f, fl in (flags.items() if isinstance(flags, dict) else [("*", flags)]):
+        fremd = (set(fl or "") & alle) - erlaubt
+        if fremd:
+            raise SystemExit("%s: flags %s (%s) need another c2x variant than %s" % (name, "".join(sorted(fremd)), f, var))
 
 
 def xcc_je_modul(name, v, ar, einst):
@@ -326,7 +346,9 @@ def xcc_je_modul(name, v, ar, einst):
     (F5).  Modules with a site keep the program's full letter set (as before W10y).  Single-file programs and missing .s texts: unchanged."""
     import c2gegen
     if name == "c1":       # W6: plain cc -O everywhere; only c12.c has the one BIT site c2x must undo (letter B of c2xc1)
-        return dict(einst, flags={"c10.c": "B", "c11.c": None, "c12.c": "B", "c13.c": None})
+        fl = {"c10.c": "B", "c11.c": None, "c12.c": "B", "c13.c": None}
+        xcc_pruefe_flags(name, fl)
+        return dict(einst, flags=fl)
     bd = os.path.join(ar, "bau", "neu_s")
     if not os.path.isdir(bd):       # W10ar: sh is built from the variant v7fix (plain cc -O texts in v7fix_s)
         bd = os.path.join(ar, "bau", "v7fix_s")
@@ -345,10 +367,15 @@ def xcc_je_modul(name, v, ar, einst):
         fl[f] = einst["flags"] if any(k in c2gegen.FLAGBUCHSTABE for k in cnt) else None
         if fl[f] is not None and f[:-2] in c2gegen.SHARE_MODS:
             fl[f] += "S"        # W10z: shared strings above a heap use of XTHR (as_code fits only with them)
+    if name == "adb":       # A3: the host model has no R130 (c2_c0_s only), but format.c (unox: `inc SP,#%A ; push`) needs c2xc0 -xb; the other modules stay plain
+        for f in ADB_B_MODULE:
+            if f in fl:
+                fl[f] = einst["flags"]
     if name == "as":        # W7w (13th step): the modules with a rule of c2xas (letter D) go through c2x even without a model site;
         for f in AS_D_MODULE:       # measured on the host: with the as letters and without D the output equals the shipped c2 (byte for byte)
             if f in fl:
                 fl[f] = (fl[f] or einst["flags"]) + "D"
+    xcc_pruefe_flags(name, fl)      # K1: also the per-module letters (c1: B, adb: b, as: D) against the variant
     return dict(einst, flags=fl)
 
 
@@ -410,7 +437,7 @@ def cmd_xccgap(a):
 # W10al: programs that were measured BYTE-IDENTICAL with `bau --xcc --libc alt` (reports wk_w10s .. wk_w10ak2); the regression list of
 # `xccalle`.  W7w (15th step): `as` is byte-identical too (35798 of 35798) and is in the list.
 XCC_GLEICH = ("echo rm wc cat df size chmod chown clri ln mkdir mknod rmdir pwd kill who stty umount mount "
-              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1 as").split()   # W7w15: + as; W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
+              "init login ls hex pstat mv ncheck nm ar cp date strip od pr ps tar ld cc c0 convert passwd ed cpp c2 cmp dd dcheck icheck mt mkfs sync getty sh c1 as adb").split()   # A5 (plan 59): + adb; W7w15: + as; W10aq: + c2; W10al2: + ed (c2xed); W10am2: + cpp (c2xcpp)
 XCC_STICHPROBE = ()       # programs not yet byte-identical (none since W7w step 15)
 # W10ar: sh is built from the V7 source variant v7fix (doc/userspace/sh.md): bau --variante v7fix gives work/bau/v7fix.bin, compared with --ist v7fix
 XCC_VARIANTE = {"sh": "v7fix"}

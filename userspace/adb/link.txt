@@ -1,0 +1,18 @@
+# link order of /usr/bin/adb = V7 `cc -o adb *.o` (the shell sorts the .o names; dummy.c is not linked), measured against the
+# original binary in doc/userspace/wk_a0.md
+access.c
+command.c
+expr.c
+findfn.c
+format.c
+input.c
+main.c
+message.c
+opset.c
+opset2.c
+output.c
+pcs.c
+print.c
+runpcs.c
+setup.c
+sym.c

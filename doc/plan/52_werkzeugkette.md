@@ -58,7 +58,7 @@ Die Kette laeuft im Gast (K1, `doc/werkzeugkette/k1_cc_im_gast.md`); Quellen ab 
 | W6 | `c1` (V7 `c10.c`-`c13.c`, `c1.h`, Z8000-`table.s`, `cvopt`) | W0, nach W4 (gemeinsame Header-Kenntnis `c0.h`/`c1.h`) | gross |
 | W7 | `as` (Z8000-Assembler, yacc) | W2 (yacc-Befund) | sehr gross; Ergebnis A ist zulaessig |
 | W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel |
-| W9 | **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
+| W9 | **erledigt 2026-12-10 (W9a/W9b)** **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
 | W10 | **Angepasste Werkzeugkette: `cc` mit waehlbarem `c2`, `c2` mit Schaltern fuer aeltere Staende** (eingeplant 2026-11-18, Abschnitt 6a; Vorrang vor W11, Entscheidung Projektinhaber) | W5 (c2-Quelle), W5e (Gegenprobe), W6 (c1) | gross, in kleinen Schritten |
 | W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
 
@@ -153,7 +153,14 @@ Reihenfolge danach:
    gegen das Original, dann in `XCC_GLEICH`.
    **Gesamtziel:** alle 55 Programme in `PROGRAMME` mit xcc bytegleich (Stand 2026-12-03: 43; offen c1, as, adb und diese 9).
    adb ist noch nicht rekonstruiert (Z8000-Disassembler ohne Quelle, `cmd_s5.md`) und braucht zuerst eine Quellrekonstruktion.
-4. **Kleinkram (Restliste W10):**
+   **ERLEDIGT 2026-12-09 (Plan 59, A0-A5): adb mit xcc BYTEGLEICH (27754/27754 B) -- alle 55 Programme in `XCC_GLEICH`.**
+4. **Kleinkram (Restliste W10):**  *K1 2026-12-10 (`wk_k1.md`, Host):* passwd-Punkt war Fehlablesung (`neu_c2_s` bytegleich, R69 feuert), as_code-Punkt hinfaellig (`as_code.c noopt` seit W7w), sync erledigt (W10ar);
+   Host-`xdeny` fuer alle Gruppenbuchstaben (`xcc_pruefe_flags`), c2x-Patch vorbereitet (`wk_k1_xdeny.patch`, Gastbau K2); `xpush` ed/mkfs ohne `--spezial`, Host 68/71, cpp.cpp bleibt offen (Schleifenblock `cotoken`, R1/R4/R5-Knotenzahlen);
+   R80-R91/R113-R116 nach Lesen eher Regeln als Quellformen (*Annahme*), Schnipsel-Gastlauf K3.
+   *K2 2026-12-10 (`wk_k2.md`):* c2x lehnt fremde Gruppenbuchstaben selbst ab (Exit 1); alle 12 Varianten neu gebaut (je +60..96 B), in main `userspace/c2/work/bau` installiert (alte in `vor_k2/`);
+   Regression ohne Schalter 72/73 (`sh/fault` unter c2xc1 +9 B, schon vorher so); `xccalle` 55/55 bytegleich, Kernel `gesamtbau.py --xcc` 230/230, bootet.
+   *K3 2026-12-10 (`wk_k3.md`):* fuer R80-R91 und R113-R116 keine Quellform gefunden (34 Kandidaten an den getesteten Stellen; die Regelstellen stehen im V7-Text, der Unterschied liegt im aelteren c2); Regeln bleiben; R90 ist eine `x4cnt`-Folge.
+   **Punkt 4 damit abgeschlossen** bis auf `xpush` cpp.cpp (Modellluecke ohne Folgen fuer die Bytegleichheit, `wk_k1.md`).
    * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
    * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
    * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
@@ -162,6 +169,8 @@ Reihenfolge danach:
    * sync `libc_alt`.
 5. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
+   *W9a 2026-12-10 (`wk_w9a.md`):* `usr`/`cmd`-Diskette aus den im Gast gebauten Binaries (`w9.py`, Haken `MUTOS_USR_DISK`): Kernel 230/230 bytegleich + Boot, sh/ed/ls `--xcc` bytegleich (Diskette A und B mit eigener libc.a: 111/140 Glieder G); ohne `--xcc` Original-libc == B-libc (ls/ed/od); offen: `xccalle` 55/55 mit Diskette B.
+   *W9b 2026-12-10 (`wk_w9b.md`):* auch `root`-Diskette mit den 11 Gast-gebauten Root-Programmen (`MUTOS_ROOT_DISK`); **`xccalle` 55/55 BYTE-IDENTICAL** mit root + usr B + cmd; Kernel 230/230 bytegleich + Boot; libc: die 29 nicht-G-Glieder sind in Text/Daten/BSS/Relokation gleich, nur Symboltabellen verschieden (`w9_libc.py`) -- **W9 erledigt**.
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)

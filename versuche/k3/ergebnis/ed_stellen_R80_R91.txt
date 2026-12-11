@@ -1,0 +1,329 @@
+#1 ~~commands: (line 286)
+      test	_addr1
+      jr	ne	L35
+      ld	r2,_addr2
+      ld	_addr1,r2
+      L35:
+   - ld	r3,r12
+   + ld	r2,r12
+   + ld	r3,r2
+      xor	r2,r2
+      div	rr2,#%8
+      ex	r2,r3
+#2 ~~commands: (line 495)
+      call	_newline
+      ld	r2,_addr2
+      ld	r3,@r2
+      res	r3,#%0
+      ld	r2,r3
+   - cp	r3,_subnewa
+   + cp	r2,_subnewa
+      jr	eq	L69
+      push	@SP,#_Q
+      call	_error
+#3 ~~commands: (line 674)
+      cp	r2,#%E
+      jp	eq	L70
+      jr	L36
+      L6017:
+      cp	r2,#%1FFF
+   - jp	eq	L80
+   + jr	eq	L80
+      cp	r2,#%A
+      jp	eq	L71
+      cp	r2,#%C
+#4 ~~address: (line 704)
+      clr	-%E(FP)
+      L89:
+      ld	r3,-%E(FP)
+      mult	rr2,#%A
+      ld	-%E(FP),r3
+   - ld	r2,r3
+   + ld	r2,-%E(FP)
+      ld	r3,r11
+      add	r3,#-%30
+      add	r2,r3
+#5 ~~address: (line 747)
+      test	r12
+      jr	eq	L92
+      L6019:
+      inc	-%10(FP),#%1
+      L92:
+   - ld	r3,r11
+   + ld	r2,r11
+   + ld	r3,r2
+      xor	r2,r2
+      div	rr2,#%2
+      ex	r2,r3
+#6 ~~setall: (line 919)
+      ld	r2,_zero
+      inc	r2,#%2
+      ld	_addr1,r2
+      ld	r2,_dol
+      ld	_addr2,r2
+   - ld	r0,r2
+   - cp	r2,_zero
+   + ld	r0,_dol
+   + cp	r0,_zero
+      jr	ne	L130
+      ld	r2,_zero
+      ld	_addr1,r2
+#7 ~~onhup: (line 1141)
+      cp	r0,_zero
+      jr	ule	L173
+      ld	r2,_zero
+      inc	r2,#%2
+      ld	_addr1,r2
+   - ld	r2,r0
+   + ld	r2,_dol
+      ld	_addr2,r2
+      push	@SP,#%1B6
+      push	@SP,#L174
+#8 ~~rdelete: (line 1705)
+      ~a3:=r11
+      ld	r13,%4(FP)
+      ld	r12,%6(FP)
+      inc	r12,#%2
+      ld	r11,_dol
+   - ld	r2,r11
+   + ld	r2,_dol
+      ld	r5,r12
+      sub	r5,r13
+      exts	rr4
+#9 ~~putline: (line 1867)
+      ld	r2,r13
+      clrb	@r2
+      ld	_linebp,r12
+      L282:
+      ld	r11,_tline
+   - ld	r2,r11
+   + ld	r2,_tline
+      ld	r3,r12
+      sub	r3,#_linebuf
+      inc	r3,#%3
+#10 ~~substitu: (line 2359)
+      ld	r2,r11
+      ld	r5,_zero
+      sub	r5,-%10(FP)
+      exts	rr4
+      div	rr4,#%2
+   - add	r2,r5
+   + ld	r3,r5
+   + add	r2,r3
+      ld	r11,r2
+      ld	r2,r12
+      ld	r3,r11
+#11 ~~dosub: (line 2529)
+      ldb	rl3,@r2
+      xorb	rh3,rh3
+      and	r3,#%FF
+      ld	r2,r3
+      ld	-%E(FP),r2
+   + test	r2
+      jr	eq	L381
+      ld	r0,-%E(FP)
+      cp	r0,#%26
+#12 ~~dosub: (line 2550)
+      ld	r0,-%E(FP)
+      cp	r0,#%31
+      jr	mi	L383
+      ld	r2,_nbra
+      add	r2,#%31
+   - cp	r2,-%E(FP)
+   + cp	r2,r0
+      jr	le	L383
+      ld	r2,-%E(FP)
+      sla	r2,#%1
+#13 ~~move: (line 2664)
+      ld	r11,_dol
+      ld	r3,_zero
+      sub	r3,-%E(FP)
+      exts	rr2
+      div	rr2,#%2
+   - ld	-%10(FP),r3
+   + ld	r2,r3
+   + ld	-%10(FP),r2
+      ld	r2,r12
+      sla	r3,#%1
+      add	r2,r3
+#14 ~~move: (line 2666)
+      sub	r3,-%E(FP)
+      exts	rr2
+      div	rr2,#%2
+      ld	-%10(FP),r3
+      ld	r2,r12
+   + ld	r3,-%10(FP)
+      sla	r3,#%1
+      add	r2,r3
+      ld	r12,r2
+#15 ~~compile: (line 2978)
+      ldb	rl2,-%1(r11)
+      xorb	rh2,rh2
+      cp	r2,r12
+      jr	ge	L445
+      ldb	rl2,-%1(r11)
+   + xorb	rh2,rh2
+      inc	r2,#%1
+      ldb	@r11,rl2
+      inc	r11,#%1
+#16 ~~execute: (line 3077)
+      jr	L460
+      L456:
+      ld	r0,%6(FP)
+      cp	r0,_zero
+      jr	eq	L9095
+   - ld	r2,r0
+   + ld	r2,%6(FP)
+      push	@SP,@r2
+      call	_getline
+      inc	SP,#%2
+#17 ~~execute: (line 3098)
+      L462:
+      ldb	rl2,@r12
+      xorb	rh2,rh2
+      cp	r2,#%2
+      jr	ne	L470
+   - ldb	rl2,%1(r12)
+   - ld	r11,r2
+   + ldb	rl0,%1(r12)
+   + xorb	rh0,rh0
+   + ld	r11,r0
+      L466:
+      ldb	rl2,@r13
+      xorb	rh2,rh2
+#18 ~~advance: (line 3271)
+      sla	r4,#%1
+      add	r4,#_braslis
+      ld	r5,@r3
+      sub	r5,@r4
+      ld	r3,r5
+   - add	r2,r5
+   + add	r2,r3
+      ld	r13,r2
+      jp	L475
+      L492:
+#19 ~~advance: (line 3302)
+      sla	r4,#%1
+      add	r4,#_braslis
+      ld	r5,@r3
+      sub	r5,@r4
+      ld	r3,r5
+   - add	r2,r5
+   + add	r2,r3
+      ld	r13,r2
+      L494:
+      push	@SP,r13
+#20 ~~advance: (line 3330)
+      sla	r4,#%1
+      add	r4,#_braslis
+      ld	r5,@r3
+      sub	r5,@r4
+      ld	r3,r5
+   - sub	r2,r5
+   + sub	r2,r3
+      ld	r13,r2
+      jr	L496
+      L499:
+#21 ~~cclass: (line 3460)
+      ~~cclass:
+      E
+      call	csv
+      ld	r13,%4(FP)
+      ~set:=r13
+   - ldb	rl2,%7(FP)
+   - xorb	rh2,rh2
+   - ld	r12,r2
+   + ldb	rl0,%7(FP)
+   + xorb	rh0,rh0
+   + ld	r12,r0
+      ~c:=r12
+      ~af:=%8
+      ~n:=r11
+#22 ~~crblock: (line 3656)
+      ~n2:=%FFF0
+      ~t1:=r12
+      ~t2:=r11
+      ~t3:=r10
+      ld	r12,%4(FP)
+   - ld	r11,r12
+   + ld	r11,%4(FP)
+      add	r11,#%100
+      ld	r10,r12
+      add	r10,#%200
+#23 ~~crblock: (line 3658)
+      ~t2:=r11
+      ~t3:=r10
+      ld	r12,%4(FP)
+      ld	r11,r12
+      add	r11,#%100
+   - ld	r10,r12
+   + ld	r10,%4(FP)
+      add	r10,#%200
+      ld	r2,%C(FP)
+      and	r2,#%FF
+#24 ~~crinit: (line 3810)
+      ~pf:=%FFEA
+      ~random:=%FFE8
+      ~buf:=%FFDA
+      ~seed:=%FFD6
+      ld	r13,%6(FP)
+   - ld	r12,r13
+   + ld	r12,%6(FP)
+      add	r12,#%100
+      ld	r11,r13
+      add	r11,#%200
+#25 ~~crinit: (line 3812)
+      ~buf:=%FFDA
+      ~seed:=%FFD6
+      ld	r13,%6(FP)
+      ld	r12,r13
+      add	r12,#%100
+   - ld	r11,r13
+   + ld	r11,%6(FP)
+      add	r11,#%200
+      ld	r2,%4(FP)
+      testb	@r2
+#26 ~~crinit: (line 3967)
+      xorb	rh7,rh7
+      exts	rr6
+      ldl	rr4,rr6
+      addl	rr2,rr4
+      ldl	-%2A(FP),rr2
+   - ldl	rr6,rr2
+   + ldl	rr6,-%2A(FP)
+      extsl	rq4
+      divl	rq4,#%FFF1
+      ldl	rr2,rr4
+#27 ~~crinit: (line 3971)
+      ldl	-%2A(FP),rr2
+      ldl	rr6,rr2
+      extsl	rq4
+      divl	rq4,#%FFF1
+      ldl	rr2,rr4
+   - ld	-%18(FP),r3
+   + ld	r2,r3
+   + ld	-%18(FP),r2
+      ld	r2,#%FF
+      sub	r2,r10
+      ld	-%10(FP),r2
+#28 ~~crinit: (line 3975)
+      ldl	rr2,rr4
+      ld	-%18(FP),r3
+      ld	r2,#%FF
+      sub	r2,r10
+      ld	-%10(FP),r2
+   + ld	r3,-%18(FP)
+      and	r3,#%FF
+      ld	r4,r2
+      inc	r4,#%1
+#29 ~~crinit: (line 3976)
+      ld	-%18(FP),r3
+      ld	r2,#%FF
+      sub	r2,r10
+      ld	-%10(FP),r2
+      and	r3,#%FF
+   - ld	r4,r2
+   + ld	r4,-%10(FP)
+      inc	r4,#%1
+      exts	rr2
+      div	rr2,r4

@@ -134,9 +134,22 @@ def test_sh_rules_are_off_for_other_programs():
     assert n["R13"] == 1
 
 
+def test_adb_c2x_nur_r130_buchstabe_b():
+    """A3: adb is built by the shipped c2 (all model rules off) except R130 (`inc SP,#%A ; push` -> `inc SP,#%8 ; ld @SP,x`, unox):
+    c2x letter b of the variant c2xc0, and only format.c goes through c2x."""
+    import c2gegen
+    import pipeline as P
+    import xcc
+    assert c2gegen.c2x_variante("adb") == "c2xc0"
+    assert c2gegen.c2x_flags("adb", xcc.REGELN, ("R3",)) == "b"
+    assert "R130" not in P.c2_aus("adb") and {"R131", "R132", "R133"} <= P.c2_aus("adb")
+    assert "R130" in P.c2_aus("cat")          # other programs are unchanged
+    assert P.ADB_B_MODULE == ("format.c",)
+
+
 def test_xccalle_liste_und_parser():
     import pipeline as P
-    assert len(P.XCC_GLEICH) == len(set(P.XCC_GLEICH)) == 54
+    assert len(P.XCC_GLEICH) == len(set(P.XCC_GLEICH)) == 55
     assert all(n in P.PROGRAMME for n in P.XCC_GLEICH + list(P.XCC_STICHPROBE))
     z = P.xcc_zeile("x", "== neu_x\nbytes    10 of 12 equal at the same offset (built image 12 B)\n", 1)
     assert z == ("x", 10, 12, False)

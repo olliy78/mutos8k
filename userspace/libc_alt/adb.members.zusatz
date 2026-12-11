@@ -1,0 +1,6 @@
+# Hand-made corrections for adb.members (read by `libc_alt.py members adb`).
+# fakcu (weak _cleanup stub, one `ret`, 5154..5156) lies at the end of the ctime member of the guessed cut; split it off like in sync/sh.
+ctime bis=5154 exp=_ctime@4CD6,_localti@4CEE,_gmtime@4E20,_asctime@4FBA,_dysize@50E0
++ fakcu 5154 5156 exp=__cleanu@5154 src=S
+# crt0 stores _environ at 7832 (adb.lst 001E); members_auto guessed 783C
+extern _environ 7832 2

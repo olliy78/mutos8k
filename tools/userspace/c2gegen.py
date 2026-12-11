@@ -118,7 +118,7 @@ VARIANTEN = {"c2x": ("C2X",),                                   # base variant: 
              "c2xas": ("C2X", "C2X_AS"),                        # W7w: as (D), mkpair rule `and rN,#%FFFF` (c2x_as/c27.c, 11th step)
              "c2xall": ("C2X", "C2X_LD", "C2X_CC", "C2X_C0")}   # regression variant: the groups of ld, cc, c0 (the W10ai c2x).  NOT C2X_CV: c20.c with all four groups overflows the symbol table of `as` (measured W10ak, "symbol table overflow"); convert is run with c2xcv
 GRUPPENBUCHSTABEN = {"C2X_LD": "fhij", "C2X_CC": "y", "C2X_C0": "bl", "C2X_CV": "V", "C2X_ED": "E", "C2X_CPP": "P", "C2X_C1": "12MHB", "C2X_K": "K", "C2X_AS": "D"}
-PROGRAMM_VARIANTE = {"c1": "c2xc1", "cmp": "c2xc1", "icheck": "c2xc1", "dcheck": "c2xc1", "dd": "c2xc1", "getty": "c2xc1", "mkfs": "c2xc1", "sh": "c2xc1", "ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz", "as": "c2xas"}
+PROGRAMM_VARIANTE = {"c1": "c2xc1", "cmp": "c2xc1", "icheck": "c2xc1", "dcheck": "c2xc1", "dd": "c2xc1", "getty": "c2xc1", "mkfs": "c2xc1", "sh": "c2xc1", "ld": "c2xld", "cc": "c2xcc", "c0": "c2xc0", "convert": "c2xcv", "ed": "c2xed", "cpp": "c2xcpp", "c2": "c2xhz", "as": "c2xas", "adb": "c2xc0"}
 
 
 def c2x_variante(name):
@@ -370,14 +370,15 @@ def xpush(namen, regeln=("R1",), extra=(), global_=False, spezial=False):
             # W10ag: tar/cc/c0 are modelled by their own rule functions ONLY (as in pipeline.py; c2x has the letter v for R92 and none for the rest), so the
             # model call needs tar/cc/c0=True, otherwise R92 is missing (tar).  mkfs/ed add letterless rules (R49-R59, ed rules) on top of the general ones:
             # only with spezial=True (--spezial), they would show as differences that are known gaps (xcc_luecken).
-            y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), spezial and n == "mkfs", spezial and n == "ed", n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
+            sp_mkfs, sp_ed = (spezial or "R49" in akt) and n == "mkfs", (spezial or "R80" in akt) and n == "ed"   # K1: the letterless program rules count whenever the rule set holds them (E, M)
+            y, c = U.c2_emu_s(s, (alle - akt) | (set(P.c2_aus(n)) & {"R5T"}), sp_mkfs, sp_ed, n == "tar", n == "cc", n == "c0")   # W10t: R5T (pr) is not a counter key
             if n == "ld":   # W10af: R97-R100 are model rules of ld only (c2_ld_s), applied after c2_emu_s
                 y, _c3 = U.c2_ld_s(y)
             if n == "cpp" and "R101" in akt:   # W10am: R101-R109, R111, R112 are the c2x group P (c2_cpp_s after c2_emu_s); R110 (one jr -> jp) has no letter
                 y, _c3 = U.c2_cpp_s(y, False)
                 y, _c3 = U.c2_cpp_hz(y)   # W10am2: R117, the third member of a compare chain keeps its xorb (c2x -xP in rmove)
             tag = "off:" + ",".join(aus_gr) if aus_gr else "off:-"
-            if spezial and n == "ed":
+            if sp_ed:
                 # W10al2: R90 of the model rewrites the loop of main() under label numbers of its own (L9003 for c2x's L12): same code, other names
                 y, sn = relabel(y), relabel(sn)
             if y == sn:

@@ -750,9 +750,12 @@ def zusatz_anwenden(txt, pfad):
         if len(t) > 1 and (t[0], t[1]) in ersatz:
             z = ersatz[(t[0], t[1])]
         if t and t[0] in zus and len(t) > 2 and not t[0] in ("common", "extern"):
+            z0 = dict(zus[t[0]])
+            t[1], t[2] = z0.pop("von", t[1]), z0.pop("bis", t[2])    # A1b: `von=`/`bis=` move a member's boundaries (adb: fakcu cut out of ctime)
+            zus_t = z0
             opt = [x.split("=", 1) for x in t[3:]]
             keys = {k for k, _v in opt}
-            neu = [(k, zus[t[0]].get(k, v)) for k, v in opt] + [(k, v) for k, v in zus[t[0]].items() if k not in keys]
+            neu = [(k, zus_t.get(k, v)) for k, v in opt] + [(k, v) for k, v in zus_t.items() if k not in keys]
             z = " ".join(t[:3] + ["%s=%s" % kv for kv in neu])
         out.append(z)
     return "\n".join(out)
