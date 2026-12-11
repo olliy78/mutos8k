@@ -120,8 +120,9 @@ def schreiben(kern, out, roh=False, pad=0):
 
 
 # ---------------------------------------------------------------- UDOS side
-def udos_lauf(out, transfer, mkern_cmd="MKERN", extra=None, frist=3000000000):
-    """Copy of the boot disk + MKERN, boot UDOS, run MKERN; returns (boot copy, screen text)."""
+def udos_lauf(out, transfer, mkern_cmd="MKERN", marker="MKERN OK", frist=6000000000, cat=True):
+    """Copy of the boot disk + MKERN, boot UDOS, run MKERN (wait for `marker` on the screen), then CAT.
+    Returns (boot copy, log text)."""
     boot = os.path.join(out, "udos.hfe")
     shutil.copyfile(guest_disk("a5120_mutos8000_boot_udos_k5601.hfe"), boot)
     tr = os.path.join(out, "transfer_udos.hfe")
@@ -130,12 +131,15 @@ def udos_lauf(out, transfer, mkern_cmd="MKERN", extra=None, frist=3000000000):
     st = tempfile.mkdtemp(prefix="mkern_put_")
     try:
         shutil.copyfile(MKERN_BIN, os.path.join(st, "MKERN"))
+        # NOTE: --entry is read as decimal unless it starts with 0x; --segment and --mem are hex
         run(dt(), "put", boot, os.path.join(st, "MKERN"), "--type", "P", "--entry", "0x4000",
             "--segment", "4000+%04X" % n, "--mem", "4000:5FFF:0080")
     finally:
         shutil.rmtree(st, ignore_errors=True)
-    z = ["g 80000000", "mount B %s udos_ss77" % tr, "lp 0x2653 [IY+0] [IY+1] [IY+4]w [IY+10]",
-         "keys %s\\r" % mkern_cmd, "g %d" % frist, "screen", "q"]
+    z = ["g 80000000", "mount B %s udos_ss77" % tr, "keys %s\\r" % mkern_cmd, 'gscreen "%s" %d' % (marker, frist), "g 2000000", "screen"]
+    if cat:
+        z += ["keys CAT\\r", "g 600000000", "screen"]
+    z.append("q")
     skript = os.path.join(out, "udos.dbg")
     open(skript, "w").write("\n".join(z) + "\n")
     log = os.path.join(out, "udos.log")
@@ -195,11 +199,17 @@ def main(argv):
         tr, img, log = schreiben(a.arg[0], a.out, a.roh, a.pad)
         boot, text = udos_lauf(a.out, tr)
         erg = pruefe_udos(boot, img, a.out)
-        print(text[-1500:])
+        scr = [z for z in text.splitlines() if z.startswith("  |") and z.strip("  |.") ]
+        print("\n".join(z for z in scr if "MKERN" in z or "mutos" in z or "transfer" in z or "ABORT" in z or "ERROR" in z))
         print({k: v for k, v in erg.items() if k not in ("fileinfo", "ls")})
         print(erg["fileinfo"])
-        print("expected sum16 %04X len %d" % (summe16(img), len(img)))
-        return 0 if erg["gleich"] else 1
+        print("expected: %d bytes, sum16 %04X" % (len(img), summe16(img)))
+        ok = erg["gleich"] and "ohne Befund" in erg["check"]
+        if a.boot:
+            import gesamtbau
+            ok &= bool(gesamtbau.boot_pruefen(os.path.join(a.out, "bt"), b"", lade=boot))
+        print("RESULT:", "OK" if ok else "FAILED")
+        return 0 if ok else 1
     return 0
 
 
