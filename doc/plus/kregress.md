@@ -275,3 +275,131 @@ Abnahme R1, Gruppe ALT (14 Tests, 0 Abweichungen), *gemessen* 2026-12-11 (Arbeit
 | Plus `disks/gebaut/mutos_1216.plus-54d` (sha256 fb5e0d40...) ueber `pytest` mit `K1520_PLUS_KERNEL` | 81 s | 124 s (6 Tests, inkl. Stufe 0 und Aufbau der Disketten) |
 
 Der Gastlauf ist damit deutlich kuerzer als die ~5 Min. der Planannahme; die Dauer wird mit R2/R3 (mehr Tests) wachsen.
+
+## 6. Testprogramme I: PROC, SIG, PIPE, MEM (AP R2)
+
+Stand 2026-12-11.  Quellen `userspace/kregress/src/*.c` (K&R-C fuer das MUTOS-`cc`, ASCII, Englisch), gebaute Binaerdateien `userspace/kregress/fertig/NAME.bin` +
+`NAME.quelle` (Zeile 1: sha256 der Quelle, bei `kproc` zusaetzlich `kgetppid.s`; Zeile 2: `werkzeug <sha256>` der Gast-Werkzeugkette, wie `erg.py`).
+Bau: `python3 -I tools/plus/kregress.py bauen [NAME ...] [--neu] [--arbeit DIR]` (Gastbau mit `cc -O -s`, ein Gastlauf je Programm, parallel; aktuelle
+Binaerdateien werden uebersprungen; benutzt `erg.werkzeug_hash`/`erg._quelle_text` und `uspace.gast_bauen`, ohne diese Dateien zu aendern).  Bauzeit *gemessen*
+55-105 s je Programm (parallel, Wanduhr).  Stufe 0 (`kregress.py stufe0`, pytest `-m "not gast"`) prueft `quellhash(NAME) == .quelle Zeile 1`.
+
+Ausgabe je Pruefung eine Zeile: `name: ok`, `name: rc=-1 errno=N` (unerwarteter Systemaufruffehler) oder `name: FAIL got=X want=Y` (falscher Wert;
+das ist eine Erweiterung der im Plan genannten zwei Formen).  Letzte Zeile jedes Programms `end: ok` (Programm lief bis zum Ende; ein Absturz oder Haenger
+laesst sie weg).  Aufruf im Gast: `/mnt/NAME >/tmp/<test> 2>&1`; `kfork` und `kpipe` schreiben Zahlen nach stderr in `/tmp/<test>_i` (Infodatei, nicht
+verglichen).  Bis R4 Soll-Dateien aufnimmt, beurteilt die Uebergangsregel `zeilen` (`kregress.zeilen_regel`) die Tests: jede Zeile `name: ok`, letzte Zeile
+`end: ok`.  `kregress.py lauf` legt die rohen Ergebnisdateien nach `<arbeit>/ergebnis/` ab.
+
+Katalog (alle Stufe 1): `proc`, `fork` (Gruppe PROC), `sig` (SIG), `pipe` (PIPE), `mem` (MEM).  Alle Programme laufen als root; "zweiter Benutzer" nur
+ueber `setuid(1000)` im Kind (Plan 60 §8.2).  Dateien in `/tmp` nur `core` (wird entfernt); die Programme brauchen kein eigenes Verzeichnis, weil sie
+ausser `core` nichts anlegen (Abweichung vom Plan: kein Verzeichnis, da die Wurzeldiskette weder `mkdir` noch `rm` hat und nichts zu raeumen bleibt).
+
+Hilfsmittel: das Gast-`libc` hat kein `getppid` (nur `getpid`, der Wert in `r5` geht verloren); `src/kgetppid.s` (3 Befehle, gleiche Form wie `userspace/libc/getpid.s`)
+liefert ihn aus dem zweiten Ergebnis von Systemaufruf 20 (`sys4.c`: `r_val2 = p_ppid`).
+
+### 6.1 `kproc` (PROC)
+
+| Zeile | Pruefung |
+|---|---|
+| `wait_nochild` | `wait()` ohne Kinder: -1, `ECHILD` (10) |
+| `fork_wait_pid`, `fork_exit_stat` | Kind `exit(7)`; `wait` liefert die Pid des Kindes, Status = `7 << 8` |
+| `pid_child_self`, `pid_child_ppid`, `pid_distinct` | Kind meldet ueber eine Pipe `getpid()` (= Rueckgabe von `fork`) und `getppid()` (= Pid des Vaters); Pids verschieden, Kind-Pid > 1 |
+| `exec_status` | Kind startet `/mnt/kproc exit42` per `execl`; Exitstatus 42 kommt durch `exec` zurueck |
+| `exec_noent`, `exec_noexec` | `exec` einer fehlenden Datei: -1 `ENOENT` (2); einer Datei ohne Ausfuehrrecht (`/etc/passwd`): -1 `EACCES` (13) |
+| `exec_bigargs` | `execve` mit 50 Argumenten zu je 80 Zeichen (4050 Byte, unter `NCARGS` 5120) und einer Umgebungsvariablen; das Kind prueft jedes Zeichen und `getenv` |
+| `exec_toobig` | 70 Argumente zu je 80 Zeichen (5670 Byte): `execve` -1 `E2BIG` (7), das Kind meldet 60 + errno im Exitstatus |
+| `zombie_present`, `zombie_gone` | beendetes Kind bleibt bis `wait` in der Tabelle (`kill(pid,0)` = 0, nach 1 s Wartezeit), danach `kill` -1 `ESRCH` (3) |
+| `wait_three`, `wait_none_left` | drei Kinder mit Exitcodes 1, 2, 3: alle drei Pids mit richtigem Status eingesammelt (Reihenfolge egal), dann `ECHILD` |
+| `orphan_init` | Enkel, dessen Vater endet, meldet nach 2 s `getppid()`: 1 (`init`) |
+| `nice_ret` | im Kind: `nice(5)` und `nice(-3)` als root liefern 0; als Nicht-root (`setuid(1000)`) liefert `nice(-10)` -1 `EPERM` (der Kernel ruft `suser()`, das `u_error` setzt) |
+
+Nicht geprueft (Annahme Plan 60: nur "nice"-Aufruf, kein Messen der Wirkung): die Wirkung von `nice` auf die Zuteilung (nicht deterministisch messbar ohne `ps`-Spalte `PRI`).
+
+### 6.2 `kfork` (PROC)
+
+Kinder blockieren in `read` auf einer Pipe und gehen, sobald der Vater das Schreibende schliesst; der Vater sammelt alle ein und prueft, dass `fork` danach wieder geht.
+
+| Zeile | Pruefung |
+|---|---|
+| `fork_root_limit` | als root `fork` bis zum Fehler: errno 11 (`EAGAIN`, Tabelle voll) oder 12 (`ENOMEM`, Swap voll) |
+| `fork_root_count` | 5 bis 29 Kinder passten |
+| `fork_root_reaped` | alle Kinder sauber (Status 0) eingesammelt |
+| `fork_again` | danach `fork`/`wait` wieder moeglich |
+| `fork_user_limit`, `fork_user_reaped`, `fork_user_count` | dasselbe als `setuid(1000)`-Kind (MAXUPRC 15): Grenzfehler 11 oder 12, alle sauber, 5 bis 14 Kinder |
+| `fork_final` | nach beiden Phasen ist alles frei |
+
+**Fund auf dem Originalkernel:** die Grenze ist **nicht** NPROC/MAXUPRC, sondern der Swap: `fork` bricht mit `ENOMEM` (12) ab (`sys1.c`: `malloc(swapmap, size)`, Swap nur 244 Bloecke), als root nach
+12 Kindern, als Benutzer nach 11 (Infodatei `fork_i`).  `EAGAIN` ueber NPROC 30 / MAXUPRC 15 ist mit Programmen dieser Groesse auf dem Originalkernel nicht erreichbar.  Deshalb akzeptieren die Pruefungen 11 oder 12;
+die Soll-Aufnahme (R4) friert fest, was der jeweilige Kernel liefert (Plus-Kernel mit mehr Swap koennte `EAGAIN` liefern; dann Soll `plus` mit Begruendung).  Die Zahlen der Infodatei haengen von den laufenden Prozessen und der
+Programmgroesse ab und werden nicht verglichen.
+
+### 6.3 `ksig` (SIG)
+
+Wait-Status: niedrige 7 Bit = Signal, `0200` = Speicherabzug, Bits 8..15 = Exitcode.
+
+| Zeile | Pruefung |
+|---|---|
+| `sig_range_0`, `sig_range_nsig`, `sig_kill_einval` | `signal(0)`, `signal(NSIG)`, `signal(SIGKILL)`: -1 `EINVAL` (22) (`ssig`) |
+| `kill_esrch` | `kill` auf nicht vorhandene Pid: -1 `ESRCH` (3) |
+| `kill_other_user` | `kill(1,0)` als `setuid(1000)`: der Kernel ueberspringt fremde Prozesse, Ergebnis -1 `ESRCH` (3), nicht `EPERM` (V7 kennt dort kein `EPERM`) |
+| `kill_rc` | `kill(pid, SIGTERM)` liefert 0 |
+| `sig_catch` | Kind faengt `SIGTERM` ab, `pause` kehrt zurueck, Handler lief genau einmal (Kind meldet ueber Exitstatus) |
+| `sig_reset` | V7: nach der Zustellung steht die Aktion wieder auf Standard: das zweite `SIGTERM` an sich selbst beendet das Kind (Status 15) |
+| `sig_ignore` | `signal(SIGTERM, SIG_IGN)` liefert die alte Aktion 0; das Kind ueberlebt `kill` an sich selbst (Exitcode 5) |
+| `sig_ign_exec` | `SIG_IGN` bleibt ueber `exec` bestehen (Kind startet `/mnt/ksig ignchk`, ueberlebt `SIGTERM`) |
+| `sig_dfl_hup` | Standardaktion `SIGHUP`: Status 1 |
+| `sig_dfl_kill` | schlafendes Kind wird von aussen mit `SIGKILL` beendet: Status 9 |
+| `sig_quit_stat`, `sig_quit_core` | `SIGQUIT` an sich selbst: Status `3 \| 0200`, danach Datei `/tmp/core` mit Groesse > 0 (wird entfernt) |
+| `alarm_pause` | `alarm(1)` + `pause`: Handler lief |
+| `alarm_cancel` | `alarm(1); alarm(0)`: in den folgenden 3 s (Abfrage von `time`) laeuft der Handler nicht |
+| `sig_eintr_read` | `alarm(1)` unterbricht `read` auf leerer Pipe (eigenes Schreibende offen): -1 `EINTR` (4) |
+| `sig_eintr_wait` | dasselbe fuer `wait` mit lebendem Kind: -1 `EINTR`; danach `SIGKILL` an das Kind, Status 9 |
+| `sig_kill_reaped` | das Kind ist eingesammelt |
+
+**Funde (Bibliothek, nicht Kernel):** der `libc`-Aufruf `pause()` hat keinen Fehlerausgang (kein `cerror`), `errno`/Rueckgabewert sind danach nicht definiert, geprueft wird deshalb nur der Handler;
+`alarm()` kopiert den alten Wert nicht ins Rueckgaberegister (`r2`), der Rest-Wert ist nicht nutzbar (die Pruefung `alarm_cancel` geht deshalb ueber die Zeit).  Der Handler wird nach jeder Zustellung zurueckgesetzt
+(V7), also vor jedem `alarm` neu setzen.
+
+### 6.4 `kpipe` (PIPE)
+
+Datenstrom: Byte i = `(i * 7 + 3) & 0377`; jeder Leser prueft Byte fuer Byte (= Pruefsumme) und die Laenge.  Parameter: ein Argument mit Ziffern (`/mnt/kpipe 78`) fuehrt nur die genannten Abschnitte aus (Fehlersuche).
+
+| Zeile | Pruefung |
+|---|---|
+| `pipe_big_data`, `pipe_eof_again`, `pipe_writer_exit` | 20000 Byte (fast 5 x `PIPSIZ` 4096), Schreiber 700-Byte-Stuecke (blockiert bei voller Pipe), Leser 300-Byte-Lesezugriffe; Laenge und alle Bytes stimmen; nach Schliessen des Schreibers `read` = 0 (EOF), auch ein zweites Mal; Schreiber endet mit 0 |
+| `pipe_small_reads` | 3000 Byte in 1000er-Stuecken, Leser holt je 1 Byte |
+| `pipe_slow_reader` | **ein** `write` von 6144 Byte (> `PIPSIZ`) gegen einen Leser, der 1 s spaeter anfaengt: nichts geht verloren |
+| `pipe_epipe` | Leser zu, `SIGPIPE` ignoriert: `write` -1 `EPIPE` (32) |
+| `pipe_sigpipe_handler` | mit Handler: einmal zugestellt, `write` -1 `EPIPE` |
+| `pipe_sigpipe_dfl` | Standardaktion: das schreibende Kind stirbt an `SIGPIPE` (Status 13); das Kind wartet 1 s, damit der Vater das Leseende sicher geschlossen hat |
+| `pipe_capacity` | 64-Byte-Stuecke in eine Pipe ohne Leser: genau 4096 Byte (= `PIPSIZ`) werden angenommen, dann blockiert `write`, `alarm(20)` unterbricht (-1 `EINTR`) |
+| `pipe_chain_data`, `pipe_chain_exit` | Kette aus 5 Prozessen (Erzeuger, drei Zwischenstufen `+1`, Elternprozess prueft): 9000 Byte, jedes Byte = `gen(i) + 3`; alle vier Kinder enden mit 0 |
+
+Hinweis zur Fehlersuche (R2): die erste Fassung von `pipe_capacity` (Einzelbyte-Schreibzugriffe, `alarm(10)`) blieb haengen, weil der Alarm schon vor dem Fuellen der Pipe ablief
+und der blockierende `write` danach nie unterbrochen wurde; jetzt 64-Byte-Stuecke, `alarm(20)` und Abbruch der Schleife, sobald der Handler gelaufen ist.
+
+### 6.5 `kmem` (MEM)
+
+| Zeile | Pruefung |
+|---|---|
+| `bss_zero`, `bss_pattern` | 20000 Byte BSS kommen genullt an, lassen sich beschreiben und zuruecklesen |
+| `sbrk_start` | `sbrk(0) >= &end` |
+| `sbrk_contiguous`, `sbrk_new_zero`, `sbrk_pattern`, `sbrk_break` | zweimal `sbrk(4096)`: Bloecke liegen hintereinander, sind genullt, behalten ihr Muster; Bruch = alt + 8192 |
+| `sbrk_shrink_ret`, `sbrk_shrink_break`, `sbrk_shrink_keep` | `sbrk(-4096)`: liefert den alten Bruch, neuer Bruch stimmt, der erste Block bleibt unberuehrt |
+| `sbrk_regrow_zero` | erneutes Wachsen: ab der naechsten Click-Grenze (256 Byte, *abgeleitet*: 0x100 Clicks = 64-KB-Segment) ist alles genullt (der Kernel loescht nur neue Clicks, `sys1.c` `sbreak`) |
+| `brk_rc`, `brk_break` | `brk(a + 100)`: 0, Bruch stimmt |
+| `malloc_20`, `malloc_reuse`, `malloc_pattern`, `calloc_zero` | 20 Bloecke zu 200 Byte mit eigenen Mustern, jeder zweite frei und mit 150 Byte neu belegt, alle Muster stimmen; `calloc` liefert Nullen |
+| `stack_deep` | im Kind: 200 Rekursionsstufen mit 64-Byte-Rahmen (~14 KB Stapel), Rahmen auf dem Rueckweg geprueft (ein Fehler zeigte sich als Signalstatus) |
+| `fork_copy` | eigener Speicher je Prozess: Aenderung im Kind nicht im Vater sichtbar |
+
+**Funde:** `sbrk_regrow_zero` mit der ersten Fassung (ganzer Block) zeigte 14 nicht genullte Bytes: der Kernel loescht beim Wachsen nur ganze neue Clicks, der Rest des angebrochenen Clicks behaelt den alten Inhalt (wie V7).  Die Pruefung beginnt deshalb
+an der Click-Grenze.  Nicht getestet (Plan 60 §3): F5 (Halde gegen Stapel; `sbreak` prueft nichts, `grow()` ist ein Stumpf, der Stapel waechst nicht) und das groesste ladbare Programm.
+
+### 6.6 Abnahme R2 (*gemessen* 2026-12-11, Originalkernel `mutos_1216`, CP/A-Boot, Arbeitsordner `/tmp/mplus/r2/`)
+
+* Stufe 1 gesamt (ALT 14 + `proc`, `fork`, `sig`, `pipe`, `mem` = 19 Tests): 0 Abweichungen, Gastlauf **216 s** Wanduhr (ALT allein 78 s, R1); die vier neuen Gruppen allein 91-94 s.
+* Zweiter Lauf: alle fuenf Ergebnisdateien und die Infodatei `fork_i` bytegleich zum ersten (Voraussetzung fuer die Soll-Aufnahme in R4).
+* Stufe 0 und `pytest -m "not gast"` gruen (`tests/test_plus_kregress.py`: 9 Tests, 4 neu fuer R2).
+* Erste Laeufe zeigten Fehlbilder, die auf Annahmen des Testprogramms zurueckgingen und dort korrigiert wurden (Erklaerung in 6.1-6.5): `ENOMEM` statt `EAGAIN` bei `fork` (Swap-Grenze, echter Befund), `nice` als Nicht-root liefert `EPERM`,
+  `pause`/`alarm` der `libc` ohne Fehlercode/Rueckgabewert, Rest des angebrochenen Clicks bei `sbrk`, Haenger von `pipe_capacity` (Alarm schon abgelaufen).
+  Ein Fehler des Originalkernels ist dabei nicht aufgetreten; die Befunde betreffen Grenzen (Swap vor NPROC/MAXUPRC) und die Bibliothek.

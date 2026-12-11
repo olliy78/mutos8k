@@ -39,4 +39,15 @@ def katalog():
     # group ALT: taken over unchanged from gastbau.TESTS (b1..b11, pp, pi, pf); gastbau.bewerten judges until R4 records expected outputs
     for name, befehl in gastbau.TESTS:
         k.append(test(name, "ALT", 1, [befehl], dateien=ALT_DATEIEN, regel=name, seit="Plan 47 P1 / Plan 60 R1"))
+    # AP R2 (Plan 60 section 7): groups PROC, SIG, PIPE, MEM -- prebuilt programs of userspace/kregress/src, started from /mnt.
+    # Judged by the transitional rule "zeilen" (every line `name: ok`, last line `end: ok`) until R4 records expected outputs.
+    def prog(name, gruppe, prog_, extra=""):
+        # extra: redirection of stderr; the info file <name>_i holds numbers that depend on the machine state (not compared)
+        k.append(test(name, gruppe, 1, ["/mnt/%s >/tmp/%s %s" % (prog_, name, extra or "2>&1")], rueck=[name] + ([name + "_i"] if extra else []),
+                      regel="zeilen", fertig=(prog_,), seit="Plan 60 R2"))
+    prog("proc", "PROC", "kproc")
+    prog("fork", "PROC", "kfork", "2>/tmp/fork_i")
+    prog("sig", "SIG", "ksig")
+    prog("pipe", "PIPE", "kpipe", "2>/tmp/pipe_i")
+    prog("mem", "MEM", "kmem")
     return k

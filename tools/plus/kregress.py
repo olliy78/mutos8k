@@ -3,7 +3,7 @@
 
   kregress.py lauf   --stufe N --kernel original|FILE [--referenz original|plus] --arbeit DIR [--nur GRUPPE,...] [--json F]
   kregress.py soll   --kernel original|FILE --referenz original|plus --arbeit DIR [--nur GRUPPE,...] [--stufe N]
-  kregress.py bauen  [NAME ...]          build the prebuilt test programs in the guest (scaffold, nothing to build yet)
+  kregress.py bauen  [NAME ...] [--neu]  build the prebuilt test programs (userspace/kregress/src) in the guest into fertig/
   kregress.py stufe0                     host checks of the catalog (no guest)
 
 `lauf` boots the kernel over CP/A (cpa_lauf), runs the commands of all selected tests in ONE guest session, fetches the result
@@ -74,6 +74,36 @@ def quelle_sha(pfad):
     return hashlib.sha256(open(pfad, "rb").read()).hexdigest()
 
 
+# test programs (userspace/kregress/src/NAME.c) that need further source files (assembler stubs) in the build
+EXTRA = {"kproc": ["kgetppid.s"]}
+
+
+def quellhash(name):
+    """Hash of every input of the build of NAME: src/NAME.c alone (plain sha256) or, with extra files, sha256 over
+    name, length and bytes of the .c file and the extra files in link order."""
+    c = os.path.join(SRC_DIR, name + ".c")
+    if name not in EXTRA:
+        return quelle_sha(c)
+    h = hashlib.sha256()
+    for f in [name + ".c"] + EXTRA[name]:
+        b = open(os.path.join(SRC_DIR, f), "rb").read()
+        h.update(f.encode() + b"\0" + str(len(b)).encode() + b"\0" + b)
+    return h.hexdigest()
+
+
+def zeilen_regel(text):
+    """Transitional rule of the R2 programs (until R4 records expected outputs): every line is `name: ok`, and the
+    last one is `end: ok` (the program ran to its end).  -> list of messages (empty = fine)."""
+    z = [x.rstrip() for x in text.replace("\r", "").split("\n") if x.strip()]
+    m = ["%s" % x for x in z if not re.fullmatch(r"[a-z0-9_]+: ok", x)]
+    if not z or z[-1] != "end: ok":
+        m.append("program did not run to its end (no final 'end: ok')")
+    return m
+
+
+EIGENE_REGELN = {"zeilen": zeilen_regel}
+
+
 def stufe0(katalog=None):
     """Consistency checks of the catalog.  -> list of failures (empty = ok)."""
     k = kat.katalog() if katalog is None else katalog
@@ -102,7 +132,7 @@ def stufe0(katalog=None):
                 f.append("%s: unknown normalisation %s" % (n, x))
         if not t["soll"] and not t["regel"]:
             f.append("%s: neither expected output (soll) nor transitional rule (regel)" % n)
-        if t["regel"]:
+        if t["regel"] and t["regel"] not in EIGENE_REGELN:
             import gastbau
             if t["regel"] not in [x for x, _ in gastbau.TESTS]:
                 f.append("%s: regel %s is not a gastbau test" % (n, t["regel"]))
@@ -115,7 +145,7 @@ def stufe0(katalog=None):
             c = os.path.join(SRC_DIR, pf + ".c")
             if not (os.path.isfile(b) and os.path.isfile(q) and os.path.isfile(c)):
                 f.append("%s: prebuilt program %s incomplete (need src/%s.c, fertig/%s.bin, fertig/%s.quelle)" % (n, pf, pf, pf, pf))
-            elif quelle_sha(c) not in open(q).read():
+            elif quellhash(pf) != open(q).read().split("\n")[0].strip():
                 f.append("%s: fertig/%s.quelle does not match src/%s.c (sha256)" % (n, pf, pf))
     # expected-output files without a catalog entry
     if os.path.isdir(SOLL_DIR):
@@ -199,7 +229,7 @@ def bewerten_test(t, referenz, erg):
         return "ABWEICHUNG", "-", ["no result file /tmp/%s" % t["name"]], ""
     text = roh.decode("latin-1")
     if not t["soll"]:
-        m = gastbau.bewerten(t["regel"], text)
+        m = EIGENE_REGELN[t["regel"]](text) if t["regel"] in EIGENE_REGELN else gastbau.bewerten(t["regel"], text)
         return ("ABWEICHUNG" if m else "gleich"), "regel", m, ""
     ist = normalisieren(t, text)
     p = soll_pfad(referenz, t["name"])
@@ -245,6 +275,11 @@ def cmd_lauf(a):
     kern = kernel_bytes(a.kernel, a.arbeit)
     print("kernel %s: %d B sha256 %s; reference %s; %d tests" % (a.kernel, len(kern), hashlib.sha256(kern).hexdigest(), a.referenz, len(tests)))
     erg, dauer = gastlauf(kern, tests, a.arbeit)
+    ed = os.path.join(a.arbeit, "ergebnis")         # raw result files, for inspection (info files of the R2 programs too)
+    os.makedirs(ed, exist_ok=True)
+    for k, v in erg.items():
+        if v is not None:
+            open(os.path.join(ed, k), "wb").write(v)
     ok = bericht(a.kernel, kern, a.referenz, a.stufe, tests, erg, dauer, a.json or os.path.join(a.arbeit, "kregress.json"))
     return 0 if ok else 1
 
@@ -269,13 +304,69 @@ def cmd_soll(a):
     return 0
 
 
+def programme():
+    """All test programs of userspace/kregress/src (names of the .c files)."""
+    return sorted(f[:-2] for f in os.listdir(SRC_DIR) if f.endswith(".c"))
+
+
+def fertig_stand(name, wz=None):
+    """'aktuell' | 'veraltet' | 'fehlt' of fertig/NAME.bin; the tool chain hash is compared when `wz` is given."""
+    b, q = (os.path.join(FERTIG_DIR, name + e) for e in (".bin", ".quelle"))
+    if not (os.path.isfile(b) and os.path.isfile(q)):
+        return "fehlt"
+    z = open(q).read().split("\n")
+    if z[0].strip() != quellhash(name) or (wz is not None and (len(z) < 2 or z[1].strip() != "werkzeug " + wz)):
+        return "veraltet"
+    return "aktuell"
+
+
 def cmd_bauen(a):
-    """Scaffold (R2 fills it): the catalog has no prebuilt programs yet."""
-    brauch = sorted({p for t in kat.katalog() for p in t["fertig"]})
-    print("prebuilt test programs in the catalog: %s" % (" ".join(brauch) or "(none)"))
-    if a.namen:
-        raise SystemExit("bauen: building test programs is not implemented before AP R2")
-    return 0
+    """Build the test programs in the guest with the original cc (`cc -O -s`, as erg.py) into fertig/NAME.bin + NAME.quelle
+    (line 1 sha256 of the sources, line 2 'werkzeug <sha256>' of the guest tool chain).  Current ones are skipped (--neu forces)."""
+    import cpa_disk
+    sys.path.insert(0, os.path.join(WURZEL, "tools", "userspace"))
+    import erg
+    import uspace as U
+    alle = programme()
+    namen = a.namen or alle
+    for n in namen:
+        if n not in alle:
+            raise SystemExit("bauen: no source userspace/kregress/src/%s.c" % n)
+    try:
+        wz = erg.werkzeug_hash()
+    except U.Fehlt as e:
+        raise cpa_disk.Fehlt("tool chain disks (%s)" % e)
+    for n in alle:
+        print("%-8s %s" % (n, fertig_stand(n, wz)))
+    todo = [n for n in namen if a.neu or fertig_stand(n, wz) != "aktuell"]
+    if not todo:
+        print("bauen: nothing to build")
+        return 0
+    varianten = {}
+    for n in todo:
+        c = open(os.path.join(SRC_DIR, n + ".c"), encoding="latin-1").read()
+        if n in EXTRA:               # several modules: cc -c each, then link in this order (.c first)
+            v = {n + ".c": c}
+            for f in EXTRA[n]:
+                v[f] = open(os.path.join(SRC_DIR, f), encoding="latin-1").read()
+            varianten[n] = v
+        else:
+            varianten[n] = c
+    erg_ = U.gast_bauen(os.path.join(a.arbeit, "bau"), varianten, flags="-O -s", parallel=4)
+    os.makedirs(FERTIG_DIR, exist_ok=True)
+    fehl = 0
+    for n in todo:
+        r = erg_[n]
+        if r["err"].strip():
+            print("%s: cc messages:\n%s" % (n, r["err"].strip()))
+        if not r["bin"]:
+            print("FAILURE: %s: no binary" % n)
+            fehl += 1
+            continue
+        open(os.path.join(FERTIG_DIR, n + ".bin"), "wb").write(r["bin"])
+        open(os.path.join(FERTIG_DIR, n + ".quelle"), "w").write(erg._quelle_text(quellhash(n), wz))
+        print("%s: stored fertig/%s.bin (%d B)" % (n, n, len(r["bin"])))
+    return 1 if fehl else 0
 
 
 def cmd_stufe0(a):
@@ -300,6 +391,8 @@ def main(argv=None):
     sp.add_parser("stufe0")
     b = sp.add_parser("bauen")
     b.add_argument("namen", nargs="*")
+    b.add_argument("--neu", action="store_true", help="build even when fertig/ is current")
+    b.add_argument("--arbeit", default="/tmp/mplus/kregress_bau", help="work folder of the guest build")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "stufe0":

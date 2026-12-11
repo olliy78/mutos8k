@@ -85,3 +85,57 @@ def test_stufe1_ueber_cpa(tmp_path):
     assert r.returncode == 0, out[-4000:]
     assert " 0 deviation(s)" in out, out[-4000:]
     assert "FAILURE" not in out, out[-4000:]
+
+
+# ---- AP R2: test programs PROC / SIG / PIPE / MEM -------------------------------------------------------------------
+
+def test_stufe0_r2_gruppen_und_programme():
+    import kregress
+    import kregress_katalog as kat
+    k = {t["name"]: t for t in kat.katalog()}
+    assert [(n, k[n]["gruppe"]) for n in ("proc", "fork", "sig", "pipe", "mem")] == \
+        [("proc", "PROC"), ("fork", "PROC"), ("sig", "SIG"), ("pipe", "PIPE"), ("mem", "MEM")]
+    for n in ("proc", "fork", "sig", "pipe", "mem"):
+        assert k[n]["stufe"] == 1 and k[n]["regel"] == "zeilen"
+        for pf in k[n]["fertig"]:       # source and prebuilt binary belong together (hash of .c plus extra files)
+            assert kregress.fertig_stand(pf) == "aktuell", pf
+    # every source of the folder is used by a catalog test
+    benutzt = {pf for t in k.values() for pf in t["fertig"]}
+    assert set(kregress.programme()) == benutzt
+
+
+def test_stufe0_r2_quellhash_erkennt_aenderung(tmp_path, monkeypatch):
+    import shutil
+    import kregress
+    shutil.copytree(kregress.SRC_DIR, tmp_path / "src")
+    monkeypatch.setattr(kregress, "SRC_DIR", str(tmp_path / "src"))
+    h = kregress.quellhash("kproc")
+    assert h == kregress.quellhash("kproc")
+    (tmp_path / "src" / "kgetppid.s").write_text("changed\n")      # extra file of kproc counts
+    assert kregress.quellhash("kproc") != h
+    h2 = kregress.quellhash("kmem")
+    (tmp_path / "src" / "kmem.c").write_text("changed\n")
+    assert kregress.quellhash("kmem") != h2
+
+
+def test_zeilen_regel():
+    import kregress
+    assert kregress.zeilen_regel("a_b: ok\nend: ok\n") == []
+    assert kregress.zeilen_regel("a: ok\n")                           # no final line: program did not finish
+    assert kregress.zeilen_regel("a: FAIL got=1 want=2\nend: ok\n")
+    assert kregress.zeilen_regel("a: rc=-1 errno=4\nend: ok\n")
+    assert kregress.zeilen_regel("")
+
+
+def test_programme_ascii_und_acht_zeichen():
+    """K&R C for the MUTOS cc: ASCII only; global names significant to 8 characters must not collide."""
+    import re
+    import kregress
+    for n in kregress.programme():
+        for f in [n + ".c"] + kregress.EXTRA.get(n, []):
+            b = open(os.path.join(kregress.SRC_DIR, f), "rb").read()
+            assert all(c < 128 for c in b), f
+        src = open(os.path.join(kregress.SRC_DIR, n + ".c")).read()
+        glob = re.findall(r"^([a-z][a-z0-9_]*)\(", src, re.M)           # function definitions at column 0
+        kurz = [g[:8] for g in glob]
+        assert len(kurz) == len(set(kurz)), (n, glob)
