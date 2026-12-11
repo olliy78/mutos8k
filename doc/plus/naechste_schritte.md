@@ -23,7 +23,7 @@ Letzte Messwerte: volle Suite `tests/test_plus_cpa*.py` und Selbstbau-Fixpunkt g
 2. **Plan 50: Echtzeituhr (RTC 72421)** -- Grobplan vorhanden, Plan 48 ist Voraussetzung und erledigt.  Erst Detailplan (wie K6/54a), dann Sonnet-Agent.
 3. **Plan 51: Festplatte (GIDE), Typ 4** -- Grobplan; vorher ausarbeiten: Dateisystem-/Swap-Aufteilung je Typ (fest, wie 1-3), Treiber in `mutoscpa` (Platz!), `M8KCFG`, `format`; Entscheidungen des Projektinhabers einholen.
 4. **Auslieferungsstand:** vollstaendiger Diskettensatz (Boot 4-Floppy und 8", Wurzel, Datentraeger mit `format`/`uname`, Anleitung) als eigener Plan; **erst danach** Emulatorprojekt (`a5120emu`, `tools/mutos8000/bau_cpa.py`, neues Archiv, Testliste) aktualisieren (Entscheidung 2026-12-09).
-5. Plan 53 (Fehlerbereinigung, einheitlicher Compiler-Regelsatz), Plan 55 (`man`), Plan 56 (V7 vollstaendig): unabhaengig von der Hardware; Plan 53 ist seit F8 wichtiger (weitere latente Fehler im Kernel moeglich).
+5. Plan 53 (Fehlerbereinigung, bewusster Einsatz der Optimierer mit Profilen; Neufassung 2026-12-11; B0/B1 direkt nach Plan 60), Plan 55 (`man`), Plan 56 (V7 vollstaendig): unabhaengig von der Hardware; Plan 53 ist seit F8 wichtiger (weitere latente Fehler im Kernel moeglich).
 
 ## 3. Kleinkram
 

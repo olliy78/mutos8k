@@ -11,9 +11,9 @@ Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* oder *Annahme*.
 * `main` bleibt unberuehrt: bytegleiche Rekonstruktion von Kernel **und** Werkzeugkette.  Hier ist Bytegleichheit kein Ziel; Massstab ist die **Funktion**
   (Regression Plan 60) und der **Selbstbau im Gast** (Plan 47 Ziel 1): der optimierende Compiler wird selbst im Gast aus eingecheckter Quelle gebaut, liegt
   auf der Baudiskette, und der Kernel erreicht weiter den Fixpunkt.
-* **Verhaeltnis zu Plan 53** (einheitlicher Regelsatz): Plan 53 will fuer den Userspace *keine* programmgebundenen Nachbildungsregeln mehr.  Dieser Plan fuehrt
-  bewusst eine **Optimierungsstufe fuer den Kernel** ein -- neue, allgemein gueltige Regeln mit Nachweis, keine Nachbildung des alten c2.  Beides vertraegt sich,
-  wenn die Kernelvariante auf dem fehlerbereinigten c2 aufsetzt (Plan 53 B1: F1, F2, F6) und als dokumentierte Ausnahme in `abweichungen.md` steht.
+* **Verhaeltnis zu Plan 53** (Neufassung 2026-12-11, bewusster Einsatz der Optimierer): beide Plaene teilen **Profile** (`o` Standard, `s` Groesse,
+  `p` Geschwindigkeit, `n` ohne `-O`; Plan 53 §3) und **einen Optimierer** (c2x-Variante mit Fehlerbehebungen F1/F2/F6 aus Plan 53 B1 und den Regelgruppen
+  Groesse/Geschwindigkeit, Plan 53 §4).  Dieser Plan entwickelt die Regeln am Kernel; Plan 53 B5 setzt sie im Userspace begruendet ein.
 * **Werkzeuge von `main` nicht umschreiben** (Plan 47 §2.2): neue Regeln in eigenen Dateien als eigene c2x-Variante (Muster `c2x_as/c27.c`, Variante `c2xas`),
   auf `main`-Dateien nur ein `#ifdef`-Haken und ein Eintrag in `VARIANTEN` (`tools/userspace/c2gegen.py`).
 

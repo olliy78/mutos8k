@@ -1,39 +1,91 @@
-# Plan 53: Fehlerbereinigung und einheitlicher Compiler-Regelsatz (`mutos-plus`)
+# Plan 53: Fehlerbereinigung und bewusster Einsatz der Optimierer (`mutos-plus`)
 
-Stand 2026-11-23.  Gilt nur im Branch `mutos-plus` (Regeln aus Plan 47 §2).  Auftrag des Projektinhabers 2026-11-23.
-Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* oder *Annahme*.
+Stand 2026-12-11 (Neufassung; erste Fassung 2026-11-23 mit "einheitlichem Regelsatz", §7).  Gilt nur im Branch `mutos-plus` (Regeln aus Plan 47 §2).
+Auftrag des Projektinhabers 2026-11-23, geaendert 2026-12-11.  Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* oder *Annahme*.
 
 ## 1. Ziel
 
-Alles -- Kernel, `mutos_io`-unabhaengige Userspace-Programme, Werkzeugkette -- wird mit **einem einheitlichen Compiler-Regelsatz**
-gebaut und ist **funktional** gleich dem Original, nicht bytegleich.  Voraussetzung: die latenten Fehler im Originalcode sind behoben,
-denn sie wirken, sobald sich Speicheranordnung oder Optimierung aendern.
+1. **Latente Fehler beheben.**  Fehler im Originalcode, die bei geaenderter Speicheranordnung oder Optimierung wirken, werden gefunden und behoben -- sonst
+   ist jede Optimierung ein Gluecksspiel.  Auf `main` bleiben sie erhalten (sie gehoeren zum Original), gesammelt in `doc/system/bekannte_fehler.md`.
+2. **Optimierer bewusst einsetzen.**  Jedes Programm (Userspace, Werkzeugkette) wird mit einem **festgelegten Compilerprofil** gebaut, und fuer jedes Profil,
+   das vom Standard abweicht, steht ein **gemessener Grund** in der Profiltabelle (§3).  Ziel ist Platz (64-KB-Grenze je Prozess) und Geschwindigkeit dort,
+   wo es zaehlt -- nicht Bytegleichheit.
+3. Massstab ist die **Funktion** (Gasttests je Programm) und der **Selbstbau** der Werkzeugkette im Gast (Plan 52 W9, Plan 47 Ziel 1).
 
-Auf `main` bleiben die Fehler erhalten (sie gehoeren zum Original); dort sind sie gesammelt: `doc/system/bekannte_fehler.md`.
+Der Kernel ist eigener Gegenstand von **Plan 62** (optimierter Kernelbau); dieser Plan liefert ihm die Fehlerbehebungen im c2 (B1) und teilt mit ihm Profile und Optimierer (§3, §4).
 
-## 2. Einheitlicher Regelsatz
+## 2. Ausgangslage
 
-**Vorschlag:** der ausgelieferte MUTOS-`cc -O` mit dem ausgelieferten `c2` -- ohne Host-Regelmodell (`uspace.c2_emu_s`, `C2_AUS`,
-Kernel K1-K6) und ohne `c2x`-Schalter.  Das ist die Kette, die auf den MUTOS-Disketten liegt und mit der ein Anwender im Gast baut
-(Plan 47 Ziel 1).  Sobald unsere rekonstruierte Kette (`cc c0 c1 c2 as ld`, Plan 52) funktional gleich ist, gilt sie als gleichwertig.
+### 2.1 Wie MUTOS 8000 seine Programme gebaut hat (gemessen auf `main`, Plan 52)
+* Die Originale wurden mit **aelteren c2-Staenden** gebaut als dem ausgelieferten, darunter `c2` selbst und `cpp` (`doc/userspace/wk_w5e.md`, Plan 52 §5c).
+* `sh` und `ed` mit einem **anderen c2-Stand** als die uebrigen Programme (Plan 52 Einleitung; Regelgruppen `C2_NUR_SH`, `C2_NUR_ED`, `tools/userspace/pipeline.py`).
+* `c1`, `c2`, `adb` und `tar`: die Regeln des Modells weitgehend **aus** (`C2_AUS`); `c1`, `cmp`, `icheck`, `dcheck`, `dd`, `getty` mit dem c2-Stand von `c1`
+  (`C2_MIT_C1`); einzelne Module ganz **ohne `-O`** (`noopt`-Marke, z. B. `as_y.c`).
+* Fuer diese Verteilung ist **kein Grund erkennbar** (weder Groesse noch Geschwindigkeit; *abgeleitet* aus den Messungen von Plan 52: die Gruppen folgen
+  Bauzeitpunkten, nicht Programmeigenschaften).  Insgesamt waren **12 Regelgruppen und Varianten** noetig, um die Originale nachzubilden (`c2gegen.VARIANTEN`).
 
-Folge: Programme, die heute nur ueber programmgebundene Regeln oder `noopt` bytegleich werden, entstehen hier mit anderem Code.  Das ist
-gewollt; geprueft wird das Verhalten.
+### 2.2 Gemessene Grenzen in Werkzeugkette und grossen Programmen
+* **64 KB je Prozess** fuer Text, Daten, BSS und Stapel zusammen; kein getrenntes I/D (`E811` nimmt der Kernel nicht, `doc/userspace/exp_ldi.md`).
+* `yacc` laeuft nur in der Groessenklasse **SMALL** (56 714 B; 300 Zustaende, 200 Produktionen, 127 Terminale), groessere Grammatiken scheitern mit `out of space`
+  (`doc/userspace/README.md` E3, `erg_e3a.md`).
+* `as`: **symbol table overflow** ab ~1500 lokalen Marken je Unterprogramm, `overflow of __constk__` ab ~3000 Konstanten (`doc/werkzeugkette/as_dialekt.md`);
+  getroffen beim Bau von c2x-Varianten (`wk_w10af.md`, `wk_k1.md`) und bei grossen Schnipseldateien (`wk_k3.md`).
+* `c2x`: Bild 27 138 B (`wk_w10af.md`); vier Regelgruppen zusammen sprengen die Symboltabelle von `as` (`c2gegen.VARIANTEN`, `c2xall`).
+* **Heap gegen Stapel ohne Pruefung** (F5, `sbreak`): ein Programm am Limit stuerzt ab oder haengt, statt `out of space` zu melden (`wk_w10w.md`).
 
-## 3. Arbeitspakete
+### 2.3 Werkzeuge
+* Rekonstruierte, bytegleiche Werkzeugkette `cc c0 c1 c2 as ld` (Plan 52) -- aenderbar.  `c2x` mit Regelgruppen und Laufzeitbuchstaben, `xcc` mit Buchstaben **je Modul**
+  (`uspace.xcc_je_modul`), `hostc2.py` (c2 nativ, Korpus mit 71 Eingaben, `doc/werkzeugkette/hostc2.md`).
+* Gasttests: Plan 45/56 (`erg.py`, Gasttest je Ergaenzungsprogramm), Arbeitstests; fuer viele Originalprogramme fehlt ein Funktionstest (B0 zaehlt).
+
+## 3. Compilerprofile
+
+Ein Profil ist ein fester Satz aus Optimierer, Buchstaben und Schaltern; zugeordnet **je Programm**, wo noetig **je Modul**.  Dieselben Profile gelten fuer Plan 62 (Kernel).
+
+| Profil | Inhalt | Wann |
+|---|---|---|
+| `o` **Standard** | `cc -O` mit **unserem c2 mit Fehlerbehebungen** (F1, F2, F6; ohne Buchstaben = Verhalten des ausgelieferten c2) | Vorgabe fuer alles |
+| `s` **Groesse** | `o` + Groessenregeln (Plan 62 O4) | Programme nahe der 64-KB-Grenze oder mit Tabellen, die von frei werdendem Platz profitieren |
+| `p` **Geschwindigkeit** | `o` + Geschwindigkeitsregeln (Plan 62 O6), nur fuer gemessen heisse Module | haeufig laufende oder lange laufende Programme (Werkzeugkette im Baulauf, `sh`) |
+| `n` **ohne `-O`** | kein Optimierer | nur mit Grund (reine Datenmodule, Fehlersuche) |
+
+Regeln fuer die Zuordnung:
+1. Vorgabe ist `o`.  Abweichung nur mit Messung: Groesse (Text/Daten/BSS, **Abstand zur 64-KB-Grenze**), Laufzeit (Maschinenzeit des Gastes, Messwerkzeug aus Plan 61 M1),
+   oder ein konkretes Limit (z. B. `yacc`-Tabellen, `as`-Symboltabelle).
+2. Jede Zuordnung steht mit Grund und Messwert in **`doc/plus/compilerprofile.md`** (Programm, Modul, Profil, Grund, Messung, Datum).
+3. Ein Profil darf nur Regeln enthalten, die auf dem Host-Korpus **und** im Gast nachgewiesen sind (Plan 62 §4); jede Regel bleibt einzeln abschaltbar.
+4. Wo frei gewordener Platz ein Limit hebt (z. B. groessere `yacc`-Tabellen, mehr `as`-Symbole), ist das eine **eigene Entscheidung** mit eigenem Test, kein Nebeneffekt.
+
+## 4. Optimierer
+
+* **Eine Quelle fuer alle Profile:** die c2x-Variante aus Plan 62 O3 (`c2xkopt`, dann allgemein `c2xopt`): `C2X` + Fehlerbehebungen + Gruppen "Groesse" und "Geschwindigkeit".
+  Die Nachbildungsgruppen des Originals (`C2X_LD`, `C2X_ED`, ... , `C2X_K`) gehoeren **nicht** dazu -- sie bilden Bauzufaelle nach und bleiben auf `main`.
+* Regeln werden zuerst am Kernelkorpus entwickelt (Plan 62 O4) und vor dem Einsatz im Userspace am **Userspace-Korpus** (71 Eingaben + neue Eingaben der grossen Programme)
+  gegengeprueft.
+* Groesse des Optimierers selbst: `c2x` steht nahe an der `as`-Grenze (§2.2) -- neue Regeln in eigene Module (Muster `c25.c`/`c27.c`), Bild und Bau messen.
+
+## 5. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
 |---|---|---|
-| B0 | Bestand: je Programm Bauweg auf `mutos-plus` (Regelsatz, `noopt`, `libc_alt`/Disketten-`libc`), Funktionstest vorhanden? | Tabelle in `doc/plus/fehler.md` |
-| B1 | Bekannte Fehler F1-F4 beheben (`doc/system/bekannte_fehler.md`): `c2` `opsetup` `>=` (F1), Nullpruefungen `retopt`/`iterate` (F2), `as` `loc2` loeschen (F3), Kernel ohne K6 (F4, auf `mutos-plus` schon so, Plan 47 §3) | je Fehler ein Test, der ihn ohne Behebung zeigt (z. B. `c2` mit verschobener Anordnung, `as` aus tiefer Stackposition) |
-| B2 | Natuerlicher Bau aller Userspace-Programme mit dem Regelsatz aus §2 im Gast | jedes Programm baut; Funktionstest je Programm (vorhandene `gast`-Tests, sonst neu) |
-| B3 | **Fehlersuche durch Variation:** jedes Programm zusaetzlich mit anderer Anordnung/anderen Regeln bauen (z. B. `c2x -xA`, ohne `-O`, BSS-Reihenfolge vertauscht) und das Verhalten vergleichen; Abweichungen = Kandidaten fuer latente Fehler | Liste der Kandidaten mit Ursache |
-| B4 | Gefundene Fehler beheben; jeden in `doc/plus/abweichungen.md` (Behebung) **und** auf `main` in `doc/system/bekannte_fehler.md` (Befund) eintragen | B2-Tests gruen mit beiden Bauweisen aus B3 |
-| B5 | Kernel mit dem Regelsatz aus §2 (natuerlicher Bau, Plan 47) und die Werkzeugkette selbst (`c0 c1 c2 as`) | Boot + Arbeitstests; Werkzeugkette: Fixpunkt des Selbstbaus (Plan 52 W9) |
+| **B0** | **Bestand:** je Programm Bauweg auf `mutos-plus` (Regelsatz, `noopt`, `libc_alt`/Disketten-`libc`), Text/Daten/BSS und **Abstand zur 64-KB-Grenze**, bekannte Limits mit Beleg (§2.2), Funktionstest vorhanden?  Erste Fassung der Profiltabelle (alle `o`). | `doc/plus/fehler.md` (Fehler, Bauwege), `doc/plus/compilerprofile.md` (Profile, Groessen, Limits) |
+| **B1** | **Bekannte Fehler beheben** (`doc/system/bekannte_fehler.md`): c2 `opsetup` (F1), Nullpruefungen `retopt`/`iterate` (F2), `as` `loc2` (F3), c2 `addsob` (F6); Kernel: F4 (ohne K6, schon so), F5 `sbreak` ohne Pruefung Halde gegen Stapel (Behebung im Kernel: `ENOMEM` statt Absturz; Regression Plan 60), F7 (K6.2c, erledigt), F8 (Plan 54d, erledigt). | je Fehler ein Test, der ihn ohne Behebung zeigt; Plan 60 Stufe 1+2 fuer F5 |
+| **B2** | **Basisbau `o`:** alle Userspace-Programme und die Werkzeugkette mit Profil `o` im Gast; fehlende Funktionstests ergaenzen. | jedes Programm baut, jeder Funktionstest gruen |
+| **B3** | **Fehlersuche durch Variation:** jedes Programm zusaetzlich mit anderer Anordnung/anderen Regeln bauen (ohne `-O`, BSS-Reihenfolge vertauscht, spaeter mit `s`/`p`) und das Verhalten vergleichen; Abweichungen = Kandidaten fuer latente Fehler. | Liste der Kandidaten mit Ursache |
+| **B4** | Gefundene Fehler beheben; jeden in `doc/plus/abweichungen.md` (Behebung) **und** auf `main` in `doc/system/bekannte_fehler.md` (Befund) eintragen. | B2-Tests gruen mit allen Bauweisen aus B3 |
+| **B5** | **Profile zuordnen:** Kandidaten aus B0 (nahe an der Grenze; Werkzeugkette, `sh`, `ed`, `yacc`, `as`, `c1`, `c2x`, `adb` ...) und aus Laufzeitmessungen (Baulauf des Kernels, `cc`-Folge) mit `s`/`p` bauen, messen, zuordnen; Limits, die frei gewordener Platz heben kann, als Einzelentscheidung vorlegen. | Profiltabelle mit Grund und Messung je Abweichung; Funktionstests gruen; Selbstbau-Fixpunkt der Werkzeugkette (Plan 52 W9) gruen |
+| **B6** | **Werkzeugkette auf den Disketten:** die mit ihren Profilen gebaute Kette (`cc c0 c1 c2x as ld`, `libc`) auf den Auslieferungsdisketten; Selbstbau im Gast. | Fixpunkt des Selbstbaus; Kernelbau (Plan 62) mit dieser Kette gruen |
 
-Reihenfolge: B0 -> B1 -> B2 -> B3/B4 im Wechsel -> B5.  Jedes AP klein schneiden (ein Programm oder eine Fehlerklasse je Schritt).
+Reihenfolge: B0 -> B1 -> B2 -> B3/B4 im Wechsel -> B5 -> B6.  Jedes AP klein schneiden (ein Programm oder eine Fehlerklasse je Schritt).
 
-## 4. Fehlerklassen, nach denen B3 sucht
+## 6. Einordnung und Zeitpunkt
+
+* **B0 und B1** direkt nach Plan 60 (Regression); B1 ist Voraussetzung fuer Plan 62 (der optimierte Kernelbau setzt auf dem fehlerbereinigten c2 auf).
+* **B2-B4** unabhaengig vom Kernel, parallel zu Plan 61 moeglich (nur ein Agent zugleich: abwechselnd).
+* **B5** erst, wenn Plan 62 die Groessenregeln (O4) und die Geschwindigkeitsregeln (O6) nachgewiesen hat; B5 bewertet sie fuer den Userspace neu.
+* **B6** zum Auslieferungsstand (`naechste_schritte.md` §2 Punkt 4).
+
+## 7. Fehlerklassen, nach denen B3 sucht
 
 Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
 
@@ -42,10 +94,15 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
 3. Lesen ueber Nullzeiger (F2) -- unter MUTOS harmlos, sonst Absturz.
 4. Uninitialisierte lokale Felder, die durch das Loeschen beim `exec` zufaellig 0 sind (F3).
 5. Feste Adressen in Bibliotheks- oder Programmcode, die nur bei Originallaenge passen (`libc_alt`, `ps`-Adressen, Plan 47 P2).
-6. Compilerfehler, die falschen Code erzeugen (F4) -- hier nicht im Programm zu beheben, sondern durch einen anderen Regelsatz.
+6. Compilerfehler, die falschen Code erzeugen (F4) -- nicht im Programm zu beheben, sondern im Optimierer.
+7. Reihenfolgefehler in Kernel-Listen, die erst bei anderer Lage sichtbar werden (F8, `wakeup`).
+8. Heap gegen Stapel ohne Meldung (F5) -- bei Programmen nahe der 64-KB-Grenze.
 
-## 5. Offene Fragen
+## 8. Entscheidungen und Verlauf
 
-* Soll der einheitliche Regelsatz der **ausgelieferte** `c2` sein (Vorschlag) oder unser rekonstruierter `c2` ohne Schalter (funktional gleich,
-  gemessen auf 76 Eingaben, `doc/userspace/wk_w10f.md`)?  Beide liefern dieselbe Ausgabe; die Wahl betrifft nur, welche Binaries im Gast liegen.
-* Wie weit wird F4 (Fehlcode des alten `c2`) als eigene Klasse gesucht: gibt es weitere Stellen, an denen der alte `c2` falschen Code erzeugt hat?
+* 2026-11-23: erste Fassung -- **ein einheitlicher Regelsatz** (ausgelieferter `cc -O` mit ausgeliefertem `c2`, ohne Schalter) fuer alles.
+* **2026-12-11 (Projektinhaber):** ersetzt durch **bewussten Einsatz der Optimierer** mit Profilen und begruendeter Zuordnung je Programm (§3).  Anlass: Plan 62
+  (optimierter Kernelbau), die gemessenen Grenzen der grossen Programme (§2.2) und die grundlos wechselnden c2-Staende im Original (§2.1).
+  Die erste offene Frage der alten Fassung (ausgelieferter oder rekonstruierter c2) ist damit entschieden: **unser c2** -- nur er laesst sich beheben und erweitern.
+* Offen: wie weit F4 (Fehlcode des alten `c2`) als eigene Klasse gesucht wird -- mit unserem c2 als Basis faellt der alte Fehlcode weg; B3 vergleicht dazu
+  `o` gegen den ausgelieferten c2 an allen Programmen (Unterschiede = Kandidaten).
