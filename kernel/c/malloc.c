@@ -9,10 +9,10 @@
  *           before the restoration.  Same call graph (wakeup on runin when freeing core).  The only parts that are in
  *           neither source are the two map-size checks (see Deviations).
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/malloc.md.
- * Deviations: panic text "map overflow\n" (the kernel string at 8AE4 has the newline; the collection has none).  Otherwise the text is the collection's
+ * Deviations: panic text as in the collection (no newline; the kernel string at 8AE4 is "map overflow", measured in the W9c2e data compare)  Otherwise the text is the collection's
  *           (diff -w against the switch-resolved tree).  Before 2026-11-03: break at bp - mp >= 15 and bp - mp > 15 as literals.
  *
- * Data: coremap = A09C, swapmap = A0DC (16 entries each), runin = 8DD6, text 8AE4 "map overflow\n".
+ * Data: coremap = A09C, swapmap = A0DC (16 entries each), runin = 8DD6, text 8AE4 "map overflow".
  * An entry is {m_size, m_addr}, 4 bytes. */
 #include "param.h"
 #include "systm.h"
@@ -87,7 +87,7 @@ register int a;
 		} else if (size) {
 			do {
 				if((bp-mp) > MAPSIZ)
-					panic("map overflow\n");	/* Hippe: panic("map overflow"); MUTOS text has the newline (8AE4) */
+					panic("map overflow");
 				t = bp->m_addr;
 				bp->m_addr = a;
 				a = t;

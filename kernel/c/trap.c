@@ -30,8 +30,9 @@
 #define USER	16
 #define EBIT	0200
 
-int nested;
+int nested = 0;		/* initialised: it sits in the data segment (88E0), not in the BSS */
 int *argp = u.u_arg;
+char partxt[] = "parity during ";	/* one copy of the message prefix, used by both parity messages (88E4) */
 
 struct blk4 {
 	int	w[4];
@@ -163,7 +164,7 @@ register unsigned ident;
 	 */
 	case 10:
 	case 10+USER:
-		printf("%s running - segment = %x offset = %x\n", "parity during ", pcseg, pc);
+		printf("%s running - segment = %x offset = %x\n", partxt, pcseg, pc);
 		if (dev & USER) {
 			i = SIGBUS;
 			break;
@@ -174,7 +175,7 @@ register unsigned ident;
 	case 11+USER:
 		i = ident >> 14;
 		t = (ident << 2) & 0xF600;
-		printf("%s waiting - segment = %x offset = %x + ??\n", "parity during ", i, t);
+		printf("%s waiting - segment = %x offset = %x + ??\n", partxt, i, t);
 		goto out;
 
 	/*
