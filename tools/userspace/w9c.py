@@ -346,6 +346,8 @@ def stufen_dateien(p, xcc, mods, link, carried, nr=0, lib_gast=True, c2x=True):
     return d
 
 
+PLATZ_XCC = b"placeholder, replaced in the guest by cat from the stage 0 disk\n"
+PLATZ_C2X = b"placeholder, replaced in the guest by cat from the variant disk\n"
 XCC_MK = (": 'xcc built in the guest: cc.c with -DXCC and the c2x path /tmp/c2x as a compile-time macro (W9c2a)'\n"
           "cd /tmp\n>o/xcc.err\n"
           "cc -O -s -DXCC '-DC2XPATH=\"/tmp/c2x\"' -o o/xcc /tmp/xccsrc/cc.c >>o/xcc.err 2>&1\n")
@@ -504,12 +506,18 @@ def vergleich(ausgang, namen):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich"])
+    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich", "alles"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--programme")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9c", "work"))
     ap.add_argument("--libgast", action="store_true", help="bau: build libc_alt0.a in the guest from the member sources")
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--xcc-disk", help="instage: result disk of the guest xcc build (guest-only tools)")
+    ap.add_argument("--var-disk", help="instage: result disk of the guest build of the c2x variant")
+    ap.add_argument("--jobs", type=int, default=5, help="alles: guest boots running in parallel")
+    ap.add_argument("--neu", action="store_true", help="alles: ignore the saved state and run every job again")
+    ap.add_argument("--nur", help="alles: only these jobs (comma list of job names, see `alles --liste`)")
+    ap.add_argument("--liste", action="store_true", help="alles: print the job table and exit")
     a = ap.parse_args(argv)
     work = os.path.abspath(a.work)
     try:
@@ -538,8 +546,12 @@ def main(argv):
         elif a.cmd == "stufen":     # c1 as the heavy case: python3 -I w9c.py stufen c1
             return 0 if stufen_lauf(a.rest[0], STUFEN[a.rest[0]], work)[0] else 1
         elif a.cmd == "instage":    # python3 -I w9c.py instage sh|c1|c2 : one boot, stages over swapped source disks
-            b, out = instage_lauf(a.rest[0], work)
+            xd = os.path.abspath(a.xcc_disk) if a.xcc_disk else None
+            vd = os.path.abspath(a.var_disk) if a.var_disk else None
+            b, out = instage_lauf(a.rest[0], work, xcc_disk=xd, var_disk=vd)
             return vergleich(out, [a.rest[0][:2] if a.rest[0] == "c2z" else a.rest[0]])
+        elif a.cmd == "alles":
+            return alles(work, a.jobs, a.neu, a.nur.split(",") if a.nur else None, a.liste)
         elif a.cmd == "variante":   # python3 -I w9c.py variante c2xc1 : c2x variant built in the guest (W9c2c)
             return 0 if variante_lauf(a.rest[0], work)[1] else 1
         elif a.cmd == "gruppe":     # python3 -I w9c.py gruppe TAG XCC_DISK VAR_DISK PROG..
@@ -620,6 +632,9 @@ STAGEN = {      # program: [modules of stage 1, stage 2, ..]; the last stage lin
     "c2": [["c20.c"], ["c21.c"], []],
     "as": [["as_y.c", "as_lex.c", "as_hash.c"], ["as_code.c", "as_main.c", "as_tab.c"], ["as_misc.c", "as_dir.c", "as_ini.c"]],
     "c0": [["c00.c", "c01.c", "c02.c"], ["c03.c", "c04.c", "c05.c"]],
+    "cpp": [["cpp.c"], ["cpy.c"]],
+    "adb": [["access.c", "command.c", "expr.c", "findfn.c", "format.c", "input.c"], ["main.c", "message.c", "opset.c", "opset2.c", "output.c"],
+            ["pcs.c", "print.c", "runpcs.c", "setup.c", "sym.c"]],
     "c2z": [["c20.c"], ["c21.c"]],      # variant of c2: 2 stages (the lib sources travel with c21.c)
 }
 HEAVY_AB = int(os.environ.get("W9C_HEAVY_AB", "20000"))        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
@@ -665,7 +680,7 @@ def mk_stufe(p, mods, nr, last, kill_x):
     return "\n".join(z) + "\n"
 
 
-def instage_dateien(p, xcc, stufen, lib_gast=True):
+def instage_dateien(p, xcc, stufen, lib_gast=True, gast=False):
     """({work disk files}, [source disk files per stage 2..]) of the in-boot stage flow of p."""
     n = p["name"]
     allm = [f for st in stufen for f in st]
@@ -674,8 +689,12 @@ def instage_dateien(p, xcc, stufen, lib_gast=True):
     lastc = max([i for i, st in enumerate(stufen) if any(f.endswith(".c") and xf(p["flags"], f) for f in st)] or [-1])
     w = marken()
     if uses_xcc(p):
-        w["xcc"] = (xcc, "0755")
-        w["c2x"] = (c2x_bytes(p["variante"]), "0755")
+        if gast:        # W9c2d: xcc and c2x arrive by `cat` from the tool disks (placeholders keep the 0755)
+            w["xcc"] = (PLATZ_XCC, "0755")
+            w["c2x"] = (PLATZ_C2X, "0755")
+        else:
+            w["xcc"] = (xcc, "0755")
+            w["c2x"] = (c2x_bytes(p["variante"]), "0755")
     w["bau"] = (BAU.encode(), "0644")
     for f, b in p["heads"].items():
         w["%s/%s" % (n, f)] = (b, "0644")
@@ -704,9 +723,14 @@ def instage_dateien(p, xcc, stufen, lib_gast=True):
     return w, srcs
 
 
-def instage_befehle(name, nstufen):
-    """Guest commands and swap items of the whole flow (see dbg_skript)."""
-    b = ["sh /tmp/%s/mk1" % name]
+def instage_befehle(name, nstufen, gast=False):
+    """Guest commands and swap items of the whole flow (see dbg_skript).  gast: first fetch xcc and c2x from the tool disks (W9c2d)."""
+    if gast:
+        b = ["/etc/umount /dev/rk0", ("swap", "xcc.hfe"), "/etc/mount /dev/rk0 /mnt;cat /mnt/o/xcc >/tmp/xcc;/etc/umount /dev/rk0",
+             ("swap", "var.hfe"), "/etc/mount /dev/rk0 /mnt;cat /mnt/o/c2 >/tmp/c2x;/etc/umount /dev/rk0", ("swap", "usr.hfe"),
+             "/etc/mount /dev/rk0 /usr;sh /tmp/%s/mk1" % name]
+    else:
+        b = ["sh /tmp/%s/mk1" % name]
     for i in range(2, nstufen + 1):
         b += ["/etc/umount /dev/rk0", ("swap", "src%d.hfe" % i),
               "/etc/mount /dev/rk0 /mnt;sh /mnt/get;/etc/umount /dev/rk0", ("swap", "usr.hfe"),
@@ -714,21 +738,23 @@ def instage_befehle(name, nstufen):
     return b
 
 
-def instage_lauf(key, work, stufen=None, p=None, tag=None):
+def instage_lauf(key, work, stufen=None, p=None, tag=None, xcc_disk=None, var_disk=None):
     """Build `name` in ONE guest boot over a work disk + source disks (swapped into drive A); returns (result bytes or None, info).
     p/tag (W9c2c): an explicit plan (c2x variant builds) and the file name tag of the disks/directories (default: the program name)."""
     name = key.rstrip("z") if key == "c2z" else key
     p = p or plan_von(name)
     tag = tag or name
     stufen = stufen or STAGEN[key]
-    xb = xcc_gast(work)
-    w, srcs = instage_dateien(p, xb, stufen)
-    nb = len(instage_befehle(name, len(stufen))) - sum(1 for x in instage_befehle(name, len(stufen)) if isinstance(x, tuple))
+    gast = xcc_disk is not None and uses_xcc(p)        # W9c2d: guest-only tools (xcc_disk/var_disk = result disks of the guest builds)
+    xb = None if gast else xcc_gast(work)
+    w, srcs = instage_dateien(p, xb, stufen, gast=gast)
+    bef = instage_befehle(name, len(stufen), gast)
+    nb = len(bef) - sum(1 for x in bef if isinstance(x, tuple))
     for i in range(1, nb + 2):          # one marker file per command (+ sync)
         w.setdefault("fertig%d" % i, (b"ENDE%d\n" % i, "0644"))
     img = os.path.join(work, "instage_%s_w.hfe" % tag)
     hfe_bauen(img, w, inodes_fuer(w, 80 + 3 * len(lib_glieder(name)) + 2 * len(p["quellen"])))
-    extra = {}
+    extra = {"xcc.hfe": xcc_disk, "var.hfe": var_disk} if gast else {}
     kb0 = freie_kb(img)
     for i, s in enumerate(srcs, 2):
         q = os.path.join(work, "instage_%s_src%d.hfe" % (tag, i))
@@ -736,7 +762,7 @@ def instage_lauf(key, work, stufen=None, p=None, tag=None):
         extra["src%d.hfe" % i] = q
         print("source disk %d: %d files, %s KB free" % (i, len(s), freie_kb(q)))
     print("work disk: %d files, %s KB free before" % (len(w), kb0))
-    out, sek, log = sitzung(os.path.join(work, "lauf_instage_" + tag), img, instage_befehle(name, len(stufen)), extra=extra)
+    out, sek, log = sitzung(os.path.join(work, "lauf_instage_" + tag), img, bef, extra=extra)
     ziel = os.path.join(work, "lauf_instage_" + tag, "ergebnis")
     names = ["o/" + name, "o/%s.err" % name] + ["o/%s.err.%d" % (name, i) for i in range(1, len(stufen) + 1)]
     r = holen(out, names, ziel)
@@ -829,9 +855,143 @@ def gruppe_lauf(tag, names, work, xcc_disk, var_disk):
     hfe_bauen(img, w, inodes_fuer(w, 40 + sum(2 * len(lib_glieder(n)) + 4 for n in names)))
     kb0 = freie_kb(img)
     out, sek, log = sitzung(os.path.join(work, "lauf_gruppe_" + tag), img, gruppe_befehle(names),
-                            frist=20_000_000_000, extra={"xcc.hfe": xcc_disk, "var.hfe": var_disk})
+                            frist=60_000_000_000, extra={"xcc.hfe": xcc_disk, "var.hfe": var_disk})
     print("group %s: %s; %d files, %s KB free before, %s KB after, guest %.0f s" % (tag, " ".join(names), len(w), kb0, freie_kb(out), sek))
     return out
+
+# ---------------------------------------------------------------- W9c2d: the whole sequence, guest-only (`w9c.py alles`)
+VARIANTEN = ["c2x", "c2xc1", "c2xcc", "c2xcv", "c2xld", "c2xc0", "c2xed", "c2xcpp", "c2xas"]     # c2xhz: c2 is built with the plain cc (no xcc); c2xk/c2xall: W9c2e
+GRUPPEN = [         # tag, programs (the c2x variant of each program is taken from plan_von; one variant per group)
+    ("r1", "cat date init"), ("r2", "mount stty sync umount"), ("r4", "login"), ("r3", "ls"),
+    ("c1a", "getty cmp dcheck icheck"), ("c1b", "dd mkfs"), ("ca2", "cp df echo hex kill ln"), ("ca3", "mkdir mknod mt mv ncheck"),
+    ("cb1", "od pr"), ("cb2", "pstat pwd rm rmdir"), ("cb3", "size strip wc who"), ("cc1", "ar"), ("cc2", "chmod chown clri"),
+    ("cc3", "nm"), ("cc4", "passwd"), ("ps", "ps"), ("gcc", "cc"), ("gcv", "convert"), ("gld", "ld"), ("ged", "ed"), ("tar2", "tar")]
+STUFENPROG = ["sh", "c1", "c2", "as", "c0", "cpp", "adb"]      # in-boot stage flow, work disk + source disks
+
+
+def alle_jobs():
+    """[(name, kind, args, variant needed or None, programs it builds, time limit s)] in dependency order."""
+    j = [("xcc", "xcc", [], None, [], 400)]
+    for v in VARIANTEN:
+        j.append(("var_" + v, "variante", [v], None, [], 1800))
+    for tag, ps in GRUPPEN:
+        ps = ps.split()
+        vs = {plan_von(n)["variante"] for n in ps}
+        assert len(vs) == 1, (tag, vs)
+        j.append(("gruppe_" + tag, "gruppe", [tag] + ps, vs.pop(), ps, 3600))
+    for n in STUFENPROG:
+        p = plan_von(n)
+        j.append(("instage_" + n, "instage", [n], p["variante"] if uses_xcc(p) else None, [n], 3600))
+    return j
+
+
+def alles(work, njobs, neu, nur, liste):
+    """Whole sequence of the guest-only build: stage 0 xcc, the c2x variants, the 21 group boots, the 7 stage-flow programs; then the
+    host compares all 55 results.  Jobs run in parallel boots (jobs=N), a job starts when the tool disks it needs exist; state in
+    work/alles_state.json (finished jobs are skipped on a restart unless --neu)."""
+    import json
+    import signal
+    import threading
+    jobs = alle_jobs()
+    if liste:
+        for n, k, a, v, ps, t in jobs:
+            print("%-16s %-9s var=%-6s limit %4d s  %s" % (n, k, v, t, " ".join(ps)))
+        return 0
+    if nur is not None:
+        need = {"var_" + x[3] for x in jobs if x[0] in nur and x[3]}
+        jobs = [x for x in jobs if x[0] in nur or x[0] == "xcc" or x[0] in need]
+    os.makedirs(work, exist_ok=True)
+    sf = os.path.join(work, "alles_state.json")
+    st = {} if neu or not os.path.isfile(sf) else json.load(open(sf))
+    lock = threading.Lock()
+    sem = threading.Semaphore(njobs)
+    fertig = {n: threading.Event() for n, *_ in jobs}
+    ok = {}
+    t0 = time.time()
+
+    def disk(n):
+        k = n.split("_", 1)
+        sub = {"xcc": "lauf_xcc", "var": "lauf_instage_var_" + n[4:], "gruppe": "lauf_gruppe_" + n[7:], "instage": "lauf_instage_" + n[8:]}[k[0]]
+        return os.path.join(work, sub, "work.hfe")
+
+    def lauf(job):
+        n, kind, args, var, progs, limit = job
+        if var is not None:
+            fertig["var_" + var].wait()
+            if not ok.get("var_" + var):
+                ok[n] = False
+                fertig[n].set()
+                return
+        if n != "xcc":
+            fertig["xcc"].wait()
+            if not ok.get("xcc"):
+                ok[n] = False
+                fertig[n].set()
+                return
+        if not neu and st.get(n, {}).get("rc") == 0 and os.path.isfile(disk(n)):
+            ok[n] = True
+            fertig[n].set()
+            return
+        if kind == "xcc":
+            cmd = [kind]
+        elif kind == "variante":
+            cmd = [kind] + args
+        elif kind == "gruppe":
+            cmd = [kind, args[0], disk("xcc"), disk("var_" + var)] + args[1:]
+        else:
+            cmd = [kind, args[0]] + (["--xcc-disk", disk("xcc"), "--var-disk", disk("var_" + var)] if var else [])
+        with sem:
+            log = os.path.join(work, "alles_%s.log" % n)
+            ts = time.time()
+            with open(log, "w") as lf:
+                pr = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__)] + cmd + ["--work", work], stdout=lf, stderr=subprocess.STDOUT,
+                                      start_new_session=True)
+                try:
+                    rc = pr.wait(timeout=limit)
+                except subprocess.TimeoutExpired:       # hung, not slow: kill our own process group (python + emulator), the cause is in the log
+                    os.killpg(pr.pid, signal.SIGKILL)
+                    pr.wait()
+                    rc = "timeout"
+            sek = time.time() - ts
+        with lock:
+            # variants/xcc: rc 0 = the build ran and the result is byte-identical (variante_lauf returns 0/1 from the compare)
+            st[n] = {"rc": rc, "sek": round(sek), "disk": disk(n)}
+            json.dump(st, open(sf, "w"), indent=1)
+        print("%-16s rc=%s %5.0f s  %s" % (n, rc, sek, time.strftime("%H:%M:%S")), flush=True)
+        ok[n] = rc == 0 and os.path.isfile(disk(n))
+        fertig[n].set()
+
+    ths = [threading.Thread(target=lauf, args=(j,)) for j in jobs]
+    for t in ths:
+        t.start()
+    for t in ths:
+        t.join()
+    wall = time.time() - t0
+    # final host compare of every program's result
+    ergebnis = {}
+    for n, kind, args, var, progs, limit in jobs:
+        for pn in progs:
+            if st.get(n, {}).get("rc") is None or not os.path.isfile(disk(n)):
+                ergebnis[pn] = False
+                continue
+            rr = io_capture(vergleich, disk(n), [pn])
+            ergebnis[pn] = rr[0] == 0
+            print(rr[1].strip())
+    gut = [n for n, g in ergebnis.items() if g]
+    print("alles: %d of %d programs byte-identical, wall %.0f s (sum of guest times %.0f s), jobs=%d" % (
+        len(gut), len(ergebnis), wall, sum(v["sek"] for v in st.values()), njobs))
+    print("not identical/missing:", " ".join(sorted(set(ergebnis) - set(gut))) or "-")
+    return 0 if len(gut) == 55 else 1
+
+
+def io_capture(fn, *a):
+    import contextlib
+    import io
+    b = io.StringIO()
+    with contextlib.redirect_stdout(b):
+        rc = fn(*a)
+    return rc, b.getvalue()
+
 
 CAP_KB = 228           # free KB of a fresh work disk with ~60 inodes (measured: xcc disk 228 KB free)
 TEMP_FAKTOR = 3.6      # peak temporary files of one `-O` module compile / its C source size (measured c10: 100 KB / 32.4 KB = 3.1; c11 assumed 3.6)
