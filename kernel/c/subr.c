@@ -5,7 +5,7 @@
  * Source:   UNIX V7 usr/sys/sys/subr.c (bmap, passc, cpass, nodev, nulldev, bcopy) and usr/sys/sys/clock.c (timeout).
  *           System III PDP-11 uts/os/subr.c has bmap/passc/cpass/nodev/nulldev; bcopy and timeout are in its machdep.c/clock.c.
  * Evidence: measured with tools/herkunft/herkunft.py (level abs): file 74% V7 / 56% System III PDP-11 (before the
- *           restoration: bmap 85%, passc 89%, cpass 87%, nodev/nulldev/bcopy 100%, timeout 97% against V7; System III 62%,
+ *           restoration: bmap 85%, passc 89%, cpass 87%, nodev/nulldev/bcopy 100%, timeout 97% against V7 (timeout moved to clock.c in W9c2e: in the kernel it sits behind clock, 2A4C); System III 62%,
  *           82%, 80%, 100%, 100%, 96%).  Same string "Timeout table overflow".
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/subr.md.
  * Deviations: no separate instruction space (no suibyte/fuibyte in passc/cpass); NADDR/NSHIFT/NMASK constants and
@@ -228,53 +228,4 @@ register count;
 	do
 		*t++ = *f++;
 	while(--count);
-}
-
-/*
- * timeout is called to arrange that
- * fun(arg) is called in tim/HZ seconds.
- * An entry is sorted into the callout
- * structure. The time in each structure
- * entry is the number of HZ's more
- * than the previous entry.
- * In this way, decrementing the
- * first entry has the effect of
- * updating all entries.
- *
- * The panic is there because there is nothing
- * intelligent to be done if an entry won't fit.
- */
-/* KERNEL 2A4C */
-timeout(fun, arg, tim)
-int (*fun)();
-caddr_t arg;
-{
-	register struct callo *p1, *p2;
-	register int t;
-	int s;
-
-	t = tim;
-	p1 = &callout[0];
-	s = spl7();
-	while(p1->c_func != 0 && p1->c_time <= t) {
-		t -= p1->c_time;
-		p1++;
-	}
-	/* MUTOS: V7 compares with &callout[NCALL-1] */
-	if (p1 >= &callout[NCALL])
-		panic("Timeout table overflow");
-	p1->c_time -= t;
-	p2 = p1;
-	while(p2->c_func != 0)
-		p2++;
-	while(p2 >= p1) {
-		(p2+1)->c_time = p2->c_time;
-		(p2+1)->c_func = p2->c_func;
-		(p2+1)->c_arg = p2->c_arg;
-		p2--;
-	}
-	p1->c_time = t;
-	p1->c_func = fun;
-	p1->c_arg = arg;
-	splx(s);
 }

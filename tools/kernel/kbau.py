@@ -5,7 +5,7 @@ Flow (everything between the first guest command and the result runs inside the 
     (tools come per `cat` from the tool disks, see w9c.py), the sources of later stages arrive on swapped source disks;
   * the assembler parts (kernel/asm/nat/*.s: low, bss, data pieces, absolute symbols) are assembled with the guest `as -u`;
   * the guest `ld -s` links them in the original link order (LINK below) to /tmp/o/kern (a.out: 16-byte header + text + data +
-    the zero BSS the file bss.s carries).
+    the 64 zero bytes of pad.s).
 The host only prepares the disks (copies of checked-in sources) and, at the end, reads o/kern from the result disk for the compare.
 
 `python3 -I tools/kernel/kbau.py gen --objekte DIR` regenerates kernel/asm/nat/ (source preparation, needs a set of compiled kernel
@@ -28,12 +28,12 @@ KDIR = os.path.join(REPO, "kernel", "conf")
 # Link order of the original (text) and position of the data pieces that no C file defines (measured: data layout of the original
 # = concatenation of the object data in this order, doc/userspace/wk_w9c2e.md).  "dnN" = text-less objects from NAT.
 LINK = ("low abs conf main dn0 dn1 trap sig iget prf dn2 slp subr rdwri clock fio malloc alloc dn3 machdep nami pipe ureg sys3 "
-        "sysent sys1 sys4 sys2 text bio dn4 tty lp rk tty2 dev0 bss").split()
-ASM = {"low", "abs", "bss", "dn0", "dn1", "dn2", "dn3", "dn4"}
+        "sysent sys1 sys4 sys2 text bio dn4 tty lp rk tty2 dev0 pad").split()
+ASM = {"low", "abs", "pad", "dn0", "dn1", "dn2", "dn3", "dn4"}
 # data pieces of the original that no C file defines: (from, to) in mutos_1216
 PIECES = [(0x88CC, 0x88D4), (0x88D4, 0x88E0), (0x8A8C, 0x8A8E), (0x8B32, 0x8B4E), (0x8C94, 0x8C9A)]
 # name adjustments between the C sources and the kernel's names (-D on the command line, no source change)
-DEFS = {"bio": "-Dusrseg=usegm", "rk": "-Dusrseg=usegm", "trap": "-Dbackup=sigret -Dsave=savu", "machdep": "-Dmchinit=ttyinit",
+DEFS = {"bio": "-Dusrseg=usegm", "rk": "-Dusrseg=usegm", "trap": "-Dbackup=sigret", "machdep": "-Dmchinit=ttyinit",
         "conf": "-Dcf_a620=ipc -Dcf_a628=buffers -Dcf_ceac=rfdbuf"}
 NOOPT = {"dev0"}
 CMODS = [m for m in LINK if m not in ASM]
@@ -81,7 +81,21 @@ def gen(objdir):
         if k.startswith("dn"):
             name = "dn%d.s" % int(k[2])
         open(os.path.join(NAT, name), "w", newline="\n").write(v if isinstance(v, str) else v.decode("latin-1"))
-    open(os.path.join(NAT, "abs.s"), "w", newline="\n").write(abs_source(absn))
+    # BSS variables: absolute symbols at their original addresses instead of a module of zero data (the zero data made bss.o 36 KB and
+    # the kernel file 18 KB longer than the work disk could take); the file ends with the data, a pad of 64 zero bytes gives 36352 B
+    bss = [(m.group(1), int(m.group(2), 16)) for m in re.finditer(r"^G\t(\w+)\tA\[%([0-9A-F]+) B\]", q["bss.s"], re.M)]
+    a = 0x8DC0
+    absb = []
+    for n, sz in bss:
+        absb.append((n, a))
+        a += sz
+    assert a == 0xD256, "%04X" % a
+    lw = open(os.path.join(NAT, "low.s")).read().replace("L040E", "_save")      # the kernel's save() (not savu) sits at 040E
+    open(os.path.join(NAT, "low.s"), "w", newline="\n").write(lw)
+    open(os.path.join(NAT, "abs.s"), "w", newline="\n").write(abs_source(sorted(absn, key=lambda x: x[1]) + absb))
+    open(os.path.join(NAT, "pad.s"), "w", newline="\n").write(
+        "pad module\n$NONSEGMENTED\nconstant\n\tG := global\n\tA := array\n\tB := byte\nG\t_kpad\tA[%40 B]\nend pad\n")
+    os.remove(os.path.join(NAT, "bss.s"))
     print("kernel/asm/nat: %s" % " ".join(sorted(os.listdir(NAT))))
     print("aliases found by the name table (compare DEFS):", sorted(w.alias.items()))
 

@@ -1,4 +1,4 @@
-/* clock.c -- clock interrupt (kernel mutos_1216, 2842..2A4C): clock.  timeout (2A4C) is in subr.c (it sits behind clock in the kernel).
+/* clock.c -- clock interrupt (kernel mutos_1216, 2842..2A4C): clock.  timeout (2A4C, moved here from subr.c in W9c2e: the link order of the original has it behind clock).
  *
  * Origin:   partial
  * Source:   UNIX V7 usr/sys/sys/clock.c (clock): callout list, user/system time, lbolt/time, the per-process once-a-second loop
@@ -142,4 +142,53 @@ unsigned tk;
 			wakeup((caddr_t)&runin);
 		}
 	}
+}
+
+/*
+ * timeout is called to arrange that
+ * fun(arg) is called in tim/HZ seconds.
+ * An entry is sorted into the callout
+ * structure. The time in each structure
+ * entry is the number of HZ's more
+ * than the previous entry.
+ * In this way, decrementing the
+ * first entry has the effect of
+ * updating all entries.
+ *
+ * The panic is there because there is nothing
+ * intelligent to be done if an entry won't fit.
+ */
+/* KERNEL 2A4C */
+timeout(fun, arg, tim)
+int (*fun)();
+caddr_t arg;
+{
+	register struct callo *p1, *p2;
+	register int t;
+	int s;
+
+	t = tim;
+	p1 = &callout[0];
+	s = spl7();
+	while(p1->c_func != 0 && p1->c_time <= t) {
+		t -= p1->c_time;
+		p1++;
+	}
+	/* MUTOS: V7 compares with &callout[NCALL-1] */
+	if (p1 >= &callout[NCALL])
+		panic("Timeout table overflow");
+	p1->c_time -= t;
+	p2 = p1;
+	while(p2->c_func != 0)
+		p2++;
+	while(p2 >= p1) {
+		(p2+1)->c_time = p2->c_time;
+		(p2+1)->c_func = p2->c_func;
+		(p2+1)->c_arg = p2->c_arg;
+		p2--;
+	}
+	p1->c_time = t;
+	p1->c_func = fun;
+	p1->c_arg = arg;
+	splx(s);
 }

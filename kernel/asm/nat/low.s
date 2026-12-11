@@ -22,7 +22,7 @@ _restfp	L
 G
 _display	L
 G
-L040E	L
+_save	L
 G
 _addupc	L
 G
@@ -319,7 +319,7 @@ L040A:
 	ret
 _display:
 	ret
-L040E:
+_save:
 	WV %2102;WV %FFFF;WV %9E08
 _addupc:
 	ld	r7,%0002(r15)
