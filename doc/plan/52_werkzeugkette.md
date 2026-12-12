@@ -186,6 +186,12 @@ Reihenfolge danach:
    Wechsel, Maschinenzeit); Nachweis: Dateivergleich je Diskette gegen das Original (Inhalt, Modus, uid/gid, Geraetenummern) und
    Boot mit eigenem Kernel + Arbeit auf dem neuen Satz (`xccalle` 55/55).  Handbuch: eigenes Kapitel mit Begruendung und
    Kopiervorlage jeder Konfigurationsdatei/jedes Skripts, beide Wege (Wirt und Bordmittel).
+   *W8b (Auftrag Projektinhaber 2026-12-12, Start nach W9d): `libc.a`, `crt0.o`, `mcrt0.o` bytegleich.*  W8 (`wk_w8.md`) liess 29 Glieder
+   offen (24 E: Werte der `~f`-/Abschnittssymbole, vermutlich aelterer `as`-Stand; 5 A: `fltpr ecvt atof frexp ldexp` nur als Datenwort-
+   Quellen, Symboltabelle verschieden) sowie `crt0.o`/`mcrt0.o` (E); die Abhaengigkeit an W6/W7 wurde nach deren Abschluss nicht wieder
+   aufgenommen.  Vorgehen: mit der heutigen Kette neu messen; `~f`-Regel des aelteren `as` als Bauvariante/Schalter (wie `c2x`);
+   echte Quellen fuer die 5 A-Glieder; Archiv im Gast mit `ar` in Originalreihenfolge.  Ziel: `libc.a` (71914 B), `crt0.o`, `mcrt0.o`
+   **bytegleich**, im Gast gebaut; danach W9d-Satz mit dieser libc neu erzeugen und vergleichen.  Danach W11.
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)
