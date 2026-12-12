@@ -21,7 +21,7 @@ Plan 53 neu gefasst, Speicherkarte `doc/plus/speicher_seg0.md`.  Alles nur gepla
 
 **Kernelstrang** (Reihenfolge Plan 62 §7):
 1. **Plan 60: Regressionstests fuer den Kernel** -- R0-R7 erledigt 2026-12-12 (Stufen 1-3, Wirksamkeit; Messwerte `doc/plus/kregress.md`).  Offen aus Plan 60: ninode-Ursache, F7 sichtbar machen, HALT bei 8 swl-Kindern Typ 1 am Original gegenpruefen, F8+Auffuellung (2/16/64/256) nicht gemessen.
-   Plan 60 §8 entschieden 2026-12-11.  Naechster Kernelschritt: Plan 53 B0/B1.
+   Plan 60 §8 entschieden 2026-12-11.  Plan 53 B0/B1 erledigt 2026-12-12; offen B2, B2a.  Plan 62 §9 entschieden, O0 begonnen.
 2. **Plan 53 B0/B1:** Bestand mit 64-KB-Abstand je Programm; bekannte Fehler F1/F2/F3/F6 (Werkzeuge), F5 (`sbreak`) beheben.  B1 ist Voraussetzung fuer Plan 62.
 3. **Plan 62 O0/O1:** Groessenbestand und Laufzeitprofil (nur Messung).
 4. **Plan 61 M0, M0b, M1:** Bestand EM1024; **Speicherreserve** (heute nur 442 B fuer Kernelwachstum: `fdpad` weg, feste Objekte unter EB80 -> ~5,1 KB); Messrahmen und Basislinie.

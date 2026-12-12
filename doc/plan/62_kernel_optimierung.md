@@ -116,12 +116,19 @@ Gesamtfolge damit: Plan 60 -> Plan 53 B1 -> Plan 62 O0/O1 -> Plan 61 M0..M1 -> P
 * **Diskettenplatz** fuer `c2xkopt` und `xcc` auf der Baudiskette (Selbstbau): in O3 messen, sonst dritte Quelldiskette.
 * **Selbstbau-Fixpunkt mit eigenem Compiler:** der Kernel haengt dann von `c2xkopt` ab; dessen Bau im Gast gehoert zum Fixpunkt (Plan 47 Ziel 1).
 
-## 9. Entscheidungen des Projektinhabers (Empfehlung in Klammern)
+## 9. Entscheidungen des Projektinhabers (2026-12-12, nach `doc/plus/kopt_studie.md`)
 
-1. Codeerzeuger c0/c1 im Umfang? (nur nach O0 und nur bei klarem Gewinn)
-2. Granularitaet der Geschwindigkeitsstufe: je Modul, heisse Funktionen in eigene Dateien (empfohlen) -- oder Schalter je Funktion im c2 (aufwendiger).
-3. Platzbudget fuer Geschwindigkeit (Vorschlag §6: hoechstens 25 % der Ersparnis).
-4. Zeitplan wie §7.
+1. Gemeinsame Funktionsenden (`jp cret` -> `jr`, +6 Takte): erlaubt, **nur im Profil `s`**.
+2. Neue Regeln entstehen als **abschaltbare c2-Regel**, nicht in c1.
+3. Der ganze Kernel wird **zuerst mit `s`** gebaut; `p` fuer heisse Module erst nach dem Laufzeitprofil (O1).
+4. Argumentuebergabe in Registern ist **verworfen** (bricht alle Assemblerroutinen).
+
+Folgen aus der Studie (korrigieren §2/§3):
+* Der ausgelieferte c2 kuerzt Vorwaertsspruenge bereits; Restpotential `jp` -> `jr` im Plus-Kernel 88 Spruenge (176 B).  `ldk`/`test`/`clr`/`inc` sind schon genutzt.
+* Reihenfolge der Regeln (O4): totes `inc r15` (vor Ruecksprung, nach `panic`) -> `jp` zu `jr` -> Bit-/Zeichentest (eine Lebendigkeitspruefung) -> gemeinsames `jp cret`;
+  danach Blattfunktionen ohne Rahmen (Erweiterung von `retopt`, vorsichtig: im Zweifel Funktion unveraendert) und `calr` modulintern (vorher `as`-Probe);
+  Zusammenlegen der Stapelbereinigung erst nach Messung des Kernelstapels.
+* O0 umfasst zusaetzlich die Zaehlungen der Studie als wiederholbares Host-Werkzeug (Laengenmodell).
 
 ## 10. Stand
 
