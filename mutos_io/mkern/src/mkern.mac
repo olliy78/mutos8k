@@ -320,8 +320,14 @@ VRGO:	LD	(CHUNK),DE
 	LD	DE,512
 	CALL	FREQ
 	LD	B,A
+	LD	HL,(CHUNK)	; UDOS reads whole 128 B records: expect CHUNK rounded up
+	LD	DE,127
+	ADD	HL,DE
+	LD	A,L
+	AND	80H
+	LD	L,A
+	EX	DE,HL
 	LD	HL,(PBLK+4)	; bytes transferred
-	LD	DE,(CHUNK)
 	AND	A
 	SBC	HL,DE
 	LD	A,B

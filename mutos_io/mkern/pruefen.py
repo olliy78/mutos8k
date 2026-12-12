@@ -89,7 +89,7 @@ def dbg_schreiben(arbeit, befehle):
     return "\n".join(z) + "\n"
 
 
-def schreiben(kern, out, roh=False, pad=0):
+def schreiben(kern, out, roh=False, pad=0, kopf=None):
     """Returns (transfer.hfe path, image bytes that MKERN has to produce, log path)."""
     os.makedirs(out, exist_ok=True)
     b = open(kern, "rb").read()
@@ -103,7 +103,7 @@ def schreiben(kern, out, roh=False, pad=0):
     shutil.copyfile(guest_disk("a5120_mutos8000_root_mfm.hfe"), os.path.join(out, "root.hfe"))
     shutil.copyfile(guest_disk("a5120_mutos8000_boot_udos_k5601.hfe"), os.path.join(out, "boot.hfe"))
     befehle = ["dd if=/usr/kern of=/usr/k1 bs=16 skip=1",
-               'echo "MKRN 1 `wc -c </usr/k1`" >/usr/kopf',
+               ('echo "%s" >/usr/kopf' % kopf) if kopf else 'echo "MKRN 1 `wc -c </usr/k1`" >/usr/kopf',
                "dd if=/usr/kopf of=/dev/rrk1 count=1 conv=sync",
                "dd if=/usr/k1 of=/dev/rrk1 seek=1 conv=sync",
                "wc -c /usr/k1 /usr/kopf",
@@ -184,6 +184,8 @@ def main(argv):
     ap.add_argument("--roh", action="store_true")
     ap.add_argument("--pad", type=int, default=0)
     ap.add_argument("--boot", action="store_true")
+    ap.add_argument("--kopf", help="negative test: literal text for block 0 instead of MKRN 1 <length>")
+    ap.add_argument("--negativ", action="store_true", help="expect ABORT and an unchanged mutos_1216 (the original of the boot disk)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     if a.check or not a.cmd:
@@ -196,8 +198,12 @@ def main(argv):
         print(tr, len(img), "sum16 %04X" % summe16(img))
         return 0
     if a.cmd == "alles":
-        tr, img, log = schreiben(a.arg[0], a.out, a.roh, a.pad)
-        boot, text = udos_lauf(a.out, tr)
+        tr, img, log = schreiben(a.arg[0], a.out, a.roh, a.pad, a.kopf)
+        if a.negativ:
+            g0 = os.path.join(a.out, "orig0")
+            run(dt(), "get", guest_disk("a5120_mutos8000_boot_udos_k5601.hfe"), "mutos_1216", "--to", g0)
+            img = open(os.path.join(g0, "mutos_1216"), "rb").read()
+        boot, text = udos_lauf(a.out, tr, marker="ABORT" if a.negativ else "MKERN OK")
         erg = pruefe_udos(boot, img, a.out)
         scr = [z for z in text.splitlines() if z.startswith("  |") and z.strip("  |.") ]
         print("\n".join(z for z in scr if "MKERN" in z or "mutos" in z or "transfer" in z or "ABORT" in z or "ERROR" in z))

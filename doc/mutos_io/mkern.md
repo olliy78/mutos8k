@@ -2,7 +2,7 @@
 
 Stand 2026-12-11, Branch `us-wk-w9c2f` (aus `main` 87293e7).  Kennzeichnung: *gemessen* (Lauf/Befehl genannt), *abgeleitet* (aus Code gelesen), *Annahme*.
 Emulator: `K1520EMU=/home/olliy/projects/a5120emu`.  Quelle `mutos_io/mkern/src/mkern.mac`, Bau `mutos_io/mkern/build.py` (M80 + LINKMT wie `mutos_io`),
-Ergebnis `mutos_io/mkern/mkern.bin` (2048 Byte, die UDOS-Datei `MKERN`), Beweislauf `mutos_io/mkern/pruefen.py`, Test `tests/test_mkern.py`.
+Ergebnis `mutos_io/mkern/mkern.bin` (2048 Byte, die UDOS-Datei `MKERN`, Typ P, Ladeadresse 4000H), Beweislauf `mutos_io/mkern/pruefen.py`, Test `tests/test_mkern.py`.
 
 ## 1. Zweck und Ablauf im Ueberblick
 
@@ -101,5 +101,43 @@ Mit `COPY` gemessen: `04` beim Zielkanal mit Laenge 7 und `06` mit Laenge 128 (`
 | Segmente, Kopf 44..47 | 0 | wie das Original |
 | Zeiger, Verkettung, Belegungskarte | -- | macht UDOS |
 
-## 5. Messungen
-(wird unten ergaenzt)
+## 5. Messungen (alle *gemessen* mit `python3 -I mutos_io/mkern/pruefen.py alles KERN [...]`)
+
+Ablauf je Lauf: Gast schreibt die Transferdiskette (`dd`, §2) -> Kopie der Bootdiskette `a5120_mutos8000_boot_udos_k5601.hfe`, `MKERN` per DiskTool einmalig daraufgelegt
+(`put --type P --entry 0x4000 --segment 4000+0800 --mem 4000:5FFF:0080`; **`--entry` ist dezimal, ausser mit `0x`**, `--segment`/`--mem` hex) -> UDOS bootet, `MKERN`, `CAT` ->
+Pruefung auf dem Wirt: `get mutos_1216` == Kernel, `check --full` -> `BOOT MUTOS` und die 11 Arbeitstests von `gesamtbau.boot_pruefen` (neu: Parameter `lade=` fuer eine fertige Bootdiskette).
+
+| Fall | Laenge | MKERN-Pruefsumme | `get` == Kernel | `check --full` | CAT | BOOT MUTOS + Tests |
+|---|---|---|---|---|---|---|
+| Original-Kernel (aus der Bootdiskette) | 36352 | 30F4 | ja | ohne Befund | `mutos_1216` gelistet | 11/11 ok |
+| im Gast gebauter Kernel (W9c2e `o/kern`, Kopf per `dd bs=16 skip=1` abgeschnitten) | 36352 | 30F4 | ja (und == Original) | ohne Befund | ja | 11/11 ok |
+| anderer Laenge: Original + 1000 NUL (37352 B, kein Vielfaches von 128 oder 512) | 37352 | 30F4 | ja | ohne Befund | ja | 11/11 ok |
+| Block 0 `MKRN 2 36352` | -- | `ABORT: unsupported transfer disk version (only 1)` | `mutos_1216` unveraendert | ohne Befund | -- | -- |
+| Block 0 `XXXX 1 36352` | -- | `ABORT: block 0 is not MKRN ...` | unveraendert | ohne Befund | -- | -- |
+| Block 0 `MKRN 1 0` | -- | `ABORT: bad length in block 0 ...` | unveraendert | ohne Befund | -- | -- |
+
+* Der im Gast gebaute Kernel (Lauf `w9c.py alles --nur kernel`, 3062 s Gastzeit, wieder bytegleich zum Original) hat 16-Byte-a.out-Kopf + 36352 B; nach dem Abschneiden ist er byteweise der Originalkernel (`cmp`), deshalb dieselbe Pruefsumme.
+* Die Kopffelder von `mutos_1216` nach MKERN laut DiskTool (`get --fileinfo`): Typ P, Eigenschaften -, Entry 0000, Satzlaenge 128, zweite Laenge 128, Bytes im letzten Satz 128 (bei 37352 B: 104), Segment 0000:0, LOW/HIGH/STACK `0000:CEFF:0000`, Offset 44..47 = 0 -- wie das Original.  Unterschied: das Aenderungsdatum (`geaend`) ist `-` (ungesetzt), weil die Bootdiskette ohne `DATE` gestartet wurde; UDOS stempelt das Systemdatum (`0FA2H`), das war FF.  Das Original traegt `88`.
+* Die Datei `mutos_1216` liegt nach MKERN physisch anders (UDOS-Verkettung, Interleave 5) als beim DiskTool-Einfuegen; Inhalt und Kopf sind gleich, `check --full` meldet keinen Befund.
+* Zeiten (Wanduhr): Schreiben der Transferdiskette im Gast 47..93 s, MKERN-Lauf (Lesen 71 Bloecke + Schreiben + Rueckleseprobe, Gastzeit) im Bereich weniger Minuten, Boot-Test 105 s.
+
+## 6. Einrichtung (einmaliger Wirt-Schritt) und Bau
+
+```sh
+python3 -I mutos_io/mkern/build.py            # M80+LINKMT -> mutos_io/mkern/mkern.bin (eingecheckt, 2048 B); --check: 0 gleich, 77 ohne Werkzeugkette
+k1520disktool put BOOT.hfe mutos_io/mkern/mkern.bin ...   # Datei muss MKERN heissen: Kopie als MKERN anlegen, dann
+   put BOOT.hfe MKERN --type P --entry 0x4000 --segment 4000+0800 --mem 4000:5FFF:0080
+python3 -I mutos_io/mkern/pruefen.py alles KERN [--roh] [--pad N] [--boot]     # kompletter Emulatorbeweis
+pytest tests/test_mkern.py                    # Bau-Wachter + Modell der Blockabbildung; MKERN_GUEST=1 fuer den Gastlauf
+```
+Danach liegt `MKERN` als UDOS-Datei auf der Bootdiskette; ab jetzt braucht ein neuer Kernel keinen Wirt mehr.
+
+## 7. Grenzen und offene Punkte
+
+* **Hoechstlaenge 65535 B** (16-Bit-Dezimalfeld, Pufferlogik); der Kernel hat 36352 B.  Groessere Kerne brauchen eine Version 2 des Formats.
+* **Keine Pruefsumme in Version 1**: MKERN vergleicht die neue UDOS-Datei mit der Transferdiskette (Lesefehler der Diskette bricht ab), kann aber nicht erkennen, ob MUTOS die Transferdiskette falsch geschrieben hat.  Gemeldet wird die 16-Bit-Bytesumme (`30F4` beim Original).
+* **Reihenfolge Loeschen -> Anlegen**: scheitert das Anlegen/Schreiben (z. B. Bootdiskette voll), fehlt der Kernel; MKERN meldet das (`ERROR: ... incomplete/gone`), die Transferdiskette bleibt, ein erneuter Lauf genuegt.  Platz fuer den Kernel ist vorhanden, solange er nicht groesser ist als der alte plus der freie Platz (*Annahme*, das Loeschen schafft zuerst Platz); nicht mit einem zu grossen Kernel gemessen.
+* Die Rueckleseprobe prueft den Dateiinhalt, nicht den Kopf; der Kopf wurde mit dem DiskTool geprueft (§5).  Ein Selbsttest des Kopfes ueber den von `04` zurueckgelieferten Block scheiterte in einem ersten Versuch (Layout des zurueckgelieferten Blocks nicht geklaert) und wurde verworfen.
+* Aenderungsdatum: nur gesetzt, wenn UDOS ein Systemdatum hat (`DATE`).
+* Laufwerk A (Kanal 0, Laufwerk-Zeichen `'0'`) fuer die Datei und Laufwerk B fuer die Transferdiskette sind fest.  Disketten mit 8 x 512 B (`K8X512`) werden nicht unterstuetzt.
+* Die Aufrufcodes (`02`, `04`, `06`, `0AH`, `0EH`, `1AH`) sind aus Spuren von `DELETE`/`COPY` und dem ZDOS-Code abgeleitet; eine Herstellerbeschreibung des UDOS-4.3-Dateidienstes liegt nicht vor (das UDOS1715-Handbuch nennt nur den Diskettentreiber).
