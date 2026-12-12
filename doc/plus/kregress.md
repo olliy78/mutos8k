@@ -698,3 +698,65 @@ Alle neun Varianten sind gefunden: sechs in Stufe 1 (`pipew`, `iput`, `kill`, `s
 * **Rahmenfehler gefunden und behoben:** der Auszug `kregress.bootschirm` (Zeile `login_in_time`) scheiterte, wenn der Debugger bei belastetem Rechner eine Fortschrittszeile (`... N cyc (Maschine) ...`) zwischen Befehl und Ergebnis ausgab: Regel `bootmsg` rot, obwohl der Kernel
   gleich war (Zyklenzahl 30503368 in allen Laeufen).  Das Muster `gscreen "login:" ...` toleriert jetzt Fortschrittszeilen.  Betroffen waren bei diesen Messungen `nofile`, `umount`, `ssig`, `bmap` in Stufe 1 (ohne die Behebung gerechnet; in der Tabelle nicht als Fund gezaehlt).
 * Das `none`-Abbild besteht Stufe 2 (`g2` allein, 434 s, 0 Abweichungen) und Stufe 1 gleich dem Plus-54d (R4/R5).
+
+## 11. Stufe 3 und Frist je Befehl (AP R6)
+
+*Gemessen* 2026-12-12, Arbeitsordner `/tmp/mplus/r6/`.  Stufe 3 = Stufe 2 + BAU + LAST + LAGE; `timeout 14400 python3 -I tools/plus/kregress.py lauf --stufe 3 --kernel DATEI --referenz plus --arbeit DIR [--lage-kontrolle] [--lage-kernel DIR]`
+(Hintergrund; Exit 0 = alles gleich Soll **und** jede Kontrollvariante rot).  Alle Befehle laufen als Items eines Planers (`kregress_lauf.plan`, hoechstens 4 Prozesse, mit Abhaengigkeiten und Wanduhrfrist je Item).
+
+### 11.1 Frist je Befehl (Haenger statt 25-45 Min.)
+
+* **Mechanismus.**  Jede Marke `gscreen "END<n>"` bekommt eine eigene Obergrenze in Maschinenzyklen (deterministisch, unabhaengig von der Last des Rechners): `max(400e6, 2 x laengste gemessene Zeit des Tests)`
+  (`tests/kregress/fristen.json`, geschrieben von `kregress.py fristen ORDNER... --schreiben` aus den `job.json` (`zyklen`) gesunder Laeufe; ein Test ohne Messwert: 3e9).  Der Debugger faehrt nach einer
+  abgelaufenen Marke mit dem naechsten Befehl fort (`screen NOT matched (cap)`), deshalb beobachtet `cpa_lauf.lauf_ueberwacht` das Log und **beendet den Lauf bei der ersten abgelaufenen Marke**
+  (eigene Prozessgruppe, Kill).  Der Job meldet `Haenger bei <Test> (marker N: C cycles without the marker)`, die Tests danach `not run: ...`, die davor werden normal verglichen
+  (ihre Ergebnisdateien werden trotzdem geholt; sie sind meist da).  Auch ein Haenger beim Boot (`login:`) und die Wanduhr eines Jobs (`wanduhr`) enden so.  Gesunde Laeufe aendern sich nicht
+  (Soll, Normalisierung, Befehle gleich; nur die Kappe der Marken ist kleiner; `kregress.py job` meldet Exit 3 bei Haenger).
+* **Messwerte** (Plus-54d, Stufe 2, 60 Tests, `/tmp/mplus/r6/s2`): laengste Marke `raw` 1,35e9 Zyklen (Kappe 2,7e9), `grspace` 0,70e9, `swap3` 0,59e9, `b8` 0,55e9; die meisten Tests liegen unter 0,1e9 (Mindestkappe 0,4e9 ~ 35 s).
+* **Nachweis** (R7-Kernel `kreg-link`, Stufe 1, `--referenz plus`): vorher Abbruch erst nach 1676 s (Wanduhr), jetzt **`Haenger bei fsb (marker 21: 855491844 cycles without the marker)`** nach **203 s** Gesamtlauf; die Tests vor `fsb` bleiben
+  auswertbar (`fs`: `link_nlink FAIL got=1 want=2` ... zeigt den Fehler selbst), `fsa dev boot bootmsg uname` = `not run`.
+* Stufe 0: `test_haenger_ueberwachung_beendet_den_lauf` (Scheinprozess, Kill nach `NOT matched`, Ende von selbst, Kappe im letzten Moment, Wanduhr), `test_marken_frist_und_zyklen`, `test_haenger_urteil`, `test_plan_abhaengigkeiten_und_frist`.
+
+### 11.2 BAU
+
+Job `bau` = `gastbau.py fixpunkt --arbeit DIR/bau/fix` (aufgerufen, nicht kopiert; Wanduhrfrist 7200 s).  Regel `bau`: `FIXPUNKT: ja` **und** K1 (aus den eingecheckten Quellen gebaut) == Kandidat (sha256).
+Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  **Das ist zugleich der Nachweis, dass `kernel/plus/daten.c` mit `fdpad[184 + KREG_PAD]` den Kernel ohne Schalter bytegleich laesst** (sha256 `fb5e0d402c64d7c5...`; ebenso `gastbau.py bauen --var pad0` = `fb5e0d40...`).
+
+### 11.3 LAGE
+
+* **Schalter.**  `kernel/plus/daten.c`: `char fdpad[184 + KREG_PAD]`, `KREG_PAD` ist ohne `-D` 0.  `gastbau.VARIANTEN`: `pad0`, `pad2`, `pad16`, `pad64`, `pad256` (`-DKREG_PAD=n`), `f8lage` (= `f8`, also `slp.c` ohne `-DPLUSCFG`, plus `KREG_PAD=-4`).
+  Gemessene Lage (Bauprotokoll): pad0 BSS 8FD8..D164, pad2 8FDA..D166, pad16 8FE8..D174, pad64 9018..D1A4, pad256 90D8..D264 (Grenze D266 eingehalten), f8lage 8FD8..D164.  Kernel `disks/gebaut/mutos_1216.kreg-pad*`, `kreg-f8lage` (nicht eingecheckt).
+* **Ablauf.**  Je Variante ein Gastbau (`bau_<v>`, 890-940 s, vier parallel), dann die Jobs `s1` (Stufe 1 gegen Soll `plus`, 26 Tests + `kh_s1`) und **`la`**.  `la` (neu, Gruppe LAGE, 17 Tests) ist die Folge der Arbeitstests b1..pf
+  (nur nach Regel beurteilt: auf /mnt liegen hier mehr Dateien, `b1` wuerde vom Soll abweichen) **und danach** der Swap-Last in **einer** Sitzung -- die Reihenfolge von `test_plus_cpa_k65.py`.  Der getrennte Job `sw` (R5/R7) hat eine andere Vorgeschichte und
+  fand F8 nicht (§10.1); die Vorgeschichte (welche Inode-Eintraege belegt sind, also welcher Pipe-Kanal in welcher Hash-Kette liegt) ist das, worauf F8 anspricht.  Soll fuer `la_swap`/`la_swapreq` = das von `swap`/`swapreq` (`soll_von`).
+* **Normalisierung nur fuer LAGE** (`_pstat_p_lage`): in `pstat -p` sind die Spalten TI (Zeiger auf die tty-Struktur) und LINK (naechster Prozess in einer Schlafkette) **adressabhaengig**; ein verschobener BSS aendert sie ohne Fehler (gemessen: pad16 LINK von `init`, pad64/pad256 TI des `pstat`-Prozesses; erster Lauf: 1 Abweichung `pp` je Variante).
+  Maskiert wird in Ist **und** Soll, nur mit `lage=True`; alle anderen Spalten (S, F, PY, ..., WCH, TEXT) bleiben im Vergleich.
+* **Ergebnis Plus-54d-Varianten:** pad2, pad16, pad64, pad256: 44 Tests, **0 Abweichungen** (nach der Maske; offline neu bewertet aus den Rohdaten des ersten Laufs und im zweiten Lauf bestaetigt, siehe 11.6).  `la` allein auf Plus-54d, pad2, pad16: 17 Tests gleich, 292/293/293 s.
+* **Wirksamkeit (Auftrag: F8 finden).**  Der R7-Kernel `kreg-f8` (ohne F8-Fix, BSS 8FDC) **und** `kreg-f8lage` (BSS 8FD8, die Kollisionslage aus `gastbau.md` §17) werden im Job `la` **rot**:
+  `Haenger bei la_swap (marker 18)` -- `swl 4` endet nie, `la_swapps`/`la_swapreq` laufen nicht (Einzellauf 298 s / 297 s; im Stufe-3-Lauf Kappe 1,0e9 Zyklen, Job 241 s).  Das gesunde Plus-54d besteht denselben Job in 292 s.
+  **Die R7-Lage reichte also schon:** nicht die Auffuellung machte F8 sichtbar, sondern die Vorgeschichte der Sitzung (Arbeitstests vor der Last); `f8lage` mit Auffuellung -4 war nicht noetig, wurde aber als Kontrolle eingebaut, weil es die dokumentierte Kollisionslage trifft.
+  Im Stufe-3-Lauf (`--lage-kontrolle`) ist `f8lage` rot in `la` (3 Tests), `s1` gleich (26 Tests ohne Abweichung): Stufe 1 allein findet F8 weiterhin nicht.  Die Auffuellungsliste (2, 16, 64, 256) bleibt; sie schuetzt gegen die *anderen* Kollisionen, die nur im gesunden Kernel auftreten koennten.
+  Grenze (nicht beschoenigt): ob irgendeine der vier Auffuellungen **ohne** Fix rot wuerde, wurde nur fuer `f8` (+4) und `f8lage` (-4) gemessen, nicht fuer `f8` + 2/16/64/256.
+
+### 11.4 LAST
+
+`kregress_last.py` (neu): `erg` ruft `erg.py test NAME` (alle 59 Programme der V7-Ergaenzungen, zwei Jobs `ergA`/`ergB` je jedes zweite Programm), `xcc` die Logik von `pipeline.py xccalle` fuer eine Teilmenge (`XCC_TEIL`: echo wc cat df size ls cmp dd date ar ed,
+alle in `XCC_GLEICH`, bytegleich zum ausgelieferten).  Beide Werkzeuge duerfen nicht geaendert werden und booten sonst den Originalkernel von der ausgelieferten Ladediskette: der Wrapper ersetzt **im eigenen Prozess** `gast_as.gast_befehle` durch eine Fassung, die
+standardmaessig die Ladediskette mit dem Kandidatenkernel (`gesamtbau.ladediskette`, UDOS-Boot) nimmt.  Regel `last`: jede Zeile `RESULT ... ok`, Zeile `LAST ...: n ok, 0 FAIL`, Zahl der Ergebnisse = Zahl der erwarteten Programme.
+* **Bekannte Abweichung:** `uname` (Erwartung `erwartet.txt` stammt vom Originalkernel) liefert auf Plus `MUTOS-PLUS 1.0` / `MUTOS-PLUS 1.0 2`; `BEKANNT_PLUS` im Wrapper verlangt genau diese Ausgabe (gemeldet als `ok (known difference ...)`).
+* **Voraussetzung `xcc`:** die Bauartefakte `userspace/cc/work/bau/xcc_c2_s.bin`, `userspace/c2/work/bau/*_c2.bin` und `userspace/<programm>/work` (nicht im Git, entstehen im Hauptbaum `mutos8k`) muessen im Arbeitsbaum liegen; fehlen sie, endet der Befehl mit 77 und die Regel `last` meldet es.
+  Hier wurden sie aus `/home/olliy/projects/mutos8k/userspace/` kopiert (c2: nur `*_c2.bin`, cc: `xcc*.bin`, die elf Programme ganz).
+* **Messwerte:** ergA 30 Programme 1438 s, ergB 29 Programme 1370 s (je ~46 s; zwei bei laufenden 4 Emulatoren), alle ok; xcc 11 Programme 780 s (je ~30 s, `ed` laenger), alle bytegleich (z. B. echo 2152/2152, ls 8244/8244).
+
+### 11.5 Lauf Stufe 3 (Plus-54d, `--lage-kontrolle`, Bauten im Lauf)
+
+`/tmp/mplus/r6/s3`, Wanduhr **3752 s** (62,5 Min.): Items (Sekunden) bau_pad2/16/64/256 890-902, bau_f8lage 938, ergA 1438, ergB 1370, xcc 780, bau (Fixpunkt) 2012, g2 454, s1 291, t2 266, la 266, sw3 178, sw 166, t3 264; Varianten-Jobs je 241-299.
+Kandidat: **81 Tests, 0 Abweichungen** (60 aus Stufe 2 + 17 `la` + `bau_fix`, `last_erga`, `last_ergb`, `last_xcc`).  Der erste Lauf endete mit Exit 1 nur wegen der `pp`-Adressspalten der Lagevarianten (oben, behoben).
+Stufe 2 allein mit dem neuen Rahmen (vor der Frist je Befehl gemessen): 60 Tests, 0 Abweichungen, 629 s Wanduhr (g2 602 s, s1 385 s; Rechner durch vier Bauten belastet).
+
+### 11.6 Bestaetigungslauf
+
+`/tmp/mplus/r6/s3b`, nach der Maske `_pstat_p_lage`, mit den vorgebauten Varianten (`--lage-kernel disks/gebaut`, also ohne die vier Bauten): **Stufe 3 gruen, Exit 0, Wanduhr 2653 s (44 Min.)**; Kandidat 81 Tests 0 Abweichungen (bau 2028 s, ergA 1450 s, ergB 1382 s, g2 450 s, s1 296 s, t3 278 s, t2 264 s, la 264 s, sw3 182 s, sw 166 s);
+pad2/pad16/pad64/pad256: je 44 Tests, 0 Abweichungen (284-296 s); Kontrolle `f8lage`: rot (`la_swap` Haenger; 3 Abweichungen), `s1` gleich.  **Mit Bauten im Lauf rund 63 Min., mit vorgebauten Varianten rund 44 Min.**
+Stufe 0 danach: `pytest -m "not gast"` fuer `tests/test_plus_kregress.py` 27 bestanden; alle `tests/test_plus_*.py -m "not gast"` ohne Fehler (die Aenderung an `cpa_lauf.py` ist rein additiv: neuer Parameter `haenger=False`, Standardverhalten `subprocess.run(..., timeout=wanduhr)` unveraendert; `ausgabe["haenger"]` ist ein zusaetzlicher Schluessel).
+**Funde:** (1) `la` findet F8 (Stufe 1 und `sw` nicht).  (2) `pstat -p` TI/LINK sind adressabhaengig (Normalisierung nur LAGE).  (3) Der Test `uname` der V7-Ergaenzungen erwartet den Originalkernel (BEKANNT_PLUS).  (4) xcc braucht Bauartefakte aus dem Hauptbaum.

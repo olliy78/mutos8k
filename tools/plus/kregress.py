@@ -112,15 +112,26 @@ def _pstat_f(t):
     return _spalten(t, "LOC FLG", 5, a)
 
 
+def _pstat_p_lage(t):
+    """Only for the kernels of the group LAGE (BSS moved): in `pstat -p` the columns TI (tty pointer, low byte) and LINK (next process in a sleep chain) are
+    derived from kernel ADDRESSES (which hash chain a sleep channel falls into, which tty structure sits where), so moving the BSS changes them
+    without any fault (measured plan 60 R6: pad16 LINK of init, pad64/pad256 TI of the pstat process).  Masked in addition to `pstat_p`."""
+    def a(f):
+        f[6], f[15] = "<ADR>", "<ADR>"
+    return _spalten(t, "LOC S", 18, a)
+
+
 NORMAL = {"zeit": _zeit, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr, "ps": _ps, "pstat_p": _pstat_p, "pstat_f": _pstat_f}
 
 
-def normalisieren(test, text):
+def normalisieren(test, text, lage=False):
     """Normalise one result text: CR removed, trailing blanks stripped, empty lines dropped, then the masks of the test."""
     t = text.replace("\r", "")
     t = "\n".join(z.rstrip() for z in t.split("\n") if z.strip())
     for n in test["normal"]:
         t = NORMAL[n](t)
+        if lage and n == "pstat_p":
+            t = _pstat_p_lage(t)
     return t + "\n" if t else ""
 
 
@@ -236,8 +247,9 @@ def stufe0(katalog=None):
             if t["regel"] not in [x for x, _ in gastbau.TESTS]:
                 f.append("%s: regel %s is not a gastbau test" % (n, t["regel"]))
         if t["soll"]:
-            p = soll_pfad("original" if t["kern"] == "alle" else "plus", n)         # plus-only tests have a Soll under `plus` only
-            if t["kern"] == "plus" and os.path.isfile(soll_pfad("original", n)):
+            sn = t["soll_von"] or n
+            p = soll_pfad("original" if t["kern"] == "alle" else "plus", sn)         # plus-only tests have a Soll under `plus` only
+            if t["kern"] == "plus" and os.path.isfile(soll_pfad("original", sn)):
                 f.append("%s: plus-only test must not have a Soll under original" % n)
             if not os.path.isfile(p):
                 f.append("%s: expected output missing: %s" % (n, os.path.relpath(p, WURZEL)))
@@ -253,6 +265,13 @@ def stufe0(katalog=None):
                 f.append("%s: prebuilt program %s incomplete (need src/%s.c, fertig/%s.bin, fertig/%s.quelle)" % (n, pf, pf, pf, pf))
             elif quellhash(pf) != open(q).read().split("\n")[0].strip():
                 f.append("%s: fertig/%s.quelle does not match src/%s.c (sha256)" % (n, pf, pf))
+    # R6: soll_von names a test with an expected output; fristen.json names tests of the catalog
+    for t in k:
+        if t["soll_von"] and t["soll_von"] not in namen:
+            f.append("%s: soll_von %s is no test" % (t["name"], t["soll_von"]))
+    for n in kat.fristen_gemessen():
+        if n not in namen:
+            f.append("fristen.json: %s is no test of the catalog" % n)
     # expected-output files without a catalog entry
     if os.path.isdir(SOLL_DIR):
         for ref in sorted(os.listdir(SOLL_DIR)):
@@ -355,7 +374,8 @@ def _host_diskcheck(ctx, t):
     return ("\n".join(z) + "\n").encode()
 
 
-HOST = {"bootschirm": _host_bootschirm, "swapreq": _host_swapreq, "diskcheck": _host_diskcheck}
+HOST = {"bootschirm": _host_bootschirm, "swapreq": _host_swapreq, "diskcheck": _host_diskcheck,
+        "extern": None}         # extern: made by kregress_lauf.extern_ergebnis from the log of the command (BAU, LAST), not in a guest session
 
 
 def swapps_regel(text):
@@ -412,13 +432,45 @@ def kons_regel(text, orphan=False):
     return m
 
 
+def bau_regel(text):
+    """BAU (result text of kregress_lauf.extern_ergebnis, job bau): the fixpoint run says `FIXPUNKT: ja` (K1 == K2, work tests without failure) and the
+    kernel K1 built from the sources is the candidate (same sha256: the candidate IS the build of the checked-in sources)."""
+    d = dict(re.findall(r"^(\w+): (.*)$", text, re.M))
+    m = []
+    if d.get("fixpunkt") != "ja":
+        m.append("self-build fixpoint: %s (see the log of the job bau)" % d.get("fixpunkt", "no result"))
+    if d.get("k1_sha256") != d.get("kandidat_sha256"):
+        m.append("the kernel built from the sources (K1 %s) is not the candidate (%s)" % (d.get("k1_sha256"), d.get("kandidat_sha256")))
+    return m
+
+
+def last_regel(text):
+    """LAST (job ergA, ergB, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
+    results as programs expected (a command killed at its wall clock limit has no LAST line)."""
+    z = [x for x in text.replace("\r", "").split("\n") if x.strip()]
+    res = [x for x in z if x.startswith("RESULT ")]
+    m = ["%s" % x for x in res if not re.fullmatch(r"RESULT \w+ \S+ ok.*", x)]
+    erwartet = [int(x.split()[1]) for x in z if x.startswith("expected: ")]
+    if not any(x.startswith("LAST ") for x in z):
+        ex = [x for x in z if x.startswith("exit: ")]
+        m.append("no LAST line: the command ended early (%d results of %s expected, %s; exit 124 = wall clock limit, 77 = tool chain/prerequisite missing)" % (
+            len(res), erwartet[0] if erwartet else "?", ex[0] if ex else "no exit"))
+    elif not any(re.fullmatch(r"LAST \w+: \d+ ok, 0 FAIL", x) for x in z):
+        m.append("LAST line reports failures")
+    if erwartet and len(res) != erwartet[0]:
+        m.append("%d results, %d programs expected" % (len(res), erwartet[0]))
+    return m
+
+
+EIGENE_REGELN["bau"] = bau_regel
+EIGENE_REGELN["last"] = last_regel
 EIGENE_REGELN["swapps"] = swapps_regel
 EIGENE_REGELN["kons"] = kons_regel
 EIGENE_REGELN["kons_t2"] = lambda text: kons_regel(text, True)
 EIGENE_REGELN["diskcheck"] = diskcheck_regel
 
 
-def bewerten_test(t, referenz, erg):
+def bewerten_test(t, referenz, erg, lage=False):
     """-> (status, modus, messages, diff).  status 'gleich' | 'ABWEICHUNG'."""
     import gastbau
     roh = erg.get(t["name"])
@@ -432,60 +484,89 @@ def bewerten_test(t, referenz, erg):
         regel = ["rule %s: %s" % (t["regel"], x) for x in regel]
     if not t["soll"]:
         return ("ABWEICHUNG" if regel else "gleich"), "regel", regel, ""
-    ist = normalisieren(t, text)
-    p = soll_pfad(referenz, t["name"])
+    ist = normalisieren(t, text, lage)
+    p = soll_pfad(referenz, t["soll_von"] or t["name"])
     if not os.path.isfile(p) and referenz != "original":
-        p = soll_pfad("original", t["name"])
+        p = soll_pfad("original", t["soll_von"] or t["name"])
     if not os.path.isfile(p):
         return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)] + regel, ""
     soll = open(p, encoding="latin-1").read()
+    if lage and "pstat_p" in t["normal"]:          # the expected output is compared under the same extra masks (_pstat_p_lage)
+        soll = _pstat_p_lage(soll.rstrip("\n")) + "\n"
     if soll == ist:
         return ("ABWEICHUNG" if regel else "gleich"), "soll", regel, ""
     d = "".join(difflib.unified_diff(soll.splitlines(True), ist.splitlines(True), "soll", "ist"))
     return "ABWEICHUNG", "soll", ["output differs from %s" % os.path.relpath(p, WURZEL)] + regel, d
 
 
-def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad):
-    res = []
-    for t in tests:
-        s, modus, m, d = bewerten_test(t, referenz, erg)
-        res.append({"name": t["name"], "gruppe": t["gruppe"], "stufe": t["stufe"], "status": s, "modus": modus, "meldungen": m, "diff": d})
-    for r in res:
-        print("%-6s %-6s %-10s (%s)" % (r["name"], r["gruppe"], r["status"], r["modus"]))
-        for m in r["meldungen"]:
-            print("    FAILURE: %s" % m)
-        if r["diff"]:
-            print(r["diff"].rstrip())
-    n = sum(1 for r in res if r["status"] != "gleich")
-    print("kregress: %d tests, %d deviation(s) -- kernel %s, reference %s, stage %d" % (len(res), n, kernel_arg, referenz, stufe))
-    json.dump({"kernel": kernel_arg, "sha256": hashlib.sha256(kern).hexdigest(), "referenz": referenz, "stufe": stufe,
-               "dauer_s": round(dauer, 1), "abweichungen": n, "tests": res}, open(jpfad, "w"), indent=1)
-    print("JSON:", jpfad)
-    return n == 0
-
-
-def fuehre_aus(a, tests, kern):
+def fuehre_aus(a, tests, kern, kernel_arg=None, arbeit=None):
     """Run the guest jobs of `tests` (one job in this process, several as parallel processes).  -> ({result file: bytes|None}, wall clock seconds,
-    {job: seconds}).  The job folders are <arbeit>/<job>; the raw result files stay in <arbeit>/<job>/ergebnis."""
+    {job: seconds}, {job: hang record}).  The job folders are <arbeit>/<job>; the raw result files stay in <arbeit>/<job>/ergebnis.
+    Extern jobs (BAU, LAST) make their result text from the log of the command."""
     import kregress_lauf as L
+    arbeit = os.path.abspath(arbeit or a.arbeit)
+    kernel_arg = kernel_arg or a.kernel
     jobs = L.jobs_von(tests)
     t0 = time.time()
-    fertig = L.parallel(jobs, a.kernel, os.path.abspath(a.arbeit))
-    erg, dauern = {}, {}
+    fertig = L.parallel(jobs, kernel_arg, arbeit)
+    return sammle(jobs, fertig, kern, arbeit, time.time() - t0)
+
+
+def sammle(jobs, fertig, kern, arbeit, dauer):
+    """Collect the results of finished jobs (`fertig` = {job: (exit code, seconds)}).  -> as fuehre_aus."""
+    import kregress_lauf as L
+    erg, dauern, haenger = {}, {}, {}
+    sha = hashlib.sha256(kern).hexdigest()
     for j, ts in jobs:
         rc, sek = fertig[j]
         dauern[j] = sek
-        e = L.lies_ergebnis(os.path.join(os.path.abspath(a.arbeit), j), ts)
-        if rc:
-            print("FAILURE: job %s ended with exit %d, see %s" % (j, rc, os.path.join(a.arbeit, j, "job.log")))
+        jd = os.path.join(arbeit, j)
+        if kat.JOBS[j].get("extern"):
+            for t in ts:
+                erg[t["name"]] = L.extern_ergebnis(j, jd, sha, rc)
+            if rc == 124:
+                haenger[j] = {"test": ts[0]["name"], "marker": None, "cap": None, "grund": "wanduhr", "boot": 1, "muster": None}
+            continue
+        e = L.lies_ergebnis(jd, ts)
+        h = None
+        if os.path.isfile(os.path.join(jd, "job.json")):
+            h = json.load(open(os.path.join(jd, "job.json"))).get("haenger")
+        elif rc == 124:
+            h = {"test": None, "marker": None, "cap": None, "grund": "wanduhr", "boot": 1, "muster": "job process"}
+        if h:
+            haenger[j] = h
+        if rc and not h:
+            print("FAILURE: job %s ended with exit %d, see %s" % (j, rc, os.path.join(jd, "job.log")))
         erg.update(e)
-    return erg, time.time() - t0, dauern
+    return erg, dauer, dauern, haenger
 
 
-def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad, dauern=None):
+def haenger_urteil(t, tests, haenger):
+    """A job that ended at a hang (record `haenger[job]`): -> message for the test `t` or None.  Tests are in run order (first boot, then second);
+    the test at the hang and every later one (and the host-only tests, which are made after the run) count as failed."""
+    h = haenger.get(t["job"])
+    if not h:
+        return None
+    reihe = [x for x in tests if x["job"] == t["job"]]
+    reihe = [x for x in reihe if x["boot"] == 1] + [x for x in reihe if x["boot"] == 2]
+    ort = h["test"] or ("boot (%s)" % h["muster"])
+    warum = "%d cycles without the marker" % h["cap"] if h["grund"] == "cap" else "wall clock limit"
+    if h["test"] is None:
+        return "hang before the first test: %s (%s)" % (ort, warum)
+    if t["name"] == h["test"]:
+        return "Haenger bei %s (marker %s: %s)" % (ort, h["marker"], warum)
+    if t["host"] or reihe.index(t) > reihe.index(next(x for x in reihe if x["name"] == h["test"])):
+        return "not run: the job ended at the hang at %s" % ort
+    return None
+
+
+def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad, dauern=None, haenger=None, lage=False):
     res = []
     for t in tests:
-        s, modus, m, d = bewerten_test(t, referenz, erg)
+        s, modus, m, d = bewerten_test(t, referenz, erg, lage)
+        hu = haenger_urteil(t, tests, haenger or {})
+        if hu:
+            s, modus, m, d = "ABWEICHUNG", "haenger", [hu], ""
         res.append({"name": t["name"], "gruppe": t["gruppe"], "stufe": t["stufe"], "job": t["job"], "status": s, "modus": modus, "meldungen": m, "diff": d})
     for r in res:
         print("%-9s %-6s %-5s %-10s (%s)" % (r["name"], r["gruppe"], r["job"], r["status"], r["modus"]))
@@ -503,6 +584,78 @@ def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad, dauern=
     return n == 0
 
 
+def lage_varianten(a):
+    """-> list of (variant, is control): the kernel variants of the group LAGE for this run (`--lage-variante` overrides, `--lage-kontrolle` adds the
+    control variants that must turn red)."""
+    if a.lage_variante:
+        return [(v.strip(), v.strip() in kat.LAGE_KONTROLLE) for v in a.lage_variante.split(",")]
+    return [(v, False) for v in kat.LAGE_VARIANTEN] + ([(v, True) for v in kat.LAGE_KONTROLLE] if a.lage_kontrolle else [])
+
+
+def cmd_lauf3(a, tests, kern):
+    """Stage 3 (plan 60 R6): everything of stage 2 for the candidate, plus BAU (self-build fixpoint), LAST (V7 additions, xcc subset) and LAGE: the kernel
+    variants with the BSS moved (gastbau.VARIANTEN pad*) are BUILT in the guest, then each runs the jobs s1 (stage 1 against the Soll) and la (work tests
+    + swap load in one session).  All commands side by side, at most 4 emulator processes, the longest first.  Report per kernel."""
+    import kregress_lauf as L
+    arbeit = os.path.abspath(a.arbeit)
+    jobs = L.jobs_von(tests)
+    items = []
+    mit_lage = not a.nur or "LAGE" in {x.strip().upper() for x in a.nur.split(",")}
+    varianten = lage_varianten(a) if mit_lage and not a.jobs and a.kernel != "original" else []
+    vk = {}                                     # variant -> kernel file (built or prebuilt)
+    for v, _ in varianten:
+        if a.lage_kernel:
+            pf = os.path.join(a.lage_kernel, "mutos_1216.kreg-" + v)
+            vk[v] = pf if os.path.isfile(pf) else None
+        else:
+            pf = os.path.join(arbeit, "lage", "bau_" + v, "mutos_1216")
+            vk[v] = pf
+            items.append({"name": "bau_" + v, "argv": [sys.executable, "-I", os.path.join(HIER, "gastbau.py"), "bauen", "--arbeit", os.path.dirname(pf), "--var", v],
+                          "deps": [], "limit": 3600, "log": os.path.join(arbeit, "lage", "bau_%s.log" % v)})
+    for j, ts in jobs:
+        jd = os.path.join(arbeit, j)
+        items.append(L.extern_item(j, a.kernel, jd) if kat.JOBS[j].get("extern") else L.job_item(j, j, a.kernel, jd, ts))
+    vtests = [t for t in tests if t["job"] in kat.LAGE_JOBS]
+    for v, _ in varianten:
+        for j in kat.LAGE_JOBS:
+            ts = [t for t in vtests if t["job"] == j]
+            f = vk[v]
+            items.append(L.job_item("%s_%s" % (v, j), j, (lambda f=f: f if f and os.path.isfile(f) else None), os.path.join(arbeit, "lage", v, j), ts,
+                                    deps=[] if a.lage_kernel else ["bau_" + v]))
+    t0 = time.time()
+    fertig = L.plan(items)
+    gesamt = time.time() - t0
+    ok_alle = True
+    # candidate: the usual report (stage 1/2 jobs, BAU, LAST, and the job la of the group LAGE with the candidate itself)
+    erg, _, dauern, haenger = sammle(jobs, fertig, kern, arbeit, gesamt)
+    ok = bericht(a.kernel, kern, a.referenz, 3, tests, erg, gesamt, a.json or os.path.join(arbeit, "kregress.json"), dauern, haenger)
+    ok_alle = ok_alle and ok
+    # kernel variants
+    for v, kontrolle in varianten:
+        f = vk[v]
+        print("\n==== LAGE %s%s: kernel %s" % (v, " (control: must turn red)" if kontrolle else "", f))
+        if not f or not os.path.isfile(f):
+            print("FAILURE: kernel variant %s not built (see %s)" % (v, os.path.join(arbeit, "lage", "bau_%s.log" % v)))
+            ok_alle = False
+            continue
+        vb = open(f, "rb").read()
+        m = re.search(r"^kernel: text\+data \d+ = (\w+); BSS (\w+)\.\.(\w+)", open(os.path.join(arbeit, "lage", "bau_%s.log" % v), errors="replace").read(), re.M) \
+            if not a.lage_kernel and os.path.isfile(os.path.join(arbeit, "lage", "bau_%s.log" % v)) else None
+        if m:
+            print("BSS %s..%s (text + data %s)" % (m.group(2), m.group(3), m.group(1)))
+        vj = [(j, [t for t in vtests if t["job"] == j]) for j in kat.LAGE_JOBS]
+        vf = {j: fertig["%s_%s" % (v, j)] for j in kat.LAGE_JOBS}
+        verg, _, vd, vh = sammle(vj, vf, vb, os.path.join(arbeit, "lage", v), max(x[1] for x in vf.values()))
+        vok = bericht("%s (%s)" % (f, v), vb, a.referenz, 3, vtests, verg, max(x[1] for x in vf.values()), os.path.join(arbeit, "lage", v, "kregress.json"), vd, vh, lage=True)
+        if kontrolle:
+            print("LAGE %s: control %s" % (v, "found (red, as expected)" if not vok else "NOT found: the method does not see the fault"))
+            ok_alle = ok_alle and not vok
+        else:
+            ok_alle = ok_alle and vok
+    print("\nstage 3: %s, wall clock %.0f s" % ("all green" if ok_alle else "DEVIATIONS", gesamt))
+    return 0 if ok_alle else 1
+
+
 def cmd_lauf(a):
     tests = auswaehlen(a.stufe, a.nur, a.kernel, a.jobs)
     if not tests:
@@ -517,15 +670,17 @@ def cmd_lauf(a):
         return 1
     kern = kernel_bytes(a.kernel, a.arbeit)
     print("kernel %s: %d B sha256 %s; reference %s; %d tests" % (a.kernel, len(kern), hashlib.sha256(kern).hexdigest(), a.referenz, len(tests)))
-    erg, dauer, dauern = fuehre_aus(a, tests, kern)
-    ok = bericht(a.kernel, kern, a.referenz, a.stufe, tests, erg, dauer, a.json or os.path.join(a.arbeit, "kregress.json"), dauern)
+    if a.stufe == 3:
+        return cmd_lauf3(a, tests, kern)
+    erg, dauer, dauern, haenger = fuehre_aus(a, tests, kern)
+    ok = bericht(a.kernel, kern, a.referenz, a.stufe, tests, erg, dauer, a.json or os.path.join(a.arbeit, "kregress.json"), dauern, haenger)
     return 0 if ok else 1
 
 
 def cmd_soll(a):
     """Record expected outputs (deliberate: the diff is committed with a reason).  Only tests with soll True are written (--test NAME,...: only those; for
     the reference `plus` only the tests whose output differs wantedly from the original)."""
-    tests = [t for t in auswaehlen(a.stufe, a.nur, a.kernel, a.jobs) if t["soll"]]
+    tests = [t for t in auswaehlen(a.stufe, a.nur, a.kernel, a.jobs) if t["soll"] and not t["soll_von"]]
     if a.test:
         w = {x.strip() for x in a.test.split(",")}
         tests = [t for t in tests if t["name"] in w]
@@ -533,7 +688,10 @@ def cmd_soll(a):
         print("no test with expected output (soll True) selected; nothing to record")
         return 0
     kern = kernel_bytes(a.kernel, a.arbeit)
-    erg, dauer, dauern = fuehre_aus(a, tests, kern)
+    erg, dauer, dauern, haenger = fuehre_aus(a, tests, kern)
+    if haenger:
+        print("FAILURE: hang in job(s) %s, nothing recorded" % " ".join(sorted(haenger)))
+        return 1
     print("guest runs: wall clock %.0f s%s" % (dauer, "".join(", %s %.0f s" % (j, v) for j, v in sorted(dauern.items()))))
     for t in tests:
         roh = erg.get(t["name"])
@@ -553,8 +711,8 @@ def cmd_job(a):
     namen = set(a.tests.split(","))
     tests = [t for t in kat.katalog() if t["job"] == a.job and t["name"] in namen]
     kern = kernel_bytes(a.kernel, a.arbeit)
-    L.lauf_job(a.job, tests, kern, a.arbeit, HOST)
-    return 0
+    erg, dauer, haenger = L.lauf_job(a.job, tests, kern, a.arbeit, HOST)
+    return 3 if haenger else 0           # exit 3: the job ended at a hang (details in job.json)
 
 
 def programme():
@@ -622,6 +780,34 @@ def cmd_bauen(a):
     return 1 if fehl else 0
 
 
+def cmd_fristen(a):
+    """Plan 60 R6: collect the measured marker times of healthy runs (<job>/job.json `zyklen`, below the folders given) -> tests/kregress/fristen.json
+    (the longest time per test over all of them and the file as it was); the caps of the markers are kat.FRIST_FAKTOR x that (kat.frist_fuer)."""
+    gem = dict(kat.fristen_gemessen())
+    neu = {}
+    for d in a.ordner:
+        for dp, _, fn in os.walk(d):
+            if "job.json" in fn:
+                j = json.load(open(os.path.join(dp, "job.json")))
+                if j.get("haenger"):
+                    print("ignored (job ended at a hang): %s" % dp)
+                    continue
+                for n, c in (j.get("zyklen") or {}).items():
+                    neu[n] = max(neu.get(n, 0), c)
+    for n in sorted(neu):
+        gem[n] = max(gem.get(n, 0), neu[n])
+    print("%d tests measured in this run, %d in the file after merging; longest marker time:" % (len(neu), len(gem)))
+    for n in sorted(gem, key=lambda x: -gem[x])[:12]:
+        print("  %-12s %12d cycles -> cap %d" % (n, gem[n], kat.frist_fuer(n, gem)))
+    if a.schreiben:
+        json.dump({"hinweis": "longest time per test (cycles) of one marker in healthy runs; cap = FRIST_FAKTOR x this, at least FRIST_MIN "
+                              "(tools/plus/kregress_katalog.py); written by `kregress.py fristen --schreiben`", "gemessen": {n: gem[n] for n in sorted(gem)}},
+                  open(kat.FRISTEN_DATEI, "w"), indent=1)
+        open(kat.FRISTEN_DATEI, "a").write("\n")
+        print("written:", os.path.relpath(kat.FRISTEN_DATEI, WURZEL))
+    return 0
+
+
 def cmd_stufe0(a):
     f = stufe0()
     for x in f:
@@ -640,12 +826,18 @@ def main(argv=None):
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
         p.add_argument("--nur", help="comma separated groups")
-        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3): only the tests of these guest sessions")
+        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
+        p.add_argument("--lage-variante", help="stage 3: comma separated kernel variants of the group LAGE instead of kregress_katalog.LAGE_VARIANTEN")
+        p.add_argument("--lage-kontrolle", action="store_true", help="stage 3: also the control variants (spoiled kernels that must turn red)")
+        p.add_argument("--lage-kernel", help="stage 3: folder with prebuilt variant kernels mutos_1216.kreg-<variant> (else they are built in the guest)")
         if n == "soll":
             p.add_argument("--test", help="comma separated test names (record only these)")
             p.add_argument("--soll-dir", help="write below this folder instead of tests/kregress/soll (for the second recording)")
     sp.add_parser("stufe0")
+    fr = sp.add_parser("fristen")
+    fr.add_argument("ordner", nargs="+", help="work folders of healthy runs (searched for job.json)")
+    fr.add_argument("--schreiben", action="store_true", help="write tests/kregress/fristen.json")
     j = sp.add_parser("job")
     j.add_argument("--job", required=True)
     j.add_argument("--kernel", required=True)
@@ -659,6 +851,8 @@ def main(argv=None):
     try:
         if a.cmd == "stufe0":
             return cmd_stufe0(a)
+        if a.cmd == "fristen":
+            return cmd_fristen(a)
         if a.cmd == "bauen":
             return cmd_bauen(a)
         import cpa

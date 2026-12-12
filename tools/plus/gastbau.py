@@ -57,6 +57,14 @@ VARIANTEN = {
     "bmap": {"subr": ("KREGV_BM", ())},          # bmap: double indirect top level always index 0
     "link": {"sys2": ("KREGV_LK", ())},          # link: i_nlink not incremented
     "umount": {"sys3": ("KREGV_UM", ())},        # umount: busy check skipped
+    # Plan 60 R6 (group LAGE): the same kernel with the BSS moved by n bytes (kernel/plus/daten.c, fdpad[184 + KREG_PAD]); no code change
+    "pad0": {"daten": ("KREG_PAD=0", ())},
+    "pad2": {"daten": ("KREG_PAD=2", ())},
+    "pad16": {"daten": ("KREG_PAD=16", ())},
+    "pad64": {"daten": ("KREG_PAD=64", ())},
+    "pad256": {"daten": ("KREG_PAD=256", ())},
+    # f8 + padding -4: the original wakeup() is 4 bytes longer, -4 puts the BSS back to 8FD8H, the collision position of doc/plus/gastbau.md 17
+    "f8lage": {"slp": ("KREGV_F8", ("-DPLUSCFG",)), "daten": ("KREG_PAD=-4", ())},
 }
 VARIANTE = "none"
 

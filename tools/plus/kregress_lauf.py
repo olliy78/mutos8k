@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -149,11 +150,70 @@ def skript_flicken(text, wurzel, evict):
     return text
 
 
+def marken_zuordnung(tests):
+    """-> {marker number: test name}: the numbering of gastlauf.skript (one marker per command, two per floppy change) over the commands of `tests`
+    in this order (the commands of one boot of a job)."""
+    m, nr = {}, 0
+    for t in tests:
+        for b in t["befehle"]:
+            nr += 1
+            m[nr] = t["name"]
+            if isinstance(b, tuple):
+                nr += 1
+                m[nr] = t["name"]
+    return m
+
+
+def marken_caps(zuordnung, gemessen=None):
+    """-> {marker number: cap in cycles} from the measured times of the tests (kat.frist_fuer)."""
+    g = kat.fristen_gemessen() if gemessen is None else gemessen
+    return {nr: kat.frist_fuer(name, g) for nr, name in zuordnung.items()}
+
+
+def marken_zyklen(text):
+    """Cycles the debugger needed per marker, from its log: -> {marker number: (True, cycles) | (False, cycles)} (False = the cap ran out)."""
+    aus, nr = {}, None
+    for z in text.split("\n"):
+        m = re.search(r'\(dbg\) gscreen "END(\d+)" \d+', z)
+        if m:
+            nr = int(m.group(1))
+            continue
+        if nr is None:
+            continue
+        m = re.search(r"screen matched after (\d+) cyc", z)
+        if m:
+            aus[nr] = (True, int(m.group(1)))
+            nr = None
+            continue
+        m = re.search(r"ran (\d+) cyc, screen NOT matched", z)
+        if m:
+            aus[nr] = (False, int(m.group(1)))
+            nr = None
+    return aus
+
+
+def test_zyklen(zuordnung, zyklen):
+    """-> {test name: longest marker time in cycles} of the markers that matched."""
+    r = {}
+    for nr, (ok, c) in zyklen.items():
+        if ok and nr in zuordnung:
+            r[zuordnung[nr]] = max(r.get(zuordnung[nr], 0), c)
+    return r
+
+
+def haenger_bericht(h, zuordnung, boot):
+    """Record of a hang (cpa_lauf.lauf_ueberwacht) -> {"test", "marker", "cap", "grund", "boot", "muster"} for job.json."""
+    m = re.fullmatch(r"END(\d+)", h["muster"] or "")
+    nr = int(m.group(1)) if m else None
+    return {"test": zuordnung.get(nr) if nr else None, "marker": nr, "cap": h["cap"], "grund": h["grund"], "boot": boot, "muster": h["muster"]}
+
+
 class Patch:
     """Context: patches cpa_lauf (vorspann, skript, and for the second boot _disks) for one boot; restored on exit."""
 
-    def __init__(self, wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von=None):
+    def __init__(self, wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von=None, caps=None):
         self.args = (wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von)
+        self.caps = caps or {}
 
     def __enter__(self):
         import cpa_lauf
@@ -171,9 +231,14 @@ class Patch:
                 z[z.index("keys r"):z.index("keys r")] = ["wpa em:D532..D53F"]
             return z
 
+        caps = self.caps
+
         def skript(*a, **k):
             t, nr = os_(*a, **k)
-            return skript_flicken(t, wurzel, evict), nr
+            t = skript_flicken(t, wurzel, evict)
+            # per-command deadline (plan 60 R6): the cap of the marker `gscreen "END<n>"` instead of the one cap for all
+            t = re.sub(r'(?m)^(gscreen "END(\d+)") \d+$', lambda m: "%s %d" % (m.group(1), caps[int(m.group(2))]) if int(m.group(2)) in caps else m.group(0), t)
+            return t, nr
 
         cpa_lauf.vorspann, cpa_lauf.skript = vorspann, skript
         if kopie_von:
@@ -228,13 +293,21 @@ def lauf_job(job, tests, kern, arbeit, host):
     t0 = time.time()
     boot = cpa_disk.bootdiskette(arbeit, kernel=kern, com=com)
     aus = {}
-    with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], evict):
+    z1 = marken_zuordnung(t1)
+    gem = kat.fristen_gemessen()
+    with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], evict, caps=marken_caps(z1, gem)):
         erg.update(cpa_lauf.lauf(d1, disketten, befehle, rueck, boot_hfe=boot, ausfuehrbar=ausfuehrbar, frist=FRIST, ausgabe=aus, schirm=True,
-                                 wanduhr=cfg["wanduhr"]))
+                                 wanduhr=cfg["wanduhr"], haenger=True))
     ctx["log"] = aus["log"]
     ctx["platten"] = namen
     print("job %s boot 1: %.0f s, log %s" % (job, aus["dauer"], aus["log"]), flush=True)
-    if t2:
+    zyk = test_zyklen(z1, marken_zyklen(open(aus["log"], errors="replace").read()))
+    haenger = None
+    if aus["haenger"]:
+        haenger = haenger_bericht(aus["haenger"], z1, 1)
+        print("job %s: HANG at %s (marker %s, cap %s cycles, %s); the job ends here" % (job, haenger["test"] or haenger["muster"], haenger["marker"],
+                                                                                         haenger["cap"], haenger["grund"]), flush=True)
+    if t2 and not haenger:
         d2 = os.path.join(arbeit, "boot2")
         b2, _, _ = befehle_uebersetzen([b for t in t2 for b in t["befehle"]])
         assert not any(isinstance(b, tuple) for b in b2), "no floppy change in the second boot"
@@ -243,13 +316,20 @@ def lauf_job(job, tests, kern, arbeit, host):
             rueck2 += [r for r in t["rueck"] if r not in rueck2]
         boot2 = cpa_disk.bootdiskette(os.path.join(arbeit, "b2"), kernel=kern, com=com)
         aus2 = {}
-        with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], [], kopie_von=d1):
-            erg.update(cpa_lauf.lauf(d2, [{}], b2, rueck2, boot_hfe=boot2, frist=FRIST, ausgabe=aus2, schirm=True, wanduhr=cfg["wanduhr"]))
+        z2 = marken_zuordnung(t2)
+        with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], [], kopie_von=d1, caps=marken_caps(z2, gem)):
+            erg.update(cpa_lauf.lauf(d2, [{}], b2, rueck2, boot_hfe=boot2, frist=FRIST, ausgabe=aus2, schirm=True, wanduhr=cfg["wanduhr"],
+                                     haenger=True))
         ctx["log2"] = aus2["log"]
         ctx["dirs"].append(d2)
         print("job %s boot 2: %.0f s, log %s" % (job, aus2["dauer"], aus2["log"]), flush=True)
+        zyk.update(test_zyklen(z2, marken_zyklen(open(aus2["log"], errors="replace").read())))
+        if aus2["haenger"]:
+            haenger = haenger_bericht(aus2["haenger"], z2, 2)
+            print("job %s: HANG at %s (marker %s, cap %s cycles, %s)" % (job, haenger["test"] or haenger["muster"], haenger["marker"], haenger["cap"],
+                                                                         haenger["grund"]), flush=True)
     for t in tests:
-        if t["host"]:
+        if t["host"] and not haenger:
             erg[t["name"]] = host[t["host"]](ctx, t)
     dauer = time.time() - t0
     ed = os.path.join(arbeit, "ergebnis")
@@ -258,8 +338,9 @@ def lauf_job(job, tests, kern, arbeit, host):
     for k, v in erg.items():
         if v is not None:
             open(os.path.join(ed, k), "wb").write(v)
-    json.dump({"job": job, "dauer_s": round(dauer, 1), "tests": [t["name"] for t in tests]}, open(os.path.join(arbeit, "job.json"), "w"))
-    return erg, dauer
+    json.dump({"job": job, "dauer_s": round(dauer, 1), "tests": [t["name"] for t in tests], "zyklen": zyk, "haenger": haenger},
+              open(os.path.join(arbeit, "job.json"), "w"), indent=1)
+    return erg, dauer, haenger
 
 
 def lies_ergebnis(arbeit, tests):
@@ -279,28 +360,119 @@ def jobs_von(tests):
     return [(j, [t for t in tests if t["job"] == j]) for j in reihe]
 
 
-def parallel(jobs, kernel_arg, arbeit, max_gleichzeitig=4):
-    """Start `kregress.py job` for each job (at most `max_gleichzeitig` at once).  -> {job: (exit code, wall clock seconds)}."""
-    kr = os.path.join(HIER, "kregress.py")
-    laufend, rest, fertig = {}, list(jobs), {}
+def plan(items, max_gleichzeitig=4):
+    """Run commands side by side (at most `max_gleichzeitig` processes; each emulator run is one process).  items = ordered list of dicts
+    {"name", "argv" (list, or a function that returns it when the item starts, or None = cannot start), "deps" (names that must have finished),
+     "limit" (wall clock seconds, None = no limit), "log" (file for stdout/stderr)}.  The first item in the list whose dependencies are done and
+    for which a slot is free starts next.  A process that exceeds its limit is killed (its own process group) and counts as exit 124.
+    -> {name: (exit code, wall clock seconds)}; exit 4 = could not start (argv None)."""
+    laufend, rest, fertig = {}, list(items), {}
     while rest or laufend:
-        while rest and len(laufend) < max_gleichzeitig:
-            j, tests = rest.pop(0)
-            jd = os.path.join(arbeit, j)
-            os.makedirs(jd, exist_ok=True)
-            lf = open(os.path.join(jd, "job.log"), "w")
-            p = subprocess.Popen([sys.executable, "-I", kr, "job", "--job", j, "--kernel", kernel_arg, "--arbeit", jd,
-                                  "--tests", ",".join(t["name"] for t in tests)], stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-            print("job %s started (pid %d, %d tests), log %s" % (j, p.pid, len(tests), lf.name), flush=True)
-            laufend[j] = (p, time.time(), lf)
-        for j in list(laufend):
-            p, t0, lf = laufend[j]
+        for it in list(rest):
+            if len(laufend) >= max_gleichzeitig:
+                break
+            if not all(d in fertig for d in it["deps"]):
+                continue
+            rest.remove(it)
+            argv = it["argv"]() if callable(it["argv"]) else it["argv"]
+            if argv is None:
+                fertig[it["name"]] = (4, 0.0)
+                print("%s cannot start (input missing)" % it["name"], flush=True)
+                continue
+            os.makedirs(os.path.dirname(it["log"]), exist_ok=True)
+            lf = open(it["log"], "w")
+            p = subprocess.Popen(argv, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+            print("%s started (pid %d), log %s" % (it["name"], p.pid, it["log"]), flush=True)
+            laufend[it["name"]] = (p, time.time(), lf, it.get("limit"))
+        if not laufend and rest and not any(all(d in fertig for d in it["deps"]) for it in rest):
+            raise RuntimeError("items wait for dependencies that never run: %s" % [it["name"] for it in rest])
+        for n in list(laufend):
+            p, t0, lf, limit = laufend[n]
             try:
                 rc = p.wait(timeout=2)
             except subprocess.TimeoutExpired:
-                continue
+                if not (limit and time.time() - t0 > limit):
+                    continue
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)      # our own process group
+                except ProcessLookupError:
+                    pass
+                p.wait()
+                rc = 124
+                print("%s: wall clock limit of %d s reached, killed" % (n, limit), flush=True)
             lf.close()
-            fertig[j] = (rc, time.time() - t0)
-            print("job %s finished: exit %d, %.0f s" % (j, rc, fertig[j][1]), flush=True)
-            del laufend[j]
+            fertig[n] = (rc, time.time() - t0)
+            print("%s finished: exit %d, %.0f s" % (n, rc, fertig[n][1]), flush=True)
+            del laufend[n]
     return fertig
+
+
+def job_item(name, job, kernel_arg, jd, tests, deps=(), kernel_datei=None):
+    """Plan item of one guest session (`kregress.py job`).  kernel_arg: argument of --kernel, or a function (called at the start) that returns it or
+    None (kernel not built).  The wall clock limit is twice the job's own limit of one boot plus the set-up."""
+    kr = os.path.join(HIER, "kregress.py")
+
+    def argv():
+        k = kernel_arg() if callable(kernel_arg) else kernel_arg
+        if k is None:
+            return None
+        return [sys.executable, "-I", kr, "job", "--job", job, "--kernel", k, "--arbeit", jd, "--tests", ",".join(t["name"] for t in tests)]
+    return {"name": name, "argv": argv, "deps": list(deps), "limit": 2 * kat.JOBS[job]["wanduhr"] + 600, "log": os.path.join(jd, "job.log")}
+
+
+def parallel(jobs, kernel_arg, arbeit, max_gleichzeitig=4):
+    """Start `kregress.py job` for each (job, tests) of `jobs` (at most `max_gleichzeitig` at once); extern jobs (BAU, LAST) run their command.
+    -> {job: (exit code, wall clock seconds)}."""
+    items = []
+    for j, tests in jobs:
+        jd = os.path.join(arbeit, j)
+        if kat.JOBS[j].get("extern"):
+            items.append(extern_item(j, kernel_arg, jd))
+        else:
+            items.append(job_item(j, j, kernel_arg, jd, tests))
+    return plan(items, max_gleichzeitig)
+
+
+# ---- stage 3: BAU and LAST run as commands (extern jobs) ---------------------------------------------------------------------------
+
+def erg_namen(job):
+    """Programs of userspace/ergaenzung that the extern job `job` (ergA, ergB) tests."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+    import erg
+    return kat.erg_teilung(erg.programme())[job]
+
+
+def extern_argv(job, kernel_arg, jd):
+    """Command of an extern job.  BAU: the self-build fixpoint (gastbau.py fixpunkt, called, not copied); LAST: tools/plus/kregress_last.py."""
+    py = [sys.executable, "-I"]
+    if job == "bau":
+        return py + [os.path.join(HIER, "gastbau.py"), "fixpunkt", "--arbeit", os.path.join(jd, "fix")]
+    last = py + [os.path.join(HIER, "kregress_last.py")]
+    if job == "xcc":
+        return last + ["xcc", "--kernel", kernel_arg, "--arbeit", os.path.join(jd, "last")]
+    return last + ["erg", "--kernel", kernel_arg, "--arbeit", os.path.join(jd, "last")] + erg_namen(job)
+
+
+def extern_item(job, kernel_arg, jd):
+    return {"name": job, "argv": lambda: extern_argv(job, kernel_arg, jd), "deps": [], "limit": kat.JOBS[job]["wanduhr"], "log": os.path.join(jd, "job.log")}
+
+
+def extern_ergebnis(job, jd, kern_sha, rc):
+    """Result text (bytes) of an extern job from its log <jd>/job.log; the rules `bau` and `last` of kregress.py judge it.
+    BAU: lines `fixpunkt: ja|NEIN`, `k1_sha256`, `kandidat_sha256`.  LAST: the `RESULT` and `LAST` lines of kregress_last.py and `expected: N`."""
+    pf = os.path.join(jd, "job.log")
+    text = open(pf, errors="replace").read() if os.path.isfile(pf) else ""
+    z = []
+    if job == "bau":
+        m = re.search(r"^FIXPUNKT: (\w+)", text, re.M)
+        k1 = re.search(r"^K1 sha256 ([0-9a-f]{64})", text, re.M)
+        z = ["fixpunkt: %s" % (m.group(1) if m else "(no result)"), "k1_sha256: %s" % (k1.group(1) if k1 else "-"), "kandidat_sha256: %s" % kern_sha]
+    else:
+        z = [x for x in text.split("\n") if x.startswith(("RESULT ", "LAST "))]
+        if job == "xcc":
+            import kregress_last
+            z.append("expected: %d" % len(kregress_last.XCC_TEIL))
+        else:
+            z.append("expected: %d" % len(erg_namen(job)))
+    z.append("exit: %d" % rc)
+    return ("\n".join(z) + "\n").encode()

@@ -19,6 +19,7 @@ One entry per test (a dict, see `test()`):
   seit        plan / work package that added the test
   job         the guest session (one boot, or two: see `boot`) the test runs in: a key of JOBS.  Stage 1 tests are all in job s1 (one boot);
               stage 2 adds jobs, so stage N = all tests with stufe <= N (stage 2 contains stage 1) and the jobs run in parallel
+  soll_von    name of the test whose expected-output file this test uses (stage 3: the swap test of job la has the output of the one of job sw)
   boot        1 or 2: the test runs in the first or in the second boot of its job (second boot = same disks as left by the first, plan 60 KONS)
   kern        "alle" or "plus": the test runs against every kernel / only against a mutos-plus kernel (the original cannot do it: e.g. a type 3
               root, which the loader refuses for it); plus-only tests have a Soll under `plus` only
@@ -26,6 +27,7 @@ One entry per test (a dict, see `test()`):
               eviction of the buffer cache before the change (shows F7 of the original kernel)
 """
 import os
+import re
 import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -42,8 +44,21 @@ JOBS = {
     "t2": {"wurzel": 2, "wpa": False, "kern": "alle", "wanduhr": 1500},
     "t3": {"wurzel": 3, "wpa": False, "kern": "plus", "wanduhr": 1500},
     "sw3": {"wurzel": 3, "wpa": True, "kern": "plus", "wanduhr": 2400},
+    # stage 3 (plan 60 R6): la = the work tests and then the swap load in ONE session, the order of tests/test_plus_cpa_k65.py -- the history that
+    # made F8 (wakeup) strike in plan 54d; the separate sw job has another history and did not find F8 in R7
+    "la": {"wurzel": 1, "wpa": True, "kern": "alle", "wanduhr": 3000},
+    # extern: no guest session of the runner but a command whose log gives the result (BAU, LAST): kregress_lauf.extern_argv / extern_ergebnis
+    "bau": {"extern": True, "kern": "plus", "wanduhr": 7200},
+    "ergA": {"extern": True, "kern": "plus", "wanduhr": 5400},
+    "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
+    "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("sw3", "t3", "g2", "sw", "t2", "s1")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1")       # start order: the longest first
+# stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
+LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
+LAGE_JOBS = ("s1", "la")
+# the control of the method: the kernel WITHOUT the F8 fix (original wakeup) with the BSS at 8FD8H (doc/plus/gastbau.md 17) must turn red
+LAGE_KONTROLLE = ("f8lage",)
 
 # floppies that are put into drive D by ("wechsel", NAME): "fertig" = prebuilt programs, "text" = files with this content
 PLATTEN = {
@@ -66,12 +81,39 @@ REFERENZEN = ("original", "plus")
 ALT_DATEIEN = ("t.c", "t2.c", "prf.c", "ps", "pstat")
 
 
+# ---- plan 60 R6: deadline per command ---------------------------------------------------------------------------------------------
+# A hang shows as a marker (`gscreen "END<n>"`) that never appears; with the cap of 20e9 cycles it took 25-45 min wall clock per hang (R7).  Now every
+# marker gets its own cap in machine cycles (deterministic, independent of the host's load): FAKTOR x the longest run measured for that test
+# (tests/kregress/fristen.json, written by `kregress.py fristen` from job.json files of healthy runs), at least FRIST_MIN; a test without a
+# measurement gets FRIST_STANDARD.  The runner ends a job at the first marker whose cap runs out and reports `hang at <test>` (cpa_lauf.lauf_ueberwacht).
+FRISTEN_DATEI = os.path.join(os.path.dirname(os.path.dirname(HIER)), "tests", "kregress", "fristen.json")
+FRIST_FAKTOR = 2
+FRIST_MIN = 400_000_000         # ~35 s wall clock: tests that take less than a second of machine time still get slack
+FRIST_STANDARD = 3_000_000_000
+
+
+def fristen_gemessen():
+    """-> {test name: longest measured marker time in cycles} (empty without the file)."""
+    import json
+    if not os.path.isfile(FRISTEN_DATEI):
+        return {}
+    return json.load(open(FRISTEN_DATEI))["gemessen"]
+
+
+def frist_fuer(name, gemessen=None):
+    """Cap in cycles for every marker of test `name`."""
+    g = fristen_gemessen() if gemessen is None else gemessen
+    if name not in g:
+        return FRIST_STANDARD
+    return max(FRIST_MIN, FRIST_FAKTOR * g[name])
+
+
 def test(name, gruppe, stufe, befehle, dateien=(), rueck=None, normal=(), soll=True, regel=None, fertig=(), seit="Plan 60", extern=None, host=None,
-         job="s1", boot=1):
+         job="s1", boot=1, soll_von=None):
     return {"name": name, "gruppe": gruppe, "stufe": stufe, "befehle": list(befehle), "dateien": tuple(dateien),
             "rueck": list(rueck) if rueck else [name], "normal": tuple(normal), "soll": soll, "regel": regel,
             "fertig": tuple(fertig), "seit": seit, "extern": dict(extern or {}), "host": host,
-            "job": job, "boot": boot, "kern": JOBS[job]["kern"]}
+            "job": job, "boot": boot, "kern": JOBS[job]["kern"], "soll_von": soll_von}
 
 
 def katalog():
@@ -107,6 +149,7 @@ def katalog():
     k.append(test("uname", "BOOT", 1, ["/mnt/uname -a >/tmp/uname 2>&1"], regel="uname", seit="Plan 60 R3",
                   extern={"uname": "userspace/ergaenzung/uname/fertig/uname.bin"}))
     k += stufe2()
+    k += stufe3()
     return k
 
 
@@ -182,4 +225,38 @@ def stufe2():
         k.append(test(p + "msg", "TYPEN", 2, ["sync"], regel="bootmsg", host="bootschirm", normal=("uhr",), job=j, seit="Plan 60 R5"))
         k.append(test(p + "kons1", "TYPEN", 2, kons_befehle(p), dateien=cmds, job=j, seit="Plan 60 R5", normal=("zeit",), regel="kons_t2" if j == "t2" else "kons"))
         k.append(test(p + "kons2", "TYPEN", 2, kons2_befehle(p), dateien=cmds, job=j, boot=2, seit="Plan 60 R5", normal=("zeit",), regel="kons_t2" if j == "t2" else "kons"))
+    return k
+
+
+# ---- AP R6: stage 3 ---------------------------------------------------------------------------------------------------------------
+
+# programs of userspace/ergaenzung are split over two guest sessions (every second one): erg tests are independent single boots of ~30 s each
+ERG_JOBS = ("ergA", "ergB")
+
+
+def erg_teilung(namen):
+    """The program names of the V7 additions split over ERG_JOBS (sorted list, every second one)."""
+    return {j: namen[i::len(ERG_JOBS)] for i, j in enumerate(ERG_JOBS)}
+
+
+def stufe3():
+    """AP R6: BAU, LAGE, LAST.  LAGE: the job la (also run for every kernel variant); BAU/LAST: extern jobs (command + result text from its log)."""
+    k = []
+    # -- job la: ALT work tests (judged by their rule only: /mnt carries more files here, b1 would differ from the Soll) + the swap load of sw
+    la_dateien = ALT_DATEIEN + ("swl.c", "swv.c", "cmp", "echo")
+    for name, befehl in gastbau.TESTS:
+        n = "la_" + name
+        k.append(test(n, "LAGE", 3, [re.sub(r"/tmp/%s\b" % name, "/tmp/" + n, befehl)], dateien=la_dateien, soll=False, regel=name, job="la",
+                      seit="Plan 60 R6"))
+    sc = ["cc -o /tmp/swv swv.c >/tmp/cc1.log 2>&1", "/tmp/swv >/tmp/swv.out", "cc -o /tmp/swl swl.c >/tmp/cc2.log 2>&1", "/tmp/swl 4 >/tmp/swl.log 2>&1",
+          "(cat prf.c | cat | cat | cat | cat >/tmp/pip && cmp prf.c /tmp/pip && ls -l /tmp/pip) >/tmp/pipok 2>&1",
+          "(cat /tmp/cc1.log /tmp/swv.out /tmp/cc2.log /tmp/swl.log /tmp/pipok) >/tmp/la_swap 2>&1"]
+    k.append(test("la_swap", "LAGE", 3, sc, dateien=la_dateien, normal=("zeit",), job="la", soll_von="swap", seit="Plan 60 R6"))
+    k.append(test("la_swapps", "LAGE", 3, ["(cat /tmp/psl; echo ==; cat /tmp/pstl) >/tmp/la_swapps 2>&1"], soll=False, regel="swapps", job="la", seit="Plan 60 R6"))
+    k.append(test("la_swapreq", "LAGE", 3, [], host="swapreq", regel="zeilen", job="la", soll_von="swapreq", seit="Plan 60 R6"))
+    # -- BAU / LAST: one result text each, made by the host extractor `extern` from the log of the command
+    k.append(test("bau_fix", "BAU", 3, [], host="extern", soll=False, regel="bau", job="bau", seit="Plan 60 R6"))
+    for j in ERG_JOBS:
+        k.append(test("last_erg" + j[-1].lower(), "LAST", 3, [], host="extern", soll=False, regel="last", job=j, seit="Plan 60 R6"))
+    k.append(test("last_xcc", "LAST", 3, [], host="extern", soll=False, regel="last", job="xcc", seit="Plan 60 R6"))
     return k

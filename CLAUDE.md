@@ -102,7 +102,7 @@ of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
 * `kernel/asm/ref/` stays the untouched reference; editable assembler/data sources for the guest build go elsewhere (plan 47 P1).
 * **Kernel regression set (plan 60, `doc/plus/kregress.md`):** after every kernel change run stage 1
   (`timeout 900 python3 -I tools/plus/kregress.py lauf --stufe 1 --kernel FILE --referenz plus --arbeit DIR`, ~3 min); before committing a kernel state stage 2
-  (`--stufe 2`, timeout 3000, ~8 min); before a merge or delivery stage 3 (plan 60 R6).  Stage 0 (host: `pytest -m "not gast"`, `build.py --check`, round trip
+  (`--stufe 2`, timeout 3000, ~8 min); before a merge or delivery stage 3 (`timeout 14400 python3 -I tools/plus/kregress.py lauf --stufe 3 --kernel FILE --referenz plus --lage-kontrolle --arbeit DIR`, ~1 h; builds the LAGE variants in the guest, `--lage-kernel DIR` reuses built ones; a hang ends the job at the first missing marker).  Stage 0 (host: `pytest -m "not gast"`, `build.py --check`, round trip
   without `-DPLUSCFG`) always.  A kernel change brings at least one new test (plan 60 section 6).  Effectiveness shown with spoiled kernels (`gastbau.py bauen --var`, kregress.md section 10).
 * Round-trip guards stay for unchanged parts; for changed parts functional guest tests replace byte-identity (plan 47 §2).
 

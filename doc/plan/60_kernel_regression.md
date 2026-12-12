@@ -128,7 +128,7 @@ Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4
 | R1 | erledigt | 2026-12-11 | (siehe git log) |
 | R2 | erledigt | 2026-12-11 | (siehe git log) |
 | R3 | erledigt | 2026-12-11 | (siehe git log) |
-| R4 | erledigt (nicht committet) | 2026-12-11 | (siehe git log) |
-| R5 | erledigt 2026-12-11 (nicht committet) | Stufe 2 (48 Tests Original / 60 Plus), Soll `original` + `plus` zweimal gleich; Original 422 s, Plus-54d 474 s, 0 Abweichungen | `doc/plus/kregress.md` §9 |
-| R6 | offen | | |
-| R7 | erledigt 2026-12-12 (nicht committet) | 9 verdorbene Kernel (`gastbau.py bauen --var`), alle gefunden: 6 in Stufe 1, 3 (F8, NOFILE, umount) erst in Stufe 2; F8 nur schwach (Swap-Last bleibt gruen, Lagevariation = R6); Regel §4 in `CLAUDE.md`, Plan 47 §2, `naechste_schritte.md` §4 eingetragen | `doc/plus/kregress.md` §10 |
+| R4 | erledigt  | 2026-12-11 | (siehe git log) |
+| R5 | erledigt 2026-12-11 | Stufe 2 (48 Tests Original / 60 Plus), Soll `original` + `plus` zweimal gleich; Original 422 s, Plus-54d 474 s, 0 Abweichungen | `doc/plus/kregress.md` §9 |
+| R6 | erledigt 2026-12-12 | Stufe 3 gruen mit Plus-54d: 81 Tests, 0 Abweichungen, 2653 s (mit Bauten der Varianten ~63 Min.); BAU (Fixpunkt K1=K2=fb5e0d40), LAGE (pad2/16/64/256 je 44 Tests gleich; Kontrolle f8lage rot im neuen Job `la`), LAST (59 erg + 11 xcc ok); Frist je Befehl (Haenger statt 25-45 Min.: `kreg-link` nach 203 s) | `doc/plus/kregress.md` §11 |
+| R7 | erledigt 2026-12-12 | 9 verdorbene Kernel (`gastbau.py bauen --var`), alle gefunden: 6 in Stufe 1, 3 (F8, NOFILE, umount) erst in Stufe 2; F8 nur schwach (Swap-Last bleibt gruen, Lagevariation = R6); Regel §4 in `CLAUDE.md`, Plan 47 §2, `naechste_schritte.md` §4 eingetragen | `doc/plus/kregress.md` §10 |

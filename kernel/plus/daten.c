@@ -32,4 +32,9 @@ int nlp = 1;					/* 8C98 number of printers */
 /* plan 57 F4: fdioctl (dev0.c) is left out under PLUSCFG and rkioctl/rkfmt (rk.c) are added; this filler keeps text + data at 8FD8.
  * Plan 54d: the swap load test no longer depends on the BSS addresses (the cause was wakeup() in slp.c, fixed under PLUSCFG); the
  * filler stays so that the BSS lies exactly where it lay in the kernels that hung (k9-5): 36824 - 36640 (text 34992 + data 1648). */
-char fdpad[184] = { 1 };
+/* Plan 60 R6 (group LAGE): -DKREG_PAD=n moves the BSS by n bytes (n may be negative: -4 compensates the 4 bytes that the original wakeup() of
+ * slp.c without -DPLUSCFG adds to the text), without any code change.  Without the switch the size is 184 as before (byte-identical kernel). */
+#ifndef KREG_PAD
+#define KREG_PAD 0
+#endif
+char fdpad[184 + KREG_PAD] = { 1 };

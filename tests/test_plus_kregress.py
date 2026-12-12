@@ -39,24 +39,35 @@ def test_stufe0_namen_eindeutig_und_alt_vollstaendig():
 
 def test_stufe0_verdorbene_varianten_stimmig():
     """Plan 60 R7: every spoiled-kernel switch (gastbau.VARIANTEN) is distinct in its first 8 characters (guest cpp), sits in the
-    source of its module under #ifdef/#ifndef, and the cc line of the module gets the switch; 'none' changes nothing."""
+    source of its module under #ifdef/#ifndef, and the cc line of the module gets the switch; 'none' changes nothing.
+    R6: the LAGE variants pad<N>/f8lage only set -DKREG_PAD=n in daten.c (`#ifndef KREG_PAD` there, default 0 = unchanged kernel)."""
     import re
     import gastbau
-    schalter = [sw for v in gastbau.VARIANTEN.values() for sw, _ in v.values()]
+    lage = [n for n in gastbau.VARIANTEN if n.startswith("pad") or n == "f8lage"]
+    schalter = [sw for n, v in gastbau.VARIANTEN.items() if n not in lage for sw, _ in v.values()]
     assert len({x[:8] for x in schalter}) == len(schalter)
     for name, v in gastbau.VARIANTEN.items():
         for mod, (sw, weg) in v.items():
-            if name != "f8":      # f8 = slp.c without -DPLUSCFG (the original wakeup), the switch only labels the build
-                src = (PROJECT_ROOT / "kernel" / "c" / (mod + ".c")).read_text()
-                assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
+            if name in ("f8", "f8lage") or sw.startswith("KREG_PAD"):      # f8 = slp.c without -DPLUSCFG (the original wakeup), the switch only labels the build
+                continue
+            src = (PROJECT_ROOT / "kernel" / "c" / (mod + ".c")).read_text()
+            assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
+    daten = (PROJECT_ROOT / "kernel" / "plus" / "daten.c").read_text()
+    assert re.search(r"^#ifndef KREG_PAD$", daten, re.M) and re.search(r"^#define KREG_PAD 0$", daten, re.M)
+    assert re.search(r"^char fdpad\[184 \+ KREG_PAD\]", daten, re.M)
     mk = (PROJECT_ROOT / "kernel" / "plus" / "mk1").read_text() + (PROJECT_ROOT / "kernel" / "plus" / "Makefile").read_text()
     assert gastbau.variante_anwenden(mk, "none") == mk
     for name, v in gastbau.VARIANTEN.items():
         neu = gastbau.variante_anwenden(mk, name)
         for mod, (sw, weg) in v.items():
-            assert re.search(r"^\tcc .* -D%s -c \$\(SRC\)/%s\.c$" % (sw, mod), neu, re.M), name
-            if name == "f8":
+            assert re.search(r"^\tcc .* -D%s -c \$\(SRC\)/%s\.c$" % (re.escape(sw), mod), neu, re.M), name
+            if name in ("f8", "f8lage") and mod == "slp":
                 assert "-DPLUSCFG" not in re.search(r"^\tcc .*/slp\.c$", neu, re.M).group(0)
+    # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant brings the BSS back to 8FD8H (-4)
+    import kregress_katalog as kat
+    assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
+    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=-4"
+    assert all(v in gastbau.VARIANTEN for v in kat.LAGE_VARIANTEN + kat.LAGE_KONTROLLE)
 
 
 def test_stufe0_erkennt_fehler():
@@ -292,7 +303,9 @@ def test_stufe0_r5_jobs_und_gruppen():
     assert [t["name"] for t in s2[:len(s1)]] == [t["name"] for t in s1]
     assert not [t for t in kregress.auswaehlen(2, None, "original") if t["kern"] == "plus"]
     assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "g2", "sw", "t2"}
-    assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS)
+    assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS) - {"la", "bau", "ergA", "ergB", "xcc"}      # stage 3 adds these
+    assert {t["job"] for t in kregress.auswaehlen(3)} == set(kat.JOBS)
+    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "g2", "sw", "t2", "la"}      # BAU, LAST, type 3: plus only
     assert kregress.stufe0() == [] or all("expected output missing" in x for x in kregress.stufe0())
 
 
@@ -362,3 +375,118 @@ def test_kons_regel():
     assert kregress.kons_regel(gut + "dup 5\n")
     orph = gut.replace("/dev/rrk2:\nfiles", "/dev/rrk2:\nfiles") + "     entries  link cnt\n26\t0\t1\n"
     assert kregress.kons_regel(orph) and kregress.EIGENE_REGELN["kons_t2"](orph) == []       # only the type 2 root may carry the orphan inode
+
+
+# ---- plan 60 R6: deadline per command (hang), stage 3 ---------------------------------------------------------------------------
+
+def test_haenger_ueberwachung_beendet_den_lauf(tmp_path):
+    """cpa_lauf.lauf_ueberwacht: the first `screen NOT matched (cap)` of the debugger log ends the run (the process group is killed) long before the
+    process would; the record names the failed marker.  A process that ends by itself gives None; a cap that ran out in the last seconds counts too."""
+    import time
+    import cpa_lauf
+    log = tmp_path / "l.log"
+    skript = ('echo \'(dbg) gscreen "END3" 1000\'; echo "   ran 1000 cyc, screen NOT matched (cap)"; '
+              'echo \'(dbg) gscreen "END4" 1000\'; sleep 60')
+    t0 = time.time()
+    with open(log, "w") as lf:
+        h = cpa_lauf.lauf_ueberwacht(["sh", "-c", skript], lf, str(log), takt=0.2)
+    assert time.time() - t0 < 10
+    assert h == {"muster": "END3", "cap": 1000, "grund": "cap"}
+    with open(log, "w") as lf:
+        h = cpa_lauf.lauf_ueberwacht(["sh", "-c", 'echo \'(dbg) gscreen "END1" 5\'; echo "   screen matched after 3 cyc"'], lf, str(log), takt=0.2)
+    assert h is None
+    with open(log, "w") as lf:
+        h = cpa_lauf.lauf_ueberwacht(["sh", "-c", 'echo \'(dbg) gscreen "ENDES" 5\'; echo "   ran 5 cyc, screen NOT matched (cap)"'], lf, str(log), takt=0.2)
+    assert h == {"muster": "ENDES", "cap": 5, "grund": "cap"}
+    with open(log, "w") as lf:                                   # wall clock limit
+        h = cpa_lauf.lauf_ueberwacht(["sh", "-c", 'echo \'(dbg) gscreen "END1" 5\'; sleep 60'], lf, str(log), wanduhr=1, takt=0.2)
+    assert h == {"muster": "END1", "cap": 5, "grund": "wanduhr"}
+
+
+def test_marken_frist_und_zyklen():
+    import kregress_katalog as kat
+    import kregress_lauf as L
+    t = [kat.test("a", "ALT", 1, ["x", ("wechsel", 0), "y"], regel="b1"), kat.test("b", "ALT", 1, [], host="bootschirm", regel="bootmsg"),
+         kat.test("c", "ALT", 1, ["z"], regel="b1")]
+    z = L.marken_zuordnung(t)
+    assert z == {1: "a", 2: "a", 3: "a", 4: "a", 5: "c"}                       # a floppy change takes two markers
+    gem = {"a": 100_000_000, "c": 900_000_000}
+    caps = L.marken_caps(z, gem)
+    assert caps[1] == kat.FRIST_MIN and caps[5] == 2 * 900_000_000             # at least the minimum, else factor x measured
+    assert kat.frist_fuer("neu", gem) == kat.FRIST_STANDARD
+    log = ('(dbg) gscreen "END1" 5\n  ... 10 cyc (Maschine)\n   screen matched after 42 cyc\n  |x|\n(dbg) gscreen "END2" 5\n   screen matched after 7 cyc\n'
+           '(dbg) gscreen "END5" 5\n   ran 5000 cyc, screen NOT matched (cap)\n')
+    zy = L.marken_zyklen(log)
+    assert zy == {1: (True, 42), 2: (True, 7), 5: (False, 5000)}
+    assert L.test_zyklen(z, zy) == {"a": 42}                                    # the marker that did not match is not a measurement
+    h = L.haenger_bericht({"muster": "END5", "cap": 5, "grund": "cap"}, z, 1)
+    assert h["test"] == "c" and h["marker"] == 5
+    assert L.haenger_bericht({"muster": "login:", "cap": 5, "grund": "cap"}, z, 1)["test"] is None
+
+
+def test_haenger_urteil():
+    import kregress
+    import kregress_katalog as kat
+    t = [kat.test(n, "ALT", 1, ["x"], regel="b1") for n in ("a", "b", "c")] + [kat.test("h", "ALT", 1, [], host="bootschirm", regel="bootmsg")]
+    h = {"s1": {"test": "b", "marker": 2, "cap": 5, "grund": "cap", "boot": 1, "muster": "END2"}}
+    u = [kregress.haenger_urteil(x, t, h) for x in t]
+    assert u[0] is None and u[1].startswith("Haenger bei b") and u[2].startswith("not run") and u[3].startswith("not run")
+    assert kregress.haenger_urteil(t[0], t, {}) is None
+
+
+def test_plan_abhaengigkeiten_und_frist(tmp_path):
+    """kregress_lauf.plan: dependencies, at most N at once, a process over its wall clock limit is killed (exit 124)."""
+    import time
+    import kregress_lauf as L
+    def it(n, cmd, deps=(), limit=None):
+        return {"name": n, "argv": ["sh", "-c", cmd], "deps": list(deps), "limit": limit, "log": str(tmp_path / (n + ".log"))}
+    t0 = time.time()
+    r = L.plan([it("a", "sleep 0.3; echo a"), it("b", "echo b", ["a"]), it("c", "sleep 60", limit=1),
+                {"name": "d", "argv": lambda: None, "deps": [], "limit": None, "log": str(tmp_path / "d.log")}], max_gleichzeitig=2)
+    assert time.time() - t0 < 30
+    assert r["a"][0] == 0 and r["b"][0] == 0 and r["c"][0] == 124 and r["d"][0] == 4
+    assert (tmp_path / "b.log").read_text() == "b\n"
+
+
+def test_stufe3_katalog_und_regeln():
+    import kregress
+    import kregress_katalog as kat
+    k = {t["name"]: t for t in kat.katalog()}
+    s3 = [t for t in k.values() if t["stufe"] == 3]
+    assert {t["gruppe"] for t in s3} == {"BAU", "LAGE", "LAST"}
+    assert {t["job"] for t in s3} == {"la", "bau", "ergA", "ergB", "xcc"}
+    la = [t["name"] for t in s3 if t["job"] == "la"]
+    assert la[:14] == ["la_" + n for n, _ in __import__("gastbau").TESTS] and la[14:] == ["la_swap", "la_swapps", "la_swapreq"]      # ALT first, then the swap load
+    assert "/tmp/la_b1 " in k["la_b1"]["befehle"][0] and "/tmp/la_b10 " in k["la_b10"]["befehle"][0] and "/tmp/b1\\b" not in k["la_b10"]["befehle"][0]
+    # the erg programs are split over the jobs without gaps or overlap
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
+    import erg
+    teil = kat.erg_teilung(erg.programme())
+    assert sorted(sum(teil.values(), [])) == erg.programme() and set(teil) == set(kat.ERG_JOBS)
+    assert all(kat.JOBS[j].get("extern") for j in ("bau", "ergA", "ergB", "xcc"))
+    # rules of BAU and LAST
+    gut = "fixpunkt: ja\nk1_sha256: " + "a" * 64 + "\nkandidat_sha256: " + "a" * 64 + "\nexit: 0\n"
+    assert kregress.bau_regel(gut) == []
+    assert kregress.bau_regel(gut.replace("fixpunkt: ja", "fixpunkt: NEIN"))
+    assert kregress.bau_regel(gut.replace("kandidat_sha256: a", "kandidat_sha256: b"))
+    res = "RESULT erg x ok\nRESULT erg y ok (known)\nLAST erg: 2 ok, 0 FAIL\nexpected: 2\nexit: 0\n"
+    assert kregress.last_regel(res) == []
+    assert kregress.last_regel(res.replace("RESULT erg x ok", "RESULT erg x FAIL output differs"))
+    assert kregress.last_regel(res.replace("LAST erg: 2 ok, 0 FAIL\n", ""))                 # killed at the limit: no LAST line
+    assert kregress.last_regel(res.replace("expected: 2", "expected: 3"))
+    # frist file: only names of the catalog
+    assert all(n in k for n in kat.fristen_gemessen())
+
+
+def test_pstat_p_lage_maskiert_adressabhaengige_spalten():
+    """LAGE: TI and LINK of `pstat -p` follow kernel addresses; only with lage=True they are masked (Soll and Ist), all else still compared."""
+    import kregress
+    kopf = " LOC S  F PY  SIG UI TI CP NI PGR  PI PPI ADD SIZ  WCH LINK TEXT CLKT\n"
+    t = {"normal": ("pstat_p",)}
+    a = kopf + "<ADR> 3 1 32 0 0 C <CP> 14 2 <PID> 2 200 100 0 0 0 0\n"
+    b = a.replace(" C ", " D ")
+    assert kregress.normalisieren(t, a) != kregress.normalisieren(t, b)
+    assert kregress.normalisieren(t, a, True) == kregress.normalisieren(t, b, True)
+    c = a.replace("100 0 0 0 0", "100 0 7 0 0")                      # a nonzero LINK
+    assert kregress._pstat_p_lage(kregress.normalisieren(t, a)) == kregress.normalisieren(t, c, True)
+    assert kregress.normalisieren(t, a.replace(" 14 2 ", " 15 2 "), True) != kregress.normalisieren(t, a, True)   # NI still compared

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Plan 60 R6, group LAST: user space as load for the candidate kernel.
+
+  kregress_last.py erg --kernel FILE --arbeit DIR [NAME ...]   guest tests of the V7 additions (tools/userspace/erg.py test NAME), all when no NAME
+  kregress_last.py xcc --kernel FILE --arbeit DIR [NAME ...]   rebuild programs with xcc in the guest and compare them byte for byte with the
+                                                              shipped originals (tools/userspace/pipeline.py, the logic of `xccalle`)
+  kregress_last.py liste                                       the default lists (host)
+
+The two tools call the guest through gast_as.gast_befehle (UDOS boot, the original kernel from the delivered boot disk).  Neither may be changed
+for this, so this wrapper replaces gast_as.gast_befehle IN THIS PROCESS by a version whose default boot disk carries the candidate kernel
+(gastbau.ladediskette: the delivered load disk with `mutos_1216` exchanged); everything else of the two tools runs unchanged.  Output: one line per
+program `RESULT <group> <name> ok|FAIL <detail>`, last line `LAST <group>: n ok, m FAIL`.  Exit 0 = all ok, 1 = a failure, 77 = emulator missing.
+Several processes may run side by side (the programs are independent; each works in its own folder below userspace/<...>/NAME/work).
+"""
+import argparse
+import functools
+import os
+import sys
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+WURZEL = os.path.dirname(os.path.dirname(HIER))
+sys.path.insert(0, HIER)
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+
+# xcc subset (plan 60 section 3: "xccalle subset"): programs that pipeline.XCC_GLEICH measured byte-identical (doc/userspace/wk_w10al.md), small and
+# quick (single module, 2-4 min each) plus one medium one; the full list is `pipeline.py xccalle` (~2 h) and not a regression job.
+XCC_TEIL = ("echo", "wc", "cat", "df", "size", "ls", "cmp", "dd", "date", "ar", "ed")
+
+
+# Programs whose expected output (test/erwartet.txt) was recorded on the ORIGINAL kernel and which a mutos-plus kernel answers differently on purpose
+# (plan 60 section 2 rule 1): the output must be exactly this one (uname: identification string of the kernel, K9.3/K9.5; measured 2026-12-12).
+BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 2\na r=0\nfalsch r=2\n"}
+
+
+def kandidat_einsetzen(kernel_pfad, arbeit):
+    """Replace gast_as.gast_befehle by a version that boots the candidate kernel (default boot_hfe = load disk with it)."""
+    import gast_as
+    import gesamtbau
+    lade = gesamtbau.ladediskette(os.path.join(arbeit, "lade"), open(kernel_pfad, "rb").read())
+    orig = gast_as.gast_befehle
+
+    @functools.wraps(orig)
+    def mit_kandidat(*a, **k):
+        if k.get("boot_hfe") is None and len(a) < 8:
+            k["boot_hfe"] = lade
+        return orig(*a, **k)
+    gast_as.gast_befehle = mit_kandidat
+    return lade
+
+
+def cmd_erg(a):
+    import erg
+    namen = a.namen or erg.programme()
+    ok = fail = 0
+    for n in namen:
+        try:
+            rc = erg.test(n)
+        except SystemExit as e:
+            print("%s: %s" % (n, e))
+            rc = 2
+        zusatz = ""
+        if rc == 1 and n in BEKANNT_PLUS:
+            ist = open(erg.pfad(n, "work", "test", n + ".ist"), encoding="latin-1").read().replace("\r", "")
+            if ist == BEKANNT_PLUS[n]:
+                rc, zusatz = 0, " (known difference of the mutos-plus kernel: output as expected for it)"
+        print("RESULT erg %s %s%s" % (n, "ok" if rc == 0 else "FAIL %s" % {1: "output differs", 2: "no build/test files"}.get(rc, "rc=%s" % rc), zusatz), flush=True)
+        ok, fail = (ok + 1, fail) if rc == 0 else (ok, fail + 1)
+    print("LAST erg: %d ok, %d FAIL" % (ok, fail))
+    return 1 if fail else 0
+
+
+def cmd_xcc(a):
+    import pipeline
+    namen = a.namen or list(XCC_TEIL)
+    ok = fail = 0
+    for n in namen:
+        var = pipeline.XCC_VARIANTE.get(n)
+        base = ["bau", n, "--xcc", "--libc", "alt", "--parallel", "1"] + (["--variante", var] if var else [])
+        b = pipeline.main(base)
+        import io
+        import contextlib
+        puffer = io.StringIO()
+        with contextlib.redirect_stdout(puffer):
+            v = pipeline.main(["vergleich", n, "--ist", var or "neu_x"])
+        z = pipeline.xcc_zeile(n, puffer.getvalue(), v if not b else 1)
+        gleich = z[3]
+        print("RESULT xcc %s %s %s" % (n, "ok" if gleich else "FAIL", "bytes %s of %s equal" % (z[1], z[2]) if z[1] is not None else "no result"), flush=True)
+        ok, fail = (ok + 1, fail) if gleich else (ok, fail + 1)
+    print("LAST xcc: %d ok, %d FAIL" % (ok, fail))
+    return 1 if fail else 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("cmd", choices=("erg", "xcc", "liste"))
+    ap.add_argument("--kernel")
+    ap.add_argument("--arbeit")
+    ap.add_argument("namen", nargs="*")
+    a = ap.parse_args(argv)
+    if a.cmd == "liste":
+        import erg
+        print("erg:", " ".join(erg.programme()))
+        print("xcc:", " ".join(XCC_TEIL))
+        return 0
+    if not a.kernel or not a.arbeit:
+        ap.error("--kernel and --arbeit are required")
+    import gast_as
+    try:
+        gast_as.pruefe_hilfsmittel()
+        os.makedirs(a.arbeit, exist_ok=True)
+        kandidat_einsetzen(os.path.abspath(a.kernel), os.path.abspath(a.arbeit))
+        return {"erg": cmd_erg, "xcc": cmd_xcc}[a.cmd](a)
+    except gast_as.Fehlt as e:
+        print("skip: missing", e)
+        return 77
+
+
+if __name__ == "__main__":
+    sys.exit(main())

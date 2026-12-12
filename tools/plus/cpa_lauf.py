@@ -19,7 +19,9 @@ All disk images live in <arbeit> as copies.
 """
 import argparse
 import os
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -109,10 +111,64 @@ def _disks(arbeit, disketten, befehle, ausfuehrbar):
     return tmp
 
 
+NICHT_GEFUNDEN = "screen NOT matched (cap)"
+GSCREEN_RX = re.compile(r'\(dbg\) gscreen "([^"]*)" (\d+)')
+
+
+def lauf_ueberwacht(cmd, lf, log, wanduhr=None, takt=1.0):
+    """Plan 60 R6: run `cmd` (stdout/stderr into the open file `lf`, which is the file `log`) and watch the log.  A debugger script goes on after a
+    `gscreen` whose cap ran out ("screen NOT matched (cap)"), typing the next commands into a hung machine, so one hang would cost the cap of
+    every remaining command (25-45 min in plan 60 R7).  Here the first such line ends the run: the process group is killed.
+    -> None when the process ended by itself, else {"muster": text of the failed gscreen, "cap": its cycle cap, "grund": "cap" | "wanduhr"}."""
+    p = subprocess.Popen(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    t0 = time.time()
+    pos, rest, letzter = 0, "", (None, None)
+    h = None
+    while h is None:
+        try:
+            p.wait(timeout=takt)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        with open(log, "rb") as f:
+            f.seek(pos)
+            neu = f.read()
+        pos += len(neu)
+        zeilen = (rest + neu.decode("latin-1")).split("\n")
+        rest = zeilen.pop()                      # an incomplete last line waits for the next round
+        for z in zeilen:
+            m = GSCREEN_RX.search(z)
+            if m:
+                letzter = (m.group(1), int(m.group(2)))
+            elif NICHT_GEFUNDEN in z:
+                h = {"muster": letzter[0], "cap": letzter[1], "grund": "cap"}
+                break
+        if h is None and wanduhr and time.time() - t0 > wanduhr:
+            h = {"muster": letzter[0], "cap": letzter[1], "grund": "wanduhr"}
+    if h is None:                                # ended by itself: a cap that ran out in the last seconds counts as well
+        with open(log, "rb") as f:
+            f.seek(pos)
+            for z in (rest + f.read().decode("latin-1")).split("\n"):
+                m = GSCREEN_RX.search(z)
+                if m:
+                    letzter = (m.group(1), int(m.group(2)))
+                elif NICHT_GEFUNDEN in z and h is None:
+                    h = {"muster": letzter[0], "cap": letzter[1], "grund": "cap"}
+    else:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)       # our own process group (start_new_session), nothing else
+        except ProcessLookupError:
+            pass
+        p.wait()
+    return h
+
+
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
-         wanduhr=None):
+         wanduhr=None, haenger=False):
     """Like gastlauf.lauf, but the guest boots over CP/A.  boot_hfe: CP/A boot disk (default: original kernel).
-    wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed)."""
+    wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed).
+    haenger: watch the log (lauf_ueberwacht): the first gscreen whose cap runs out ends the run; ausgabe["haenger"] then holds the record
+    (the result files are fetched all the same: what the guest had written to /tmp by then); the wall-clock limit ends it the same way."""
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain")
     gast_as.pruefe_hilfsmittel()
@@ -132,13 +188,18 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     shutil.copyfile(cpa.GIDE_PLATTE, platte)
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
+    cmd = [emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
+           "--laufwerke", cpa_disk.LAUFWERKE, boot_hfe, "-x", skf]
+    h = None
     with open(log, "w") as lf:
-        subprocess.run([emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
-                        "--laufwerke", cpa_disk.LAUFWERKE, boot_hfe, "-x", skf],
-                       stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=wanduhr)
+        if haenger:
+            h = lauf_ueberwacht(cmd, lf, log, wanduhr)
+        else:
+            subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=wanduhr)
     if ausgabe is not None:
         ausgabe["dauer"] = time.time() - t0
         ausgabe["log"] = log
+        ausgabe["haenger"] = h
     holen = os.path.join(arbeit, "zurueck")
     shutil.rmtree(holen, ignore_errors=True)
     os.makedirs(holen)
