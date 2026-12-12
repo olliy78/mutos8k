@@ -57,7 +57,7 @@ Die Kette laeuft im Gast (K1, `doc/werkzeugkette/k1_cc_im_gast.md`); Quellen ab 
 | W5 | `c2` (V7 `c20.c c21.c c2.h` als Geruest, Z8000-Teil aus dem Binary); danach **Gegenprobe**: jede Regel K1-K6, R1-R91 gegen die `c2`-Quelle einordnen (tut der ausgelieferte c2 das? -> Regel durch echten Lauf ersetzbar; sonst: anderer c2-Stand, z. B. `sh`, `ed`) | W0 | gross |
 | W6 | `c1` (V7 `c10.c`-`c13.c`, `c1.h`, Z8000-`table.s`, `cvopt`) | W0, nach W4 (gemeinsame Header-Kenntnis `c0.h`/`c1.h`) | gross |
 | W7 | `as` (Z8000-Assembler, yacc) | W2 (yacc-Befund) | sehr gross; Ergebnis A ist zulaessig |
-| W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel |
+| W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel; **W8b 2026-12-12: `libc.a` bytegleich im Gast, `crt0.o`/`mcrt0.o` offen (E)**, `wk_w8b.md` |
 | W9 | **erledigt 2026-12-10 (W9a/W9b)** **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
 | W10 | **Angepasste Werkzeugkette: `cc` mit waehlbarem `c2`, `c2` mit Schaltern fuer aeltere Staende** (eingeplant 2026-11-18, Abschnitt 6a; Vorrang vor W11, Entscheidung Projektinhaber) | W5 (c2-Quelle), W5e (Gegenprobe), W6 (c1) | gross, in kleinen Schritten |
 | W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
@@ -188,6 +188,9 @@ Reihenfolge danach:
    aufgenommen.  Vorgehen: mit der heutigen Kette neu messen; `~f`-Regel des aelteren `as` als Bauvariante/Schalter (wie `c2x`);
    echte Quellen fuer die 5 A-Glieder; Archiv im Gast mit `ar` in Originalreihenfolge.  Ziel: `libc.a` (71914 B), `crt0.o`, `mcrt0.o`
    **bytegleich**, im Gast gebaut; danach W9d-Satz mit dieser libc neu erzeugen und vergleichen.  Danach W11.
+   *W8b erledigt 2026-12-12 (`wk_w8b.md`, Branch `us-wk-w8b`)*: **`libc.a` bytegleich** (71914 B, 140 Glieder samt Koepfen) im Gast; `~f`-Regel = Bauvariante `asx` (`as_ini.c`, `-DASX`, 2 Byte Unterschied zum `as`, w9c-Job `instage_asx`); `fltpr frexp ldexp` als Befehlsquellen,
+   `ecvt atof` in Compilerausgabe-Form (`c1` stirbt im Gast mit SIGILL, wohl EPA im Emulator); Gliedtermine `libc.dates` + `settime` + `ar q`.  Neue `usr`/`cc2`: `w9d.py vergleich` 0 Fehler, `w9c.py alles` **55/55**, Kernel ok.
+   **Offen: `crt0.o`/`mcrt0.o`** (Wert der Abschnittssymbole 0x34/0xB4, Regel des aelteren `as` nicht gefunden; Messungen und eine verworfene Hypothese in `wk_w8b.md` 5).
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)

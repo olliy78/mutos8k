@@ -6,7 +6,11 @@ Vorgaenger: `wk_w8.md` (Klassen G/E/A), `wk_w9d.md`.
 
 ## 1. Ergebnis
 
-@@ERGEBNIS@@
+* **`libc.a` BYTEGLEICH** (71914 B, 140 Glieder, einschliesslich Gliedkoepfe: Datum, uid 0, gid 1, Modus 0100664), im Gast gebaut (`w9d.py libc`, 4 Teilboots + R130-Boot + Merge-Boot, 451 s/413 s/278 s/117 s/91 s/407 s Wanduhr).
+  Vorher 111 G / 24 E / 5 A; jetzt **140 G**.  Kein Robotron-Objekt im Bau.
+* **`crt0.o`, `mcrt0.o`: weiter Klasse E** (Text, Daten, BSS, Relokation gleich; nur der Wert der Abschnittssymbole `BSS_B`/`crt0_s_d` bzw. `BSS_B`/`mcrt0_s_`: Original 0x34 bzw. 0xB4 = Gesamtgroesse, wir 0).  **Offen, braucht eine Entscheidung/weitere Messung**, Abschnitt 5.
+* **Systemdisketten neu** (`w9d.py bau --nur usr,cc2` mit der neuen `libc.a`, die uebrigen vier Disketten unveraendert): `w9d.py vergleich`: **0 Fehler**, `libc.a` steht nicht mehr unter den Unterschieden; es bleiben `crt0.o`/`mcrt0.o` (usr, cc2), mtab/utmp, mtime.
+  `w9d.py funktion`: OK (`summe = 5050`).  **`w9c.py alles` mit dem neuen Satz: 55 von 55 BYTE-IDENTICAL**, Kernel bytegleich, Boot-Test ok (Wanduhr 6474 s, `--jobs 6 --neu`, mit dem neuen Job `instage_asx`).
 
 ## 2. Die `~f`-Regel des aelteren `as` (24 E-Glieder)
 
@@ -46,12 +50,27 @@ Vorgaenger: `wk_w8.md` (Klassen G/E/A), `wk_w9d.md`.
 
 ## 5. `crt0.o`, `mcrt0.o`
 
-@@CRT@@
+Gemessen: mit dem ausgelieferten `as` und mit `asx` ist in `crt0.o`/`mcrt0.o` nur der Wert der Abschnittssymbole falsch (0 statt Gesamtgroesse: Text + Daten + BSS = `sectab[5].se_d`).  Nur diese beiden Module haben ein Abschnittssymbol mit Wert
+ungleich 0; in allen 140 Gliedern der `libc.a` (auch den handgeschriebenen `fork cerror signal mcount` mit `$SECTION BSS_B`, und `ecvt`/`doscan` mit zwei `$SECTION`) ist der Wert 0.
+Probiert, **ohne Wirkung** (alles mit dem ausgelieferten `as`, je Lauf 30-60 s): alle 6 Reihenfolgen von Prozedur/BSS-Abschnitt/Datenabschnitt mit und ohne `$SDEFAULT`, `$CODE`/`$DATA` statt `$SDEFAULT`, `$SDEFAULT` am Ende, ohne `$REL`,
+Aufrufoptionen `-l`, `ld -r` mit `-x -d -X -s -u` (letzteres wie W8 Nr. 7).  Probiert und **verworfen** (Bauvariante, am Original geprueft): "ein Modul, das innerhalb eines `$SECTION` endet (Flag `gca80`, vom Original nur geschrieben), setzt den Abschnittssymbolen am
+Modulende die Gesamtgroesse" -- als `asx`-Regel gebaut und im Gast geprueft, **wirkungslos** (Werte blieben 0; Ursache nicht weiter verfolgt), wieder entfernt.
+Schluss aus den Daten (*Annahme*): der Wert ist nicht eine Funktion des Quelltextanfangs (BSS_B wird in `crt0` und `fork` an gleicher Stelle zum ersten Mal genannt), also schreibt der aeltere `as` die Abschnittssymbole spaeter als der heutige
+(am Modulende?) oder `crt0.s`/`mcrt0.s` des Originals sehen anders aus als unsere Rekonstruktion.  `crt0.o`/`mcrt0.o` liegen auf den Originaldisketten mit dem Datum der Installation (1987-03-17 22:18/22:20) neben `c2`/`cpp`, nicht neben dem Bau von `libc.a` (Gliedstempel 1986-06/07).
+Auf den Systemdisketten: erklaerter Unterschied (`ERWARTET` in `w9d.py`), kein Fehler; das Binden mit `ld -s` ist davon nicht betroffen (W9: 55/55).
 
 ## 6. Rundlauf und Pruefungen
 
-@@PRUEF@@
+* `w9d.py libc` (Rundlauf): `o/libc.a` == Original (71914 B, `cmp`); `crt0.o`/`mcrt0.o` je 2 Byte verschieden (Offset 188/200 bzw. 536/548).  Pytest: `tests/test_userspace_wk_w8b.py` (`~f`-Regel an der ausgelieferten `libc.a`: 118 von 118; Quellform der fuenf A-Glieder; `asx` = `as` + ein Define;
+  `plan_von("asx")` unterscheidet sich von `as` nur in `as_ini.c`), `tests/test_w9d.py` (`libc.dates` = Gliedkoepfe der ausgelieferten Bibliothek, uid/gid/Modus).  `w9d.py --check` prueft `libc.dates` und `settime.c`.
+* Der Standard-`as` bleibt bytegleich: `w9c.py instage as` mit dem Stand dieser Aenderung: **BYTE-IDENTICAL** (35814 B); `asx` unterscheidet sich vom ausgelieferten `as` in 2 Byte.
+* Neu: `userspace/libc/libc.dates`, `userspace/libc/settime.c` (Bauhilfe), w9c-Job `instage_asx`, `w9d.py libc --asx DISK`.
 
 ## 7. Abweichungen und Offenes
 
-@@OFFEN@@
+* **`crt0.o`/`mcrt0.o` (E)**: Abschnitt 5.  Naechster Schritt waere ein Orakel fuer den aelteren `as` (z.B. ein weiteres Objekt aus dem selben Haus mit `$SECTION`-Datenabschnitt) oder die Entscheidung, eine Regel zu setzen, die nur diese zwei Dateien trifft.
+* `ecvt`/`atof`: Quellen sind die Compilerausgabe-Form, nicht C.  Ursache der Unuebersetzbarkeit: `c1` stirbt im Gast mit SIGILL (*Annahme*: ein vom Emulator nicht ausgefuehrter EPA-Befehl); Befehl nicht ermittelt.  Das ist ein Emulator-Befund (separates Projekt).
+* `fltpr frexp ldexp`: EPA-Befehle bleiben `WV`-Woerter (der `as` hat keine `EXT4F`/`EXT0F`-Mnemoniken fuer diese Formen; die Fliesskomma-Mnemoniken `FLDD` usw. wurden nicht gegen die Woerter abgeglichen).
+* `asx` ist ein zweites `as`-Binary (2 Byte Unterschied), nur fuer den Bau von `libc.a` noetig; es liegt nicht auf den Systemdisketten.
+* Reihenfolge der Glieddaten ist ein Datensatz (`libc.order`, `libc.dates`) aus der ausgelieferten Bibliothek (Metadaten, keine Objektbytes).
+* Die neuen Systemdisketten wurden nur fuer `usr` und `cc2` neu gebaut (nur dort liegt `libc.a`); die uebrigen vier sind die des W9d-Laufs.
