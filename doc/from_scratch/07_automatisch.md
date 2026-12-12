@@ -56,9 +56,17 @@ Rueckgabewert 0 nur bei 55/55.
   (`frist=60e9` fuer Gruppen) Nachlauf der vier Gruppen, Wand 1244 s.  **Gesamt Wand ca. 6500 s (1 h 48 min).**  Ein Lauf mit
   einem Boot nach dem anderen waere ca. 8,4 h (*Annahme*: ohne Parallelitaetseffekt; die Gastzeit je Job lag parallel bei
   1,0-1,3 x der Einzelmessung).
-* **Offen**: ein **einzelner** Aufruf mit 55/55 ist **nicht** gefahren worden; der Volllauf (49/55) und der Nachlauf (55/55) liefen im
-  selben Arbeitsordner, geaendert wurde nur `frist` und das Gruppenlimit.  Ebenso wurde ein einzelner Lauf `alles` mit **55/55 plus
-  Kernel** nicht am Stueck gefahren; `alles --nur kernel` (xcc, `c2xk`, Kernel) allein: 3062 s Gastzeit, bytegleich (W9c2f).
+* **Gesamtlauf am Stueck** (2026-12-12, nach f278658): `alles --work .../work_voll2 --neu --jobs 6` in **einem** Aufruf:
+  41 Boots, **55 von 55 Programmen bytegleich**, Kernel **BYTE-IDENTICAL** (0 Bytes Unterschied), Boot-Test ok, rc=0.
+  Wand **6309 s (1 h 45 min)**, Summe der Gastzeiten 34654 s (9,6 h).  Gezaehlt mit
+  `python3 -I tools/userspace/w9c_zaehlen.py WORK` (Wechsel = `eject` in `lauf.dbg`, Maschinenzeit = letztes `c-cyc` in `lauf.log`
+  / 2457600 Hz):
+  * **196 Diskettenwechsel**, **55,2 h Maschinenzeit** (198704 s; so lange liefe der Bau auf einem echten A5120 mit 2,4576 MHz,
+    *Annahme*: Diskettenzugriffe wie im Emulator);
+  * **77 physische Disketten**: 3 gemeinsame (boot, usr, root), dazu je Boot eine eigene Arbeitsdiskette (41) und die
+    Quelldisketten der Stufen- und Kernelboots (33).  Von Hand braucht man weniger, weil Arbeitsdisketten nach dem Uebernehmen der
+    Ergebnisse wiederverwendet werden koennen (*Annahme*, nicht gefahren);
+  * nicht enthalten: Transferdiskette + MKERN (5.7) und der Boot von der neuen Ladediskette ausser dem Boot-Test in `alles`.
 
 ## 7.5 Kernel in `alles`
 
