@@ -1,0 +1,154 @@
+# userspace/systemsatz/satz.txt -- measured from the original MUTOS 8000 disks by `w9d.py messen` (2026-12-12), uid is always 0
+# FS disk fsize inodes(proto)   ROOT disk mode gid   disk type mode gid path arg   (arg: source spec | major,minor)
+FS	root	250	96
+ROOT	root	0777	1
+root	-	0664	1	.profile	vorl:profile
+root	d	0777	1	bin	
+root	-	0755	1	bin/cat	prog:cat
+root	-	0775	1	bin/date	prog:date
+root	-	0775	1	bin/login	prog:login
+root	-	0755	1	bin/ls	prog:ls
+root	-	0775	1	bin/sh	prog:sh
+root	-	0775	1	bin/stty	prog:stty
+root	-	0775	1	bin/sync	prog:sync
+root	d	0777	1	dev	
+root	c	0622	1	dev/console	0,0
+root	c	0664	1	dev/kmem	2,1
+root	c	0664	1	dev/lp	5,0
+root	c	0664	1	dev/lp0	5,0
+root	c	0664	1	dev/mem	2,0
+root	c	0664	1	dev/null	2,2
+root	b	0664	1	dev/rk0	4,0
+root	b	0664	1	dev/rk1	4,1
+root	b	0664	1	dev/rk2	4,2
+root	b	0664	1	dev/rk3	4,3
+root	c	0664	1	dev/rlp	5,4
+root	c	0664	1	dev/rlp0	5,4
+root	c	0664	1	dev/rrk0	13,0
+root	c	0664	1	dev/rrk1	13,1
+root	c	0664	1	dev/rrk2	13,2
+root	c	0664	1	dev/rrk3	13,3
+root	b	0664	1	dev/swap	4,2
+root	c	0664	1	dev/tty	1,0
+root	c	0622	0	dev/tty1	0,1
+root	d	0777	1	etc	
+root	-	0775	1	etc/getty	prog:getty
+root	-	0664	1	etc/group	vorl:group
+root	-	0775	1	etc/init	prog:init
+root	-	0664	1	etc/motd	vorl:motd
+root	-	0775	1	etc/mount	prog:mount
+root	-	0664	1	etc/mtab	leer
+root	-	0664	1	etc/passwd	vorl:passwd
+root	-	0664	1	etc/ttys	vorl:ttys
+root	-	0775	1	etc/umount	prog:umount
+root	-	0644	0	etc/utmp	leer
+root	d	0777	1	mnt	
+root	d	0777	1	tmp	
+root	d	0777	1	usr	
+FS	usr	494	32
+ROOT	usr	0775	1
+usr	d	0775	1	bin	
+usr	-	0775	0	bin/as	prog:as
+usr	-	0775	0	bin/cc	prog:cc
+usr	-	0775	0	bin/ld	prog:ld
+usr	d	0775	1	include	
+usr	-	0644	0	include/a.out.h	inc:a.out.h
+usr	-	0644	0	include/ar.h	inc:ar.h
+usr	-	0644	0	include/ctype.h	inc:ctype.h
+usr	-	0644	0	include/execargs.h	inc:execargs.h
+usr	-	0644	1	include/grp.h	inc:grp.h
+usr	-	0644	0	include/math.h	inc:math.h
+usr	-	0644	0	include/pwd.h	inc:pwd.h
+usr	-	0664	1	include/sgtty.h	inc:sgtty.h
+usr	-	0644	0	include/signal.h	inc:signal.h
+usr	-	0644	0	include/stdio.h	inc:stdio.h
+usr	-	0644	0	include/symbol.h	inc:symbol.h
+usr	d	0775	1	include/sys	
+usr	-	0664	1	include/sys/stat.h	inc:sys/stat.h
+usr	-	0664	1	include/sys/types.h	inc:sys/types.h
+usr	-	0644	0	include/time.h	inc:time.h
+usr	d	0775	1	lib	
+usr	-	0751	0	lib/c0	prog:c0
+usr	-	0751	0	lib/c1	prog:c1
+usr	-	0751	0	lib/c2	prog:c2
+usr	-	0751	0	lib/cpp	prog:cpp
+usr	-	0644	0	lib/crt0.o	lib:crt0.o
+usr	-	0664	0	lib/libc.a	lib:libc.a
+usr	-	0644	0	lib/mcrt0.o	lib:mcrt0.o
+FS	cmd	494	48
+ROOT	cmd	0775	1
+cmd	d	0775	1	bin	
+cmd	-	0755	0	bin/ar	prog:ar
+cmd	-	0755	1	bin/cat	prog:cat
+cmd	-	0755	0	bin/chmod	prog:chmod
+cmd	-	0755	0	bin/chown	prog:chown
+cmd	-	0755	0	bin/cmp	prog:cmp
+cmd	-	0755	0	bin/convert	prog:convert
+cmd	-	0755	1	bin/cp	prog:cp
+cmd	-	0755	0	bin/dd	prog:dd
+cmd	-	0755	1	bin/df	prog:df
+cmd	-	0755	1	bin/echo	prog:echo
+cmd	-	0755	0	bin/ed	prog:ed
+cmd	-	0755	0	bin/hex	prog:hex
+cmd	-	0755	1	bin/kill	prog:kill
+cmd	-	0755	0	bin/ln	prog:ln
+cmd	-	0755	1	bin/ls	prog:ls
+cmd	-	0755	0	bin/mkdir	prog:mkdir
+cmd	-	0755	0	bin/mv	prog:mv
+cmd	-	0755	0	bin/nm	prog:nm
+cmd	-	0755	0	bin/od	prog:od
+cmd	-	0755	1	bin/passwd	prog:passwd
+cmd	-	0755	0	bin/pr	prog:pr
+cmd	-	0755	0	bin/ps	prog:ps
+cmd	-	0755	0	bin/pstat	prog:pstat
+cmd	-	0755	1	bin/pwd	prog:pwd
+cmd	-	0755	0	bin/rm	prog:rm
+cmd	-	0755	0	bin/rmdir	prog:rmdir
+cmd	-	0755	0	bin/size	prog:size
+cmd	-	0755	0	bin/strip	prog:strip
+cmd	-	0755	0	bin/wc	prog:wc
+cmd	-	0755	1	bin/who	prog:who
+cmd	d	0775	1	etc	
+cmd	-	0755	0	etc/clri	prog:clri
+cmd	-	0755	0	etc/dcheck	prog:dcheck
+cmd	-	0755	1	etc/icheck	prog:icheck
+cmd	-	0775	0	etc/mkfs	prog:mkfs
+cmd	-	0775	0	etc/mknod	prog:mknod
+cmd	-	0775	1	etc/ncheck	prog:ncheck
+FS	bin	494	8
+ROOT	bin	0775	1
+bin	-	0755	0	adb	prog:adb
+bin	-	0755	0	mt	prog:mt
+bin	-	0755	0	tar	prog:tar
+FS	cc1	494	40
+ROOT	cc1	0775	1
+cc1	d	0775	1	bin	
+cc1	-	0775	0	bin/as	prog:as
+cc1	-	0775	0	bin/cc	prog:cc
+cc1	-	0755	0	bin/ed	prog:ed
+cc1	-	0775	0	bin/ld	prog:ld
+cc1	d	0775	1	include	
+cc1	-	0644	0	include/a.out.h	inc:a.out.h
+cc1	-	0644	0	include/ar.h	inc:ar.h
+cc1	-	0644	0	include/ctype.h	inc:ctype.h
+cc1	-	0644	0	include/execargs.h	inc:execargs.h
+cc1	-	0644	0	include/math.h	inc:math.h
+cc1	-	0644	0	include/pwd.h	inc:pwd.h
+cc1	-	0664	1	include/sgtty.h	inc:sgtty.h
+cc1	-	0644	0	include/signal.h	inc:signal.h
+cc1	-	0644	0	include/stdio.h	inc:stdio.h
+cc1	-	0644	0	include/symbol.h	inc:symbol.h
+cc1	-	0644	0	include/time.h	inc:time.h
+cc1	d	0775	1	lib	
+cc1	-	0751	0	lib/c0	prog:c0
+cc1	-	0751	0	lib/c1	prog:c1
+FS	cc2	494	8
+ROOT	cc2	0775	1
+cc2	d	0775	1	bin	
+cc2	-	0755	0	bin/nm	prog:nm
+cc2	d	0775	1	lib	
+cc2	-	0751	0	lib/c2	prog:c2
+cc2	-	0751	0	lib/cpp	prog:cpp
+cc2	-	0644	0	lib/crt0.o	lib:crt0.o
+cc2	-	0664	0	lib/libc.a	lib:libc.a
+cc2	-	0644	0	lib/mcrt0.o	lib:mcrt0.o
