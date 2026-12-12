@@ -193,7 +193,10 @@ Quelle ausser den Originaldisketten (MUTOS-Fassungen der V7-Header); sie werden 
 
 *Bibliothek*: kein Robotron-Objekt auf dem neuen Satz.  `w9d.py libc` baut im Gast alle 140 Glieder aus den Quellen
 (`userspace/libc/*.c|.s`, V7-Text fuer `gen`/`stdio`; `cc -O -c` bzw. `as -u`), haengt sie mit `ar q` in der Reihenfolge der ausgelieferten
-`libc.a` an (`userspace/libc/libc.order`) und baut `crt0.o`, `mcrt0.o` mit `as -u`.
+`libc.a` an (`userspace/libc/libc.order`) und baut `crt0.o`, `mcrt0.o` mit `as -u`.  Aufbau (gemessen): **vier parallele Teilboots** (je 35 Glieder; eine Arbeitsdiskette
+fasst nicht alle Quellen und die Uebersetzungstemporaeren zugleich), **ein Boot fuer `popen` und `system`** (diese beiden braucht das Original mit der c2-Regel R130, `inc SP,#%A ; push` ->
+`inc SP,#%8 ; ld`: `xcc -O -Xb -c` mit der im Gast gebauten Variante `c2xc0`; ohne R130 haengt das Ergebnis von `tar` um 2 Byte ab, siehe 9.13) und **ein Merge-Boot**
+(`cat` der Objekte von den Teildisketten nach der Arbeitsdiskette, `ar q` in der Reihenfolge des Originals; `ar` kommt aus dem w9c-Lauf).
 
 ## 9.10 Beide Wege
 
@@ -214,12 +217,12 @@ Alle sechs Disketten: **0 Fehler**.  Pfad, Typ, Modus, uid, gid, Linkzaehler, Ge
 | Diskette | Datei | Unterschied | Grund |
 |---|---|---|---|
 | root | `etc/mtab`, `etc/utmp` | 0 Byte statt 256 / 40 | Reste eines laufenden Systems; neu leer (Entscheidung 2); `init` legt `utmp` beim Start neu an |
-| usr, cc2 | `lib/libc.a` | 70966 statt 71914 Byte | eigene Bibliothek: 140 Glieder in gleicher Reihenfolge, 110 bytegleich, 28 nur in der Symboltabelle verschieden (Klassen E/A, 6.6), **`popen` und `system`** im Text (c2-Regel R130: der Gast-`c2` laesst `inc SP,#%A ; push @SP,r` stehen, das Original fasst zu `inc SP,#%8 ; ld @SP,r` zusammen); Kopfdaten (uid/gid/Modus) gleich, **Zeitstempel der Glieder** verschieden (140) |
+| usr, cc2 | `lib/libc.a` | 70966 statt 71914 Byte | eigene Bibliothek: 140 Glieder in gleicher Reihenfolge, **111 bytegleich**, die uebrigen **29 nur in der Symboltabelle** verschieden (Klassen E/A, 6.6; Text, Daten, BSS, Relokation gleich); Kopfdaten (uid/gid/Modus) gleich, **Zeitstempel der Glieder** verschieden (140) |
 | usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | gleiche Groesse, 2 bzw. 1 Wert verschieden | Wert der Abschnittssymbole `BSS_B`/`crt0_s_d`/`mcrt0_s_` (Original: Gesamtgroesse, Gast-`as`: 0), `wk_w8.md` Befund 7 |
 | alle | Zeitstempel (mtime) | alle verschieden | die Originale tragen 1986/87; neu = Datum des Gastes; **kein Fehler** |
 | alle | Zylinder 0 | Originale: IBM-Etikett (`VOL1MUTOS ... 01 W`, `ERMAP`); neu: nur E5 | liegt vor dem Dateisystem (es beginnt auf Zylinder 1), Eigenschaft des formatierten Rohlings; im Gast nicht erreichbar |
 
-Die Programme selbst sind **bytegleich** (`cmp` im Vergleich: 55 Programme, alle auf den Disketten gleich den Originalen).
+Alle Programmdateien (55 Programme, teils doppelt: `cat`, `ls`, `ed`, `as`, `cc`, `ld`, `c0`, `c1`, `c2`, `cpp`, `nm`) sind **bytegleich** den Originalen.
 
 ## 9.13 Funktionsnachweis
 
@@ -233,15 +236,15 @@ Die Programme selbst sind **bytegleich** (`cmp` im Vergleich: 55 Programme, alle
 
 * **Disketten**: 6 neue Systemdisketten; Hilfsdisketten: Ladediskette (1), Startwurzel (1), `S0` (1), libc: 4 Teil- + 1 Merge-Arbeitsdiskette,
   `chgrp`-Arbeitsdiskette (1); Quellen: 28 Ergebnisdisketten von `w9c.py alles`, die libc-Diskette, die neuen `usr`/`cmd` (fuer `cc1`/`cc2`).
-* **Boots**: 1 (`chgrp`) + 5 (libc) + 6 (Disketten) = 12; **Diskettenwechsel**: 1 + 9 + 43 = 53 (jeder Boot zaehlt den ersten Wechsel Ladediskette -> Quelle mit).
-* **Maschinenzeit** (Takt 2457600 Hz): `chgrp` 451 s; libc 13290 s (davon die vier Teile parallel 3878/3246/2220/932 s, Merge 3015 s); die sechs Disketten
-  8758 s = 2,43 h (root 1888, cmd 2502, bin 663, usr 1780, cc1 1132, cc2 794 s); zusammen 22500 s = 6,25 h (Summe ueber alle Boots, nicht die Wanduhr).
-  Der Funktionsnachweis 534 s.  Die Zeit besteht zum grossen Teil aus dem **Tippen** (227 Zeilen, je Zeichen ~0,2 Mio Takte).
-* **Wanduhr** (Emulator, mehrere Boots parallel): root 221 s, cmd 295 s, bin 52 s, usr 152 s, cc1/cc2 62 s und weniger; libc Teile 144-541 s + Merge 339 s.
+* **Boots**: 1 (`chgrp`) + 6 (libc: 4 Teile, R130, Merge) + 6 (Disketten) = 13; **Diskettenwechsel**: 1 + 17 + 43 = 61 (jeder Boot zaehlt den ersten Wechsel Ladediskette -> Quelle mit).
+  (`usr` und `cc2` wurden nach dem R130-Befund ein zweites Mal angelegt; gezaehlt ist der letzte, gueltige Lauf.)
+* **Maschinenzeit** (Takt 2457600 Hz): `chgrp` 451 s; libc 14528 s (die vier Teile parallel 3878/3246/2220/932 s, R130-Teil 678 s, Merge 3574 s); die sechs Disketten
+  8754 s = 2,43 h (root 1888, cmd 2502, bin 663, usr 1776, cc1 1132, cc2 794 s); zusammen 23733 s = 6,59 h (Summe ueber alle Boots, nicht die Wanduhr).
+  Der Funktionsnachweis rund 530 s.  Die Zeit besteht zum grossen Teil aus dem **Tippen** (227 Zeilen, je Zeichen ~0,2 Mio Takte).
+* **Wanduhr** (Emulator, mehrere Boots parallel): root 221 s, cmd 295 s, bin 52 s, usr 210 s, cc1 und cc2 62-91 s; libc Teile 144-541 s, R130-Teil 82 s, Merge 468 s.
 
 ## 9.15 Offen
 
-* `popen`/`system` in `libc.a`: mit einem c2-Stand mit R130 (`c2xc0`-Variante, `xcc -X`) uebersetzt waeren sie gleich dem Original; in diesem Bau nicht gemacht.
 * Zylinder 0 (IBM-Etikett) und die Zeitstempel der Originale sind nicht nachgebildet.
 * `nroff`: noch nicht Teil dieses Bauvorhabens (eigenes Kapitel, sobald nroff rekonstruiert ist).
 * Die Startwurzel ist eine Kopie der Originalwurzel (Startwerkzeugkette); der Satz kann sich danach selbst als Startwurzel nehmen (nicht gemessen).

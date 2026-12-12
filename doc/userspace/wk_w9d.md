@@ -8,12 +8,12 @@ Handbuch: `doc/from_scratch/09_systemdisketten.md`.  Tabelle der Originale: `use
 
 * **Die sechs Systemdisketten `root usr cmd bin cc1 cc2` entstehen im Gast aus leeren Rohlingen** (`mkfs`, `mkdir`, `mknod`, `cp`, `chmod`, `chgrp`; keine Robotron-Diskette als Vorlage, kein
   Robotron-Kompilat auf dem neuen Satz).  Vergleich mit den Originalen (`w9d.py vergleich`): **0 Fehler** in allen sechs; Modus, uid, gid, Linkzaehler, Geraetenummern, Inhalt, Wurzelinode, `isize`/`fsize` gleich.
-  Erklaerte Unterschiede: `etc/mtab`/`etc/utmp` leer, `libc.a` (Symboltabellen von 28 Gliedern, `popen`/`system` im Text wegen c2-Regel R130, Gliedzeitstempel), `crt0.o`/`mcrt0.o` (Wert der Abschnittssymbole), mtime, Zylinder 0 (IBM-Etikett des Rohlings).
-* **`libc.a`, `crt0.o`, `mcrt0.o` im Gast gebaut** (140 Glieder, `cc -O -c`/`as -u`, `ar q` in der Reihenfolge des Originals, `userspace/libc/libc.order`): 140 Glieder gleiche Namen und Reihenfolge, 110 bytegleich,
-  28 gleich bis auf die Symboltabelle, `popen`/`system` im Text verschieden (R130).
+  Erklaerte Unterschiede: `etc/mtab`/`etc/utmp` leer, `libc.a` (Symboltabellen von 29 Gliedern, Gliedzeitstempel), `crt0.o`/`mcrt0.o` (Wert der Abschnittssymbole), mtime, Zylinder 0 (IBM-Etikett des Rohlings).
+* **`libc.a`, `crt0.o`, `mcrt0.o` im Gast gebaut** (140 Glieder, `cc -O -c`/`as -u`, `popen`/`system` mit `xcc -Xb` + `c2xc0` (R130), `ar q` in der Reihenfolge des Originals, `userspace/libc/libc.order`): 140 Glieder gleiche Namen und Reihenfolge,
+  **111 bytegleich**, 29 gleich in Text/Daten/BSS/Relokation und nur in der Symboltabelle verschieden (genau die Klassen E/A aus `wk_w8.md`), Kopfdaten (uid/gid/Modus) gleich, Zeitstempel verschieden.
 * **Funktionsnachweis**: Boot mit der eigenen Ladediskette (im Gast gebauter Kernel, MKERN) und dem neuen Satz: `ls`, `sh`, `cc` eines kleinen Programms (`summe = 5050`);
   und `w9c.py alles` mit dem neuen Satz: ALLES_ERGEBNIS
-* **Zahlen**: 6 neue Disketten, 53 Diskettenwechsel, 12 Boots, 6,25 h Maschinenzeit (Summe), davon die sechs Disketten 2,43 h (`w9d.py zaehlen`).
+* **Zahlen**: 6 neue Disketten, 61 Diskettenwechsel, 13 Boots, 6,59 h Maschinenzeit (Summe), davon die sechs Disketten 2,43 h (`w9d.py zaehlen`).
 
 ## 2. Entscheidungen des Projektinhabers und wie sie umgesetzt sind
 
@@ -39,14 +39,14 @@ Die Zeilen sind in `( ... ) >>/L 2>&1;echo ENDE""N` eingepackt (Meldungen landen
 
 * Rohling: `tar_ss77_26x128_leer`; das UDOS-Rohling-Format (`udos_ss77_26x128`) laesst sich nach dem Beschreiben nicht als `.img` speichern (Gap-Anhaenge); `w9dfs.py` liest deshalb ersatzweise ueber `.dmk`.
 * Die Originale haben auf Zylinder 0 ein IBM-Etikett (`VOL1MUTOS`, `ERMAP`); der Rohling hat dort E5.
-* libc-Bau: eine einzige Arbeitsdiskette reicht nicht (nach dem Einspielen aller Quellen 26 KB frei): vier parallele Teilboots (je 35 Glieder; Quellen werden nach dem Uebersetzen geleert) und ein Merge-Boot (`cat` der Objekte von den Teildisketten, `ar q`).
+* libc-Bau: eine einzige Arbeitsdiskette reicht nicht (nach dem Einspielen aller Quellen 26 KB frei): vier parallele Teilboots (je 35 Glieder; Quellen werden nach dem Uebersetzen geleert), ein Boot fuer `popen`/`system` (R130) und ein Merge-Boot (`cat` der Objekte von den Teildisketten, `ar q`).
   Der erste Versuch mit einer Diskette und einem Boot lief 6460 s Maschinenzeit ohne Ergebnis (abgebrochen).
 * Gast hat kein `chmod` auf `usr`/`root` (nur `cmd`): `.o`-Dateien entstehen mit 0664 (`umask 02`), gleich den Gliedkoepfen des Originals (uid 0, gid 1, Modus 0100664).
 * `w9c.py --check` und `alles` brauchen in einem frischen Worktree die ignorierten `userspace/*/work`; sie wurden als Symlinks auf den Haupt-Checkout gelegt (nur lesend; `c2/work/var` als Kopie).
 
 ## 5. Abweichungen und Offenes
 
-* `popen`, `system`: c2-Regel R130 (Gast-`c2` ohne Modell); mit einer `xcc`-Variante mit R130 waere es gleich (*Annahme*, nicht gemacht).
+* **R130-Befund**: Mit einer `libc.a`, in der `popen` und `system` ohne R130 uebersetzt waren (erste Fassung), lieferte `w9c.py alles` mit dem neuen Satz **54 von 55** (`tar` 2 Byte verschieden: `tar` linkt `system` aus der neuen `libc.a`, die zwei Bytes (Dateioffset 6599 und 6601) sind die Operanden zweier `inc SP,#n`-Befehle: `0xF9` statt `0xF7` und `0xF5` im Original, das Muster von R130).  Behoben: `popen`/`system` mit `xcc -O -Xb` und `c2xc0` (die Variante, die R130 hat).
 * `crt0.o`/`mcrt0.o`: Abschnittssymbolwerte (Original-`as` anderer Stand, `wk_w8.md` Nr. 7).
 * Gliedzeitstempel in `libc.a` und alle mtime: Datum des Gastes.
 * mtab/utmp leer (Entscheidung).  Zylinder 0 nicht nachgebildet.
