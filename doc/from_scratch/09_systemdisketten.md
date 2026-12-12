@@ -126,7 +126,7 @@ Name des Geraets in `/dev`:
 **`/etc/mtab`** und **`/etc/utmp`** -- werden **leer** angelegt (`>DATEI`).  `mount`/`umount` fuehren `mtab` (feste Tabelle
 8 x 32 Byte, wird beim ersten Schreiben aufgefuellt) und `init` legt `utmp` bei jedem Start neu an (`creat(utmp, 0644)`, *gemessen* im
 Quelltext `userspace/init/init.c`).  Die Originale tragen Reste eines laufenden Systems (`mtab` 256 Byte mit alten Eintraegen, `utmp` mit einer Anmeldung);
-diese Reste sind **kein** Inhalt, der nachgebaut werden muss (Entscheidung des Projektinhabers: leer).
+diese Reste sind **kein** Inhalt, der nachgebaut werden muss (daher leer angelegt; byte-gleich waere moeglich, wuerde aber einen alten Sitzungszustand kopieren).
 
 ## 9.5 Geraetedateien (`mknod`)
 
@@ -216,7 +216,7 @@ Alle sechs Disketten: **0 Fehler**.  Pfad, Typ, Modus, uid, gid, Linkzaehler, Ge
 
 | Diskette | Datei | Unterschied | Grund |
 |---|---|---|---|
-| root | `etc/mtab`, `etc/utmp` | 0 Byte statt 256 / 40 | Reste eines laufenden Systems; neu leer (Entscheidung 2); `init` legt `utmp` beim Start neu an |
+| root | `etc/mtab`, `etc/utmp` | 0 Byte statt 256 / 40 | Reste eines laufenden Systems; neu leer (Laufzeitzustand); `init` legt `utmp` beim Start neu an |
 | usr, cc2 | `lib/libc.a` | 70966 statt 71914 Byte | eigene Bibliothek: 140 Glieder in gleicher Reihenfolge, **111 bytegleich**, die uebrigen **29 nur in der Symboltabelle** verschieden (Klassen E/A, 6.6; Text, Daten, BSS, Relokation gleich); Kopfdaten (uid/gid/Modus) gleich, **Zeitstempel der Glieder** verschieden (140) |
 | usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | gleiche Groesse, 2 bzw. 1 Wert verschieden | Wert der Abschnittssymbole `BSS_B`/`crt0_s_d`/`mcrt0_s_` (Original: Gesamtgroesse, Gast-`as`: 0), `wk_w8.md` Befund 7 |
 | alle | Zeitstempel (mtime) | alle verschieden | die Originale tragen 1986/87; neu = Datum des Gastes; **kein Fehler** |
@@ -230,7 +230,7 @@ Alle Programmdateien (55 Programme, teils doppelt: `cat`, `ls`, `ed`, `as`, `cc`
    `ls -l / /bin /etc /usr ...`, `ls /usr/include/sys`, `cc -O -s -o t2 t2.c` mit dem neuen `cc`/`cpp`/`c0`/`c1`/`c2`/`as`/`ld`, `libc.a`, `crt0.o`;
    `t2` druckt `summe = 5050` (OK).
 2. **Der ganze Bau mit dem neuen Satz** (`w9c.py alles` mit `MUTOS_USR_DISK`/`MUTOS_ROOT_DISK`/`MUTOS_CMD_DISK`/`MUTOS_BOOT_DISK` auf die neuen
-   Disketten): **54 von 55 in einem Lauf** (`alles --jobs 6 --neu`, Wanduhr 9381 s, Kernel bytegleich, Boot-Test ok) mit der ersten `libc.a` (`popen`/`system` ohne R130); `tar` war 2 Byte verschieden (Dateioffset 6599 und 6601: `0xF9` statt `0xF7`/`0xF5`, Operanden zweier `inc SP,#n`-Befehle, das Muster von R130 -- `tar` linkt `system` aus der neuen `libc.a`).  Nach der Korrektur der libc (9.9) und dem Neuanlegen von `usr`/`cc2`: `alles --nur gruppe_tar2` mit dem neuen Satz: **`tar` BYTE-IDENTICAL** (Wanduhr 2202 s).  Die uebrigen 54 Programme linken weder `popen` noch `system` (sonst waeren sie ebenfalls verschieden gewesen; sonst unterscheiden sich die beiden `libc.a` nur in diesen zwei Gliedern), ihr Ergebnis gilt deshalb auch fuer die korrigierte Bibliothek (*abgeleitet*).  **Ein einziger Lauf 55/55 mit der endgueltigen `libc.a` wurde nicht gefahren** (rund 2,6 h Wanduhr); wer ihn braucht: `MUTOS_USR_DISK=.../neu_usr.hfe MUTOS_ROOT_DISK=.../neu_root.hfe MUTOS_CMD_DISK=.../neu_cmd.hfe MUTOS_BOOT_DISK=.../lade.hfe python3 -I tools/userspace/w9c.py alles --work W --jobs 6 --neu`.
+   Disketten): **Endgueltig: 55 von 55 in einem Lauf** mit dem fertigen Satz und der korrigierten `libc.a` (2026-12-12, `alles --jobs 6 --neu`, Wanduhr 6603 s, Kernel bytegleich, Boot-Test ok; 42 Boots, 197 Wechsel, 54,5 h Maschinenzeit nach `w9c_zaehlen.py`).  Vorher: 54 von 55 in einem Lauf (`alles --jobs 6 --neu`, Wanduhr 9381 s, Kernel bytegleich, Boot-Test ok) mit der ersten `libc.a` (`popen`/`system` ohne R130); `tar` war 2 Byte verschieden (Dateioffset 6599 und 6601: `0xF9` statt `0xF7`/`0xF5`, Operanden zweier `inc SP,#n`-Befehle, das Muster von R130 -- `tar` linkt `system` aus der neuen `libc.a`).  Nach der Korrektur der libc (9.9) und dem Neuanlegen von `usr`/`cc2`: `alles --nur gruppe_tar2` mit dem neuen Satz: **`tar` BYTE-IDENTICAL** (Wanduhr 2202 s).  Die uebrigen 54 Programme linken weder `popen` noch `system` (sonst waeren sie ebenfalls verschieden gewesen; sonst unterscheiden sich die beiden `libc.a` nur in diesen zwei Gliedern), ihr Ergebnis gilt deshalb auch fuer die korrigierte Bibliothek (*abgeleitet*).  Aufruf: `MUTOS_USR_DISK=.../neu_usr.hfe MUTOS_ROOT_DISK=.../neu_root.hfe MUTOS_CMD_DISK=.../neu_cmd.hfe MUTOS_BOOT_DISK=.../lade.hfe python3 -I tools/userspace/w9c.py alles --work W --jobs 6 --neu`.
 
 ## 9.14 Zahlen (gemessen, `w9d.py zaehlen`)
 
