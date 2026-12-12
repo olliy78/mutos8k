@@ -771,10 +771,22 @@ def check():
                 fehler.append("guide %s does not quote the template %s verbatim" % (os.path.basename(GUIDE), n))
     for f in fehler:
         print("w9d check: " + f)
-    # headers are reported (owner decision open), not an error of the table
     heads, fehlt = header_quellen(None)
-    if fehlt:
-        print("w9d check: note: no source in userspace/include/ for %s" % " ".join(fehlt))
+    for x in fehlt:
+        fehler.append("header source userspace/include/%s missing" % x)
+    try:        # byte for byte against the original usr disk (when it is there): the headers are sources, the original is the reference
+        import w9dfs as F
+        t = tempfile.mkdtemp(prefix="w9dc_")
+        gl = 0
+        for x, b in heads.items():
+            if F.holen(orig_img("usr"), "include/" + x, t) != b:
+                fehler.append("header %s differs from the original usr disk" % x)
+            else:
+                gl += 1
+        print("w9d check: %d of %d headers identical with the original usr disk" % (gl, len(heads)))
+        shutil.rmtree(t, ignore_errors=True)
+    except Fehlt:
+        pass
     print("w9d check:", "FAILED" if fehler else "ok")
     return 1 if fehler else 0
 

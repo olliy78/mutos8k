@@ -137,3 +137,16 @@ Die 21 Gruppen (je eine Arbeitsdiskette, eine Variante):
 | tar2 | tar | c2x |
 
 Zusammen 48 Programme.  Die sieben Stufenprogramme `sh c1 c2 as c0 cpp adb` ergeben die 55.
+
+## 3.7 Der Systemdiskettensatz (W9d) -- Hilfsdisketten
+
+Fuer Kapitel 9 kommen zu den Disketten dieses Kapitels hinzu (alle vom Wirt gemacht, ausser den neuen Systemdisketten):
+
+| Diskette | Inhalt |
+|---|---|
+| `S0.hfe` | Quelldiskette: `proto_root` .. `proto_cc2` (Prototypen fuer `mkfs`), `vorl/` (Konfigurationsdateien aus `userspace/systemsatz/vorlagen/`), `include/` (Header aus `userspace/include/`) |
+| `bootstrap_root.hfe` | Startwurzel: Kopie der Originalwurzel ohne `bin/date`, `etc/getty`, dazu die im Gast gebauten Werkzeuge `mkfs mknod mkdir cp ln chmod chgrp echo` |
+| `libc_neu.hfe` | Ergebnis des libc-Auftrags: `o/libc.a`, `o/crt0.o`, `o/mcrt0.o` |
+| `leer_NAME.hfe` | leere formatierte Rohlinge (`k1520disktool create ... --fs tar_ss77_26x128_leer`), werden im Gast zu `neu_NAME.hfe` |
+
+Dazu die Ergebnisdisketten der Jobs von `w9c.py alles` als Quellen und der Job `chgrp` (`w9c.py chgrp`, V7-Bauhilfe).

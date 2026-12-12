@@ -96,3 +96,16 @@ python3 -I tools/userspace/w9c.py --check                                 # Selb
 ```
 
 Die `--help`-Ausgabe von `w9c.py` beschreibt den Dreilaufwerk-Stand (seit 2026-12-12; vorher den Entwurf von W9c1, 8.5).
+
+## 7.7 Systemdisketten: `w9d.py` (W9d)
+
+Nach `alles` (und `w9c.py chgrp`) legt `w9d.py` die Systemdisketten an (Kapitel 9):
+
+```
+python3 -I tools/userspace/w9d.py libc  --w9c DIR --work W      # libc.a, crt0.o, mcrt0.o im Gast
+python3 -I tools/userspace/w9d.py bau   --w9c DIR --work W [--nur root,cmd]   # mkfs ... cp ... chmod/chgrp, ein Boot je Diskette
+python3 -I tools/userspace/w9d.py vergleich --work W            # Wirt: Eintrag fuer Eintrag gegen die Originale
+python3 -I tools/userspace/w9d.py funktion  --w9c DIR --work W  # Boot mit eigener Ladediskette + neuer Satz, cc eines kleinen Programms
+python3 -I tools/userspace/w9d.py zaehlen   --work W            # Wechsel und Maschinenzeit
+python3 -I tools/userspace/w9d.py plan --w9c DIR                # nur Wirt: die getippten Zeilen
+```
