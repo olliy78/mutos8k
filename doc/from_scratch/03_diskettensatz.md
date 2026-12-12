@@ -138,6 +138,10 @@ Die 21 Gruppen (je eine Arbeitsdiskette, eine Variante):
 
 Zusammen 48 Programme.  Die sieben Stufenprogramme `sh c1 c2 as c0 cpp adb` ergeben die 55.
 
+**Bauhilfe `chgrp`** (W9d, nicht Teil der 55): neben `chmod` und `chown` (Gruppe `cc2`) baut der Job `chgrp` von `w9c.py alles` das V7-`chgrp`
+(`userspace/ergaenzung/chgrp/chgrp.c`, mit dem normalen `cc -O -s`, eigene kleine Arbeitsdiskette).  Die Originaldisketten haben es nicht; wir brauchen
+es nur, um beim Anlegen der Systemdisketten die Gruppe (gid) zu setzen (Kapitel 9.7).
+
 ## 3.7 Der Systemdiskettensatz (W9d) -- Hilfsdisketten
 
 Fuer Kapitel 9 kommen zu den Disketten dieses Kapitels hinzu (alle vom Wirt gemacht, ausser den neuen Systemdisketten):

@@ -82,6 +82,8 @@ python3 -I tools/userspace/w9c.py kernel X0RESULT.hfe VRESULT.hfe --work DIR --b
 der den Vergleich und den Boot-Test selbst macht (5.6).  `X0RESULT.hfe` = `DIR/lauf_xcc/work.hfe`, `VRESULT.hfe` =
 `DIR/lauf_instage_var_c2xk/work.hfe`.  Die in W9c2f genannte Zahl fuer `alles --nur kernel` (3062 s) ist ungeklaert.
 
+Seit W9d enthaelt `alles` einen weiteren Job `chgrp` (V7-Bauhilfe, 3.6); `python3 -I tools/userspace/w9c.py chgrp --work W` startet ihn einzeln.
+
 ## 7.6 Weitere Teilbefehle
 
 ```
