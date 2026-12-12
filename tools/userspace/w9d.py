@@ -649,6 +649,38 @@ def cmd_zaehlen(a):
     return 0
 
 
+FUNKTION_C = "main()\n{\n\tint i, s;\n\ts = 0;\n\tfor (i = 1; i <= 100; i++)\n\t\ts += i;\n\tprintf(\"summe = %d\\n\", s);\n}\n"
+
+
+def cmd_funktion(a):
+    """Functional proof 1: boot with our own boot disk and the NEW root and usr (cmd in drive A would be the next step), list the tree,
+    compile and run a small C program with the new cc/libc.a/crt0.o, read the answers back from the work disk."""
+    import w9c
+    work = os.path.abspath(a.work)
+    boot, wer = boot_platte(os.path.abspath(a.w9c))
+    print("boot disk:", wer)
+    os.environ["MUTOS_ROOT_DISK"] = os.path.join(work, "neu_root.hfe")
+    os.environ["MUTOS_USR_DISK"] = os.path.join(work, "neu_usr.hfe")
+    d = {"t2.c": (FUNKTION_C.encode(), "0644"), "o/KEEP": (b"", "0644")}
+    for i in range(1, 8):
+        d["fertig%d" % i] = (b"ENDE%d\n" % i, "0644")
+    d["fertigs"] = (b"ENDES\n", "0644")
+    img = os.path.join(work, "funktion_arbeit.hfe")
+    w9c.hfe_bauen(img, d, w9c.inodes_fuer(d, 60))
+    befehle = ["ls -l / /bin /etc /usr /usr/bin /usr/lib /usr/include >/tmp/o/ls.out 2>&1",
+               "ls /usr/include/sys >/tmp/o/sh.out 2>&1",
+               "cc -O -s -o /tmp/o/t2 /tmp/t2.c >/tmp/o/cc.out 2>&1",
+               "/tmp/o/t2 >/tmp/o/run.out 2>&1",
+               "ls -l /tmp/o >/tmp/o/lst.out 2>&1"]
+    out, sek, log = w9c.sitzung(os.path.join(work, "lauf_funktion"), img, befehle, boot=boot)
+    r = w9c.holen(out, ["o/ls.out", "o/sh.out", "o/cc.out", "o/run.out", "o/lst.out"], os.path.join(work, "lauf_funktion", "ergebnis"))
+    for k, v in r.items():
+        print("--- %s\n%s" % (k, (v or b"(missing)").decode("latin-1").rstrip()))
+    ok = r["o/run.out"] is not None and b"summe = 5050" in r["o/run.out"] and not (r["o/cc.out"] or b"").strip()
+    print("funktion: %s (guest %.0f s)" % ("OK" if ok else "FAILED", sek))
+    return 0 if ok else 1
+
+
 def cmd_libc(a):
     w9c_dir = os.path.abspath(a.w9c)
     work = os.path.abspath(a.work)
@@ -663,7 +695,7 @@ def cmd_libc(a):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["messen", "libc", "bau", "vergleich", "zaehlen", "plan"])
+    ap.add_argument("cmd", nargs="?", choices=["messen", "libc", "bau", "vergleich", "zaehlen", "plan", "funktion"])
     ap.add_argument("--w9c", default=os.path.join(REPO, "userspace", "w9c", "work"), help="a finished w9c alles run (read only)")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9d", "work"))
     ap.add_argument("--nur", help="bau: only these disks")
@@ -685,6 +717,9 @@ def main(argv):
         if a.cmd == "vergleich":
             dt()
             return cmd_vergleich(a)
+        if a.cmd == "funktion":
+            dt()
+            return cmd_funktion(a)
         if a.cmd == "zaehlen":
             return cmd_zaehlen(a)
         if a.cmd == "bau":
