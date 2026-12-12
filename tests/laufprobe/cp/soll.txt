@@ -1,0 +1,22 @@
+r=0
+cmp=0
+-rwxr-xr-x 1 root       94 <ZEIT> f
+-rwxr-xr-x 1 root     2168 <ZEIT> e
+cmp=0
+ran copy
+r=0
+total 1
+-rwxr-xr-x 1 root       94 <ZEIT> f
+second file
+with three lines
+and no more
+cp: cannot copy file to itself.
+r=1
+cp: cannot open nofile
+r=1
+Usage: cp: f1 f2; or cp f1 ... fn d2
+r=1
+r=0
+cp: cannot create nodir/y
+r=1
+PROBE-ENDE

@@ -1,0 +1,30 @@
+r=0
+f not found
+-rwxr-xr-x 1 root       94 <ZEIT> g
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+r=0
+total 1
+-rwxr-xr-x 1 root       94 <ZEIT> g
+r=0
+second file
+with three lines
+and no more
+r=0
+total 1
+-rwxr-xr-x 1 root       41 <ZEIT> g
+mv: cannot access nofile
+r=1
+mv: e/g and e/g are identical
+r=1
+r=0
+g
+k
+l
+usage: mv f1 f2; or mv d1 d2; or mv f1 ... fn d1
+r=1
+PROBE-ENDE

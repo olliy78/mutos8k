@@ -1,0 +1,65 @@
+ar: creating x.a
+r=0
+a.txt
+b.txt
+rwxr-xr-x  0/0     94 Jan  1 00:00 1987 a.txt
+rwxr-xr-x  0/0     41 Jan  1 00:00 1987 b.txt
+second file
+with three lines
+and no more
+a.txt
+b.txt
+one
+two
+r=0
+b.txt
+one
+two
+b.txt
+one
+two
+one
+b.txt
+one
+one
+two
+r=0
+b.txt
+one
+two
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+second file
+with three lines
+and no more
+r - one
+r=0
+0000000 377   e   c   r   t   0   .   o  \0  \0  \0  \0  \0  \0  \0  \0
+0000020       ] 313 317  \0  \0 201 244  \0  \0  \0 310 350 007  \0   0
+0000040  \0 002  \0 002  \0   T  \0  \0  \0  \0  \0  \0   ! 366 241 367
+0000060 251   q   !   r   M   ( 377 376 221 366 222  \0 273   t 001 006
+0000100 213   ' 356 001 253   q   o 367  \0 004   o 007  \0   2   _  \0
+0000120  \0  \0 251 363   / 362   _  \0  \0  \0 177 001  \0  \0  \0  \0
+0000140  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0000160  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0 006
+0000200  \0  \0  \0 030  \0  \0  \0  \0  \0  \0  \0  \b  \0  \0  \0  \0
+0000220   _   e   x   i   t  \0  \0  \0      \0  \0  \0   _   m   a   i
+0000240   n  \0  \0  \0      \0  \0  \0   s   t   a   r   t  \0  \0  \0
+0000260   "  \0  \0  \0   $   1  \0  \0  \0  \0  \0  \0 002  \0  \0 032
+0000300   _   e   n   v   i   r   o   n   $  \0  \0   2   B   S   S   _
+0000320   B  \0  \0  \0 036  \0  \0   4   c   r   t   0   _   s   _   d
+0000340 036  \0  \0   4
+0000344
+ar: zz not found
+r=1
+ar: nofile.a does not exist
+r=1
+ar: /v7/in/a.txt not in archive format
+r=1
+usage: ar [uvnbail][mrxtdpq] archive files ...
+r=1
+PROBE-ENDE

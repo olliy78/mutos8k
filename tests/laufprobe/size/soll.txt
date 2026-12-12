@@ -1,0 +1,13 @@
+7C2+A6+410 = 3192b = 0C78b
+r=0
+/usr/lib/crt0.o: 30+2+2 = 52b = 034b
+/v7/in/wcbin: EFC+128+424 = 5192b = 01448b
+/v7/in/echo: 7C2+A6+410 = 3192b = 0C78b
+r=0
+size: /v7/in/a.txt not an object file
+r=0
+size: nofile not found
+r=0
+size: a.out not found
+r=0
+PROBE-ENDE

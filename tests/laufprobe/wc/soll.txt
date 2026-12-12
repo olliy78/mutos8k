@@ -1,0 +1,21 @@
+      6     16      94 /v7/in/a.txt
+r=0
+      6     16      94 /v7/in/a.txt
+      3      8      41 /v7/in/b.txt
+     30    210     930 /v7/in/long.txt
+     39    234    1065 total
+r=0
+      6 /v7/in/a.txt
+     16  /v7/in/a.txt
+     94 /v7/in/a.txt
+      3     41 /v7/in/b.txt
+     30    210     930
+      0      0       0 leer
+wc: can't open nofile
+r=0
+wc: can't open nofile
+      3      8      41 /v7/in/b.txt
+      3      8      41 total
+r=0
+      0      3     200 /usr/lib/crt0.o
+PROBE-ENDE

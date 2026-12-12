@@ -1,0 +1,19 @@
+r=0
+r=0
+brw-rw-r-- 1 root    1,  2 <ZEIT> b1
+crw-rw-r-- 1 root    3,  1 <ZEIT> c1
+crw-rw-r-- 1 root  255,255 <ZEIT> p1
+mknod: File exists
+r=0
+usage: mknod name b/c major minor
+r=0
+arg count
+usage: mknod name b/c major minor
+r=0
+arg count
+usage: mknod name b/c major minor
+r=0
+mknod: No such file or directory
+r=0
+crw-rw-r-- 1 root    3,  1 <ZEIT> c1
+PROBE-ENDE

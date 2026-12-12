@@ -1,0 +1,14 @@
+<DATUM>
+r=0
+Mon Jun 15 12:30:SS GMT 1987
+r=0
+Mon Jun 15 12:30:SS GMT 1987
+Mon Jun 15 12:30:SS GMT 1987
+Tue Jan  1 00:00:SS GMT 1980
+Tue Jan  1 00:00:SS GMT 1980
+date: bad conversion
+r=1
+date: bad conversion
+r=1
+Mon Jun 15 12:30:SS GMT 1987
+PROBE-ENDE

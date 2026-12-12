@@ -1,0 +1,13 @@
+/v7/t/kill.sh: <PID> Terminated
+r=0
+wait=0
+/v7/t/kill.sh: <PID> Killed
+r=0
+wait=0
+9999: No such process
+r=1
+usage: kill [ -signo ] pid ...
+r=2
+usage: kill [ -signo ] pid ...
+r=2
+PROBE-ENDE

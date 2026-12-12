@@ -1,0 +1,19 @@
+r=0
+-rwxr-xr-x 1 root        6 <ZEIT> f
+r=0
+---------- 1 root        6 <ZEIT> f
+-rws--x--x 1 root        6 <ZEIT> f
+r=0
+-rwxr--r-- 1 root        6 <ZEIT> f
+-rwx------ 1 root        6 <ZEIT> f
+-rw-rw-rw- 1 root        6 <ZEIT> f
+-rw------- 1 root        6 <ZEIT> f
+-rw------- 1 root        2 <ZEIT> g
+chmod: can't access nofile
+r=1
+chmod: invalid mode
+r=255
+-rw------- 1 root        6 <ZEIT> f
+Usage: chmod [ugoa][+-=][rwxstugo] file ...
+r=255
+PROBE-ENDE

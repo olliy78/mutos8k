@@ -1,0 +1,587 @@
+
+
+Jan  1 00:00 1987  /v7/in/a.txt Page 1
+
+
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+r=0
+
+
+Jan  1 00:00 1987  /v7/in/long.txt Page 1
+
+
+line 01 of the long input file
+line 02 of the long input file
+line 03 of the long input file
+line 04 of the long input file
+line 05 of the long input file
+line 06 of the long input file
+line 07 of the long input file
+line 08 of the long input file
+line 09 of the long input file
+line 10 of the long input file
+
+
+
+
+
+
+
+Jan  1 00:00 1987  /v7/in/long.txt Page 2
+
+
+line 11 of the long input file
+line 12 of the long input file
+line 13 of the long input file
+line 14 of the long input file
+line 15 of the long input file
+line 16 of the long input file
+line 17 of the long input file
+line 18 of the long input file
+line 19 of the long input file
+line 20 of the long input file
+
+
+
+
+
+
+
+Jan  1 00:00 1987  /v7/in/long.txt Page 3
+
+
+line 21 of the long input file
+line 22 of the long input file
+line 23 of the long input file
+line 24 of the long input file
+line 25 of the long input file
+line 26 of the long input file
+line 27 of the long input file
+line 28 of the long input file
+line 29 of the long input file
+line 30 of the long input file
+
+
+
+
+
+r=0
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+line 01 of the long input file
+line 02 of the long input file
+line 03 of the long input file
+line 04 of the long input file
+line 05 of the long input file
+line 06 of the long input file
+line 07 of the long input file
+line 08 of the long input file
+line 09 of the long input file
+line 10 of the long input file
+line 11 of the long input file
+line 12 of the long input file
+line 13 of the long input file
+line 14 of the long input file
+line 15 of the long input file
+line 16 of the long input file
+line 17 of the long input file
+line 18 of the long input file
+line 19 of the long input file
+line 20 of the long input file
+line 21 of the long input file
+line 22 of the long input file
+line 23 of the long input file
+line 24 of the long input file
+line 25 of the long input file
+line 26 of the long input file
+line 27 of the long input file
+line 28 of the long input file
+line 29 of the long input file
+line 30 of the long input file
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+line 01 of the long
+line 02 of the long
+line 03 of the long
+line 04 of the long
+line 05 of the long
+line 06 of the long
+line 07 of the long
+line 08 of the long
+line 09 of the long
+line 10 of the long
+line 11 of the long
+line 12 of the long
+line 13 of the long
+line 14 of the long
+line 15 of the long
+line 16 of the long
+line 17 of the long
+line 18 of the long
+line 19 of the long
+line 20 of the long
+line 21 of the long
+line 22 of the long
+line 23 of the long
+line 24 of the long
+line 25 of the long
+line 26 of the long
+line 27 of the long
+line 28 of the long
+line 29 of the long
+line 30 of the long
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Jan  1 00:00 1987  HEADER Page 1
+
+
+second file
+with three lines
+and no more
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Jan  1 00:00 1987  /v7/in/long.txt Page 2
+
+
+line 11 of the long input file
+line 12 of the long input file
+line 13 of the long input file
+line 14 of the long input file
+line 15 of the long input file
+line 16 of the long input file
+line 17 of the long input file
+line 18 of the long input file
+line 19 of the long input file
+line 20 of the long input file
+
+
+
+
+
+
+
+Jan  1 00:00 1987  /v7/in/long.txt Page 3
+
+
+line 21 of the long input file
+line 22 of the long input file
+line 23 of the long input file
+line 24 of the long input file
+line 25 of the long input file
+line 26 of the long input file
+line 27 of the long input file
+line 28 of the long input file
+line 29 of the long input file
+line 30 of the long input file
+
+
+
+
+
+the quick brown fox		    second file
+jumps over the lazy dog		    with three lines
+				    and no more
+alpha beta gamma delta
+	indented line
+1234567890
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+second file:
+with three lines:
+and no more:
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+second file
+with three lines
+and no more
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+pr: can't open nofile
+r=0
+PROBE-ENDE

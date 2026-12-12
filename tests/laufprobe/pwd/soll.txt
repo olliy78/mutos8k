@@ -1,0 +1,11 @@
+/tmp/w_pwd
+r=0
+/tmp/w_pwd/d/e
+/
+r=0
+/usr/include/sys
+/v7/in
+rmdir: cannot remove current directory
+/tmp/w_pwd/x
+r=0
+PROBE-ENDE

@@ -1,0 +1,13 @@
+root     console <ZEIT>
+r=0
+root     fixtty0 Jan  1 00:00
+         tty1    Jan  1 01:00
+guest    tty2    Jan  2 00:00
+abcdefgh tty3    Jan  7 06:40
+r=0
+root     console <ZEIT>
+r=0
+who: cannot open utmp
+r=1
+r=0
+PROBE-ENDE

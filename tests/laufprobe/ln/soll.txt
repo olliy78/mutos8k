@@ -1,0 +1,24 @@
+r=0
+-rwxr-xr-x 2 root       94 <ZEIT> f
+-rwxr-xr-x 2 root       94 <ZEIT> g
+cmp=0
+r=0
+total 1
+-rwxr-xr-x 3 root       94 <ZEIT> f
+ln: File exists
+r=1
+ln: nofile does not exist
+r=1
+ln: d is a directory
+r=1
+Usage: ln target [ newname ]
+r=1
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+-rwxr-xr-x 2 root       94 <ZEIT> d/f
+-rwxr-xr-x 2 root       94 <ZEIT> g
+PROBE-ENDE

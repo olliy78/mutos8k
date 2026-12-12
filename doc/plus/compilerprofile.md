@@ -217,6 +217,8 @@ Die Groessen der 55 Originale gelten auch fuer den Bau auf `mutos-plus`: er ist 
 "Funktionstest" heisst: ein Gasttest, der das Programm ausfuehrt und die Ausgabe/Wirkung auswertet.  Die Bytegleichheit zum Original (`xccalle`) gilt hier **nicht** als Funktionstest: sie bricht mit Profil `s`/`p` weg (Plan 53 §1 Ziel 3).
 Grundlage ist eine Durchsicht der Tests (`tests/test_plus_cpa_*.py`, `tools/plus/kregress_katalog.py`, `tools/plus/gastbau.py`, `userspace/ergaenzung/*/test`, `userspace/make/test`) auf Aufrufe des Programms; *abgeleitet* (rg nach dem Namen, Treffer von Hand geprueft), nicht durch Lauf bestaetigt.
 
+Seit B2 Schritt 1 haben `chmod kill ln wc size pwd mknod who mv nm strip chown pr ar od cp date sync` eine Laufprobe (`doc/plus/laufprobe.md`); die Listen hier sind der Stand B0.
+
 **Originale ohne jeden Test (nein):** `chmod`, `kill`, `ln`, `wc`, `size`, `pwd`, `mknod`, `who`, `mv`, `nm`, `strip`, `chown`, `pr`, `passwd`, `ed`, `hex`, `convert`, `mt`, `tar`, `adb`, `stty`, `nroff` (22 von 56; `nroff` ohne Quelle).
 **Nur indirekt oder schwach (B2 sollte nachbessern):** `ar` (nur als Hilfsmittel im Test `ranlib`), `od` (nur Hilfsmittel in `col`/`tabs`), `cp` (Hilfswerkzeug in kregress), `date` (Arbeitstest b6 prueft nur "nicht leer"), `sync` (Wirkung nur indirekt).
 **Mit Test, aber schwach geprueft:** `pstat -i`/`-f` (nur "nicht leer"), Arbeitstest b11 (Drucker), b6.

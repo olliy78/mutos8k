@@ -1,0 +1,14 @@
+r=0
+-rw-rw-r-- 1 7           2 <ZEIT> f
+r=0
+-rw-rw-r-- 1 root        2 <ZEIT> f
+-rw-rw-r-- 1 root        2 <ZEIT> g
+unknown user id: nobody
+r=4
+nofile: No such file or directory
+r=1
+usage: chown uid file ...
+r=4
+-rw-rw-r-- 1 root        2 <ZEIT> f
+-rw-rw-r-- 1 root        2 <ZEIT> g
+PROBE-ENDE
