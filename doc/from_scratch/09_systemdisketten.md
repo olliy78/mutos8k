@@ -230,7 +230,7 @@ Alle Programmdateien (55 Programme, teils doppelt: `cat`, `ls`, `ed`, `as`, `cc`
    `ls -l / /bin /etc /usr ...`, `ls /usr/include/sys`, `cc -O -s -o t2 t2.c` mit dem neuen `cc`/`cpp`/`c0`/`c1`/`c2`/`as`/`ld`, `libc.a`, `crt0.o`;
    `t2` druckt `summe = 5050` (OK).
 2. **Der ganze Bau mit dem neuen Satz** (`w9c.py alles` mit `MUTOS_USR_DISK`/`MUTOS_ROOT_DISK`/`MUTOS_CMD_DISK`/`MUTOS_BOOT_DISK` auf die neuen
-   Disketten): ALLES_ERGEBNIS
+   Disketten): **54 von 55 in einem Lauf** (`alles --jobs 6 --neu`, Wanduhr 9381 s, Kernel bytegleich, Boot-Test ok) mit der ersten `libc.a` (`popen`/`system` ohne R130); `tar` war 2 Byte verschieden (Dateioffset 6599 und 6601: `0xF9` statt `0xF7`/`0xF5`, Operanden zweier `inc SP,#n`-Befehle, das Muster von R130 -- `tar` linkt `system` aus der neuen `libc.a`).  Nach der Korrektur der libc (9.9) und dem Neuanlegen von `usr`/`cc2`: `alles --nur gruppe_tar2` mit dem neuen Satz: **`tar` BYTE-IDENTICAL** (Wanduhr 2202 s).  Die uebrigen 54 Programme linken weder `popen` noch `system` (sonst waeren sie ebenfalls verschieden gewesen; sonst unterscheiden sich die beiden `libc.a` nur in diesen zwei Gliedern), ihr Ergebnis gilt deshalb auch fuer die korrigierte Bibliothek (*abgeleitet*).  **Ein einziger Lauf 55/55 mit der endgueltigen `libc.a` wurde nicht gefahren** (rund 2,6 h Wanduhr); wer ihn braucht: `MUTOS_USR_DISK=.../neu_usr.hfe MUTOS_ROOT_DISK=.../neu_root.hfe MUTOS_CMD_DISK=.../neu_cmd.hfe MUTOS_BOOT_DISK=.../lade.hfe python3 -I tools/userspace/w9c.py alles --work W --jobs 6 --neu`.
 
 ## 9.14 Zahlen (gemessen, `w9d.py zaehlen`)
 
