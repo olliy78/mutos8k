@@ -60,20 +60,19 @@ Rueckgabewert 0 nur bei 55/55.
   selben Arbeitsordner, geaendert wurde nur `frist` und das Gruppenlimit.  Ebenso wurde ein einzelner Lauf `alles` mit **55/55 plus
   Kernel** nicht am Stueck gefahren; `alles --nur kernel` (xcc, `c2xk`, Kernel) allein: 3062 s Gastzeit, bytegleich (W9c2f).
 
-## 7.5 Kernel in `alles`: eine Unstimmigkeit im Code
+## 7.5 Kernel in `alles`
 
-*Abgeleitet* (gelesen, nicht gelaufen): `alles` erwartet die Kerneldiskette unter `work/lauf_kernel/work.hfe` (`disk()` in `alles`), der
-Kernelbau schreibt aber `work/lauf_kernel1/` und `work/lauf_kernel2/` (`kbau.boot`).  Dann wuerde der Job `kernel` als "nicht ok"
-gezaehlt und der Wirtvergleich/Boot-Test am Ende von `alles` uebersprungen; die 55-Programme-Zaehlung bleibt unberuehrt.
-Sicherer Weg bis zur Klaerung: den Kernel mit dem eigenen Befehl bauen,
+Bis 2026-12-12 suchte `alles` die Kerneldiskette unter `work/lauf_kernel/work.hfe`, der Kernelbau (`kbau.boot`) schreibt aber
+`work/lauf_kernel1/` und `work/lauf_kernel2/`; der gebundene Kernel liegt auf der Arbeitsdiskette von Boot 2.  **Behoben** (`disk()` in
+`alles` zeigt jetzt auf `lauf_kernel2`); *nicht gelaufen* seit der Korrektur.  Bis ein Lauf das bestaetigt, ist der eigene Befehl der
+erprobte Weg:
 
 ```
 python3 -I tools/userspace/w9c.py kernel X0RESULT.hfe VRESULT.hfe --work DIR --boot
 ```
 
 der den Vergleich und den Boot-Test selbst macht (5.6).  `X0RESULT.hfe` = `DIR/lauf_xcc/work.hfe`, `VRESULT.hfe` =
-`DIR/lauf_instage_var_c2xk/work.hfe`.  Der Widerspruch zu W9c2f ("Lauf `w9c.py alles --nur kernel`, 3062 s") ist ungeklaert; moeglicherweise
-lief W9c2f mit einem anderen Stand.
+`DIR/lauf_instage_var_c2xk/work.hfe`.  Die in W9c2f genannte Zahl fuer `alles --nur kernel` (3062 s) ist ungeklaert.
 
 ## 7.6 Weitere Teilbefehle
 

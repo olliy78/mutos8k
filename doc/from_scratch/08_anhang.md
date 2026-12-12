@@ -101,7 +101,7 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 1. **`w9c.py --help`** (Kopfdocstring) beschreibt noch den **Vier-Laufwerke-Satz von W9c1** (`quellN`, `bauwz`, `patch_xcc`,
    A=`/tmp`, B=`/usr`, D=`/mnt`).  Der Code von W9c2 ist der Dreilaufwerk-Stand (A=`/usr`, B=`/tmp`, C=root, `MNT = "/tmp"`,
    Makro `C2XPATH`).  `wk_w9c1.md` Abschn. 1 bis 4 gilt nur noch als Vorgeschichte.
-2. **`alles` und der Kernel**: `alles` sucht `lauf_kernel/work.hfe`, `kbau` schreibt `lauf_kernel1/`, `lauf_kernel2/` (7.5);
+2. **`alles` und der Kernel**: `alles` suchte `lauf_kernel/work.hfe`, `kbau` schreibt `lauf_kernel1/`, `lauf_kernel2/` -- im Code behoben 2026-12-12, nicht gelaufen (7.5);
    `mkern.md` Abschn. 5 berichtet trotzdem einen Lauf `alles --nur kernel`.
 3. **`pruefen.py installieren`**: Hilfetext und Docstring beschreiben es, `main` hat keinen Zweig dafuer (nur `schreiben`,
    `alles`); die Funktion steckt in `alles`.

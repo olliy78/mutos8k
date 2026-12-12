@@ -922,7 +922,7 @@ def alles(work, njobs, neu, nur, liste):
     def disk(n):
         k = n.split("_", 1)
         sub = {"xcc": "lauf_xcc", "var": "lauf_instage_var_" + n[4:], "gruppe": "lauf_gruppe_" + n[7:], "instage": "lauf_instage_" + n[8:],
-               "kernel": "lauf_kernel"}[k[0]]
+               "kernel": "lauf_kernel2"}[k[0]]   # kbau: the linked kernel is on the work disk of boot 2
         return os.path.join(work, sub, "work.hfe")
 
     def lauf(job):
@@ -992,7 +992,7 @@ def alles(work, njobs, neu, nur, liste):
             print(rr[1].strip())
     if st.get("kernel", {}).get("rc") is not None and os.path.isfile(disk("kernel")):       # W9c2e: host compare of the guest-built kernel
         import kbau
-        kb = holen(disk("kernel"), ["o/kern"], os.path.join(work, "lauf_kernel", "ergebnis"))["o/kern"]
+        kb = holen(disk("kernel"), ["o/kern"], os.path.join(work, "lauf_kernel2", "ergebnis"))["o/kern"]
         print("kernel (guest-only):")
         if kbau.vergleich(kb) == 0:
             print("kernel boot test:", "ok" if kbau.boot_test(kb, os.path.join(work, "kernel_boot")) else "FAILED")
