@@ -16,13 +16,18 @@ Pruefung: Quelltext am 2026-12-12 gelesen (`rg`), keine Fehlerbehebung ausser de
 | F2 | `c2` `retopt()`/`iterate()` lesen ueber Nullzeiger | **behoben** (B1a; Nullpruefungen in `iterate`, `retopt`, `dualop`, `equstr`) -- Test `tests/test_c2_fixes.py` (roher Bau stuerzt ab) | `userspace/c2/c20.c:1248` (`iterate`), `:1524` (`retopt`); `dualop`/`equstr` nach `hostc2.md` Abw. 3 | keiner; der Host-Test `tests/test_hostc2.py` laeuft nur mit dem Schutz in der Kopie |
 | F3 | `as` `main`: `char loc2[3202]` auf dem Stapel, nicht geloescht | **behoben** (B1a; `loc2` wird in `main` geloescht) -- Test `tests/test_as_f3.py` (indirekt: Host-Sonde, kein Gastlauf mit schmutzigem Stapel) | `userspace/as/as_main.c` `main` | keiner; im Gast verdeckt, weil der Kernel beim `exec` das Segment loescht (`kernel/c/sys1.c:304`, gelesen) |
 | F4 | Kernel `ttyinput`: Fehlcode des alten `c2` (Regel K6, `t_xstate ^= XPAGE`) | **behoben** durch Bau ohne c2-Modell (`doc/plus/abweichungen.md` Zeile 1, `kernel/c/tty2.c`) | -- | kein eigener Test auf der Fehlerwirkung (*gemessen*: `rg XPAGE tests tools/plus` findet nur `test_kernel_c2_modell.py`, `test_header_layout.py`: Modell/Layout, nicht das Plus-Verhalten) |
-| F5 | Kernel `sbreak()`: keine Pruefung Halde gegen Stapel | **offen** (*gemessen*: `kernel/c/sys1.c:569` unveraendert, setzt `u_dsize` ohne Grenze) | `kernel/c/sys1.c` `sbreak` | keiner; Plan 60 hat ihn bewusst nicht aufgenommen (`doc/plus/kregress.md` §6.5: "Nicht getestet: F5") |
+| F5 | Kernel `sbreak()`: keine Pruefung Halde gegen Stapel | **behoben** (B1b, 2026-12-12; `-DPLUSCFG`: kein Wachsen ueber Benutzer-SP - 512 B, `ENOMEM`) | `kernel/c/sys1.c` `sbreak` | `userspace/kregress/src/kbrk.c` (Test `brk`, Stufe 2; rot ohne Behebung) |
 | F6 | `c2` `addsob()` liest `refc` eines nie gesetzten `dec`-Knotens (djnz-Entscheidung haengt vom Haldeninhalt ab) | **behoben** (B1a; die `refc`-Pruefung in `addsob` entfaellt, `toofar(p1,1)` lehnt Vorwaertssprung ab) -- Test `tests/test_c2_fixes.py` | `userspace/c2/c21.c:572` (`addsob`); die V7-Nummerierung `p->refc = ++t` steht in `jumpsw()` (`c21.c:451-461`), das im MUTOS-c2 nie aufgerufen wird (`c20.c:714`) -- Behebung also: `jumpsw()`-Schritt oder `refc = 0` in `input()` (Vorschlag aus `bekannte_fehler.md` F6) | keiner; `hostc2.md` Abw. 1: eine Stelle in `sh/fault` (djnz Gast, `dec;jr ne` Host) ist dieser Fehler |
 | F7 | Kernel `smount`: Puffer ueberleben `umount` (Diskettenwechsel liefert alten Superblock) | **behoben** (`binval(dev)` in `smount`, nur mit `-DPLUSCFG`: `kernel/c/sys3.c:195`, `kernel/plus/Makefile` baut `bio.o`, `sys3.o` damit; `abweichungen.md` K6.2c) | `kernel/c/sys3.c`, `bio.c` | `tests/test_plus_cpa_k62c.py` (zeigt es am K6.1-Kernel ohne Fix); Plan-60-Test `mntf7` zeigt es am Original **nicht** (`kregress.md` §10) |
 | F8 | `wakeup()` (V7): Suche nach `setrun` am gemerkten Nachfolger, nicht am Kettenkopf | **behoben** (`kernel/c/slp.c:132`, `-DPLUSCFG`; `abweichungen.md` 54d) | `kernel/c/slp.c` | statisch `tests/test_plus_selbstbau.py::test_54d_wakeup_neu_von_vorn`; im Gast Plan-60-Job `la` ist ohne Fix rot (`kreg-f8`, `kreg-f8lage`: "Haenger bei la_swap", `kregress.md` §10, R7) |
 
-Zusammenfassung (Stand B1a, 2026-12-12): **behoben** F1, F2, F3, F6 (Werkzeuge, B1a) und F4, F7, F8 (Kernel); **offen** F5 (Kernel, B1b).  Urspruenglicher Umfang von B1 (Plan 53 §5: F1, F2, F3, F6 im Werkzeug, F5 im Kernel).
-F1, F2, F3 und F6 haben keinen Test; B1 verlangt je einen, der den Fehler ohne Behebung zeigt (F1: Host-Test mit absichtlicher Kollision im letzten `ophash`-Eintrag; F2: Eingabe, deren erster Block kein `call csv` hat; F3: `as` auf einem vorbelegten Stapel; F6: zwei Haldenlagen, gleiche Eingabe -> verschiedene djnz -- Ideen, *Annahme*).
+Zusammenfassung (Stand B1b, 2026-12-12): **behoben** F1, F2, F3, F6 (Werkzeuge, B1a), F5 (Kernel, B1b) und F4, F7, F8 (Kernel); **offen** aus B1 nichts.
+F1, F2, F3 und F6 haben seit B1a je einen Test (`tests/test_c2_fixes.py`, `tests/test_as_f3.py`; F3 nur indirekt).  Folgearbeit zu F5: Plan 53 B2a (Speichermangel in den Programmen).
+
+### Von F5 nicht abgedeckt (Befund B1b, *abgeleitet* aus den Quellen)
+* **Stapel waechst in die Halde:** ohne Speicherverwaltung gibt es keinen Trap; `grow()` (`sig.c`) ist leer, `sendsig` legt den Signalrahmen ungeprueft ab.  Nach einem angenommenen `brk` sind nur 512 B (abzueglich Rundung) sicher frei.  Im Kernel nicht allgemein behebbar.
+* **`exec` mit data + bss ueber FF00H:** `getxfile` rechnet `btoc` in 16 Bit, `ds` wird 0, `estabur` laesst das Programm durch (`sys1.c`).  Nicht behoben, nicht gemessen.
+* **`libc` `sbrk`:** `alter Break + Zuwachs` laeuft in 16 Bit ueber; der Kernel sieht dann eine kleine Adresse (Verkleinern) und meldet Erfolg.  Nicht behoben (Bibliothek).
 
 ### Weitere Fehler, die Plan 53 nicht numeriert
 * `bekannte_fehler.md` §2 (Rekonstruktionsfehler, nicht Original): behoben (W7p, W7q, W7s, W10c, W10d).
@@ -41,7 +46,7 @@ F1, F2, F3 und F6 haben keinen Test; B1 verlangt je einen, der den Fehler ohne B
 | 5 | Feste Adressen in Bibliotheks-/Programmcode | `libc_alt` (W10c/d), `ps`-Adressen (Plan 47 P2) | `tests/test_userspace_libc_alt.py` (Rundlauf) -- sagt nur, dass die Glieder bytegleich sind |
 | 6 | Compilerfehler, die falschen Code erzeugen | F4 (Kernel `c2`) | Bau ohne Modell; B3 vergleicht `o` gegen den ausgelieferten c2 |
 | 7 | Reihenfolgefehler in Kernel-Listen, erst bei anderer Lage sichtbar | F8 | Plan 60 `la`, Lagevarianten (`kregress.md` §10) |
-| 8 | Heap gegen Stapel ohne Meldung | F5 | keiner (siehe oben) |
+| 8 | Heap gegen Stapel ohne Meldung | F5 | behoben beim Wachsen der Halde (Test `brk`); Stapel in die Halde bleibt offen (unten) |
 
 ## 3. Bauweg je Programm auf `mutos-plus`
 

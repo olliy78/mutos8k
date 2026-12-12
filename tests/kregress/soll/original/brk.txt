@@ -1,0 +1,8 @@
+near: accepted
+zone: accepted
+into: destroyed
+wrap: accepted
+shrink: accepted
+full: destroyed
+other: accepted
+end: ok

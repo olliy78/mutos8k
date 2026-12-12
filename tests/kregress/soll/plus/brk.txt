@@ -1,0 +1,8 @@
+near: accepted
+zone: ENOMEM
+into: ENOMEM
+wrap: ENOMEM
+shrink: accepted
+full: ENOMEM
+other: accepted
+end: ok

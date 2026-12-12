@@ -55,7 +55,11 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 ## Plan 54d: `wakeup` (`slp.o` mit `-DPLUSCFG`)
 
 * `slp.o` (`Makefile`) wird mit `-DPLUSCFG` gebaut: `wakeup` sucht nach jedem `setrun` wieder vom Kopf der Hash-Kette, weil `setrun` ein inneres `wakeup(&runout)` auf derselben Kette ausloesen kann, das den gemerkten Vorgaenger aus der Kette nimmt (sonst wird `runq` zerschnitten, `doc/plus/gastbau.md` §17).  Ohne den Schalter ist `slp.c` die Originalfassung (Rundlauf 11 von 11).
-* `bss.s` hat wieder die Reihenfolge des Originals (die Umstellung aus K9.3 war nur eine Umgehung); `fdpad` (`daten.c`) 184 B haelt die BSS bei `8FD8H`, also in der Lage, in der der Fehler vorher ausgeloest wurde.
+* `bss.s` hat wieder die Reihenfolge des Originals (die Umstellung aus K9.3 war nur eine Umgehung); `fdpad` (`daten.c`, seit 53 B1b 140 B statt 184 B) haelt die BSS bei `8FD8H`, also in der Lage, in der der Fehler vorher ausgeloest wurde.
+
+## Plan 53 B1b: Halde gegen Stapel (`sys1.o` mit `-DPLUSCFG`)
+
+* `sys1.o` (`Makefile`) wird mit `-DPLUSCFG` gebaut: `sbreak()` lehnt ein Wachsen ueber (Benutzer-SP `u_ar0[8]` - `BRKGAP` 0x200) mit `ENOMEM` ab (Fehler F5; das Original loescht sonst den Stapel).  Verkleinern ist immer erlaubt.  Ohne den Schalter ist `sbreak()` die Originalfassung (Rundlauf `sys1`: `sbreak` GLEICH).  Die +44 B Code sind durch Kuerzen der Fuelldatei `fdpad` (`daten.c`, 184 -> 140 B) ausgeglichen: BSS unveraendert ab 8FD8H.
 
 ## `-D`-Namensabgleiche (zwei C-Namen fuer eine Variable)
 

@@ -23,7 +23,7 @@ slp.o: $(SRC)/slp.c $(SRC)/param.h
 subr.o: $(SRC)/subr.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/subr.c
 sys1.o: $(SRC)/sys1.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/sys1.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys1.c
 sys2.o: $(SRC)/sys2.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sys2.c
 sys4.o: $(SRC)/sys4.c $(SRC)/param.h

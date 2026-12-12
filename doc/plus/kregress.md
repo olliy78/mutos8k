@@ -600,6 +600,7 @@ patcht).  `--jobs g2,sw` waehlt Jobs.  `kern = plus`: der Originalkernel kann es
 | `s1` | Typ 1 | die 26 Stufe-1-Tests, unveraendert; `kh_s1` | Diskette D unveraendert (b1 haengt von der Dateizahl auf D ab) |
 | `g2` | Typ 1 | `gr` (GRENZ), `grspace`, `grinode` (GRENZ), `mount`, `mntf7` (MOUNT), `raw` (DEV), `kons1`, `kons2`, `kh_g2` (KONS) | Diskettenwechsel in D; zweiter Boot |
 | `sw` | Typ 1 | `swap`, `swapps`, `swapreq`, `kh_sw` (SWAP, KONS) | Mailbox ueberwacht (`wpa`) |
+| `mem` | Typ 1 | `brk`, `kh_mem` (MEM, KONS; seit Plan 53 B1b, §12) | eigene Sitzung, damit die Zaehlungen in `g2` bleiben |
 | `t2` | Typ 2 (DISK-ROOT 8 x 512) | `t2boot`, `t2fs`, `t2fsb`, `t2fsa`, `t2msg`, `t2kons1`, `t2kons2`, `kh_t2` (TYPEN) | Skriptfehler `/bin/mount` statt `/etc/mount` |
 | `t3` | Typ 3 (1026 + 414 Bloecke) | wie `t2`, `t3*` (TYPEN), nur Plus | Wurzelbild `wega.bauen` |
 | `sw3` | Typ 3 | `swap3`, `swapps3`, `swapreq3`, `kh_sw3` (SWAP), nur Plus | wie `sw` |
@@ -760,3 +761,26 @@ Stufe 2 allein mit dem neuen Rahmen (vor der Frist je Befehl gemessen): 60 Tests
 pad2/pad16/pad64/pad256: je 44 Tests, 0 Abweichungen (284-296 s); Kontrolle `f8lage`: rot (`la_swap` Haenger; 3 Abweichungen), `s1` gleich.  **Mit Bauten im Lauf rund 63 Min., mit vorgebauten Varianten rund 44 Min.**
 Stufe 0 danach: `pytest -m "not gast"` fuer `tests/test_plus_kregress.py` 27 bestanden; alle `tests/test_plus_*.py -m "not gast"` ohne Fehler (die Aenderung an `cpa_lauf.py` ist rein additiv: neuer Parameter `haenger=False`, Standardverhalten `subprocess.run(..., timeout=wanduhr)` unveraendert; `ausgabe["haenger"]` ist ein zusaetzlicher Schluessel).
 **Funde:** (1) `la` findet F8 (Stufe 1 und `sw` nicht).  (2) `pstat -p` TI/LINK sind adressabhaengig (Normalisierung nur LAGE).  (3) Der Test `uname` der V7-Ergaenzungen erwartet den Originalkernel (BEKANNT_PLUS).  (4) xcc braucht Bauartefakte aus dem Hauptbaum.
+
+## 12. Test `brk` (Plan 53 B1b, Fehler F5)
+
+`userspace/kregress/src/kbrk.c`, eigener Job `mem` (mit `kh_mem`), Gruppe MEM, Stufe 2.  Jeder Fall in einem Kind (Frist `alarm(20)`); gemeldet wird `accepted`, `ENOMEM` oder `destroyed`
+(Kind kommt nicht heil zurueck; die Kinder melden mit ungewoehnlichen Exit-Codes, weil ein auf geloeschtem Stapel weiterlaufendes Kind sonst zufaellig "Erfolg" liefert).
+
+| Zeile | Fall | Original | Plus |
+|---|---|---|---|
+| `near` | `brk` 768 B unter einer lokalen Variablen | accepted | accepted |
+| `zone` | 384 B darunter (in der Schutzzone); danach Break unveraendert, `malloc`/`sbrk` gehen | accepted | ENOMEM |
+| `into` | `brk` in einen belegten 2-KB-Rahmen | destroyed | ENOMEM |
+| `wrap` | `brk(0xFF80)` (Original: `u_dsize` wird 0) | accepted | ENOMEM |
+| `shrink` | Verkleinern, nachdem der Stapel unter den Break gewachsen ist | accepted | accepted |
+| `full` | `sbrk(1024)` bis zur Ablehnung, 4 KB Stapel belegt | destroyed | ENOMEM |
+| `other` | anderer Prozess danach | accepted | accepted |
+
+*Gemessen* 2026-12-12: zweimal gleich auf dem Originalkernel; der unbehobene Plus-54d ist gegen Soll `plus` rot (`zone`, `into`, `wrap`, `full`).
+**Fund am Rahmen:** `kregress.py soll` in einen schon benutzten Arbeitsordner: der Job bricht ab (`disktool get`: Zieldatei existiert), aufgenommen wird trotzdem das alte Ergebnis aus `ergebnis/`.  Je Lauf einen frischen `--arbeit` nehmen; nicht behoben.
+
+**Eigener Job:** in `g2` war `kbrk` ein zusaetzliches Programm auf `/mnt`; `grspace`, `mntf7`, `raw`, `kons1`, `kons2` und `kh_g2` wichen dadurch ab (*gemessen* im ersten
+Stufe-3-Lauf; ohne `brk` in `g2` wieder gleich).  Ein neuer Test mit eigenem Programm gehoert deshalb nicht in eine Sitzung, deren Soll Datei- oder Blockzahlen enthaelt.
+
+Seit B1b ist die Fuellung `fdpad[140 + KREG_PAD]` (vorher 184; die Angaben in §11 gelten fuer den damaligen Stand): +44 B Code in `sbreak`, BSS-Lage unveraendert; mit 184 B haette `pad256` die Grenze D266H ueberschritten (BSS bis D290H, *gemessen*).

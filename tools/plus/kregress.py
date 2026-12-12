@@ -826,7 +826,7 @@ def main(argv=None):
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
         p.add_argument("--nur", help="comma separated groups")
-        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 la bau ergA ergB xcc): only the tests of these guest sessions")
+        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
         p.add_argument("--lage-variante", help="stage 3: comma separated kernel variants of the group LAGE instead of kregress_katalog.LAGE_VARIANTEN")
         p.add_argument("--lage-kontrolle", action="store_true", help="stage 3: also the control variants (spoiled kernels that must turn red)")

@@ -57,7 +57,7 @@ VARIANTEN = {
     "bmap": {"subr": ("KREGV_BM", ())},          # bmap: double indirect top level always index 0
     "link": {"sys2": ("KREGV_LK", ())},          # link: i_nlink not incremented
     "umount": {"sys3": ("KREGV_UM", ())},        # umount: busy check skipped
-    # Plan 60 R6 (group LAGE): the same kernel with the BSS moved by n bytes (kernel/plus/daten.c, fdpad[184 + KREG_PAD]); no code change
+    # Plan 60 R6 (group LAGE): the same kernel with the BSS moved by n bytes (kernel/plus/daten.c, fdpad[140 + KREG_PAD]); no code change
     "pad0": {"daten": ("KREG_PAD=0", ())},
     "pad2": {"daten": ("KREG_PAD=2", ())},
     "pad16": {"daten": ("KREG_PAD=16", ())},

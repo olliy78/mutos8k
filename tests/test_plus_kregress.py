@@ -54,7 +54,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
             assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
     daten = (PROJECT_ROOT / "kernel" / "plus" / "daten.c").read_text()
     assert re.search(r"^#ifndef KREG_PAD$", daten, re.M) and re.search(r"^#define KREG_PAD 0$", daten, re.M)
-    assert re.search(r"^char fdpad\[184 \+ KREG_PAD\]", daten, re.M)
+    assert re.search(r"^char fdpad\[140 \+ KREG_PAD\]", daten, re.M)
     mk = (PROJECT_ROOT / "kernel" / "plus" / "mk1").read_text() + (PROJECT_ROOT / "kernel" / "plus" / "Makefile").read_text()
     assert gastbau.variante_anwenden(mk, "none") == mk
     for name, v in gastbau.VARIANTEN.items():
@@ -293,7 +293,7 @@ def test_stufe0_r5_jobs_und_gruppen():
     import kregress
     import kregress_katalog as kat
     k = {t["name"]: t for t in kat.katalog()}
-    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN"}
+    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM"}
     assert all(t["job"] == "s1" and t["boot"] == 1 and t["kern"] == "alle" for t in k.values() if t["stufe"] == 1)     # stage 1 stays one boot
     assert all(k[n]["kern"] == "plus" for n in k if k[n]["job"] in ("t3", "sw3"))          # the original kernel cannot boot a type 3 root
     assert all(k[n]["boot"] == 2 for n in ("kons2", "t2kons2", "t3kons2"))
@@ -302,10 +302,10 @@ def test_stufe0_r5_jobs_und_gruppen():
     s2 = kregress.auswaehlen(2)
     assert [t["name"] for t in s2[:len(s1)]] == [t["name"] for t in s1]
     assert not [t for t in kregress.auswaehlen(2, None, "original") if t["kern"] == "plus"]
-    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "g2", "sw", "t2"}
+    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "g2", "sw", "t2", "mem"}
     assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS) - {"la", "bau", "ergA", "ergB", "xcc"}      # stage 3 adds these
     assert {t["job"] for t in kregress.auswaehlen(3)} == set(kat.JOBS)
-    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "g2", "sw", "t2", "la"}      # BAU, LAST, type 3: plus only
+    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "g2", "sw", "t2", "mem", "la"}      # BAU, LAST, type 3: plus only
     assert kregress.stufe0() == [] or all("expected output missing" in x for x in kregress.stufe0())
 
 

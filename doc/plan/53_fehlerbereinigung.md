@@ -70,13 +70,31 @@ Regeln fuer die Zuordnung:
 |---|---|---|
 | **B0** | **Bestand:** je Programm Bauweg auf `mutos-plus` (Regelsatz, `noopt`, `libc_alt`/Disketten-`libc`), Text/Daten/BSS und **Abstand zur 64-KB-Grenze**, bekannte Limits mit Beleg (§2.2), Funktionstest vorhanden?  Erste Fassung der Profiltabelle (alle `o`). | `doc/plus/fehler.md` (Fehler, Bauwege), `doc/plus/compilerprofile.md` (Profile, Groessen, Limits) |
 | **B1** | **Bekannte Fehler beheben** (`doc/system/bekannte_fehler.md`): c2 `opsetup` (F1), Nullpruefungen `retopt`/`iterate` (F2), `as` `loc2` (F3), c2 `addsob` (F6); Kernel: F4 (ohne K6, schon so), F5 `sbreak` ohne Pruefung Halde gegen Stapel (Behebung im Kernel: `ENOMEM` statt Absturz; Regression Plan 60), F7 (K6.2c, erledigt), F8 (Plan 54d, erledigt). | je Fehler ein Test, der ihn ohne Behebung zeigt; Plan 60 Stufe 1+2 fuer F5 |
-| **B2** | **Basisbau `o`:** alle Userspace-Programme und die Werkzeugkette mit Profil `o` im Gast; fehlende Funktionstests ergaenzen. | jedes Programm baut, jeder Funktionstest gruen |
+| **B2** | **Basisbau `o`:** alle Userspace-Programme und die Werkzeugkette mit Profil `o` im Gast; je Programm ohne Funktionstest eine **Laufprobe** (unten), erst gegen das Original-Binary aufnehmen. | jedes Programm baut, jede Probe gleich dem Original |
+| **B2a** | **Speichermangel behandeln** (unten): jede Anforderung von Halde pruefen; libc `sbrk` gegen 16-Bit-Ueberlauf. | Bestandsliste vollstaendig; je geaendertem Programm ein Test, der ohne Aenderung rot ist |
 | **B3** | **Fehlersuche durch Variation:** jedes Programm zusaetzlich mit anderer Anordnung/anderen Regeln bauen (ohne `-O`, BSS-Reihenfolge vertauscht, spaeter mit `s`/`p`) und das Verhalten vergleichen; Abweichungen = Kandidaten fuer latente Fehler. | Liste der Kandidaten mit Ursache |
 | **B4** | Gefundene Fehler beheben; jeden in `doc/plus/abweichungen.md` (Behebung) **und** auf `main` in `doc/system/bekannte_fehler.md` (Befund) eintragen. | B2-Tests gruen mit allen Bauweisen aus B3 |
 | **B5** | **Profile zuordnen:** Kandidaten aus B0 (nahe an der Grenze; Werkzeugkette, `sh`, `ed`, `yacc`, `as`, `c1`, `c2x`, `adb` ...) und aus Laufzeitmessungen (Baulauf des Kernels, `cc`-Folge) mit `s`/`p` bauen, messen, zuordnen; Limits, die frei gewordener Platz heben kann, als Einzelentscheidung vorlegen. | Profiltabelle mit Grund und Messung je Abweichung; Funktionstests gruen; Selbstbau-Fixpunkt der Werkzeugkette (Plan 52 W9) gruen |
 | **B6** | **Werkzeugkette auf den Disketten:** die mit ihren Profilen gebaute Kette (`cc c0 c1 c2x as ld`, `libc`) auf den Auslieferungsdisketten; Selbstbau im Gast. | Fixpunkt des Selbstbaus; Kernelbau (Plan 62) mit dieser Kette gruen |
 
-Reihenfolge: B0 -> B1 -> B2 -> B3/B4 im Wechsel -> B5 -> B6.  Jedes AP klein schneiden (ein Programm oder eine Fehlerklasse je Schritt).
+**Testtiefe fuer B2 (Entscheidung Projektinhaber 2026-12-12):** keine vollstaendige Abdeckung.  Geprueft wird nur, ob aus dem mutmasslich richtigen Code ein
+lauffaehiges Programm entsteht: **Differenzprobe** -- wenige typische Aufrufe (mit mindestens einem Fehlerfall) mit dem Original-Binary und dem neuen; Ausgabe,
+Exitstatus und erzeugte Dateien gleich.  `ed`/`adb` mit Skripteingabe, `tar`/`mt` auf Testdiskette; nicht Pruefbares mit Grund in `compilerprofile.md` §6.
+`cc`/`as`/`ld`/`c2`: die damit gebauten Programme bestehen ihre Proben, Selbstbau-Fixpunkt haelt.  **Hohe Abdeckung** nur fuer neue oder stark veraenderte
+Programme (B4, B5), um die Richtigkeit des Codes zu zeigen.
+
+**B2a Speichermangel (Auftrag Projektinhaber 2026-12-12).**  Seit B1b liefert `sbrk` `ENOMEM`, statt die Halde in den Stapel laufen zu lassen.  Das nuetzt nur,
+wenn das Programm es merkt: auf einem 16-Bit-System ist der richtige Umgang mit knappem Speicher ein **ausreichender Grund, ein Programm zu aendern**.
+1. **Bestand:** alle Aufrufstellen von `malloc`/`calloc`/`realloc`/`sbrk`/`brk` in Userspace, Werkzeugkette und libc: Ergebnis geprueft ja/nein, Folge bei 0
+   (Meldung, Absturz, stille Fehlausgabe).  Ergebnis in `doc/plus/speichermangel.md`.
+2. **libc:** `sbrk` erkennt den 16-Bit-Ueberlauf (`fehler.md`, "Von F5 nicht abgedeckt") und meldet Fehler.
+3. **Programme:** je Programm ein Schritt.  Mindestforderung: klare Meldung (`name: out of memory`) und Exitstatus ungleich 0, keine halbe Ausgabedatei als
+   Erfolg.  Wo ohne grossen Umbau moeglich (z. B. `sort`: kleinerer Puffer, `ed`: Befehl ablehnen und Puffer behalten), mit weniger Speicher weiterarbeiten.
+4. **Test:** Mangel gezielt erzwingen (grosse Eingabe; wo das nicht reicht, ein Testbau mit begrenzter Halde) und Meldung/Exitstatus pruefen.  Diese
+   Programme gelten als geaendert: volle Abdeckung der geaenderten Pfade.
+Reihenfolge im Bestand: zuerst die Werkzeugkette und die Programme mit dem kleinsten Abstand zur 64-KB-Grenze (`compilerprofile.md`).
+
+Reihenfolge: B0 -> B1 -> B2 -> B2a -> B3/B4 im Wechsel -> B5 -> B6.  Jedes AP klein schneiden (ein Programm oder eine Fehlerklasse je Schritt).
 
 ## 6. Einordnung und Zeitpunkt
 
@@ -110,3 +128,6 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
   **direkt im Quelltext** (kein Schalter fuer den Weg "Original nachbilden"; `-DC2_UNFIXED[_Fn]`/`-DAS_UNFIXED` nur fuer Tests und `c2gegen.py tokcheck`).
   Tests: `tests/test_c2_fixes.py`, `tests/test_as_f3.py` (je Fehler rot ohne, gruen mit).  Messungen und Gastlauf: `doc/plus/abweichungen.md` (53 B1a), `doc/plus/fehler.md`.
   Folge fuer §3: das Profil `o` ist damit der c2 des Baums; die Nachbildungswaechter (`xccalle`) gelten nur noch fuer unveraenderte Teile.
+* **2026-12-12 B1b (F5 im Kernel) erledigt:** `sbreak()` lehnt unter `-DPLUSCFG` ein Wachsen ueber (Benutzer-SP - 512 B) mit `ENOMEM` ab.  Der Abstand ist gemessen: ausgelieferter `c2` auf `as_code`
+  SP `FF5C`, groesster Break `FB02` (1114 B); 1280 B (V7 `SSIZE`) waeren zu viel.  Test `brk` (`kregress`, Stufe 2).  Damit ist B1 abgeschlossen; offene Randfaelle: `doc/plus/fehler.md`.
+  Stufe 3 (*gemessen* 2026-12-12, Wanduhr 5840 s bei fremder Last): alle Jobs und die vier LAGE-Varianten 0 Abweichungen, Kontrolle `f8lage` wie verlangt rot; `g2` hatte 6 Abweichungen durch das zusaetzliche Programm auf `/mnt`, `brk` laeuft seitdem im eigenen Job `mem`; `g2` und `mem` danach neu: 11 Tests, 0 Abweichungen (739 s).

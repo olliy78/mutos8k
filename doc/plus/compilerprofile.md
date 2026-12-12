@@ -30,7 +30,7 @@ die Spalte "Profil" ist bis dahin der **Sollwert**, nicht der Ist-Bauweg.  Ausna
 * **Marke** `<4 KB` = Kandidat B5, `<8 KB` = beobachten.
 
 Die Abstandsrechnung ist **statisch**.  Programme, die zur Laufzeit viel Halde nehmen (`c2`, `c2x`, `sort`, `yacc`, `as`-Eingaben), sind damit nicht erfasst; Halde je Programm ist *nicht gemessen*
-(braucht Gastlaeufe; einzige vorhandene Messung: `c2 -` liefert `61K` Haldenspitze fuer `as_code`, `doc/userspace/wk_w10w.md` 2a).  `sbreak()` prueft die Kollision mit dem Stapel nicht (F5), der Fehler zeigt sich als Absturz oder Haenger.
+(braucht Gastlaeufe; einzige vorhandene Messung: `c2 -` liefert `61K` Haldenspitze fuer `as_code`, `doc/userspace/wk_w10w.md` 2a).  Seit Plan 53 B1b lehnt `sbreak()` ein Wachsen ueber (SP - 512 B) mit `ENOMEM` ab (F5 behoben); vorher zeigte sich die Kollision als Absturz oder Haenger.  *Gemessen* (B1b): `c2` auf `as_code` erreicht `63K core` (Break `FB02`, SP `FF5C`).
 
 ## 3. Messung
 

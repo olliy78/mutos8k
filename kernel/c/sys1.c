@@ -565,12 +565,26 @@ out:
  * MUTOS: the data segment is not moved or checked (no estabur, no expand, no stack copy): only the new size is
  * entered and the added clicks are cleared.
  */
+#ifdef PLUSCFG
+#define BRKGAP	0x200		/* 2 clicks kept free below the user SP; the shipped c2 runs with about 1100 B */
+#endif
 /* KERNEL 4BD0 */
 sbreak()
 {
 	register a, n, d;
 	int x;
 
+#ifdef PLUSCFG
+	/*
+	 * mutos-plus (F5): the heap must not run into the stack.  No growth above the saved user SP (u_ar0[8]) - BRKGAP;
+	 * a break at or below the current size is always accepted.  The address is checked, not n (btoc wraps above FF00).
+	 */
+	a = *u.u_ap;
+	if ((unsigned)a > u.u_dsize << 8 && (unsigned)a > (unsigned)u.u_ar0[8] - BRKGAP) {
+		u.u_error = ENOMEM;
+		return;
+	}
+#endif
 	n = btoc(*u.u_ap);
 	d = n - u.u_dsize;
 	if (d > 0) {
