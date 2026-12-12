@@ -35,6 +35,7 @@ Emulatorlauf gestartet (nur `--help`, `--check`, `alles --liste` und Lesen).
 | 6 | [06_pruefen.md](06_pruefen.md) | Vergleich mit den Originalen (Gast und Wirt), was "byteidentisch" heisst, bekannte Nicht-G-Stellen |
 | 7 | [07_automatisch.md](07_automatisch.md) | `w9c.py alles`: die Abkuerzung im Emulator |
 | 8 | [08_anhang.md](08_anhang.md) | Diskettentabelle, Zeittafel, Fehlersuche, Offenes, Widersprueche |
+| 9 | [09_systemdisketten.md](09_systemdisketten.md) | Systemdisketten anlegen: `root usr cmd bin cc1 cc2` aus leeren Disketten (`mkfs`, `mkdir`, `mknod`, `cp`, `chmod`, `chgrp`), Konfigurationsdateien als Kopiervorlagen, `libc.a` im Gast (`w9d.py`) |
 
 Das Buch heisst "from scratch", weil **alles nach der Startwerkzeugkette** neu gebaut wird; die Originaldisketten
 liefern die Startwerkzeugkette (`cc cpp c0 c1 c2 as ld`, `libc.a`) und die Maschine (Kapitel 1).

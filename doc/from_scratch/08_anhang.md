@@ -43,6 +43,7 @@ Gastzeit = Emulator-Wanduhr eines einzelnen Boots, soweit nicht "Wand".  Auf ech
 | `alles` Summe Gastzeit | 30157 s (8,4 h) fuer 38 Jobs | W9c2d |
 | `alles --jobs 6` Wand | 5229 s + 1244 s Nachlauf = ca. 6500 s (1 h 48 min) | W9c2d |
 | `alles --jobs 6` am Stueck, mit Kernel | Wand 6309 s, Gastzeit 34654 s, 41 Boots, 196 Wechsel, 77 Disketten, Maschinenzeit 55,2 h | 7.4, `w9c_zaehlen.py` |
+| W9d Systemdisketten (`w9d.py`) | chgrp 451 s, libc 13290 s (4 Teile parallel + Merge), sechs Disketten 8758 s (root 1888, cmd 2502, bin 663, usr 1780, cc1 1132, cc2 794), Maschinenzeit zusammen 22500 s = 6,25 h; 53 Wechsel, 12 Boots | 9.14, `wk_w9d.md` |
 | `alles --nur kernel` | 3062 s Gastzeit (Summe der Teilmessungen wuerde 1693 s ergeben; Differenz ungeklaert) | W9c2f; 8.5 |
 
 Wand je Job im Volllauf (`alles_state.json` des W9c2d-Laufs, 6 Boots parallel, **nicht** im Repository; Zeit schliesst Diskettenbau
@@ -76,9 +77,8 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 
 ## 8.4 Was noch Annahme oder ungetestet ist
 
-* **Ergebnisse auf Systemdisketten zurueckschreiben, im Gast**: *Annahme* (W9c2d), so nicht gelaufen: eine Ergebnisdiskette in A
-  einhaengen und `cat /tmp/o/NAME >/usr/bin/NAME` bzw. `/bin/NAME`.  (Die Datei muss existieren, damit der Modus erhalten bleibt, 4.4;
-  Modus/uid/gid/mtime aus `w9.py` stuenden dort noch zu pruefen.)  Gemessen ist nur der **Wirt**-Weg `w9.py bau`.
+* **Ergebnisse auf Systemdisketten bringen, im Gast**: seit W9d **gemessen** (Kapitel 9): die Systemdisketten entstehen ab leeren Disketten mit
+  `mkfs`/`mkdir`/`mknod`/`cp`/`chmod`/`chgrp` (`w9d.py bau`), ohne `w9.py` und ohne Robotron-Vorlage.  Was aus 9.13 offen bleibt, steht dort.
 * **Vergleich im Gast mit `cmp`** (6.3) und der Weg `cat ...; chmod` fuer Werkzeuge (4.5): *abgeleitet*, nicht gelaufen.
 * **Bordweg Kernel -> Datendiskette D** (`cat /tmp/o/kern >/usr/kern` nach Tausch von A, 5.7.1): *abgeleitet*; gemessen ist D vom Wirt.
 * **MKERN installieren ohne Wirt**: nicht dokumentiert (5.7.0).

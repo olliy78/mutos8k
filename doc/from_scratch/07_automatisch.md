@@ -82,6 +82,8 @@ python3 -I tools/userspace/w9c.py kernel X0RESULT.hfe VRESULT.hfe --work DIR --b
 der den Vergleich und den Boot-Test selbst macht (5.6).  `X0RESULT.hfe` = `DIR/lauf_xcc/work.hfe`, `VRESULT.hfe` =
 `DIR/lauf_instage_var_c2xk/work.hfe`.  Die in W9c2f genannte Zahl fuer `alles --nur kernel` (3062 s) ist ungeklaert.
 
+Seit W9d enthaelt `alles` einen weiteren Job `chgrp` (V7-Bauhilfe, 3.6); `python3 -I tools/userspace/w9c.py chgrp --work W` startet ihn einzeln.
+
 ## 7.6 Weitere Teilbefehle
 
 ```
@@ -96,3 +98,16 @@ python3 -I tools/userspace/w9c.py --check                                 # Selb
 ```
 
 Die `--help`-Ausgabe von `w9c.py` beschreibt den Dreilaufwerk-Stand (seit 2026-12-12; vorher den Entwurf von W9c1, 8.5).
+
+## 7.7 Systemdisketten: `w9d.py` (W9d)
+
+Nach `alles` (und `w9c.py chgrp`) legt `w9d.py` die Systemdisketten an (Kapitel 9):
+
+```
+python3 -I tools/userspace/w9d.py libc  --w9c DIR --work W      # libc.a, crt0.o, mcrt0.o im Gast
+python3 -I tools/userspace/w9d.py bau   --w9c DIR --work W [--nur root,cmd]   # mkfs ... cp ... chmod/chgrp, ein Boot je Diskette
+python3 -I tools/userspace/w9d.py vergleich --work W            # Wirt: Eintrag fuer Eintrag gegen die Originale
+python3 -I tools/userspace/w9d.py funktion  --w9c DIR --work W  # Boot mit eigener Ladediskette + neuer Satz, cc eines kleinen Programms
+python3 -I tools/userspace/w9d.py zaehlen   --work W            # Wechsel und Maschinenzeit
+python3 -I tools/userspace/w9d.py plan --w9c DIR                # nur Wirt: die getippten Zeilen
+```

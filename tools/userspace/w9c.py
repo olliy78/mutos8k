@@ -445,7 +445,7 @@ def dbg_skript(arbeit, befehle, frist, schirm=False):
     return "\n".join(z) + "\n"
 
 
-def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None):
+def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None, boot=None, schirm=False):
     """Boot the ORIGINAL root/usr with 3 drives, work disk on /tmp, type `befehle` one after the other; returns (disk copy, seconds, log).
     extra: {name: image path} further disk images copied into `arbeit` (source disks for ("swap", name) items)."""
     import gast_as
@@ -453,18 +453,34 @@ def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None):
     shutil.rmtree(arbeit, ignore_errors=True)
     os.makedirs(arbeit)
     for ziel, quelle in gast_as.PLATTEN.items():
-        shutil.copyfile(gast_as.disk(quelle), os.path.join(arbeit, ziel))
+        shutil.copyfile(boot if boot and ziel == "boot.hfe" else gast_as.disk(quelle), os.path.join(arbeit, ziel))   # boot: W9d, own boot disk
     shutil.copyfile(work_hfe, os.path.join(arbeit, "work.hfe"))
     for ziel, quelle in (extra or {}).items():
         shutil.copyfile(quelle, os.path.join(arbeit, ziel))
     skript = os.path.join(arbeit, "lauf.dbg")
-    open(skript, "w").write(dbg_skript(arbeit, befehle, frist))
+    open(skript, "w").write(dbg_skript(arbeit, befehle, frist, schirm))
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
     with open(log, "w") as lf:
         subprocess.run(emu.tool_cmd("k1520dbg") + ["--rw", "--em", "em256", "--laufwerke", "K5601,K5601,K5601",
                        os.path.join(arbeit, "boot.hfe"), "-x", skript], stdout=lf, stderr=subprocess.STDOUT, cwd=REPO)
     return os.path.join(arbeit, "work.hfe"), time.time() - t0, log
+
+
+def chgrp_lauf(work):
+    """W9d: build the V7 `chgrp` (userspace/ergaenzung/chgrp/chgrp.c, original/unix-v7/usr/src/cmd/chgrp.c) in the guest with the plain
+    original `cc -O -s` (shipped libc.a of the build session's usr disk).  The original MUTOS disks do not contain chgrp; it is only
+    a build helper that sets the gid of the files of the new system disks (V7 chown keeps the gid).  No byte reference exists, so the
+    result is only checked for being a MUTOS a.out that prints its usage line.  Result: lauf_chgrp/work.hfe, o/chgrp."""
+    src = open(os.path.join(REPO, "userspace", "ergaenzung", "chgrp", "chgrp.c"), "rb").read()
+    d = {"chgrp/chgrp.c": (src, "0644"), "o/KEEP": (b"", "0644"), "fertig1": (b"ENDE1\n", "0644"), "fertigs": (b"ENDES\n", "0644")}
+    img = os.path.join(work, "arbeit_chgrp.hfe")
+    os.makedirs(work, exist_ok=True)
+    hfe_bauen(img, d, inodes_fuer(d, 40))
+    out, sek, log = sitzung(os.path.join(work, "lauf_chgrp"), img, ["cc -O -s -o /tmp/o/chgrp /tmp/chgrp/chgrp.c >/tmp/o/chgrp.err 2>&1"])
+    r = holen(out, ["o/chgrp", "o/chgrp.err"], os.path.join(work, "lauf_chgrp", "ergebnis"))
+    print("chgrp: guest %.0f s, %s B, err %r" % (sek, len(r["o/chgrp"] or b""), (r["o/chgrp.err"] or b"")[:300]))
+    return 0 if r["o/chgrp"] and not r["o/chgrp.err"] else 1
 
 
 def holen(img, pfade, ziel):
@@ -506,7 +522,7 @@ def vergleich(ausgang, namen):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich", "alles", "kernel"])
+    ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich", "alles", "kernel", "chgrp"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--programme")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9c", "work"))
@@ -551,6 +567,8 @@ def main(argv):
             vd = os.path.abspath(a.var_disk) if a.var_disk else None
             b, out = instage_lauf(a.rest[0], work, xcc_disk=xd, var_disk=vd)
             return vergleich(out, [a.rest[0][:2] if a.rest[0] == "c2z" else a.rest[0]])
+        elif a.cmd == "chgrp":      # python3 -I w9c.py chgrp : the V7 build helper chgrp (W9d), plain cc, no byte reference
+            return chgrp_lauf(work)
         elif a.cmd == "alles":
             return alles(work, a.jobs, a.neu, a.nur.split(",") if a.nur else None, a.liste)
         elif a.cmd == "kernel":     # python3 -I w9c.py kernel XCC_DISK VAR_DISK(c2xk) : the kernel built guest-only (W9c2e, tools/kernel/kbau.py)
@@ -892,6 +910,7 @@ def alle_jobs():
         j.append(("instage_" + n, "instage", [n], p["variante"] if uses_xcc(p) else None, [n], 3600))
     j.insert(1, ("var_c2xk", "variante", ["c2xk"], None, [], 1800))        # W9c2e: kernel variant of c2x (rules K1-K6)
     j.append(("kernel", "kernel", [], "c2xk", [], 10800))
+    j.append(("chgrp", "chgrp", [], None, [], 900))        # W9d: V7 chgrp, build helper for the system disks (not part of the original set)
     return j
 
 
@@ -922,7 +941,7 @@ def alles(work, njobs, neu, nur, liste):
     def disk(n):
         k = n.split("_", 1)
         sub = {"xcc": "lauf_xcc", "var": "lauf_instage_var_" + n[4:], "gruppe": "lauf_gruppe_" + n[7:], "instage": "lauf_instage_" + n[8:],
-               "kernel": "lauf_kernel2"}[k[0]]   # kbau: the linked kernel is on the work disk of boot 2
+               "kernel": "lauf_kernel2", "chgrp": "lauf_chgrp"}[k[0]]   # kbau: the linked kernel is on the work disk of boot 2
         return os.path.join(work, sub, "work.hfe")
 
     def lauf(job):
@@ -951,6 +970,8 @@ def alles(work, njobs, neu, nur, liste):
             cmd = [kind, args[0], disk("xcc"), disk("var_" + var)] + args[1:]
         elif kind == "kernel":
             cmd = [kind, disk("xcc"), disk("var_" + var)]
+        elif kind == "chgrp":
+            cmd = [kind]
         else:
             cmd = [kind, args[0]] + (["--xcc-disk", disk("xcc"), "--var-disk", disk("var_" + var)] if var else [])
         with sem:
