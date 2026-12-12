@@ -1,4 +1,4 @@
-! RECONSTRUCTED (W8): text and data of the shipped libc.a member as data words (no source with these instructions), labels from its symbol table !
+! RECONSTRUCTED (W8b): instruction text from the disassembly of the shipped libc.a member (z8kdis), labels and declaration order from its symbol table (the first mention of a name fixes its place in the table); the EPA (float) instructions stand as data words (WV), the as has no mnemonic for EXT4F/EXT0F !
 fltpr_ module
 $NONSEGMENTED
 constant
@@ -23,200 +23,166 @@ X	_fcvt	PR;
 X	_ecvt	PR;
 G	pfloat	L
 G	pscien	L
+G	sign	L
+G	decpt	L
 G	pgen	PR
 E
 pgen:
-	WV	%93FA
-	WV	%93FB
-	WV	%8DB4
-	WV	%EE02
-	WV	%DF5
-	WV	%6
+	push	@r15,r10
+	push	@r15,r11
+	test	r11
+	jr	ne,$1
+	ld	@r15,#%0006
 $1:
 	WV	%FD4
 	WV	%8003
-	WV	%A9D7
-	WV	%ABF7
+	inc	r13,#8
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_gcvt
-	WV	%A9FB
+	call	_gcvt
+	inc	r15,#12
 $2:
-	WV	%CA4
-	WV	%9E06
-	WV	%A9A0
-	WV	%E8FC
+	testb	@r10
+	ret	eq
+	inc	r10,#1
+	jr	$2
 pfloat:
-	WV	%DF9
-	WV	sign
-	WV	%DF9
-	WV	decpt
-	WV	%8D94
-	WV	%EE01
-	WV	%BDB6
+	push	@r15,#sign
+	push	@r15,#decpt
+	test	r9
+	jr	ne,$4
+	ldk	r11,#6
 $4:
-	WV	%93FB
+	push	@r15,r11
 	WV	%FD4
 	WV	%8003
-	WV	%A9D7
-	WV	%ABF7
+	inc	r13,#8
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_fcvt
-	WV	%A9FD
-	WV	%4D04
-	WV	sign
-	WV	%E603
-	WV	%CA5
-	WV	%2D2D
-	WV	%A9A0
+	call	_fcvt
+	inc	r15,#14
+	test	sign
+	jr	eq,$5
+	ldb	@r10,#%2D
+	inc	r10,#1
 $5:
-	WV	%6101
-	WV	decpt
-	WV	%A114
-	WV	%8D44
-	WV	%EA03
-	WV	%CA5
-	WV	%3030
-	WV	%A9A0
+	ld	r1,decpt
+	ld	r4,r1
+	test	r4
+	jr	gt,$6
+	ldb	@r10,#%30
+	inc	r10,#1
 $6:
-	WV	%8D44
-	WV	%E205
+	test	r4
+	jr	le,$7
 $8:
-	WV	%2023
-	WV	%2EA3
-	WV	%A920
-	WV	%A9A0
-	WV	%F185
+	ldb	rh3,@r2
+	ldb	@r10,rh3
+	inc	r2,#1
+	inc	r10,#1
+	djnz	r1,$8
 $7:
-	WV	%8DB4
-	WV	%E603
-	WV	%CA5
-	WV	%2E2E
-	WV	%A9A0
+	test	r11
+	jr	eq,$9
+	ldb	@r10,#%2E
+	inc	r10,#1
 $9:
-	WV	%8D42
-	WV	%E206
+	neg	r4
+	jr	le,$12
 $11:
-	WV	%ABB0
-	WV	%E104
-	WV	%CA5
-	WV	%3030
-	WV	%A9A0
-	WV	%F486
+	dec	r11,#1
+	jr	lt,$12
+	ldb	@r10,#%30
+	inc	r10,#1
+	djnz	r4,$11
 $12:
-	WV	%8DB4
-	WV	%E205
+	test	r11
+	jr	le,$14
 $13:
-	WV	%2023
-	WV	%2EA3
-	WV	%A9A0
-	WV	%A920
-	WV	%FB85
+	ldb	rh3,@r2
+	ldb	@r10,rh3
+	inc	r10,#1
+	inc	r2,#1
+	djnz	r11,$13
 $14:
-	WV	%9E08
+	ret
 pscien:
-	WV	%DF9
-	WV	sign
-	WV	%DF9
-	WV	decpt
-	WV	%93FB
-	WV	%8D94
-	WV	%EE02
-	WV	%DF5
-	WV	%6
+	push	@r15,#sign
+	push	@r15,#decpt
+	push	@r15,r11
+	test	r9
+	jr	ne,$15
+	ld	@r15,#%0006
 $15:
 	WV	%FD4
 	WV	%8003
-	WV	%A9D7
-	WV	%ABF7
+	inc	r13,#8
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_ecvt
-	WV	%A9FD
-	WV	%4D04
-	WV	sign
-	WV	%E603
-	WV	%CA5
-	WV	%2D2D
-	WV	%A9A0
+	call	_ecvt
+	inc	r15,#14
+	test	sign
+	jr	eq,$16
+	ldb	@r10,#%2D
+	inc	r10,#1
 $16:
-	WV	%C21
-	WV	%3030
-	WV	%EE02
-	WV	%6900
-	WV	decpt
+	cpb	@r2,#%30
+	jr	ne,$17
+	inc	decpt,#1
 $17:
-	WV	%2023
-	WV	%2EA3
-	WV	%A920
-	WV	%4CA5
-	WV	%1
-	WV	%2E2E
-	WV	%A9A1
-	WV	%A1B1
-	WV	%AB10
-	WV	%E205
+	ldb	rh3,@r2
+	ldb	@r10,rh3
+	inc	r2,#1
+	ldb	%0001(r10),#%2E
+	inc	r10,#2
+	ld	r1,r11
+	dec	r1,#1
+	jr	le,$19
 $18:
-	WV	%2023
-	WV	%2EA3
-	WV	%A920
-	WV	%A9A0
-	WV	%F185
+	ldb	rh3,@r2
+	ldb	@r10,rh3
+	inc	r2,#1
+	inc	r10,#1
+	djnz	r1,$18
 $19:
-	WV	%CA5
-	WV	%6565
-	WV	%A9A0
-	WV	%6103
-	WV	decpt
-	WV	%AB30
-	WV	%E905
-	WV	%CA5
-	WV	%2D2D
-	WV	%A9A0
-	WV	%8D32
-	WV	%E803
+	ldb	@r10,#%65
+	inc	r10,#1
+	ld	r3,decpt
+	dec	r3,#1
+	jr	ge,$20
+	ldb	@r10,#%2D
+	inc	r10,#1
+	neg	r3
+	jr	$21
 $20:
-	WV	%CA5
-	WV	%2B2B
-	WV	%A9A0
+	ldb	@r10,#%2B
+	inc	r10,#1
 $21:
-	WV	%B03
-	WV	%64
-	WV	%E108
-	WV	%8922
-	WV	%1B02
-	WV	%64
-	WV	%103
-	WV	%30
-	WV	%2EAB
-	WV	%A9A0
-	WV	%A123
+	cp	r3,#%0064
+	jr	lt,$22
+	xor	r2,r2
+	div	rr2,#%0064
+	add	r3,#%0030
+	ldb	@r10,rl3
+	inc	r10,#1
+	ld	r3,r2
 $22:
-	WV	%8922
-	WV	%1B02
-	WV	%A
-	WV	%103
-	WV	%30
-	WV	%2EAB
-	WV	%102
-	WV	%30
-	WV	%6EAA
-	WV	%1
-	WV	%A9A1
-	WV	%9E08
+	xor	r2,r2
+	div	rr2,#%000A
+	add	r3,#%0030
+	ldb	@r10,rl3
+	add	r2,#%0030
+	ldb	%0001(r10),rl2
+	inc	r10,#2
+	ret
 end pgen
 I
-G
-sign	L
 sign:
 I
 WV	%0
-G
-decpt	L
 decpt:
 I
 WV	%0
