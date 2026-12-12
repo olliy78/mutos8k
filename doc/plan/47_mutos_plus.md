@@ -18,6 +18,8 @@ Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* (aus Quelle gelesen, nic
 **Grundregel (Projektinhaber, 2026-12-12): Codeaenderungen sind in `mutos-plus` erlaubt, muessen aber immer durch Tests abgesichert sein.**  Das unterscheidet
 den Branch von `main`, wo die Rekonstruktion bytegleich zum Original MUTOS 8000 bleiben muss.  Hier zaehlt die Funktion; Nachweis sind der Regressionssatz
 (Plan 60, Stufen 0-3) und die Gasttests.  Jede Aenderung bringt mindestens einen Test (ein Fehler: einen, der ohne die Behebung rot ist).
+**Testtiefe (2026-12-12):** Keine vollstaendige Abdeckung.  Unveraenderter, mutmasslich richtiger Code, der nur neu gebaut wird, braucht nur eine Probe, dass ein
+lauffaehiges Programm entsteht (wenige typische Aufrufe, Differenz gegen das Original-Binary).  Hohe Abdeckung nur bei neuen oder stark veraenderten Programmen.
 
 1. **Fluss nur `main` -> `mutos-plus`**, regelmaessig per Merge; nie zurueck.  Was das Original betrifft (Werkzeuge, Pipeline, Herkunftsbefunde,
    Korrekturen am rekonstruierten Quelltext, Doku zum Original), entsteht auf `main` und kommt per Merge hierher.  Hier entsteht nur, was vom Original abweicht.
