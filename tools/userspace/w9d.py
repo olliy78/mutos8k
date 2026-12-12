@@ -796,10 +796,10 @@ def cmd_funktion(a):
     return 0 if ok else 1
 
 
-def asx_bytes(w9c_dir):
+def asx_bytes(w9c_dir, img=None):
     """The assembler variant asx (w9c job instage_asx, `as` with -DASX) built in the guest: o/as of its result disk (read only)."""
     st = json.load(open(os.path.join(w9c_dir, "alles_state.json")))
-    img = st.get("instage_asx", {}).get("disk") or os.path.join(w9c_dir, "lauf_instage_asx", "work.hfe")
+    img = img or st.get("instage_asx", {}).get("disk") or os.path.join(w9c_dir, "lauf_instage_asx", "work.hfe")
     if not os.path.isfile(img):
         raise SystemExit("missing %s (run `w9c.py instage asx ...` / the job instage_asx of `w9c.py alles` first)" % img)
     return hol(img, "o/as")
@@ -811,7 +811,7 @@ def cmd_libc(a):
     os.makedirs(work, exist_ok=True)
     res = ergebnis_platten(w9c_dir)
     boot, _wer = boot_platte(w9c_dir)
-    out = libc_lauf(work, hol(res["ar"], "o/ar"), asx_bytes(w9c_dir), boot, w9c_dir, a.probe, nur_merge=a.nur_merge)
+    out = libc_lauf(work, hol(res["ar"], "o/ar"), asx_bytes(w9c_dir, a.asx), boot, w9c_dir, a.probe, nur_merge=a.nur_merge)
     if a.probe:
         return 0
     shutil.copyfile(out, os.path.join(work, "libc_neu.hfe"))
@@ -825,6 +825,7 @@ def main(argv):
     ap.add_argument("--w9c", default=os.path.join(REPO, "userspace", "w9c", "work"), help="a finished w9c alles run (read only)")
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9d", "work"))
     ap.add_argument("--nur", help="bau: only these disks")
+    ap.add_argument("--asx", help="libc: result disk of the guest build of the assembler variant (w9c.py instage asx), default: the w9c run's job instage_asx")
     ap.add_argument("--include-ersatz", help="folder with the headers that have no source in userspace/include/ (trial only)")
     ap.add_argument("--probe", type=int, help="libc: only the first N members, with a screen dump (debugging)")
     ap.add_argument("--nur-merge", action="store_true", help="libc: reuse the compile parts of the last run, only merge (debugging)")

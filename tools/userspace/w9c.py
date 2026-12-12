@@ -777,7 +777,7 @@ def instage_lauf(key, work, stufen=None, p=None, tag=None, xcc_disk=None, var_di
     p/tag (W9c2c): an explicit plan (c2x variant builds) and the file name tag of the disks/directories (default: the program name)."""
     name = {"c2z": "c2", "asx": "as"}.get(key, key)
     p = p or plan_von(key if key == "asx" else name)
-    tag = tag or name
+    tag = tag or ("asx" if key == "asx" else name)
     stufen = stufen or STAGEN[key]
     gast = xcc_disk is not None and uses_xcc(p)        # W9c2d: guest-only tools (xcc_disk/var_disk = result disks of the guest builds)
     xb = None if gast else xcc_gast(work)
