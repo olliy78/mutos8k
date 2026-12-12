@@ -43,6 +43,7 @@ Gastzeit = Emulator-Wanduhr eines einzelnen Boots, soweit nicht "Wand".  Auf ech
 | `alles` Summe Gastzeit | 30157 s (8,4 h) fuer 38 Jobs | W9c2d |
 | `alles --jobs 6` Wand | 5229 s + 1244 s Nachlauf = ca. 6500 s (1 h 48 min) | W9c2d |
 | `alles --jobs 6` am Stueck, mit Kernel | Wand 6309 s, Gastzeit 34654 s, 41 Boots, 196 Wechsel, 77 Disketten, Maschinenzeit 55,2 h | 7.4, `w9c_zaehlen.py` |
+| W9d Systemdisketten (`w9d.py`) | chgrp 451 s, libc 13290 s (4 Teile parallel + Merge), sechs Disketten 8758 s (root 1888, cmd 2502, bin 663, usr 1780, cc1 1132, cc2 794), Maschinenzeit zusammen 22500 s = 6,25 h; 53 Wechsel, 12 Boots | 9.14, `wk_w9d.md` |
 | `alles --nur kernel` | 3062 s Gastzeit (Summe der Teilmessungen wuerde 1693 s ergeben; Differenz ungeklaert) | W9c2f; 8.5 |
 
 Wand je Job im Volllauf (`alles_state.json` des W9c2d-Laufs, 6 Boots parallel, **nicht** im Repository; Zeit schliesst Diskettenbau

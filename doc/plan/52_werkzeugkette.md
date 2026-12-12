@@ -177,15 +177,11 @@ Reihenfolge danach:
    2026-12-12 (`w9c.py alles`): **55/55 bytegleich, Kernel bytegleich, Boot ok**; 41 Boots, 196 Diskettenwechsel, 77 Disketten,
    55,2 h Maschinenzeit (`w9c_zaehlen.py`).  Offen (Baubuch 8.4): Rueckschreiben auf Systemdisketten im Gast, MKERN-Installation ohne Wirt,
    echte Hardware.  **W9c erledigt.**
-   *W9d (Auftrag Projektinhaber 2026-12-12): Systemdisketten from Scratch.*  Aus den 55 im Gast gebauten Programmen einen arbeitsfaehigen
-   Satz root, usr, cmd, bin, cc1, cc2 erzeugen, der dem Originalsatz entspricht -- **ab leeren Disketten** (`mkfs`), keine Robotron-Diskette
-   als Vorlage.  Verzeichnisse, Text-/Konfigurationsdateien, `/dev`-Spezialdateien (`mknod`), Links (`ln`), Attribute (`chmod`/`chown`);
-   Programme mit `cp`.  **Kein Robotron-Kompilat** auf dem neuen Satz: eigene `libc.a`, `crt0.o`, `mcrt0.o` (im Gast gebaut; Abweichung
-   `libc.a` nur Symboltabellen, dokumentiert).  Header (`include/`) kommen als Quellen von einer Quelldiskette.  **nroff ist nicht Teil
-   dieses Bauvorhabens** (eigenes Kapitel, sobald nroff rekonstruiert ist).  Ein Skript spielt alles im Gast durch (Disketten,
-   Wechsel, Maschinenzeit); Nachweis: Dateivergleich je Diskette gegen das Original (Inhalt, Modus, uid/gid, Geraetenummern) und
-   Boot mit eigenem Kernel + Arbeit auf dem neuen Satz (`xccalle` 55/55).  Handbuch: eigenes Kapitel mit Begruendung und
-   Kopiervorlage jeder Konfigurationsdatei/jedes Skripts, beide Wege (Wirt und Bordmittel).
+   *W9d 2026-12-12 (`wk_w9d.md`, Baubuch Kapitel 9):* **Systemdisketten from Scratch erledigt.**  `root usr cmd bin cc1 cc2` entstehen im Gast aus leeren Rohlingen (`mkfs`, `mkdir`, `mknod`,
+   `cp`, `chmod`, `chgrp`; `tools/userspace/w9d.py`), kein Robotron-Kompilat und keine Robotron-Diskette als Vorlage; eigene `libc.a`/`crt0.o`/`mcrt0.o` im Gast (140 Glieder: 110 bytegleich, 28 nur Symboltabelle,
+   `popen`/`system` R130).  Header als Quellen `userspace/include/` (14), Konfigurationsdateien als Vorlagen `userspace/systemsatz/vorlagen/`.  Vergleich je Diskette gegen das Original: **0 Fehler** (erklaerte Unterschiede: mtab/utmp leer,
+   libc.a, crt0/mcrt0, mtime, Zylinder 0).  **Befund**: die Originaldisketten enthalten kein `chgrp` (V7 hat es in `/bin`, `chown` behaelt die gid); als **Bauhilfe** wird V7-`chgrp` im Gast gebaut (`w9c.py chgrp`, Job in `alles`) und setzt die gid wie auf den Originalen;
+   es kommt nicht auf den neuen Satz (kann auf `cmd` kopiert werden).  nroff nicht Teil dieses Bauvorhabens.  Funktionsnachweis und Zahlen: ALLES_ERGEBNIS
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)

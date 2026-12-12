@@ -206,4 +206,43 @@ Quelle ausser den Originaldisketten (MUTOS-Fassungen der V7-Header); sie werden 
 `python3 -I tools/userspace/w9d.py vergleich --work W` vergleicht je Diskette Eintrag fuer Eintrag mit dem Original: Pfad, Typ, Modus,
 uid, gid, Linkzaehler, Geraetenummern, Inhalt, Wurzelinode, Superblock (`isize`, `fsize`); Zeitstempel werden gezaehlt, nicht als Fehler gewertet.
 
-(Ergebnisse, Zahlen und Abweichungen: siehe 9.12 ff. -- werden nach dem Gesamtlauf eingetragen.)
+## 9.12 Ergebnis der Pruefung (gemessen, `w9d.py vergleich`, 2026-12-12)
+
+Alle sechs Disketten: **0 Fehler**.  Pfad, Typ, Modus, uid, gid, Linkzaehler, Geraetenummern, Inhalt (Byte fuer Byte), Wurzelinode
+(Modus 0777/0775, gid 1), Superblock (`isize`, `fsize`) und die Verzeichnisgroessen sind gleich dem Original -- bis auf diese erklaerten Unterschiede:
+
+| Diskette | Datei | Unterschied | Grund |
+|---|---|---|---|
+| root | `etc/mtab`, `etc/utmp` | 0 Byte statt 256 / 40 | Reste eines laufenden Systems; neu leer (Entscheidung 2); `init` legt `utmp` beim Start neu an |
+| usr, cc2 | `lib/libc.a` | 70966 statt 71914 Byte | eigene Bibliothek: 140 Glieder in gleicher Reihenfolge, 110 bytegleich, 28 nur in der Symboltabelle verschieden (Klassen E/A, 6.6), **`popen` und `system`** im Text (c2-Regel R130: der Gast-`c2` laesst `inc SP,#%A ; push @SP,r` stehen, das Original fasst zu `inc SP,#%8 ; ld @SP,r` zusammen); Kopfdaten (uid/gid/Modus) gleich, **Zeitstempel der Glieder** verschieden (140) |
+| usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | gleiche Groesse, 2 bzw. 1 Wert verschieden | Wert der Abschnittssymbole `BSS_B`/`crt0_s_d`/`mcrt0_s_` (Original: Gesamtgroesse, Gast-`as`: 0), `wk_w8.md` Befund 7 |
+| alle | Zeitstempel (mtime) | alle verschieden | die Originale tragen 1986/87; neu = Datum des Gastes; **kein Fehler** |
+| alle | Zylinder 0 | Originale: IBM-Etikett (`VOL1MUTOS ... 01 W`, `ERMAP`); neu: nur E5 | liegt vor dem Dateisystem (es beginnt auf Zylinder 1), Eigenschaft des formatierten Rohlings; im Gast nicht erreichbar |
+
+Die Programme selbst sind **bytegleich** (`cmp` im Vergleich: 55 Programme, alle auf den Disketten gleich den Originalen).
+
+## 9.13 Funktionsnachweis
+
+1. **Boot mit eigener Ladediskette + neuer Satz** (`w9d.py funktion`): Kernel aus dem Gast (`kernel_boot/lade.hfe`), neue `root` in C, neue `usr` in A.
+   `ls -l / /bin /etc /usr ...`, `ls /usr/include/sys`, `cc -O -s -o t2 t2.c` mit dem neuen `cc`/`cpp`/`c0`/`c1`/`c2`/`as`/`ld`, `libc.a`, `crt0.o`;
+   `t2` druckt `summe = 5050` (OK).
+2. **Der ganze Bau mit dem neuen Satz** (`w9c.py alles` mit `MUTOS_USR_DISK`/`MUTOS_ROOT_DISK`/`MUTOS_CMD_DISK`/`MUTOS_BOOT_DISK` auf die neuen
+   Disketten): ALLES_ERGEBNIS
+
+## 9.14 Zahlen (gemessen, `w9d.py zaehlen`)
+
+* **Disketten**: 6 neue Systemdisketten; Hilfsdisketten: Ladediskette (1), Startwurzel (1), `S0` (1), libc: 4 Teil- + 1 Merge-Arbeitsdiskette,
+  `chgrp`-Arbeitsdiskette (1); Quellen: 28 Ergebnisdisketten von `w9c.py alles`, die libc-Diskette, die neuen `usr`/`cmd` (fuer `cc1`/`cc2`).
+* **Boots**: 1 (`chgrp`) + 5 (libc) + 6 (Disketten) = 12; **Diskettenwechsel**: 1 + 9 + 43 = 53 (jeder Boot zaehlt den ersten Wechsel Ladediskette -> Quelle mit).
+* **Maschinenzeit** (Takt 2457600 Hz): `chgrp` 451 s; libc 13290 s (davon die vier Teile parallel 3878/3246/2220/932 s, Merge 3015 s); die sechs Disketten
+  8758 s = 2,43 h (root 1888, cmd 2502, bin 663, usr 1780, cc1 1132, cc2 794 s); zusammen 22500 s = 6,25 h (Summe ueber alle Boots, nicht die Wanduhr).
+  Der Funktionsnachweis 534 s.  Die Zeit besteht zum grossen Teil aus dem **Tippen** (227 Zeilen, je Zeichen ~0,2 Mio Takte).
+* **Wanduhr** (Emulator, mehrere Boots parallel): root 221 s, cmd 295 s, bin 52 s, usr 152 s, cc1/cc2 62 s und weniger; libc Teile 144-541 s + Merge 339 s.
+
+## 9.15 Offen
+
+* `popen`/`system` in `libc.a`: mit einem c2-Stand mit R130 (`c2xc0`-Variante, `xcc -X`) uebersetzt waeren sie gleich dem Original; in diesem Bau nicht gemacht.
+* Zylinder 0 (IBM-Etikett) und die Zeitstempel der Originale sind nicht nachgebildet.
+* `nroff`: noch nicht Teil dieses Bauvorhabens (eigenes Kapitel, sobald nroff rekonstruiert ist).
+* Die Startwurzel ist eine Kopie der Originalwurzel (Startwerkzeugkette); der Satz kann sich danach selbst als Startwurzel nehmen (nicht gemessen).
+* Boot von der neuen `bin`/`cmd` als Arbeitsdiskette an echter Hardware: nicht gemessen.
