@@ -171,6 +171,12 @@ Reihenfolge danach:
    Kette fuer den Rest.
    *W9a 2026-12-10 (`wk_w9a.md`):* `usr`/`cmd`-Diskette aus den im Gast gebauten Binaries (`w9.py`, Haken `MUTOS_USR_DISK`): Kernel 230/230 bytegleich + Boot, sh/ed/ls `--xcc` bytegleich (Diskette A und B mit eigener libc.a: 111/140 Glieder G); ohne `--xcc` Original-libc == B-libc (ls/ed/od); offen: `xccalle` 55/55 mit Diskette B.
    *W9b 2026-12-10 (`wk_w9b.md`):* auch `root`-Diskette mit den 11 Gast-gebauten Root-Programmen (`MUTOS_ROOT_DISK`); **`xccalle` 55/55 BYTE-IDENTICAL** mit root + usr B + cmd; Kernel 230/230 bytegleich + Boot; libc: die 29 nicht-G-Glieder sind in Text/Daten/BSS/Relokation gleich, nur Symboltabellen verschieden (`w9_libc.py`) -- **W9 erledigt**.
+   *W9c 2026-12-11/12 (`wk_w9c1.md`..`wk_w9c2e.md`, `doc/mutos_io/mkern.md`, Baubuch `doc/from_scratch/`):* ganzes System **nur im Gast**
+   mit drei Laufwerken (A=/usr, B=Arbeit auf /tmp, C=root), libc_alt, xcc und alle c2x-Varianten im Gast gebaut, Uebergaben per Tausch
+   von A; Kernel im Gast gebaut (`kbau.py`) und mit dem UDOS-Werkzeug **MKERN** ohne Wirt auf die Ladediskette.  Gesamtlauf am Stueck
+   2026-12-12 (`w9c.py alles`): **55/55 bytegleich, Kernel bytegleich, Boot ok**; 41 Boots, 196 Diskettenwechsel, 77 Disketten,
+   55,2 h Maschinenzeit (`w9c_zaehlen.py`).  Offen (Baubuch 8.4): Rueckschreiben auf Systemdisketten im Gast, MKERN-Installation ohne Wirt,
+   echte Hardware.  **W9c erledigt.**
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)

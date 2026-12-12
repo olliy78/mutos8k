@@ -99,7 +99,7 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 
 1. **`w9c.py --help`** beschrieb den **Vier-Laufwerke-Satz von W9c1**; seit 2026-12-12 beschreibt er den Dreilaufwerk-Stand.
    `wk_w9c1.md` Abschn. 1 bis 4 gilt nur noch als Vorgeschichte.
-2. **`alles` und der Kernel**: `alles` suchte `lauf_kernel/work.hfe`, `kbau` schreibt `lauf_kernel1/`, `lauf_kernel2/` -- im Code behoben 2026-12-12, nicht gelaufen (7.5);
+2. **`alles` und der Kernel**: `alles` suchte `lauf_kernel/work.hfe`, `kbau` schreibt `lauf_kernel1/`, `lauf_kernel2/` -- im Code behoben 2026-12-12, im Gesamtlauf 2026-12-12 bestaetigt (bytegleich, Boot ok, 7.4);
    `mkern.md` Abschn. 5 berichtet trotzdem einen Lauf `alles --nur kernel`.
 3. **`pruefen.py installieren`** hatte keinen Zweig in `main`; seit 2026-12-12 vorhanden (`installieren TRANSFER.hfe KERN`).
 4. **`wk_w9c2e.md` Abschn. 5**: "Auf die UDOS-Bootdiskette bringen ohne Wirt: Paket MKERN (`dd bs=16 skip=1` im Gast waere moeglich, nicht
@@ -109,7 +109,7 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 6. **Gruppen-Dauer**: W9c2c "90 s - 13 min", W9c2d "5-20 min" -- verschiedene Messbasis (Einzellauf bzw. Volllauf mit 6 parallelen
    Boots).
 7. **Gastzeit `alles --nur kernel`** 3062 s (mkern.md) gegen Summe der Teilmessungen 1693 s (W9c2e: 60 + 570 + 405 + 658); die
-   Differenz ist nicht erklaert (`wk_w9c2e.md` Abschn. 5: "Gastzeit-Zusammenzaehlung aus den Logs" offen).
+   Differenz ist nicht erklaert (im Gesamtlauf 2026-12-12: `kernel` 1823 s Wand unter Last, Maschinenzeit der zwei Boots 3278 s + 5850 s) (`wk_w9c2e.md` Abschn. 5: "Gastzeit-Zusammenzaehlung aus den Logs" offen).
 8. **`plan`** fuehrt `c0` und `sh` als "single disk"; gemessen laufen beide nur im Stufenfluss (5.5).
 
 ## 8.6 Verzeichnis der benutzten Berichte und Befehle
