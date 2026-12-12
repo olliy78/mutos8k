@@ -445,7 +445,7 @@ def dbg_skript(arbeit, befehle, frist, schirm=False):
     return "\n".join(z) + "\n"
 
 
-def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None, boot=None):
+def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None, boot=None, schirm=False):
     """Boot the ORIGINAL root/usr with 3 drives, work disk on /tmp, type `befehle` one after the other; returns (disk copy, seconds, log).
     extra: {name: image path} further disk images copied into `arbeit` (source disks for ("swap", name) items)."""
     import gast_as
@@ -458,7 +458,7 @@ def sitzung(arbeit, work_hfe, befehle, frist=20_000_000_000, extra=None, boot=No
     for ziel, quelle in (extra or {}).items():
         shutil.copyfile(quelle, os.path.join(arbeit, ziel))
     skript = os.path.join(arbeit, "lauf.dbg")
-    open(skript, "w").write(dbg_skript(arbeit, befehle, frist))
+    open(skript, "w").write(dbg_skript(arbeit, befehle, frist, schirm))
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
     with open(log, "w") as lf:
