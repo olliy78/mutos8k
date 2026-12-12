@@ -20,6 +20,7 @@ Der Gast bleibt der Massstab: jede Aenderung, die am Host stimmt, wird mit einem
 | `tools/userspace/hostc2/shim.c` | freistehende Laufzeit: Systemaufrufe ueber `int 0x80`, stdio-Teilmenge, `sbrk` auf nullgefuellter Halde, `str*` |
 | `tools/userspace/hostc2/include/stdio.h` | ersetzt `<stdio.h>` (auf dem Rechner gibt es kein 32-bit-libc) |
 | `tests/data/hostc2/korpus.tar.gz` | Pruefkorpus: 71 Paare `PROG/MOD.s0` (c1-Ausgabe) + `PROG/MOD.s` (Ausgabe des ausgelieferten c2 im Gast), dazu `as/as_lex.sn` (c2x mit den as-Buchstaben, Gast), `as/as_dir.s0`, `as/as_misc.s0`; 307 KB |
+| `tests/data/hostc2/kernel_plus.tar.gz` | Kernelkorpus (Plan 62 O0): c1-Ausgabe aller C-Module des Plus-Kernels, `tools/plus/kopt_korpus.py`; Auswertung `tools/plus/kopt_zaehlen.py` (`doc/plus/kopt.md`) |
 | `tests/test_hostc2.py` | Host-Test: Stichprobe gleich Gast-c2, c2x-Varianten ohne Buchstaben gleich Standard, as-Regeln `D`, ganzer Korpus nur mit den bekannten Abweichungen |
 | `tools/userspace/c2fnvgl.py` | eine Funktion einer c2-Ausgabe gegen das Originallisting (Zahl abweichender Zeilen, `--show`) |
 | `tools/userspace/fnvergleich.py` | `snip --noopt` (c1-Ausgabe im Gast), `fdiff` (Befehle je Adresse im Gesamtbau), `sizes`, `diff`, `relist` |

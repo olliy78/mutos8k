@@ -134,7 +134,7 @@ Folgen aus der Studie (korrigieren §2/§3):
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| O0 | offen | | |
+| O0 | erledigt: Korpus `tests/data/hostc2/kernel_plus.tar.gz`, `tools/plus/kopt_zaehlen.py`, Ergebnis und Empfehlung `doc/plus/kopt.md` §1 (A1/A7 entfallen, neuer Posten `dev0` ohne `-O`, 330 B) | 2026-12-12 | offen |
 | O1 | offen | | |
 | O2 | offen | | |
 | O3 | offen | | |
