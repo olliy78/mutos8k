@@ -157,8 +157,8 @@ def ergebnis_platten(w9c_dir):
 
 def quellplatten(satz, d, w9c_res, chgrp_img, libc_img, work):
     """For the target disk d: ordered list of source slots [(slot name, source image, {target dir: [(path on the source disk, target name)]})]."""
-    slots = {}
-    order = []
+    slots = {"S0": (os.path.join(work, "S0.hfe"), {})}      # S0 (protos, templates, headers) is always first: mkfs reads its proto from it
+    order = ["S0"]
 
     def add(slot, img, zdir, pfad, name):
         if slot not in slots:
@@ -257,10 +257,10 @@ def befehle_fuer(satz, d, slots):
 
 # ------------------------------------------------------------------------------------------------ host-made disks
 def blank(img):
-    """A blank formatted medium (UDOS-formatted, no MUTOS file system): the guest `mkfs` writes the file system."""
+    """A blank formatted medium (empty tar disk of the MUTOS layout, no MUTOS file system): the guest `mkfs` writes the file system."""
     if os.path.exists(img):
         os.remove(img)
-    run(dt(), "create", img, "--fs", "udos_ss77_26x128")
+    run(dt(), "create", img, "--fs", "tar_ss77_26x128_leer")
 
 
 def proto_text(satz, d):
@@ -503,8 +503,11 @@ def cmd_bau(a):
         raise SystemExit("missing %s (run `w9d.py libc` first)" % libc_img)
     boot, wer = boot_platte(w9c_dir)
     print("boot disk: %s" % wer)
-    s0_bauen(satz, work, a.include_ersatz)
-    cimg = bootstrap_root(work, {n: p for n, p in res.items()}, chgrp_img)
+    if a.neu or not os.path.isfile(os.path.join(work, "S0.hfe")):
+        s0_bauen(satz, work, a.include_ersatz)
+    cimg = os.path.join(work, "bootstrap_root.hfe")
+    if a.neu or not os.path.isfile(cimg):
+        bootstrap_root(work, {n: p for n, p in res.items()}, chgrp_img)
     plan = sitzungen_plan(a, satz, res, chgrp_img, libc_img, work)
     for d, (slots, b) in plan.items():
         blank_img = os.path.join(work, "leer_%s.hfe" % d)
@@ -665,6 +668,7 @@ def main(argv):
     ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9d", "work"))
     ap.add_argument("--nur", help="bau: only these disks")
     ap.add_argument("--include-ersatz", help="folder with the headers that have no source in userspace/include/ (trial only)")
+    ap.add_argument("--neu", action="store_true", help="bau: rebuild S0 and the bootstrap root (else kept if present)")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args(argv)
     try:
@@ -693,12 +697,51 @@ def main(argv):
         return SKIP
 
 
+GUIDE = os.path.join(REPO, "doc", "from_scratch", "09_systemdisketten.md")
+
+
 def check():
+    """Self test: table parses, every source resolves, the guide quotes every template verbatim.  Exit 77 without emulator."""
     if emu.fehlt():
         print("w9d check: skipped (no emulator)")
         return SKIP
-    print("w9d check: ok")
-    return 0
+    satz = Satz()
+    import w9c
+    namen = {n for g, ps in w9c.GRUPPEN for n in ps.split()} | set(w9c.STUFENPROG) | {"chgrp"}
+    fehler = []
+    for d in DISKS:
+        if d not in satz.fs or d not in satz.root:
+            fehler.append("no FS/ROOT line for " + d)
+        for x in satz.dateien(d):
+            k, _, arg = x["arg"].partition(":")
+            if x["type"] in "cb":
+                continue
+            if k == "prog" and arg not in namen:
+                fehler.append("%s %s: no w9c job for program %s" % (d, x["path"], arg))
+            if k == "vorl" and not os.path.isfile(os.path.join(VORL, arg)):
+                fehler.append("%s: template %s missing" % (x["path"], arg))
+        for x in satz.e[d]:
+            if x["gid"] not in (0, 1):
+                fehler.append("%s %s: gid %d needs a second chgrp value" % (d, x["path"], x["gid"]))
+    order = [l.strip() for l in open(os.path.join(LIBC, "libc.order")) if l.strip()]
+    for n in order:
+        try:
+            libc_member_quelle(n[:-2])
+        except KeyError:
+            fehler.append("libc member %s without source" % n)
+    if os.path.isfile(GUIDE):
+        g = open(GUIDE).read()
+        for n in sorted(os.listdir(VORL)):
+            if open(os.path.join(VORL, n)).read() not in g:
+                fehler.append("guide %s does not quote the template %s verbatim" % (os.path.basename(GUIDE), n))
+    for f in fehler:
+        print("w9d check: " + f)
+    # headers are reported (owner decision open), not an error of the table
+    heads, fehlt = header_quellen(None)
+    if fehlt:
+        print("w9d check: note: no source in userspace/include/ for %s" % " ".join(fehlt))
+    print("w9d check:", "FAILED" if fehler else "ok")
+    return 1 if fehler else 0
 
 
 if __name__ == "__main__":

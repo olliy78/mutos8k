@@ -69,13 +69,39 @@ def blockraw(b, n):
     return out
 
 
+def dmk_roh(b):
+    """Raw 77x26x128 image bytes from a DMK image (single sided, 26 sectors of 128 bytes): used when `save-as x.img` refuses
+    (Gap-Anhaenge after guest writes).  Sector R of cylinder C lands at C*26*128 + (R-1)*128."""
+    ntrk, tlen = struct.unpack("<HH", b[1:3] + b[3:5])[0:2] if False else (b[1], struct.unpack("<H", b[2:4])[0])
+    out = bytearray(77 * 26 * 128)
+    for t in range(ntrk):
+        base = 16 + t * tlen
+        tr = b[base:base + tlen]
+        for k in range(64):
+            w = struct.unpack("<H", tr[2 * k:2 * k + 2])[0] & 0x3FFF
+            if w == 0:
+                break
+            if tr[w] != 0xFE:
+                continue
+            c, h, r, n = tr[w + 1], tr[w + 2], tr[w + 3], tr[w + 4]
+            d = next((x for x in range(w + 7, w + 60) if tr[x] in (0xFB, 0xF8)), None)
+            if d is None or n != 0 or not 1 <= r <= 26:
+                continue
+            out[c * 26 * 128 + (r - 1) * 128:c * 26 * 128 + r * 128] = tr[d + 1:d + 129]
+    return bytes(out)
+
+
 def rohbild(img):
-    """Raw image bytes of a disk image (via save-as)."""
+    """Raw image bytes of a disk image (via save-as .img, else via .dmk)."""
     t = tempfile.mkdtemp(prefix="w9dfs_")
     try:
         p = os.path.join(t, "x.img")
+        r = subprocess.run([dt(), "save-as", img, p], capture_output=True)
+        if r.returncode == 0:
+            return open(p, "rb").read()
+        p = os.path.join(t, "x.dmk")
         run(dt(), "save-as", img, p)
-        return open(p, "rb").read()
+        return dmk_roh(open(p, "rb").read())
     finally:
         import shutil
         shutil.rmtree(t, ignore_errors=True)
