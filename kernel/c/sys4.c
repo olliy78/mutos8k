@@ -324,7 +324,11 @@ ssig()
 	} *uap = (struct a *)u.u_ap;	/* initializer: the kernel reloads uap from its stack slot (a separate assignment does not) */
 
 	a = uap->signo;
+#ifdef KREGV_SS
+	if(a<=0 || a>=NSIG) {
+#else
 	if(a<=0 || a>=NSIG || a==SIGKIL) {
+#endif
 		u.u_error = EINVAL;
 		return;
 	}
@@ -365,8 +369,10 @@ kill()
 		f++;
 		psignal(p, uap->signo);
 	}
+#ifndef KREGV_SK
 	if(f == 0)
 		u.u_error = ESRCH;
+#endif
 }
 
 /* KERNEL 50B0 */

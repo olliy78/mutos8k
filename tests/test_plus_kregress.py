@@ -37,6 +37,28 @@ def test_stufe0_namen_eindeutig_und_alt_vollstaendig():
     assert all(t["stufe"] == 1 for t in k if t["gruppe"] == "ALT")
 
 
+def test_stufe0_verdorbene_varianten_stimmig():
+    """Plan 60 R7: every spoiled-kernel switch (gastbau.VARIANTEN) is distinct in its first 8 characters (guest cpp), sits in the
+    source of its module under #ifdef/#ifndef, and the cc line of the module gets the switch; 'none' changes nothing."""
+    import re
+    import gastbau
+    schalter = [sw for v in gastbau.VARIANTEN.values() for sw, _ in v.values()]
+    assert len({x[:8] for x in schalter}) == len(schalter)
+    for name, v in gastbau.VARIANTEN.items():
+        for mod, (sw, weg) in v.items():
+            if name != "f8":      # f8 = slp.c without -DPLUSCFG (the original wakeup), the switch only labels the build
+                src = (PROJECT_ROOT / "kernel" / "c" / (mod + ".c")).read_text()
+                assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
+    mk = (PROJECT_ROOT / "kernel" / "plus" / "mk1").read_text() + (PROJECT_ROOT / "kernel" / "plus" / "Makefile").read_text()
+    assert gastbau.variante_anwenden(mk, "none") == mk
+    for name, v in gastbau.VARIANTEN.items():
+        neu = gastbau.variante_anwenden(mk, name)
+        for mod, (sw, weg) in v.items():
+            assert re.search(r"^\tcc .* -D%s -c \$\(SRC\)/%s\.c$" % (sw, mod), neu, re.M), name
+            if name == "f8":
+                assert "-DPLUSCFG" not in re.search(r"^\tcc .*/slp\.c$", neu, re.M).group(0)
+
+
 def test_stufe0_erkennt_fehler():
     import kregress
     import kregress_katalog as kat

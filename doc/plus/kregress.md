@@ -659,3 +659,42 @@ Schirm, Plus-54d); `test_plus_cpa_k65.py` benutzt dort ebenfalls nur 4.  Der Swa
   `kons` kannte die Waise des Typ-2-Wurzelbildes nicht (jetzt `kons_t2`); `kh_*` nutzt die Regel `diskcheck`.
 * **Funde (offen):** (1) Typ 1 mit 8 `swl`-Kindern: Maschine HALT (Swapbereich 244 Bloecke), Plus-54d; am Original nicht gemessen.  (2) `ninode`: jeder Pfadname scheitert mit `ENFILE`, auch fuer im Kern liegende Inodes -- Ursache ungeklaert,
   Test haelt den Befund fest.  (3) F7 mit `mntf7` nicht reproduziert (siehe oben).  (4) NFILE-Grenze erst durch EMFILE der Kinder sichtbar (Kinder 1-3 EMFILE, 4. ENFILE; Swap-ENOMEM bei `fork` trat nicht auf).
+
+## 10. Wirksamkeit: absichtlich verdorbene Kernel (AP R7)
+
+*Gemessen* 2026-12-11/12, Arbeitsordner `/tmp/mplus/r7/`.  Frage: findet der Satz Kernelfehler?  Nachweis mit neun verdorbenen Plus-Kerneln.
+
+**Bau.**  `python3 -I tools/plus/gastbau.py bauen --arbeit DIR --var NAME` (Gastbau der Plus-Kette, Plan 47, Original-Kernel als Bauplattform).  `--var` haengt `-D<Schalter>` an die
+`cc`-Zeile des betroffenen Moduls in der **Speicherkopie** von `mk1`/`Makefile` (`gastbau.VARIANTEN`; die eingecheckten Makefiles bleiben unveraendert).  Die Quelländerung steht in `kernel/c/<modul>.c`
+unter `#ifdef`/`#ifndef KREGV_xx`; die Schalternamen unterscheiden sich in den ersten 8 Zeichen (Gast-`cpp`).  Stufe-0-Waechter: `test_stufe0_verdorbene_varianten_stimmig`.
+**Ohne Schalter bleibt der Kernel gleich:** `--var none` ergibt `mutos_1216` mit sha256 `fb5e0d40...` = `disks/gebaut/mutos_1216.plus-54d` (bytegleich, gemessen mit dem Quellstand vor der letzten Umstellung der Variante `ssig`;
+danach wurden nur Zeilen unter dem Schalter geaendert).  Ergebnisse liegen als `disks/gebaut/mutos_1216.kreg-<name>` (nicht eingecheckt).
+**Bauzeit:** zehn Bauten parallel 1535-1854 s Wanduhr je Bau (Maschine zusaetzlich durch andere Sitzungen belastet), ein einzelner Bau 880 s.
+
+**Lauf:** `kregress.py lauf --stufe 1 --kernel kreg-<name> --referenz plus`; nur was Stufe 1 nicht fand, lief in Stufe 2.  Stufe 1 gleichzeitig mit 8 Laeufen: 414-570 s (allein 160 s), Stufe 2: 1252-1265 s (g2 laengster Job).
+
+| Variante (Schalter) | Aenderung | Stufe | Test | Abweichung |
+|---|---|---|---|---|
+| `f8` (`KREGV_F8`; `slp.c` ohne `-DPLUSCFG`) | `wakeup()` wieder wie V7/Original (`p = sp` statt Neubeginn am Kettenkopf), kein Quelltext geaendert | 2 (Stufe 1: nicht gefunden, 0/26) | `gr` (GRENZ, g2), Zeile `nfile_total` | `FAIL got=0 want=1`, in zwei Laeufen gleich; Grundkernel in demselben Job 0 Abweichungen.  In der Infodatei `gr_i` verteilen sich die Kinder anders (ein Kind oeffnet 0, ein anderes 14, Eltern 13): ein Kind laeuft spaeter an (*Annahme*: aus der Laufschlange abgehaengt, nicht weiter untersucht).  **Swap-Jobs `sw`, `sw3` (Swap-Lasttest) gleich -- der alte Haenger (`gastbau.md` §17) trat im Satz nicht auf** |
+| `nofile` (`KREGV_NF`, `fio.c`) | `ufalloc`: `i < NOFILE-1` | 2 (Stufe 1: nicht gefunden) | `gr`, `nofile_count`, `nofile_again`, `nfile_again` | `got=16 want=17` |
+| `pipew` (`KREGV_PW`, `pipe.c`) | `writep`: volle Pipe verwirft den Rest (`return`) statt zu schlafen | 1 | `pipe` | `pipe_big_data got=17500 want=20000`, `pipe_slow_reader got=4096 want=6144`, `pipe_capacity`, `pipe_chain_data got=4096 want=9000` |
+| `iput` (`KREGV_IP`, `iget.c`) | `iput`: Inodes mit `i_nlink <= 0` (geloeschte Dateien, Pipes) behalten ihren Tabellenplatz (Leck) | 1 | Haenger bei `b2` (`ls /etc \| cat`, Pipe) | `END2` nie erreicht, Job nach 1675 s abgebrochen, alle 26 Tests ohne Ergebnis |
+| `kill` (`KREGV_SK`, `sys4.c`) | `kill`: kein `ESRCH` | 1 | `sig` `kill_esrch`, `kill_other_user`; `proc` `zombie_gone` | `rc=0 errno=22 want errno=3`; `got=0 want=768`; `rc=0 errno=13 want errno=3` |
+| `ssig` (`KREGV_SS`, `sys4.c`) | `signal`: `SIGKILL` wird angenommen (kein `EINVAL`) | 1 | `sig` | Test haengt (kein `/tmp/sig`, Job nach 500 s), im Gesamtlauf Haenger bei `pipe` (Test 18) |
+| `bmap` (`KREGV_BM`, `subr.c`) | `bmap`: oberste Ebene der Doppelindirektbloecke immer Index 0 | 1 | `fsb` `sparse_markers` | Marker in Block 138 und 139 falsch (`got=2 want=0`): erste Bloecke hinter der einfach indirekten Ebene |
+| `link` (`KREGV_LK`, `sys2.c`) | `link`: `i_nlink` wird nicht erhoeht | 1 | Haenger bei `kfb` (Test 21, `fsb`) | `END21` nie erreicht, Job nach 1676 s abgebrochen |
+| `umount` (`KREGV_UM`, `sys3.c`) | `sumount`: Pruefung "Einheit belegt" (`EBUSY`) uebersprungen | 2 (Stufe 1: nicht gefunden) | Gruppe `g2` | Job `g2` haengt (U8001 HALT, 2639 s); vorher `grspace`: `/mnt/kfull: not found`, `cat: can't open fertig3`; alle neun Tests des Jobs ohne Ergebnis (`mount`, `mntf7`, `kons*`, ...) |
+
+Alle neun Varianten sind gefunden: sechs in Stufe 1 (`pipew`, `iput`, `kill`, `ssig`, `bmap`, `link`), drei erst in Stufe 2 (`f8`, `nofile`, `umount`).
+
+### 10.1 Befunde und Grenzen (nicht beschoenigt)
+
+* **F8 (`wakeup`) wird nur indirekt und schwach gefunden:** die Swap-Last (`sw`, `sw3`) bleibt gruen, obwohl der Kernel in der Kollisionslage (BSS 8FD8H) liegt.  Der Haenger aus §17 haengt an der **Hash-Kette von `runout` und dem Pipe-Kanal des Inode-Eintrags 46**,
+  also von der Vorgeschichte (welche Inodes vorher belegt waren); die Swap-Jobs des Satzes laufen mit anderem Vorlauf.  Gefunden wird F8 hier nur durch eine geaenderte Reihenfolge im `nfile`-Teil von `gr`.  Die Methode, die F8 zuverlaessig zeigt, ist die
+  Lagevariation (Gruppe LAGE, Stufe 3, AP R6): nicht Teil dieser Messung.
+* **Haenger statt Meldung:** `iput`, `link`, `umount`, `ssig` zeigen sich als Haenger (Frist `gscreen`/Wanduhr).  Das ist rot, kostet aber 25-45 Min. je Lauf und lokalisiert nur auf den Test, an dem es steht.  Ein kuerzerer Abbruch je Test (Frist je Befehl) waere eine Verbesserung des Rahmens.
+* **Eine erste Fassung von `ssig` blieb unentdeckt (aequivalenter Mutant):** `signal()` mit falschem Rueckgabewert (`r_val1 = 0`) wirkt im Benutzerprogramm nicht, denn `libc` (`userspace/libc/signal.s`) liefert die alte Aktion aus eigener Tabelle `dvect`
+  und benutzt das Kernelergebnis nur in einem Sonderfall.  Ein zusaetzlicher Test (`signal` gibt alte Aktion zurueck) bestand deshalb auf dem verdorbenen Kernel und wurde wieder entfernt (`ksig.c`, `sig`-Soll unveraendert).  Die jetzige Variante (SIGKILL annehmen) ist am Benutzerprogramm sichtbar.
+* **Rahmenfehler gefunden und behoben:** der Auszug `kregress.bootschirm` (Zeile `login_in_time`) scheiterte, wenn der Debugger bei belastetem Rechner eine Fortschrittszeile (`... N cyc (Maschine) ...`) zwischen Befehl und Ergebnis ausgab: Regel `bootmsg` rot, obwohl der Kernel
+  gleich war (Zyklenzahl 30503368 in allen Laeufen).  Das Muster `gscreen "login:" ...` toleriert jetzt Fortschrittszeilen.  Betroffen waren bei diesen Messungen `nofile`, `umount`, `ssig`, `bmap` in Stufe 1 (ohne die Behebung gerechnet; in der Tabelle nicht als Fund gezaehlt).
+* Das `none`-Abbild besteht Stufe 2 (`g2` allein, 434 s, 0 Abweichungen) und Stufe 1 gleich dem Plus-54d (R4/R5).

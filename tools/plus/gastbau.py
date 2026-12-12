@@ -42,6 +42,38 @@ class Fehler(Exception):
     pass
 
 
+# Plan 60 R7: deliberately spoiled kernels (effectiveness proof of the regression set).  --var NAME adds -D<switch> to the cc line of
+# the module in the in-memory copy of mk1/Makefile (the checked-in files stay as they are); the source change sits under that switch
+# in kernel/c (without the switch the code is unchanged).  Switch names differ in their first 8 characters (guest cpp).
+# "drop" removes a flag from the line: f8 builds slp.c without -DPLUSCFG = the original wakeup() (fault F8 of plan 54d, no source change).
+VARIANTEN = {
+    "none": {},                                  # no change: must give the same kernel as without --var
+    "f8": {"slp": ("KREGV_F8", ("-DPLUSCFG",))},      # wakeup() restarts from sp (V7 original) instead of the chain head
+    "nofile": {"fio": ("KREGV_NF", ())},         # ufalloc: NOFILE-1 descriptors
+    "pipew": {"pipe": ("KREGV_PW", ())},         # writep: full pipe drops the data instead of sleeping
+    "iput": {"iget": ("KREGV_IP", ())},          # iput: inodes with nlink <= 0 keep their table slot
+    "kill": {"sys4": ("KREGV_SK", ())},          # kill: no ESRCH
+    "ssig": {"sys4": ("KREGV_SS", ())},          # signal: SIGKILL accepted (no EINVAL)
+    "bmap": {"subr": ("KREGV_BM", ())},          # bmap: double indirect top level always index 0
+    "link": {"sys2": ("KREGV_LK", ())},          # link: i_nlink not incremented
+    "umount": {"sys3": ("KREGV_UM", ())},        # umount: busy check skipped
+}
+VARIANTE = "none"
+
+
+def variante_anwenden(text, var):
+    """Apply VARIANTEN[var] to the text of mk1 or Makefile (cc lines of the named modules).  -> new text."""
+    for mod, (schalter, weg) in VARIANTEN[var].items():
+        m = re.search(r"^\tcc (.*) -c \$\(SRC\)/%s\.c$" % re.escape(mod), text, re.M)
+        if not m:
+            continue
+        flags = m.group(1)
+        for w in weg:
+            flags = flags.replace(w + " ", "").replace(" " + w, "")
+        text = text[:m.start()] + "\tcc %s -D%s -c $(SRC)/%s.c" % (flags, schalter, mod) + text[m.end():]
+    return text
+
+
 def _cmd_programme(arbeit, namen):
     """Copy programs from the cmd disk (read only) -> {name: bytes}."""
     d = os.path.join(arbeit, "cmdbin")
@@ -79,6 +111,7 @@ def quellen(arbeit):
             base[h] = lies(os.path.join(G.HQUELLEN, h))
     mk1 = lies(os.path.join(PLUS, "mk1"), False)
     mk2 = lies(os.path.join(PLUS, "Makefile"), False)
+    mk1, mk2 = variante_anwenden(mk1, VARIANTE), variante_anwenden(mk2, VARIANTE)
     d1c = re.search(r"^objs1: (.*)$", mk1, re.M).group(1).replace(".o", "").split()
     objs2 = re.search(r"^OBJS = (.*)$", mk2, re.M).group(1).replace(".o", "").split()
     # every C file of kernel/c + kernel/conf exactly once: in mk1's objs1 or compiled by a rule of Makefile (and linked)
@@ -348,10 +381,12 @@ def main(argv=None):
     ap.add_argument("--arbeit", required=True)
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
+    ap.add_argument("--var", choices=sorted(VARIANTEN), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     ap.add_argument("--k1", help="fixpunkt: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
-    global MAKE
+    global MAKE, VARIANTE
     MAKE = a.make
+    VARIANTE = a.var
     try:
         gast_as.pruefe_hilfsmittel()
         if a.cmd == "boot":

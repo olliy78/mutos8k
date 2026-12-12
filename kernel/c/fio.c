@@ -238,7 +238,11 @@ ufalloc()
 {
 	register i;
 
+#ifdef KREGV_NF
+	for(i=0; i<NOFILE-1; i++)
+#else
 	for(i=0; i<NOFILE; i++)
+#endif
 		if(u.u_ofile[i] == NULL) {
 			u.u_r.r_val1 = i;
 			u.u_pofile[i] = 0;

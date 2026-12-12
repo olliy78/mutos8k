@@ -161,6 +161,9 @@ register struct inode *ip;
 		ip->i_flag = 0;
 		ip->i_lrt = time;
 	}
+#ifdef KREGV_IP
+	if(ip->i_nlink > 0)
+#endif
 	ip->i_count--;
 	prele(ip);
 }

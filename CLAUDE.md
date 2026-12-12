@@ -100,6 +100,10 @@ of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
 * Additional programs (not on the MUTOS disks) belong here only: the V7 additions (plan 45, `userspace/ergaenzung/`, `erg_e*.md`,
   disks `v7erg1`/`v7erg2`) were removed from `main` on 2026-12-07 (only `yacc` stays there as a tool).  When merging `main`, keep them.
 * `kernel/asm/ref/` stays the untouched reference; editable assembler/data sources for the guest build go elsewhere (plan 47 P1).
+* **Kernel regression set (plan 60, `doc/plus/kregress.md`):** after every kernel change run stage 1
+  (`timeout 900 python3 -I tools/plus/kregress.py lauf --stufe 1 --kernel FILE --referenz plus --arbeit DIR`, ~3 min); before committing a kernel state stage 2
+  (`--stufe 2`, timeout 3000, ~8 min); before a merge or delivery stage 3 (plan 60 R6).  Stage 0 (host: `pytest -m "not gast"`, `build.py --check`, round trip
+  without `-DPLUSCFG`) always.  A kernel change brings at least one new test (plan 60 section 6).  Effectiveness shown with spoiled kernels (`gastbau.py bauen --var`, kregress.md section 10).
 * Round-trip guards stay for unchanged parts; for changed parts functional guest tests replace byte-identity (plan 47 §2).
 
 ## Licence

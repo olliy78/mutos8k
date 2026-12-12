@@ -247,6 +247,9 @@ sumount()
 found:
 	for(ip = &inode[0]; ip < &inode[NINODE]; ip++)
 		if(dev == ip->i_dev){
+#ifdef KREGV_UM
+			if(0)
+#endif
 			if(ip->i_count){
 				u.u_error = EBUSY;
 				return;

@@ -277,7 +277,9 @@ link()
 	}
 	wdir(ip);
 	if (u.u_error==0) {
+#ifndef KREGV_LK
 		ip->i_nlink++;
+#endif
 		ip->i_flag |= ICHG;
 	}
 

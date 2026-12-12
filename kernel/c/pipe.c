@@ -201,6 +201,11 @@ loop:
 	 */
 
 	if(ip->i_size >= PIPSIZ) {
+#ifdef KREGV_PW
+		prele(ip);
+		u.u_count = 0;
+		return;
+#endif
 		ip->i_mode |= IWRITE;
 		prele(ip);
 		sleep((caddr_t)ip+1, PPIPE);

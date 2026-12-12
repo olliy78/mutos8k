@@ -117,6 +117,10 @@ daddr_t bn;
 		bap = bp->b_un.b_daddr;
 		sh -= NSHIFT;
 		i = (bn>>sh) & NMASK;
+#ifdef KREGV_BM
+		if(sh == NSHIFT)
+			i = 0;
+#endif
 		nb = bap[i];
 		if(nb == 0) {
 			if(rwflg==B_READ || (nbp = alloc(dev))==NULL) {

@@ -300,7 +300,8 @@ def bootschirm(log, arbeit):
     b = cpa.schirme(text)
     if not b:
         return None
-    m = re.search(r'gscreen "login:" (\d+)\n\s+screen matched after (\d+) cyc', text)
+    # the debugger may print progress lines ("  ... N cyc (Maschine) ...") between the command and the result when the host is loaded (plan 60 R7)
+    m = re.search(r'gscreen "login:" (\d+)\n(?:\s+\.\.\. .*\n)*\s+screen matched after (\d+) cyc', text)
     zeile = "login_in_time: ok" if m and int(m.group(2)) <= int(m.group(1)) else "login_in_time: FAIL (prompt not found within the limit)"
     return ("\n".join(b[0]) + "\n" + zeile + "\n").encode("latin-1", "replace")
 

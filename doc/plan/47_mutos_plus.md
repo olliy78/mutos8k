@@ -24,6 +24,8 @@ Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* (aus Quelle gelesen, nic
    (Boot bis `#`, Arbeitstests, Fixpunkt des Selbstbaus).  Ein Waechter, der durch eine gewollte Aenderung rot wird, wird nicht geloescht, sondern
    auf den geaenderten Teil eingeschraenkt und in `doc/plus/abweichungen.md` vermerkt.
 4. **Jede Abweichung vom Original** steht in `doc/plus/abweichungen.md` (was, warum, wo, wie geprueft).
+5. **Regressionssatz (Plan 60 §4, eingetragen mit R7):** nach jeder Kernelaenderung Stufe 1 (`kregress.py lauf --stufe 1`), vor dem Commit eines Kernelstands
+   Stufe 2, vor Merge/Auslieferung Stufe 3; Stufe 0 (Host-Waechter) immer.  Wirksamkeit: `doc/plus/kregress.md` §10 (verdorbene Kernel).
 
 ## 3. Ausgangslage (gemessen, `doc/kernel/gesamtbau.md`)
 
