@@ -87,5 +87,4 @@ python3 -I tools/userspace/w9c.py vergleich ERGEBNIS.hfe NAME..          # Kapit
 python3 -I tools/userspace/w9c.py --check                                 # Selbsttest, Exit 77 ohne Emulator
 ```
 
-Hinweis: die Kopfzeilen der `--help`-Ausgabe von `w9c.py` beschreiben noch den **Vier-Laufwerke-Entwurf von W9c1** (`quellN`, `bauwz`,
-`patch_xcc`); der Code ist der Dreilaufwerk-Stand von W9c2 (8.5).
+Die `--help`-Ausgabe von `w9c.py` beschreibt den Dreilaufwerk-Stand (seit 2026-12-12; vorher den Entwurf von W9c1, 8.5).

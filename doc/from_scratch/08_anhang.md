@@ -98,13 +98,11 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 
 ## 8.5 Widersprueche zwischen Berichten und Code (der Code gilt)
 
-1. **`w9c.py --help`** (Kopfdocstring) beschreibt noch den **Vier-Laufwerke-Satz von W9c1** (`quellN`, `bauwz`, `patch_xcc`,
-   A=`/tmp`, B=`/usr`, D=`/mnt`).  Der Code von W9c2 ist der Dreilaufwerk-Stand (A=`/usr`, B=`/tmp`, C=root, `MNT = "/tmp"`,
-   Makro `C2XPATH`).  `wk_w9c1.md` Abschn. 1 bis 4 gilt nur noch als Vorgeschichte.
+1. **`w9c.py --help`** beschrieb den **Vier-Laufwerke-Satz von W9c1**; seit 2026-12-12 beschreibt er den Dreilaufwerk-Stand.
+   `wk_w9c1.md` Abschn. 1 bis 4 gilt nur noch als Vorgeschichte.
 2. **`alles` und der Kernel**: `alles` suchte `lauf_kernel/work.hfe`, `kbau` schreibt `lauf_kernel1/`, `lauf_kernel2/` -- im Code behoben 2026-12-12, nicht gelaufen (7.5);
    `mkern.md` Abschn. 5 berichtet trotzdem einen Lauf `alles --nur kernel`.
-3. **`pruefen.py installieren`**: Hilfetext und Docstring beschreiben es, `main` hat keinen Zweig dafuer (nur `schreiben`,
-   `alles`); die Funktion steckt in `alles`.
+3. **`pruefen.py installieren`** hatte keinen Zweig in `main`; seit 2026-12-12 vorhanden (`installieren TRANSFER.hfe KERN`).
 4. **`wk_w9c2e.md` Abschn. 5**: "Auf die UDOS-Bootdiskette bringen ohne Wirt: Paket MKERN (`dd bs=16 skip=1` im Gast waere moeglich, nicht
    erprobt)" -- ueberholt: `mkern.md` hat es gemessen (36352 B, 11/11).
 5. **`wk_w9c2b.md` Abschn. 5** ("`as` nicht bytegleich") ist durch `wk_w9c2c.md` Abschn. 1 behoben (35814 B gleich); **Abschn. 4 von `wk_w9c2c.md`** zaehlt 53/55

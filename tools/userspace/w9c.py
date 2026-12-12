@@ -1,25 +1,25 @@
-"""w9c: the disk set for rebuilding programs INSIDE the guest (plan 52 W9c1, doc/userspace/wk_w9c1.md).
+"""w9c: the disk set for rebuilding the whole system INSIDE the guest on THREE drives (plan 52 W9c, doc/from_scratch/).
 
-  python3 -I tools/userspace/w9c.py plan   [--programme a,b,..] [--kap KB]        # host only: packing plan + sizes
-  python3 -I tools/userspace/w9c.py bau    [--programme a,b,..] [--work DIR]      # quell1..n.hfe, bauwz.hfe, ausgang.hfe
-  python3 -I tools/userspace/w9c.py lauf   QUELLDISK PROG [PROG..] [--work DIR]   # boot + `sh /mnt/bau PROG..` in the guest
-  python3 -I tools/userspace/w9c.py vergleich AUSGANG.hfe PROG..                  # cmp the guest results with the original disks
-  python3 -I tools/userspace/w9c.py --check                                       # self test, exit 77 without emulator
+  python3 -I tools/userspace/w9c.py alles [--work DIR] [--jobs N] [--neu] [--nur JOB,..] [--liste]   # everything, then host cmp
+  python3 -I tools/userspace/w9c.py xcc                                     # stage 0: xcc from cc.c in the guest (-DXCC -DC2XPATH)
+  python3 -I tools/userspace/w9c.py variante VAR                            # one c2x variant built in the guest
+  python3 -I tools/userspace/w9c.py gruppe TAG XCC_DISK VAR_DISK PROG..     # one group boot (several small programs)
+  python3 -I tools/userspace/w9c.py instage PROG [--xcc-disk D --var-disk D] # one staged program in ONE boot (sources swapped into A)
+  python3 -I tools/userspace/w9c.py kernel XCC_DISK VAR_DISK [--boot]       # the kernel (tools/kernel/kbau.py, two boots)
+  python3 -I tools/userspace/w9c.py vergleich DISK PROG..                   # cmp o/PROG on a result disk with the originals
+  python3 -I tools/userspace/w9c.py plan|gruppen [--programme a,b,..]       # host only: sizes, group packing
+  python3 -I tools/userspace/w9c.py --check                                 # self test, exit 77 without emulator
+  (stufen, lib, bau, lauf: older W9c1/W9c2a helpers -- stufen carries objects between boots on the host, superseded by instage.)
 
-Drive constraint (measured, doc): the guest has four drives A..D = /dev/rk0..3.  A = /tmp (empty scratch AND output, `ausgang`),
-B = /usr, C = root, D = ONE disk of the set (/mnt).  So only one disk of the set is mounted at a time and every disk of the set
-must carry what its builds need.  `quellN` = tool core + the sources, headers, libc_alt archive and c2x variants of its programs;
-`bauwz` = the tool core alone (xcc, c2x placeholder, driver scripts, base variants), the part all quellN have in common.
+Drives (measured, wk_w9c2a.md): A = /usr (rk0), B = the work disk mounted ON /tmp (rk1; cc's temporaries go to /tmp), C = root
+(rk2, fixed by rootdev/swapdev 0402).  The boot disk (UDOS, original kernel) is only in A at power-on.  Hand-overs between disks
+use only root's tools: umount /usr, put another disk into A, mount it on /mnt, `cat` files onto /tmp, put usr back
+(wk_w9c2b.md).  Space is freed with `>file`; scripts are run with `sh FILE` (cat-created files are not executable).
 
-Disk layout (root directory of every disk of the set, mounted as /mnt):
-  xcc            cc with -X (userspace/cc/work/bau/xcc_c2_s.bin), path of the c2x pass patched to /mnt/c2x (see patch_xcc)
-  c2x            0755 placeholder: the build script copies the program's variant into it (`cat` keeps the mode; the guest has no cp/chmod)
-  v/c2xVAR       the c2x variants of this disk's programs (userspace/c2/work/bau/VAR_c2.bin), mode 0644
-  bau            driver: `sh /mnt/bau NAME..`  runs /mnt/NAME/mk for every name
-  alle           `sh /mnt/alle`  = bau with all programs of this disk, in order
-  NAME/          sources (link order is in mk), headers, libc_alt0.a, mk = generated build script
-Results are written to /tmp/o/NAME (+ NAME.err) on `ausgang`.  The scripts contain exactly the cc/xcc command lines of
-uspace.gast_bauen (flags and variants from pipeline.xcc_einstellung / xcc_je_modul), with /mnt/NAME instead of /mnt.
+Work disk: the sources, headers, libc_alt member sources and generated scripts (mk*, get*) of its programs; xcc and c2x are
+fetched by `cat` from the guest-built tool disks (xcc at /tmp/xcc, c2x at /tmp/c2x = the C2XPATH of xcc).  Results go to
+/tmp/o/NAME (+ NAME.err) on the work disk; the host reads them only for the final compare.  The scripts contain exactly
+the cc/xcc command lines of uspace.gast_bauen (flags and variants from pipeline.xcc_einstellung / xcc_je_modul).
 """
 import argparse
 import os

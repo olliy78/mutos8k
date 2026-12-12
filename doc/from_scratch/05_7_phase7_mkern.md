@@ -203,8 +203,8 @@ python3 -I mutos_io/mkern/pruefen.py schreiben KERN [--out DIR] [--pad N]       
 python3 -I mutos_io/mkern/pruefen.py --check                                    # nur Bauwaechter, kein Emulatorlauf
 ```
 
-`pruefen.py installieren` steht im Hilfetext, hat aber im Code **keinen Zweig** (`main` kennt nur `schreiben` und `alles`);
-die Funktion des Textes erledigt `alles` (8.5).  `--pad N` haengt N NUL-Bytes an (Test mit Laenge ungleich Vielfachem von 128).
+`pruefen.py installieren TRANSFER.hfe KERN` macht die UDOS-Seite allein (seit 2026-12-12; KERN, `--roh`, `--pad` wie bei
+`schreiben`, sie geben nur das erwartete Abbild); `alles` = `schreiben` + `installieren` (8.5).  `--pad N` haengt N NUL-Bytes an (Test mit Laenge ungleich Vielfachem von 128).
 Alle Abbilder in `--out` sind Kopien; `disks/` bleibt unberuehrt.
 
 ## Gemessene Faelle (W9c2f)

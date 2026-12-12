@@ -7,10 +7,13 @@ pruefen.py  -  emulator proof of MKERN (W9c2f)
   python3 -I mutos_io/mkern/pruefen.py schreiben KERN [--out DIR] [--pad N]
         MUTOS side: boots the guest, strips the a.out header with dd, writes the transfer disk (format v1) to a blank
         disk in drive B.  KERN = a file with the 16 byte a.out header in front (like o/kern) or, with --roh, the bare image.
-  python3 -I mutos_io/mkern/pruefen.py installieren TRANSFER.hfe [--out DIR] [--boot]
-        UDOS side: copy of the boot disk, MKERN put on it with the DiskTool (the "install MKERN" step, allowed once),
+  python3 -I mutos_io/mkern/pruefen.py installieren TRANSFER.hfe KERN [--roh] [--pad N] [--out DIR] [--boot]
+        UDOS side alone (TRANSFER.hfe from `schreiben`; KERN, --roh, --pad as given to `schreiben`, they only give the
+        expected image): copy of the boot disk, MKERN put on it with the DiskTool (the "install MKERN" step, allowed once),
         run MKERN with the transfer disk in drive B, then check (CAT, DiskTool get == kernel, DiskTool check --full,
         optional --boot: BOOT MUTOS + work tests of tools/kernel/gesamtbau.boot_pruefen).
+  python3 -I mutos_io/mkern/pruefen.py alles KERN [--roh] [--pad N] [--kopf TEXT --negativ] [--out DIR] [--boot]
+        schreiben + installieren in one call.
   python3 -I mutos_io/mkern/pruefen.py --check
         build check of mkern.bin (exit 77 without tool chain / emulator); the emulator runs are not part of --check.
 All images are COPIES in the work directory; nothing under disks/ is written.
@@ -176,6 +179,28 @@ def pruefen_bau():
     return r.returncode
 
 
+def installieren(a, tr, img):
+    """UDOS side: MKERN on a copy of the boot disk, run with transfer disk TR in drive B, check; 0 = RESULT OK."""
+    os.makedirs(a.out, exist_ok=True)
+    if a.negativ:
+        g0 = os.path.join(a.out, "orig0")
+        run(dt(), "get", guest_disk("a5120_mutos8000_boot_udos_k5601.hfe"), "mutos_1216", "--to", g0)
+        img = open(os.path.join(g0, "mutos_1216"), "rb").read()
+    boot, text = udos_lauf(a.out, tr, marker="ABORT" if a.negativ else "MKERN OK")
+    erg = pruefe_udos(boot, img, a.out)
+    scr = [z for z in text.splitlines() if z.startswith("  |") and z.strip("  |.")]
+    print("\n".join(z for z in scr if "MKERN" in z or "mutos" in z or "transfer" in z or "ABORT" in z or "ERROR" in z))
+    print({k: v for k, v in erg.items() if k not in ("fileinfo", "ls")})
+    print(erg["fileinfo"])
+    print("expected: %d bytes, sum16 %04X" % (len(img), summe16(img)))
+    ok = erg["gleich"] and "ohne Befund" in erg["check"]
+    if a.boot:
+        import gesamtbau
+        ok &= bool(gesamtbau.boot_pruefen(os.path.join(a.out, "bt"), b"", lade=boot))
+    print("RESULT:", "OK" if ok else "FAILED")
+    return 0 if ok else 1
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", nargs="?", choices=["schreiben", "installieren", "alles"])
@@ -197,25 +222,14 @@ def main(argv):
         tr, img, log = schreiben(a.arg[0], a.out, a.roh, a.pad)
         print(tr, len(img), "sum16 %04X" % summe16(img))
         return 0
+    if a.cmd == "installieren":
+        tr = os.path.abspath(a.arg[0])
+        b = open(a.arg[1], "rb").read()
+        img = (b if a.roh else b[16:]) + b"\0" * a.pad      # the image MKERN has to produce (same rule as schreiben)
+        return installieren(a, tr, img)
     if a.cmd == "alles":
         tr, img, log = schreiben(a.arg[0], a.out, a.roh, a.pad, a.kopf)
-        if a.negativ:
-            g0 = os.path.join(a.out, "orig0")
-            run(dt(), "get", guest_disk("a5120_mutos8000_boot_udos_k5601.hfe"), "mutos_1216", "--to", g0)
-            img = open(os.path.join(g0, "mutos_1216"), "rb").read()
-        boot, text = udos_lauf(a.out, tr, marker="ABORT" if a.negativ else "MKERN OK")
-        erg = pruefe_udos(boot, img, a.out)
-        scr = [z for z in text.splitlines() if z.startswith("  |") and z.strip("  |.") ]
-        print("\n".join(z for z in scr if "MKERN" in z or "mutos" in z or "transfer" in z or "ABORT" in z or "ERROR" in z))
-        print({k: v for k, v in erg.items() if k not in ("fileinfo", "ls")})
-        print(erg["fileinfo"])
-        print("expected: %d bytes, sum16 %04X" % (len(img), summe16(img)))
-        ok = erg["gleich"] and "ohne Befund" in erg["check"]
-        if a.boot:
-            import gesamtbau
-            ok &= bool(gesamtbau.boot_pruefen(os.path.join(a.out, "bt"), b"", lade=boot))
-        print("RESULT:", "OK" if ok else "FAILED")
-        return 0 if ok else 1
+        return installieren(a, tr, img)
     return 0
 
 
