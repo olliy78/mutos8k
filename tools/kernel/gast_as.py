@@ -27,7 +27,8 @@ def disk(name):
     # W9a hook: MUTOS_USR_DISK / MUTOS_CMD_DISK / MUTOS_ROOT_DISK replace the usr / cmd / root disk by a copy with the guest-built tool chain
     # (tools/userspace/w9.py); unset = unchanged behaviour.  The copies are read only here (callers copy before mounting).
     for var, orig in (("MUTOS_USR_DISK", "a5120_mutos8000_usr_mfm.hfe"), ("MUTOS_CMD_DISK", "a5120_mutos8000_cmd_mfm.hfe"),
-                      ("MUTOS_ROOT_DISK", "a5120_mutos8000_root_mfm.hfe")):     # W9b: root disk
+                      ("MUTOS_ROOT_DISK", "a5120_mutos8000_root_mfm.hfe"),     # W9b: root disk
+                      ("MUTOS_BOOT_DISK", "a5120_mutos8000_boot_udos_k5601.hfe")):     # W9d: our own boot disk (guest-built kernel)
         if name == orig and os.environ.get(var):
             return os.path.abspath(os.environ[var])
     return emu.mutos_disk(name)

@@ -76,9 +76,8 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 
 ## 8.4 Was noch Annahme oder ungetestet ist
 
-* **Ergebnisse auf Systemdisketten zurueckschreiben, im Gast**: *Annahme* (W9c2d), so nicht gelaufen: eine Ergebnisdiskette in A
-  einhaengen und `cat /tmp/o/NAME >/usr/bin/NAME` bzw. `/bin/NAME`.  (Die Datei muss existieren, damit der Modus erhalten bleibt, 4.4;
-  Modus/uid/gid/mtime aus `w9.py` stuenden dort noch zu pruefen.)  Gemessen ist nur der **Wirt**-Weg `w9.py bau`.
+* **Ergebnisse auf Systemdisketten bringen, im Gast**: seit W9d **gemessen** (Kapitel 9): die Systemdisketten entstehen ab leeren Disketten mit
+  `mkfs`/`mkdir`/`mknod`/`cp`/`chmod`/`chgrp` (`w9d.py bau`), ohne `w9.py` und ohne Robotron-Vorlage.  Was aus 9.13 offen bleibt, steht dort.
 * **Vergleich im Gast mit `cmp`** (6.3) und der Weg `cat ...; chmod` fuer Werkzeuge (4.5): *abgeleitet*, nicht gelaufen.
 * **Bordweg Kernel -> Datendiskette D** (`cat /tmp/o/kern >/usr/kern` nach Tausch von A, 5.7.1): *abgeleitet*; gemessen ist D vom Wirt.
 * **MKERN installieren ohne Wirt**: nicht dokumentiert (5.7.0).
