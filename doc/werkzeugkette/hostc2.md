@@ -50,6 +50,8 @@ python3 -I tools/userspace/hostc2.py korpus [--sichern]
 * `c2xas -x...D`: aendert in den as-Modulen genau `yylex`, `cpool`, `mkpair`; alle drei gleich dem Original (Gesamtbau `as` bytegleich).
 
 ## Bekannte Abweichungen und Annahmen
+(Stand B1a, 2026-12-12: F1, F2, F6 sind im Quelltext behoben (`doc/plus/abweichungen.md`).  Die NULL-Schutz-Ersetzungen in `bauen()` entfallen, `sh/fault` (Abw. 1) ist gleich dem Gast, Korpus 70/71; die Punkte 1 und 3 unten sind Vorgeschichte.)
+
 1. `sh/fault`, eine Stelle: Gast `djnz`, Host `dec ; jr ne`.  Ursache gemessen: der Fehler F6 (`addsob()` liest `refc` eines nie
    initialisierten DEC-Knotens; im Gast Restinhalt der Halde, am Host 0).  Nicht nachbildbar ohne 16-bit-Halde (Knoten 24 statt 14 Byte).
    Folge: Ergebnisse, die von `djnz`-Entscheidungen abhaengen, im Gast bestaetigen.

@@ -239,6 +239,12 @@ char **argv;
 	char loc1[200];
 	char loc2[3202];
 
+#ifndef AS_UNFIXED
+	/* F3: loc2 is the hash table of hashini()/hashins()/hashfind() (1601 words), which assume an all-zero table.  Nothing cleared it: the
+	 * original relies on the kernel zeroing the stack segment at exec.  -DAS_UNFIXED gives the old text back (tests). */
+	for (i = 0; i < 1601; i++)
+		((int *)loc2)[i] = 0;
+#endif
 	bufp1 = loc2;
 	bufp2 = loc1;
 	bufp3 = area3;

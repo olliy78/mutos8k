@@ -569,8 +569,14 @@ addsob()
 #endif
 		if (p->op == DEC && isreg(p->code) >= 0
 		 && p1->op == CBR && p1->subop == JNE) {
+#ifndef C2_UNFIXED_F6
+			/* F6: V7 numbers the nodes (jumpsw) before this test, so `p->refc < p1->ref->refc` means "the branch is forward" there.  Here
+			 * nothing numbers the nodes: p->refc of the dec node is heap residue and p1->ref->refc is a reference count, so the djnz
+			 * decision depended on the heap.  A forward branch is rejected by toofar(p1, 1) anyway, so the test is dropped. */
+#else
 			if (p->refc < p1->ref->refc)
 				continue;
+#endif
 			if (toofar(p1, 1))
 				continue;
 			dualop(p);
@@ -648,6 +654,17 @@ register struct node *p;
 	case SOB:
 	case LDK:
 		return(2);
+
+#ifndef C2_UNFIXED_F2
+	case CBR:
+	case JMP:
+	case JSW:
+		/* F2: a jump to a label (and a switch word `WV L`) has code == 0, and dualop() read address 0.  What the shipped c2 got out of it
+		 * (measured: its output is reproduced on the corpus) is 4 bytes: the length of `jp L`, too much (safe side) for a switch word.
+		 * Jumps with an operand (code != 0) go on to the default. */
+		if (p->code == 0)
+			return(4);
+#endif
 
 	default:
 		dualop(p);

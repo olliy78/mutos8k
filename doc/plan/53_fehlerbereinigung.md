@@ -106,3 +106,7 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
   Die erste offene Frage der alten Fassung (ausgelieferter oder rekonstruierter c2) ist damit entschieden: **unser c2** -- nur er laesst sich beheben und erweitern.
 * Offen: wie weit F4 (Fehlcode des alten `c2`) als eigene Klasse gesucht wird -- mit unserem c2 als Basis faellt der alte Fehlcode weg; B3 vergleicht dazu
   `o` gegen den ausgelieferten c2 an allen Programmen (Unterschiede = Kandidaten).
+* **2026-12-12 B1a (F1, F2, F3, F6 im Werkzeug) erledigt**, Vorgabe des Projektinhabers: auf `mutos-plus` gilt Funktion, nicht Bytegleichheit; die Behebungen stehen
+  **direkt im Quelltext** (kein Schalter fuer den Weg "Original nachbilden"; `-DC2_UNFIXED[_Fn]`/`-DAS_UNFIXED` nur fuer Tests und `c2gegen.py tokcheck`).
+  Tests: `tests/test_c2_fixes.py`, `tests/test_as_f3.py` (je Fehler rot ohne, gruen mit).  Messungen und Gastlauf: `doc/plus/abweichungen.md` (53 B1a), `doc/plus/fehler.md`.
+  Folge fuer §3: das Profil `o` ist damit der c2 des Baums; die Nachbildungswaechter (`xccalle`) gelten nur noch fuer unveraenderte Teile.

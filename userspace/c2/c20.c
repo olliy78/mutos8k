@@ -1130,7 +1130,13 @@ opsetup()
 	for (optp = optab; p = optp->opstring; optp++) {
 		ophp = &ophash[(((p[0]<<3)+(p[1]<<1)+p[2])&077777) % OPHS];
 		while (*ophp++)
+#ifndef C2_UNFIXED_F1
+			/* F1: `>` let ophp reach &ophash[OPHS], one word BEHIND the table (V7 bug; oplook() tests `>=`):
+			 * the entry was stored in the neighbouring variable.  -DC2_UNFIXED gives the old text back (tests, tokcheck). */
+			if (ophp >= &ophash[OPHS])
+#else
 			if (ophp > &ophash[OPHS])
+#endif
 				ophp = ophash;
 		*--ophp = optp;
 	}
@@ -1251,7 +1257,12 @@ iterate()
 
 	nchange = 0;
 	for (p = first.forw; p!=0; p = p->forw) {
+#ifndef C2_UNFIXED_F2
+		/* F2: op 0 nodes (comments, directives) have ref == 0 and satisfy `op <= JSW`; nonlab(0) is 0 and rp->op read address 0 */
+		if (p->op<=JSW && p->ref) {
+#else
 		if (p->op<=JSW) {
+#endif
 			rp = nonlab(p->ref);
 			if ((rp->op==JBR || rp->op==JMP) && rp->labno && p->labno!=rp->labno) {
 				nbrbr++;
@@ -1262,7 +1273,12 @@ iterate()
 				nchange++;
 			}
 		}
+#ifndef C2_UNFIXED_F2
+		/* F2: the op 0 nodes also satisfy `op <= CBR`; their ref is 0 and `rp->back` walked from address 0 */
+		if (p->op<=CBR && p->ref && ((p1 = p->forw)->op==JBR || p1->op==JMP) && p1->labno) {
+#else
 		if (p->op<=CBR && ((p1 = p->forw)->op==JBR || p1->op==JMP) && p1->labno) {
+#endif
 			rp = p->ref;
 			do
 				rp = rp->back;
@@ -1528,9 +1544,19 @@ retopt()
 	for (p = first.forw; p!=0; p = p->forw)
 		if (p->op==CALL && equstr(p->code, "csv"))
 			break;
+#ifndef C2_UNFIXED_F2
+	/* F2: the chunk before the first `E` has no `call csv`: p is 0 and p->forw read address 0 */
+	if (p == 0)
+		return(0);
+#endif
 	for (q = p->forw; q->op==0 && *q->code=='!'; q = q->forw)
 		;
+#ifndef C2_UNFIXED_F2
+	/* F2: a jump to a label has code == 0 and equstr() read address 0 */
+	if (q->op==JMP && q->code && equstr(q->code, "cret")) {
+#else
 	if (q->op==JMP && equstr(q->code, "cret")) {
+#endif
 		delnode(p);
 		q->op = 0;
 		q->code = "ret";

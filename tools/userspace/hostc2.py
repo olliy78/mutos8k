@@ -37,8 +37,8 @@ ZUSATZ = {"C2X_ED": "c2x_ed/c22.c", "C2X_CPP": "c2x_cpp/c23.c", "C2X_K": "c2x_k/
 
 KORPUS = os.path.join(U.REPO, "tests", "data", "hostc2", "korpus.tar.gz")
 KORPUS_DIR = os.path.join(HOST, "korpus")
-# pairs where the host c2 is known to differ from the guest c2 (doc/werkzeugkette/hostc2.md): F6 heap rest / unexplained
-BEKANNT = {"sh/fault", "cpp/cpy"}
+# pairs where the host c2 is known to differ from the shipped guest c2 (doc/werkzeugkette/hostc2.md): unexplained (sh/fault, F6, is equal since B1a)
+BEKANNT = {"cpp/cpy"}
 # inputs without a shipped-c2 reference that the corpus keeps as well (W7w: as modules for the c2xas rules, c2x output of as_lex)
 EXTRA = ("as/as_lex.sn", "as/as_dir.s0", "as/as_misc.s0")
 
@@ -49,17 +49,30 @@ def defines(variante):
     return list(G.VARIANTEN[variante])
 
 
-def exe(variante):
-    return os.path.join(HOST, "c2" + ("_" + variante if variante else ""))
+def _roh(roh):
+    roh = tuple(roh) if not isinstance(roh, bool) else (("all",) if roh else ())
+    return ("F1", "F2", "F6") if "all" in roh else roh
+
+
+def _sfx(roh):
+    r = _roh(roh)
+    return "_roh" + "".join(f[1:] for f in r) if r else ""
+
+
+def exe(variante, roh=()):
+    return os.path.join(HOST, "c2" + ("_" + variante if variante else "") + _sfx(roh))
 
 
 def lese(p):
     return open(p, encoding="latin-1").read()
 
 
-def bauen(variante=None):
+def bauen(variante=None, roh=()):
+    """roh (Plan 53 B1a): tuple of the fixes to switch OFF again for the tests that show the errors, among "F1" "F2" "F6" (-DC2_UNFIXED_Fn); "all"
+    = all three.  Without F2 the host crashes where the guest reads address 0.  Default: the sources as they are, all fixes in."""
+    roh = tuple(roh) if not isinstance(roh, bool) else (("all",) if roh else ())
     defs = defines(variante)
-    src = os.path.join(HOST, "src" + ("_" + variante if variante else ""))
+    src = os.path.join(HOST, "src" + ("_" + variante if variante else "") + _sfx(roh))
     os.makedirs(src, exist_ok=True)
     mods = ["c20.c", "c21.c"] + [ZUSATZ[d] for d in defs if d in ZUSATZ]
     objs = []
@@ -67,19 +80,6 @@ def bauen(variante=None):
         t = lese(os.path.join(C2DIR, m))
         # pre-K&R initialiser `type name[] {` -> `type name[] = {`
         t = re.sub(r"^((?:struct\s+\w+|int|char)\s+\w+\[\w*\])\s*\{", r"\1 = {", t, flags=re.M)
-        # iterate() dereferences nonlab(p->ref) == NULL for the op-0 nodes (comments, `G`/`I` lines): the guest reads address 0 (harmless,
-        # *Annahme*: the byte there is neither JBR nor JMP), the host would crash.  Host shell: NULL -> a zeroed node.
-        t = t.replace("rp = nonlab(p->ref);", "rp = hostnl(nonlab(p->ref));")
-        # retopt() runs on the chunk before the first `E` too, where there is no `call csv`: p == NULL, the guest reads low memory (*Annahme*: no
-        # match, the result is 0); the host returns 0
-        t = t.replace("for (q = p->forw; q->op==0 && *q->code=='!'; q = q->forw)", "if (p == 0)\n\t\treturn(0);\n\tfor (q = p->forw; q->op==0 && *q->code=='!'; q = q->forw)")
-        # iterate(): `p->op<=CBR` also matches the op-0 nodes whose ref is NULL; the guest then walks `rp->back` from low memory (*Annahme*:
-        # never equal to p1, no effect); the host skips the block
-        t = t.replace("if (p->op<=CBR && ((p1 = p->forw)->op==JBR || p1->op==JMP) && p1->labno) {", "if (p->op<=CBR && p->ref && ((p1 = p->forw)->op==JBR || p1->op==JMP) && p1->labno) {")
-        # dualop() of a jp/jr with a label (code == NULL): the guest reads the byte at address 0 (*Annahme*: 0, empty operand); the host uses ""
-        t = t.replace("\tp = ap;\n\tp1 = p->code;\n\tp2 = regs[RT1];", "\tp = ap;\n\tp1 = p->code ? p->code : \"#1\";\n\tp2 = regs[RT1];")
-        # equstr() of a NULL code (jump with label): the guest reads the byte at address 0 (*Annahme*: 0 = empty string)
-        t = t.replace("\tp1 = ap1;\n\tp2 = ap2;\n\tif (*p1 == '#'", "\tp1 = ap1 ? ap1 : \"\";\n\tp2 = ap2 ? ap2 : \"\";\n\tif (*p1 == '#'")
         # the int table `conds` holds string addresses (pointers are int in the guest): cast them
         t = re.sub(r"(int conds\[\] = \{.*?\})", lambda m: re.sub(r'(".*?"),', r"(int)\1,", m.group(1), flags=re.S), t, count=1, flags=re.S)
         if m != "c20.c":
@@ -96,13 +96,35 @@ def bauen(variante=None):
         o = out[:-2] + ".o"
         cmd = ["gcc", "-m32", "-std=gnu89", "-w", "-O0", "-g", "-fno-pic", "-fno-pie", "-fno-builtin", "-ffreestanding", "-fno-stack-protector", "-fno-common", "-fno-toplevel-reorder", "-fno-zero-initialized-in-bss",
                "-fwrapv", "-nostdinc", "-I", os.path.join(SCHALE, "include"), "-I", src, "-c", out, "-o", o] + ["-D%s=1" % d for d in defs]
+        cmd += ["-DC2_UNFIXED_%s=1" % f for f in _roh(roh)]
         subprocess.run(cmd, check=True)
         objs.append(o)
     sh = os.path.join(src, "shim.o")
     subprocess.run(["gcc", "-m32", "-std=gnu89", "-w", "-O0", "-fno-pic", "-fno-pie", "-fno-builtin", "-ffreestanding", "-fno-stack-protector",
                     "-nostdinc", "-c", os.path.join(SCHALE, "shim.c"), "-o", sh], check=True)
-    subprocess.run(["gcc", "-m32", "-static", "-nostdlib", "-no-pie", "-o", exe(variante)] + objs + [sh], check=True)
-    return exe(variante)
+    subprocess.run(["gcc", "-m32", "-static", "-nostdlib", "-no-pie", "-o", exe(variante, roh)] + objs + [sh], check=True)
+    return exe(variante, roh)
+
+
+def sonde(variante=None, roh=False, quelle=None):
+    """Plan 53 B1a: link the probe program QUELLE (default tests/data/hostc2/f1_probe.c, its own main) with the modules of the host build of VARIANTE
+    (the main of c20.c is renamed); returns the path of the executable.  bauen() must have run."""
+    quelle = quelle or os.path.join(U.REPO, "tests", "data", "hostc2", "f1_probe.c")
+    src = os.path.join(HOST, "src" + ("_" + variante if variante else "") + _sfx(roh))
+    objs = []
+    for m in ["c20.c", "c21.c"] + [ZUSATZ[d] for d in defines(variante) if d in ZUSATZ]:
+        o = os.path.join(src, os.path.basename(m)[:-2] + ".o")
+        if m == "c20.c":
+            o2 = o[:-2] + "_s.o"
+            subprocess.run(["objcopy", "--redefine-sym", "main=c2_main", o, o2], check=True)
+            o = o2
+        objs.append(o)
+    po = os.path.join(src, "sonde.o")
+    subprocess.run(["gcc", "-m32", "-std=gnu89", "-w", "-O0", "-fno-pic", "-fno-pie", "-fno-builtin", "-ffreestanding", "-fno-stack-protector", "-nostdinc",
+                    "-I", os.path.join(SCHALE, "include"), "-I", src, "-c", quelle, "-o", po], check=True)
+    out = os.path.join(src, "sonde")
+    subprocess.run(["gcc", "-m32", "-static", "-nostdlib", "-no-pie", "-o", out] + objs + [po, os.path.join(src, "shim.o")], check=True)
+    return out
 
 
 def quellen(variante):

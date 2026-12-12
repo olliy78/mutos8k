@@ -10,6 +10,14 @@
 
 #include <stdio.h>
 
+/* Plan 53 B1a: the known c2 errors F1, F2, F6 (doc/system/bekannte_fehler.md) are fixed in c20.c/c21.c.  -DC2_UNFIXED (all) or C2_UNFIXED_F1/_F2/_F6 restores the old
+ * text of exactly those places (used by the tests that show the errors and by `c2gegen.py tokcheck`, which compares the rest with the original). */
+#ifdef C2_UNFIXED
+#define C2_UNFIXED_F1	1
+#define C2_UNFIXED_F2	1
+#define C2_UNFIXED_F6	1
+#endif
+
 #define	CBRS	1		/* jr cc,L */
 #define	CBR	2		/* jp cc,L */
 #define	JBR	3		/* jr L */

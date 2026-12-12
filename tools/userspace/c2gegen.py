@@ -491,7 +491,7 @@ def tokmd5(text):
     with tempfile.TemporaryDirectory() as t:
         f = os.path.join(t, "x.c")
         open(f, "w", encoding="latin-1").write(text)
-        o = subprocess.run(["cpp", "-P", "-I" + C2DIR, f], capture_output=True, check=True).stdout.decode("latin-1")
+        o = subprocess.run(["cpp", "-P", "-DC2_UNFIXED", "-I" + C2DIR, f], capture_output=True, check=True).stdout.decode("latin-1")
     return hashlib.md5(re.sub(r"[ \t\n]+", "\n", o).encode("latin-1")).hexdigest()
 
 

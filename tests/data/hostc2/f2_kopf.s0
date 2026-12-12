@@ -1,0 +1,60 @@
+c_ module
+$NONSEGMENTED
+constant
+	FP	:= r14
+	SP	:= r15
+	X	:= external
+	G	:= global
+	I	:= internal
+	A	:= array
+	PR	:= procedure
+	E	:= entry
+	B	:= byte
+	W	:= word
+	BV	:= bval
+	WV	:= wval
+	LV	:= lval
+	L	:= label
+X	csv	PR
+X	cret	PR;
+X	_maprel	A[%0 B]
+X	_modname	A[%0 B]
+X	_notrel	A[%0 B]
+X	_namsiz	W
+X	_line	W
+X	_nerror	W
+X	_cctab	A[%0 B]
+X	_efftab	A[%0 B]
+X	_regtab	A[%0 B]
+X	_sptab	A[%0 B]
+X	_instab	A[%0 B]
+X	_brancht	A[%0 B]
+X	_opdope	A[%0 B]
+X	_opntab	A[%0 B]
+X	_nstack	W
+X	_sfuncr	A[%A B]
+X	_funcbas	W
+X	_curbase	W
+X	_coremax	W
+X	_czero	A[%6 B]
+X	_cone	A[%6 B]
+X	_fczero	A[%E B]
+X	_totspac	long
+X	_xlab1	W
+X	_xlab2	W
+X	_xop	W
+X	_xzero	W
+G
+_maprel	L
+_maprel:
+BV %3C
+BV %3D
+BV %40
+BV %41
+BV %3E
+BV %3F
+BV %44
+BV %45
+BV %42
+BV %43
+G

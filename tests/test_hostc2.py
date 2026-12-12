@@ -116,7 +116,7 @@ def test_c2fnvgl_zaehlt_abweichende_zeilen(tmp_path):
 
 
 def test_korpus_vollstaendig_und_nur_bekannte_abweichungen(H):
-    # the whole corpus: 71 pairs; the plain host c2 differs from the guest c2 only in the two known pairs
+    # the whole corpus: 71 pairs; the plain host c2 differs from the guest c2 only in the known pair (cpp/cpy)
     assert len(H.paare()) == 71
     g, vs = H.vergleich(None)
-    assert g == 69 and sorted(n for n, _ in vs) == sorted(H.BEKANNT)
+    assert g == 70 and sorted(n for n, _ in vs) == sorted(H.BEKANNT)
