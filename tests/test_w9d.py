@@ -24,3 +24,19 @@ def test_templates_in_guide():
     vorl = os.path.join(ROOT, "userspace", "systemsatz", "vorlagen")
     for n in sorted(os.listdir(vorl)):
         assert open(os.path.join(vorl, n)).read() in guide, n
+
+
+def test_libc_dates_are_the_shipped_member_dates(tmp_path):
+    """W8b: userspace/libc/libc.dates = the date fields of the member headers of the shipped libc.a (the build sets them with settime + `ar q`)."""
+    sys.path.insert(0, os.path.join(ROOT, "tools", "kernel"))
+    sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
+    import objformat as O
+    import uspace as U
+    try:
+        U.pruefe()
+        ar = O.Archiv.lesen(U.libc_archiv(str(tmp_path)))
+    except U.Fehlt:
+        pytest.skip("emulator or disk missing")
+    dat = [l.split() for l in open(os.path.join(ROOT, "userspace", "libc", "libc.dates")) if l.strip()]
+    assert [(m.name.decode(), m.datum) for m in ar.mitglieder] == [(n, int(t)) for n, t in dat]
+    assert {(m.uid, m.gid, m.mode) for m in ar.mitglieder} == {(0, 1, 0o100664)}

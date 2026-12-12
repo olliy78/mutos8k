@@ -77,6 +77,11 @@ def programme_alle():
 def plan_von(name):
     """Everything one program build needs, taken from the same functions `pipeline.py bau NAME --xcc --libc alt` uses."""
     P, U, c2gegen, ap = _pipe()
+    if name == "asx":       # W8b: the assembler variant of the shipped libc.a (userspace/as/as_ini.c, -DASX): the program `as` with `#define ASX`
+        p = plan_von("as")
+        p["quellen"] = dict(p["quellen"])
+        p["quellen"]["as_ini.c"] = b"#define ASX 1\n" + p["quellen"]["as_ini.c"]
+        return p
     var = P.XCC_VARIANTE.get(name)
     a = ap.Namespace(quelle=None, variante=var or "neu", libc="alt", kopf=None, arbeit=None)
     v, koepfe = P.quellen_lesen(name, a)
@@ -566,6 +571,8 @@ def main(argv):
             xd = os.path.abspath(a.xcc_disk) if a.xcc_disk else None
             vd = os.path.abspath(a.var_disk) if a.var_disk else None
             b, out = instage_lauf(a.rest[0], work, xcc_disk=xd, var_disk=vd)
+            if a.rest[0] == "asx":      # W8b: no byte reference (the assembler variant), the result must exist
+                return 0 if b else 1
             return vergleich(out, [a.rest[0][:2] if a.rest[0] == "c2z" else a.rest[0]])
         elif a.cmd == "chgrp":      # python3 -I w9c.py chgrp : the V7 build helper chgrp (W9d), plain cc, no byte reference
             return chgrp_lauf(work)
@@ -662,6 +669,7 @@ STAGEN = {      # program: [modules of stage 1, stage 2, ..]; the last stage lin
     "adb": [["access.c", "command.c", "expr.c", "findfn.c", "format.c", "input.c"], ["main.c", "message.c", "opset.c", "opset2.c", "output.c"],
             ["pcs.c", "print.c", "runpcs.c", "setup.c", "sym.c"]],
     "c2z": [["c20.c"], ["c21.c"]],      # variant of c2: 2 stages (the lib sources travel with c21.c)
+    "asx": [["as_y.c", "as_lex.c", "as_hash.c"], ["as_code.c", "as_main.c", "as_tab.c"], ["as_misc.c", "as_dir.c", "as_ini.c"]],     # W8b: as with -DASX
 }
 HEAVY_AB = int(os.environ.get("W9C_HEAVY_AB", "20000"))        # modules of this size or more (C source bytes) are compiled pass by pass with truncation (pass_befehle)
 
@@ -767,9 +775,9 @@ def instage_befehle(name, nstufen, gast=False):
 def instage_lauf(key, work, stufen=None, p=None, tag=None, xcc_disk=None, var_disk=None):
     """Build `name` in ONE guest boot over a work disk + source disks (swapped into drive A); returns (result bytes or None, info).
     p/tag (W9c2c): an explicit plan (c2x variant builds) and the file name tag of the disks/directories (default: the program name)."""
-    name = key.rstrip("z") if key == "c2z" else key
-    p = p or plan_von(name)
-    tag = tag or name
+    name = {"c2z": "c2", "asx": "as"}.get(key, key)
+    p = p or plan_von(key if key == "asx" else name)
+    tag = tag or ("asx" if key == "asx" else name)
     stufen = stufen or STAGEN[key]
     gast = xcc_disk is not None and uses_xcc(p)        # W9c2d: guest-only tools (xcc_disk/var_disk = result disks of the guest builds)
     xb = None if gast else xcc_gast(work)
@@ -910,6 +918,8 @@ def alle_jobs():
         j.append(("instage_" + n, "instage", [n], p["variante"] if uses_xcc(p) else None, [n], 3600))
     j.insert(1, ("var_c2xk", "variante", ["c2xk"], None, [], 1800))        # W9c2e: kernel variant of c2x (rules K1-K6)
     j.append(("kernel", "kernel", [], "c2xk", [], 10800))
+    p = plan_von("asx")        # W8b: the assembler variant (as -DASX) that builds libc.a/crt0.o/mcrt0.o (w9d.py libc), no byte reference
+    j.append(("instage_asx", "instage", ["asx"], p["variante"] if uses_xcc(p) else None, [], 3600))
     j.append(("chgrp", "chgrp", [], None, [], 900))        # W9d: V7 chgrp, build helper for the system disks (not part of the original set)
     return j
 

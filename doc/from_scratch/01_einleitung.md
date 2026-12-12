@@ -43,8 +43,8 @@ gebaut.  Dass die *im Gast gebauten* Werkzeuge dasselbe leisten, ist der Selbsth
 Kapitel 6.5).  Das Zurueckschreiben der Ergebnisse auf Systemdisketten **im Gast** ist in den Berichten ausdruecklich eine
 *Annahme*, nicht gelaufen (Kapitel 8.4).
 
-Zwei Dinge bleiben bewusst Originale: der **Boot-Pfad** (U880-Seite `mutos_io`, Ladediskette) und die **`libc.a`** auf `usr`
-(Glieder, die `libc_alt0.a` per `ar x` von dort uebernimmt, Kapitel 5.3).
+Zwei Dinge bleiben bewusst Originale: der **Boot-Pfad** (U880-Seite `mutos_io`, Ladediskette) und -- fuer die Programme des Buchs -- die **`libc.a`** auf `usr`
+(Glieder, die `libc_alt0.a` per `ar x` von dort uebernimmt, Kapitel 5.3); die eigene `libc.a` von Kapitel 9 ist seit W8b bytegleich.
 
 ## 1.4 Aufbau eines Schritts
 

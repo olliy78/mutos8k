@@ -91,7 +91,7 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 * **Spitze von `c2`** (Durchgang fuer Durchgang): nicht einzeln gemessen.
 * **`c0`, `cpp`, `adb`, `c2xcpp`, `c2xas`**: Ergebnis bytegleich (W9c2d), aber Gastzeiten nicht je Programm aufgefuehrt.
 * **Wirt-Weg des Kernelbaus** (`gesamtbau.py --stufe 1`) mit den geaenderten Quellen (`trap malloc dev0 clock subr`) nicht wiederholt.
-* **`libc.a` als Ganzes** (29 Nicht-G-Glieder), `crt0.o`/`mcrt0.o`: E/A-Klassen, siehe 6.6; `popen`/`system` brauchen R130.
+* **`crt0.o`/`mcrt0.o`**: Klasse E (Wert zweier Abschnittssymbole), siehe 6.6 und `wk_w8b.md`; `libc.a` ist seit W8b G; `popen`/`system` brauchen R130; `ecvt`/`atof` nur als Compilerausgabe-Form (Gast-`c1` SIGILL).
 * **Zu grosser Kernel** (Ladediskette voll) bei MKERN: nicht gemessen; groesser als 65535 B: braucht Format v2.
 * **Schreibschutz/Zugriffszeiten der Originale**: *Annahme* (2.4).
 

@@ -1,5 +1,7 @@
-! RECONSTRUCTED (W8): text and data of the shipped libc.a member as data words (no source with these instructions), labels from its symbol table !
-atof_ module
+! RECONSTRUCTED (W8b): compiler-output form (c1 + c2) of the shipped libc.a member, written from its disassembly (z8kdis): c1's labels and debug lines
+  (~name:=...) and inline data blocks stand where the symbol table of the member puts their first mention; the EPA (float) instructions stand as data
+  words (WV).  The shipped c1 cannot be used (it dies on this input in the guest, see doc/userspace/wk_w8b.md) !
+c_ module
 $NONSEGMENTED
 constant
 	FP	:= r14
@@ -16,53 +18,65 @@ constant
 	WV	:= wval
 	LV	:= lval
 	L	:= label
-X	csv	PR;
+X	csv	PR
 X	cret	PR;
-X	__ctype_	PR;
-X	_ldexp	PR;
 G	_atof	PR
+~~atof:
 E
-_atof:
-	WV	%5F00
-	WV	csv
-	WV	%61ED
-	WV	%4
-	WV	%30F
-	WV	%24
+	call	csv
+~p:=r13
+~c:=r12
+~fl:=%FFEC
+~flexp:=%FFE4
+~exp5:=%FFDC
+$DATA
+$SECTION c__d
+I
+L6000:
+WV %4340;WV %0;WV %0;WV %0
+$CODE
+~big:=%FFD4
+~nd:=%FFD2
+~eexp:=r11
+~exp:=r10
+~neg:=r9
+~negexp:=r8
+~bexp:=%FFD0
+	ld	r13,%0004(r14)
+	sub	r15,#%0024
 	WV	%4F04
 	WV	%8003
-	WV	D0
+	WV	L6000
 	WV	%4FEC
 	WV	%8003
 	WV	%FFD4
-	WV	%BD91
-	WV	%A1D2
-	WV	%A9D0
-	WV	%202B
-	WV	%8833
-	WV	%A13C
-	WV	%B0C
-	WV	%20
-	WV	%E6F8
-	WV	%B0C
-	WV	%2D
-	WV	%EE03
-	WV	%2109
-	WV	%FFFF
-	WV	%E804
-	WV	%B0C
-	WV	%2B
-	WV	%E601
-	WV	%ABD0
-	WV	%89AA
+	ldk	r9,#1
+L4:
+	ld	r2,r13
+	inc	r13,#1
+	ldb	rl3,@r2
+	xorb	rh3,rh3
+	ld	r12,r3
+	cp	r12,#%0020
+	jr	eq,L4
+	cp	r12,#%002D
+	jr	ne,L6
+	ld	r9,#%FFFF
+	jr	L7
+L6:
+	cp	r12,#%002B
+	jr	eq,L7
+	dec	r13,#1
+L7:
+	xor	r10,r10
 	WV	%8E04
 	WV	%0
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
-	WV	%4DE8
-	WV	%FFD2
-	WV	%E820
+	clr	%FFD2(r14)
+	jr	L10
+L9001:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
@@ -71,17 +85,22 @@ _atof:
 	WV	%FFD4
 	WV	%8E00
 	WV	%4120
-	WV	%E914
+	jr	ge,L12
+$DATA
+$SECTION c__d
+I
+L6001:
+WV %4024;WV %0;WV %0;WV %0
+$CODE
 	WV	%4F04
 	WV	%8003
-	WV	D8
+	WV	L6001
 	WV	%4FE4
 	WV	%40B3
 	WV	%FFEC
-	WV	%A1C5
-	WV	%105
-	WV	%FFD0
-	WV	%B14A
+	ld	r5,r12
+	add	r5,#%FFD0
+	exts	rr4
 	WV	%8F28
 	WV	%8421
 	WV	%8E14
@@ -91,22 +110,23 @@ _atof:
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
-	WV	%E801
-	WV	%A9A0
-	WV	%69E0
-	WV	%FFD2
-	WV	%A1D2
-	WV	%A9D0
-	WV	%202B
-	WV	%8833
-	WV	%A13C
-	WV	%66C2
-	WV	__ctype_+%1
-	WV	%EED8
-	WV	%B0C
-	WV	%2E
-	WV	%EE28
-	WV	%E81F
+	jr	L13
+L12:
+	inc	r10,#1
+L13:
+	inc	%FFD2(r14),#1
+L10:
+	ld	r2,r13
+	inc	r13,#1
+	ldb	rl3,@r2
+	xorb	rh3,rh3
+	ld	r12,r3
+	bitb	%1+__ctype_(r12),#2
+	jr	ne,L9001
+	cp	r12,#%002E
+	jr	ne,L14
+	jr	L15
+L9003:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
@@ -115,17 +135,16 @@ _atof:
 	WV	%FFD4
 	WV	%8E00
 	WV	%4120
-	WV	%E914
+	jr	ge,L17
 	WV	%4F04
 	WV	%8003
-	WV	D8
+	WV	L6001
 	WV	%4FE4
 	WV	%40B3
 	WV	%FFEC
-	WV	%A1C5
-	WV	%105
-	WV	%FFD0
-	WV	%B14A
+	ld	r5,r12
+	add	r5,#%FFD0
+	exts	rr4
 	WV	%8F28
 	WV	%8421
 	WV	%8E14
@@ -135,100 +154,110 @@ _atof:
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
-	WV	%ABA0
-	WV	%69E0
-	WV	%FFD2
-	WV	%A1D2
-	WV	%A9D0
-	WV	%202B
-	WV	%8833
-	WV	%A13C
-	WV	%66C2
-	WV	__ctype_+%1
-	WV	%EED9
-	WV	%BD81
-	WV	%89BB
-	WV	%B0C
-	WV	%45
-	WV	%E603
-	WV	%B0C
-	WV	%65
-	WV	%EE26
-	WV	%A1D2
-	WV	%A9D0
-	WV	%202B
-	WV	%8833
-	WV	%A13C
-	WV	%B0C
-	WV	%2B
-	WV	%E610
-	WV	%B0C
-	WV	%2D
-	WV	%EE03
-	WV	%2108
-	WV	%FFFF
-	WV	%E80A
-	WV	%ABD0
-	WV	%E808
-	WV	%A1B3
-	WV	%1902
-	WV	%A
-	WV	%A132
-	WV	%A13B
-	WV	%81CB
-	WV	%10B
-	WV	%FFD0
-	WV	%A1D2
-	WV	%A9D0
-	WV	%202B
-	WV	%8833
-	WV	%A13C
-	WV	%66C2
-	WV	__ctype_+%1
-	WV	%EEF0
-	WV	%8D84
-	WV	%ED03
-	WV	%A1B2
-	WV	%8D22
-	WV	%A12B
-	WV	%81BA
-	WV	%BD81
-	WV	%8DA4
-	WV	%ED05
-	WV	%2108
-	WV	%FFFF
-	WV	%A1A2
-	WV	%8D22
-	WV	%A12A
-	WV	%A1A3
-	WV	%9982
-	WV	%A132
-	WV	%41E2
-	WV	%FFD2
-	WV	%B02
-	WV	%FED4
-	WV	%E906
+	dec	r10,#1
+L17:
+	inc	%FFD2(r14),#1
+L15:
+	ld	r2,r13
+	inc	r13,#1
+	ldb	rl3,@r2
+	xorb	rh3,rh3
+	ld	r12,r3
+	bitb	%1+__ctype_(r12),#2
+	jr	ne,L9003
+L14:
+	ldk	r8,#1
+	xor	r11,r11
+	cp	r12,#%0045
+	jr	eq,L6003
+	cp	r12,#%0065
+	jr	ne,L18
+L6003:
+	ld	r2,r13
+	inc	r13,#1
+	ldb	rl3,@r2
+	xorb	rh3,rh3
+	ld	r12,r3
+	cp	r12,#%002B
+	jr	eq,L23
+	cp	r12,#%002D
+	jr	ne,L21
+	ld	r8,#%FFFF
+	jr	L23
+L21:
+	dec	r13,#1
+	jr	L23
+L9005:
+	ld	r3,r11
+	mult	rr2,#%000A
+	ld	r2,r3
+	ld	r11,r3
+	add	r11,r12
+	add	r11,#%FFD0
+L23:
+	ld	r2,r13
+	inc	r13,#1
+	ldb	rl3,@r2
+	xorb	rh3,rh3
+	ld	r12,r3
+	bitb	%1+__ctype_(r12),#2
+	jr	ne,L9005
+	test	r8
+	jr	pl,L25
+	ld	r2,r11
+	neg	r2
+	ld	r11,r2
+L25:
+	add	r10,r11
+L18:
+	ldk	r8,#1
+	test	r10
+	jr	pl,L26
+	ld	r8,#%FFFF
+	ld	r2,r10
+	neg	r2
+	ld	r10,r2
+L26:
+	ld	r3,r10
+	mult	rr2,r8
+	ld	r2,r3
+	add	r2,%FFD2(r14)
+	cp	r2,#%FED4
+	jr	ge,L27
 	WV	%8E04
 	WV	%0
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
-	WV	%89AA
+	xor	r10,r10
+L27:
+$DATA
+$SECTION c__d
+I
+L6004:
+WV %3FF0;WV %0;WV %0;WV %0
+$CODE
 	WV	%4F04
 	WV	%8003
-	WV	D10
+	WV	L6004
 	WV	%4FEC
 	WV	%8003
 	WV	%FFE4
+$DATA
+$SECTION c__d
+I
+L6005:
+WV %4014;WV %0;WV %0;WV %0
+$CODE
 	WV	%4F04
 	WV	%8003
-	WV	D18
+	WV	L6005
 	WV	%4FEC
 	WV	%8003
 	WV	%FFDC
-	WV	%6FEA
-	WV	%FFD0
-	WV	%E808
+	ld	%FFD0(r14),r10
+	jr	L28
+L9007:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFDC
@@ -237,8 +266,9 @@ _atof:
 	WV	%4FEC
 	WV	%8003
 	WV	%FFDC
-	WV	%A7A0
-	WV	%E609
+L28:
+	bit	r10,#0
+	jr	eq,L30
 	WV	%4FE4
 	WV	%8003
 	WV	%FFE4
@@ -248,72 +278,52 @@ _atof:
 	WV	%4FEC
 	WV	%8003
 	WV	%FFE4
-	WV	%B3A9
-	WV	%FFFF
-	WV	%EEEA
-	WV	%8D84
-	WV	%ED07
+L30:
+	sra	r10,#1
+	jr	ne,L9007
+	test	r8
+	jr	pl,L31
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
 	WV	%4FE4
 	WV	%40A3
 	WV	%FFE4
-	WV	%E806
+	jr	L9008
+L31:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
 	WV	%4FE4
 	WV	%40B3
 	WV	%FFE4
+L9008:
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
-	WV	%A183
-	WV	%59E2
-	WV	%FFD0
-	WV	%93F3
-	WV	%ABF7
+	ld	r3,r8
+	mult	rr2,%FFD0(r14)
+	push	@r15,r3
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_ldexp
-	WV	%A9F9
+	call	_ldexp
+	inc	r15,#10
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
-	WV	%8D94
-	WV	%ED05
+	test	r9
+	jr	pl,L33
 	WV	%8E04
 	WV	%8090
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
+L33:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
-	WV	%5E08
-	WV	cret
+	jp	cret
 end _atof
 I
-D0:
-WV	%4340
-WV	%0
-WV	%0
-WV	%0
-D8:
-WV	%4024
-WV	%0
-WV	%0
-WV	%0
-D10:
-WV	%3FF0
-WV	%0
-WV	%0
-WV	%0
-D18:
-WV	%4014
-WV	%0
-WV	%0
-WV	%0
-end atof_
+end c_

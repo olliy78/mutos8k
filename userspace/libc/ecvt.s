@@ -1,5 +1,7 @@
-! RECONSTRUCTED (W8): text and data of the shipped libc.a member as data words (no source with these instructions), labels from its symbol table !
-ecvt_ module
+! RECONSTRUCTED (W8b): compiler-output form (c1 + c2) of the shipped libc.a member, written from its disassembly (z8kdis): c1's labels and debug lines
+  (~name:=...) and inline data blocks stand where the symbol table of the member puts their first mention; the EPA (float) instructions stand as data
+  words (WV).  The shipped c1 cannot be used (it dies on this input in the guest, see doc/userspace/wk_w8b.md) !
+c_ module
 $NONSEGMENTED
 constant
 	FP	:= r14
@@ -16,148 +18,165 @@ constant
 	WV	:= wval
 	LV	:= lval
 	L	:= label
-X	csv	PR;
+X	csv	PR
 X	cret	PR;
-X	_modf	PR;
-G	_fcvt	L
 G	_ecvt	PR
+~~ecvt:
 E
-_ecvt:
-	WV	%5F00
-	WV	csv
-	WV	%DF9
-	WV	%1
-	WV	%53FE
-	WV	%10
-	WV	%53FE
-	WV	%E
-	WV	%53FE
-	WV	%C
+	call	csv
+~arg:=%4
+~ndigits:=%C
+~decpt:=%E
+~sign:=%10
+	push	@r15,#%0001
+	push	@r15,%0010(r14)
+	push	@r15,%000E(r14)
+	push	@r15,%000C(r14)
 	WV	%4FE4
 	WV	%8003
 	WV	%4
-	WV	%ABF7
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_cvt
-	WV	%A9FF
-	WV	%5E08
-	WV	cret
-_fcvt:
-	WV	%5F00
-	WV	csv
-	WV	%DF9
-	WV	%0
-	WV	%53FE
-	WV	%10
-	WV	%53FE
-	WV	%E
-	WV	%53FE
-	WV	%C
+	call	_cvt
+	inc	r15,#16
+	jp	cret
+end _ecvt
+I
+G	_fcvt	PR
+~~fcvt:
+E
+	call	csv
+~arg:=%4
+~ndigits:=%C
+~decpt:=%E
+~sign:=%10
+	push	@r15,#%0000
+	push	@r15,%0010(r14)
+	push	@r15,%000E(r14)
+	push	@r15,%000C(r14)
 	WV	%4FE4
 	WV	%8003
 	WV	%4
-	WV	%ABF7
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_cvt
-	WV	%A9FF
-	WV	%5E08
-	WV	cret
-_cvt:
-	WV	%5F00
-	WV	csv
-	WV	%ABFF
-	WV	%4DE4
-	WV	%C
-	WV	%ED02
-	WV	%4DE8
-	WV	%C
-	WV	%4DE1
-	WV	%C
-	WV	%4F
-	WV	%E103
-	WV	%4DE5
-	WV	%C
-	WV	%4E
-	WV	%89DD
-	WV	%61E2
-	WV	%10
-	WV	%D28
-	WV	%210C
-	WV	buf
+	call	_cvt
+	inc	r15,#16
+	jp	cret
+end _fcvt
+I
+I	_cvt	PR
+~~cvt:
+E
+	call	csv
+~arg:=%4
+~ndigits:=%C
+~decpt:=%E
+~sign:=%10
+~eflag:=%12
+~r2:=r13
+~fi:=%FFEC
+~fj:=%FFE4
+~p:=r12
+~p1:=r11
+$DATA
+$SECTION BSS_B
+I
+L10:
+$REL	$+%50
+$CODE
+~buf:=L10
+	dec	r15,#16
+	test	%000C(r14)
+	jr	pl,L11
+	clr	%000C(r14)
+L11:
+	cp	%000C(r14),#%004F
+	jr	lt,L12
+	ld	%000C(r14),#%004E
+L12:
+	xor	r13,r13
+	ld	r2,%0010(r14)
+	clr	@r2
+	ld	r12,#L10
 	WV	%4FE4
 	WV	%8003
 	WV	%4
 	WV	%8E00
 	WV	%20
-	WV	%E909
-	WV	%61E2
-	WV	%10
-	WV	%D25
-	WV	%1
+	jr	ge,L13
+	ld	r2,%0010(r14)
+	ld	@r2,#%0001
 	WV	%8E04
 	WV	%8090
 	WV	%4FEC
 	WV	%8003
 	WV	%4
-	WV	%A1E2
-	WV	%102
-	WV	%FFEC
-	WV	%93F2
+L13:
+	ld	r2,r14
+	add	r2,#%FFEC
+	push	@r15,r2
 	WV	%4FE4
 	WV	%8003
 	WV	%4
-	WV	%ABF7
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_modf
-	WV	%A9F9
+	call	_modf
+	inc	r15,#10
 	WV	%4FEC
 	WV	%8003
 	WV	%4
-	WV	%210B
-	WV	B50
+	ld	r11,#%50+L10
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
 	WV	%8E00
 	WV	%20
-	WV	%E63E
-	WV	%E82C
-	WV	%A1E2
-	WV	%102
-	WV	%FFEC
-	WV	%93F2
+	jr	eq,L14
+	jr	L15
+L9001:
+	ld	r2,r14
+	add	r2,#%FFEC
+	push	@r15,r2
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
+$DATA
+$SECTION c__d
+I
+L6000:
+WV %4024;WV %0;WV %0;WV %0
+$CODE
 	WV	%4F04
 	WV	%40A3
-	WV	D0
-	WV	%ABF7
+	WV	L6000
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_modf
-	WV	%A9F9
+	call	_modf
+	inc	r15,#10
 	WV	%4FEC
 	WV	%8003
 	WV	%FFE4
-	WV	%ABB0
-	WV	%A1B2
+	dec	r11,#1
+	ld	r2,r11
 	WV	%4FE4
 	WV	%8203
 	WV	%FFE4
+$DATA
+$SECTION c__d
+I
+L6001:
+WV %3F9E;WV %B851;WV %EB85;WV %1EB8
+$CODE
 	WV	%4F04
 	WV	%4283
-	WV	D8
+	WV	L6001
 	WV	%4F04
 	WV	%42B3
-	WV	D0
+	WV	L6000
 	WV	%8F50
 	WV	%C001
 	WV	%8E04
@@ -166,107 +185,109 @@ _cvt:
 	WV	%8421
 	WV	%8F58
 	WV	%C001
-	WV	%A154
-	WV	%A153
-	WV	%103
-	WV	%30
-	WV	%2E2B
-	WV	%A9D0
+	ld	r4,r5
+	ld	r3,r5
+	add	r3,#%0030
+	ldb	@r2,rl3
+	inc	r13,#1
+L15:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFEC
 	WV	%8E00
 	WV	%20
-	WV	%EECE
-	WV	%B0B
-	WV	B50
-	WV	%EF25
-	WV	%A1C2
-	WV	%A9C0
-	WV	%A1B3
-	WV	%A9B0
-	WV	%203C
-	WV	%8844
-	WV	%2E2C
-	WV	%E8F5
+	jr	ne,L9001
+L17:
+	cp	r11,#%50+L10
+	jr	uge,L19
+	ld	r2,r12
+	inc	r12,#1
+	ld	r3,r11
+	inc	r11,#1
+	ldb	rl4,@r3
+	xorb	rh4,rh4
+	ldb	@r2,rl4
+	jr	L17
+L14:
 	WV	%4FE4
 	WV	%8003
 	WV	%4
 	WV	%8E00
 	WV	%20
-	WV	%E217
-	WV	%E807
+	jr	le,L19
+	jr	L21
+L9003:
 	WV	%4FE4
 	WV	%8003
 	WV	%FFE4
 	WV	%4FEC
 	WV	%8003
 	WV	%4
-	WV	%ABD0
+	dec	r13,#1
+L21:
 	WV	%4FE4
 	WV	%8003
 	WV	%4
 	WV	%4F04
 	WV	%40B3
-	WV	D0
+	WV	L6000
 	WV	%4FEC
 	WV	%8003
 	WV	%FFE4
+$DATA
+$SECTION c__d
+I
+L6004:
+WV %3FF0;WV %0;WV %0;WV %0
+$CODE
 	WV	%4F04
 	WV	%8103
-	WV	D10
+	WV	L6004
 	WV	%8E00
 	WV	%4120
-	WV	%E1EA
-	WV	%61EB
-	WV	%C
-	WV	%10B
-	WV	buf
-	WV	%4DE4
-	WV	%12
-	WV	%EE01
-	WV	%81DB
-	WV	%61E2
-	WV	%E
-	WV	%2F2D
-	WV	%B0B
-	WV	buf
-	WV	%EF06
-	WV	%4C08
-	WV	buf
-	WV	%2102
-	WV	buf
-	WV	%5E08
-	WV	cret
-	WV	%8BBC
-	WV	%EB2C
-	WV	%B0C
-	WV	B50
-	WV	%EF29
+	jr	lt,L9003
+L19:
+	ld	r11,%000C(r14)
+	add	r11,#L10
+	test	%0012(r14)
+	jr	ne,L23
+	add	r11,r13
+L23:
+	ld	r2,%000E(r14)
+	ld	@r2,r13
+	cp	r11,#L10
+	jr	uge,L25
+	clrb	L10
+L9004:
+	ld	r2,#L10
+	jp	cret
+L25:
+	cp	r12,r11
+	jr	ugt,L26
+	cp	r12,#%50+L10
+	jr	uge,L26
 	WV	%4FE4
 	WV	%8003
 	WV	%4
 	WV	%4F04
 	WV	%40B3
-	WV	D0
+	WV	L6000
 	WV	%4FEC
 	WV	%8003
 	WV	%4
-	WV	%A1E2
-	WV	%102
-	WV	%FFE4
-	WV	%93F2
-	WV	%ABF7
+	ld	r2,r14
+	add	r2,#%FFE4
+	push	@r15,r2
+	dec	r15,#8
 	WV	%FFC
 	WV	%8003
-	WV	%5F00
-	WV	_modf
-	WV	%A9F9
+	call	_modf
+	inc	r15,#10
 	WV	%4FEC
 	WV	%8003
 	WV	%4
-	WV	%A1C2
-	WV	%A9C0
+	ld	r2,r12
+	inc	r12,#1
 	WV	%4FE4
 	WV	%8203
 	WV	%FFE4
@@ -278,77 +299,49 @@ _cvt:
 	WV	%8421
 	WV	%8F58
 	WV	%C001
-	WV	%A154
-	WV	%A153
-	WV	%103
-	WV	%30
-	WV	%2E2B
-	WV	%E8D2
-	WV	%B0B
-	WV	B50
-	WV	%E703
-	WV	%4C08
-	WV	B4F
-	WV	%E8C8
-	WV	%A1BC
-	WV	%20BA
-	WV	%8822
-	WV	%A924
-	WV	%2EBA
-	WV	%E817
-	WV	%ABB0
-	WV	%A1B2
-	WV	%2820
-	WV	%E813
-	WV	%CB5
-	WV	%3030
-	WV	%B0B
-	WV	buf
-	WV	%EBF7
-	WV	%CB5
-	WV	%3131
-	WV	%61E2
-	WV	%E
-	WV	%2920
-	WV	%4DE4
-	WV	%12
-	WV	%EE06
-	WV	%B0C
-	WV	buf
-	WV	%E302
-	WV	%CC5
-	WV	%3030
-	WV	%A9C0
-	WV	%20BA
-	WV	%8822
-	WV	%B02
-	WV	%39
-	WV	%EBE8
-	WV	%CC8
-	WV	%E8A4
-end _ecvt
+	ld	r4,r5
+	ld	r3,r5
+	add	r3,#%0030
+	ldb	@r2,rl3
+	jr	L25
+L26:
+	cp	r11,#%50+L10
+	jr	ult,L27
+	clrb	%4F+L10
+	jr	L9004
+L27:
+	ld	r12,r11
+	ldb	rl2,@r11
+	xorb	rh2,rh2
+	inc	r2,#5
+	ldb	@r11,rl2
+	jr	L28
+L9006:
+	dec	r11,#1
+	ld	r2,r11
+	incb	@r2,#1
+	jr	L28
+L9008:
+	ldb	@r11,#%30
+	cp	r11,#L10
+	jr	ugt,L9006
+	ldb	@r11,#%31
+	ld	r2,%000E(r14)
+	inc	@r2,#1
+	test	%0012(r14)
+	jr	ne,L28
+	cp	r12,#L10
+	jr	ule,L33
+	ldb	@r12,#%30
+L33:
+	inc	r12,#1
+L28:
+	ldb	rl2,@r11
+	xorb	rh2,rh2
+	cp	r2,#%0039
+	jr	ugt,L9008
+	clrb	@r12
+	jr	L9004
+end _cvt
 I
-D0:
-WV	%4024
-WV	%0
-WV	%0
-WV	%0
-D8:
-WV	%3F9E
-WV	%B851
-WV	%EB85
-WV	%1EB8
-D10:
-WV	%3FF0
-WV	%0
-WV	%0
-WV	%0
-$SECTION BSS_B
-I
-buf:
-$REL	$+%4F
-B4F:
-$REL	$+%1
-B50:
-$SDEFAULT
-end ecvt_
+end c_

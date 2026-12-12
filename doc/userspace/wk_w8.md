@@ -5,6 +5,9 @@ Werkzeug: `tools/userspace/wk_w8.py` (Gastlaeufe, Vergleich, Archiv), `tools/use
 
 ## 1. Ergebnis
 
+**Nachtrag W8b (2026-12-12, `wk_w8b.md`)**: mit dem `as`-Variante `asx` (`~f`-Regel), echten Quellen fuer die fuenf A-Glieder und `ar q` mit den Gliedterminen ist **`libc.a` im Gast bytegleich** (140 von 140 Gliedern G).
+`crt0.o`/`mcrt0.o` bleiben E.  Die Zahlen unten sind der Stand vom 2026-11-18.
+
 * **`/usr/lib/libc.a`** (71914 B, 140 Glieder): **111 Glieder G** (Objektdatei bytegleich zur Diskette), 24 E, 5 A, 0 F.  Das **Archiv als Ganzes ist nicht G** (nur ein Teil der Glieder ist G; Reihenfolge, Gliedkoepfe, Auffuellbytes sind aber gleich, Abschnitt 4).
 * Je Klasse: **C-Glieder (77)**: 53 G, 24 E; **Assembler-Glieder (63)**: 58 G, 5 A.  `crt0.o` (200 B) und `mcrt0.o` (548 B): **E** (Text, Daten, BSS, Relokation, Exporte gleich; nur der Wert zweier Abschnittssymbole `BSS_B`/`crt0_s_d` bzw. `mcrt0_s_` ist im Original 0x34/0xB4, bei uns 0).
 * Klassen: **G** Objektdatei bytegleich; **E** Text/Daten/BSS und alle Relokationsworte gleich, nur der *Wert* der `~f`-Symbole (Funktionsmarken der Debugtabelle) bzw. der Abschnittssymbole weicht ab; **A** Text/Daten/BSS und Relokation gleich, aber die Symboltabelle (Reihenfolge, lokale Marken) weicht ab, Quelle = Datenworte.

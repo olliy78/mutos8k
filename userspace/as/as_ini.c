@@ -178,7 +178,13 @@ struct sym *b;
 	case 0:
 		secsave();
 		a->s_t = 2;
+#ifdef ASX
+		/* W8b: variant asx (assembler state that built the shipped libc.a): a label before the entry marker (the `~~f:`
+		   debug label of cc's output) gets the TEXT location counter, wherever the current section is */
+		a->s_v = sectab[2].se_pc;
+#else
 		a->s_v = g9046;
+#endif
 		break;
 	case 1:
 		p = (char *)a;

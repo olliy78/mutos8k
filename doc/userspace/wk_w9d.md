@@ -46,6 +46,8 @@ Die Zeilen sind in `( ... ) >>/L 2>&1;echo ENDE""N` eingepackt (Meldungen landen
 
 ## 5. Abweichungen und Offenes
 
+* **Nachtrag W8b (2026-12-12, `wk_w8b.md`)**: `libc.a` ist inzwischen bytegleich; offen bleiben nur `crt0.o`/`mcrt0.o`.
+
 * **R130-Befund**: Mit einer `libc.a`, in der `popen` und `system` ohne R130 uebersetzt waren (erste Fassung), lieferte `w9c.py alles` mit dem neuen Satz **54 von 55** (`tar` 2 Byte verschieden: `tar` linkt `system` aus der neuen `libc.a`, die zwei Bytes (Dateioffset 6599 und 6601) sind die Operanden zweier `inc SP,#n`-Befehle: `0xF9` statt `0xF7` und `0xF5` im Original, das Muster von R130).  Behoben: `popen`/`system` mit `xcc -O -Xb` und `c2xc0` (die Variante, die R130 hat).
 * `crt0.o`/`mcrt0.o`: Abschnittssymbolwerte (Original-`as` anderer Stand, `wk_w8.md` Nr. 7).
 * Gliedzeitstempel in `libc.a` und alle mtime: Datum des Gastes.
