@@ -92,6 +92,10 @@ tests/          pytest; guest tests are marked `gast` and skip (exit 77 / pytest
 
 ## Branch `mutos-plus` (this branch)
 
+**Fundamental rule: code changes are allowed on `mutos-plus`, but every change must be backed by tests.**  This is what separates the branch from
+`main`, where the reconstruction must stay byte-identical to the original MUTOS 8000.  Here only the function counts, and the regression set
+(plan 60, stages 0-3) and the guest tests prove it: no change without a test that shows it (a fix: a test that is red without it) and without a green run of the stages below.
+
 Goal here is a **working, changeable system**, not byte-identity: the kernel is built entirely in the guest from checked-in sources,
 without host steps and without the c2 model, and must match the original *functionally* (boot, work tests, `ps`/`pstat`/`lp`, fixpoint
 of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.

@@ -15,6 +15,10 @@ Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* (aus Quelle gelesen, nic
 
 ## 2. Regeln fuer den Branch
 
+**Grundregel (Projektinhaber, 2026-12-12): Codeaenderungen sind in `mutos-plus` erlaubt, muessen aber immer durch Tests abgesichert sein.**  Das unterscheidet
+den Branch von `main`, wo die Rekonstruktion bytegleich zum Original MUTOS 8000 bleiben muss.  Hier zaehlt die Funktion; Nachweis sind der Regressionssatz
+(Plan 60, Stufen 0-3) und die Gasttests.  Jede Aenderung bringt mindestens einen Test (ein Fehler: einen, der ohne die Behebung rot ist).
+
 1. **Fluss nur `main` -> `mutos-plus`**, regelmaessig per Merge; nie zurueck.  Was das Original betrifft (Werkzeuge, Pipeline, Herkunftsbefunde,
    Korrekturen am rekonstruierten Quelltext, Doku zum Original), entsteht auf `main` und kommt per Merge hierher.  Hier entsteht nur, was vom Original abweicht.
 2. **Konflikte klein halten:** Umbauten in eigene Dateien oder klar abgegrenzte Stellen.  Was `main` noch oft aendert (Userspace-Pipeline,
