@@ -14,6 +14,7 @@ Verweise auf `k1520emu: <pfad>` zeigen in das Emulatorprojekt (`~/projects/a5120
 7. `userspace/README.md` -- Stand der Userspace-Programme (Originale bytegleich, Werkzeugkette), mit den Plaenen
    `plan/44_userspace_cmd.md`, `plan/52_werkzeugkette.md`.
 8. `werkzeugkette/` und `kernel/` -- Einzelheiten, bei Bedarf.
+9. `from_scratch/README.md` -- **MUTOS 8000 from Scratch**: Baubuch im Stil von "Linux from Scratch" (Diskettensatz -> 55 Programme und Kernel im Gast -> MKERN -> Boot).
 
 ## Verzeichnisse
 
@@ -27,6 +28,7 @@ Verweise auf `k1520emu: <pfad>` zeigen in das Emulatorprojekt (`~/projects/a5120
 | `werkzeugkette/` | `k1_cc_im_gast.md` (cc/as/ld im Gast), `as_dialekt.md`, `objformat.md` (a.out/Archiv; `libc_signaturen.txt`), `make.md` (unser `make`), `hostc2.md` (c2 als Host-Programm: Experimente, Korpus, Arbeitsweise Quellform/c2x-Regel) |
 | `referenz/` | Kopien aus dem Emulatorprojekt: `a5120_16.md` (EM256/U8001), `em1024.md` (1-MB-Modul), `udos_diskettenformat.md`. Original und Pflege bleiben im Emulator (`k1520emu: doc/design/17_a5120_16.md`, `k1520emu: doc/design/42_*`, `k1520emu: doc/udos_diskettenformat.md`) |
 | `userspace/` | `README.md` (Stand, Herkunftstabellen, Stolpersteine, c2-Gegenprobe), `pipeline.md` (Rueckbau-Pipeline), je Arbeitspaket ein Dokument: `cmd_*` (Originalprogramme, Plan 44), `erg_e0`/`erg_e3a` (yacc als Werkzeug; die uebrigen V7-Ergaenzungen liegen im Branch `mutos-plus`), `wk_*` (Werkzeugkette, Plan 52), dazu `sh.md`, `init.md`, `libc_alt.md` u. a. |
+| `from_scratch/` | **MUTOS 8000 from Scratch** (Deutsch): Baubuch, Schritt fuer Schritt vom Diskettensatz zum selbstgebauten System; `README.md` = Inhaltsverzeichnis, je Kapitel/Phase eine Datei (Voraussetzungen, Diskettensatz, Grundtechniken, Phasen 1-8, Pruefen, `w9c.py alles`, Anhang) |
 | `disketten/` | noch leer (Diskettenbau steht in `../tools/disks/README.md`) |
 
 ## Werkzeuge
