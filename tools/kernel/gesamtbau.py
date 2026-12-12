@@ -665,10 +665,10 @@ BOOTTEST = [
 ]
 
 
-def boot_pruefen(arbeit, kernel_bytes, frist=20_000_000_000):
+def boot_pruefen(arbeit, kernel_bytes, frist=20_000_000_000, lade=None):
     """Bootet den Kernel (BOOT MUTOS), meldet sich als root an und fuehrt kleine Arbeitstests aus; gibt {name: text} zurueck."""
     import gast_as
-    lade = ladediskette(arbeit, kernel_bytes)
+    lade = lade or ladediskette(arbeit, kernel_bytes)     # lade: ready boot disk (e.g. installed by MKERN, W9c2f)
     quellen = {"t.c": "int f(a)\nint a;\n{\n\treturn a + 1;\n}\n",
                "t2.c": "main()\n{\n\tint i, s;\n\ts = 0;\n\tfor (i = 1; i <= 100; i++)\n\t\ts += i;\n"
                        "\tprintf(\"summe = %d\\n\", s);\n}\n",
