@@ -191,6 +191,11 @@ Reihenfolge danach:
    *W8b erledigt 2026-12-12 (`wk_w8b.md`, Branch `us-wk-w8b`)*: **`libc.a` bytegleich** (71914 B, 140 Glieder samt Koepfen) im Gast; `~f`-Regel = Bauvariante `asx` (`as_ini.c`, `-DASX`, 2 Byte Unterschied zum `as`, w9c-Job `instage_asx`); `fltpr frexp ldexp` als Befehlsquellen,
    `ecvt atof` in Compilerausgabe-Form (`c1` stirbt im Gast mit SIGILL, wohl EPA im Emulator); Gliedtermine `libc.dates` + `settime` + `ar q`.  Neue `usr`/`cc2`: `w9d.py vergleich` 0 Fehler, `w9c.py alles` **55/55**, Kernel ok.
    **Offen: `crt0.o`/`mcrt0.o`** (Wert der Abschnittssymbole 0x34/0xB4, Regel des aelteren `as` nicht gefunden; Messungen und eine verworfene Hypothese in `wk_w8b.md` 5).
+   *W8c (Auftrag Projektinhaber 2026-12-13, vor W11): `crt0.o`/`mcrt0.o` bytegleich.*  Nach W8b weichen beide je 2 B ab: der Wert eines
+   Abschnittssymbols ist im Original die Gesamtgroesse (0x34 bzw. 0xB4), bei uns 0; in allen 140 libc-Gliedern ist er 0.  Eine `asx`-Regel
+   "Modul endet in `$SECTION`" blieb im Gast wirkungslos (Ursache ungeklaert).  Vorgehen: Regel an weiteren Objekten desselben aelteren
+   `as` bestimmen (Orakel), Wirkungslosigkeit des W8b-Versuchs klaeren, Quellform von `crt0.s`/`mcrt0.s` pruefen.  Keine Sonderregel nur
+   fuer diese zwei Dateien; ohne Beleg bleibt die Abweichung dokumentiert.
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)
