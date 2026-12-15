@@ -1,0 +1,17 @@
+/v7/in/fs.img 21
+r=0
+clearing 2
+img 21
+img 21
+img 21
+r=0
+isize = 64
+m/n = 3 500
+big 189
+/v7/in/fs.img 21
+cannot open nofile
+r=0
+read error 1
+count = 0; errno = 25
+r=0
+PROBE-ENDE

@@ -217,11 +217,13 @@ Die Groessen der 55 Originale gelten auch fuer den Bau auf `mutos-plus`: er ist 
 "Funktionstest" heisst: ein Gasttest, der das Programm ausfuehrt und die Ausgabe/Wirkung auswertet.  Die Bytegleichheit zum Original (`xccalle`) gilt hier **nicht** als Funktionstest: sie bricht mit Profil `s`/`p` weg (Plan 53 §1 Ziel 3).
 Grundlage ist eine Durchsicht der Tests (`tests/test_plus_cpa_*.py`, `tools/plus/kregress_katalog.py`, `tools/plus/gastbau.py`, `userspace/ergaenzung/*/test`, `userspace/make/test`) auf Aufrufe des Programms; *abgeleitet* (rg nach dem Namen, Treffer von Hand geprueft), nicht durch Lauf bestaetigt.
 
-Seit B2 Schritt 1 haben `chmod kill ln wc size pwd mknod who mv nm strip chown pr ar od cp date sync` eine Laufprobe (`doc/plus/laufprobe.md`); die Listen hier sind der Stand B0.
+**Stand B2 Schritt 2 (2026-12-12):** 44 der 56 Programme haben eine Laufprobe (`doc/plus/laufprobe.md` §3); damit sind alle Luecken der B0-Liste
+geschlossen: `chmod kill ln wc size pwd mknod who mv nm strip chown pr ar od cp date sync` (Schritt 1) sowie `passwd ed hex convert mt tar adb
+stty nroff` und die nur indirekt oder ohne tauschbares Binary getesteten `cat echo ls cmp dd mkdir rm rmdir sh mkfs icheck dcheck ncheck clri df
+mount umount` (Schritt 2).  Ohne Probe, mit anderem Test: `ps pstat` (kregress `b10 pp pi pf`, k65), `login init getty` (Boot-Test),
+`cc c0 c1 c2 cpp as ld` (Selbstbau-Fixpunkt, Arbeitstests; Begruendung `laufprobe.md` §3a).  Die Spalte "Funktionstest" der Tabellen oben ist der
+Stand B0.  `mt` ist nur bis zum `ioctl` pruefbar (kein Bandgeraet).
 
-**Originale ohne jeden Test (nein):** `chmod`, `kill`, `ln`, `wc`, `size`, `pwd`, `mknod`, `who`, `mv`, `nm`, `strip`, `chown`, `pr`, `passwd`, `ed`, `hex`, `convert`, `mt`, `tar`, `adb`, `stty`, `nroff` (22 von 56; `nroff` ohne Quelle).
-**Nur indirekt oder schwach (B2 sollte nachbessern):** `ar` (nur als Hilfsmittel im Test `ranlib`), `od` (nur Hilfsmittel in `col`/`tabs`), `cp` (Hilfswerkzeug in kregress), `date` (Arbeitstest b6 prueft nur "nicht leer"), `sync` (Wirkung nur indirekt).
-**Mit Test, aber schwach geprueft:** `pstat -i`/`-f` (nur "nicht leer"), Arbeitstest b11 (Drucker), b6.
 **Ergaenzungen:** alle 59 `userspace/ergaenzung/*` haben `test/befehle.sh` + `erwartet.txt` (`erg.py test`, `tests/test_erg.py`); schwach: `tty` (nur ohne Terminal), `time` und `nice` (nur Aufruf/Exitstatus), `look` (ohne Woerterbuch), `find` (Erwartung = Gastausgabe), `du` (nur Dateizweig), `diffh` (nicht testbar), `file` (keine Z8000-Programme).  `erg.py stand`: alle 59 Bauten `aktuell` (*gemessen* 2026-12-12; sagt nichts ueber den Testerfolg, den kein Lauf hier bestaetigt).
 **Werkzeugkette:** `cc c0 c1 c2 as ld cpp` laufen im Test `cc -c`/`cc -O` (b4, b8, b9) und im Selbstbau-Fixpunkt (`test_plus_selbstbau.py -k lang`); es gibt **keinen** Test, der eine einzelne Stufe (z. B. `c2` allein gegen Soll-Ausgabe) pruefte -- Ausnahme Host: `tests/test_hostc2.py`, `test_c2x_*.py` (c2/c2x am Korpus).  `xcc` und `c2x` sind nur ueber Bytegleichheit (`xccalle`) belegt.
 **Eigenbau `make`:** Arbeitstest `userspace/make/test` (README "Gast-Bau und Pruefung"), nicht in pytest.

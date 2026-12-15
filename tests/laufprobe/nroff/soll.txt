@@ -1,0 +1,158 @@
+Cannot open /usr/lib/term/tab1152
+r=255
+condition true
+r=0
+0000000                                                       C   e   n
+0000020   t   e   r   e   d       T   i   t   l   e  \n                
+0000040                                           S   e   c   o   n   d
+0000060       L   i   n   e  \n  \n   T   h   i   s       i   s       a
+0000100       p   a   r   a   g   r   a   p   h       o   f       t   e
+0000120   x   t           t   h   a   t           n   r   o   f   f  \n
+0000140   h   a   s           t   o           f   i   l   l           a
+0000160   n   d           a   d   j   u   s   t           t   o        
+0000200   t   h   e       l   i   n   e  \n   l   e   n   g   t   h    
+0000220   o   f       f   o   r   t   y       c   h   a   r   a   c   t
+0000240   e   r   s   ,       s   o       t   h   a   t           s   e
+0000260   -  \n   v   e   r   a   l           o   u   t   p   u   t    
+0000300       l   i   n   e   s           a   p   p   e   a   r        
+0000320   w   i   t   h       e   x   t   r   a  \n   b   l   a   n   k
+0000340   s       b   e   t   w   e   e   n       t   h   e       w   o
+0000360   r   d   s   .  \n   N   o   w       l   e   f   t       a   d
+0000400   j   u   s   t   e   d       t   e   x   t       w   h   i   c
+0000420   h       a   g   a   i   n       i   s  \n   l   o   n   g    
+0000440   e   n   o   u   g   h       t   o       b   e       f   i   l
+0000460   l   e   d       o   v   e   r       m   o   r   e       t   h
+0000500   a   n  \n   o   n   e       l   i   n   e       o   f       o
+0000520   u   t   p   u   t   .  \n  \n                       T   e   m
+0000540   p   o   r   a   r   y       i   n   d   e   n   t       o   f
+0000560       f   i   v   e       f   o   r       o   n   e  \n   l   i
+0000600   n   e       o   f       t   h   i   s       p   a   r   a   g
+0000620   r   a   p   h   ,       t   h   e   n       t   h   e       n
+0000640   o   r   m   a   l  \n   l   e   f   t       m   a   r   g   i
+0000660   n       a   g   a   i   n   .  \n                            
+0000700       I   n   d   e   n   t   e   d       b   y       e   i   g
+0000720   h   t       c   o   l   u   m   n   s   ,       w   i   t   h
+0000740  \n                                   a       l   o   n   g    
+0000760   w   o   r   d       a   n   t   i   d   i   s   e   s   t   a
+0001000   b   l   i   s   h   m   e   n   -  \n                        
+0001020           t   a   r   i   a   n   i   s   m       t   h   a   t
+0001040       n   e   e   d   s       h   y   p   h   e   n   a   -  \n
+0001060                                   t   i   o   n   .  \n   n   o
+0001100       f   i   l   l               k   e   e   p   s            
+0001120       s   p   a   c   e   s  \n   a   n   d       l   i   n   e
+0001140   s  \n  \n               M   a   c   r   o       a   n   d    
+0001160   s   t   r   i   n   g   :       M   U   T   O   S       r   u
+0001200   n   s       o   n       t   h   e  \n   Z   8   0   0   0   .
+0001220  \n   R   e   g   i   s   t   e   r       a   b       i   s    
+0001240   4   2   ,       r   o   m   a   n       0   .  \n   a        
+0001260                               b                                
+0001300       c                                       d  \n            
+0001320                                                               d
+0001340   o   n   e  \n   y   e   s  \n  \n  \n  \n  \n  \n  \n  \n  \n
+0001360  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n
+0001400  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n
+0001416
+r=0
+0000000  \n  \n  \n  \n  \n  \n  \n  \n  \n                            
+0000020                                                                
+0000040       A       S   m   a   l   l       T   e   s   t  \n 033   [
+0000060   2   u                                                        
+0000100                                           A       S   m   a   l
+0000120   l       T   e   s   t  \n 033   [   2   u                    
+0000140                                                                
+0000160               A       S   m   a   l   l       T   e   s   t  \n
+0000200  \n  \n                                                        
+0000220                                                       N   o   b
+0000240   o   d   y  \n  \n  \n  \n  \n  \n  \n   H   e   a   d   i   n
+0000260   g  \n 033   [   2   u   H   e   a   d   i   n   g  \n 033   [
+0000300   2   u   H   e   a   d   i   n   g  \n  \n                    
+0000320   F   i   r   s   t       p   a   r   a   g   r   a   p   h    
+0000340   o   f       t   h   e       m   s           p   a   c   k   a
+0000360   g   e   ,           l   o   n   g           e   n   o   u   g
+0000400   h           t   h   a   t  \n   n   r   o   f   f       h   a
+0000420   s       t   o       f   i   l   l       m   o   r   e       t
+0000440   h   a   n       o   n   e       l   i   n   e       o   f    
+0000460   t   h   e       o   u   t   p   u   t       p   a   g   e    
+0000500   w   i   t   h  \n   t   h   e   s   e       w   o   r   d   s
+0000520   .  \n  \n   a   )               I   t   e   m       t   e   x
+0000540   t   .  \n  \n   L   a   s   t       p   a   r   a   g   r   a
+0000560   p   h   .  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n
+0000600  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n
+0000620  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n  \n            
+0000640                                                                
+0000660               1   .       J   a   n   u   a   r       1   9   8
+0000700   7  \n  \n  \n
+0000704
+second file with three lines and no more
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Cannot open nofile
+r=2
+Cannot open /usr/lib/term/tabnone
+r=255
+Cannot open /usr/lib/term/tab37
+r=255
+PROBE-ENDE

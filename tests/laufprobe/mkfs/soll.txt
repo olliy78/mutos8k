@@ -1,0 +1,141 @@
+isize = 16
+m/n = 3 500
+r=0
+img:
+files      2 (r=1,d=1,b=0,c=0)
+used       1 (i=0,ii=0,iii=0,d=1)
+free      55
+missing    0
+img:
+img:
+-rw-rw-r-- 1 root    12288 <ZEIT> img
+/v7/in/echo: too big
+m/n = 3 500
+r=0
+img2:
+files      7 (r=3,d=2,b=1,c=1)
+used       5 (i=0,ii=0,iii=0,d=5)
+free      28
+missing    0
+img2:
+img2:
+2	/./.
+2	/../.
+3	/f
+4	/s/.
+6	/c
+7	/b
+4	/s/./.
+2	/s/../.
+5	/s/g
+-rw-rw-r-- 1 root    10752 <ZEIT> img2
+1+0 records in
+1+0 records out
+14+0 records in
+14+0 records out
+0000000  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0001000   t   h   e       q   u   i   c   k       b   r   o   w   n    
+0001020   f   o   x  \n   j   u   m   p   s       o   v   e   r       t
+0001040   h   e       l   a   z   y       d   o   g  \n  \n   a   l   p
+0001060   h   a       b   e   t   a       g   a   m   m   a       d   e
+0001100   l   t   a  \n  \t   i   n   d   e   n   t   e   d       l   i
+0001120   n   e  \n   1   2   3   4   5   6   7   8   9   0  \n  \0  \0
+0001140  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0004000   l   i   n   e       0   1       o   f       t   h   e       l
+0004020   o   n   g       i   n   p   u   t       f   i   l   e  \n   l
+0004040   i   n   e       0   2       o   f       t   h   e       l   o
+0004060   n   g       i   n   p   u   t       f   i   l   e  \n   l   i
+0004100   n   e       0   3       o   f       t   h   e       l   o   n
+0004120   g       i   n   p   u   t       f   i   l   e  \n   l   i   n
+0004140   e       0   4       o   f       t   h   e       l   o   n   g
+0004160       i   n   p   u   t       f   i   l   e  \n   l   i   n   e
+0004200       0   5       o   f       t   h   e       l   o   n   g    
+0004220   i   n   p   u   t       f   i   l   e  \n   l   i   n   e    
+0004240   0   6       o   f       t   h   e       l   o   n   g       i
+0004260   n   p   u   t       f   i   l   e  \n   l   i   n   e       0
+0004300   7       o   f       t   h   e       l   o   n   g       i   n
+0004320   p   u   t       f   i   l   e  \n   l   i   n   e       0   8
+0004340       o   f       t   h   e       l   o   n   g       i   n   p
+0004360   u   t       f   i   l   e  \n   l   i   n   e       0   9    
+0004400   o   f       t   h   e       l   o   n   g       i   n   p   u
+0004420   t       f   i   l   e  \n   l   i   n   e       1   0       o
+0004440   f       t   h   e       l   o   n   g       i   n   p   u   t
+0004460       f   i   l   e  \n   l   i   n   e       1   1       o   f
+0004500       t   h   e       l   o   n   g       i   n   p   u   t    
+0004520   f   i   l   e  \n   l   i   n   e       1   2       o   f    
+0004540   t   h   e       l   o   n   g       i   n   p   u   t       f
+0004560   i   l   e  \n   l   i   n   e       1   3       o   f       t
+0004600   h   e       l   o   n   g       i   n   p   u   t       f   i
+0004620   l   e  \n   l   i   n   e       1   4       o   f       t   h
+0004640   e       l   o   n   g       i   n   p   u   t       f   i   l
+0004660   e  \n   l   i   n   e       1   5       o   f       t   h   e
+0004700       l   o   n   g       i   n   p   u   t       f   i   l   e
+0004720  \n   l   i   n   e       1   6       o   f       t   h   e    
+0004740   l   o   n   g       i   n   p   u   t       f   i   l   e  \n
+0004760   l   i   n   e       1   7       o   f       t   h   e       l
+0005000  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0007000   o   n   g       i   n   p   u   t       f   i   l   e  \n   l
+0007020   i   n   e       1   8       o   f       t   h   e       l   o
+0007040   n   g       i   n   p   u   t       f   i   l   e  \n   l   i
+0007060   n   e       1   9       o   f       t   h   e       l   o   n
+0007100   g       i   n   p   u   t       f   i   l   e  \n   l   i   n
+0007120   e       2   0       o   f       t   h   e       l   o   n   g
+0007140       i   n   p   u   t       f   i   l   e  \n   l   i   n   e
+0007160       2   1       o   f       t   h   e       l   o   n   g    
+0007200   i   n   p   u   t       f   i   l   e  \n   l   i   n   e    
+0007220   2   2       o   f       t   h   e       l   o   n   g       i
+0007240   n   p   u   t       f   i   l   e  \n   l   i   n   e       2
+0007260   3       o   f       t   h   e       l   o   n   g       i   n
+0007300   p   u   t       f   i   l   e  \n   l   i   n   e       2   4
+0007320       o   f       t   h   e       l   o   n   g       i   n   p
+0007340   u   t       f   i   l   e  \n   l   i   n   e       2   5    
+0007360   o   f       t   h   e       l   o   n   g       i   n   p   u
+0007400   t       f   i   l   e  \n   l   i   n   e       2   6       o
+0007420   f       t   h   e       l   o   n   g       i   n   p   u   t
+0007440       f   i   l   e  \n   l   i   n   e       2   7       o   f
+0007460       t   h   e       l   o   n   g       i   n   p   u   t    
+0007500   f   i   l   e  \n   l   i   n   e       2   8       o   f    
+0007520   t   h   e       l   o   n   g       i   n   p   u   t       f
+0007540   i   l   e  \n   l   i   n   e       2   9       o   f       t
+0007560   h   e       l   o   n   g       i   n   p   u   t       f   i
+0007600   l   e  \n   l   i   n   e       3   0       o   f       t   h
+0007620   e       l   o   n   g       i   n   p   u   t       f   i   l
+0007640   e  \n  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0007660  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0012000  \0 004   .  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0012020  \0 002   .   .  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0012040  \0 005   g  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0012060  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0015000  \0 002   .  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0015020  \0 002   .   .  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0015040  \0 003   f  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0015060  \0 004   s  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0015100  \0 006   c  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0015120  \0 007   b  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+0015140  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0016000
+isize = 32
+m/n = 5 10
+r=0
+img3:
+files      2 (r=1,d=1,b=0,c=0)
+used       1 (i=0,ii=0,iii=0,d=1)
+free      93
+missing    0
+usage: mkfs filsys proto/size [ m n ]
+r=1
+notanumber: cannot open
+r=1
+isize = 8
+m/n = 3 500
+2/65536: bad ratio
+r=1
+/nodir/img: cannot create
+r=1
+PROBE-ENDE

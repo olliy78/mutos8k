@@ -1,0 +1,19 @@
+r=0
+drwxrwxr-x 2 root       32 <ZEIT> d
+total 2
+drwxrwxr-x 2 root       32 <ZEIT> .
+drwxrwxr-x 3 root       48 <ZEIT> ..
+r=0
+total 3
+drwxrwxr-x 3 root       48 <ZEIT> d
+drwxrwxr-x 2 root       32 <ZEIT> f
+drwxrwxr-x 2 root       32 <ZEIT> g
+mkdir: cannot make directory d
+r=1
+mkdir: cannot access nodir/.
+r=1
+mkdir: cannot access /v7/in/a.txt/.
+r=1
+mkdir: arg count
+r=1
+PROBE-ENDE

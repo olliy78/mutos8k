@@ -1,0 +1,79 @@
+930
+line 01 of the long input file
+line 02 of the long input file
+line 03 of the long input file
+line 30 of the long input file
+30
+30
+?
+line 02 of the long input file
+?
+?
+?
+?
+line 01 of the long input file
+line 02 of the long input file
+line 03 of the long input file
+ilne 01 of the long input file
+<>line 02 of the long input file
+line 03 of the long input file END
+appended 1
+appended 2
+first
+ilne 01 of the long input file
+first
+changed
+<>line 02 of the long input file
+changed
+<>line 02 of the long input file
+line 03 of the long input file END
+line 05 of the long input file
+line 06 of the long input file
+changed
+<>line 02 of the long input file
+line 04 of the long input file
+changed
+<>line 02 of the long input fileline 04 of the long input file
+changed
+changed
+appended 1
+appended 2
+?
+changEd
+changEd
+appEndEd 1
+appEndEd 2
+?
+f
+other
+38
+38
+r=0
+changEd
+changEd
+appEndEd 1
+appended 2
+-rw-rw-r-- 1 root       38 <ZEIT> g
+?
+41
+?
+?
+?
+?
+?
+?
+Entering encrypting mode!
+?Input not tty
+?
+r=0
+?nofile
+?
+94
+the quick brown fox
+94
+shell
+!
+?/nodir/x
+r=0
+line 01 of the long input file
+PROBE-ENDE

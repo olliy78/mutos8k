@@ -1,0 +1,170 @@
+speed 0 baud
+erase = DEL; kill = '^U'
+crmod echo -tabs scope 
+
+width	80
+length	23
+
+r=0
+speed 1200 baud
+erase = DEL; kill = '^U'
+crmod echo -tabs scope 
+
+width	80
+length	23
+
+speed 1200 baud
+erase = '^X'; kill = '^U'
+crmod -tabs scope 
+
+width	80
+length	23
+
+speed 1200 baud
+erase = '^X'; kill = '^U'
+even odd raw crmod lcase -tabs cbreak scope 
+
+width	80
+length	23
+
+speed 1200 baud
+erase = '^X'; kill = '^U'
+crmod -tabs scope 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+width	100
+length	30
+
+speed 1200 baud
+erase = DEL; kill = '^U'
+-tabs indctl tandem 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+width	100
+length	30
+
+speed 4800 baud
+erase = DEL; kill = '^U'
+even odd crmod echo -tabs scope 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+width	80
+length	24
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+crmod echo -tabs scope 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+width	80
+length	24
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo -tabs 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+width	72
+length	30
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase -tabs 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase -tabs 
+nldly	6
+crdly	5
+htdly	5
+vtdly	177
+
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase 
+nldly	6
+crdly	5
+htdly	5
+vtdly	177
+
+
+speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+
+input speed  300 baud
+output speed 9600 baud
+erase = DEL; kill = '^U'
+even odd crmod echo lcase 
+nldly	6
+crdly	10
+htdly	5
+vtdly	177
+
+
+input speed  300 baud
+output speed 9600 baud
+erase = '#'; kill = '@'
+even odd crmod echo lcase 
+nldly	3
+crdly	4
+htdly	2
+vtdly	1
+
+
+bs0 - no effect
+tab2 - no effect
+unknown mode: bogus
+r=0
+speed 0 baud
+erase = DEL; kill = '^U'
+crmod echo -tabs scope 
+
+width	80
+length	23
+
+PROBE-ENDE

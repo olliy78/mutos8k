@@ -1,0 +1,22 @@
+usage: mt [ -t tape ] command [ count ]
+r=1
+/dev/nrmt0: No such file or directory
+r=1
+mt: what's "bogus" ?
+r=1
+rewind 1 failed: Not a typewriter
+r=1
+fsf 3 failed: Not a typewriter
+r=1
+eof 1 failed: Not a typewriter
+r=1
+offline 1 failed: Not a typewriter
+r=1
+bsr 12 failed: No such device
+r=1
+nofile: No such file or directory
+r=1
+mt: what's "-t" ?
+r=1
+-rw-rw-r-- 1 root        0 <ZEIT> tape
+PROBE-ENDE

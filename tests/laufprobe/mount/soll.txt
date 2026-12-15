@@ -1,0 +1,46 @@
+ on 
+
+ on usr
+ on usr
+rk1 on /usr
+rk3 on /v7
+rk0 on /tmp
+r=0
+r=0
+bin
+include
+lib
+ on 
+
+ on usr
+rk1 on /usr
+ on usr
+rk1 on /usr
+rk3 on /v7
+rk0 on /tmp
+mount: Mount device busy
+r=1
+mount: No such file or directory
+r=1
+mount: No such file or directory
+r=1
+arg count
+r=1
+r=0
+ on 
+
+ on usr
+rk1 on /usr
+ on usr
+rk1 on /usr
+rk3 on /v7
+rk0 on /tmp
+bin
+include
+lib
+cp: cannot create /usr/b
+cp=1
+bin
+include
+lib
+PROBE-ENDE

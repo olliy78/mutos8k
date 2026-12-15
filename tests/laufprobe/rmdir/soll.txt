@@ -1,0 +1,18 @@
+r=0
+c
+rmdir: c not empty
+r=1
+r=0
+rmdir: nodir non-existent
+r=1
+rmdir: file not a directory
+r=1
+rmdir: cannot remove current directory
+r=1
+rmdir: arg count
+r=1
+rmdir: cannot remove current directory
+r=1
+file
+x
+PROBE-ENDE

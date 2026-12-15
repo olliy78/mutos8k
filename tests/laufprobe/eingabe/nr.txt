@@ -1,0 +1,42 @@
+.ll 40
+.ce 2
+Centered Title
+Second Line
+.sp
+This is a paragraph of text that nroff has to fill and adjust to
+the line length of forty characters, so that several output
+lines appear with extra blanks between the words.
+.br
+.ad l
+Now left adjusted text which again is long enough to be filled over
+more than one line of output.
+.sp
+.ti 5
+Temporary indent of five for one line of this paragraph, then the
+normal left margin again.
+.in 8
+Indented by eight columns, with a long word antidisestablishmentarianism
+that needs hyphenation.
+.in 0
+.nf
+no fill   keeps    spaces
+and lines
+.fi
+.ds nm MUTOS
+.de PP
+.sp
+.ti +3
+..
+.PP
+Macro and string: \*(nm runs on the Z8000.
+.nr ab 41
+.nr ab +1
+.br
+Register ab is \n(ab, roman \nx.
+.ta 10 20 30
+a	b	c	d
+.ce
+done
+.if 1 .tm condition true
+.ie 0 no
+.el yes

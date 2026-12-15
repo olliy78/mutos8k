@@ -1,0 +1,23 @@
+img:
+r=0
+img:
+    2 arg; 2/.
+    2 arg; 2/..
+    2 arg; 5/..
+clearing 4
+img2:
+     entries  link cnt
+4	1	0
+r=0
+clearing 3
+img3:
+     entries  link cnt
+3	1	0
+r=0
+cannot open nofile
+r=1
+Bad flag z
+cannot open -z
+img:
+r=2
+PROBE-ENDE

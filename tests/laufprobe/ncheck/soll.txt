@@ -1,0 +1,53 @@
+/v7/in/fs.img:
+3	/a
+4	/big
+5	/sub/.
+9	/null
+10	/rk9
+6	/sub/b
+7	/sub/prog
+8	/sub/deeper/.
+r=0
+/v7/in/fs.img:
+2	/./.
+2	/../.
+3	/a
+4	/big
+5	/sub/.
+9	/null
+10	/rk9
+5	/sub/./.
+2	/sub/../.
+6	/sub/b
+7	/sub/prog
+8	/sub/deeper/.
+8	/sub/deeper/./.
+5	/sub/deeper/../.
+/v7/in/fs.img:
+5	/sub/.
+/v7/in/fs.img:
+9	/null
+10	/rk9
+clearing 5
+img:
+3	/a
+4	/big
+5	/sub
+9	/null
+10	/rk9
+r=0
+ncheck: cannot open nofile
+r=1
+ncheck: bad flag z
+ncheck: cannot open -z
+/v7/in/fs.img:
+3	/a
+4	/big
+5	/sub/.
+9	/null
+10	/rk9
+6	/sub/b
+7	/sub/prog
+8	/sub/deeper/.
+r=2
+PROBE-ENDE

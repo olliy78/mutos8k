@@ -1,0 +1,43 @@
+Permission denied.
+r=1
+New password:
+Password unchanged.
+r=1
+cmp=0
+New password:
+Retype new password:
+r=1
+root:<HASH>:0:1::/:
+::0:0:::
+::0:0:::
+password:
+<DATUM>
+logged-in
+r=0
+password:
+password:
+login: login: r=0
+New password:
+New password:
+New password:
+Retype new password:
+Please use a longer password.
+Please use a longer password.
+r=1
+root:<HASH>:0:1::/:
+::0:0:::
+::0:0:::
+New password:
+New password:
+New password:
+Retype new password:
+Changing password for root
+Please use at least one non-numeric character.
+Please use at least one non-numeric character.
+r=1
+New password:
+Retype new password:
+Temporary file busy -- try again
+r=1
+Permission denied.
+PROBE-ENDE

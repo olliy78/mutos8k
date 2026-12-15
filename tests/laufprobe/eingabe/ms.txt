@@ -1,0 +1,14 @@
+.DA 1. Januar 1987
+.TL
+A Small Test
+.AU
+Nobody
+.SH
+Heading
+.PP
+First paragraph of the ms package, long enough that nroff has to fill
+more than one line of the output page with these words.
+.IP a)
+Item text.
+.LP
+Last paragraph.

@@ -131,3 +131,8 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
 * **2026-12-12 B1b (F5 im Kernel) erledigt:** `sbreak()` lehnt unter `-DPLUSCFG` ein Wachsen ueber (Benutzer-SP - 512 B) mit `ENOMEM` ab.  Der Abstand ist gemessen: ausgelieferter `c2` auf `as_code`
   SP `FF5C`, groesster Break `FB02` (1114 B); 1280 B (V7 `SSIZE`) waeren zu viel.  Test `brk` (`kregress`, Stufe 2).  Damit ist B1 abgeschlossen; offene Randfaelle: `doc/plus/fehler.md`.
   Stufe 3 (*gemessen* 2026-12-12, Wanduhr 5840 s bei fremder Last): alle Jobs und die vier LAGE-Varianten 0 Abweichungen, Kontrolle `f8lage` wie verlangt rot; `g2` hatte 6 Abweichungen durch das zusaetzliche Programm auf `/mnt`, `brk` laeuft seitdem im eigenen Job `mem`; `g2` und `mem` danach neu: 11 Tests, 0 Abweichungen (739 s).
+* **2026-12-15 B2 Laufproben fertig (Schritt 1+2):** 44 der 56 Programme haben eine Differenzprobe gegen das Original (`doc/plus/laufprobe.md`); alle 44 mit den
+  Originalen gleich, vertauschte Kandidaten rot; Dauer 644 s.  Offen in B2: Basisbau `o` im Gast und die Proben gegen dessen Binaerdateien.
+* **2026-12-15 B2a Schritt 1+2:** Bestand aller Haldenanforderungen in `doc/plus/speichermangel.md` (78 Stellen, 21 ungeprueft mit Folge); libc `sbrk`
+  meldet den 16-Bit-Ueberlauf mit `ENOMEM` (`userspace/libc/sbrk.s`, Test `tests/test_plus_sbrk.py`, ohne Behebung rot).  Offen: `libc.a` neu bauen
+  (erst nach dem Basisbau `o`, damit dessen Vergleich eine feste Grundlage hat), dann Schritt 3 je Programm.

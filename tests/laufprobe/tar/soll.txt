@@ -1,0 +1,58 @@
+r=0
+Tar: blocksize = 7
+a.txt
+b.txt
+Tar: blocksize = 7
+rwxr-xr-x  0/0     94 <ZEIT> 1987 a.txt
+rwxr-xr-x  0/0     41 <ZEIT> 1987 b.txt
+Tar: blocksize = 7
+r=0
+total 2
+-rwxr-xr-x 1 root       94 <ZEIT> a.txt
+-rwxr-xr-x 1 root       41 <ZEIT> b.txt
+Tar: blocksize = 7
+x b.txt, 41 bytes, 1 tape blocks
+a src/sub/prog 5 blocks
+a src/long 2 blocks
+a src/again link to src/long
+r=0
+Tar: blocksize = 8
+src/sub/prog
+src/long
+src/again linked to src/long
+Tar: blocksize = 8
+r=0
+
+src:
+total 5
+-rwxr-xr-x 2 root      930 <ZEIT> again
+-rwxr-xr-x 2 root      930 <ZEIT> long
+drwxrwxr-x 2 root       48 <ZEIT> sub
+
+src/sub:
+total 5
+-rwxr-xr-x 1 root     2168 <ZEIT> prog
+a src/long 2 blocks
+Tar: blocksize = 8
+a.txt
+b.txt
+src/long
+r=0
+Tar: blocksize = 8
+src/sub/prog
+src/long
+src/again linked to src/long
+src/long
+Tar: blocksize = 8
+x a.txt: tar: nofile: cannot open file
+r=0
+tar: cannot open nofile.tar
+r=1
+Tar: tape blocksize error
+r=3
+tar: z: unknown option
+tar: usage  tar -{txru}[cvfblm] [tapefile] [blocksize] file1 file2...
+r=1
+tar: usage  tar -{txru}[cvfblm] [tapefile] [blocksize] file1 file2...
+r=1
+PROBE-ENDE

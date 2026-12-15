@@ -1,0 +1,72 @@
+9+1 records in
+9+1 records out
+cmp=0
+3+0 records in
+3+0 records out
+0000000       0   5       o   f       t   h   e       l   o   n   g    
+0000020   i   n   p   u   t       f   i   l   e  \n   l   i   n   e    
+0000040   0   6       o   f       t   h   e       l   o   n   g       i
+0000060   n   p   u   t       f   i   l   e  \n   l   i   n   e       0
+0000100   7       o   f       t   h   e       l   o   n   g       i   n
+0000120   p   u   t       f   i   l   e  \n   l   i   n   e       0   8
+0000140       o   f       t   h   e       l   o   n   g       i   n   p
+0000160   u   t       f   i   l   e  \n   l   i   n   e       0   9    
+0000200   o   f       t   h   e       l   o   n   g       i   n   p   u
+0000220   t       f   i   l   e  \n   l   i   n   e       1   0       o
+0000240   f       t   h   e       l   o   n   g       i   n   p   u   t
+0000260       f   i   l   e  \n   l   i   n   e       1   1       o   f
+0000300
+THE QUICK BROWN FOX
+JUMPS OVER THE LAZY DOG
+
+ALPHA BETA GAMMA DELTA
+	INDENTED LINE
+1234567890
+0+1 records in
+0+1 records out
+0+1 records in
+0+1 records out
+0000000   h   t       e   u   q   c   i       k   r   b   w   o       n
+0000020   o   f  \n   x   u   j   p   m       s   v   o   r   e   t    
+0000040   e   h   l       z   a       y   o   d  \n   g   a  \n   p   l
+0000060   a   h   b       t   e       a   a   g   m   m       a   e   d
+0000100   t   l  \n   a   i  \t   d   n   n   e   e   t       d   i   l
+0000120   e   n   1  \n   3   2   5   4   7   6   9   8   0  \n
+0000136
+5+1 records in
+2+1 records out
+0+1 records in
+0+1 records out
+0000000  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0  \0
+*
+0001000   s   e   c   o   n   d       f   i   l   e  \n   w   i   t   h
+0001020       t   h   r   e   e       l   i   n   e   s  \n   a   n   d
+0001040       n   o       m   o   r   e  \n  \0
+0001051
+0+1 records in
+0+1 records out
+cmp=0
+0+1 records in
+0+1 records out
+0000000 243 210 205 100 230 244 211 203 222 100 202 231 226 246 225 100
+0000020 206 226 247 045 221 244 224 227 242 100 226 245 205 231 100 243
+0000040 210 205 100 223 201 251 250 100 204 226 207 045 045 201 223 227
+0000060 210 201 100 202 205 243 201 100 207 201 224 224 201 100 204 205
+0000100 223 243 201 045 005 211 225 204 205 225 243 205 204 100 223 211
+0000120 225 205 045 361 362 363 364 365 366 367 370 371 360 045
+0000136
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+0+1 records in
+0+1 records out
+cannot open: nofile
+r=0
+counts: cannot be zero
+r=0
+bad arg: xyz=1
+r=0
+PROBE-ENDE

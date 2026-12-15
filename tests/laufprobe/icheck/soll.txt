@@ -1,0 +1,30 @@
+img:
+files     10 (r=5,d=3,b=1,c=1)
+used      22 (i=1,ii=0,iii=0,d=21)
+free      21
+missing    0
+r=0
+img:
+20 arg; inode=4, class=data (small)
+files     10 (r=5,d=3,b=1,c=1)
+used      22 (i=1,ii=0,iii=0,d=21)
+free      21
+missing    0
+clearing 2
+clearing 4
+img2:
+files      8 (r=4,d=2,b=1,c=1)
+used       9 (i=0,ii=0,iii=0,d=9)
+free      21
+missing   13
+r=0
+img2:
+r=0
+img2:
+files      8 (r=4,d=2,b=1,c=1)
+used       9 (i=0,ii=0,iii=0,d=9)
+free      34
+missing    0
+cannot open nofile
+r=4
+PROBE-ENDE

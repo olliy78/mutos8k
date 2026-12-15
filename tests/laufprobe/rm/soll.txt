@@ -1,0 +1,28 @@
+r=0
+ro
+three
+rm: nofile nonexistent
+r=1
+r=0
+rm: d directory
+r=1
+r=0
+ro
+three
+three: r=0
+three
+three: r=0
+ja
+nein
+ro
+r=0
+ja
+nein
+r=0
+rm: unknown option -z
+r=1
+rm: cannot remove `..'
+r=0
+ja
+nein
+PROBE-ENDE

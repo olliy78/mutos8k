@@ -1,0 +1,56 @@
+args 2 first x1 all x1 y2
+abc
+arg x1
+arg y2
+starts-x
+rqp
+q r
+xxx
+T
+F
+val def set
+q back quoted val $V $V
+usr
+*.* s1
+three four five|two|one
+sub val
+or
+and
+r=7
+r=7
+args 1 first y all y
+abc
+arg y
+yz
+rqp
+q r
+xxx
+T
+F
+val def set
+q back quoted val $V $V
+usr
+s1.out s1
+$# first $1 all $*|args|echo
+sub val
+or
+and
+a
+here /
+a
+more
+s1.out s1
+r=1
+/v7/bin/sh: nosuchcmd: not found
+r=1
+/v7/bin/sh: /nofile: cannot open
+r=1
+/v7/bin/sh: syntax error at line 1: `(' unexpected
+r=2
+body
+trapped
++ echo traced 
+traced
+nofile: nofile: cannot open
+r=1
+PROBE-ENDE

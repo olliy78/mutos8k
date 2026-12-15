@@ -1,0 +1,47 @@
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+r=0
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+second file
+with three lines
+and no more
+second file
+with three lines
+and no more
+the quick brown fox
+jumps over the lazy dog
+
+alpha beta gamma delta
+	indented line
+1234567890
+second file
+with three lines
+and no more
+cmp=0
+second file
+with three lines
+and no more
+cat: can't open nofile
+r=0
+cat: can't open nofile
+second file
+with three lines
+and no more
+second file
+with three lines
+and no more
+r=0
+cat: input f is output
+r=0
+-rwxr-xr-x 1 root       94 <ZEIT> f
+r=0
+PROBE-ENDE

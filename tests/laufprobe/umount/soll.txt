@@ -1,0 +1,30 @@
+r=0
+ on 
+
+ on usr
+ on usr
+rk1 on /usr
+rk3 on /v7
+rk0 on /tmp
+umount: Invalid argument
+r=1
+umount: No such file or directory
+r=1
+arg count
+r=1
+umount: Mount device busy
+r=1
+umount: Block device required
+r=1
+ on 
+
+ on usr
+rk1 on /usr
+ on usr
+rk1 on /usr
+rk3 on /v7
+rk0 on /tmp
+bin
+include
+lib
+PROBE-ENDE

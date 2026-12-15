@@ -34,8 +34,9 @@ import uspace as U   # noqa: E402
 PROBEN = os.path.join(WURZEL, "tests", "laufprobe")
 MNT = "/v7"
 END = "PROBE-ENDE"
-FRIST = 600_000_000        # emulator cycles per probe
+FRIST = 2_000_000_000      # emulator cycles per probe (cc in the adb probe, nroff)
 JE_SITZUNG = 10            # probes per boot
+PLATZ = 440                # blocks for /v7 files: the probe disk has 478 free (measured), less directories and a margin
 SITZUNG_S = 900            # wall-clock limit of one session in seconds (a normal one needs a few minutes)
 
 # program -> (disk, path of the original, normalisations of its output)
@@ -57,14 +58,48 @@ KATALOG = {
     "od": ("cmd", "bin/od", ()),
     "cp": ("cmd", "bin/cp", ("lszeit",)),
     "sync": ("root", "bin/sync", ()),
+    "cat": ("cmd", "bin/cat", ("lszeit",)),
+    "echo": ("cmd", "bin/echo", ()),
+    "ls": ("cmd", "bin/ls", ("lszeit", "inode")),
+    "cmp": ("cmd", "bin/cmp", ()),
+    "dd": ("cmd", "bin/dd", ()),
+    "hex": ("cmd", "bin/hex", ()),
+    "mkdir": ("cmd", "bin/mkdir", ("lszeit",)),
+    "rm": ("cmd", "bin/rm", ()),
+    "rmdir": ("cmd", "bin/rmdir", ()),
+    "ed": ("cmd", "bin/ed", ("lszeit",)),
+    "sh": ("root", "bin/sh", ("pid",)),
+    "tar": ("bin", "tar", ("lszeit",)),
+    "mt": ("bin", "mt", ("lszeit",)),
+    "mkfs": ("cmd", "etc/mkfs", ("lszeit",)),
+    "icheck": ("cmd", "etc/icheck", ()),
+    "dcheck": ("cmd", "etc/dcheck", ()),
+    "ncheck": ("cmd", "etc/ncheck", ()),
+    "clri": ("cmd", "etc/clri", ()),
+    "df": ("cmd", "bin/df", ()),
+    "convert": ("cmd", "bin/convert", ()),
+    "mount": ("root", "etc/mount", ()),
+    "umount": ("root", "etc/umount", ()),
+    "nroff": ("nroff", "bin/nroff", ()),
+    "adb": ("bin", "adb", ("pid", "pidreg")),
+    "passwd": ("cmd", "bin/passwd", ("hash", "uhr")),
+    "stty": ("root", "bin/stty", ()),       # changes the console and restores it
     "date": ("root", "bin/date", ("uhr",)),      # last: sets the guest clock
 }
 # helpers in /v7/h (originals; cat, ls are also on the root disk but must not depend on PATH)
 HELFER = {"cat": ("cmd", "bin/cat"), "ls": ("cmd", "bin/ls"), "echo": ("cmd", "bin/echo"), "od": ("cmd", "bin/od"),
           "cmp": ("cmd", "bin/cmp"), "cp": ("cmd", "bin/cp"), "rm": ("cmd", "bin/rm"), "mkdir": ("cmd", "bin/mkdir"),
-          "rmdir": ("cmd", "bin/rmdir"), "ar": ("cmd", "bin/ar"), "nm": ("cmd", "bin/nm"), "kill": ("cmd", "bin/kill")}
+          "rmdir": ("cmd", "bin/rmdir"), "ar": ("cmd", "bin/ar"), "nm": ("cmd", "bin/nm"), "kill": ("cmd", "bin/kill"),
+          "ln": ("cmd", "bin/ln"), "dd": ("cmd", "bin/dd"), "chmod": ("cmd", "bin/chmod"), "stty": ("root", "bin/stty"),
+          "mkfs": ("cmd", "etc/mkfs"), "icheck": ("cmd", "etc/icheck"), "dcheck": ("cmd", "etc/dcheck"),
+          "ncheck": ("cmd", "etc/ncheck"), "clri": ("cmd", "etc/clri"), "mount": ("root", "etc/mount"),
+          "umount": ("root", "etc/umount"), "pwd": ("cmd", "bin/pwd")}
 # program files used as input (besides tests/laufprobe/eingabe/)
-EINGABE_PLATTE = {"echo": ("cmd", "bin/echo"), "wcbin": ("cmd", "bin/wc")}
+EINGABE_PLATTE = {"echo": ("cmd", "bin/echo"), "wcbin": ("cmd", "bin/wc"),
+                  # nroff: terminal tables and the -ms macros, not on the usr disk of a running system
+                  "tab1152": ("nroff", "lib/term/tab1152"), "tmac.s": ("nroff", "lib/tmac/tmac.s"),
+                  "tmac.scover": ("nroff", "lib/tmac/tmac.scover"), "tmac.sdisp": ("nroff", "lib/tmac/tmac.sdisp"),
+                  "tmac.silrefs": ("nroff", "lib/tmac/tmac.silrefs"), "tmac.skeep": ("nroff", "lib/tmac/tmac.skeep")}
 
 RUN_SH = """PATH=/v7/h:/bin:/usr/bin
 export PATH
@@ -74,11 +109,18 @@ P=/v7/bin/$1
 export P
 sh /v7/t/$1.sh >/tmp/$1.aus 2>&1
 echo %s >>/tmp/$1.aus
+rm -f /tmp/w_$1/*
 """ % END
 
 _MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)"
 NORM = {
     # date column of ls -l: "Jan  1 00:00" or "Jan  1  1987"
+    # password hash: the salt comes from the clock and the process number
+    "hash": [(r"(?m)^(\w+):[./0-9A-Za-z]{13}:", r"\1:<HASH>:")],
+    # ls -i: inode numbers depend on the files of the session
+    "inode": [(r"(?m)^ *\d+(?= /v7/in/)", "<INO>")],
+    # adb $r after abort(): r0, r4, r5 hold the process number of the crashed program
+    "pidreg": [(r"(?m)^(r[045]\t+)#[0-9a-f]+", r"\1<PID>")],
     "lszeit": [(_MON + r" [ \d]\d (?:\d\d:\d\d| \d{4})", "<ZEIT>")],
     # who: login time of the real /etc/utmp (user root on console); the fixed input utmp has other names and stays as it is
     "zeit": [(r"(?m)(?<=^root     console )" + _MON + r" [ \d]\d \d\d:\d\d", "<ZEIT>")],
@@ -86,7 +128,7 @@ NORM = {
     "uhr": [(r"(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) " + _MON + r" [ \d]\d \d\d:\d\d:\d\d(?: [A-Z]{3})? 20\d\d", "<DATUM>"),
             (r"(\d\d:\d\d):\d\d", r"\1:SS")],
     # kill: process numbers in the messages of the shell about the killed child
-    "pid": [(r"\d+(?= (?:Terminated|Killed))", "<PID>")],
+    "pid": [(r"\d+(?= (?:Terminated|Killed|IOT trap))", "<PID>")],
 }
 
 
@@ -132,29 +174,58 @@ def kandidaten(verzeichnis, namen):
     return r
 
 
-def sitzung(namen, binaer, arbeit, grenze=SITZUNG_S):
-    """One boot, the probes of `namen` one after the other.  Returns {name: normalised output or None (no output)}."""
-    import gast_as
-    wz = os.path.join(arbeit, "_platten")
+_HOLEN = {}
+
+
+def _holen(platte, p, wz):
+    """Original file from a finished disk, once per process (einteilen asks for the same helpers many times)."""
+    if (platte, p) not in _HOLEN:
+        _HOLEN[platte, p] = U.platte_holen(platte, p, os.path.join(wz, platte))
+    return _HOLEN[platte, p]
+
+
+def dateien(namen, binaer, wz):
+    """Files of one session for drive D: ({path: bytes}, executable paths)."""
     q = {"t/run.sh": RUN_SH.encode()}
     ausf = []
+    text = ""
     for n in namen:
         q["bin/" + n] = binaer[n]
         with open(pfad(n, "befehle.sh"), "rb") as f:
             q["t/%s.sh" % n] = f.read()
+        text += q["t/%s.sh" % n].decode("ascii")
         ausf.append("bin/" + n)
+    # the source diskette is small: only the helpers and inputs the scripts of this session name (run.sh needs mkdir, rm)
     for h, (platte, p) in HELFER.items():
-        q["h/" + h] = U.platte_holen(platte, p, os.path.join(wz, platte))
-        ausf.append("h/" + h)
+        if h in ("mkdir", "rm") or re.search(r"(?<![\w.-])%s(?![\w.-])" % h, text):
+            q["h/" + h] = _holen(platte, p, wz)
+            ausf.append("h/" + h)
     ein = os.path.join(PROBEN, "eingabe")
     for f in sorted(os.listdir(ein)):
-        if not f.endswith(".fileinfo"):
+        if not f.endswith(".fileinfo") and (f == "a.txt" or "/v7/in/" + f in text):     # a.txt: /v7/in must exist
             with open(os.path.join(ein, f), "rb") as h:
                 q["in/" + f] = h.read()
             ausf.append("in/" + f)
     for f, (platte, p) in EINGABE_PLATTE.items():
-        q["in/" + f] = U.platte_holen(platte, p, os.path.join(wz, platte))
-        ausf.append("in/" + f)
+        if "/v7/in/" + f in text or (f.startswith("tmac.") and "/v7/in/tmac." in text):
+            q["in/" + f] = _holen(platte, p, wz)
+            ausf.append("in/" + f)
+    return q, ausf
+
+
+def bloecke(q):
+    """Blocks the files take on the probe disk: data blocks plus one indirect block per 256 beyond the 10 direct ones."""
+    n = 0
+    for b in q.values():
+        d = (len(b) + 511) // 512
+        n += d + (0 if d <= 10 else (d - 10 + 255) // 256)
+    return n
+
+
+def sitzung(namen, binaer, arbeit, grenze=SITZUNG_S):
+    """One boot, the probes of `namen` one after the other.  Returns {name: normalised output or None (no output)}."""
+    import gast_as
+    q, ausf = dateien(namen, binaer, os.path.join(arbeit, "_platten"))
     befehle = ["sh /v7/t/run.sh %s" % n for n in namen]
     r = {}
     ausgabe = {}
@@ -179,17 +250,42 @@ def sitzung(namen, binaer, arbeit, grenze=SITZUNG_S):
 
 def laufen(namen, binaer, arbeit, je=JE_SITZUNG, parallel=2):
     """All probes, `je` per session, up to `parallel` processes (the alarm needs a main thread per process)."""
-    teile = [namen[i:i + je] for i in range(0, len(namen), je)]
+    teile = einteilen(namen, binaer, os.path.join(arbeit, "_platten"), je)
     erg = {}
     if parallel < 2 or len(teile) < 2:
         for i, t in enumerate(teile):
-            erg.update(sitzung(t, binaer, os.path.join(arbeit, "s%d" % i)))
+            erg.update(_sicher(t, binaer, os.path.join(arbeit, "s%d" % i)))
         return erg
     with concurrent.futures.ProcessPoolExecutor(parallel) as ex:
-        auftraege = [ex.submit(sitzung, t, binaer, os.path.join(arbeit, "s%d" % i)) for i, t in enumerate(teile)]
-        for a in auftraege:
-            erg.update(a.result())
+        auftraege = [(t, ex.submit(sitzung, t, binaer, os.path.join(arbeit, "s%d" % i))) for i, t in enumerate(teile)]
+        for t, a in auftraege:
+            try:
+                erg.update(a.result())
+            except Exception as e:      # one broken session (disk full, emulator error) must not hide the others
+                print("session %s: %s" % (" ".join(t), e), flush=True)
+                erg.update({n: None for n in t})
     return erg
+
+
+def _sicher(t, binaer, arbeit):
+    try:
+        return sitzung(t, binaer, arbeit)
+    except Exception as e:
+        print("session %s: %s" % (" ".join(t), e), flush=True)
+        return {n: None for n in t}
+
+
+def einteilen(namen, binaer, wz, je=JE_SITZUNG, platz=PLATZ):
+    """Split the probes (order kept) into sessions of at most `je` probes whose files fit on the probe disk."""
+    teile, akt = [], []
+    for n in namen:
+        if akt and (len(akt) >= je or bloecke(dateien(akt + [n], binaer, wz)[0]) > platz):
+            teile.append(akt)
+            akt = []
+        akt.append(n)
+    if akt:
+        teile.append(akt)
+    return teile
 
 
 def cmd_soll(a, namen, arbeit):

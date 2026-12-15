@@ -1,0 +1,44 @@
+d
+one
+two
+r=0
+.hidden
+x
+.
+..
+.hidden
+x
+total 3
+drwxrwxr-x 2 root       64 <ZEIT> d
+-rwxr-xr-x 1 root       94 <ZEIT> one
+-rwxr-xr-x 1 root       41 <ZEIT> two
+-rwxr-xr-x 1 root       94 <ZEIT> one
+
+d:
+total 2
+-rwxr-xr-x 1 root       94 <ZEIT> .hidden
+-rwxr-xr-x 1 root       94 <ZEIT> x
+drwxrwxr-x 2 root       64 <ZEIT> d
+total 3
+   1 d
+   1 one
+   1 two
+two
+one
+d
+<INO> /v7/in/fs.img
+-rwxr-xr-x 1 root       94 <ZEIT> /v7/in/a.txt
+-rwxr-xr-x 1 root     2168 <ZEIT> /v7/in/echo
+.hidden
+x
+-l not found
+one
+.hidden
+x
+nofile not found
+r=0
+nofile not found
+one
+two
+r=0
+PROBE-ENDE

@@ -36,7 +36,9 @@ def test_stufe0_soll_vollstaendig():
         assert soll.endswith(L.END + "\n"), n
         assert soll == L.normalisieren(n, soll), n
         if n != "sync":                             # sync has no error case (doc/plus/laufprobe.md)
-            assert any(w in soll for w in ("r=1", "r=2", "r=4", "r=255", "cannot", "can't", "not found", "no name list", "usage:", "File exists")), n
+            assert any(w in soll for w in ("r=1", "r=2", "r=4", "r=255", "cannot", "can't", "not found", "no name list", "usage:", "File exists",
+                                          "\n?\n",            # ed answers every error with a lone "?"
+                                          "unknown mode")), n  # stty: the original exits 0 even then
 
 
 def test_stufe0_normalisierung():
