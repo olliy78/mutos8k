@@ -61,4 +61,4 @@ ueberschneiden.  Gastlaeufe im Hintergrund mit eingebautem `timeout` (CLAUDE.md)
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
 | A1-A3 (inkl. A2b) | **erledigt 2026-12-15**: `ld` ohne `__.SYMDEF` = ein Durchlauf, Reihenfolge `fltpr doprnt ffltpr` (V7), `as` behaelt `X fltused PR`; `c1` gibt die Referenz aus; Test: `printf`-Programm -1364 B Text, Ausgabe gleich, Gleitkommamodul bindet `fltpr`; `c1`-Selbstbau Stufe 2 == Stufe 3 (35798 B).  Das neue `c1` braucht die neue `libc.a` (erst `libc.a`, dann `c1`).  Messungen: `doc/plus/fltused.md` | 2026-12-15 | siehe `git log` ("Plan 63 A") |
-| B1-B3 | offen (nach Plan 53 B2a-libc) | | |
+| B1-B3 | **erledigt 2026-12-15**: `libc_ffltpr.a` (aus `libc_sbrk.a`), `basisbau.py bauen --libc ffltpr --c1`; 55/55, 48 Programme -1364 B Text, Proben 43 ok; `doc/plus/basisbau_o.md` §6 | 2026-12-15 | siehe `git log` ("Plan 63 B") |

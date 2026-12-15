@@ -8,6 +8,8 @@
                                                       DIR/NAME = binary; one summary line per program
   basisbau.py libc   [--arbeit DIR]                   assemble userspace/libc/sbrk.s in the guest (`as -u`), replace ONLY the member sbrk.o of the shipped
                                                       libc.a -> ARBEIT/libc/libc_sbrk.a (then `bauen --libc sbrk` links against it)
+  basisbau.py bauen ... --libc ffltpr [--c1 FILE]     plan 63 B2: libc.a with fltpr before doprnt and the ffltpr stub (ffltpr.py archiv, doc/plus/fltused.md) and, with
+                                                      --c1, the c1 that emits `X fltused` -- both on the usr copy (libc.a first)
   basisbau.py liste                                   the program list and the original sizes (host + disks)
 
 Profile `o` (doc/plus/compilerprofile.md section 1) = the guest `cc -O -s` with /usr/lib/c2 replaced by the c2 built here (no xcc, no c2x letters,
@@ -111,16 +113,17 @@ def _gast_as():
     return gast_as
 
 
-def usr_mit_c2(ziel_hfe, c2bin, libc=None):
+def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
     """COPY of the usr disk in ziel_hfe with lib/c2 replaced by the file c2bin (mode 0755, mtime 1987; None = shipped c2);
-    libc = file that replaces lib/libc.a (mode 0644, mtime 1987), None = shipped."""
+    libc = file that replaces lib/libc.a (mode 0644, mtime 1987), None = shipped.
+    extra = {guest path below /usr: host file} of further replaced files (mode 0755; plan 63 B2: lib/c1)."""
     ga = _gast_as()
     shutil.copyfile(ga.disk(ga.PLATTEN["usr.hfe"]), ziel_hfe)
     dt = U.emu.binary("k1520disktool")
     d = os.path.join(os.path.dirname(ziel_hfe), "c2_inst")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, "lib"))
-    dateien = ([(C2_PFAD, c2bin, "0755")] if c2bin else []) + ([(LIBC_PFAD, libc, "0644")] if libc else [])
+    dateien = ([(C2_PFAD, c2bin, "0755")] if c2bin else []) + ([(LIBC_PFAD, libc, "0644")] if libc else []) + [(pf, q, "0755") for pf, q in (extra or {}).items()]
     for pf, q, _m in dateien:
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel_hfe, pf], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
@@ -235,9 +238,20 @@ def cmd_bauen(a):
         if not os.path.isfile(libc):
             print("no %s (basisbau.py libc first)" % libc)
             return 1
+    if a.libc == "ffltpr":      # plan 63 B1: libc_sbrk.a + fltpr (fltused) before doprnt + ffltpr stub: `ffltpr.py archiv --basis ... --arbeit ARBEIT/ffltpr`
+        libc = os.path.join(ar, "ffltpr", "libc_ffltpr.a")
+        if not os.path.isfile(libc):
+            print("no %s (ffltpr.py archiv --basis libc_sbrk.a --arbeit %s first)" % (libc, os.path.join(ar, "ffltpr")))
+            return 1
+    extra = {}
+    if a.c1:        # plan 63 B2: the c1 that emits the fltused reference; it needs the libc.a with fltused (--libc ffltpr), the same usr copy carries both
+        if a.libc != "ffltpr":
+            print("--c1 needs --libc ffltpr (a float module compiled by it does not link against a libc.a without fltused)")
+            return 1
+        extra["lib/c1"] = os.path.abspath(a.c1)
     if a.c2 != "-":
         usr = os.path.join(ar, "usr_o.hfe")
-        usr_mit_c2(usr, c2, libc)
+        usr_mit_c2(usr, c2, libc, extra)
         umleiten(usr)
     elif libc:
         print("--libc sbrk needs our c2 run (--c2 not `-`)")
@@ -250,7 +264,7 @@ def cmd_bauen(a):
     def eins(name):
         t0 = time.time()
         try:
-            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc == "sbrk" else a.libc))
+            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc in ("sbrk", "ffltpr") else a.libc))
         except U.Fehlt:
             raise
         except Exception as e:      # one failed program must not stop the others
@@ -295,7 +309,8 @@ def main(argv=None):
     ap.add_argument("--aus", default=None, help="bauen: result folder (DIR/NAME); default ARBEIT/o")
     ap.add_argument("--nur", help="bauen: comma separated program names")
     ap.add_argument("--c2", help="bauen: c2 binary to install, `-` = keep the shipped c2 (default ARBEIT/c2/stage<--c2-stufe>.bin)")
-    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals)")
+    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk", "ffltpr"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals); ffltpr = ARBEIT/ffltpr/libc_ffltpr.a (plan 63, tools/plus/ffltpr.py archiv)")
+    ap.add_argument("--c1", help="bauen: c1 binary that replaces /usr/lib/c1 on the usr copy (plan 63: emits the fltused reference; only with --libc ffltpr)")
     ap.add_argument("--c2-stufe", default="2", choices=["1", "2"])
     ap.add_argument("--stufen", default="2", choices=["1", "2"], help="c2: number of stages")
     ap.add_argument("--parallel", type=int, default=3)

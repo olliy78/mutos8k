@@ -237,3 +237,19 @@ def test_gast_neues_c1_p_flt_bindet_fltpr_p_int_den_stub(gast_neu):
 def test_gast_neues_c1_braucht_die_neue_libc(gast_neu):
     # measured: the shipped libc.a has no fltused, so a float module compiled by the new c1 does not link against it (deploy libc.a before c1)
     assert b"fltused" in gast_neu["p_flt_s.ld.err"]
+
+
+def test_archiv_nur_fltpr_und_ffltpr_unterscheiden_sich_von_der_basis(libc):
+    # B1: everything else (names, order apart from the two, bytes, headers) stays as in the base archive (here: the shipped libc.a; the guest run uses libc_sbrk.a)
+    stub = _mit([(b"x", (["pfloat", "pgen", "pscien"], []))]).mitglieder[0].daten
+    neu_fltpr = b"NEW-FLTPR!" * 2
+    ba = O.Archiv.lesen(libc).mitglieder
+    na = O.Archiv.lesen(F.stub_einfuegen(libc, stub, neu_fltpr)).mitglieder
+    assert len(na) == len(ba) + 1
+    namen = [m.name for m in na]
+    i = namen.index(b"doprnt.o")
+    assert namen[i - 1] == b"fltpr.o" and namen[i + 1] == b"ffltpr.o"
+    rest_n = [m for m in na if m.name not in (b"fltpr.o", b"ffltpr.o")]
+    rest_b = [m for m in ba if m.name != b"fltpr.o"]
+    assert [(m.name, m.daten, m.datum, m.uid, m.gid, m.mode, m.pad) for m in rest_n] == [(m.name, m.daten, m.datum, m.uid, m.gid, m.mode, m.pad) for m in rest_b]
+    assert [m for m in na if m.name == b"fltpr.o"][0].daten == neu_fltpr

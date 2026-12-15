@@ -118,3 +118,17 @@ Stand 2026-12-15, *gemessen*.  Arbeitsordner `.../scratchpad/libc/`.
   Beispiele (text): `c2` 18346 -> 18372, `sh` 16746 -> 16772, `adb` 21490 -> 21516, `echo` 1968 -> 1994.  26 B = das neue Glied (88 B groesser) minus das,
   was ld nicht braucht; die Zahl ist je Programm gleich, weil nur `sbrk` selbst sich aendert.
 * Offen: libc auf den Disketten ersetzen; Selbstbau (B6) mit diesen Binaeren.
+
+## 6. fltused/ffltpr (Plan 63 Teil B)
+
+Stand 2026-12-15, *gemessen*.  `basisbau.py bauen --libc ffltpr --c1 FILE`: c2 `stage2.bin`, libc `libc_ffltpr.a` (aus `libc_sbrk.a`: `fltpr.o` neu mit `fltused`, vor `doprnt.o`,
+dazu `ffltpr.o`; 72112 B, 141 Glieder), `c1` Stufe 2 aus Plan 63 A (emittiert `X fltused`); beides auf einer Kopie der usr-Diskette (libc.a zuerst, dann c1).  4 Sitzungen.
+Ergebnis: **55 von 55 gebaut**.  Groessen gegen den sbrk-Lauf (Abschnitt 5):
+
+* **48 Programme: Text -1364 B** (Daten -28 B, bss -80 B): `ar as c0 c2 cat cc chmod chown clri cmp convert cp cpp date dcheck dd df hex icheck init kill ld ln login ls mkdir mkfs mknod mount mt mv ncheck nm od passwd pr ps pstat pwd rm rmdir size strip stty tar umount wc who` (Daten/bss: die Stub-Glieder haben weniger).
+* **`c1`: -1342 B**: -1364 B Bibliothek, +22 B die `fltused`-Aenderung im c1-Quelltext selbst (Plan 63 A; der Vergleichslauf baute noch das alte c1).
+* **unveraendert (0):** `adb echo ed getty sh sync`.  `echo ed getty sh sync` linken `printf` nicht; `adb` hat `double`-Ausdruecke (`REAL`), `c1` gibt `fltused` aus, `fltpr` bleibt (richtig).
+* `c0` hatte im Original das echte `fltpr`, hat jetzt den Platzhalter (kein Gleitkomma-Ausdruck im Quelltext); die Originalgroesse von `c0` wird damit unterschritten.
+* **Proben (`laufprobe.py pruefen --bin`):** 42 ok, `nroff` FAIL (kein Kandidat, wie immer), `adb` FAIL (Ausgabe verschieden: Spaltenabstaende und `_environ+#51` hinter PID-Werten).
+  Der `adb` ist **bytegleich** zu dem des sbrk-Laufs (`cmp`), und der Einzellauf `pruefen adb --bin` ist **ok**: die Abweichung haengt an der Sitzung (zusammen mit neun anderen
+  Proben, andere PID-/Umgebungslaenge), nicht an Plan 63.  Also **43 ok** wie vorher.
