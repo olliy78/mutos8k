@@ -81,5 +81,6 @@ Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Pla
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
 | S1-S4 | **fertig** (Studie `doc/plus/gleitkomma.md`; Entscheidungen fuer den Inhaber in §4.9) | 2026-12-15 | siehe `git log` ("Plan 64 S1-S4") |
-| U1-U2 | in Arbeit (Sonnet-Agent) | 2026-12-15 | |
+| U1 | **fertig** (`tools/plus/fpmodell.py`, `tests/test_plus_fpmodell.py`, 22 Tests gegen Python-`float`; Befehlsebene `step`, Vektorgeneratoren) | 2026-12-15 | siehe `git log` ("Plan 64 U1") |
+| U2 | wartet auf den Plan-61-M0b-Commit von `kernel/plus/abs.s` (Kernel-Dateien gesperrt) | 2026-12-15 | |
 | U3-U5 | offen | | |
