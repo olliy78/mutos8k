@@ -141,3 +141,6 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
   `libc.a` (die Originale sind gegen den aelteren Stand `libc_alt` gebunden), Rest wenige Byte.  `tools/plus/basisbau.py`, `doc/plus/basisbau_o.md`.
   Offen: Selbstbau-Fixpunkt der ganzen Kette mit diesen Binaerdateien (B6), Laufzeitvergleich.  Naechster Schritt: `libc.a` mit dem `sbrk` aus B2a neu
   bauen, Basisbau damit wiederholen (Proben), dann B2a Schritt 3.
+* **2026-12-15 Groesse der libc (Entscheidung Projektinhaber):** die rund 1340 B Mehrgroesse des Basisbaus kommen von der Gleitkomma-Ausgabe
+  (`fltpr ecvt gcvt modf`, 1374 B), die die ausgelieferte `libc.a` mangels Platzhalter `ffltpr` in jedes `printf`-Programm bindet.  Der V7-Mechanismus
+  `fltused`/`ffltpr` wird zurueckgeholt: **Plan 63** (`doc/plan/63_fltused.md`), als Teil von B5.
