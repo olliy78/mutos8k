@@ -37,3 +37,9 @@ Die Daten legen einen Unterschied fest, aber keinen Mechanismus: Einziger beobac
 
 * `crt0.o`, `mcrt0.o`, `libc.a`: bytegleich.  Die Regel bleibt eine **Annahme** (zwei Belege fuer die Wirkung, 140 fuer das Nichtwirken); ein weiteres vom aelteren `as` erzeugtes Objekt mit Abschnittssymbolen oder die Original-`crt0.s` wuerde sie bestaetigen oder widerlegen.
 * `asx` bleibt ein zweites `as`-Binary nur fuer den Bau von `libc.a`/`crt0.o`/`mcrt0.o`; es liegt nicht auf den Systemdisketten.
+
+## Nachtrag: Disketten neu gebaut (2026-12-15, gemessen)
+
+`w9c.py chgrp --work W`, danach `w9d.py bau --nur usr,cmd,cc2` im Gast (cc2 braucht die neuen usr/cmd; `--nur usr,cc2` bricht ohne `neu_cmd.hfe` ab).
+`w9d.py vergleich`: **usr, cmd, cc2 je 0 Fehler** (nur mtime als Hinweis), `lib/crt0.o`, `lib/mcrt0.o`, `lib/libc.a` gleich dem Original.
+root, bin, cc1 wurden in diesem Lauf nicht neu gebaut (nicht betroffen).

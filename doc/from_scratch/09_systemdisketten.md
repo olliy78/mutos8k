@@ -218,7 +218,7 @@ Alle sechs Disketten: **0 Fehler**.  Pfad, Typ, Modus, uid, gid, Linkzaehler, Ge
 |---|---|---|---|
 | root | `etc/mtab`, `etc/utmp` | 0 Byte statt 256 / 40 | Reste eines laufenden Systems; neu leer (Laufzeitzustand); `init` legt `utmp` beim Start neu an |
 | usr, cc2 | `lib/libc.a` | (bis W8b: 70966 statt 71914 Byte; seit W8b **kein Unterschied**) | Altstand:  eigene Bibliothek: 140 Glieder in gleicher Reihenfolge, **111 bytegleich**, die uebrigen **29 nur in der Symboltabelle** verschieden (Klassen E/A, 6.6; Text, Daten, BSS, Relokation gleich); Kopfdaten (uid/gid/Modus) gleich, **Zeitstempel der Glieder** verschieden (140) |
-| usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | (bis W8c: je 2 Byte, Wert der Abschnittssymbole; seit W8c **kein Unterschied**, Stand vom Disketten-Vergleich siehe Hinweis unten) | `asx`-Regel (ANNAHME, 6.6, `wk_w8c.md`) |
+| usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | (bis W8c: je 2 Byte, Wert der Abschnittssymbole; seit W8c **kein Unterschied**, gemessen 2026-12-15: `w9d.py vergleich` nach Neubau von `usr`, `cmd`, `cc2` im Gast, je 0 Fehler) | `asx`-Regel (ANNAHME, 6.6, `wk_w8c.md`) |
 | alle | Zeitstempel (mtime) | alle verschieden | die Originale tragen 1986/87; neu = Datum des Gastes; **kein Fehler** |
 | alle | Zylinder 0 | Originale: IBM-Etikett (`VOL1MUTOS ... 01 W`, `ERMAP`); neu: nur E5 | liegt vor dem Dateisystem (es beginnt auf Zylinder 1), Eigenschaft des formatierten Rohlings; im Gast nicht erreichbar |
 
