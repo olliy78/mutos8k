@@ -97,3 +97,96 @@ Die Studie zaehlte am Original bzw. an der Rueckuebersetzung des Plus-Kernels (8
 4. *Zu pruefen (Annahme):* `dev0` ist der Rohfloppy-Treiber; ob der Plus-Kernel ihn unter `mutoscpa` braucht, ist offen (`abweichungen.md` F4 nennt
    schon `fdioctl` "ohne Gegenstelle").  Ganz entfernt waeren es ~1,6 KB Text (mit `-O`) -- eine Entscheidung des Projektinhabers, unter dem
    UDOS-Start mit `mutos_io` wird der Treiber vermutlich gebraucht.
+
+## §2 Laufzeitprofil (AP O1, 2026-12-15)
+
+Alles *gemessen*, soweit nicht als *Annahme* gekennzeichnet.  Gemessen wird am Plus-Kernel `disks/gebaut/mutos_1216.plus-f5` (36 864 B, sha256 `b56361b4...94a7`;
+derselbe wie in §1; der Selbstbau unten liefert ihn bitgleich zurueck).
+
+### 2.1 Verfahren
+
+* **Der Emulator zaehlt echt.** `k1520dbg` hat im U8001-Kontext `cover on|off|report FILE` (`../a5120emu/tools/k1520dbg.cpp:3772`): je ausgefuehrtem Befehl ein Zaehler,
+  Zeilen `SS:OOOO S|N Zaehler` (S = Systembetrieb, N = Normalbetrieb).  Die vorhandenen Abdeckungslaeufe (`kernel/abdeckung/`, `tools/kernel/lauf.py`) werten davon nur die
+  Menge der Adressen aus; hier werden die Zaehler summiert.  Keine Emulatoraenderung noetig, kein Abtasten (Sampling) noetig.
+  **Zaehleinheit sind Befehle, nicht Takte** (`cover` kennt keine Takte); Zeitanteile koennen davon abweichen (*Annahme*, siehe 2.5).
+* **Werkzeug** `tools/plus/kopt_profil.py` (Tests `tests/test_plus_kopt_profil.py`): baut die Funktionskarte des Kernels aus dem Laengenmodell von `kopt_zaehlen.py`
+  (265 Symbole: alle C-Funktionen; in `low`/`shim` jede Marke, die kein reines `Lxxxx`-Sprungziel ist; die Vektortabelle ab 0000 heisst `_vectors`; geprueft gegen die 230 `call csv`
+  der Binaerdatei) und ordnet jede Befehlsadresse (Segment 0, S, unter dem Textende 35 036) der Funktion zu, deren Start am naechsten darunter liegt.
+  Die Last laeuft unveraendert ueber die vorhandenen Skriptbauer (`cpa_lauf`/`gastlauf`); das Werkzeug umhuellt nur `gastlauf.skript` im eigenen Prozess:
+  `cpu u8000; cover on; cpu zve1` hinter der Anmeldung (`keys root`), am Ende `cpu u8000; cover off; cover report DATEI`.  **Gezaehlt wird also ab der Anmeldung, nicht der Boot.**
+* **Lasten** (Plan 61 M1 gibt es noch nicht, Plan 62 §5):
+  * **Stufe 1** des Plan 60 (Job `s1`, ein Boot, alle Tests der Stufe 1): `python3 -I tools/plus/kopt_profil.py lauf --last s1 --kernel disks/gebaut/mutos_1216.plus-f5 --arbeit DIR` (253 s Wanduhr).
+  * **Kernel-Selbstbau** im Gast (`gastbau.bauen`, vmake, alle 30 Module `cc -O`, `as`, `lk`) unter dem Plus-Kernel: `... lauf --last bau ...` (1084 s Wanduhr);
+    der gebaute `mutos_1216` ist bitgleich mit dem Messkernel (sha256 oben).
+  * Auswertung: `python3 -I tools/plus/kopt_profil.py auswerten cover_s1.txt --binaer disks/gebaut/mutos_1216.plus-f5 [--alle]`.
+    Volle Listen beider Laeufe (alle getroffenen Funktionen): `tests/data/kopt_profil/profil_s1.txt`, `profil_bau.txt` (Rohberichte, je 0,4 MB, nicht eingecheckt).
+
+### 2.2 Umfang der Last
+
+| Last | Befehle im Kerneltext (S) | Befehle im Anwenderbetrieb (N) | Kernelanteil | getroffene Funktionen |
+|---|---|---|---|---|
+| Stufe 1 | 54 375 547 | 20 672 720 | 72,5 % | 199 von 265 |
+| Selbstbau | 132 437 988 | 582 118 082 | 18,5 % | 171 von 265 |
+
+Der Selbstbau ist eine Anwenderlast (Compiler); der Kernel nimmt dort 18,5 % der Befehle.  Stufe 1 ist eine Testlast (viele kurze Prozesse, `mmread`-Tests), sie ist kernellastiger als
+Alltagsbetrieb (*Annahme*).  Die Rangfolge ist trotzdem in beiden Lasten fast gleich (2.3).
+
+### 2.3 Rangliste der 20 heissesten Funktionen
+
+Anteil = Befehle der Funktion / alle Befehle im Kerneltext der jeweiligen Last.  Sortiert nach dem Mittel beider Anteile (beide Lasten zaehlen gleich viel; Summe der Zaehler waere vom Selbstbau beherrscht).
+
+| Rang | Funktion | Modul | Byte | Stufe 1 | Selbstbau | Mittel |
+|---|---|---|---|---|---|---|
+| 1 | `_trapent` | low | 234 | 9,54 % | 11,92 % | 10,73 % |
+| 2 | `_bcopy` | subr | 38 | 9,99 % | 7,19 % | 8,59 % |
+| 3 | `_spl1` (*) | low | 26 | 7,14 % | 7,96 % | 7,55 % |
+| 4 | `_clock` | clock | 522 | 5,40 % | 7,42 % | 6,41 % |
+| 5 | `csv` | low | 14 | 6,15 % | 6,52 % | 6,34 % |
+| 6 | `cret` | low | 14 | 5,12 % | 5,44 % | 5,28 % |
+| 7 | `_spl0` (*) | low | 26 | 4,10 % | 4,29 % | 4,20 % |
+| 8 | `_getblk` | bio | 268 | 3,11 % | 4,81 % | 3,96 % |
+| 9 | `_swtch` | slp | 254 | 3,98 % | 3,89 % | 3,94 % |
+| 10 | `_namei` | nami | 768 | 4,00 % | 2,79 % | 3,39 % |
+| 11 | `_splx` | low | 12 | 2,55 % | 3,03 % | 2,79 % |
+| 12 | `_trap` | trap | 688 | 2,36 % | 1,61 % | 1,98 % |
+| 13 | `_clrbuf` | bio | 40 | 1,51 % | 2,09 % | 1,80 % |
+| 14 | `_iget` | iget | 328 | 1,99 % | 1,41 % | 1,70 % |
+| 15 | `_suword` | low | 66 | 2,06 % | 1,10 % | 1,58 % |
+| 16 | `_passc` | subr | 94 | 1,90 % | 1,05 % | 1,48 % |
+| 17 | `_idle` | low | 14 | 1,29 % | 1,41 % | 1,35 % |
+| 18 | `_mapstar` | bio | 84 | 1,10 % | 1,58 % | 1,34 % |
+| 19 | `_fuword` | low | 46 | 1,75 % | 0,63 % | 1,19 % |
+| 20 | `_readi` | rdwri | 412 | 1,10 % | 1,25 % | 1,18 % |
+
+Die 20 zusammen: 77,3 % (Stufe 1) bzw. 78,9 % (Selbstbau; dort andere Zusammensetzung: `_incore` 1,31 %, `_rdwr`/`_iomove` statt `_fuword`/`_suword`).  90 % aller Kernelbefehle liegen in
+38 (Stufe 1) bzw. 35 (Selbstbau) Funktionen.
+
+(*) **Zuordnung der `spl`-Familie:** `_spl4..7` springen in den Rumpf hinter `_spl1` (`low.s`: `_spl1: ldk r1,#1` und dann das gemeinsame `L049A`), `_spl0` hat einen eigenen.  Die Befehle
+des gemeinsamen Rumpfes (8 je Aufruf) stehen deshalb bei `_spl1`, obwohl `_spl1` selbst nur 2 098 (Stufe 1) bzw. 6 657 Mal gerufen wird.  Zusammen `_spl*` (0,1,4..7, ohne `_splx`):
+Stufe 1 14,7 %, Selbstbau 16,2 % (einschl. `_splx`: je 2,5 bis 3 % mehr, die Summe liegt also bei rund 17 bis 19 %).
+
+### 2.4 Aufrufhaeufigkeit `csv` / `cret`
+
+Gezaehlt als Ausfuehrungen des ersten Befehls der Marke (`csv` von `call csv`, `cret` von `jp cret`).
+
+| Last | `csv` | `cret` | Befehle je Aufruf | Anteil an allen Kernelbefehlen |
+|---|---|---|---|---|
+| Stufe 1 | 557 096 | 556 890 | 6,0 / 5,0 | 6,15 % + 5,12 % = **11,3 %** |
+| Selbstbau | 1 440 012 | 1 439 803 | 6,0 / 5,0 | 6,52 % + 5,44 % = **12,0 %** |
+
+`csv`/`cret` verbrauchen also rund **jeden neunten Kernelbefehl**; je Kernelfunktionsaufruf 11 Befehle Rahmen.  Je `_clock`-Tick (99 852 in Stufe 1, 323 772 im Selbstbau) kommen 5,6 bzw. 4,4 `csv`-Aufrufe.  Befehle sind keine Takte: `csv` rettet r8..r14 mit einem `ldm` und `cret` stellt sie wieder her, ihr Zeitanteil ist wahrscheinlich hoeher als der Befehlsanteil (*Annahme*, nicht gemessen).
+
+### 2.5 Befund und Abweichungen von den Annahmen des Plans (Plan 62 §3.3)
+
+1. **Trapeintritt, `clock`, Prioritaetsstufen** sind die Spitze, wie vermutet: `_trapent` + `_trap` 11,9 % / 13,5 %, `_clock` 5,4 % / 7,4 %, `spl`-Familie rund 17 bis 19 %.
+   `_clock` laeuft 99 852 Mal in 253 s Wanduhr: knapp 30 Befehle je Tick, das ist der Takt der Uhr, nicht Arbeit.
+2. **`resume` ist kein Hotspot** (0,33 % bzw. 0,57 %; 8 972 / 37 481 Aufrufe), anders als §3.3 erwartet (Annahme "kopiert je Prozesswechsel 2 KB"): das Kopieren geschieht in `_copyseg` (0,83 % / 0,51 %) und
+   `_bcopy`.  *Offen (Annahme):* ob `copyseg` Blockbefehle nutzt; dann waere der Zeitanteil deutlich hoeher als der Befehlsanteil.
+3. **`_bcopy` ist die zweitheisseste Funktion** (10 % / 7,2 %): 36 000 bzw. 62 929 Aufrufe zu je rund 151 Befehlen (Blockkopie in der Schleife).  Es ist die erwartete Blockkopie; eine Neufassung mit Blockbefehl
+   (`ldir`-Entsprechung der Z8001) waere der groesste Einzelgewinn an Befehlen (*Annahme*: Takte je Wort pruefen).
+4. **`copyin`/`copyout`/`iomove`** liegen niedrig (`copyin` 0,01 %, `copyout` 0,14 % / 0,38 %, `iomove` 0,75 % / 1,48 %); die tty-Funktionen (`ttyinpu`, `ttyoutp`, `ttread`) unter 0,25 %: unter der Last sind
+   sie keine Kandidaten (die Last tippt wenig; ein Terminal-Lastprofil fehlt, das ist Plan 61 M1).
+5. **`getblk`** (3,1 % / 4,8 %, plus `_incore` 1,3 % im Selbstbau, `_clrbuf` 1,5 % / 2,1 %) bestaetigt die Vermutung "lineare Suche" als echten Kandidaten.
+6. **Idle:** `_idle` (1,3 %) zaehlt nur Befehle; die Zeit im `halt` ist unsichtbar.  Wartezeit des Gastes geht damit nicht in die Anteile ein.
+7. **Grenzen:** zwei Lasten, beide ohne Terminalverkehr und ohne Plattentreiber der U880-Seite im Blick (nur U8001 gezaehlt); Befehlsanteile, keine Takte; die Karte ordnet gemeinsame Rumpfe (spl) der vorderen Marke zu.
+   Wanduhrzeit der zaehlenden Laeufe: Stufe 1 253 s (Plan 60: "~3 Min."), Selbstbau 1084 s (`gastbau.md`: 852 s ohne Zaehler) -- `cover` kostet also bis rund ein Viertel.
