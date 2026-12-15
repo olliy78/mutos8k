@@ -1,0 +1,6 @@
+--- chgrp by name and number, ls -lg shows the group
+-rw-rw-r-- 1 bin         0
+-rw-rw-r-- 1 sys         0
+--- usage, unknown group
+usage: chgrp gid file ...
+unknown group: keine
