@@ -6,6 +6,8 @@
   basisbau.py bauen  [--nur A,B] [--aus DIR] [--arbeit DIR] [--c2 FILE] [--parallel N]
                                                       build the programs of pipeline.PROGRAMME with `cc -O -s` whose c2 is our c2;
                                                       DIR/NAME = binary; one summary line per program
+  basisbau.py libc   [--arbeit DIR]                   assemble userspace/libc/sbrk.s in the guest (`as -u`), replace ONLY the member sbrk.o of the shipped
+                                                      libc.a -> ARBEIT/libc/libc_sbrk.a (then `bauen --libc sbrk` links against it)
   basisbau.py liste                                   the program list and the original sizes (host + disks)
 
 Profile `o` (doc/plus/compilerprofile.md section 1) = the guest `cc -O -s` with /usr/lib/c2 replaced by the c2 built here (no xcc, no c2x letters,
@@ -30,6 +32,7 @@ import pipeline as P     # noqa: E402
 SKIP = 77
 MTIME_1987 = "536457600"
 C2_PFAD = "lib/c2"            # on the usr disk
+LIBC_PFAD = "lib/libc.a"
 VARIANTE = "neu"              # pipeline variant name of the program builds (work/bau/neu.bin)
 
 
@@ -76,24 +79,54 @@ def kopf_von(daten):
     return k if k[0] in (0x0107, 0x0108, 0x0109, 0xe807, 0xE807) or len(daten) >= 16 + k[1] else None
 
 
+def libc_ersetzen(archiv, name, obj):
+    """Archive bytes with ONLY the member `name` (e.g. b"sbrk.o") replaced by obj; order, headers (date, uid, gid, mode) and
+    the other members are kept; the pad byte follows the new size."""
+    import objformat as O
+    ar = O.Archiv.lesen(archiv)
+    n = 0
+    neu = []
+    for m in ar.mitglieder:
+        if m.name == name:
+            n += 1
+            m = O.Mitglied(m.name, m.datum, m.uid, m.gid, m.mode, obj, b"\0" if len(obj) & 1 else b"")
+        neu.append(m)
+    if n != 1:
+        raise ValueError("member %r found %d times" % (name, n))
+    return O.Archiv(neu).schreiben()
+
+
+def libc_unterschied(a, b):
+    """Names of the members whose data differ between two archives (same member list required)."""
+    import objformat as O
+    ma, mb = O.Archiv.lesen(a).mitglieder, O.Archiv.lesen(b).mitglieder
+    if [m.name for m in ma] != [m.name for m in mb]:
+        raise ValueError("member lists differ")
+    return [x.name.decode() for x, y in zip(ma, mb) if (x.daten, x.datum, x.uid, x.gid, x.mode) != (y.daten, y.datum, y.uid, y.gid, y.mode)]
+
+
 # ---------------------------------------------------------------- guest part
 def _gast_as():
     import gast_as
     return gast_as
 
 
-def usr_mit_c2(ziel_hfe, c2bin):
-    """COPY of the usr disk in ziel_hfe with lib/c2 replaced by the file c2bin (mode 0755, mtime 1987)."""
+def usr_mit_c2(ziel_hfe, c2bin, libc=None):
+    """COPY of the usr disk in ziel_hfe with lib/c2 replaced by the file c2bin (mode 0755, mtime 1987; None = shipped c2);
+    libc = file that replaces lib/libc.a (mode 0644, mtime 1987), None = shipped."""
     ga = _gast_as()
     shutil.copyfile(ga.disk(ga.PLATTEN["usr.hfe"]), ziel_hfe)
     dt = U.emu.binary("k1520disktool")
     d = os.path.join(os.path.dirname(ziel_hfe), "c2_inst")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, "lib"))
-    shutil.copyfile(c2bin, os.path.join(d, "lib", "c2"))
-    subprocess.run([dt, "rm", ziel_hfe, C2_PFAD], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
+    dateien = ([(C2_PFAD, c2bin, "0755")] if c2bin else []) + ([(LIBC_PFAD, libc, "0644")] if libc else [])
+    for pf, q, _m in dateien:
+        shutil.copyfile(q, os.path.join(d, pf))
+        subprocess.run([dt, "rm", ziel_hfe, pf], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
     subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
-    subprocess.run([dt, "attr", ziel_hfe, C2_PFAD, "--mode", "0755", "--mtime", MTIME_1987], check=True, capture_output=True)
+    for pf, _q, m in dateien:
+        subprocess.run([dt, "attr", ziel_hfe, pf, "--mode", m, "--mtime", MTIME_1987], check=True, capture_output=True)
     shutil.rmtree(d, ignore_errors=True)
 
 
@@ -148,6 +181,33 @@ def cmd_c2(a):
     return 0
 
 
+def cmd_libc(a):
+    """Assemble userspace/libc/sbrk.s with the guest `as -u` and replace the member sbrk.o of the shipped libc.a."""
+    U.pruefe()
+    U.emu.build()
+    import gast_as
+    ar = os.path.abspath(a.arbeit)
+    ld = os.path.join(ar, "libc")
+    os.makedirs(ld, exist_ok=True)
+    quelle = open(os.path.join(WURZEL, "userspace", "libc", "sbrk.s"), "rb").read()
+    # the same command line as wk_w8.py sbau (the shipped members were built that way)
+    bef = ["cd /tmp;>asm.out;as -u /mnt/sbrk.s >sbrk.err 2>&1;cat asm.out >sbrk.o;cd /mnt"]
+    t0 = time.time()
+    r = gast_as.gast_befehle(os.path.join(ld, "gast"), {"sbrk.s": quelle}, bef, ["sbrk.o", "sbrk.err"], frist=6_000_000_000)
+    obj, err = r.get("sbrk.o"), (r.get("sbrk.err") or b"").decode("latin-1").strip()
+    if not obj:
+        print("libc: no sbrk.o from the guest as: %s" % err[:300])
+        return 1
+    ship = U.libc_archiv(ld)
+    neu = libc_ersetzen(ship, b"sbrk.o", obj)
+    open(os.path.join(ld, "sbrk.o"), "wb").write(obj)
+    open(os.path.join(ld, "libc_ship.a"), "wb").write(ship)
+    open(os.path.join(ld, "libc_sbrk.a"), "wb").write(neu)
+    print("libc: sbrk.o %d B (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s%s" % (
+        len(obj), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ship, neu)) or "none", "; as: " + err[:100] if err else ""))
+    return 0
+
+
 def original_kopf(name, tmp):
     """Header of the original binary on the finished disk, None if not readable."""
     platte, pf = P.PROGRAMME[name][0], P.PROGRAMME[name][1]
@@ -169,10 +229,19 @@ def cmd_bauen(a):
     if c2 != "-" and not os.path.isfile(c2):
         print("no c2 binary %s (basisbau.py c2 first, or --c2 FILE)" % c2)
         return 1
+    libc = None
+    if a.libc == "sbrk":
+        libc = os.path.join(ar, "libc", "libc_sbrk.a")
+        if not os.path.isfile(libc):
+            print("no %s (basisbau.py libc first)" % libc)
+            return 1
     if a.c2 != "-":
         usr = os.path.join(ar, "usr_o.hfe")
-        usr_mit_c2(usr, c2)
+        usr_mit_c2(usr, c2, libc)
         umleiten(usr)
+    elif libc:
+        print("--libc sbrk needs our c2 run (--c2 not `-`)")
+        return 1
     namen = programme(a.nur.split(",") if a.nur else None)
     print("c2: %s" % ("shipped (/usr/lib/c2 of the disk)" if c2 == "-" else "%s (%d B, sha1 %s)" % (c2, os.path.getsize(c2), _sha1(c2))))
     print("%d programs, %d parallel sessions" % (len(namen), a.parallel))
@@ -181,7 +250,7 @@ def cmd_bauen(a):
     def eins(name):
         t0 = time.time()
         try:
-            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", a.libc))
+            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc == "sbrk" else a.libc))
         except U.Fehlt:
             raise
         except Exception as e:      # one failed program must not stop the others
@@ -221,12 +290,12 @@ def cmd_liste(a):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["c2", "bauen", "liste"])
+    ap.add_argument("cmd", choices=["c2", "bauen", "libc", "liste"])
     ap.add_argument("--arbeit", default=os.path.join(WURZEL, "work", "basisbau"))
     ap.add_argument("--aus", default=None, help="bauen: result folder (DIR/NAME); default ARBEIT/o")
     ap.add_argument("--nur", help="bauen: comma separated program names")
     ap.add_argument("--c2", help="bauen: c2 binary to install, `-` = keep the shipped c2 (default ARBEIT/c2/stage<--c2-stufe>.bin)")
-    ap.add_argument("--libc", default="disk", choices=["disk", "alt"], help="bauen: shipped libc.a (disk, profile o) or libc_alt (size comparison with the originals)")
+    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals)")
     ap.add_argument("--c2-stufe", default="2", choices=["1", "2"])
     ap.add_argument("--stufen", default="2", choices=["1", "2"], help="c2: number of stages")
     ap.add_argument("--parallel", type=int, default=3)
@@ -234,7 +303,7 @@ def main(argv=None):
     if a.aus is None:
         a.aus = os.path.join(a.arbeit, "o")
     try:
-        return {"c2": cmd_c2, "bauen": cmd_bauen, "liste": cmd_liste}[a.cmd](a)
+        return {"c2": cmd_c2, "bauen": cmd_bauen, "libc": cmd_libc, "liste": cmd_liste}[a.cmd](a)
     except U.Fehlt as e:
         print("skipped: %s missing" % e, file=sys.stderr)
         return SKIP
