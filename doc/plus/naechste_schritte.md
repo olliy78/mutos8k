@@ -1,4 +1,4 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-11, Planung ergaenzt)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-15)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.
 
@@ -14,35 +14,33 @@ Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an ec
 
 Letzte Messwerte: volle Suite `tests/test_plus_cpa*.py` und Selbstbau-Fixpunkt gruen mit dem Kernel `disks/gebaut/mutos_1216.plus-54d` (nicht eingecheckt, per `gastbau.py bauen` neu zu erzeugen).  Schnelltest `test_mutos8000_werkzeuge.py::test_bau_alle_kennt_genau_die_fertigen_disketten` scheitert (Referenzsatz des Emulatorprojekts hat eine Zusatzdatei), gehoert nicht zu unserer Arbeit.
 
-## 2. Naechste Schritte (Planung 2026-12-11, Reihenfolge entschieden bzw. empfohlen)
+## 2. Naechste Schritte (Stand 2026-12-15)
 
-Seit der Uebergabe: `main` bis `aed6c13` gemergt (`8bb4b01`: adb, K1-K3, W9a-W9c1; Schnelltests 292 gruen, 1 bekannter Fehlschlag, s. o.); neue Plaene 60, 61, 62,
-Plan 53 neu gefasst, Speicherkarte `doc/plus/speicher_seg0.md`.  Alles nur geplant, nichts umgesetzt.
+Massgeblich sind die Stand-Tabellen der Plaene; hier nur Reihenfolge und Zusammenhang.
 
-**Kernelstrang** (Reihenfolge Plan 62 §7):
-1. **Plan 60: Regressionstests fuer den Kernel** -- R0-R7 erledigt 2026-12-12 (Stufen 1-3, Wirksamkeit; Messwerte `doc/plus/kregress.md`).  Offen aus Plan 60: ninode-Ursache, F7 sichtbar machen, HALT bei 8 swl-Kindern Typ 1 am Original gegenpruefen, F8+Auffuellung (2/16/64/256) nicht gemessen.
-   Plan 60 §8 entschieden 2026-12-11.  Plan 53 B0/B1 erledigt 2026-12-12; offen B2, B2a.  Plan 62 §9 entschieden, O0 begonnen.
-2. **Plan 53 B0/B1:** Bestand mit 64-KB-Abstand je Programm; bekannte Fehler F1/F2/F3/F6 (Werkzeuge), F5 (`sbreak`) beheben.  B1 ist Voraussetzung fuer Plan 62.
-3. **Plan 62 O0/O1:** Groessenbestand und Laufzeitprofil (nur Messung).
-4. **Plan 61 M0, M0b, M1:** Bestand EM1024; **Speicherreserve** (heute nur 442 B fuer Kernelwachstum: `fdpad` weg, feste Objekte unter EB80 -> ~5,1 KB); Messrahmen und Basislinie.
-5. **Plan 62 O2-O5:** Groesse (Quelle, Optimierer `c2xkopt` mit Profil `s`, Daten).
-6. **Plan 61 M2-M10:** U880-Seite, Slot-Umbau, 1 MB (Kernel erkennt die Groesse selbst), `ps`/`pstat`, Zusatzpuffer, Plattencache, Tests, Auswertung.
-7. **Plan 62 O6-O8:** Geschwindigkeit der heissen Pfade, Abschluss.
-Entscheidungen 2026-12-11: Plan 60 vor 61 und 62; EM1024: eigenes u-Segment + Plattencache + 7 Zusatzpuffer, EM256 unveraendert; Speichergroesse nur automatisch;
-Plan 53: bewusster Einsatz der Optimierer (Profile `o`/`s`/`p`/`n`).  Noch offen: Plan 61 §5.4, Plan 62 §9.
+**Erledigt seit 2026-12-11:** Plan 60 R0-R7; Plan 53 B0, B1, B2 und B2a Schritte 1+2; Plan 62 O0/O1; Plan 61 M0 und **M0b** (Reserve 5210 B, Referenzkernel
+`disks/gebaut/mutos_1216.plus-m0b`); Plan 63 (`fltused`/`ffltpr`, `printf`-Programme -1364 B Text); Plan 64 S1-S4 und U1.
 
-**Weitere Plaene** (danach oder dazwischen, je ein Agent zugleich):
-* Plan 53 B2-B4 (Basisbau `o`, Fehlersuche durch Variation) parallel zum Kernelstrang; B5/B6 nach Plan 62 O4/O6.
+**Reihenfolge:**
+1. **Plan 64 U2-U6: Gleitkomma** per Emulation im Kernel (alles Assembler, <= 2 KB, vor dem Plattencache), danach `libm` mit behobenem `modf`.
+2. **Plan 53 B2a Schritt 3:** 21 ungepruefte Speicheranforderungen in den Programmen (`doc/plus/speichermangel.md`).
+3. **Zwei `c1`-Fehler** (`doc/plus/fltused.md` §7): `i = (a == b)` mit `double`, `float`-Anfangswerte.
+4. **Plan 61 M1** (Messrahmen), dann **Plan 62 O2-O5** (Groesse), dann **Plan 61 M2-M10** (EM1024, Zusatzpuffer, Plattencache), dann **Plan 62 O6-O8**.
+
+Noch nicht auf den Disketten: neue `libc.a` (`sbrk`, `ffltpr`) und neuer `c1` (Plan 53 B6; `libc.a` zuerst, sonst `Undefined: fltused`).
+Offene Reste aus Plan 60: ninode-Ursache, F7 sichtbar machen, HALT bei 8 swl-Kindern Typ 1 am Original gegenpruefen.  Offene Entscheidung: Plan 61 §5.4.
+
+**Weitere Plaene** (danach oder dazwischen):
+* Plan 53 B3/B4 (Fehlersuche durch Variation) parallel zum Kernelstrang; B5/B6 nach Plan 62 O4/O6.
 * **Checkliste fuer die echte Hardware** (klein): Lade-ROM `UL4` und FM-Diskette 8" (Plan 58), Luecken/Verschraenkung beim Formatieren, FM Typ 2, tty1-Baudrate
   (Bruecke W1:7 der K8025), Drucker, `MUTOS.SYS`-Groesse, Zeitverhalten beim leeren Laufwerk.  Ablage: `doc/plus/hardware_pruefliste.md`.  (EM1024 gibt es nicht als Hardware.)
 * **Plan 50: Uhr (RTC 72421)** -- Detailplan, dann Agent; braucht Plan 60 (Regression) und die Speicherreserve (Plan 61 M0b).
 * **Plan 51: Festplatte (GIDE), Typ 4** -- Grobplan; Entscheidungen des Projektinhabers einholen.
 * **Auslieferungsstand:** vollstaendiger Diskettensatz als eigener Plan; **erst danach** Emulatorprojekt aktualisieren (Entscheidung 2026-12-09).
-* Plan 55 (`man`), Plan 56 (V7 vollstaendig): unabhaengig.
+* Plan 55 (`man`): unabhaengig.  Plan 56 (V7 vollstaendig): `awk`, `random`, `units`, `bas` brauchen Plan 64.
 
 ## 3. Kleinkram
 
-* `kernel/plus/daten.c`: `fdpad[184]` hat keinen technischen Zweck mehr (haelt nur die fruehere Haengelage als Waechter); Entfernen eingeplant in Plan 61 M0b.
 * `cpa.md` §10-§13 sprechen noch von "Format 0/1" (= Typ 1/3, Uebersetzung am Anfang von §16); Messtexte nicht verfaelschen.
 * Luecken beim Formatieren (`format`): aus `FORM.M` ableiten statt schaetzen; Vergleich Sektor fuer Sektor nur fuer Spur 0 gemacht.
 * Grenzen aus Plan 54a: `dcheck`/`mkfs`/`fsck`/`ncheck` (siehe `cpa.md` §12.3), fremde Disketten mit gleicher Geometrie nicht unterscheidbar, Rohzugriff/Wechsel unter eingehaengtem Dateisystem ungeschuetzt.
@@ -50,7 +48,7 @@ Plan 53: bewusster Einsatz der Optimierer (Profile `o`/`s`/`p`/`n`).  Noch offen
 
 ## 4. Arbeitsweise (gilt weiter)
 
-* Eine Sonnet-5.5-Agentin/ein Agent je Paket, ich pruefe vor dem naechsten; fuer Ursachensuche Opus 5.5 (so wurde Plan 54d geloest).  Agenten bei Rate-Limit mit SendMessage fortsetzen, nicht neu starten.
+* Sonnet-5.5-Agenten je Paket, seit 2026-12-15 auch mehrere zugleich (getrennte Dateien, Commit nur mit eigenen Pfaden), ich pruefe vor dem naechsten; fuer Ursachensuche Opus 5.5 (so wurde Plan 54d geloest).  Agenten bei Rate-Limit mit SendMessage fortsetzen, nicht neu starten.
 * Kein Push ohne Auftrag; `mutos-plus` nie nach `main` mergen, `main` darf nach `mutos-plus`.  Aenderungen am Original/`main` nur ueber einen eigenen temporaeren Worktree (der Haupt-Checkout `/home/olliy/projects/mutos8k` gehoert einer anderen Sitzung).
 * Nicht `git add -A`, kein stash/reset, nur eigene Pfade committen; keine ganzen `/tmp/pytest-of-*`-Verzeichnisse loeschen; nach Gastlaeufen nur eigene Dateien entfernen (die Platte war schon einmal voll).
 * Kernelstaende (Plan 60 §4, `doc/plus/kregress.md`): nach jeder Kernelaenderung **Stufe 1** (`tools/plus/kregress.py lauf --stufe 1 --kernel DATEI --referenz plus --arbeit DIR`, ~3 Min.), vor dem Commit eines Kernelstands **Stufe 2** (`--stufe 2`, ~8 Min.), vor Merge/Auslieferung **Stufe 3** (Fixpunkt, Lagevariation, Last; Plan 60 R6).  **Stufe 0** (ohne Gast: `pytest -m "not gast"`, `build.py --check`, Rundlauf ohne `-DPLUSCFG`, BSS-Ende) bleibt immer.  Ersetzt die fruehere Aufzaehlung Swap-Lasttest/Rundlauf/Fixpunkt/`build.py --check`.
