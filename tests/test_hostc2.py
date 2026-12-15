@@ -29,8 +29,9 @@ def H():
     import hostc2
     os.makedirs(hostc2.HOST, exist_ok=True)
     global GEGEN
-    GEGEN = hostc2.korpus()
-    return hostc2
+    with hostc2.sperre():           # another test run in the same worktree builds in the same folder
+        GEGEN = hostc2.korpus()
+        yield hostc2
 
 
 def _stichprobe(H):

@@ -30,9 +30,9 @@ OHNE = pytest.mark.xfail(strict=True, reason="error present without the fix")
 @pytest.fixture(scope="module")
 def H():
     import hostc2
-    os.makedirs(hostc2.HOST, exist_ok=True)
-    hostc2.korpus()
-    return hostc2
+    with hostc2.sperre():           # another test run in the same worktree builds in the same folder
+        hostc2.korpus()
+        yield hostc2
 
 
 def _sonde(H, variante, roh, *args):
@@ -42,15 +42,13 @@ def _sonde(H, variante, roh, *args):
 
 # ---- F1: opsetup() walks one word behind ophash -------------------------------------------------------------------------------------------
 
-def test_f1_erzwungene_kollision_mit_behebung():
+def test_f1_erzwungene_kollision_mit_behebung(H):
     # slots 1..78 full: the walk must wrap to ophash[0]
-    import hostc2 as H
     assert _sonde(H, None, False, "x") == 2
 
 
 @OHNE
-def test_f1_ohne_behebung_erzwungene_kollision():
-    import hostc2 as H
+def test_f1_ohne_behebung_erzwungene_kollision(H):
     assert _sonde(H, None, ("F1",), "x") == 2     # shipped: 1 = the word behind the table was written, ophash[0] not
 
 

@@ -16,6 +16,8 @@ pre-K&R initialiser `int conds[] {` gets an `=` and int casts, and four places w
 (see bauen()).  int and pointers are 32 bit (gcc -m32, no libc), as the sources cast pointers to int.  Run with python3 -I.
 """
 import argparse
+import contextlib
+import fcntl
 import os
 import re
 import subprocess
@@ -57,6 +59,16 @@ def _roh(roh):
 def _sfx(roh):
     r = _roh(roh)
     return "_roh" + "".join(f[1:] for f in r) if r else ""
+
+
+@contextlib.contextmanager
+def sperre():
+    """Exclusive lock on work/host: sources, objects and executables have fixed names there, so two test runs at the same time (parallel
+    sessions in one worktree) would overwrite each other's files.  Hold it from bauen() until the last use of the executable."""
+    os.makedirs(HOST, exist_ok=True)
+    with open(os.path.join(HOST, ".sperre"), "w") as f:
+        fcntl.flock(f, fcntl.LOCK_EX)
+        yield
 
 
 def exe(variante, roh=()):

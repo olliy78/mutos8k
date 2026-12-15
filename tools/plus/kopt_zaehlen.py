@@ -243,11 +243,10 @@ def wie_gast(modul, text):
 def c2_lauf(s0, flags, variante=None):
     """-> {module: assembler text as the guest cc would assemble it}: -O modules through the host c2 (timeout: it hangs on bad input)"""
     import hostc2
-    os.makedirs(hostc2.HOST, exist_ok=True)
-    if hostc2.veraltet(variante):
-        hostc2.bauen(variante)
     res = {}
-    with tempfile.TemporaryDirectory() as d:
+    with hostc2.sperre(), tempfile.TemporaryDirectory() as d:
+        if hostc2.veraltet(variante):
+            hostc2.bauen(variante)
         for m, t in s0.items():
             if "-O" not in flags[m].split():
                 res[m] = t
