@@ -59,6 +59,17 @@ Folgerungen fuer S4 (*Annahme*, durch S1/S2 zu belegen):
 6. Reihenfolge: **vor** dem Plattencache (Plan 61 M7).
 7. Die beiden `c1`-Fehler (`i = (a == b)`, `float`-Anfangswerte) werden getrennt behoben (offene Punkte in `doc/plus/fltused.md` §7).
 
+## 3c. Festlegungen nach U1 (2026-12-15)
+
+1. **`user` wird im `u`-Bereich als `user XOR 2` abgelegt:** ein genullter Bereich bedeutet dann `rz`.  `exec` muss nur loeschen, und jeder Prozess mit
+   genulltem `u` ist richtig vorbelegt; `fldctl` und `fsetmode` rechnen beim Lesen und Schreiben um, das Programm sieht weiter den Wert 2.
+2. Exponent `7FF`: nur Rechnen und Wandeln gibt `SIGFPT`; Bewegen, Negieren, Vergleichen pruefen nicht.
+3. Eine errechnete Null ist immer `+0`; Operanden mit Exponentfeld 0 gelten als 0.  `fneg` kippt nur das Vorzeichen.  Ein Ergebnis, das IEEE als Denormal
+   oder gerade noch auf die kleinste normale Zahl runden wuerde, kann daher 0 sein (*gemessen*: 2 von 240 000 Zufallsrechnungen gegen den Host).
+4. Ungerade Operandenadresse: der Emulator verhaelt sich wie ein gewoehnlicher Wortzugriff des Programms (in U2 messen), keine eigene Pruefung; das Modell
+   wird danach angeglichen.
+5. `fsubs`/`fdivs` (Operand `float`) duerfen mit, solange sie keinen eigenen Code kosten.
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Gastlauf | Abnahme |
