@@ -28,7 +28,25 @@ MUTOS soll Gleitkomma rechnen koennen; gebraucht fuer `awk` und weitere V7-Progr
 | **L** libc-Emulation | `SIGINS`-Handler wie V7 `fptrap` | kein Kernelplatz | jedes Gleitkomma-Programm muss ihn binden; braucht Zugriff auf den Registerrahmen im Signal; hilft dem Original-`c1` nicht; langsamer |
 | **S** Softfloat-Aufrufe | `c1` erzeugt `call fadd` usw. statt EPA-Befehlen | schnellste Ausfuehrung, kein Trap | grosser Umbau von `c1` (Codetabellen), libc-Glieder mit EPA neu schreiben |
 
-Vorschlag: **K**, Entscheidung nach der Studie (S1-S4).
+Entschieden: **K** (§3a).
+
+## 3a. Vorgaben des Projektinhabers (2026-12-15) und Folgen fuer den Entwurf
+
+* **Weg K** (Emulation im Kernel) ist gesetzt.
+* **Funktion vor Geschwindigkeit:** "gut waere, wenn es ueberhaupt funktioniert"; die Laufzeit je Befehl ist zweitrangig.
+* **Es muss in den knappen Speicher passen** (Segment 0; Reserve aus Plan 61 M0b).
+* **C oder Assembler** ist zu entscheiden; historisch wurden solche Emulatoren meist in Assembler geschrieben (V7 PDP-11: `fptrap` in Assembler).
+
+Folgerungen fuer S4 (*Annahme*, durch S1/S2 zu belegen):
+* **Kern in Assembler.**  Die Mantisse eines `double` ist breiter als 32 Bit; der MUTOS-`cc` kennt keinen 64-Bit-Typ, C muesste Ueberlaeufe muehsam
+  nachbilden (`long`-Hilfsaufrufe, `csv`/`cret` je Funktion) und waere deutlich groesser.  Der Z8001 hat dafuer passende Befehle: Vierfachregister
+  `rq`, `MULTL` (32x32 -> 64), `DIVL` (64/32), `ADC`/`SBC`, `SLLL`/`SRLL`/`SDAL`.  Ein kleiner Verteiler (Befehl dekodieren, Operanden holen,
+  Register in `u_fparea`) darf in C sein, wenn er dadurch nicht groesser wird -- S4 vergleicht beides mit einer Schaetzung.
+* **Vereinfachungen zugunsten der Groesse** (Entscheidungsvorlage): nur eine interne Rechenbreite (`double`), `float` nur beim Laden/Speichern
+  umgewandelt; kein Denormal, keine NaN/Unendlich (Unterlauf -> 0, Ueberlauf und Division durch 0 -> `SIGFPT`); eine Rundungsart (zum Naechsten
+  oder Abschneiden, was kleiner ist, mit Begruendung).
+* **Pruefung ohne Hardware-Referenz:** ein Host-Modell (Python) desselben Algorithmus und Formats; Gasttests vergleichen jedes Ergebnis bitgenau mit
+  dem Modell, das Modell selbst wird gegen Python-`float` mit bekannter Toleranz geprueft.
 
 ## 4. Arbeitspakete
 
