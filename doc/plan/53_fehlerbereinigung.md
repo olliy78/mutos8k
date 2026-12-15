@@ -136,3 +136,8 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
 * **2026-12-15 B2a Schritt 1+2:** Bestand aller Haldenanforderungen in `doc/plus/speichermangel.md` (78 Stellen, 21 ungeprueft mit Folge); libc `sbrk`
   meldet den 16-Bit-Ueberlauf mit `ENOMEM` (`userspace/libc/sbrk.s`, Test `tests/test_plus_sbrk.py`, ohne Behebung rot).  Offen: `libc.a` neu bauen
   (erst nach dem Basisbau `o`, damit dessen Vergleich eine feste Grundlage hat), dann Schritt 3 je Programm.
+* **2026-12-15 B2 erledigt (Basisbau `o`):** unser c2 (F1/F2/F6) im Gast gebaut, Fixpunkt Stufe 1 = Stufe 2 (20 374 B); alle 55 Programme mit `cc -O -s` und
+  diesem c2 gebaut (1 h, 4 Sitzungen), Laufproben 43/43 gleich dem Original (`nroff` ohne Quelle).  Groessen: rund +1340 B Text durch die ausgelieferte
+  `libc.a` (die Originale sind gegen den aelteren Stand `libc_alt` gebunden), Rest wenige Byte.  `tools/plus/basisbau.py`, `doc/plus/basisbau_o.md`.
+  Offen: Selbstbau-Fixpunkt der ganzen Kette mit diesen Binaerdateien (B6), Laufzeitvergleich.  Naechster Schritt: `libc.a` mit dem `sbrk` aus B2a neu
+  bauen, Basisbau damit wiederholen (Proben), dann B2a Schritt 3.
