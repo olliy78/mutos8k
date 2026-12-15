@@ -48,6 +48,17 @@ Folgerungen fuer S4 (*Annahme*, durch S1/S2 zu belegen):
 * **Pruefung ohne Hardware-Referenz:** ein Host-Modell (Python) desselben Algorithmus und Formats; Gasttests vergleichen jedes Ergebnis bitgenau mit
   dem Modell, das Modell selbst wird gegen Python-`float` mit bekannter Toleranz geprueft.
 
+## 3b. Entscheidungen des Projektinhabers (2026-12-15, nach der Studie)
+
+1. **Alles in Assembler**, auch der Verteiler; nur der kurze Haken in `trap.c` ist C.  Gesamtgroesse **hoechstens 2 KB**.
+2. Rechenbefehle runden **zum Naechsten**.  Ziel ist "bei Gleichstand zur geraden Zahl" (IEEE): dann ist jedes Ergebnis direkt mit Python-`float`
+   vergleichbar; "Halbe nach oben" nur, wenn die Messung zeigt, dass es sonst nicht passt.
+3. Grundzustand der Rundungsart fuer Wandlungen: `rz` (Abschneiden).
+4. Ueberlauf, Division durch 0 und Operanden mit Exponent `7FF` -> `SIGFPT`; Unterlauf -> 0.
+5. Umfang: nur die Mussmenge (`doc/plus/gleitkomma.md` §1.3); alles andere bleibt `SIGINS` (auch `fabs fint fsqr`).
+6. Reihenfolge: **vor** dem Plattencache (Plan 61 M7).
+7. Die beiden `c1`-Fehler (`i = (a == b)`, `float`-Anfangswerte) werden getrennt behoben (offene Punkte in `doc/plus/fltused.md` §7).
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Gastlauf | Abnahme |
@@ -56,7 +67,11 @@ Folgerungen fuer S4 (*Annahme*, durch S1/S2 zu belegen):
 | **S2** | **Zahlenformat und Register:** Format von `float`/`double` (aus den Konstanten von `c0`/`c1`/`as`, den Daten in `atof`/`ecvt`, z. B. `1.0`, `10.0`); Zahl und Breite der `f`-Register; Groesse von `u_fparea` und was `savfp`/`restfp` dort ablegen. | nein | §2 mit Belegen |
 | **S3** | **Absturz von `c1` an Konstanten:** im Gast nachstellen (`y = 2.5`), mit dem Debugger zeigen, an welchem Befehl `c1` stirbt (EPA-Trap oder anderer Fehler). | ja, kurz | §3; Annahme aus §2 bestaetigt oder widerlegt |
 | **S4** | **Entwurf und Platz:** Weg K/L/S begruenden; bei K: Einhaengepunkt im Trap, Groesse des Emulators (Schaetzung aus S1), Platz in Segment 0 (nach Plan 61 M0b, `doc/plus/speicher_seg0.md`), Laufzeit je Befehl; Teststrategie (Rechentests gegen bekannte Werte, `printf("%f")`, `c1` mit `2.5`, `random`, `awk`). | nein | §4 Entscheidungsvorlage fuer den Projektinhaber |
-| **U1..** | Umsetzung nach Entscheidung (eigene APs, je Befehlsgruppe ein Schritt mit Tests; Kernel: Plan 60 Stufe 1/2 je Schritt, Stufe 3 am Ende). | ja | |
+| **U1** | **Host-Modell** `tools/plus/fpmodell.py` (bitgenau derselbe Algorithmus wie der Emulator) und Testvektoren; Modell gegen Python-`float`/`fractions` geprueft (Zufall, Rundungsgleichstand, Ausloeschung, Exponentengrenzen, Wandlungen). | nein | schneller pytest gruen |
+| **U2** | **Haken, Verteiler, Bewegungen:** Haken in `trap.c` (unter `-DPLUSCFG`), Verteiler in Assembler (neues Modul in `kernel/plus/`), Registersatz in `u_fparea` (bei `exec` geloescht, `fork` kopiert), `fld fldd flds fclr fneg fnegd fnegs fcpfx fcpzx fldctl fsetmode`. Vorher messen: Versatz von r8..r14 im `csv`-Rahmen von `trap()`. | ja | Gastvektoren bitgleich dem Modell; unbekannte Befehle weiter `SIGINS`; Plan 60 Stufe 1+2 |
+| **U3** | **Rechenwerk:** `fadd fsub fmul fdiv` (Register- und Speicherformen, d/s) und Wandlungen `fldil fldiq`; `SIGFPT`-Faelle. | ja | wie U2, je Befehl >= 2000 Zufallspaare; ein verdorbener Emulator wird rot; Stufe 1+2 |
+| **U4** | **Anwendung:** `c1` mit `y = 2.5`, `printf("%f %e %g")` (mit Plan 63), `atof`/`ecvt`/`modf`/`frexp`/`ldexp`, zwei Prozesse mit Gleitkomma zugleich, `fork`/`exec`; Laufzeit je Befehl messen. | ja | Ausgaben gleich den Sollwerten |
+| **U5** | **Abschluss:** Stufe 3 mit Lagekontrolle, `test_plus_cpa*`, Doku (`gleitkomma.md`, `speicher_seg0.md`, `abweichungen.md`), Groesse und Stapeltiefe gemessen. | ja | alles gruen; Emulator <= 2 KB |
 
 Zusammenhang: Plan 63 (`fltused`/`ffltpr`) liefert die Bindeseite: Programme ohne Gleitkomma binden den Platzhalter, Programme mit Gleitkomma die echte
 Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Plan 56 (V7 vollstaendig): `awk`, `random` usw. nach U.
@@ -66,4 +81,5 @@ Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Pla
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
 | S1-S4 | **fertig** (Studie `doc/plus/gleitkomma.md`; Entscheidungen fuer den Inhaber in §4.9) | 2026-12-15 | siehe `git log` ("Plan 64 S1-S4") |
-| U | offen (nach Entscheidung) | | |
+| U1-U2 | in Arbeit (Sonnet-Agent) | 2026-12-15 | |
+| U3-U5 | offen | | |
