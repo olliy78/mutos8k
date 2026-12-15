@@ -129,6 +129,6 @@ Ergebnis: **55 von 55 gebaut**.  Groessen gegen den sbrk-Lauf (Abschnitt 5):
 * **`c1`: -1342 B**: -1364 B Bibliothek, +22 B die `fltused`-Aenderung im c1-Quelltext selbst (Plan 63 A; der Vergleichslauf baute noch das alte c1).
 * **unveraendert (0):** `adb echo ed getty sh sync`.  `echo ed getty sh sync` linken `printf` nicht; `adb` hat `double`-Ausdruecke (`REAL`), `c1` gibt `fltused` aus, `fltpr` bleibt (richtig).
 * `c0` hatte im Original das echte `fltpr`, hat jetzt den Platzhalter (kein Gleitkomma-Ausdruck im Quelltext); die Originalgroesse von `c0` wird damit unterschritten.
-* **Proben (`laufprobe.py pruefen --bin`):** 42 ok, `nroff` FAIL (kein Kandidat, wie immer), `adb` FAIL (Ausgabe verschieden: Spaltenabstaende und `_environ+#51` hinter PID-Werten).
-  Der `adb` ist **bytegleich** zu dem des sbrk-Laufs (`cmp`), und der Einzellauf `pruefen adb --bin` ist **ok**: die Abweichung haengt an der Sitzung (zusammen mit neun anderen
-  Proben, andere PID-/Umgebungslaenge), nicht an Plan 63.  Also **43 ok** wie vorher.
+* **Proben (`laufprobe.py pruefen --bin`):** 43 ok; `nroff` ohne Kandidat (wie immer).  Im ersten Gesamtlauf war `adb` rot, obwohl die Binaerdatei **bytegleich** zu der des
+  sbrk-Laufs ist: `$r` haengt an einen Registerwert ein Symbol an (`_environ+#51`), sobald die Prozessnummer gross genug ist, und `adb` lief dort als letzte von zehn Proben.
+  Behoben in `laufprobe.py` (`adb` beginnt immer eine neue Sitzung); dieselben zehn Proben danach 10 ok (*gemessen* 2026-12-15).

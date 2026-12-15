@@ -144,3 +144,6 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
 * **2026-12-15 Groesse der libc (Entscheidung Projektinhaber):** die rund 1340 B Mehrgroesse des Basisbaus kommen von der Gleitkomma-Ausgabe
   (`fltpr ecvt gcvt modf`, 1374 B), die die ausgelieferte `libc.a` mangels Platzhalter `ffltpr` in jedes `printf`-Programm bindet.  Der V7-Mechanismus
   `fltused`/`ffltpr` wird zurueckgeholt: **Plan 63** (`doc/plan/63_fltused.md`), Teil von B5; Gleitkomma selbst wird mit **Plan 64** (Emulation) nutzbar.
+* **2026-12-15 B2a libc und Plan 63 erledigt:** `libc.a` mit `sbrk`-Behebung (+26 B je Programm) und `fltused`/`ffltpr`; Basisbau wiederholt (55/55): 48 Programme
+  -1364 B Text, Laufproben 43 ok.  Die `adb`-Probe hing an der Prozessnummer und beginnt jetzt immer eine neue Sitzung (`laufprobe.py`).  Noch nicht auf den
+  Disketten (B6); beim Einspielen `libc.a` vor dem neuen `c1`.  Offen: B2a Schritt 3 (Programme), zwei `c1`-Fehler (`doc/plus/fltused.md` §7).

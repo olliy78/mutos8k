@@ -37,6 +37,7 @@ END = "PROBE-ENDE"
 FRIST = 2_000_000_000      # emulator cycles per probe (cc in the adb probe, nroff)
 JE_SITZUNG = 10            # probes per boot
 PLATZ = 440                # blocks for /v7 files: the probe disk has 478 free (measured), less directories and a margin
+SITZUNG_ANFANG = ("adb",)  # always first in a fresh session: adb $r appends "symbol+offset" to r0/r4/r5 once the process number exceeds the address of _environ
 SITZUNG_S = 900            # wall-clock limit of one session in seconds (a normal one needs a few minutes)
 
 # program -> (disk, path of the original, normalisations of its output)
@@ -279,7 +280,7 @@ def einteilen(namen, binaer, wz, je=JE_SITZUNG, platz=PLATZ):
     """Split the probes (order kept) into sessions of at most `je` probes whose files fit on the probe disk."""
     teile, akt = [], []
     for n in namen:
-        if akt and (len(akt) >= je or bloecke(dateien(akt + [n], binaer, wz)[0]) > platz):
+        if akt and (n in SITZUNG_ANFANG or len(akt) >= je or bloecke(dateien(akt + [n], binaer, wz)[0]) > platz):
             teile.append(akt)
             akt = []
         akt.append(n)

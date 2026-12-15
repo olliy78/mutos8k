@@ -41,6 +41,14 @@ def test_stufe0_soll_vollstaendig():
                                           "unknown mode")), n  # stty: the original exits 0 even then
 
 
+def test_stufe0_einteilen(monkeypatch):
+    """Sessions: order kept, limits on count and blocks, adb only at the start of a session (its output depends on the process number)."""
+    monkeypatch.setattr(L, "dateien", lambda namen, binaer, wz: ({n: b"x" * 5120 for n in namen}, []))     # 10 blocks each
+    assert L.einteilen(["cat", "ls", "adb", "date"], {}, "", je=10, platz=440) == [["cat", "ls"], ["adb", "date"]]
+    assert L.einteilen(["cat", "ls", "cp"], {}, "", je=2, platz=440) == [["cat", "ls"], ["cp"]]
+    assert L.einteilen(["cat", "ls", "cp"], {}, "", je=10, platz=20) == [["cat", "ls"], ["cp"]]
+
+
 def test_stufe0_normalisierung():
     assert L.normalisieren("chmod", "-rw- 1 root 6 Dec 12 21:05 f\r\n") == "-rw- 1 root 6 <ZEIT> f\n"
     assert L.normalisieren("kill", "x.sh: 43 Terminated\n9999: No such process\n") == "x.sh: <PID> Terminated\n9999: No such process\n"

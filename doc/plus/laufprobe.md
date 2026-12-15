@@ -11,7 +11,9 @@ Eingaben `tests/laufprobe/eingabe/`, Test `tests/test_plus_laufprobe.py`.  Testt
 
 Exit 0 gleich, 1 Abweichung/Haenger/Kandidat fehlt, 77 Emulator oder Disketten fehlen.  Hoechstens 10 Proben je Boot, 2 Sitzungen nebeneinander.
 Die Sitzungen werden nach Platz geschnitten (`einteilen`): die Dateien einer Sitzung (Pruefling, Helfer, Eingaben) duerfen hoechstens 440 Bloecke
-belegen (Diskette: 478 frei; *gemessen* 2026-12-15: Schaetzung 527 Bloecke, `k1520disktool put` meldete 552 -- daher der Abstand).  Faellt eine Sitzung aus
+belegen (Diskette: 478 frei; *gemessen* 2026-12-15: Schaetzung 527 Bloecke, `k1520disktool put` meldete 552 -- daher der Abstand).  `adb` beginnt immer eine neue
+Sitzung: `$r` haengt an r0/r4/r5 ein Symbol an (`_environ+#51`), sobald die Prozessnummer ueber der Adresse von `_environ` liegt -- spaet in einer
+Sitzung war die Probe deshalb rot (*gemessen* 2026-12-15 am Basisbau Plan 63 B).  Faellt eine Sitzung aus
 (Diskette voll, Emulatorfehler), sind nur ihre Proben rot.  Dauer aller 44 Proben (*gemessen* 2026-12-15, `pruefen` ohne `--bin`): **644 s**, fuenf
 Sitzungen von 139-311 s.
 

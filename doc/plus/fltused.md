@@ -90,7 +90,7 @@ Der `c1` der Stufe 1 liegt fuer die Tests in `work/ffltpr/c1/stage1.bin` (nicht 
 ## 7a. Teil B: Ergebnis (2026-12-15)
 
 `basisbau.py bauen --libc ffltpr --c1 FILE` (Archiv 72112 B, c1 Stufe 2): 55 von 55 gebaut; 48 Programme **-1364 B Text** gegen den sbrk-Lauf, `c1` -1342 B, `adb echo ed getty sh sync` unveraendert
-(`adb` hat Gleitkomma und behaelt `fltpr`); Proben 43 ok (ein sitzungsabhaengiger `adb`-Ausschlag im Gesamtlauf, Einzellauf ok).  Tabelle: `doc/plus/basisbau_o.md` §6.
+(`adb` hat Gleitkomma und behaelt `fltpr`); Proben 43 ok (`adb` erst nach Behebung der Probe, die an der Prozessnummer hing).  Tabelle: `doc/plus/basisbau_o.md` §6.
 Die Archivreihenfolge ist durch `tests/test_plus_ffltpr.py` (Host) gesichert.
 
 ## 7. Offene Punkte (Plan 63, spaeterer Schritt; aus der Studie `doc/plus/gleitkomma.md` §3, *nicht* hier behoben)
