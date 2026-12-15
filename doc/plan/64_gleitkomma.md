@@ -70,6 +70,13 @@ Folgerungen fuer S4 (*Annahme*, durch S1/S2 zu belegen):
    wird danach angeglichen.
 5. `fsubs`/`fdivs` (Operand `float`) duerfen mit, solange sie keinen eigenen Code kosten.
 
+## 3d. `libm` und `modf` (Entscheidung des Projektinhabers 2026-12-15)
+
+* **Der Emulator wird nicht erweitert:** die Maschinenbefehle `fabs fint fsqr` bleiben `SIGINS`.  `fabs() sqrt() floor() ceil()` kommen als C-Funktionen aus
+  der V7-`libm` (`original/unix-v7/usr/src/libm`).
+* **`modf` wird beim Bau der `libm` mit behoben (U6):** das MUTOS-`modf` wandelt ueber eine 64-Bit-Ganzzahl (`fldiq`) und gaebe ab `|x| >= 2^63` `SIGFPT`,
+  damit auch `floor`/`ceil`.  Ab `2^52` hat ein `double` keine Nachkommastellen: dann ist der ganze Teil `x` selbst und der Bruchteil 0.
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Gastlauf | Abnahme |
@@ -83,6 +90,7 @@ Folgerungen fuer S4 (*Annahme*, durch S1/S2 zu belegen):
 | **U3** | **Rechenwerk:** `fadd fsub fmul fdiv` (Register- und Speicherformen, d/s) und Wandlungen `fldil fldiq`; `SIGFPT`-Faelle. | ja | wie U2, je Befehl >= 2000 Zufallspaare; ein verdorbener Emulator wird rot; Stufe 1+2 |
 | **U4** | **Anwendung:** `c1` mit `y = 2.5`, `printf("%f %e %g")` (mit Plan 63), `atof`/`ecvt`/`modf`/`frexp`/`ldexp`, zwei Prozesse mit Gleitkomma zugleich, `fork`/`exec`; Laufzeit je Befehl messen. | ja | Ausgaben gleich den Sollwerten |
 | **U5** | **Abschluss:** Stufe 3 mit Lagekontrolle, `test_plus_cpa*`, Doku (`gleitkomma.md`, `speicher_seg0.md`, `abweichungen.md`), Groesse und Stapeltiefe gemessen. | ja | alles gruen; Emulator <= 2 KB |
+| **U6** | **`libm`:** V7-`libm` fuer MUTOS bauen (bisher blockiert, Plan 56), `modf` fuer grosse Werte beheben (§3d). | ja | Funktionen gegen Python mit angegebener Toleranz; `modf`/`floor`/`ceil` bei `2^52`, `2^63`, `1e300`, auch negativ: ohne Behebung rot, mit Behebung gruen |
 
 Zusammenhang: Plan 63 (`fltused`/`ffltpr`) liefert die Bindeseite: Programme ohne Gleitkomma binden den Platzhalter, Programme mit Gleitkomma die echte
 Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Plan 56 (V7 vollstaendig): `awk`, `random` usw. nach U.
@@ -94,4 +102,4 @@ Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Pla
 | S1-S4 | **fertig** (Studie `doc/plus/gleitkomma.md`; Entscheidungen fuer den Inhaber in §4.9) | 2026-12-15 | siehe `git log` ("Plan 64 S1-S4") |
 | U1 | **fertig** (`tools/plus/fpmodell.py`, `tests/test_plus_fpmodell.py`, 22 Tests gegen Python-`float`; Befehlsebene `step`, Vektorgeneratoren) | 2026-12-15 | siehe `git log` ("Plan 64 U1") |
 | U2 | wartet auf den Plan-61-M0b-Commit von `kernel/plus/abs.s` (Kernel-Dateien gesperrt) | 2026-12-15 | |
-| U3-U5 | offen | | |
+| U3-U6 | offen | | |
