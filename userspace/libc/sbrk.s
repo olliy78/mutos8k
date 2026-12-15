@@ -1,3 +1,4 @@
+! mutos-plus: _sbrk refuses a break that wraps past 0FFFFH or below 0 (ENOMEM, plan 53 B2a; doc/plus/speichermangel.md) !
 ! RECONSTRUCTED (W8): instruction text from the program image variant in userspace/libc_alt, labels and declaration order from the shipped libc.a member, not V7 text (the V7 sources are PDP-11 assembler) !
 sbrk_ module
 $NONSEGMENTED
@@ -27,7 +28,14 @@ _sbrk:
 	ld	r1,nd
 	or	r0,r0
 	jp	eq,$1
+	jp	mi,$2
 	add	r0,r1
+	jp	ult,$3
+	jp	$4
+$2:
+	add	r0,r1
+	jp	uge,$3
+$4:
 	sc	#%11
 	jp	ult,cerror
 	ld	nd,r0
@@ -35,6 +43,9 @@ $1:
 	ld	r2,r1
 	pop	r14,@r15
 	ret
+$3:
+	ld	r4,#%000C
+	jp	cerror
 end _sbrk
 G	_brk	PR
 E
