@@ -1,8 +1,8 @@
-# Plan 63: Platzhalter `ffltpr` statt Gleitkomma-Ausgabe binden (`mutos-plus`)
+# Plan 63: Gleitkomma-Ausgabe nur bei Bedarf binden (`fltused`/`ffltpr`, `mutos-plus`)
 
 Stand 2026-12-15.  Gilt nur im Branch `mutos-plus` (Regeln aus Plan 47 §2: Codeaenderung erlaubt, jede mit Test, der ohne sie rot ist).
-Teil von Plan 53 (Compilerprofile, B5: Groesse); Entscheidung des Projektinhabers 2026-12-15: "ja, mit `fltused` und `ffltpr`"; am selben Tag nach der Frage des Inhabers, ob MUTOS ueberhaupt
-Gleitkomma rechnen kann, und der Messung in §1a auf **nur `ffltpr`** verkleinert (kein `fltused`, keine `c1`-Aenderung).
+Teil von Plan 53 (Compilerprofile, B5: Groesse); Entscheidung des Projektinhabers 2026-12-15: "ja, mit `fltused` und `ffltpr`"; am selben Tag kurz auf "nur `ffltpr`"
+verkleinert (§1a), dann mit **Plan 64** (Gleitkomma-Emulation, Auftrag des Inhabers) wieder auf **`fltused` und `ffltpr`** zurueckgestellt.
 
 ## 1. Befund (*gemessen* 2026-12-15, Host)
 
@@ -30,30 +30,30 @@ Gleitkomma rechnen kann, und der Messung in §1a auf **nur `ffltpr`** verkleiner
 * libc: kein Gleitkomma-Emulator (V7 hatte fuer PDP-11 ohne FPU `fptrap`; die Gliedliste der ausgelieferten `libc.a` hat nichts Entsprechendes).
 * Compiler: Gastprobe mit dem ausgelieferten `cc` (Skript `tests/data/fltused/fpprobe.py ARBEITSORDNER`):
   `main(){printf("int %d\n",42);}` baut (4182 B) und gibt `int 42` aus; `double d = 1.5; main(){printf("f=%f\n", d);}` -> **`Fatal error in /usr/lib/c1`**,
-  kein Programm; Rechnen mit `double` -> ebenso.
-* Folge: kein MUTOS-Programm kann Gleitkomma enthalten.  Die echte Ausgabe (`fltpr ecvt gcvt modf`) ist in jedem `printf`-Programm toter Code; `fltused`
-  waere ohne `c1`-Gleitkomma und ohne Emulator wirkungslos.  Richtig ist: **immer den Platzhalter binden**.  Kommt spaeter ein Emulator (Kernel oder libc)
-  und ein `c1` mit Gleitkomma, ist `fltused` der naechste Schritt (dann eigener Plan).
+  kein Programm; Rechnen mit `double` und der Konstanten `2.5` -> ebenso.  Plan 56 (2026-12-07) grenzt ein: `c1` stuerzt an Konstanten mit
+  Dezimalpunkt; `x*2` und Umwandlungen bauen, laufen aber mit Signal 4.
+* Folge heute: kein MUTOS-Programm rechnet mit Gleitkomma; die echte Ausgabe ist in jedem `printf`-Programm toter Code.  **Plan 64** macht Gleitkomma
+  nutzbar (Emulation, nicht Z8070-kompatibel); dann muessen Programme mit Gleitkomma die echte Ausgabe binden -- dafuer ist `fltused` da.
 
 ## 2. Ziel
 
-Jedes `printf`-Programm bindet den Platzhalter `ffltpr` (rund 1,37 KB Text weniger auf Diskette und im Prozess).  `fltpr ecvt gcvt modf` bleiben im
-Archiv und werden nur gebunden, wenn ein Programm `ecvt`/`fcvt`/`gcvt` selbst aufruft.  Funktionsverlust: keiner (§1a); `%e %f %g` geben `?` aus wie
-der V7-Platzhalter -- vorher haette das Programm gar nicht uebersetzt werden koennen.
+Programme mit `printf`, aber ohne Gleitkomma, binden den Platzhalter `ffltpr` (rund 1,37 KB Text weniger auf Diskette und im Prozess); Programme mit
+Gleitkomma (`c1` sieht einen Gleitkommaausdruck) bekommen ueber `fltused` die echte Ausgabe.  Restrisiko wie in V7: wer eine Gleitkommazahl ausgibt,
+ohne dass `c1` im Programm Gleitkomma sieht, bekommt `?` -- sichtbar statt falsch.
 
 ## 3. Arbeitspakete
 
 | AP | Inhalt | Gastlauf | Abnahme |
 |---|---|---|---|
-| **A1** | **`ld`-Semantik messen:** wie loest der MUTOS-`ld` ein Archiv auf (ein Durchlauf, wiederholte Durchlaeufe, `__.SYMDEF`)?  Daraus die Stelle von `ffltpr` ableiten, sodass `pfloat pscien pgen` von `doprnt` immer vom Platzhalter erfuellt werden (*Annahme*: direkt hinter `doprnt`, vor `fltpr`). | ja, kurz | Messprotokoll mit handgebauten Archiven in `doc/plus/fltused.md` |
-| **A2** | **Platzhalter:** neu `userspace/libc/ffltpr.s` (Z8000; dieselbe Aufrufkonvention wie `pfloat/pscien/pgen` des MUTOS-`fltpr`: Argumentzeiger um 8 B weiter, `?` ausgeben).  `fltpr.s` und `c1` bleiben unveraendert. | ja | im Gast assembliert |
-| **A3** | **Tests** (ohne Aenderung rot): (a) `printf`-Programm ist mit Platzhalter um die gemessene Groesse kleiner und enthaelt kein `fltpr/ecvt/gcvt`; (b) `%d %s %c %x %o %ld` unveraendert; Host: Quelle definiert die drei Symbole. | ja | Host-Teile als schneller pytest, Gastteile `gast` |
+| **A1** | **`ld`-Semantik messen:** wie loest der MUTOS-`ld` ein Archiv auf (ein Durchlauf, wiederholte Durchlaeufe, `__.SYMDEF`)?  Daraus die Stelle von `ffltpr` ableiten, sodass `pfloat pscien pgen` von `doprnt` immer vom Platzhalter erfuellt werden (V7: `fltpr` **vor** `doprnt` wird nur ueber `fltused` geladen, `ffltpr` **hinter** `doprnt` erfuellt sonst `pfloat`; keine doppelte Definition). | ja, kurz | Messprotokoll mit handgebauten Archiven in `doc/plus/fltused.md` |
+| **A2** | **Platzhalter:** neu `userspace/libc/ffltpr.s` (Z8000; dieselbe Aufrufkonvention wie `pfloat/pscien/pgen` des MUTOS-`fltpr`: Argumentzeiger um 8 B weiter, `?` ausgeben); `fltused` als globale Marke in `userspace/libc/fltpr.s`. | ja | im Gast assembliert |
+| **A2b** | **`c1`:** bei gesetztem `nfloat` eine externe Referenz auf `fltused` vor `end`, in einer Form, die `as` in der Symboltabelle behaelt; Kommentar "plus: V7 fltused"; Selbstbau-Fixpunkt der Werkzeugkette mit neuem `c1`. | ja, ~13 min je `c1` | `c1`-Ausgabe: Gleitkommafunktion mit, Ganzzahlfunktion ohne Referenz; Fixpunkt gruen |
+| **A3** | **Tests** (ohne Aenderung rot): (a) `printf`-Programm ist mit Platzhalter um die gemessene Groesse kleiner und enthaelt kein `fltpr/ecvt/gcvt`; (b) `%d %s %c %x %o %ld` unveraendert; (c) Programm mit Gleitkommaausdruck (ohne Dezimalkonstante, z. B. `x*2`) bindet `fltpr`; Host: Quellen definieren die Symbole.  Laufzeittest `%f` mit richtigen Ziffern: Plan 64. | ja | Host-Teile als schneller pytest, Gastteile `gast` |
 | **B1** | **Archiv:** `libc.a` = Stand nach Plan 53 B2a (`sbrk`-Behebung) + `ffltpr` an der Stelle aus A1; wiederholbar (Werkzeug wie `basisbau.py`, Host-Test fuer den Archivteil); auf **Kopie** der `usr`-Diskette. | ja | alle uebrigen Glieder bytegleich zum Vorstand |
 | **B2** | **Basisbau `o` wiederholen** mit neuer `libc.a`, dann Laufproben (`laufprobe.py pruefen --bin`). | ja, ~1 h + 10 min | 55 gebaut, Proben 43/43 gleich; Groessen je Programm gegen den ersten Basisbau (Erwartung: rund -1374 B bei `printf`-Programmen) |
 | **B3** | **Doku:** `doc/plus/fltused.md`, `doc/plus/abweichungen.md` (eine Zeile), `doc/plus/basisbau_o.md` (Groessen), Plan 53 §8 und dieser Plan §4. | nein | |
-| -- | *entfallen 2026-12-15:* `c1` gibt `fltused` aus, `fltpr` definiert `fltused`, Selbstbau-Fixpunkt fuer den neuen `c1` (§1a). | | |
 
-Reihenfolge: A1 -> A2 -> A3; B erst, wenn Plan 53 B2a (`libc.a` mit `sbrk`) abgeschlossen ist, damit sich die beiden libc-Aenderungen nicht
+Reihenfolge: A1 -> A2 -> A2b -> A3; B erst, wenn Plan 53 B2a (`libc.a` mit `sbrk`) abgeschlossen ist, damit sich die beiden libc-Aenderungen nicht
 ueberschneiden.  Gastlaeufe im Hintergrund mit eingebautem `timeout` (CLAUDE.md).
 
 ## 4. Stand
