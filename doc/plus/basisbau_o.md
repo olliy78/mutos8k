@@ -101,3 +101,20 @@ Bytegleiche Groesse mit dem Original haben nur `adb`, `sh`, `sync`.
   (Plan 53 §2.1) kommt, ist nicht getrennt gemessen (Vergleich nur mit dem ausgelieferten c2 an echo/cat/wc: kein Unterschied).
 * `c2`, `c1`, `as`, `cpp`, `ld`, `cc`, `c0` wurden hier mit der mitgelieferten libc gebaut und sind groesser als die Originale (nur Profil-`o`-Messung, nicht auf die Disketten gelegt).
 * Nicht gemessen: Selbstbau-Fixpunkt der uebrigen Werkzeugkette mit diesen Binaeren (B6), Laufzeit gegen das Original.
+
+## 5. libc mit sbrk-Behebung (Plan 53 B2a)
+
+Stand 2026-12-15, *gemessen*.  Arbeitsordner `.../scratchpad/libc/`.
+
+* **`libc.a`:** `basisbau.py libc`: `userspace/libc/sbrk.s` im Gast mit `as -u` (Befehlszeile wie `wk_w8.py sbau`) assembliert (39 s), in die ausgelieferte `libc.a`
+  an die Stelle des Glieds `sbrk.o` gesetzt (Reihenfolge, Kopfdaten, Fuellbyte nach der neuen Groesse; `libc_ersetzen`, Hosttest in `tests/test_plus_basisbau_libc.py`).
+  Ergebnis 72002 B (ausgeliefert 71914 B), 140 Glieder; **einziges abweichendes Glied: `sbrk.o`** (212 -> 300 B; der Unterschied ist die Pruefung der Quelle aus Commit eb57bf8).
+* **Einbau:** `usr_mit_c2(..., libc=...)` legt `lib/libc.a` auf dieselbe Kopie der usr-Diskette wie das c2 (`bauen --libc sbrk`); `disks/` unberuehrt.
+* **ENOMEM ohne gesondertes Linken von `sbrk.s`:** `test_sbrk_enomem_nur_ueber_libc_a`: `ksbrk.c` mit `cc -s` nur gegen `-lc`.  Ausgelieferte libc: kein `wrap_up: -1 errno=12`;
+  libc der Kopie: `plain: ok`, `wrap_up` und `wrap_down` je `-1 errno=12 break_unchanged` (bestanden, 218 s).
+* **Neubau aller 55 Programme** (c2 `stage2.bin`, neue libc, 4 Sitzungen): 55 von 55 gebaut.  **Proben: `laufprobe.py pruefen`: 43 ok**, wie im ersten Lauf; die eine "FAIL"-Zeile ist `nroff`
+  (keine Quelle, kein Kandidat, auch im ersten Lauf).  Kein Unterschied zum Original in den Proben.
+* **Groessen:** gegenueber dem ersten Basisbau o wachsen **53 Programme um genau 26 B Text** (Data und bss gleich); `getty` und `sync` unveraendert (linken `sbrk` nicht).
+  Beispiele (text): `c2` 18346 -> 18372, `sh` 16746 -> 16772, `adb` 21490 -> 21516, `echo` 1968 -> 1994.  26 B = das neue Glied (88 B groesser) minus das,
+  was ld nicht braucht; die Zahl ist je Programm gleich, weil nur `sbrk` selbst sich aendert.
+* Offen: libc auf den Disketten ersetzen; Selbstbau (B6) mit diesen Binaeren.
