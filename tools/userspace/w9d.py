@@ -635,10 +635,6 @@ ERWARTET = {
     ("root", "etc/utmp"): "utmp of the original is residue (one login record); new: empty file (owner decision 2)",
     ("usr", "lib/libc.a"): "own libc.a: 29 members differ in the symbol table only (E/A classes, wk_w8.md; popen/system are built with R130), archive member dates differ",
     ("cc2", "lib/libc.a"): "own libc.a: 29 members differ in the symbol table only (E/A classes, wk_w8.md; popen/system are built with R130), archive member dates differ",
-    ("usr", "lib/crt0.o"): "own crt0.o: value of the section symbols BSS_B/crt0_s_d differs (wk_w8.md finding 7)",
-    ("cc2", "lib/crt0.o"): "own crt0.o: value of the section symbols BSS_B/crt0_s_d differs (wk_w8.md finding 7)",
-    ("usr", "lib/mcrt0.o"): "own mcrt0.o: value of the section symbol mcrt0_s_ differs (wk_w8.md finding 7)",
-    ("cc2", "lib/mcrt0.o"): "own mcrt0.o: value of the section symbol mcrt0_s_ differs (wk_w8.md finding 7)",
 }
 
 

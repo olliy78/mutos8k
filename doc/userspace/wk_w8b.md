@@ -2,6 +2,7 @@
 
 Stand 2026-12-12, Branch `us-wk-w8b` (aus `us-wk-w9d`/`main` 4275fe5, nicht gemergt).  Alles *gemessen* (`K1520EMU=/home/olliy/projects/a5120emu`), sonst als *Annahme* markiert.
 Werkzeug: `tools/userspace/w9d.py libc` (Gastbau), `tools/userspace/w9c.py instage asx` (Job `instage_asx`), Quellen `userspace/libc/`, `userspace/as/as_ini.c`.
+**Nachtrag 2026-12-15: `crt0.o`/`mcrt0.o` sind seit W8c bytegleich (ANNAHME-Regel in `asx`, `wk_w8c.md`); die Abschnitte 5 und 7 unten beschreiben den Stand davor.**
 Vorgaenger: `wk_w8.md` (Klassen G/E/A), `wk_w9d.md`.
 
 ## 1. Ergebnis

@@ -3,6 +3,9 @@
    before the string of prmsg (6E4A); where the module starts between 3988 and 3A9C is *Annahme*.
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
+#ifdef ASX
+extern int asxend;
+#endif
 
 /* Not V7: reconstructed from the MUTOS binary.  Names are *Annahme*. */
 /* symout (original 3988): write the 12-byte record of the symbol cell SP to the file fd_s: 8 name characters (7 bits),
@@ -157,6 +160,10 @@ sel:
 			default:
 				error("illegal section name");
 			}
+#ifdef ASX
+			if (pass == 0)
+				asxend = 1;	/* W8c ASSUMPTION: named $SECTION selected (after secsel cleared the flag) */
+#endif
 			if (*a == 0)
 				*a = 30;
 			return;
@@ -374,6 +381,10 @@ register int n;
 
 	secsave();
 	/* W7w: the cell address is computed before g90d0 is stored (r12 = &sectab[n], N in r13), as in the original */
+#ifdef ASX
+	if (pass == 0)
+		asxend = 0;	/* W8c ASSUMPTION: any other section switch ends the "module ends in $SECTION" state */
+#endif
 	p = &sectab[n];
 	g90d0 = n;
 	g9046 = p->se_pc;

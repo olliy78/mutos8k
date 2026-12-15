@@ -149,6 +149,14 @@ register int *a;
 	return ((int)a);
 }
 
+#ifdef ASX
+/* W8c, ASSUMPTION (owner decision 2026-12-15; evidence only crt0.o/mcrt0.o): asxend = 1 when the LAST section directive of the module
+   was a named `$SECTION` (not `$CODE`/`$SDEFAULT`); set in pass 0 (secdir), cleared by every other section switch (secsel),
+   read in pass 1 (as_hash.c: the section symbols, type 0x1E, then get the total module size sectab[5].se_d instead of 0).
+   Evidence: the 2 positives crt0.o/mcrt0.o end in `$SECTION`; the 140 libc.a members end in `$CODE` and keep 0. */
+int asxend;
+#endif
+
 /* labtyp (original 43AE): the symbol of the cell A with the token 0x1B (see labsym) */
 labtyp(a)
 register int a;

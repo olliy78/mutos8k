@@ -190,7 +190,7 @@ Reihenfolge danach:
    **bytegleich**, im Gast gebaut; danach W9d-Satz mit dieser libc neu erzeugen und vergleichen.  Danach W11.
    *W8b erledigt 2026-12-12 (`wk_w8b.md`, Branch `us-wk-w8b`)*: **`libc.a` bytegleich** (71914 B, 140 Glieder samt Koepfen) im Gast; `~f`-Regel = Bauvariante `asx` (`as_ini.c`, `-DASX`, 2 Byte Unterschied zum `as`, w9c-Job `instage_asx`); `fltpr frexp ldexp` als Befehlsquellen,
    `ecvt atof` in Compilerausgabe-Form (`c1` stirbt im Gast mit SIGILL, wohl EPA im Emulator); Gliedtermine `libc.dates` + `settime` + `ar q`.  Neue `usr`/`cc2`: `w9d.py vergleich` 0 Fehler, `w9c.py alles` **55/55**, Kernel ok.
-   **Offen: `crt0.o`/`mcrt0.o`** (Wert der Abschnittssymbole 0x34/0xB4, Regel des aelteren `as` nicht gefunden; Messungen und eine verworfene Hypothese in `wk_w8b.md` 5).  **W8c 2026-12-15 (`wk_w8c.md`): Ursache der Wirkungslosigkeit geklaert (`gca80` ist der Nichtsegmentiert-Merker, ab Modulbeginn konstant 1); kein Beleg fuer eine Regel des aelteren `as` (Orakel: 24 Abschnittssymbole in `libc.a` alle 0, keine weiteren Objekte auf den Originaldisketten) -- nicht umgesetzt, Abweichung dokumentiert.**
+   **`crt0.o`/`mcrt0.o` bytegleich (W8c 2026-12-15, `wk_w8c.md`)**: auf Entscheidung des Projektinhabers als **ANNAHME**-Regel in `asx` (Modul endet in `$SECTION` -> Abschnittssymbole = Gesamtgroesse; Belege nur crt0/mcrt0 gegen 140 libc-Glieder); im Gast gemessen: `crt0.o`, `mcrt0.o`, `libc.a` gleich den Originalen, `w9c.py alles` 55/55, Kernel ok.  Der Standard-`as` bleibt unveraendert.
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)

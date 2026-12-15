@@ -2,6 +2,9 @@
    its own -- these functions are optimized in the original, the module before (as_tab.c, tabmsg) is not (module boundary
    *Annahme*, from the optimization state; the strings from 8A76 on are this module's). */
 #include "as.h"
+#ifdef ASX
+extern int asxend;
+#endif
 
 /* hashfind (original 44F0): look up name S in the open-addressing hash table at *bufp1 (1601 words, filled by the
    pass-2 set-up); IND = 1: the entries point to {name pointer, ...} (keyword/mnemonic tables), IND = 0: the entries
@@ -262,6 +265,13 @@ found:
 						error("undefined symbol");
 					}
 					break;
+#ifdef ASX
+				case 30:
+					/* W8c ASSUMPTION (see asxend in as_ini.c): module ends in a $SECTION -> section symbol = total size */
+					if (asxend)
+						sp->s_v = sectab[5].se_d;
+					break;
+#endif
 				case 3:
 				case 4:
 					if (g9288 == 0)
