@@ -164,8 +164,8 @@ def lauf_ueberwacht(cmd, lf, log, wanduhr=None, takt=1.0):
 
 
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
-         wanduhr=None, haenger=False):
-    """Like gastlauf.lauf, but the guest boots over CP/A.  boot_hfe: CP/A boot disk (default: original kernel).
+         wanduhr=None, haenger=False, em="em256"):
+    """Like gastlauf.lauf, but the guest boots over CP/A.  em: emulator board ("em256" or "em1024", plan 61).  boot_hfe: CP/A boot disk (default: original kernel).
     wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed).
     haenger: watch the log (lauf_ueberwacht): the first gscreen whose cap runs out ends the run; ausgabe["haenger"] then holds the record
     (the result files are fetched all the same: what the guest had written to /tmp by then); the wall-clock limit ends it the same way."""
@@ -188,7 +188,7 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     shutil.copyfile(cpa.GIDE_PLATTE, platte)
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
-    cmd = [emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
+    cmd = [emu.binary("k1520dbg"), "--em", em, "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
            "--laufwerke", cpa_disk.LAUFWERKE, boot_hfe, "-x", skf]
     h = None
     with open(log, "w") as lf:
@@ -212,16 +212,16 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
 
 
 def gast_befehle(arbeit, quellen, befehle, rueck, frist=FRIST, extra_dateien=None, ausgabe=None, boot_hfe=None, schirm=False,
-                 ausfuehrbar=(), mnt="/mnt", quelle_hfe=None, wanduhr=None):
+                 ausfuehrbar=(), mnt="/mnt", quelle_hfe=None, wanduhr=None, em="em256"):
     """Like gast_as.gast_befehle: `quellen` on drive D (/mnt), `befehle` one after the other, `rueck` fetched from /tmp.
     Not supported (raise): mnt other than /mnt, quelle_hfe, extra_dateien."""
     if mnt != "/mnt" or quelle_hfe or extra_dateien:
         raise NotImplementedError("mnt/quelle_hfe/extra_dateien are not supported over CP/A")
     return lauf(arbeit, [quellen], list(befehle), rueck, boot_hfe=boot_hfe, ausfuehrbar=ausfuehrbar, frist=frist, ausgabe=ausgabe,
-                schirm=schirm, wanduhr=wanduhr)
+                schirm=schirm, wanduhr=wanduhr, em=em)
 
 
-def boot(arbeit, kernel_bytes, frist=20_000_000_000):
+def boot(arbeit, kernel_bytes, frist=20_000_000_000, em="em256"):
     """Boot `kernel_bytes` over CP/A, run the work tests (gastbau.TESTS), judge them.  -> True when no failure."""
     import gastbau
     arbeit = os.path.abspath(arbeit)
@@ -230,7 +230,7 @@ def boot(arbeit, kernel_bytes, frist=20_000_000_000):
     aus = {}
     erg = gast_befehle(os.path.join(arbeit, "boot"), gastbau.testdateien(arbeit), [b for _, b in gastbau.TESTS],
                        [n for n, _ in gastbau.TESTS], frist=frist, ausgabe=aus, boot_hfe=platte, schirm=True,
-                       ausfuehrbar=["ps", "pstat"])
+                       ausfuehrbar=["ps", "pstat"], em=em)
     print("boot test run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
     return gastbau.auswerten(erg)
 
