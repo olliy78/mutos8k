@@ -26,23 +26,44 @@ Summen: frei zusammen **5 100 B** (258 + 10 + 4 832), dazu 140 B `fdpad` ohne Zw
 Code, initialisierte Daten und BSS nutzen, denn Text, Daten und BSS liegen zusammenhaengend vor der festen Grenze D266.  Die 4,8 KB bei D8A0 sind nur fuer
 Objekte mit fester Adresse in `abs.s` erreichbar (wie `cfree` seit K6.1).
 
-## 2. Wer kennt die festen Adressen? (Befund 2026-12-11, *abgeleitet*)
+## 2. Wer kennt die festen Adressen? (M0b Schritt 1, 2026-12-15)
 
-* **Beide U880-Fassungen** (`mutos_io/src/mutosio.mac` UDOS und `mutos_io/cpa/src/mutoscpa.mac` CP/A) holen die Adresse jeder Nachricht **zur Laufzeit**:
-  der Kernel (`mapaddr`) legt sie in das Wort bei **0006** in Segment 0, `ISR_ANFRAGE` liest sie dort (`LD HL,(4006H)` ueber das Fenster) und merkt sie im DCB (+4/+5).
-  Eine Suche nach den Adressen D26A, D2A2, D416, D532, D540, D558, D566 in beiden Quellen findet nichts.
-* Fest auf der U880-Seite sind damit nur: das Wort **0006**, die Tabelle **EB80** (`M8KBOOT`), Segment 0 ab 0000 als Ladeziel.
-* Folge (*Annahme*, zu messen): der Block D266..D586 und `cfree` koennen **an eine andere feste Adresse** wandern, ohne `mutos_io` zu aendern.
-  Die Angabe "Postfach bei D532 ist der U880-Seite bekannt" (`CLAUDE.md`, `feste_adressen.md` Klasse F) ist fuer die Nachricht selbst wohl zu streng;
-  fest ist der Verweis bei 0006.  Pruefung: Plan 61 M0b (unten).
-* Was sonst noch an den Adressen haengt: `ps`/`pstat` lesen ueber die Tabelle bei 023C (keine festen Datenadressen); der Debugger-Waechter von K6.5 beobachtet D532
-  (Testwerkzeug, anzupassen).  Weitere Stellen sucht M0b vollstaendig (`rg` nach den Adressen in `tools/`, `tests/`, `versuche/`).
+**Quelle (*gemessen*, `rg`):** Suche nach 4-stelligen Hexadressen D266..D8A0 in allen eingecheckten Dateien von `mutos_io`, `tools`, `tests`, `versuche`, `userspace`, `kernel`
+(Zahlen wie `D532`, `0xD532`, `%D532`, `D532H`, `em:D532`, `<<0>>%D532`):
 
-## 3. Kernelstapel
+* **`mutos_io` (beide U880-Fassungen): kein Code-Treffer.**  Einziger Treffer ist ein Kommentar in `mutos_io/cpa/src/m8kboot.mac:28` ("free range D586H..EC00H").
+  Auch `mutosio.mac` und `mutoscpa.mac` enthalten keine der Adressen D26A, D2A2, D3E2, D416, D516, D532, D540, D558, D566.  Der Mechanismus ist im Quelltext belegt: der Kernel legt
+  die Adresse jeder Nachricht in das Wort bei 0006 (`bio.c` `mapstart`, `low.s` `_mapaddr`; `rk.c` `mapalloc(mp, 0)`, `tty.c` `mapalloc(hp, 4)`, `lp.c` `mapalloc(mp, 2)`,
+  `dev0.c` `mapalloc(mp, 6)`), `ISR_ANFRAGE` liest sie dort und merkt sie im DCB.  Fest bleiben der U880-Seite: das Wort 0006, die Tabelle EB80 (`M8KBOOT`) und Segment 0 als Ladeziel.
+  Der Boot mit dem verlegten Block (§1, unten) bestaetigt das im Lauf.
+* **Kernel (`kernel/c`, `kernel/plus`):** `rk.c:49` `#define MBX ((struct rkmbx *)0xD532)`; `low.s` (Zellen `D576`, `D578`, `D57A`, Ende des Loeschens `D586`);
+  die Adressen in den Kommentaren von `bio.c`, `tty.c`, `lp.c`, `pipe.c`, `ureg.c`, `dev0.c`, `kernel/h/mbx.h`, `tty.h` sind keine Funde.  `kernel/c/varianten/varianten.c` (Nachbau, nicht gebaut) nennt D26A/D2A2.
+* **Testwerkzeuge mit festen Adressen** (muessen mit dem Umzug mit): `tests/test_plus_cpa_k65.py` und `_k8.py` und `tools/plus/kregress_lauf.py` (`wpa em:D532..D53F`),
+  `tools/plus/swap_last.py` (Auswertung der Postfachschreibzugriffe), `tests/test_plus_cpa_k61.py` (`wpa em:D53C..D53F`, `mb_blk`), `tests/test_plus_kregress.py` (Beispiellog),
+  `CLAUDE.md`, `doc/plus/feste_adressen.md`.  `userspace/kregress/src/kdev.c` liest ueber `/dev/kmem` nur EB80 und 2048 Byte ab D600 (Bytezahl geprueft, Inhalt nicht): bleibt.
+* **Nicht angepasst:** `versuche/gast_v1v3`, `versuche/gast_h9` (aufgezeichnete Experimente am damaligen Kernel, D586/D535 als Zeitzeugen), `tools/kernel/gesamtbau.py` (Rekonstruktion des
+  Originalkernels, bleibt auf D256/D532).
+* `ps`/`pstat` lesen ueber die Tabelle bei 023C, keine festen Datenadressen (`kernel/conf/conf.c`).
 
-Der Kernelstapel teilt sich den oberen Teil des `u`-Blocks mit `u_fparea` (+15C..+3FC, 672 B; `kernel/h/user.h`).  Wie tief er heute reicht, ist **nicht gemessen**.
-Neue Funktionen (Plattencache, segmentierte Kopierhelfer, Uhr) verlaengern Aufrufketten aus Unterbrechungen heraus.  Messung (Plan 61 M0b): u-Block beim Start mit
-Muster fuellen (nur `u_fparea`), nach Lastlaeufen den tiefsten ueberschriebenen Punkt bestimmen; Reserve angeben.
+## 3. Messungen unter Last (M0b Schritt 1 und 2, 2026-12-15)
+
+Werkzeug: `tools/plus/seg0_messung.py last` (Kernel `disks/gebaut/mutos_1216.plus-f5`, sha256 `b56361b4...`, em256, CP/A): eine Gastsitzung der Regression (Plan 60) im selben Prozess, dazu
+(a) rohe Schreibueberwachung (`wp`, U8001 und U880) auf **D8A0..EB7F** vom `A>`-Prompt an (also mit `M8KBOOT`), (b) Musterfuellung A5H von FD5C..FFFF (Haltepunkt auf dem `call _main` in `start`, nach dem Loeschen
+von EC00..FFFF), (c) Abzug von EC00..FFFF (4 u-Slots + laufendes `u`) nach jedem Testbefehl, (d) Schreibueberwachung auf den Stapelbereich FDEC..FE6B (eine Schreibung mit einem anderen
+Wert als dem Muster = Stapel reicht mindestens so tief).
+
+| Sitzung | Last | Schreibtreffer D8A0..EB7F | Stapelwache FDEC..FE6B (Wert != Muster) | tiefster Stapel in den Abzuegen |
+|---|---|---|---|---|
+| `s1` (Stufe 1) | alle Stufe-1-Tests (27 Befehle: `ps`, `pstat`, Dateisystem, Pipes, `cc` ...) | **0** | **0** | 298 B |
+| `sw` (Stufe 2, Swap-Last) | 12 KB-Kinder mit Auslagern (783 Plattenauftraege der Wurzel, 137 Swap-Schreibzugriffe) | **0** | **0** | 298 B |
+| `g2` (Stufe 2, Tabellengrenzen/mount/Rohgeraete) | `gr`, `grspace`, `grinode` (Tabellen voll), `mount`, `mntf7`, `raw`, `kons1/2` (9 Tests) | **0** | **0** | **332 B** |
+
+* **D8A0..EB7F bleibt unter Last unbenutzt** (*gemessen*): kein einziger Schreibzugriff, weder vom U8001 noch vom U880.
+* **Kernelstapel** (*gemessen*): er waechst von FFFF abwaerts im `u`-Block (1 KB je Prozess).  Der Kernel nullt die ersten 144 Byte von `u_fparea` (FD5C..FDEB) selbst (kein Stapel); darueber
+  bleiben **532 B** (+1EC..+3FF).  Tiefster Stand der Musterfuellung in den Abzuegen nach jedem Befehl (5 u-Bilder je Abzug): `s1` 298 B, `sw` 298 B, **`g2` 332 B** (Tabellen voll, `mount`, Rohgeraete).
+  Die Dauerwache (Schreibzugriff mit anderem Wert als dem Muster auf FDEC..FE6B, also Tiefe > 404 B) hat in allen drei Laeufen **nie** angesprochen.  Damit: Hoechstwert 332 B,
+  nachgewiesene Obergrenze 404 B, verfuegbar 532 B -> **Reserve mindestens 128 B, nach den Abzuegen 200 B**.  Die Abzuege sind Stichproben (nach jedem Befehl); die Dauerwache deckt den ganzen Lauf, aber nur bis 404 B.
+* Folgerung fuer die Plaene: ein zusaetzlicher Rahmen in den Aufrufketten (Plattencache, segmentierte Kopierhelfer) hat gesichert 128 B (wahrscheinlich 200 B) Platz; wer mehr braucht, misst nach (`seg0_messung.py last`).
 
 ## 4. Absehbarer Bedarf (*Annahme*, Schaetzung; wird je Plan gemessen)
 
