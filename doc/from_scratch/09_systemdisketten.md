@@ -193,7 +193,7 @@ Quelle ausser den Originaldisketten (MUTOS-Fassungen der V7-Header); sie werden 
 
 *Bibliothek*: kein Robotron-Objekt auf dem neuen Satz.  `w9d.py libc --asx DISK` baut im Gast alle 140 Glieder aus den Quellen
 (`userspace/libc/*.c|.s`, V7-Text fuer `gen`/`stdio`; `cc -O -c` bzw. `as -u`), haengt sie mit `ar q` in der Reihenfolge der ausgelieferten
-`libc.a` an (`userspace/libc/libc.order`) und baut `crt0.o`, `mcrt0.o` mit `asx -u`.  Seit W8b (`wk_w8b.md`): `cc -O -S` und danach die `as`-Variante `asx` (Job `instage_asx` von `w9c.py alles`; `as` mit `-DASX`, 2 Byte anders), Gliedtermine aus `libc.dates` mit `settime` vor `ar q`; Ergebnis: **`libc.a` bytegleich**.  Aufbau (gemessen): **vier parallele Teilboots** (je 35 Glieder; eine Arbeitsdiskette
+`libc.a` an (`userspace/libc/libc.order`) und baut `crt0.o`, `mcrt0.o` mit `asx -u`.  Seit W8b (`wk_w8b.md`): `cc -O -S` und danach die `as`-Variante `asx` (Job `instage_asx` von `w9c.py alles`; `as` mit `-DASX`: `~f`-Regel, seit W8c zusaetzlich der Wert der Abschnittssymbole, siehe 6.6), Gliedtermine aus `libc.dates` mit `settime` vor `ar q`; Ergebnis: **`libc.a`, `crt0.o`, `mcrt0.o` bytegleich**.  Aufbau (gemessen): **vier parallele Teilboots** (je 35 Glieder; eine Arbeitsdiskette
 fasst nicht alle Quellen und die Uebersetzungstemporaeren zugleich), **ein Boot fuer `popen` und `system`** (diese beiden braucht das Original mit der c2-Regel R130, `inc SP,#%A ; push` ->
 `inc SP,#%8 ; ld`: `xcc -O -Xb -c` mit der im Gast gebauten Variante `c2xc0`; ohne R130 haengt das Ergebnis von `tar` um 2 Byte ab, siehe 9.13) und **ein Merge-Boot**
 (`cat` der Objekte von den Teildisketten nach der Arbeitsdiskette, `ar q` in der Reihenfolge des Originals; `ar` kommt aus dem w9c-Lauf).
@@ -218,7 +218,7 @@ Alle sechs Disketten: **0 Fehler**.  Pfad, Typ, Modus, uid, gid, Linkzaehler, Ge
 |---|---|---|---|
 | root | `etc/mtab`, `etc/utmp` | 0 Byte statt 256 / 40 | Reste eines laufenden Systems; neu leer (Laufzeitzustand); `init` legt `utmp` beim Start neu an |
 | usr, cc2 | `lib/libc.a` | (bis W8b: 70966 statt 71914 Byte; seit W8b **kein Unterschied**) | Altstand:  eigene Bibliothek: 140 Glieder in gleicher Reihenfolge, **111 bytegleich**, die uebrigen **29 nur in der Symboltabelle** verschieden (Klassen E/A, 6.6; Text, Daten, BSS, Relokation gleich); Kopfdaten (uid/gid/Modus) gleich, **Zeitstempel der Glieder** verschieden (140) |
-| usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | gleiche Groesse, 2 bzw. 1 Wert verschieden | Wert der Abschnittssymbole `BSS_B`/`crt0_s_d`/`mcrt0_s_` (Original: Gesamtgroesse, Gast-`as`: 0), `wk_w8.md` Befund 7 |
+| usr, cc2 | `lib/crt0.o`, `lib/mcrt0.o` | (bis W8c: je 2 Byte, Wert der Abschnittssymbole; seit W8c **kein Unterschied**, Stand vom Disketten-Vergleich siehe Hinweis unten) | `asx`-Regel (ANNAHME, 6.6, `wk_w8c.md`) |
 | alle | Zeitstempel (mtime) | alle verschieden | die Originale tragen 1986/87; neu = Datum des Gastes; **kein Fehler** |
 | alle | Zylinder 0 | Originale: IBM-Etikett (`VOL1MUTOS ... 01 W`, `ERMAP`); neu: nur E5 | liegt vor dem Dateisystem (es beginnt auf Zylinder 1), Eigenschaft des formatierten Rohlings; im Gast nicht erreichbar |
 
