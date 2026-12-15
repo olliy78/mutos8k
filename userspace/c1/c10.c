@@ -34,6 +34,10 @@ struct tname sfuncr { NAME, STRUCT, STATIC, 0, 0, 0 };
 struct	table	*cregtab;
 struct	ftconst	fptab[50];	/* Not V7: 8BD8, 50 * 14 bytes */
 int	nfloat;			/* 8E94: BSS order cregtab, fptab, nfloat */
+#ifndef C1_NO_FLTUSED
+/* plus: V7 fltused.  Set (c11.c isfloat) as soon as the module has floating-point code; unlike nfloat it is never reset per expression. */
+int	fltuse;
+#endif
 
 int	nfpool	0;	/* 760C: next free fptab entry */
 int	zf1	0;	/* 760E */
@@ -65,7 +69,7 @@ char *argv[];
 		error("Can't create %s", argv[3]);
 		exit(1);
 	}
-	/* Differs from V7: Z8000 as module header instead of the PDP-11 ".globl" lines; no fltused reference.
+	/* Differs from V7: Z8000 as module header instead of the PDP-11 ".globl" lines; no fltused reference (plus: emitted before `end`, see below).
 	   modname is a 3-byte array in the original (address 7B3E, "c_"); only the first printf uses it; the c2 then reuses the pushed slot. */
 	printf("%s module\n$NONSEGMENTED\nconstant\n\tFP\t:= r14\n", modname);
 	printf("\tSP\t:= r15\n\tX\t:= external\n\tG\t:= global\n");
@@ -86,6 +90,13 @@ char *argv[];
 		error("Warning: possibly too much data");
 		nerror--;
 	}
+#ifndef C1_NO_FLTUSED
+	/* plus: V7 fltused.  As in V7 (c10.c: `if (nfloat) printf(".globl fltused\n")`) the module refers to fltused when it uses floating point;
+	   libc fltpr defines it, so the real float output (fltpr, ecvt, gcvt, modf) is linked only then; otherwise ffltpr satisfies pfloat.
+	   doc/plus/fltused.md, plan 63 */
+	if (fltuse)
+		printf("X\tfltused\tPR\n");
+#endif
 	printf("end %s\n", modname);
 	exit(nerror!=0);
 }

@@ -1,3 +1,4 @@
+! mutos-plus: defines fltused (V7 fltpr.s, force loading; plan 63), c1 refers to it for floating-point code !
 ! RECONSTRUCTED (W8): text and data of the shipped libc.a member as data words (no source with these instructions), labels from its symbol table !
 fltpr_ module
 $NONSEGMENTED
@@ -21,10 +22,12 @@ X	cret	PR;
 X	_gcvt	PR;
 X	_fcvt	PR;
 X	_ecvt	PR;
+G	fltused	L
 G	pfloat	L
 G	pscien	L
 G	pgen	PR
 E
+fltused:
 pgen:
 	WV	%93FA
 	WV	%93FB

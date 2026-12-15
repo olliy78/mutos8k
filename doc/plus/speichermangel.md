@@ -36,7 +36,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | adb | `userspace/adb/setup.c:81` | `sbrk` | nein | Rueckfall-`sbrk` nach Fehlschlag, Ergebnis ungeprueft: `symptr` = -1, danach Schreiben ueber `symptr` (Absturz oder Fehlausgabe, *Annahme*) |
 | c0 | `userspace/c0/c00.c:89` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
 | c0 | `userspace/c0/c01.c:479` | `sbrk` | ja | `error("Out of space")`, `exit(1)` |
-| c1 | `userspace/c1/c10.c:76` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
+| c1 | `userspace/c1/c10.c:80` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
 | c1 | `userspace/c1/c12.c:968` | `sbrk` | ja | `error("Out of space-- c1")`, `exit(1)` |
 | c2 | `userspace/c2/c20.c:691` | `sbrk` | nein | `sbrk(2)` am Anfang, Ergebnis ungeprueft; Fehlschlag nur bei vollem Speicher vor main (praktisch ausgeschlossen) |
 | c2 | `userspace/c2/c21.c:777` | `sbrk` | ja | `C Optimizer: out of space` auf stderr, `exit(1)` (bekannt: Halde 61K bei as_code, compilerprofile.md) |

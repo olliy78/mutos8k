@@ -8,6 +8,9 @@
 extern int nreg;
 extern int isn;
 extern int zf4, wregf, bregf, zf8, zf9;	/* defined in c10.c */
+#ifndef C1_NO_FLTUSED
+extern int fltuse;				/* plus: defined in c10.c */
+#endif
 
 /* Not V7: original data at 7B3E (3 bytes + pad) */
 char	modname[]	"c_";
@@ -351,6 +354,9 @@ struct tnode *at;
 		t = t->tr1;
 	if (t->type==FLOAT || t->type==DOUBLE) {
 		nstack = 1;
+#ifndef C1_NO_FLTUSED
+		fltuse = 1;		/* plus: V7 fltused (V7 sets nfloat here) */
+#endif
 		return('f');
 	}
 	if (t->type==LONG)
