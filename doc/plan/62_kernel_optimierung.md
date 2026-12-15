@@ -134,8 +134,8 @@ Folgen aus der Studie (korrigieren §2/§3):
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| O0 | erledigt: Korpus `tests/data/hostc2/kernel_plus.tar.gz`, `tools/plus/kopt_zaehlen.py`, Ergebnis und Empfehlung `doc/plus/kopt.md` §1 (A1/A7 entfallen, neuer Posten `dev0` ohne `-O`, 330 B) | 2026-12-12 | offen |
-| O1 | erledigt: `tools/plus/kopt_profil.py` (echte Befehlszaehler aus `cover`, kein Abtasten), Lasten Stufe 1 + Kernel-Selbstbau, Rangliste und `csv`/`cret`-Haeufigkeit `doc/plus/kopt.md` §2; `resume` ist kein Hotspot, `_bcopy` 7-10 %, `csv`+`cret` 11-12 % der Kernelbefehle | 2026-12-15 | siehe Git |
+| O0 | erledigt: Korpus `tests/data/hostc2/kernel_plus.tar.gz`, `tools/plus/kopt_zaehlen.py`, Ergebnis und Empfehlung `doc/plus/kopt.md` §1 (A1/A7 entfallen, neuer Posten `dev0` ohne `-O`, 330 B) | 2026-12-12 | 1d8b383 |
+| O1 | erledigt: `tools/plus/kopt_profil.py` (echte Befehlszaehler aus `cover`, kein Abtasten), Lasten Stufe 1 + Kernel-Selbstbau, Rangliste und `csv`/`cret`-Haeufigkeit `doc/plus/kopt.md` §2; `resume` ist kein Hotspot, `_bcopy` 7-10 %, `csv`+`cret` 11-12 % der Kernelbefehle | 2026-12-15 | 026e4b6 |
 | O2 | offen | | |
 | O3 | offen | | |
 | O4 | offen | | |
