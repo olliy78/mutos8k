@@ -1,7 +1,8 @@
-# Plan 63: Gleitkomma-Ausgabe nur bei Bedarf binden (`fltused`/`ffltpr`, `mutos-plus`)
+# Plan 63: Platzhalter `ffltpr` statt Gleitkomma-Ausgabe binden (`mutos-plus`)
 
 Stand 2026-12-15.  Gilt nur im Branch `mutos-plus` (Regeln aus Plan 47 §2: Codeaenderung erlaubt, jede mit Test, der ohne sie rot ist).
-Teil von Plan 53 (Compilerprofile, B5: Groesse); Entscheidung des Projektinhabers 2026-12-15: "ja, mit `fltused` und `ffltpr`".
+Teil von Plan 53 (Compilerprofile, B5: Groesse); Entscheidung des Projektinhabers 2026-12-15: "ja, mit `fltused` und `ffltpr`"; am selben Tag nach der Frage des Inhabers, ob MUTOS ueberhaupt
+Gleitkomma rechnen kann, und der Messung in §1a auf **nur `ffltpr`** verkleinert (kein `fltused`, keine `c1`-Aenderung).
 
 ## 1. Befund (*gemessen* 2026-12-15, Host)
 
@@ -21,34 +22,43 @@ Teil von Plan 53 (Compilerprofile, B5: Groesse); Entscheidung des Projektinhaber
 * **Keine Funktionalitaet** der Originalprogramme haengt daran: keines gibt Gleitkommazahlen aus (*Annahme* fuer alle 55, belegt durch die
   Laufproben der Originale mit dem Platzhalter; Pruefung in Schritt A4).
 
+## 1a. Gleitkomma auf MUTOS 8000 (*gemessen* 2026-12-15)
+
+* Keine Hardware: der A5120.16 hat keine EPU (Z8070); der Emulator auch nicht (`a5120emu/tests/oracle/test_z8000_mame.cpp`: "ohne EPU").
+* Kernel: der Trap "extended instruction" (`kernel/c/trap.c`, Fall `1+USER`) wird zu `SIGINS`; nur die Probe `F009` wird ueberlesen.  `savfp`/`restfp`
+  (`kernel/plus/low.s`) sind ohne EPU wirkungslos.  Keine Emulation im Kernel.
+* libc: kein Gleitkomma-Emulator (V7 hatte fuer PDP-11 ohne FPU `fptrap`; die Gliedliste der ausgelieferten `libc.a` hat nichts Entsprechendes).
+* Compiler: Gastprobe mit dem ausgelieferten `cc` (Skript `tests/data/fltused/fpprobe.py ARBEITSORDNER`):
+  `main(){printf("int %d\n",42);}` baut (4182 B) und gibt `int 42` aus; `double d = 1.5; main(){printf("f=%f\n", d);}` -> **`Fatal error in /usr/lib/c1`**,
+  kein Programm; Rechnen mit `double` -> ebenso.
+* Folge: kein MUTOS-Programm kann Gleitkomma enthalten.  Die echte Ausgabe (`fltpr ecvt gcvt modf`) ist in jedem `printf`-Programm toter Code; `fltused`
+  waere ohne `c1`-Gleitkomma und ohne Emulator wirkungslos.  Richtig ist: **immer den Platzhalter binden**.  Kommt spaeter ein Emulator (Kernel oder libc)
+  und ein `c1` mit Gleitkomma, ist `fltused` der naechste Schritt (dann eigener Plan).
+
 ## 2. Ziel
 
-Programme mit `printf`, aber ohne Gleitkomma, binden den Platzhalter (rund 1,37 KB Text weniger auf Diskette und im Prozess); Programme mit
-Gleitkomma binden die echte Ausgabe und bleiben richtig.  Nichts geht still verloren: ein Programm, das Gleitkomma rechnet, bekommt ueber
-`fltused` immer `fltpr`.
-
-Restrisiko (wie in V7): ein Programm, das eine Gleitkommazahl ausgibt, ohne selbst Gleitkomma zu rechnen (z. B. Wert aus einer Datei als `double`
-gelesen und mit `%f` ausgegeben, ohne dass `c1` einen Gleitkommaausdruck sieht), bekommt `?`.  Der Platzhalter macht das sichtbar statt falsch.
+Jedes `printf`-Programm bindet den Platzhalter `ffltpr` (rund 1,37 KB Text weniger auf Diskette und im Prozess).  `fltpr ecvt gcvt modf` bleiben im
+Archiv und werden nur gebunden, wenn ein Programm `ecvt`/`fcvt`/`gcvt` selbst aufruft.  Funktionsverlust: keiner (§1a); `%e %f %g` geben `?` aus wie
+der V7-Platzhalter -- vorher haette das Programm gar nicht uebersetzt werden koennen.
 
 ## 3. Arbeitspakete
 
 | AP | Inhalt | Gastlauf | Abnahme |
 |---|---|---|---|
-| **A1** | **`ld`-Semantik messen:** wie loest der MUTOS-`ld` ein Archiv auf (ein Durchlauf, wiederholte Durchlaeufe, `__.SYMDEF`)?  Hat die ausgelieferte `libc.a` ein `__.SYMDEF`?  Daraus die Gliedreihenfolge ableiten (V7: `fltpr` **vor** `doprnt` wird nur ueber `fltused` geladen, `ffltpr` **hinter** `doprnt` erfuellt sonst `pfloat`; in keinem Fall doppelte Definition). | ja, kurz | Messprotokoll mit handgebauten Archiven in `doc/plus/fltused.md`; geht es nicht ohne `ld`-Aenderung: Abbruch und Vorlage |
-| **A2** | **`c1`:** bei gesetztem `nfloat` eine externe Referenz auf `fltused` vor `end` ausgeben, in einer Form, die `as` in der Symboltabelle behaelt (pruefen, ob ein unbenutztes `X`-Deklarat ueberlebt). | ja | `c1`-Ausgabe: Gleitkommafunktion mit, Ganzzahlfunktion ohne Referenz (Test) |
-| **A3** | **Bibliotheksglieder:** `fltused` als globale Marke in `userspace/libc/fltpr.s`; neu `userspace/libc/ffltpr.s` (Z8000-Platzhalter mit derselben Aufrufkonvention wie `pfloat/pscien/pgen` des MUTOS-`fltpr`: Argumentzeiger um 8 B weiter, `?` ausgeben). | ja | beide Glieder im Gast assembliert |
-| **A4** | **Tests** (ohne Aenderung rot): (a) Programm mit `%f %e %g` gibt richtige Ziffern aus; (b) Programm mit `printf` ohne Gleitkomma ist um die gemessene Groesse kleiner und enthaelt kein `fltpr/ecvt/gcvt`; (c) `c1`-Ausgabe wie A2; (d) Liste der 55 Programme, deren Quellen Gleitkomma benutzen (Host-`rg` auf `float`/`double`/`%[efg]`), mit Begruendung, warum sie korrekt bleiben. | ja | Host-Teile als schneller pytest, Gastteile `gast` |
-| **A5** | **Selbstbau:** neuen `c1` im Gast bauen; Fixpunkt der Werkzeugkette wie `tests/test_plus_selbstbau.py`. | ja, ~13 min je c1 | Fixpunkt gruen |
-| **B1** | **Archiv:** `libc.a` = Stand nach Plan 53 B2a (`sbrk`-Behebung) + `fltpr` mit `fltused` + `ffltpr` in der Reihenfolge aus A1; wiederholbar (Werkzeug wie `basisbau.py`, Host-Test fuer den Archivteil); auf **Kopie** der `usr`-Diskette. | ja | alle uebrigen Glieder bytegleich zum Vorstand; Gliedliste dokumentiert |
-| **B2** | **Basisbau `o` wiederholen** mit neuem `c1` und neuer `libc.a`, dann Laufproben (`laufprobe.py pruefen --bin`). | ja, ~1 h + 10 min | 55 gebaut, Proben 43/43 gleich; Groessen je Programm gegen den ersten Basisbau (Erwartung: rund -1374 B bei `printf`-Programmen ohne Gleitkomma) |
-| **B3** | **Doku:** `doc/plus/fltused.md` (Messungen, Reihenfolge, Tests), `doc/plus/abweichungen.md` (eine Zeile), `doc/plus/basisbau_o.md` (Groessen), Plan 53 §8 und dieser Plan §4. | nein | |
+| **A1** | **`ld`-Semantik messen:** wie loest der MUTOS-`ld` ein Archiv auf (ein Durchlauf, wiederholte Durchlaeufe, `__.SYMDEF`)?  Daraus die Stelle von `ffltpr` ableiten, sodass `pfloat pscien pgen` von `doprnt` immer vom Platzhalter erfuellt werden (*Annahme*: direkt hinter `doprnt`, vor `fltpr`). | ja, kurz | Messprotokoll mit handgebauten Archiven in `doc/plus/fltused.md` |
+| **A2** | **Platzhalter:** neu `userspace/libc/ffltpr.s` (Z8000; dieselbe Aufrufkonvention wie `pfloat/pscien/pgen` des MUTOS-`fltpr`: Argumentzeiger um 8 B weiter, `?` ausgeben).  `fltpr.s` und `c1` bleiben unveraendert. | ja | im Gast assembliert |
+| **A3** | **Tests** (ohne Aenderung rot): (a) `printf`-Programm ist mit Platzhalter um die gemessene Groesse kleiner und enthaelt kein `fltpr/ecvt/gcvt`; (b) `%d %s %c %x %o %ld` unveraendert; Host: Quelle definiert die drei Symbole. | ja | Host-Teile als schneller pytest, Gastteile `gast` |
+| **B1** | **Archiv:** `libc.a` = Stand nach Plan 53 B2a (`sbrk`-Behebung) + `ffltpr` an der Stelle aus A1; wiederholbar (Werkzeug wie `basisbau.py`, Host-Test fuer den Archivteil); auf **Kopie** der `usr`-Diskette. | ja | alle uebrigen Glieder bytegleich zum Vorstand |
+| **B2** | **Basisbau `o` wiederholen** mit neuer `libc.a`, dann Laufproben (`laufprobe.py pruefen --bin`). | ja, ~1 h + 10 min | 55 gebaut, Proben 43/43 gleich; Groessen je Programm gegen den ersten Basisbau (Erwartung: rund -1374 B bei `printf`-Programmen) |
+| **B3** | **Doku:** `doc/plus/fltused.md`, `doc/plus/abweichungen.md` (eine Zeile), `doc/plus/basisbau_o.md` (Groessen), Plan 53 §8 und dieser Plan §4. | nein | |
+| -- | *entfallen 2026-12-15:* `c1` gibt `fltused` aus, `fltpr` definiert `fltused`, Selbstbau-Fixpunkt fuer den neuen `c1` (§1a). | | |
 
-Reihenfolge: A1 -> A2/A3 -> A4 -> A5; B erst, wenn Plan 53 B2a (`libc.a` mit `sbrk`) abgeschlossen ist, damit sich die beiden libc-Aenderungen nicht
+Reihenfolge: A1 -> A2 -> A3; B erst, wenn Plan 53 B2a (`libc.a` mit `sbrk`) abgeschlossen ist, damit sich die beiden libc-Aenderungen nicht
 ueberschneiden.  Gastlaeufe im Hintergrund mit eingebautem `timeout` (CLAUDE.md).
 
 ## 4. Stand
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| A1-A5 | in Arbeit (Sonnet-Agent) | 2026-12-15 | |
+| A1-A3 | in Arbeit (Sonnet-Agent) | 2026-12-15 | |
 | B1-B3 | offen (nach Plan 53 B2a-libc) | | |
