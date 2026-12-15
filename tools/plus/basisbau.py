@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Plan 53 B2 "Basisbau o": build all user-space programs with compiler profile `o` in the guest.
+
+  basisbau.py c2     [--arbeit DIR] [--stufen 1|2]    build OUR c2 (userspace/c2: c20.c c21.c with the fixes F1/F2/F6) in the guest
+                                                      stage 1 = with the shipped c2, stage 2 = with stage 1 (fixpoint check)
+  basisbau.py bauen  [--nur A,B] [--aus DIR] [--arbeit DIR] [--c2 FILE] [--parallel N]
+                                                      build the programs of pipeline.PROGRAMME with `cc -O -s` whose c2 is our c2;
+                                                      DIR/NAME = binary; one summary line per program
+  basisbau.py liste                                   the program list and the original sizes (host + disks)
+
+Profile `o` (doc/plus/compilerprofile.md section 1) = the guest `cc -O -s` with /usr/lib/c2 replaced by the c2 built here (no xcc, no c2x letters,
+no byte-identity rewriting).  The c2 is put onto a COPY of the usr disk (`gast_as.disk` is redirected, the files in disks/ stay untouched).
+Exit 0 = all built, 1 = at least one program failed, 77 = emulator or disks missing.  Doc: doc/plus/basisbau_o.md.
+"""
+import argparse
+import concurrent.futures
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+WURZEL = os.path.dirname(os.path.dirname(HIER))
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+import uspace as U       # noqa: E402
+import pipeline as P     # noqa: E402
+
+SKIP = 77
+MTIME_1987 = "536457600"
+C2_PFAD = "lib/c2"            # on the usr disk
+VARIANTE = "neu"              # pipeline variant name of the program builds (work/bau/neu.bin)
+
+
+# ---------------------------------------------------------------- host part
+def programme(nur=None):
+    """Program names in build order: big sources first (they decide the wall clock), then the rest alphabetically."""
+    namen = list(P.PROGRAMME)
+    if nur:
+        fehl = [n for n in nur if n not in P.PROGRAMME]
+        if fehl:
+            raise SystemExit("unknown program(s): %s" % ", ".join(fehl))
+        namen = [n for n in namen if n in nur]
+    return sorted(namen, key=lambda n: (-quellgroesse(n), n))
+
+
+def quellgroesse(name):
+    """Bytes of the source (file or all *.c of the directory)."""
+    q = P.PROGRAMME[name][2]
+    p = q if os.path.isabs(q) else os.path.join(WURZEL, q)
+    if os.path.isdir(p):
+        return sum(os.path.getsize(os.path.join(p, f)) for f in os.listdir(p) if f.endswith((".c", ".s")))
+    return os.path.getsize(p) if os.path.isfile(p) else 0
+
+
+def kopf_text(k):
+    """a.out header tuple (magic text data bss ...) -> 'text/data/bss' text."""
+    return "%d/%d/%d" % (k[1], k[2], k[3])
+
+
+def zeile(name, k_neu, k_orig, sek, grund=None):
+    """One summary line.  k_* = header tuples (or None); grund = failure reason."""
+    if k_neu is None:
+        return "%-8s FAIL  %s" % (name, grund or "no binary")
+    d = "" if k_orig is None else "  orig %s  %s" % (kopf_text(k_orig), "same size" if tuple(k_orig[1:4]) == tuple(k_neu[1:4]) else "DIFFERS")
+    return "%-8s ok    text/data/bss %s%s  (%d s)" % (name, kopf_text(k_neu), d, sek)
+
+
+def kopf_von(daten):
+    """Header tuple of a binary, None if it is not an a.out image."""
+    try:
+        k = U.kopf_lesen(daten)
+    except Exception:
+        return None
+    return k if k[0] in (0x0107, 0x0108, 0x0109, 0xe807, 0xE807) or len(daten) >= 16 + k[1] else None
+
+
+# ---------------------------------------------------------------- guest part
+def _gast_as():
+    import gast_as
+    return gast_as
+
+
+def usr_mit_c2(ziel_hfe, c2bin):
+    """COPY of the usr disk in ziel_hfe with lib/c2 replaced by the file c2bin (mode 0755, mtime 1987)."""
+    ga = _gast_as()
+    shutil.copyfile(ga.disk(ga.PLATTEN["usr.hfe"]), ziel_hfe)
+    dt = U.emu.binary("k1520disktool")
+    d = os.path.join(os.path.dirname(ziel_hfe), "c2_inst")
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(os.path.join(d, "lib"))
+    shutil.copyfile(c2bin, os.path.join(d, "lib", "c2"))
+    subprocess.run([dt, "rm", ziel_hfe, C2_PFAD], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
+    subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
+    subprocess.run([dt, "attr", ziel_hfe, C2_PFAD, "--mode", "0755", "--mtime", MTIME_1987], check=True, capture_output=True)
+    shutil.rmtree(d, ignore_errors=True)
+
+
+def umleiten(usr_hfe):
+    """From now on the guest builds of this process see usr_hfe instead of the shipped usr disk (the same hook as uspace.xcc_usr)."""
+    ga = _gast_as()
+    orig = ga.disk
+    ga.disk = lambda n: usr_hfe if n == ga.PLATTEN["usr.hfe"] else orig(n)
+
+
+def pipeline_bau(name, ar, variante=VARIANTE, extra=()):
+    """pipeline.py bau NAME in the work folder ar -> (bytes or None, cc messages)."""
+    argv = ["bau", name, "--arbeit", ar, "--parallel", "1", "--variante", variante] + list(extra)
+    try:
+        rc = P.main(argv)
+    except SystemExit as e:
+        return None, "SystemExit: %s" % e
+    bd = os.path.join(ar, "bau")
+    b = os.path.join(bd, variante + ".bin")
+    err = os.path.join(bd, variante + ".err")
+    meld = open(err, encoding="latin-1").read().strip() if os.path.isfile(err) else ""
+    if rc == U.SKIP:
+        raise U.Fehlt("emulator or disk")
+    return (open(b, "rb").read() if os.path.isfile(b) else None), meld
+
+
+def cmd_c2(a):
+    """Build our c2.  Stage 1 with the shipped c2, stage 2 with stage 1; result arbeit/c2/stage1.bin, stage2.bin."""
+    U.pruefe()
+    U.emu.build()
+    ar = os.path.abspath(a.arbeit)
+    cd = os.path.join(ar, "c2")
+    os.makedirs(cd, exist_ok=True)
+    erg = {}
+    for st in range(1, int(a.stufen) + 1):
+        if st > 1:
+            usr = os.path.join(cd, "usr_stage%d.hfe" % (st - 1))
+            usr_mit_c2(usr, os.path.join(cd, "stage%d.bin" % (st - 1)))
+            umleiten(usr)
+        t0 = time.time()
+        b, meld = pipeline_bau("c2", os.path.join(cd, "w%d" % st), variante="c2s%d" % st)
+        if b is None:
+            print("c2 stage %d: FAIL %s" % (st, meld[:300]))
+            return 1
+        with open(os.path.join(cd, "stage%d.bin" % st), "wb") as f:
+            f.write(b)
+        erg[st] = b
+        print("c2 stage %d: %d B, text/data/bss %s (%d s)%s" % (st, len(b), kopf_text(U.kopf_lesen(b)), time.time() - t0,
+                                                              "; cc messages: " + meld[:200] if meld else ""))
+    if 1 in erg and 2 in erg:
+        print("c2 fixpoint stage1 == stage2: %s" % ("yes" if erg[1] == erg[2] else "NO (%d vs %d B)" % (len(erg[1]), len(erg[2]))))
+    return 0
+
+
+def original_kopf(name, tmp):
+    """Header of the original binary on the finished disk, None if not readable."""
+    platte, pf = P.PROGRAMME[name][0], P.PROGRAMME[name][1]
+    try:
+        return U.kopf_lesen(U.platte_holen(platte, pf, os.path.join(tmp, "orig", platte)))
+    except Exception:
+        return None
+
+
+def cmd_bauen(a):
+    U.pruefe()
+    U.emu.build()
+    ar = os.path.abspath(a.arbeit)
+    os.makedirs(ar, exist_ok=True)
+    aus = os.path.abspath(a.aus)
+    os.makedirs(aus, exist_ok=True)
+    # --c2 -  : keep the SHIPPED c2 (reference run: separates c2 effects from libc effects)
+    c2 = a.c2 if a.c2 == "-" else os.path.abspath(a.c2) if a.c2 else os.path.join(ar, "c2", "stage%s.bin" % a.c2_stufe)
+    if c2 != "-" and not os.path.isfile(c2):
+        print("no c2 binary %s (basisbau.py c2 first, or --c2 FILE)" % c2)
+        return 1
+    if a.c2 != "-":
+        usr = os.path.join(ar, "usr_o.hfe")
+        usr_mit_c2(usr, c2)
+        umleiten(usr)
+    namen = programme(a.nur.split(",") if a.nur else None)
+    print("c2: %s" % ("shipped (/usr/lib/c2 of the disk)" if c2 == "-" else "%s (%d B, sha1 %s)" % (c2, os.path.getsize(c2), _sha1(c2))))
+    print("%d programs, %d parallel sessions" % (len(namen), a.parallel))
+    zeilen = {}
+
+    def eins(name):
+        t0 = time.time()
+        try:
+            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", a.libc))
+        except U.Fehlt:
+            raise
+        except Exception as e:      # one failed program must not stop the others
+            b, meld = None, "%s: %s" % (type(e).__name__, e)
+        k = kopf_von(b) if b else None
+        if b and k is not None:
+            with open(os.path.join(aus, name), "wb") as f:
+                f.write(b)
+            os.chmod(os.path.join(aus, name), 0o755)
+        grund = None if k is not None else ((meld or "no binary").replace("\n", " | ")[:200])
+        z = zeile(name, k, original_kopf(name, ar), time.time() - t0, grund)
+        if k is not None and meld:
+            z += "  [cc messages: %s]" % meld.replace("\n", " | ")[:120]
+        print(z, flush=True)
+        zeilen[name] = (z, k is not None)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=a.parallel) as ex:
+        for f in [ex.submit(eins, n) for n in namen]:
+            f.result()
+    ok = sum(1 for z in zeilen.values() if z[1])
+    with open(os.path.join(ar, "ergebnis.txt"), "w") as f:
+        f.write("\n".join(zeilen[n][0] for n in sorted(zeilen)) + "\n")
+    print("built %d of %d" % (ok, len(namen)))
+    return 0 if ok == len(namen) else 1
+
+
+def _sha1(p):
+    import hashlib
+    return hashlib.sha1(open(p, "rb").read()).hexdigest()[:12]
+
+
+def cmd_liste(a):
+    for n in programme():
+        print("%-8s %-5s %-12s %6d B source" % (n, P.PROGRAMME[n][0], P.PROGRAMME[n][1], quellgroesse(n)))
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["c2", "bauen", "liste"])
+    ap.add_argument("--arbeit", default=os.path.join(WURZEL, "work", "basisbau"))
+    ap.add_argument("--aus", default=None, help="bauen: result folder (DIR/NAME); default ARBEIT/o")
+    ap.add_argument("--nur", help="bauen: comma separated program names")
+    ap.add_argument("--c2", help="bauen: c2 binary to install, `-` = keep the shipped c2 (default ARBEIT/c2/stage<--c2-stufe>.bin)")
+    ap.add_argument("--libc", default="disk", choices=["disk", "alt"], help="bauen: shipped libc.a (disk, profile o) or libc_alt (size comparison with the originals)")
+    ap.add_argument("--c2-stufe", default="2", choices=["1", "2"])
+    ap.add_argument("--stufen", default="2", choices=["1", "2"], help="c2: number of stages")
+    ap.add_argument("--parallel", type=int, default=3)
+    a = ap.parse_args(argv)
+    if a.aus is None:
+        a.aus = os.path.join(a.arbeit, "o")
+    try:
+        return {"c2": cmd_c2, "bauen": cmd_bauen, "liste": cmd_liste}[a.cmd](a)
+    except U.Fehlt as e:
+        print("skipped: %s missing" % e, file=sys.stderr)
+        return SKIP
+
+
+if __name__ == "__main__":
+    sys.exit(main())
