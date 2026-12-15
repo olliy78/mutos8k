@@ -60,7 +60,7 @@ Die Kette laeuft im Gast (K1, `doc/werkzeugkette/k1_cc_im_gast.md`); Quellen ab 
 | W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel; **W8b 2026-12-12: `libc.a` bytegleich im Gast, `crt0.o`/`mcrt0.o` offen (E)**, `wk_w8b.md` |
 | W9 | **erledigt 2026-12-10 (W9a/W9b)** **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
 | W10 | **Angepasste Werkzeugkette: `cc` mit waehlbarem `c2`, `c2` mit Schaltern fuer aeltere Staende** (eingeplant 2026-11-18, Abschnitt 6a; Vorrang vor W11, Entscheidung Projektinhaber) | W5 (c2-Quelle), W5e (Gegenprobe), W6 (c1) | gross, in kleinen Schritten |
-| W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
+| W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) -- **erledigt 2026-12-15** (`werkzeugkette/w11_herkunft.md`: c2 gemeinsame Vorlage mit lcc, cpp System-III-nah, Rest unabhaengig) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
 
 Parallel moeglich nach W0: W1, W2, W3, W4, W5, W8 (je eigener Branch, je Agent).  W6 nach W4, W7 nach W2.  W9 zuletzt; fuer Programme ohne G nimmt W9 das Original
 und nennt das.
@@ -252,6 +252,11 @@ Die Quellenlage (Versionen, Jahre, erhaltene ZEUS-V7-Binaries oder -Handbuecher)
 3. Gemeinsamkeiten ueber V7 hinaus (gleiche Z8000-spezifische Funktionen, gleiche Tabellenzeilen, gleiche Meldungen) sprechen fuer eine gemeinsame Vorlage;
    Unterschiede in den maschinenabhaengigen Teilen fuer unabhaengige Portierungen.  Ergebnis als Verwandtschaftstabelle je Pass, gemessen vs. *Annahme*.
 4. Falls ein frueher Z8000-V7-Compiler auftaucht: derselbe Vergleich; ggf. erklaert er den **aelteren c2-Stand**, mit dem die MUTOS-Originale gebaut wurden (`wk_w5e.md`).
+
+**Stand 2026-12-15 (W11 gefahren, ohne Gastlauf):** Bericht `doc/werkzeugkette/w11_herkunft.md`, Skript `tools/herkunft/w11_vergleich.py`.
+`c2`: gemeinsame Z8000-Vorlage mit lcc-`lpopt` (optab-Folge 32 gemeinsame Mnemoniks, V7 nur 10; gleiche Opcodes `CBR 2 JMP 4 JSW 5 LABEL 6 DLABEL 7`), Urheber unbelegt (ZEUS bleibt *Annahme*);
+`cpp`: V7-`cpp` mit System-III-Korrekturen (`$2`, `putc`, `enterf==1`), lcc folgt dem spaeteren System-III-Stand; `c0`/`c1`/`ld`/Objektformat/Aufrufkonvention: unabhaengig von lcc (PCC, COFF, Register-Argumente);
+`as`: gleiche Sprache PLZ/ASM, gleiche Abschnittsnamen im WEGA-libc, Quelle nicht vergleichbar; `cc`, `ar`: V7.  Offen: ZEUS-V7-Quelle, Richtung der Ableitung bei `c2`.
 
 Nicht-Ziel: nichts aus WEGA/System III in die MUTOS-Quellen uebernehmen (Grundsatz "MUTOS bleibt V7"); WEGA ist nur Vergleichsmaterial.
 
