@@ -32,7 +32,7 @@ PLUS = os.path.join(G.WURZEL, "kernel", "plus")
 NICHT_AUF_DISK = ("README.md",)
 CMD_HFE = "a5120_mutos8000_cmd_mfm.hfe"
 KENN_ADR = 0x023E                         # identification string of the mutos-plus kernel (kernel/h/m8kc.h M8KID)
-FREI_VON, FREI_BIS = 0xD586, 0xEB80      # free range of kernel segment 0: behind the mailbox, below the table of M8KBOOT
+FREI_VON, FREI_BIS = 0xE536, 0xEB80      # range of the fixed objects of kernel segment 0 (abs.s, cfree): from BSS_GRENZE up to the table of M8KBOOT (plan 61 M0b)
 MAKE = "vmake"     # guest make program on /mnt: "vmake" (V7 make, default, plan 47 P3.4) or "make" (own make)
 VMAKE_BIN = os.path.join(G.WURZEL, "userspace", "ergaenzung", "vmake", "work", "bau", "vmake.bin")
 ERG_PY = os.path.join(G.WURZEL, "tools", "userspace", "erg.py")
@@ -57,14 +57,14 @@ VARIANTEN = {
     "bmap": {"subr": ("KREGV_BM", ())},          # bmap: double indirect top level always index 0
     "link": {"sys2": ("KREGV_LK", ())},          # link: i_nlink not incremented
     "umount": {"sys3": ("KREGV_UM", ())},        # umount: busy check skipped
-    # Plan 60 R6 (group LAGE): the same kernel with the BSS moved by n bytes (kernel/plus/daten.c, fdpad[140 + KREG_PAD]); no code change
+    # Plan 60 R6 (group LAGE): the same kernel with the BSS moved by n bytes (kernel/plus/daten.c, lagepad[4 + KREG_PAD]); no code change
     "pad0": {"daten": ("KREG_PAD=0", ())},
     "pad2": {"daten": ("KREG_PAD=2", ())},
     "pad16": {"daten": ("KREG_PAD=16", ())},
     "pad64": {"daten": ("KREG_PAD=64", ())},
     "pad256": {"daten": ("KREG_PAD=256", ())},
-    # f8 + padding -4: the original wakeup() is 4 bytes longer, -4 puts the BSS back to 8FD8H, the collision position of doc/plus/gastbau.md 17
-    "f8lage": {"slp": ("KREGV_F8", ("-DPLUSCFG",)), "daten": ("KREG_PAD=-4", ())},
+    # f8 + padding 132: the original wakeup() is 4 bytes longer; since plan 61 M0b (fdpad gone, BSS of the plus kernel at 8F50) 132 puts the BSS back to the collision position 8FD8H of doc/plus/gastbau.md 17
+    "f8lage": {"slp": ("KREGV_F8", ("-DPLUSCFG",)), "daten": ("KREG_PAD=132", ())},
 }
 VARIANTE = "none"
 
@@ -145,7 +145,7 @@ def quellen(arbeit):
 
 def cfree_lage(abs_s, ureg_c):
     """-> (start, end) of the character blocks, which live outside the BSS (plan 54a K6.1): address from abs.s,
-    size NCLIST * 16 from kernel/c/ureg.c.  Raises Fehler when they leave the free range D586..EB80."""
+    size NCLIST * 16 from kernel/c/ureg.c.  Raises Fehler when they leave the range E536..EB80."""
     m = re.search(r"^\$ABS %([0-9A-F]{4})\nG\n_cfree\tL$", abs_s, re.M)
     n = re.search(r"^#define\s+NCLIST\s+(\d+)", ureg_c, re.M)
     if not m or not n:
@@ -165,7 +165,7 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     if bss != summe:
         raise Fehler("lk header bss %d != sum of bss.s (%d)" % (bss, summe))
     if bende > basis.BSS_GRENZE:
-        raise Fehler("BSS reaches over cfreelist (D266): BSS ends %04X" % bende)
+        raise Fehler("BSS reaches over cfreelist (%04X): BSS ends %04X" % (basis.BSS_GRENZE, bende))
     return text, data, bss, cfree_lage(abs_s, ureg_c), bende
 
 

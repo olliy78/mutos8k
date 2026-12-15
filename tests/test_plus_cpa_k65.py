@@ -23,6 +23,7 @@ from test_plus_cpa_lader import (KENN_ADR, LINIEN, _block, _com_von, _kernel, _l
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 import cpa_lauf  # noqa: E402
+import seg0karte  # noqa: E402
 import emu  # noqa: E402  (tools)
 
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "disks"))
@@ -125,7 +126,7 @@ def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests
             k = z.index("mount C %s/root.hfe" % a)
             z[k] = ("mount C %s %s" % (wurzel, wurzel_fmt)).strip()
         k = z.index("keys r")
-        vor = ["wpa em:D532..D53F"]
+        vor = [seg0karte.wpa_postfach(kernel or _kern())]      # the original kernel has the mailbox at D532
         if loeschen:        # the loader has written the table, the U8001 is still in reset
             vor += ["load %s em:EB80" % null, "d em:EB80 8"]
         z[k:k] = vor

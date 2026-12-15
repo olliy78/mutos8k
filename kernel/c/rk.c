@@ -46,7 +46,12 @@ struct rkt {
 extern struct rkt rktab;
 extern struct buf rrkbuf;
 extern int usrseg;
+#ifdef PLUSCFG
+extern struct rkmbx rkmbox;			/* plan 61 M0b: absolute symbol of kernel/plus/abs.s (was the literal D532) */
+#define MBX	(&rkmbox)
+#else
 #define MBX	((struct rkmbx *)0xD532)
+#endif
 #ifdef PLUSCFG
 extern char rkmnt[4];			/* plan 57 F4: block device opens (mount, root) per unit, kept by rkopen/rkclose */
 #endif

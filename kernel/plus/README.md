@@ -12,7 +12,7 @@ Quelldisketten durch `tools/plus/basis.py`).  **Ab jetzt von Hand gepflegt**; `e
 | `shim.s` | Hilfsroutinen, die der Gast-`cc` erwartet | `gesamtbau.SHIM` |
 | `daten.c` | initialisierte Daten des Kernels (P2.2; ersetzt `dn0.s`..`dn3.s`): `regloc[8]`, `max_proc = &proc[2]`, `icode[26]` + `szicode`, `cf_8c94` (4), `conptr = conlog`, `nlp` (1); Werte aus den `dn*.s`, Originaladressen im Kommentar.  `icode` als `char`-Array mit Bytewerten (Maschinencode) und Zeichen fuer `"/etc/init"` -- sauber ausdrueckbar, kein Sonderweg.  Linkreihenfolge wie vorher (hinter `sysent.o`, vor `bss.o`) | `dn0`..`dn3` des z8kdis-Auszugs |
 | `bss.s` | BSS als echter BSS-Abschnitt (`$SECTION BSS_B` ... `$SDEFAULT`, `G _name A[%n B]`; ab P1.4, vorher Nullen im Datenabschnitt); seit K6.1 ohne `_cfree` | z8kdis, Modul `bss`; plus `_nested` (unten) |
-| `abs.s` | die absoluten Symbole (`_cfreeli` D266 ... `_mapbusy` D584, `_cfree` D590 seit K6.1, `_u` FC00), je Symbol `$ABS %adr` / `G` / `_name L` / `_name:` (ab P1.4; ersetzt das Objekt `abs.o` von `gesamtbau.nat_abs`) | Symbole und Werte des alten `abs.o` (`objformat.py nm`) |
+| `abs.s` | die absoluten Symbole (seit Plan 61 M0b `_cfreeli` E536 ... `_mapbusy` E854, `_cfree` E860..EB70, dazu `_rkmbox` E802, `_nofault`/`_nofhdl`/`_fpcell` E846..E84A, `_absend` E856; vorher D266..D8A0; `_u` FC00), je Symbol `$ABS %adr` / `G` / `_name L` / `_name:` (ab P1.4; ersetzt das Objekt `abs.o` von `gesamtbau.nat_abs`) | Symbole und Werte des alten `abs.o` (`objformat.py nm`) |
 | `mk1` | Makefile fuer Diskette 1 (baut die erste Haelfte der C-Dateien `alloc`..`sig` und `sys3`) | `basis.aufteilen` |
 | `Makefile` | Makefile fuer Diskette 2 (Rest, `low/shim/abs/bss`, `daten.c`, bindet `lk`; Standardziel `mutos_1216` = `lk` ohne Kopf per zwei `dd`-Aufrufe, auf 512 B aufgefuellt) | `basis.aufteilen`, P1.4 |
 
@@ -30,9 +30,9 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 
 * `rk.o` (`mk1`) wird mit `-DPLUSCFG` gebaut: Blockgrenze je Einheit aus der Tabelle des Laders (`rkblks`, `kernel/h/m8kc.h`); die Marke `M8KCFG1` ersetzt seit K9.3 die Kennzeichenkette in `low.s` (unten).
   Ohne den Schalter ist `kernel/c/rk.c` die Originalfassung.  (`M8KC` selbst ist der Zeiger-Makroname im Header, daher heisst der Schalter anders.)
-* Die Zeichenbloecke `cfree` (49 x 16 B) liegen seit K6.1 nicht mehr in der BSS, sondern absolut bei **D590..D8A0** (`abs.s`) im freien Bereich
-  D586..EB80.  `start` loescht diesen Bereich nicht; `cinit` setzt nur `c_next`, die Zeichen werden vor dem Lesen geschrieben.
-  Pruefung: `tools/plus/gastbau.py` (`cfree_lage`, `lk_pruefen`: BSS-Ende <= D266); die fruehere Grenze "Ende von `_cfree` <= D266" entfaellt.
+* Die Zeichenbloecke `cfree` (49 x 16 B) liegen seit K6.1 nicht mehr in der BSS, sondern absolut bei **E860..EB70** (`abs.s`; bis Plan 61 M0b D590..D8A0) im freien Bereich
+  unter der Tabelle von `M8KBOOT` (EB80).  `start` loescht diesen Bereich nicht; `cinit` setzt nur `c_next`, die Zeichen werden vor dem Lesen geschrieben.
+  Pruefung: `tools/plus/gastbau.py` (`cfree_lage`, `lk_pruefen`: BSS-Ende <= E536 = `basis.BSS_GRENZE`); die fruehere Grenze "Ende von `_cfree` <= D266" entfaellt; die Karte pruefen `tools/plus/seg0karte.py` und `tests/test_plus_seg0.py`.
 
 ## Plan 54a K6.2c: Puffer beim `mount` verwerfen
 
@@ -55,7 +55,7 @@ sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  I
 ## Plan 54d: `wakeup` (`slp.o` mit `-DPLUSCFG`)
 
 * `slp.o` (`Makefile`) wird mit `-DPLUSCFG` gebaut: `wakeup` sucht nach jedem `setrun` wieder vom Kopf der Hash-Kette, weil `setrun` ein inneres `wakeup(&runout)` auf derselben Kette ausloesen kann, das den gemerkten Vorgaenger aus der Kette nimmt (sonst wird `runq` zerschnitten, `doc/plus/gastbau.md` §17).  Ohne den Schalter ist `slp.c` die Originalfassung (Rundlauf 11 von 11).
-* `bss.s` hat wieder die Reihenfolge des Originals (die Umstellung aus K9.3 war nur eine Umgehung); `fdpad` (`daten.c`, seit 53 B1b 140 B statt 184 B) haelt die BSS bei `8FD8H`, also in der Lage, in der der Fehler vorher ausgeloest wurde.
+* `bss.s` hat wieder die Reihenfolge des Originals (die Umstellung aus K9.3 war nur eine Umgehung); `fdpad` (`daten.c`, 140 B) hielt die BSS bis Plan 61 M0b bei `8FD8H`, also in der Lage, in der der Fehler vorher ausgeloest wurde; er ist entfernt (die Lagevariation der Gruppe LAGE uebernimmt die Rolle, Rest: `lagepad` 4 B).
 
 ## Plan 53 B1b: Halde gegen Stapel (`sys1.o` mit `-DPLUSCFG`)
 
@@ -97,4 +97,4 @@ Die BSS-Grenzpruefung bis K6.1 (Ende von `_cfree` <= D266, nicht D256) stand in 
 * `low.s` traegt hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`) bei **`023EH`** 24 Bytes: `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt (heute `MUTOS-PLUS 1.0 2`).  Die Stelle liegt im Text des ersten Moduls und ist daher unabhaengig von Aenderungen im Rest des Kernels fest (Adresse = Dateioffset, gemessen in K9.1); `L023E` und alles dahinter ruecken um 24 Bytes; Verweise in `low.s` sind symbolisch -- auch die fuenf Codeadressen, die vorher als Zahlen im Text standen (`L03F2`, `L03F6`, `L0462`, `L0548`, `L0594`, `doc/plus/cpa.md` §17.1); `tests/test_plus_selbstbau.py` wacht darueber.
 * Faehigkeit: 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2/3 (`swapcfg`).  Beim Aendern der Kette Adresse in `kernel/h/m8kc.h` (`M8KID`), `m8kboot.mac` (`KENNAD`) und `low.s` zusammen halten: `python3 -I mutos_io/cpa/build.py --check` prueft sie gegeneinander (mit `K1520_PLUS_KERNEL=<Datei>` auch gegen die Kerneldatei), `tools/plus/gastbau.py` prueft jeden Bau.
 * `startup` (`machdep.c`, `-DPLUSCFG`) gibt die Kette beim Start in der Zeile `mem = ...` aus (eine zweite Zeile bricht den Boot unter CP/A ab, `doc/plus/cpa.md` §17.3), `uname` (`userspace/ergaenzung/uname`) liest sie ueber `/dev/kmem`.
-* Die fruehere Grenze "Text + Daten unter `9000H`" entfaellt mit Plan 54d (die Haenger waren der `wakeup`-Fehler, `doc/plus/gastbau.md` §17); es gilt nur noch BSS-Ende < `D266H`.
+* Die fruehere Grenze "Text + Daten unter `9000H`" entfaellt mit Plan 54d (die Haenger waren der `wakeup`-Fehler, `doc/plus/gastbau.md` §17); es gilt nur noch BSS-Ende <= `E536H` (bis Plan 61 M0b `D266H`).

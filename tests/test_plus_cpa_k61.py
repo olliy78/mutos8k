@@ -6,7 +6,7 @@ Guest (`gast`), over CP/A; needs K1520_PLUS_KERNEL=<mutos_1216 built by tools/pl
     at 608.  Unit 3 is also the 26 x 128 source disk /mnt, which mutoscpa refuses for format 1 (K6.2): the debugger sets the format
     byte of mutoscpa back to 0, so the blocks behind the end of that disk give EIO (real format 1 disks: test_plus_cpa_k62.py);
 (c) the marker "M8KCFG1\\0" is in the kernel image.
-The raw device is read by a small program (errno is the measured value); the block numbers are watched at the mailbox (D53CH).
+The raw device is read by a small program (errno is the measured value); the block numbers are watched at the mailbox (mb_blk = disk mailbox + 10, seg0karte.postfach()).
 The order 400, 607 once hung in the BIOS (lamp answer of the keyboard taken away by mutoscpa, doc/plus/gastbau.md 9; guard:
 test_plus_cpa_lampe.py).
 """
@@ -20,6 +20,7 @@ from test_plus_cpa_lader import _com, _need
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 import cpa_lauf  # noqa: E402
+import seg0karte  # noqa: E402
 
 gast = pytest.mark.gast
 ENXIO, EIO = 6, 5
@@ -64,6 +65,7 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u88
     """Boot over CP/A, run `tests` (gastbau.TESTS entries) and then one probe per (unit, block).
     -> ({(unit, block): (n, errno)}, set of block numbers seen in the mailbox during the probes, outputs)."""
     arbeit = str(tmp_path)
+    blk_adr = seg0karte.postfach(_kern())[0] + 10      # mb_blk (long) of the disk mailbox
     null = os.path.join(arbeit, "null4.bin")
     with open(null, "wb") as f:
         f.write(bytes(4))
@@ -82,7 +84,7 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u88
             adr = cpa_disk._build().marken()["CFGTAB"] + 8
             z[i:i] = ["load %s 0x%04X" % (os.path.join(arbeit, "null1.bin"), adr), "d 0x%04X 1" % adr]
         i = next(k for k, ln in enumerate(z) if ln.startswith("keys /tmp/rkp\\s"))
-        z[i:i] = ["wpa em:D53C..D53F"]
+        z[i:i] = ["wpa em:%04X..%04X" % (blk_adr, blk_adr + 3)]
         return "\n".join(z) + "\n", nr
 
     monkeypatch.setattr(cpa_lauf, "skript", skript)
@@ -103,12 +105,12 @@ def _lauf(tmp_path, monkeypatch, proben, com=None, loeschen=False, tests=(), u88
         werte[p] = (int(m.group(2)), int(m.group(3)))
     with open(os.path.join(arbeit, "boot", "lauf.log"), errors="replace") as f:
         log = f.read()
-    # mb_blk: long, big endian, D53C..D53F; one request writes the four bytes in ascending order
+    # mb_blk: long, big endian, the four bytes at the mailbox + 10; one request writes the four bytes in ascending order
     bytes_ = [(int(m.group(1), 16), int(m.group(2), 16))
-              for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?(D53[C-F])\)?=([0-9A-F]{2}).*U8001", log, re.M)]
+              for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?(%04X|%04X|%04X|%04X)\)?=([0-9A-F]{2}).*U8001" % tuple(range(blk_adr, blk_adr + 4)), log, re.M)]
     bloecke = set()
     for i in range(len(bytes_) - 3):
-        if [a for a, _ in bytes_[i:i + 4]] == [0xD53C, 0xD53D, 0xD53E, 0xD53F]:
+        if [a for a, _ in bytes_[i:i + 4]] == list(range(blk_adr, blk_adr + 4)):
             bloecke.add(int.from_bytes(bytes(v for _, v in bytes_[i:i + 4]), "big"))
     print("probes (n, errno):", werte)
     print("mailbox blocks >= 608 during the probes:", sorted(b for b in bloecke if b >= 608))

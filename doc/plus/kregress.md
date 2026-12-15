@@ -725,6 +725,8 @@ Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  
 
 ### 11.3 LAGE
 
+**Nachtrag Plan 61 M0b (2026-12-15):** `fdpad` ist entfernt (die BSS beginnt ohne Schalter bei 8F50 statt 8FD8, Grenze E536 statt D266); der Schalter `KREG_PAD=n` wirkt auf einen Fueller `lagepad[4 + n]` (`daten.c`).  `f8lage` verwendet jetzt `KREG_PAD=132` (8F50 + 4 B des Original-`wakeup` + 132 = 8FD8, die alte Kollisionslage; vorher -4).  Die Gastlagen unten sind der Stand davor.  Das Postfach liegt bei E802 (`tools/plus/seg0karte.py`, erkannt am Kernelabbild; Originalkernel D532).
+
 * **Schalter.**  `kernel/plus/daten.c`: `char fdpad[184 + KREG_PAD]`, `KREG_PAD` ist ohne `-D` 0.  `gastbau.VARIANTEN`: `pad0`, `pad2`, `pad16`, `pad64`, `pad256` (`-DKREG_PAD=n`), `f8lage` (= `f8`, also `slp.c` ohne `-DPLUSCFG`, plus `KREG_PAD=-4`).
   Gemessene Lage (Bauprotokoll): pad0 BSS 8FD8..D164, pad2 8FDA..D166, pad16 8FE8..D174, pad64 9018..D1A4, pad256 90D8..D264 (Grenze D266 eingehalten), f8lage 8FD8..D164.  Kernel `disks/gebaut/mutos_1216.kreg-pad*`, `kreg-f8lage` (nicht eingecheckt).
 * **Ablauf.**  Je Variante ein Gastbau (`bau_<v>`, 890-940 s, vier parallel), dann die Jobs `s1` (Stufe 1 gegen Soll `plus`, 26 Tests + `kh_s1`) und **`la`**.  `la` (neu, Gruppe LAGE, 17 Tests) ist die Folge der Arbeitstests b1..pf

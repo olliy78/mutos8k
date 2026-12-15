@@ -1,9 +1,9 @@
 # Speicherkarte Segment 0 (Kernelsegment) des `mutos-plus`-Kernels, freier Platz und Reserven
 
-Stand 2026-12-11.  Bezug: eingecheckter Kernelstand nach Plan 54d (Kernel `fb5e0d40...`, `doc/plus/gastbau.md` §17.3); seit Plan 53 B1b (Kernel `b56361b4...`) ist die Lage gleich: +44 B Code in `sbreak`, `fdpad` um 44 B gekuerzt.  Anlass: Plan 61 (EM1024) und die
-folgenden Kernelplaene vergroessern Code und Daten; dieses Dokument haelt fest, wo Platz ist, wo er endet und was sich verschieben laesst.
-Kennzeichnung: *gemessen* (mit Beleg), *abgeleitet* (aus Quelle gelesen, nicht im Lauf geprueft), *Annahme*.
-Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegments 0" (gemessen 2026-10-28).
+Stand 2026-12-15 (Plan 61 M0b umgesetzt).  Bezug: Kernel `disks/gebaut/mutos_1216.plus-m0b` (sha256 `ba685bdc...`, gebaut mit `tools/plus/gastbau.py alles`).  Vor M0b (Stand 2026-12-11, Kernel `b56361b4...`):
+feste Objekte bei D266..D8A0, BSS-Grenze D266, Reserve 258 B (+140 B `fdpad`).  Anlass: Plan 61 (EM1024) und die folgenden Kernelplaene vergroessern Code und Daten; dieses Dokument haelt fest,
+wo Platz ist, wo er endet und was sich verschieben laesst.  Kennzeichnung: *gemessen* (mit Beleg), *abgeleitet* (aus Quelle gelesen, nicht im Lauf geprueft), *Annahme*.
+Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegments 0" (gemessen 2026-10-28).  Die Karte pruefen `tools/plus/seg0karte.py` und `tests/test_plus_seg0.py` gegen `kernel/plus/abs.s`.
 
 ## 1. Karte
 
@@ -11,20 +11,19 @@ Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegm
 |---|---|---|---|---|---|
 | 0000..023D | 574 B | Vektoren/PSA, Anfang von `low` | Z8001-Hardware, `low.s` | nein | `kernel/plus/low.s` |
 | 023C, 023E..0255 | 2 + 24 B | Zeiger auf die Kerneltabelle (`ps`/`pstat`), Kennzeichenkette `M8KID` | `ps`, `pstat`, `uname`, `M8KBOOT` lesen diese Adressen | nein | `kernel/h/m8kc.h`, Plan 47 §7 |
-| 0000..8FD8 | 36 824 B | Text + initialisierte Daten (Original 36 288 B bis 8DC0), **darin `fdpad` 140 B ohne Zweck** (bis 53 B1b 184 B) | Linker (`kernel/plus/Makefile`) | ja (schwimmt) | *gemessen*: BSS-Beginn 8FD8H, `gastbau.md` §17.3 |
-| 8FD8..D164 | 16 780 B | BSS: u. a. Puffer 20 x 512, Pufferkoepfe 20 x 24, Inodes 50 x 74, Dateien 50 x 8, `proc` 30 x 28, `coremap`/`swapmap`, `slpque`, tty | Linker; Reihenfolge `kernel/plus/bss.s` | ja (schwimmt) | *gemessen* ebd. |
-| **D164..D266** | **258 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** | -- | -- | *abgeleitet*: Grenze `BSS_GRENZE` = D266 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`) |
-| D266..D586 | 800 B | feste Objekte aus `kernel/plus/abs.s`: `cfreelist` D266, `ttyhw` (Nachrichten Konsole/tty) D26A, `ttyobuf` 4 x 80 D2A2, `lpt` D3E2, `lpbuf` 256 D416, `lpmbx` D516, **Plattennachricht ("Postfach") D532**, `fdbuf` D540, `fdmbx` D558, `fdu` D566, Zellen D576/D578 (`nofault`), `mapq` D57C, `mapbusy` D584 | `abs.s` (Erbe des Originals) | **vermutlich ja** (§2) | `kernel/plus/abs.s`; `doc/plus/feste_adressen.md` |
-| D586..D590 | 10 B | frei | -- | -- | *abgeleitet* |
-| D590..D8A0 | 784 B | Zeichenbloecke `cfree` (49 x 16 B), seit K6.1 ausserhalb der BSS | `abs.s` | ja | `kernel/plus/README.md` |
-| **D8A0..EB80** | **4 832 B** | **frei** | -- | -- | *abgeleitet*: kein Objekt in `abs.s`/`bss.s`, `start` loescht nur bis D586, `M8KBOOT` schreibt nur Kernel und EB80..EBFF; beim Originalkernel war D586..EC00 *gemessen* unberuehrt (`befund.md`).  **Fuer den Plus-Kernel nicht gemessen** (Plan 61 M0) |
+| 0000..8F4F | 36 688 B | Text + initialisierte Daten (Original 36 288 B bis 8DC0); `fdpad` (140 B) ist entfernt, Rest `lagepad` 4 B | Linker (`kernel/plus/Makefile`) | ja (schwimmt) | *gemessen*: BSS-Beginn 8F50H (`gastbau.py alles`, 2026-12-15) |
+| 8F50..D0DC | 16 780 B | BSS: u. a. Puffer 20 x 512, Pufferkoepfe 20 x 24, Inodes 50 x 74, Dateien 50 x 8, `proc` 30 x 28, `coremap`/`swapmap`, `slpque`, tty | Linker; Reihenfolge `kernel/plus/bss.s` | ja (schwimmt) | *gemessen* ebd. |
+| **D0DC..E536** | **5 210 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** (Plan 61 M0b: >= 4 096 B verlangt) | -- | -- | *gemessen*: `BSS_GRENZE` = E536 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`); Lauf mit Schreibwache ueber D18C..E535: 0 Treffer (`tests/test_plus_seg0.py`) |
+| E536..E856 | 800 B | feste Objekte aus `kernel/plus/abs.s`: `cfreelist` E536, `ttyhw` E53A, `ttyobuf` 4 x 80 E572, `lpt` E6B2, `lpbuf` 256 E6E6, `lpmbx` E7E6, **Plattennachricht ("Postfach") `rkmbox` E802**, `fdbuf` E810, `fdmbx` E828, `fdu` E836, Zellen `nofault` E846 / `nofhdl` E848 / `fpcell` E84A, `mapq` E84C, `mapbusy` E854; `absend` E856 (Ende des Loeschens in `start`) | `abs.s` | ja, mit `abs.s`, `BSS_GRENZE`, Testwerkzeugen (`seg0karte.py`) | *gemessen*: Boot, Arbeitstests, Regression Stufe 1-3 (siehe §6) |
+| E856..E860 | 10 B | frei | -- | -- | *abgeleitet* |
+| E860..EB70 | 784 B | Zeichenbloecke `cfree` (49 x 16 B; 16 B ausgerichtet, `CROUND`) | `abs.s` | ja | `kernel/plus/README.md` |
+| EB70..EB80 | 16 B | frei | -- | -- | *abgeleitet* |
 | EB80..EC00 | 128 B | Tabelle von `M8KBOOT` (24 B belegt, Rest 0) | `M8KBOOT` (`TABADR`), `kernel/h/m8kc.h` | nur mit `M8KBOOT` zusammen | `mutos_io/cpa/src/m8kboot.mac` |
 | EC00..FC00 | 4 096 B | 4 u-Slots zu 1 KB (`EC00 + seg * 400H`) | `low.s` `_resume`, `slp.c`, `text.c`, `ps.c` | auf EM1024 ja (Plan 61) | `doc/herkunft/speicher.md` §5 |
 | FC00..FFFF | 1 024 B | laufendes `u` (bis +15C) und **Kernelstapel** (waechst von 0000 abwaerts in `u_fparea`) | `u` fest (Kernel-C, `abs.s`) | nein | `kernel/h/user.h` |
 
-Summen: frei zusammen **5 100 B** (258 + 10 + 4 832), dazu 140 B `fdpad` ohne Zweck.  Aber nur **258 B + 140 B = 398 B** davon kann der Kernel heute fuer
-Code, initialisierte Daten und BSS nutzen, denn Text, Daten und BSS liegen zusammenhaengend vor der festen Grenze D266.  Die 4,8 KB bei D8A0 sind nur fuer
-Objekte mit fester Adresse in `abs.s` erreichbar (wie `cfree` seit K6.1).
+Der frueher als "frei" gefuehrte Bereich D8A0..EB7F (4 832 B) ist durch den Umzug fast ganz aufgegangen: der feste Block (1 594 B) liegt jetzt bei E536..EB70; davor die Reserve.
+Kernelfreier Platz insgesamt: 5 210 B + 10 + 16 B, **alles** davon fuer Code, Daten und BSS nutzbar, soweit sie vor E536 liegen (Grenze `BSS_GRENZE`).
 
 ## 2. Wer kennt die festen Adressen? (M0b Schritt 1, 2026-12-15)
 
@@ -67,7 +66,7 @@ Wert als dem Muster = Stapel reicht mindestens so tief).
 
 ## 4. Absehbarer Bedarf (*Annahme*, Schaetzung; wird je Plan gemessen)
 
-| Vorhaben | Text/Daten/BSS (zusammenhaengend, gegen die 442 B) | feste Bereiche (`abs.s`) |
+| Vorhaben | Text/Daten/BSS (zusammenhaengend, gegen die 5 210 B Reserve) | feste Bereiche (`abs.s`) |
 |---|---|---|
 | Plan 61 M3/M4 u-Slot-Umbau, Erkennung, Zaehler | 300..600 B | -- |
 | Plan 61 M6 Zusatzpuffer (nur EM1024) | ~100 B Code | 3 752 B in EC00..FBFF (nur EM1024) |
@@ -77,17 +76,29 @@ Wert als dem Muster = Stapel reicht mindestens so tief).
 | Plan 53 Fehlerbehebungen | je wenige Bytes | -- |
 | **Summe** | **~1,1..2,2 KB** | ~0,6 KB (+3,75 KB nur EM1024) |
 
-Die heutige Reserve (442 B) reicht damit **nicht** fuer Plan 61.
+Die Reserve (5 210 B) deckt die Summe mit grossem Abstand; neue feste Bereiche (Tabelle fuer den Plattencache) gehen in die `abs.s`-Zone unter EB80 (dort sind noch 26 B frei) oder
+als gewoehnliche BSS-Variable in die Reserve.
 
-## 5. Empfehlung: Reserve schaffen, bevor Code waechst
+## 5. Umsetzung (Plan 61 M0b, 2026-12-15)
 
-1. **`fdpad` entfernen** (+140 B).  Er haelt nur die fruehere Kollisionslage von F8 als Waechter (`naechste_schritte.md` §3); diese Rolle uebernimmt die Lagevariation
-   (Plan 60 Gruppe LAGE).
-2. **Festen Block nach oben legen:** `abs.s`-Objekte D266..D586 und `cfree` zusammen (1 584 B) direkt unter EB80 (ab ~E546H) ablegen; die BSS-Grenze `BSS_GRENZE` wandert
-   von D266 auf deren Anfang.  Reserve fuer Text + Daten + BSS danach ~**5,1 KB** zusammenhaengend (D164..E546, *abgeleitet*).  Voraussetzung: §2 bestaetigt.
-   Dauerhafte Verschiebung, auf beiden Karten gleich; Original-Rundlauf unberuehrt (betrifft nur `kernel/plus/abs.s`, `basis.py`, Testwerkzeuge).
-3. Grenze und Belegung bei **jedem Bau** ausgeben und pruefen (heute: nur BSS-Ende gegen D266): Text+Daten, BSS-Ende, Abstand zur Grenze, Lage der festen Objekte,
-   Ueberlappung mit EB80.  Ein Schnelltest haelt die Karte dieses Dokuments gegen `abs.s`/`bss.s`.
+1. **`fdpad` entfernt** (-140 B Text+Daten); die Lagevariation (Plan 60 Gruppe LAGE, `-DKREG_PAD=n`) uebernimmt seine Waechterrolle; es bleibt ein 4-Byte-Fueller `lagepad`, damit die Kontrollvariante `f8lage` (-4) weiter gebaut werden kann.
+   Die Lage 8FD8 des alten F8-Haengers ist jetzt `KREG_PAD=132`.
+2. **Block verlegt:** alle `abs.s`-Objekte um `+12D0H` (D266 -> E536; `cfree` D590 -> E860, 16 B ausgerichtet); die Zeichenbloecke enden 16 B unter EB80.  Feste Zahlen im Quelltext sind durch Symbole ersetzt:
+   `rk.c` `MBX` -> `&rkmbox` (nur `-DPLUSCFG`, ohne Schalter bleibt die Zahl D532), `low.s` `%D576/%D578/%D57A/%D586` -> `_nofault/_nofhdl/_fpcell/_absend` (neue Symbole in `abs.s`).
+3. **Grenze und Karte bei jedem Bau:** `gastbau.lk_pruefen` (BSS-Ende <= `basis.BSS_GRENZE` = E536) und `gastbau.cfree_lage` (Bereich E536..EB80); `tools/plus/seg0karte.py` prueft Ueberlappung, EB80, `_absend`;
+   `tests/test_plus_seg0.py` haelt Karte, Werkzeuge, Quelltext (keine Zahlen im Bereich), `fdpad` und dieses Dokument gegeneinander und prueft im Gast den Boot mit Schreibwache.
 4. Freien Platz nur noch **zuteilen, nicht verbrauchen**: jede neue feste Struktur bekommt eine Zeile in §1 (Adresse, Groesse, Plan).
+5. Werkzeuge, die das Postfach beobachten, erkennen die Lage am Kernelabbild (`seg0karte.layout_neu`: `cp r2,#E856` in `start`): der Originalkernel und die Plus-Kernel vor M0b behalten D532.
 
-Die Umsetzung ist als Plan 61 **M0b** eingeplant (vor M3).  Bis dahin gilt: kein Kernelvorhaben, das mehr als ~400 B braucht.
+## 6. Ergebnis der Abnahme (2026-12-15, Kernel `mutos_1216.plus-m0b`, sha256 `ba685bdc...`, 36 864 B)
+
+* **Bau** (`gastbau.py alles`): Text+Daten 8F50 (36 688 B), BSS 8F50..D0DC (16 780 B), Grenze E536 -> **Reserve 5 210 B** (verlangt: >= 4 096 B); `cfree` E860..EB70; Boot und Arbeitstests ohne Fehler;
+  Guest-`mutos_1216` gleich dem Hostschnitt von `lk`.  Das Wort bei 0006 genuegt der U880-Seite: kein `mutos_io`-Aenderung, Boot, Platten-, Konsolen- und Druckerzugriffe laufen (Stufe 1-3).
+* **Reserve unberuehrt** (`tests/test_plus_seg0.py`, Gast): Schreibwache ueber D18C..E535 waehrend Boot + Arbeitstests: 5 034 Schreibzugriffe, alle Null (das Loeschen in `start` bis `_absend`), **keine** andere;
+  2 653 Plattenauftraege am verlegten Postfach E802 erkannt (`swap_last.anfragen`).
+* **Regression** (`tools/plus/kregress.py`, Soll `plus`): Stufe 1 26 Tests 0 Abweichungen (631 s); Stufe 2 62 Tests 0 Abweichungen (1192 s, mit `sw`/`sw3` Swap-Last); Stufe 3 mit `--lage-kontrolle`
+  83 Tests 0 Abweichungen (5606 s, mit `bau` = Selbstbau-Fixpunkt K1 == K2 == Kandidat, `ergA`/`ergB`/`xcc`); LAGE `pad2/16/64/256` je 44 Tests 0 Abweichungen (BSS 8F52, 8F60, 8F90, 9050 bis hoechstens D1DC);
+  Kontrolle `f8lage` (jetzt `KREG_PAD=132`: BSS wieder bei 8FD8) rot, wie erwartet (Lauf 2, 1565 s).  Beim ersten Stufe-3-Lauf war `f8lage` noch `KREG_PAD=-4` (BSS 8F50, nicht die Kollisionslage) und blieb gruen:
+  mit dem Wegfall von `fdpad` verlor die Kontrolle ihre Lage, nicht ihre Wirksamkeit; die Variante wurde angepasst.
+* **`test_plus_cpa*`** (K1520_PLUS_KERNEL = dieser Kernel): erster Lauf 90 Tests ohne Fehler bis zur Zeitgrenze, der Rest in drei Teilen: 35 und 38 Tests gruen, 40 Tests gruen (4896 s); zusammen 203 Tests ohne Fehler.
+* Stapel: unveraendert gegenueber §3 (Messung am Kernel davor; der Umzug aendert keinen Aufrufweg).

@@ -1,0 +1,145 @@
+"""Guard for plan 61 M0b: memory reserve in kernel segment 0 (doc/plus/speicher_seg0.md).
+
+The fixed objects of abs.s (cfreelist, tty/lp/disk mailboxes, nofault cells, mapq, cfree) live at E540..EB7A, directly below the table of
+M8KBOOT (EB80), so that text + data + BSS can grow up to E540.  Host tests (stage 0) keep the map, the tools and the sources consistent;
+the guest test shows that the kernel works with the moved objects: the reserve stays untouched and the disk requests run through the
+moved mailbox.  Guest test: set K1520_PLUS_KERNEL to a mutos_1216 built by tools/plus/gastbau.py (about 4 minutes).
+"""
+import os
+import re
+import sys
+
+import pytest
+
+from conftest import PROJECT_ROOT
+
+sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
+import seg0karte  # noqa: E402
+
+PLUS = PROJECT_ROOT / "kernel" / "plus"
+RESERVE_MIN = 4096          # plan 61 M0b acceptance: bytes for text + data + BSS growth
+gast = pytest.mark.gast
+
+
+def _abs_s():
+    return (PLUS / "abs.s").read_text()
+
+
+def _ureg():
+    return (PROJECT_ROOT / "kernel" / "c" / "ureg.c").read_text()
+
+
+def test_karte_stimmig():
+    """The checked layout: no overlap, nothing behind EB80, `_absend` is the end of the small objects, cfree after it."""
+    k = seg0karte.karte(_abs_s(), _ureg())
+    namen = [n for _, _, n in k]
+    assert namen[0] == "_cfreeli" and namen[-1] == "_cfree"
+    assert k[-1][1] <= seg0karte.TABELLE
+    sym = seg0karte.abs_symbole(_abs_s())
+    assert sym["_cfree"] >= sym["_absend"]
+
+
+def test_karte_erkennt_fehler():
+    """The checker is not a rubber stamp: overlap, an object behind EB80 and a wrong `_absend` are refused."""
+    s = _abs_s()
+    with pytest.raises(ValueError, match="overlaps"):
+        seg0karte.karte(s.replace("$ABS %E572", "$ABS %E550"), _ureg())
+    with pytest.raises(ValueError, match="table of M8KBOOT"):
+        seg0karte.karte(s.replace("$ABS %E860", "$ABS %EB00"), _ureg())
+    with pytest.raises(ValueError, match="_absend"):
+        seg0karte.karte(s.replace("$ABS %E856", "$ABS %E858"), _ureg())
+
+
+def test_grenzen_der_werkzeuge_gleich_der_karte():
+    """BSS_GRENZE (basis.py) and the range of the fixed objects (gastbau.py) are the first object of abs.s / the table of M8KBOOT."""
+    import basis
+    import gastbau
+    sym = seg0karte.abs_symbole(_abs_s())
+    assert basis.BSS_GRENZE == sym["_cfreeli"] == min(v for n, v in sym.items() if n != "_u")
+    assert (gastbau.FREI_VON, gastbau.FREI_BIS) == (sym["_cfreeli"], seg0karte.TABELLE)
+    assert seg0karte.postfach() == (sym["_rkmbox"], sym["_rkmbox"] + 13)
+
+
+def test_lk_pruefen_grenze():
+    """gastbau.lk_pruefen refuses a BSS that reaches over the first fixed object (E540) and accepts one just below it."""
+    import struct
+    import gastbau
+    bss_s = (PLUS / "bss.s").read_text()
+    import basis
+    summe = sum(g for _, g in basis.bss_groessen(bss_s))
+
+    def lk(text_data):
+        return struct.pack(">4H", 0o407, text_data, 0, summe) + b"\0" * 8
+
+    ok = basis.BSS_GRENZE - summe
+    assert gastbau.lk_pruefen(lk(ok), bss_s, _abs_s(), _ureg())[4] == basis.BSS_GRENZE
+    with pytest.raises(gastbau.Fehler, match="reaches over cfreelist"):
+        gastbau.lk_pruefen(lk(ok + 2), bss_s, _abs_s(), _ureg())
+
+
+def test_keine_festen_adressen_im_quelltext():
+    """No source of the plus kernel carries a literal address of a fixed object (D200..EB7F) any more: low.s uses the symbols of abs.s,
+    rk.c the symbol rkmbox (the literal D532 stays only in the branch without PLUSCFG, the original)."""
+    muster = re.compile(r"(?:0x|%|\b0?)([DE][0-9A-F]{3})\b")
+    funde = []
+    quellen = [q for q in PLUS.glob("*.s") if q.name != "abs.s"] + [PLUS / "daten.c"] + list((PROJECT_ROOT / "kernel" / "c").glob("*.c"))
+    for q in quellen:
+        text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), q.read_text(), flags=re.S)
+        for n, zeile in enumerate(text.splitlines(), 1):
+            if zeile.lstrip().startswith(("!", "WV ")):      # comments; raw instruction words of dead code (low.s), not addresses
+                continue
+            for m in muster.finditer(zeile):
+                if 0xD200 <= int(m.group(1), 16) < 0xEB80 and "u_ex[0]" not in zeile:      # E707/E807: a.out magic numbers
+                    funde.append("%s:%d: %s" % (q.name, n, zeile.strip()))
+    assert [f.split(": ", 1)[1] for f in funde] == ["#define MBX\t((struct rkmbx *)0xD532)"] and funde[0].startswith("rk.c:"), funde
+    low = (PLUS / "low.s").read_text()
+    sym = seg0karte.abs_symbole(_abs_s())
+    for n in ("_absend", "_nofault", "_nofhdl", "_fpcell"):
+        assert n in sym and n in low, n
+    rk = (PROJECT_ROOT / "kernel" / "c" / "rk.c").read_text()
+    assert re.search(r"#ifdef PLUSCFG\nextern struct rkmbx rkmbox;.*\n#define MBX\t\(&rkmbox\)\n#else\n", rk)
+
+
+def test_fdpad_entfernt():
+    """The 140 byte filler of text + data is gone (M0b step 3); only the 4 byte LAGE filler stays (see the comment in daten.c)."""
+    daten = (PLUS / "daten.c").read_text()
+    assert "fdpad" not in re.sub(r"/\*.*?\*/", "", daten, flags=re.S)
+    assert re.search(r"^#if \(4 \+ KREG_PAD\) > 0\nchar lagepad\[4 \+ KREG_PAD\] = \{ 1 \};\n#endif$", daten, re.M)
+
+
+def test_doku_karte_gleich_abs_s():
+    """The map of doc/plus/speicher_seg0.md names every object of abs.s with its address and the range limits."""
+    doc = (PROJECT_ROOT / "doc" / "plus" / "speicher_seg0.md").read_text()
+    sym = seg0karte.abs_symbole(_abs_s())
+    fehlt = [n for n, a in sym.items() if n != "_u" and "%04X" % a not in doc]
+    assert not fehlt, fehlt
+    assert "%04X" % seg0karte.TABELLE in doc
+
+
+@gast
+def test_reserve_unberuehrt_und_postfach_umgezogen(tmp_path):
+    """Guest (em256): boot + work tests with a raw write watch on the reserve (above the BSS, below E540) and on the moved disk mailbox.
+    No write of a value other than 0 in the reserve (so nothing, in particular nothing at the old D532..D53F, is used any more), the work tests pass, and the
+    kernel's disk requests are seen in the mailbox at its new address (decoded by swap_last.anfragen)."""
+    import cpa
+    import swap_last
+    import seg0_messung
+    datei = os.environ.get("K1520_PLUS_KERNEL")
+    if not datei:
+        pytest.skip("set K1520_PLUS_KERNEL to a mutos_1216 built by tools/plus/gastbau.py")
+    if cpa.fehlt(werkzeug=True):
+        pytest.skip("emulator or tool chain missing")
+    import basis
+    kern = open(datei, "rb").read()
+    bss_s = (PLUS / "bss.s").read_text()
+    bss_ende_max = len(kern) + sum(g for _, g in basis.bss_groessen(bss_s))      # the file is padded to 512: an upper bound of the BSS end
+    assert seg0karte.reserve(bss_ende_max) >= RESERVE_MIN, "reserve %d bytes" % seg0karte.reserve(bss_ende_max)
+    von, bis = seg0karte.postfach()
+    ok, log = seg0_messung.boot_wache(str(tmp_path), kern, [(bss_ende_max, basis.BSS_GRENZE - 1), (von, bis)])
+    assert ok, "work tests failed"
+    # `start` clears the memory up to `_absend` (zero writes into the reserve, harmless: new BSS variables start at 0); anything else is a use
+    assert seg0_messung.treffer(log, bss_ende_max, basis.BSS_GRENZE - 1, nur_nichtnull=True) == []
+    anf = swap_last.anfragen(log)
+    assert len(anf) >= 10, "disk requests seen at the new mailbox: %d" % len(anf)

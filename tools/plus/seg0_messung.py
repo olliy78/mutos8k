@@ -118,12 +118,12 @@ def boot_wache(arbeit, kern, bereiche, em="em256"):
     return ok, open(os.path.join(arbeit, "boot", "lauf.log"), errors="replace").read()
 
 
-def treffer(log, von, bis):
-    """Addresses (ints) of the write hits of `log` that lie in von..bis."""
+def treffer(log, von, bis, nur_nichtnull=False):
+    """Addresses (ints) of the write hits of `log` that lie in von..bis (nur_nichtnull: only writes of a value other than 0)."""
     aus = []
     for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?([0-9A-F]{4})\)?=([0-9A-F]{2})", log, re.M):
         a = int(m.group(1), 16)
-        if von <= a <= bis:
+        if von <= a <= bis and not (nur_nichtnull and int(m.group(2), 16) == 0):
             aus.append(a)
     return aus
 

@@ -29,7 +29,7 @@ import gastlauf  # noqa: E402
 import rundlauf_gast  # noqa: E402
 
 KAPAZITAET = 239 * 1024     # free bytes of an empty 26x128 MFM disk (measured, doc/plus/gastbau.md)
-BSS_GRENZE = 0xD266         # `cfreelist` (first absolute symbol of abs.o) follows cfree directly in the original (gastbau.md 1.1)
+BSS_GRENZE = 0xE536         # `cfreeli` (first absolute symbol of abs.s, moved from D266 by plan 61 M0b; tests/test_plus_seg0.py keeps it equal to abs.s)
 # historical: file names of the P1.1 layout (see the module docstring)
 ASM = ["low.s", "bss.s", "shim.s", "abs.o"] + ["dn%d.s" % i for i in range(len(G.NAT_DATEN))]
 
@@ -205,7 +205,7 @@ def main(argv=None):
     cf, bende, ok = grenze_pruefen(d2["bss.s"], ende)
     print("kernel: text+data %d bytes (original %d); BSS from %04X to %04X, cfree ends at %04X (limit %04X)" % (ende, G.BSS_VON, ende, bende, cf or 0, BSS_GRENZE))
     if not ok:
-        print("ERROR: cfree reaches over cfreelist (D266)")
+        print("ERROR: cfree reaches over cfreelist (%04X)" % BSS_GRENZE)
         return 1
     ist = ist.ljust((ende + 511) // 512 * 512, b"\0")
     open(os.path.join(a.arbeit, "mutos_1216.nat"), "wb").write(ist)

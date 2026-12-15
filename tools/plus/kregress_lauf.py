@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(HIER))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "disks"))
 import kregress_katalog as kat  # noqa: E402
+import seg0karte  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 FERTIG_DIR = os.path.join(WURZEL, "userspace", "kregress", "fertig")
@@ -211,9 +212,10 @@ def haenger_bericht(h, zuordnung, boot):
 class Patch:
     """Context: patches cpa_lauf (vorspann, skript, and for the second boot _disks) for one boot; restored on exit."""
 
-    def __init__(self, wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von=None, caps=None):
+    def __init__(self, wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von=None, caps=None, kern=None):
         self.args = (wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von)
         self.caps = caps or {}
+        self.kern = kern       # kernel image: the disk mailbox lies elsewhere in the original kernel (seg0karte.postfach)
 
     def __enter__(self):
         import cpa_lauf
@@ -228,10 +230,11 @@ class Patch:
                 k = z.index("mount C %s/root.hfe" % a)
                 z[k] = ("mount C %s %s" % (wimg, wfmt)).strip()
             if wpa:
-                z[z.index("keys r"):z.index("keys r")] = ["wpa em:D532..D53F"]
+                z[z.index("keys r"):z.index("keys r")] = [seg0karte.wpa_postfach(kern)]
             return z
 
         caps = self.caps
+        kern = self.kern
 
         def skript(*a, **k):
             t, nr = os_(*a, **k)
@@ -295,7 +298,7 @@ def lauf_job(job, tests, kern, arbeit, host):
     aus = {}
     z1 = marken_zuordnung(t1)
     gem = kat.fristen_gemessen()
-    with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], evict, caps=marken_caps(z1, gem)):
+    with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], evict, caps=marken_caps(z1, gem), kern=kern):
         erg.update(cpa_lauf.lauf(d1, disketten, befehle, rueck, boot_hfe=boot, ausfuehrbar=ausfuehrbar, frist=FRIST, ausgabe=aus, schirm=True,
                                  wanduhr=cfg["wanduhr"], haenger=True))
     ctx["log"] = aus["log"]
@@ -317,7 +320,7 @@ def lauf_job(job, tests, kern, arbeit, host):
         boot2 = cpa_disk.bootdiskette(os.path.join(arbeit, "b2"), kernel=kern, com=com)
         aus2 = {}
         z2 = marken_zuordnung(t2)
-        with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], [], kopie_von=d1, caps=marken_caps(z2, gem)):
+        with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], [], kopie_von=d1, caps=marken_caps(z2, gem), kern=kern):
             erg.update(cpa_lauf.lauf(d2, [{}], b2, rueck2, boot_hfe=boot2, frist=FRIST, ausgabe=aus2, schirm=True, wanduhr=cfg["wanduhr"],
                                      haenger=True))
         ctx["log2"] = aus2["log"]

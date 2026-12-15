@@ -27,6 +27,7 @@ from test_plus_cpa_lader import _need, cpa
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 import gast_as  # noqa: E402  (tools/kernel)
+import seg0karte  # noqa: E402
 
 gast = pytest.mark.gast
 SRC = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac"
@@ -332,7 +333,7 @@ def test_kernel_grenze(tmp_path, fmt, blocks):
         wurzel = {1: root, 2: _kopie(arbeit, "disk.hfe", gast_as.disk("a5120_mutos8000_root_8x512.hfe")),
                   3: None}[fmt] or _wurzel(arbeit, "wega.img")
     vorher = _roh(wurzel)
-    z = _maske(tmp, usr, d0)(wurzel) + ["wpa em:D532..D53F", "keys r"]
+    z = _maske(tmp, usr, d0)(wurzel) + [seg0karte.wpa_postfach(kern), "keys r"]
     if gross:
         z += ['gscreen "panic:" 600000000', "g 100000000", "screen"]
     else:

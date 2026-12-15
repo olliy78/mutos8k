@@ -211,14 +211,14 @@ L02C4:
 L02D2:
 	ld	@r2,r1
 	inc	r2,#2
-	cp	r2,#%D586
+	cp	r2,#_absend
 	jr	ne,L02D2
 	ld	r0,#%00C7
 	ld	L8DC2,r0
 	out	%0080,r0
 	mset
 	ld	r0,#%0000
-	ld	%D576,r0
+	ld	_nofault,r0
 	call	_main
 	ld	r0,_usegm
 	ld	r4,#%0000
@@ -232,14 +232,14 @@ _trapent:
 	pushl	@r15,rr6
 	ld	r7,%0006(r15)
 	ldctl	r6,fcw
-	test	%D578
+	test	_nofhdl
 	jr	ne,L0328
 	rr	r6,#2
 	and	r6,#%000F
 	jr	L034C
 L0328:
-	ld	r6,%D576
-	ld	r7,%D578
+	ld	r6,_nofault
+	ld	r7,_nofhdl
 	ldl	%000A(r15),rr6
 	popl	rr6,@r15
 	inc	r15,#2
@@ -317,12 +317,12 @@ L03F2:
 L03F6:
 	iret
 _savfp:
-	test	%D57A
+	test	_fpcell
 	jr	L040A
 _restfp:
-	test	%D57A
+	test	_fpcell
 	jr	L040A
-	WV %4D04;WV %D57A;WV %E800
+	WV %4D04;WV _fpcell;WV %E800
 L040A:
 	ret
 _display:
@@ -349,7 +349,7 @@ _addupc:
 	ldctl	r0,fcw
 	ld	r1,#L0462
 	di	vi,nvi
-	ex	r1,%D578
+	ex	r1,_nofhdl
 	ld	r3,#%C000
 	ldctl	fcw,r3
 	res	r3,#15
@@ -363,7 +363,7 @@ L0462:
 	clr	%0006(r6)
 	ld	r2,#%FFFF
 L046C:
-	ld	%D578,r1
+	ld	_nofhdl,r1
 	ldctl	fcw,r0
 	ret
 _splx:
@@ -423,7 +423,7 @@ L04E6:
 	ld	r1,#L0548
 	ldctl	r0,fcw
 	di	vi,nvi
-	ex	r1,%D578
+	ex	r1,_nofhdl
 	ldctl	fcw,r3
 	res	r3,#15
 	dec	r6,#1
@@ -451,7 +451,7 @@ L0520:
 	ld	r1,#L0548
 	ldctl	r0,fcw
 	di	vi,nvi
-	ex	r1,%D578
+	ex	r1,_nofhdl
 	ldctl	fcw,r3
 	res	r3,#15
 	dec	r6,#1
@@ -467,7 +467,7 @@ L0542:
 L0548:
 	WV %7D3A;WV %2102;WV %FFFF
 L054E:
-	ld	%D578,r1
+	ld	_nofhdl,r1
 	ldctl	fcw,r0
 	ret
 _copyin:
@@ -487,7 +487,7 @@ L0568:
 	ld	r1,#L0594
 	ldctl	r0,fcw
 	di	vi,nvi
-	ex	r1,%D578
+	ex	r1,_nofhdl
 	ldctl	fcw,r3
 	res	r3,#15
 	ldir	@r6,@r4,r2
@@ -496,7 +496,7 @@ L0568:
 L0594:
 	WV %7D3A;WV %2102;WV %FFFF
 L059A:
-	ld	%D578,r1
+	ld	_nofhdl,r1
 	ldctl	fcw,r0
 	ret
 _copyseg:

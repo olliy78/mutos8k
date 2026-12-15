@@ -29,13 +29,16 @@ int cf_8c94 = 4;				/* 8C94 number of terminals (nkl11 of ps/pstat via cf_nlist[
 char *conptr = conlog;				/* 8C96 write pointer in the console log ring */
 int nlp = 1;					/* 8C98 number of printers */
 
-/* plan 57 F4: fdioctl (dev0.c) is left out under PLUSCFG and rkioctl/rkfmt (rk.c) are added; this filler keeps text + data at 8FD8.
- * Plan 54d: the swap load test no longer depends on the BSS addresses (the cause was wakeup() in slp.c, fixed under PLUSCFG); the
- * filler stays so that the BSS lies exactly where it lay in the kernels that hung (k9-5): 36824 - 36640 (text 34992 + data 1648).
- * Plan 53 B1b: the F5 check in sbreak() added 44 bytes; the filler shrank by the same amount (184 -> 140). */
-/* Plan 60 R6 (group LAGE): -DKREG_PAD=n moves the BSS by n bytes (n may be negative: -4 compensates the 4 bytes that the original wakeup() of
- * slp.c without -DPLUSCFG adds to the text), without any code change.  Without the switch the size is 140. */
+/* Plan 61 M0b: the filler `fdpad` (140 bytes, formerly 184) is gone.  It only kept text + data at 8FD8 (plan 57 F4 left fdioctl out and added
+ * rkioctl/rkfmt; plan 54d/53 B1b kept the BSS where it lay in the kernels that hung in plan 54), a guard that the layout variation of the
+ * regression set (plan 60 group LAGE) took over.  What is left is a 4 byte filler (kept so that the kernel whose regression runs are documented in
+ * doc/plus/speicher_seg0.md stays the same; it could go).  The control variant f8lage (original wakeup(), +4 bytes of text) uses KREG_PAD=132
+ * to put the BSS back at 8FD8, the position of the old F8 hang.
+ * Plan 60 R6 (group LAGE): -DKREG_PAD=n moves the BSS by n bytes (n may be negative, down to -4 (the filler then disappears)), without any code change.  Without the
+ * switch the filler is 4 bytes. */
 #ifndef KREG_PAD
 #define KREG_PAD 0
 #endif
-char fdpad[140 + KREG_PAD] = { 1 };
+#if (4 + KREG_PAD) > 0
+char lagepad[4 + KREG_PAD] = { 1 };
+#endif

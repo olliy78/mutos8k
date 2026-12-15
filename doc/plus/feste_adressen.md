@@ -7,6 +7,11 @@ Gastbau wandern); **K** keine Adresse (Konstante, Maske, Groesse, Offset).  Kopf
 Zusatzklasse **F-low**: Adresse im Text von `low` (0000..0674).  `low.o` steht im Makefile zuerst und `low.s` aendert seine Groesse nicht, die Lage ist also
 fest (abgeleitet); Aenderung nur noetig, wenn `low.s` Code hinzubekommt oder verliert.
 
+**Nachtrag Plan 61 M0b (2026-12-15): die Adressen D266..D8A0 sind seit dem Umzug nicht mehr fest.**  Die Objekte aus `abs.s` (Postfaecher, `cfree`, Zellen von `low`, `mapq`)
+liegen jetzt bei E536..EB6F (Karte: `doc/plus/speicher_seg0.md` §1); `low.s` und `rk.c` verweisen ueber die Symbole `_nofault`, `_nofhdl`, `_fpcell`, `_absend`, `_rkmbox`
+(Klasse **V**, keine Zahlen mehr).  Die Zeilen unten, die D532, D576..D57A, D586 nennen, beschreiben den Stand davor (und den Originalkernel).  Fest bleibt der U880-Seite nur das
+Wort 0006 (`mapaddr`: die Adresse jeder Nachricht kommt zur Laufzeit) und die Tabelle EB80.
+
 ## Ergebnis
 
 * **Drei V-Funde, alle gemessen falsch im heutigen Bau** (Tabelle 1).  Alle anderen Funde sind F, F-low oder K.

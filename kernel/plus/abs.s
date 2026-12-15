@@ -15,54 +15,74 @@ constant
 	WV	:= wval
 	LV	:= lval
 	L	:= label
-$ABS %D266
+$ABS %E536
 G
 _cfreeli	L
 _cfreeli:
-$ABS %D26A
+$ABS %E53A
 G
 _ttyhw	L
 _ttyhw:
-$ABS %D2A2
+$ABS %E572
 G
 _ttyobuf	L
 _ttyobuf:
-$ABS %D3E2
+$ABS %E6B2
 G
 _lpt	L
 _lpt:
-$ABS %D416
+$ABS %E6E6
 G
 _lpbuf	L
 _lpbuf:
-$ABS %D516
+$ABS %E7E6
 G
 _lpmbx	L
 _lpmbx:
-$ABS %D540
+$ABS %E810
 G
 _fdbuf	L
 _fdbuf:
-$ABS %D558
+$ABS %E828
 G
 _fdmbx	L
 _fdmbx:
-$ABS %D566
+$ABS %E836
 G
 _fdu	L
 _fdu:
-$ABS %D57C
+$ABS %E84C
 G
 _mapq	L
 _mapq:
-$ABS %D584
+$ABS %E854
 G
 _mapbusy	L
 _mapbusy:
-$ABS %D590
+$ABS %E860
 G
 _cfree	L
 _cfree:
+$ABS %E802
+G
+_rkmbox	L
+_rkmbox:
+$ABS %E846
+G
+_nofault	L
+_nofault:
+$ABS %E848
+G
+_nofhdl	L
+_nofhdl:
+$ABS %E84A
+G
+_fpcell	L
+_fpcell:
+$ABS %E856
+G
+_absend	L
+_absend:
 $ABS %FC00
 G
 _u	L

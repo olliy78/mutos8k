@@ -4,10 +4,15 @@ Moved here unchanged from tests/test_plus_cpa_k65.py (SWL_C, SWV_C, anfragen, pr
 same logic instead of copying it:
   SWL_C / SWV_C   guest programs (K&R C): the load (n children with 12 KB each, ps/pstat while they wait) and the reader of swplo/nswap
   SWAP            disk type of the root -> (first swap block, swap blocks)
-  anfragen(log)   disk requests of the kernel from the writes to the mailbox D532..D53F of an emulator log
+  anfragen(log)   disk requests of the kernel from the writes to the disk mailbox (seg0karte.postfach(), E802..E80F) of an emulator log
   pruefe_zugriffe(anfragen, fmt)   every request of the root unit lies in the buffer cache or inside the swap area
 """
+import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import seg0karte  # noqa: E402
 
 SWAP = {3: (1026, 414), 2: (352, 256), 1: (250, 244)}      # disk type of the root -> (first swap block, swap blocks)
 
@@ -100,11 +105,14 @@ main()
 
 
 def anfragen(log):
-    """Disk requests of the kernel from the writes to the mailbox D532..D53F -> [(unit, dir, seg, addr, cnt, blk)].
+    """Disk requests of the kernel from the writes to the disk mailbox (seg0karte.postfach()) -> [(unit, dir, seg, addr, cnt, blk)].
     rkstart writes cmd first and the direction (+2) last."""
     aus, box = [], {}
-    for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?(D53[2-9A-F])\)?=([0-9A-F]{2}).*U8001", log, re.M):
-        a, v = int(m.group(1), 16) - 0xD532, int(m.group(2), 16)
+    von, bis = seg0karte.postfach_aus_log(log)
+    for m in re.finditer(r"^\[wp16\] .* WR .*?em:0?([0-9A-F]{4})\)?=([0-9A-F]{2}).*U8001", log, re.M):
+        a, v = int(m.group(1), 16) - von, int(m.group(2), 16)
+        if not 0 <= a <= bis - von:
+            continue
         if a == 0:
             box = {}
         box[a] = v

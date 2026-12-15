@@ -54,7 +54,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
             assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
     daten = (PROJECT_ROOT / "kernel" / "plus" / "daten.c").read_text()
     assert re.search(r"^#ifndef KREG_PAD$", daten, re.M) and re.search(r"^#define KREG_PAD 0$", daten, re.M)
-    assert re.search(r"^char fdpad\[140 \+ KREG_PAD\]", daten, re.M)
+    assert re.search(r"^char lagepad\[4 \+ KREG_PAD\]", daten, re.M)
     mk = (PROJECT_ROOT / "kernel" / "plus" / "mk1").read_text() + (PROJECT_ROOT / "kernel" / "plus" / "Makefile").read_text()
     assert gastbau.variante_anwenden(mk, "none") == mk
     for name, v in gastbau.VARIANTEN.items():
@@ -63,10 +63,10 @@ def test_stufe0_verdorbene_varianten_stimmig():
             assert re.search(r"^\tcc .* -D%s -c \$\(SRC\)/%s\.c$" % (re.escape(sw), mod), neu, re.M), name
             if name in ("f8", "f8lage") and mod == "slp":
                 assert "-DPLUSCFG" not in re.search(r"^\tcc .*/slp\.c$", neu, re.M).group(0)
-    # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant brings the BSS back to 8FD8H (-4)
+    # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant brings the BSS to 8FD8H, the collision position (+132)
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
-    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=-4"
+    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=132"      # plan 61 M0b: 8F50 + 4 (original wakeup) + 132 = 8FD8
     assert all(v in gastbau.VARIANTEN for v in kat.LAGE_VARIANTEN + kat.LAGE_KONTROLLE)
 
 
@@ -358,10 +358,11 @@ def test_regeln_swapps_und_diskcheck():
 
 def test_swap_last_gemeinsam():
     """test_plus_cpa_k65.py and kregress use the same swap logic (tools/plus/swap_last.py)."""
+    import seg0karte
     import swap_last
     assert "int main" not in swap_last.SWL_C and "children %d good %d bad %d" in swap_last.SWL_C
     assert swap_last.SWAP[3] == (1026, 414)
-    log = "".join("[wp16] x WR em:%04X)=%02X U8001\n" % (0xD532 + i, v) for i, v in [(0, 0), (1, 2), (4, 0), (5, 0), (6, 0xC0), (7, 0), (8, 2), (9, 0), (10, 0),
+    log = "".join("[wp16] x WR em:%04X)=%02X U8001\n" % (seg0karte.postfach()[0] + i, v) for i, v in [(0, 0), (1, 2), (4, 0), (5, 0), (6, 0xC0), (7, 0), (8, 2), (9, 0), (10, 0),
                                                                                   (11, 0), (12, 4), (13, 0), (2, 1)])
     anf = swap_last.anfragen(log)
     assert isinstance(anf, list)
