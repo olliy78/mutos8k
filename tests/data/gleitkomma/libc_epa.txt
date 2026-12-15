@@ -1,0 +1,109 @@
+doscan	0562	8E24 8000	fld f2,f0
+doscan	056A	0F3C 8201	flds @r3,f2
+doscan	0588	8E24 8000	fld f2,f0
+doscan	0590	0F3C 8203	fldd @r3,f2
+fltpr	000C	0FD4 8003	fldd f0,@r13
+fltpr	0014	0FFC 8003	fldd @r15,f0
+fltpr	0036	0FD4 8003	fldd f0,@r13
+fltpr	003E	0FFC 8003	fldd @r15,f0
+fltpr	00AE	0FD4 8003	fldd f0,@r13
+fltpr	00B6	0FFC 8003	fldd @r15,f0
+gcvt	0016	4FE4 8003 0004	fldd f0,%0004(r14)
+gcvt	001E	0FFC 8003	fldd @r15,f0
+ecvt	0014	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	001C	0FFC 8003	fldd @r15,f0
+ecvt	003E	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	0046	0FFC 8003	fldd @r15,f0
+ecvt	007E	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	0084	8E00 0020	fcpzx f0
+ecvt	0092	8E04 8090	fneg f0,f0
+ecvt	0096	4FEC 8003 0004	fldd %0004(r14),f0
+ecvt	00A4	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	00AC	0FFC 8003	fldd @r15,f0
+ecvt	00B6	4FEC 8003 0004	fldd %0004(r14),f0
+ecvt	00C0	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+ecvt	00C6	8E00 0020	fcpzx f0
+ecvt	00D6	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+ecvt	00DC	4F04 40A3 025A	fdivd f0,%25A
+ecvt	00E4	0FFC 8003	fldd @r15,f0
+ecvt	00EE	4FEC 8003 FFE4	fldd %FFE4(r14),f0
+ecvt	00F8	4FE4 8203 FFE4	fldd f2,%FFE4(r14)
+ecvt	00FE	4F04 4283 0262	faddd f2,%262
+ecvt	0104	4F04 42B3 025A	fmuld f2,%25A
+ecvt	010A	8F50 C001	fldctl rr0,user
+ecvt	010E	8E04 C642	fsetmode rz
+ecvt	0112	8F20 8421	fldil rr4,f2
+ecvt	0116	8F58 C001	fldctl user,rr0
+ecvt	0126	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+ecvt	012C	8E00 0020	fcpzx f0
+ecvt	0148	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	014E	8E00 0020	fcpzx f0
+ecvt	0156	4FE4 8003 FFE4	fldd f0,%FFE4(r14)
+ecvt	015C	4FEC 8003 0004	fldd %0004(r14),f0
+ecvt	0164	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	016A	4F04 40B3 025A	fmuld f0,%25A
+ecvt	0170	4FEC 8003 FFE4	fldd %FFE4(r14),f0
+ecvt	0176	4F04 8103 026A	fldd f1,%26A
+ecvt	017C	8E00 4120	fcpfx f0,f1
+ecvt	01B4	4FE4 8003 0004	fldd f0,%0004(r14)
+ecvt	01BA	4F04 40B3 025A	fmuld f0,%25A
+ecvt	01C0	4FEC 8003 0004	fldd %0004(r14),f0
+ecvt	01D0	0FFC 8003	fldd @r15,f0
+ecvt	01DA	4FEC 8003 0004	fldd %0004(r14),f0
+ecvt	01E4	4FE4 8203 FFE4	fldd f2,%FFE4(r14)
+ecvt	01EA	8F50 C001	fldctl rr0,user
+ecvt	01EE	8E04 C642	fsetmode rz
+ecvt	01F2	8F20 8421	fldil rr4,f2
+ecvt	01F6	8F58 C001	fldctl user,rr0
+atof	000C	4F04 8003 021E	fldd f0,%21E
+atof	0012	4FEC 8003 FFD4	fldd %FFD4(r14),f0
+atof	0040	8E04 0000	fclr f0
+atof	0044	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	0050	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+atof	0056	4FE4 8103 FFD4	fldd f1,%FFD4(r14)
+atof	005C	8E00 4120	fcpfx f0,f1
+atof	0062	4F04 8003 0226	fldd f0,%226
+atof	0068	4FE4 40B3 FFEC	fmuld f0,%FFEC(r14)
+atof	0076	8F28 8421	fldil f2,rr4
+atof	007A	8E14 8200	fld f1,f2
+atof	007E	8E04 4180	fadd f0,f1
+atof	0082	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	00A8	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+atof	00AE	4FE4 8103 FFD4	fldd f1,%FFD4(r14)
+atof	00B4	8E00 4120	fcpfx f0,f1
+atof	00BA	4F04 8003 0226	fldd f0,%226
+atof	00C0	4FE4 40B3 FFEC	fmuld f0,%FFEC(r14)
+atof	00CE	8F28 8421	fldil f2,rr4
+atof	00D2	8E14 8200	fld f1,f2
+atof	00D6	8E04 4180	fadd f0,f1
+atof	00DA	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	0172	8E04 0000	fclr f0
+atof	0176	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	017E	4F04 8003 022E	fldd f0,%22E
+atof	0184	4FEC 8003 FFE4	fldd %FFE4(r14),f0
+atof	018A	4F04 8003 0236	fldd f0,%236
+atof	0190	4FEC 8003 FFDC	fldd %FFDC(r14),f0
+atof	019C	4FE4 8003 FFDC	fldd f0,%FFDC(r14)
+atof	01A2	8E04 40B0	fmul f0,f0
+atof	01A6	4FEC 8003 FFDC	fldd %FFDC(r14),f0
+atof	01B0	4FE4 8003 FFE4	fldd f0,%FFE4(r14)
+atof	01B6	4FE4 40B3 FFDC	fmuld f0,%FFDC(r14)
+atof	01BC	4FEC 8003 FFE4	fldd %FFE4(r14),f0
+atof	01CC	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+atof	01D2	4FE4 40A3 FFE4	fdivd f0,%FFE4(r14)
+atof	01DA	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+atof	01E0	4FE4 40B3 FFE4	fmuld f0,%FFE4(r14)
+atof	01E6	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	01F6	0FFC 8003	fldd @r15,f0
+atof	0200	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	020A	8E04 8090	fneg f0,f0
+atof	020E	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+atof	0214	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+modf	0004	4FE4 8003 0004	fldd f0,%0004(r14)
+modf	000A	8F00 8023	fldiq rq0,f0
+modf	000E	8F18 8023	fldiq f1,rq0
+modf	0016	0F1C 8103	fldd @r1,f1
+modf	001A	8E04 4190	fsub f0,f1
+frexp	002A	4FE4 8003 0004	fldd f0,%0004(r14)
+ldexp	001A	4F04 8003 0030	fldd f0,%30
+ldexp	0020	4FE4 40B3 0004	fmuld f0,%0004(r14)

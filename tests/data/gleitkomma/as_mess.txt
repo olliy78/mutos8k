@@ -1,0 +1,215 @@
+fld f1,f2	8E14 8200	fld f1,f2
+fld f3,@r4	0F44 8304	fld f3,@r4
+fld f5,%30	4F04 8504 0030	fld f5,%30
+fld f6,%4(r14)	4FE4 8604 0004	fld f6,%0004(r14)
+fld f0,%ffec(r14)	4FE4 8004 FFEC	fld f0,%FFEC(r14)
+flds f1,f2	8E14 8200	fld f1,f2
+flds f3,@r4	0F44 8301	flds f3,@r4
+flds f5,%30	4F04 8501 0030	flds f5,%30
+flds f6,%4(r14)	4FE4 8601 0004	flds f6,%0004(r14)
+flds f0,%ffec(r14)	4FE4 8001 FFEC	flds f0,%FFEC(r14)
+fldd f1,f2	8E14 8200	fld f1,f2
+fldd f3,@r4	0F44 8303	fldd f3,@r4
+fldd f5,%30	4F04 8503 0030	fldd f5,%30
+fldd f6,%4(r14)	4FE4 8603 0004	fldd f6,%0004(r14)
+fldd f0,%ffec(r14)	4FE4 8003 FFEC	fldd f0,%FFEC(r14)
+fadd f1,f2	8E14 4280	fadd f1,f2
+fadd f3,@r4	0F44 4384	fadd f3,@r4
+fadd f5,%30	4F04 4584 0030	fadd f5,%30
+fadd f6,%4(r14)	4FE4 4684 0004	fadd f6,%0004(r14)
+fadd f0,%ffec(r14)	4FE4 4084 FFEC	fadd f0,%FFEC(r14)
+fadds f1,f2	8E14 4280	fadd f1,f2
+fadds f3,@r4	0F44 4381	fadds f3,@r4
+fadds f5,%30	4F04 4581 0030	fadds f5,%30
+fadds f6,%4(r14)	4FE4 4681 0004	fadds f6,%0004(r14)
+fadds f0,%ffec(r14)	4FE4 4081 FFEC	fadds f0,%FFEC(r14)
+faddd f1,f2	8E14 4280	fadd f1,f2
+faddd f3,@r4	0F44 4383	faddd f3,@r4
+faddd f5,%30	4F04 4583 0030	faddd f5,%30
+faddd f6,%4(r14)	4FE4 4683 0004	faddd f6,%0004(r14)
+faddd f0,%ffec(r14)	4FE4 4083 FFEC	faddd f0,%FFEC(r14)
+fsub f1,f2	8E14 4290	fsub f1,f2
+fsub f3,@r4	0F44 4394	fsub f3,@r4
+fsub f5,%30	4F04 4594 0030	fsub f5,%30
+fsub f6,%4(r14)	4FE4 4694 0004	fsub f6,%0004(r14)
+fsub f0,%ffec(r14)	4FE4 4094 FFEC	fsub f0,%FFEC(r14)
+fsubs f1,f2	8E14 4290	fsub f1,f2
+fsubs f3,@r4	0F44 4391	fsubs f3,@r4
+fsubs f5,%30	4F04 4591 0030	fsubs f5,%30
+fsubs f6,%4(r14)	4FE4 4691 0004	fsubs f6,%0004(r14)
+fsubs f0,%ffec(r14)	4FE4 4091 FFEC	fsubs f0,%FFEC(r14)
+fsubd f1,f2	8E14 4290	fsub f1,f2
+fsubd f3,@r4	0F44 4393	fsubd f3,@r4
+fsubd f5,%30	4F04 4593 0030	fsubd f5,%30
+fsubd f6,%4(r14)	4FE4 4693 0004	fsubd f6,%0004(r14)
+fsubd f0,%ffec(r14)	4FE4 4093 FFEC	fsubd f0,%FFEC(r14)
+fmul f1,f2	8E14 42B0	fmul f1,f2
+fmul f3,@r4	0F44 43B4	fmul f3,@r4
+fmul f5,%30	4F04 45B4 0030	fmul f5,%30
+fmul f6,%4(r14)	4FE4 46B4 0004	fmul f6,%0004(r14)
+fmul f0,%ffec(r14)	4FE4 40B4 FFEC	fmul f0,%FFEC(r14)
+fmuls f1,f2	8E14 42B0	fmul f1,f2
+fmuls f3,@r4	0F44 43B1	fmuls f3,@r4
+fmuls f5,%30	4F04 45B1 0030	fmuls f5,%30
+fmuls f6,%4(r14)	4FE4 46B1 0004	fmuls f6,%0004(r14)
+fmuls f0,%ffec(r14)	4FE4 40B1 FFEC	fmuls f0,%FFEC(r14)
+fmuld f1,f2	8E14 42B0	fmul f1,f2
+fmuld f3,@r4	0F44 43B3	fmuld f3,@r4
+fmuld f5,%30	4F04 45B3 0030	fmuld f5,%30
+fmuld f6,%4(r14)	4FE4 46B3 0004	fmuld f6,%0004(r14)
+fmuld f0,%ffec(r14)	4FE4 40B3 FFEC	fmuld f0,%FFEC(r14)
+fdiv f1,f2	8E14 42A0	fdiv f1,f2
+fdiv f3,@r4	0F44 43A4	fdiv f3,@r4
+fdiv f5,%30	4F04 45A4 0030	fdiv f5,%30
+fdiv f6,%4(r14)	4FE4 46A4 0004	fdiv f6,%0004(r14)
+fdiv f0,%ffec(r14)	4FE4 40A4 FFEC	fdiv f0,%FFEC(r14)
+fdivs f1,f2	8E14 42A0	fdiv f1,f2
+fdivs f3,@r4	0F44 43A1	fdivs f3,@r4
+fdivs f5,%30	4F04 45A1 0030	fdivs f5,%30
+fdivs f6,%4(r14)	4FE4 46A1 0004	fdivs f6,%0004(r14)
+fdivs f0,%ffec(r14)	4FE4 40A1 FFEC	fdivs f0,%FFEC(r14)
+fdivd f1,f2	8E14 42A0	fdiv f1,f2
+fdivd f3,@r4	0F44 43A3	fdivd f3,@r4
+fdivd f5,%30	4F04 45A3 0030	fdivd f5,%30
+fdivd f6,%4(r14)	4FE4 46A3 0004	fdivd f6,%0004(r14)
+fdivd f0,%ffec(r14)	4FE4 40A3 FFEC	fdivd f0,%FFEC(r14)
+fneg f1,f2	8E14 8290	fneg f1,f2
+fneg f3,@r4	0F44 8394	fneg f3,@r4
+fneg f5,%30	4F04 8594 0030	fneg f5,%30
+fneg f6,%4(r14)	4FE4 8694 0004	fneg f6,%0004(r14)
+fneg f0,%ffec(r14)	4FE4 8094 FFEC	fneg f0,%FFEC(r14)
+fnegs f1,f2	8E14 8290	fneg f1,f2
+fnegs f3,@r4	0F44 8391	fnegs f3,@r4
+fnegs f5,%30	4F04 8591 0030	fnegs f5,%30
+fnegs f6,%4(r14)	4FE4 8691 0004	fnegs f6,%0004(r14)
+fnegs f0,%ffec(r14)	4FE4 8091 FFEC	fnegs f0,%FFEC(r14)
+fnegd f1,f2	8E14 8290	fneg f1,f2
+fnegd f3,@r4	0F44 8393	fnegd f3,@r4
+fnegd f5,%30	4F04 8593 0030	fnegd f5,%30
+fnegd f6,%4(r14)	4FE4 8693 0004	fnegd f6,%0004(r14)
+fnegd f0,%ffec(r14)	4FE4 8093 FFEC	fnegd f0,%FFEC(r14)
+fabs f1,f2	8E14 8280	fabs f1,f2
+fabs f3,@r4	0F44 8384	fabs f3,@r4
+fabs f5,%30	4F04 8584 0030	fabs f5,%30
+fabs f6,%4(r14)	4FE4 8684 0004	fabs f6,%0004(r14)
+fabs f0,%ffec(r14)	4FE4 8084 FFEC	fabs f0,%FFEC(r14)
+fabss f1,f2	8E14 8280	fabs f1,f2
+fabss f3,@r4	0F44 8381	fabss f3,@r4
+fabss f5,%30	4F04 8581 0030	fabss f5,%30
+fabss f6,%4(r14)	4FE4 8681 0004	fabss f6,%0004(r14)
+fabss f0,%ffec(r14)	4FE4 8081 FFEC	fabss f0,%FFEC(r14)
+fabsd f1,f2	8E14 8280	fabs f1,f2
+fabsd f3,@r4	0F44 8383	fabsd f3,@r4
+fabsd f5,%30	4F04 8583 0030	fabsd f5,%30
+fabsd f6,%4(r14)	4FE4 8683 0004	fabsd f6,%0004(r14)
+fabsd f0,%ffec(r14)	4FE4 8083 FFEC	fabsd f0,%FFEC(r14)
+fint f1,f2	8E14 82D0	fint f1,f2
+fint f3,@r4	0F44 83D4	fint f3,@r4
+fint f5,%30	4F04 85D4 0030	fint f5,%30
+fint f6,%4(r14)	4FE4 86D4 0004	fint f6,%0004(r14)
+fint f0,%ffec(r14)	4FE4 80D4 FFEC	fint f0,%FFEC(r14)
+fints f1,f2	8E14 82D0	fint f1,f2
+fints f3,@r4	0F44 83D1	fints f3,@r4
+fints f5,%30	4F04 85D1 0030	fints f5,%30
+fints f6,%4(r14)	4FE4 86D1 0004	fints f6,%0004(r14)
+fints f0,%ffec(r14)	4FE4 80D1 FFEC	fints f0,%FFEC(r14)
+fintd f1,f2	8E14 82D0	fint f1,f2
+fintd f3,@r4	0F44 83D3	fintd f3,@r4
+fintd f5,%30	4F04 85D3 0030	fintd f5,%30
+fintd f6,%4(r14)	4FE4 86D3 0004	fintd f6,%0004(r14)
+fintd f0,%ffec(r14)	4FE4 80D3 FFEC	fintd f0,%FFEC(r14)
+fsqr f1,f2	8E14 82C0	fsqr f1,f2
+fsqr f3,@r4	0F44 83C4	fsqr f3,@r4
+fsqr f5,%30	4F04 85C4 0030	fsqr f5,%30
+fsqr f6,%4(r14)	4FE4 86C4 0004	fsqr f6,%0004(r14)
+fsqr f0,%ffec(r14)	4FE4 80C4 FFEC	fsqr f0,%FFEC(r14)
+fsqrs f1,f2	8E14 82C0	fsqr f1,f2
+fsqrs f3,@r4	0F44 83C1	fsqrs f3,@r4
+fsqrs f5,%30	4F04 85C1 0030	fsqrs f5,%30
+fsqrs f6,%4(r14)	4FE4 86C1 0004	fsqrs f6,%0004(r14)
+fsqrs f0,%ffec(r14)	4FE4 80C1 FFEC	fsqrs f0,%FFEC(r14)
+fsqrd f1,f2	8E14 82C0	fsqr f1,f2
+fsqrd f3,@r4	0F44 83C3	fsqrd f3,@r4
+fsqrd f5,%30	4F04 85C3 0030	fsqrd f5,%30
+fsqrd f6,%4(r14)	4FE4 86C3 0004	fsqrd f6,%0004(r14)
+fsqrd f0,%ffec(r14)	4FE4 80C3 FFEC	fsqrd f0,%FFEC(r14)
+fcp f1,f2	8E14 4210	fcp f1,f2
+fcp f3,@r4	0F44 4314	fcp f3,@r4
+fcp f5,%30	4F04 4514 0030	fcp f5,%30
+fcp f6,%4(r14)	4FE4 4614 0004	fcp f6,%0004(r14)
+fcp f0,%ffec(r14)	4FE4 4014 FFEC	fcp f0,%FFEC(r14)
+fcps f1,f2	8E14 4210	fcp f1,f2
+fcps f3,@r4	0F44 4311	fcps f3,@r4
+fcps f5,%30	4F04 4511 0030	fcps f5,%30
+fcps f6,%4(r14)	4FE4 4611 0004	fcps f6,%0004(r14)
+fcps f0,%ffec(r14)	4FE4 4011 FFEC	fcps f0,%FFEC(r14)
+fcpd f1,f2	8E14 4210	fcp f1,f2
+fcpd f3,@r4	0F44 4313	fcpd f3,@r4
+fcpd f5,%30	4F04 4513 0030	fcpd f5,%30
+fcpd f6,%4(r14)	4FE4 4613 0004	fcpd f6,%0004(r14)
+fcpd f0,%ffec(r14)	4FE4 4013 FFEC	fcpd f0,%FFEC(r14)
+fcpx f1,f2	8E14 4220	fcpx f1,f2
+fcpx f3,@r4	0F44 4324	fcpx f3,@r4
+fcpx f5,%30	4F04 4524 0030	fcpx f5,%30
+fcpx f6,%4(r14)	4FE4 4624 0004	fcpx f6,%0004(r14)
+fcpx f0,%ffec(r14)	4FE4 4024 FFEC	fcpx f0,%FFEC(r14)
+fcpxs f1,f2	8E14 4220	fcpx f1,f2
+fcpxs f3,@r4	0F44 4321	fcpxs f3,@r4
+fcpxs f5,%30	4F04 4521 0030	fcpxs f5,%30
+fcpxs f6,%4(r14)	4FE4 4621 0004	fcpxs f6,%0004(r14)
+fcpxs f0,%ffec(r14)	4FE4 4021 FFEC	fcpxs f0,%FFEC(r14)
+fcpxd f1,f2	8E14 4220	fcpx f1,f2
+fcpxd f3,@r4	0F44 4323	fcpxd f3,@r4
+fcpxd f5,%30	4F04 4523 0030	fcpxd f5,%30
+fcpxd f6,%4(r14)	4FE4 4623 0004	fcpxd f6,%0004(r14)
+fcpxd f0,%ffec(r14)	4FE4 4023 FFEC	fcpxd f0,%FFEC(r14)
+fld @r4,f1	0F4C 8104	fld @r4,f1
+fld %30,f2	4F0C 8204 0030	fld %30,f2
+fld %4(r14),f3	4FEC 8304 0004	fld %0004(r14),f3
+fld %ffec(r14),f0	4FEC 8004 FFEC	fld %FFEC(r14),f0
+flds @r4,f1	0F4C 8101	flds @r4,f1
+flds %30,f2	4F0C 8201 0030	flds %30,f2
+flds %4(r14),f3	4FEC 8301 0004	flds %0004(r14),f3
+flds %ffec(r14),f0	4FEC 8001 FFEC	flds %FFEC(r14),f0
+fldd @r4,f1	0F4C 8103	fldd @r4,f1
+fldd %30,f2	4F0C 8203 0030	fldd %30,f2
+fldd %4(r14),f3	4FEC 8303 0004	fldd %0004(r14),f3
+fldd %ffec(r14),f0	4FEC 8003 FFEC	fldd %FFEC(r14),f0
+fldil f1,rr4	8F18 8421	fldil f1,rr4
+fldil rr4,f1	8F10 8421	fldil rr4,f1
+fldiq f1,rq4	8F18 8423	fldiq f1,rq4
+fldiq rq4,f1	8F10 8423	fldiq rq4,f1
+fldtl rr4,f1	8F10 8441	fldtl rr4,f1
+fldtq rq4,f1	8F10 8443	fldtq rq4,f1
+fcpf f1,f2	8E10 4210	fcpf f1,f2
+fcpfx f1,f2	8E10 4220	fcpfx f1,f2
+fremstep f1,f2	8E10 42C0	fremstep f1,f2
+fcpz f1	8E10 0010	fcpz f1
+fcpzx f1	8E10 0020	fcpzx f1
+fclr f3	8E34 0000	fclr f3
+fldctl rr0,user	8F50 C001	fldctl rr0,user
+fldctl user,rr0	8F58 C001	fldctl user,rr0
+fsetmode rn	8E04 C640	fsetmode rn
+fsetmode rz	8E04 C642	fsetmode rz
+fsetmode rp	8E04 C644	fsetmode rp
+fsetmode rm	8E04 C646	fsetmode rm
+fld f1,r5	8F18 8504	fld f1,r5
+flds f1,r5	8F18 8501	flds f1,r5
+fldd f1,r5	8F18 8503	fldd f1,r5
+fadd f1,r5	8F18 4584	fadd f1,r5
+faddd f1,r5	8F18 4583	faddd f1,r5
+fcpd f1,r5	8F18 4513	fcpd f1,r5
+fneg f1,r5	8F18 8594	fneg f1,r5
+fld r5,f1	8F10 8504	fld r5,f1
+fldd r5,f1	8F10 8503	fldd r5,f1
+fldil f1,@r3	0F34 8121	fldil f1,@r3
+fldil @r3,f1	0F3C 8121	fldil @r3,f1
+fldiq f2,%30	4F04 8223 0030	fldiq f2,%30
+fldtl @r3,f1	0F3C 8141	fldtl @r3,f1
+fsettrap inv	8E24 C031	fsettrap %1
+frestrap inv	8E24 C021	frestrap %1
+fsettrap dz	8E24 C038	fsettrap %8
+fldbcd f1,@r3	0F34 8114	fldbcd f1,@r3
+fldbcd @r3,f1	0F3C 8114	fldbcd @r3,f1
+fldm f1,@r3,#2	0F34 8139	fldm?9 f1,@r3
+fldm @r3,f1,#2	0F3C 8139	fldm?9 @r3,f1

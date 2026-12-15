@@ -65,5 +65,5 @@ Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Pla
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| S1-S4 | in Arbeit (Sonnet-Agent) | 2026-12-15 | |
+| S1-S4 | **fertig** (Studie `doc/plus/gleitkomma.md`; Entscheidungen fuer den Inhaber in §4.9) | 2026-12-15 | siehe `git log` ("Plan 64 S1-S4") |
 | U | offen (nach Entscheidung) | | |
