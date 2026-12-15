@@ -80,7 +80,9 @@ def plan_von(name):
     if name == "asx":       # W8b: the assembler variant of the shipped libc.a (userspace/as/as_ini.c, -DASX): the program `as` with `#define ASX`
         p = plan_von("as")
         p["quellen"] = dict(p["quellen"])
-        p["quellen"]["as_ini.c"] = b"#define ASX 1\n" + p["quellen"]["as_ini.c"]
+        for f in p["quellen"]:      # W8c: the asxend flag crosses modules (as_dir/as_hash/as_main/as_ini), so every .c gets the define
+            if f.endswith(".c"):
+                p["quellen"][f] = b"#define ASX 1\n" + p["quellen"][f]
         return p
     var = P.XCC_VARIANTE.get(name)
     a = ap.Namespace(quelle=None, variante=var or "neu", libc="alt", kopf=None, arbeit=None)

@@ -5,6 +5,9 @@
    and prmsg (3A9C) is *Annahme* (symout, upname, upstr have no data of their own; they are in as_dir.c).
    All functions are reconstructed (no stubs since doc/userspace/wk_w7o.md). */
 #include "as.h"
+#ifdef ASX
+extern int asxend;
+#endif
 
 /* Not V7: reconstructed from the MUTOS binary */
 FILE *lstfile = stderr;
@@ -82,6 +85,10 @@ int *p;
 	register char *r;
 	register char *q;
 
+#ifdef ASX
+	if (pass == 0)
+		asxend = 0;
+#endif
 	g90c6 = 0;
 	symend = symlim = gc79e;
 	iniobj();

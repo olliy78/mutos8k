@@ -53,7 +53,7 @@ def test_a_members_are_instruction_sources():
 
 def test_asx_is_as_plus_one_define():
     t = (PROJECT_ROOT / "userspace" / "as" / "as_ini.c").read_text()
-    assert t.count("#ifdef ASX") == 1 and "sectab[2].se_pc" in t
+    assert "#ifdef ASX" in t and "sectab[2].se_pc" in t     # ~f rule (W8b); the W8c section-symbol rule is in the same variant
 
 
 def test_asx_plan_differs_from_as_only_by_the_define():
@@ -64,5 +64,6 @@ def test_asx_plan_differs_from_as_only_by_the_define():
         pytest.skip("plan not available: %s" % e)
     assert a["name"] == x["name"] == "as"
     diff = [f for f in a["quellen"] if a["quellen"][f] != x["quellen"][f]]
-    assert diff == ["as_ini.c"]
-    assert x["quellen"]["as_ini.c"] == b"#define ASX 1\n" + a["quellen"]["as_ini.c"]
+    assert diff == [f for f in a["quellen"] if f.endswith(".c")]      # W8c: the define in every .c (flag across modules)
+    for f in diff:
+        assert x["quellen"][f] == b"#define ASX 1\n" + a["quellen"][f]
