@@ -800,7 +800,7 @@ Zustand muss unveraendert sein).  *Gemessen* 2026-12-16: 74 s (Gast), gleich dem
 * **Falle des Testprogramms** (*gemessen*): `longjmp` der libc laeuft die Rahmenkette ab `r14` ab; mit dem Zufallswert in `r14` hing es in einer Schleife (Fall 945).  Das Programm benutzt darum `qlong` (`kfq1.s`).
 * `bauen` speichert kein Programm mehr, wenn `cc`/`as`/`ld` Fehler meldeten (`kregress.bau_fehler`, Test in `tests/test_plus_kregress.py`); vorher landete ein Programm mit undefinierten Symbolen als `fertig/*.bin`.
 
-### 13.1 Plan 64 U3: Rechenwerk und Wandlungen (2026-12-17)
+### 13.1 Plan 64 U3: Rechenwerk und Wandlungen (2026-12-16)
 
 * Das Soll von `fp` kommt jetzt aus dem Modell mit `stufe=3` (die Rechenarten 11..15 liefern Ergebnisse statt `SIGINS`); das Programm ist dasselbe.
 * **Job `fpa`, Stufe 3, 16 Tests `fa_*`**: `kfq g KIND SUB N` fuehrt N = 2 000 Faelle **einer** Befehlsform aus (`r`/`d`/`s` = Registerform / `d`-Speicherform / `s`-Speicherform x `fadd fsub fdiv fmul`; `il_st il_ld iq_st iq_ld` = `fldil`/`fldiq`

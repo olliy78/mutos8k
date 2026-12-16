@@ -103,7 +103,7 @@ als gewoehnliche BSS-Variable in die Reserve.
 * **`test_plus_cpa*`** (K1520_PLUS_KERNEL = dieser Kernel): erster Lauf 90 Tests ohne Fehler bis zur Zeitgrenze, der Rest in drei Teilen: 35 und 38 Tests gruen, 40 Tests gruen (4896 s); zusammen 203 Tests ohne Fehler.
 * Stapel: unveraendert gegenueber §3 (Messung am Kernel davor; der Umzug aendert keinen Aufrufweg).
 
-## 8. Plan 64 U2/U3: Gleitkomma-Emulator im Kernel (2026-12-17)
+## 8. Plan 64 U2/U3: Gleitkomma-Emulator im Kernel (2026-12-16)
 
 **Gemessen** (`gastbau.py bauen`, Kernel `disks/gebaut/mutos_1216.plus-u3`, sha256 `54d3dfc0...0088`):
 

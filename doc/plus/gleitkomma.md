@@ -278,7 +278,7 @@ Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `kernel/plus/fpemu.s` (As
   (hier umgangen: Speichern ueber den Stapel + `ldir`); externe Symbole sind in Befehlen der EPA-Familie (`fldd f0,_sym`) nicht moeglich (Daten daher im selben Modul in BSS); `cc -O` macht aus `0x4F00 | b` das
   Ergebnis `b` (im Test `+` statt `|`).  Nicht behoben, nur umgangen.
 
-## 6. Umsetzung U3 (Rechenwerk und Wandlungen; 2026-12-17)
+## 6. Umsetzung U3 (Rechenwerk und Wandlungen; 2026-12-16)
 
 Quellen: `kernel/plus/fpemu.s` (jetzt 1 968 B Text), Modell `tools/plus/fpmodell.py` (`stufe=3`).  *gemessen* = mit Befehl/Lauf belegt (Host-Harness `tests/test_plus_fpemu.py`, Gastjobs `fp`/`fpa`).
 
