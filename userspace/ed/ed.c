@@ -143,6 +143,10 @@ char **argv;
 		globp = "r";
 	}
 	zero = (int *)malloc(nlall*sizeof(int));
+	if (zero == NULL) {	/* mutos-plus: plan 53 B2a step 3 (no text yet, so leaving loses nothing) */
+		write(1, "?MEM?\n", 6);
+		exit(1);
+	}
 	tfname = mktemp("/tmp/eXXXXX");
 	init();
 	if (((int)oldintr&01) == 0)

@@ -32,7 +32,9 @@ STKPTR	locstak()
 	 * should be followed by `endstak'
 	 */
 	IF brkend-stakbot<BRKINCR
-	THEN	setbrk(brkincr);
+	THEN	IF setbrk(brkincr)==-1	/* mutos-plus: plan 53 B2a step 3 */
+		THEN	error(nospace);
+		FI
 		IF brkincr < BRKMAX
 		THEN	brkincr += 256;
 		FI

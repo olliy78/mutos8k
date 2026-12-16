@@ -35,7 +35,9 @@ main(c, v)
 
 	/* initialise storage allocation */
 	stdsigs();
-	setbrk(BRKINCR);
+	IF setbrk(BRKINCR)==-1	/* mutos-plus: plan 53 B2a step 3 (no stack for error() yet) */
+	THEN	write(2,"sh: no space\n",13); exit(1);
+	FI
 	addblok((POS)0);
 
 	/* set names from userenv */
