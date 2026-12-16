@@ -99,6 +99,15 @@ char *rel(op, r1, r2) register char *r1, *r2; {
 	return i? "1": "0";
 }
 
+/* mutos-plus (plan 53 B2a step 3): malloc that does not return NULL (the result is written through at once) */
+char *emalloc(n) unsigned n; {
+	register char *p;
+
+	if((p = malloc(n)) == NULL)
+		yyerror("no space");
+	return p;
+}
+
 char *arith(op, r1, r2) char *r1, *r2; {
 	long i1, i2;
 	register char *rv;
@@ -115,7 +124,7 @@ char *arith(op, r1, r2) char *r1, *r2; {
 	case DIV: i1 = i1 / i2; break;
 	case REM: i1 = i1 % i2; break;
 	}
-	rv = malloc(16);
+	rv = emalloc(16);
 	sprintf(rv, "%D", i1);
 	return rv;
 }
@@ -171,7 +180,7 @@ char *length(s) register char *s; {
 
 	while(*s++) ++i;
 
-	rv = malloc(8);
+	rv = emalloc(8);
 	sprintf(rv, "%d", i);
 	return rv;
 }
@@ -183,7 +192,7 @@ char *index(s, t) char *s, *t; {
 	for(i = 0; s[i] ; ++i)
 		for(j = 0; t[j] ; ++j)
 			if(s[i]==t[j]) {
-				sprintf(rv = malloc(8), "%d", ++i);
+				sprintf(rv = emalloc(8), "%d", ++i);
 				return rv;
 			}
 	return "0";
@@ -193,9 +202,9 @@ char *match(s, p)
 {
 	register char *rv;
 
-	sprintf(rv = malloc(8), "%d", ematch(s, p));
+	sprintf(rv = emalloc(8), "%d", ematch(s, p));
 	if(nbra) {
-		rv = malloc(strlen(Mstring[0])+1);
+		rv = emalloc(strlen(Mstring[0])+1);
 		strcpy(rv, Mstring[0]);
 	}
 	return rv;

@@ -33,7 +33,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 |---|---|---|---|---|
 | adb | `userspace/adb/pcs.c:64` | `sbrk` | ja | Meldung `error(SZBKPT)` (adb-Fehlerpfad), adb laeuft weiter |
 | adb | `userspace/adb/setup.c:78` | `sbrk` | ja | Meldung `BADNAM`, Symboltabelle leer |
-| adb | `userspace/adb/setup.c:81` | `sbrk` | nein | Rueckfall-`sbrk` nach Fehlschlag, Ergebnis ungeprueft: `symptr` = -1, danach Schreiben ueber `symptr` (Absturz oder Fehlausgabe, *Annahme*) |
+| adb | `userspace/adb/setup.c:81` | `sbrk` | ja (Schritt 3) | Rueckfall-`sbrk` nach Fehlschlag: bei -1 `symvec` = 0, kein Symbolvektor (`findsym` kennt 0); vorher `symptr` = -1 und Schreiben ueber -1 (im Test ohne sichtbare Folge, Abschnitt 6) |
 | c0 | `userspace/c0/c00.c:89` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
 | c0 | `userspace/c0/c01.c:479` | `sbrk` | ja | `error("Out of space")`, `exit(1)` |
 | c1 | `userspace/c1/c10.c:80` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
@@ -42,11 +42,11 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | c2 | `userspace/c2/c21.c:777` | `sbrk` | ja | `C Optimizer: out of space` auf stderr, `exit(1)` (bekannt: Halde 61K bei as_code, compilerprofile.md) |
 | cc | `userspace/cc/cc.c:424` | `malloc` | ja | `error("no space for file names")`, `dexit()` |
 | dcheck | `userspace/dcheck/dcheck.c:91` | `malloc` | ja | `Not enough core`, `exit(04)` |
-| dd | `userspace/dd/dd.c:265` | `sbrk` | ja (spaeter) | Pruefung nach Zeile 270 auf -1: Meldung `not enough memory`, aber **`exit(0)`** (Erfolgsstatus bei Fehlschlag) |
+| dd | `userspace/dd/dd.c:265` | `sbrk` | ja (spaeter) | Pruefung nach Zeile 270 auf -1: Meldung `not enough memory`, **`exit(1)`** (Schritt 3; V7: `exit(0)`) |
 | dd | `userspace/dd/dd.c:269` | `sbrk` | ja (spaeter) | wie Zeile 265; bei `-1` fuer `ibuf` wird `obuf = sbrk(obs)` noch gerufen |
 | dd | `userspace/dd/dd.c:270` | `sbrk` | nein | `sbrk(64)` "for good measure", Ergebnis ungeprueft; folgenlos |
-| ed | `userspace/ed/ed.c:145` | `malloc` | nein | Anfangspuffer `zero`, NULL ungeprueft: `dol = zero` auf Adresse 0, Schreiben/Lesen in der Textzeigertabelle bei Adresse 0 (stille Fehlausgabe/Absturz, *Annahme*); `nlall` 512 Eintraege = 1 KB, praktisch nur bei vorher fast vollem Speicher |
-| ed | `userspace/ed/ed.c:750` | `realloc` | ja | `error("MEM?")`, alter Zeiger `ozero` bleibt (nach `free`, V7-Verfahren), Befehl abgelehnt, Puffer behalten |
+| ed | `userspace/ed/ed.c:145` | `malloc` | ja (Schritt 3) | Anfangspuffer `zero`: bei NULL `?MEM?` und `exit(1)` (noch kein Text im Puffer, nichts geht verloren); vorher `dol = zero` auf Adresse 0 |
+| ed | `userspace/ed/ed.c:754` | `realloc` | ja | `error("MEM?")`, alter Zeiger `ozero` bleibt (nach `free`, V7-Verfahren), Befehl abgelehnt, Puffer behalten |
 | erg/col | `userspace/ergaenzung/col/col.c:215` | `malloc` | ja | `col: no storage`, `exit(2)` |
 | erg/dc | `userspace/ergaenzung/dc/dc2.c:319` | `malloc` | nein | `dummy = malloc(1)`: Reserve, die vor Fehlerbehandlung freigegeben wird; NULL harmlos |
 | erg/dc | `userspace/ergaenzung/dc/dc3.c:439` | `malloc` | ja | `garbage()` und zweiter Versuch |
@@ -62,38 +62,30 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | erg/dc | `userspace/ergaenzung/dc/dc3.c:637` | `malloc` | ja | `ospace("dummy")` |
 | erg/dc | `userspace/ergaenzung/dc/dc3.c:639` | `realloc` | ja | `ospace("redef")` |
 | erg/dc | `userspace/ergaenzung/dc/dc3.c:699` | `malloc` | ja | gibt 0 zurueck, Aufrufer `copy` ruft `garbage`/`ospace` |
-| erg/deroff | `userspace/ergaenzung/deroff/deroff.c:183` | `calloc` | nein | `q->nextp` auf NULL: Schreiben ueber Nullzeiger (Absturz oder stille Fehlausgabe, *Annahme*) |
-| erg/deroff | `userspace/ergaenzung/deroff/deroff.c:488` | `calloc` | ja | `fatal("Cannot allocate memory")` |
+| erg/deroff | `userspace/ergaenzung/deroff/deroff.c:183` | `calloc` | ja (Schritt 3) | `fatal("Cannot allocate memory")` wie Zeile 490; vorher `q->nextp` auf NULL |
+| erg/deroff | `userspace/ergaenzung/deroff/deroff.c:490` | `calloc` | ja | `fatal("Cannot allocate memory")` |
 | erg/diff | `userspace/ergaenzung/diff/diff.c:119` | `malloc` | ja | `noroom()`: `files too big, try -h`, `done()` |
 | erg/diff | `userspace/ergaenzung/diff/diff.c:132` | `malloc` | nein | `dummy`-Reserve, NULL harmlos |
 | erg/diff | `userspace/ergaenzung/diff/diff.c:133` | `realloc` | ja | `noroom()` |
-| erg/diff | `userspace/ergaenzung/diff/diff.c:201` | `malloc` | nein | `malloc(100)` fuer Verzeichnisname, NULL ungeprueft: Schreiben ueber Nullzeiger (*Annahme*) |
-| erg/diff | `userspace/ergaenzung/diff/diff.c:322` | `malloc` | nein | `dummy`-Reserve, NULL harmlos |
+| erg/diff | `userspace/ergaenzung/diff/diff.c:201` | `malloc` | ja (Schritt 3) | `noroom()` (`files too big, try -h`, Status 2); vorher Schreiben ueber Nullzeiger |
+| erg/diff | `userspace/ergaenzung/diff/diff.c:324` | `malloc` | nein | `dummy`-Reserve, NULL harmlos |
 | erg/diffh | `userspace/ergaenzung/diffh/diffh.c:41` | `malloc` | ja | `hardsynch()` oder `progerr("5")` |
-| erg/expr | `userspace/ergaenzung/expr/expr.c:118` | `malloc` | nein | `sprintf(rv, ...)` auf NULL (Schreiben ueber Nullzeiger, *Annahme*) |
-| erg/expr | `userspace/ergaenzung/expr/expr.c:174` | `malloc` | nein | wie 118 |
-| erg/expr | `userspace/ergaenzung/expr/expr.c:186` | `malloc` | nein | wie 118 |
-| erg/expr | `userspace/ergaenzung/expr/expr.c:196` | `malloc` | nein | wie 118 |
-| erg/expr | `userspace/ergaenzung/expr/expr.c:198` | `malloc` | nein | `strcpy(rv, ...)` auf NULL |
-| erg/expr | `userspace/ergaenzung/expr/expr.y:128` | `malloc` | nein | wie `expr.c` (`expr.y` ist die Quelle, `expr.c` die erzeugte Fassung) |
-| erg/expr | `userspace/ergaenzung/expr/expr.y:184` | `malloc` | nein | wie `expr.c` (`expr.y` ist die Quelle, `expr.c` die erzeugte Fassung) |
-| erg/expr | `userspace/ergaenzung/expr/expr.y:196` | `malloc` | nein | wie `expr.c` (`expr.y` ist die Quelle, `expr.c` die erzeugte Fassung) |
-| erg/expr | `userspace/ergaenzung/expr/expr.y:206` | `malloc` | nein | wie `expr.c` (`expr.y` ist die Quelle, `expr.c` die erzeugte Fassung) |
-| erg/expr | `userspace/ergaenzung/expr/expr.y:208` | `malloc` | nein | wie `expr.c` (`expr.y` ist die Quelle, `expr.c` die erzeugte Fassung) |
-| erg/find | `userspace/ergaenzung/find/find.c:230` | `sbrk` | nein | `-cpio`: `Buf` = -1, danach Schreiben ueber -1 (Absturz oder Fehlausgabe, *Annahme*) |
-| erg/find | `userspace/ergaenzung/find/find.c:231` | `sbrk` | nein | wie 230 |
+| erg/expr | `userspace/ergaenzung/expr/expr.c:106` | `malloc` | ja (Schritt 3) | `emalloc` (neu): `yyerror("no space")`, Status 2; alle fuenf Aufrufer (`arith`, `length`, `index`, `match` 2x) benutzen es; vorher `sprintf` auf NULL |
+| erg/expr | `userspace/ergaenzung/expr/expr.y:116` | `malloc` | ja (Schritt 3) | wie `expr.c` (`expr.y` ist die Quelle, `expr.c` neu mit dem Gast-yacc erzeugt) |
+| erg/find | `userspace/ergaenzung/find/find.c:230` | `sbrk` | ja (Schritt 3) | `-cpio`: bei -1 `find: out of memory`, `exit(1)`; vorher `Buf` = -1 |
+| erg/find | `userspace/ergaenzung/find/find.c:231` | `sbrk` | ja (Schritt 3) | wie 230 (eine Pruefung fuer beide) |
 | erg/fsck | `userspace/ergaenzung/fsck/fsck1.c:54` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks |
 | erg/fsck | `userspace/ergaenzung/fsck/fsck1.c:57` | `sbrk` | ja | Schleife verkleinert `memsize` um 1 KB bis es klappt; darunter `Can't get memory`, Abbruch |
-| erg/lex | `userspace/ergaenzung/lex/lmain.c:193` | `calloc` | teilweise | `myalloc`: bei 0 nur Warnung `OOPS - calloc returns a 0`, gibt 0 zurueck, die Aufrufer (`lmain.c:121-125`...) pruefen nicht: Schreiben ueber Nullzeiger (*Annahme*); `-1` wird als 0 zurueckgegeben (nie von calloc) |
+| erg/lex | `userspace/ergaenzung/lex/lmain.c:193` | `calloc` | ja (Schritt 3) | `myalloc` gibt 0 zurueck (Warnung `OOPS`); alle Aufrufer in `get1core`..`get3core`, `parser.y` (`%t`-Baum) und `sub2.c` pruefen mit `error("Too little core ...")`; einzige Luecke war `%k` (`parser.y:298`, jetzt `Too little core for size classes`) |
 | erg/m4 | `userspace/ergaenzung/m4/m4.c:498` | `malloc` | ja | `m4: no space for alloc`, `exit(1)` |
 | erg/m4 | `userspace/ergaenzung/m4/m4.c:539` | `malloc` | ja | wie 498 |
-| erg/quot | `userspace/ergaenzung/quot/quot.c:243` | `malloc` | nein | `p[n] = s[n]` auf NULL: Schreiben ueber Nullzeiger (*Annahme*) |
+| erg/quot | `userspace/ergaenzung/quot/quot.c:243` | `malloc` | ja (Schritt 3) | `quot: out of memory`, `exit(1)`; vorher `p[n] = s[n]` auf NULL |
 | erg/sort | `userspace/ergaenzung/sort/sort.c:239` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks |
 | erg/sort | `userspace/ergaenzung/sort/sort.c:240` | `brk` | ja, aber | `while(brk(ep)==-1) ep -= 512`: verkleinert die Anforderung; da `brk` unter den Break immer gelingt, kann `ep` unter `lspace` fallen (`nlines` negativ, *Annahme*, nicht gemessen); nach F5 liefert `brk` ueber SP-512 ENOMEM, so dass die Schleife jetzt greift |
 | erg/sort | `userspace/ergaenzung/sort/sort.c:242` | `brk` | nein | Reserve fuer Rekursion, Ergebnis ungeprueft |
-| erg/tsort | `userspace/ergaenzung/tsort/tsort.c:120` | `malloc` | ja | `error("too many items")` (Zeile 122 pruefte `t==NULL`) |
-| erg/tsort | `userspace/ergaenzung/tsort/tsort.c:121` | `malloc` | ja | wie 120 (Pruefung `i->nextnode==NULL`) |
-| erg/tsort | `userspace/ergaenzung/tsort/tsort.c:61` | `malloc` | nein | `t->nextpred` auf NULL (Schreiben ueber Nullzeiger, *Annahme*) |
+| erg/tsort | `userspace/ergaenzung/tsort/tsort.c:122` | `malloc` | ja | `error("too many items")` (Zeile 124 prueft `t==NULL`) |
+| erg/tsort | `userspace/ergaenzung/tsort/tsort.c:123` | `malloc` | ja | wie 122 (Pruefung `i->nextnode==NULL`) |
+| erg/tsort | `userspace/ergaenzung/tsort/tsort.c:61` | `malloc` | ja (Schritt 3) | `error("too many items")`; vorher `t->nextpred` auf NULL |
 | erg/vmake | `userspace/ergaenzung/vmake/misc.c:142` | `calloc` | ja | `fatal("out of memory")` |
 | erg/vmake | `userspace/ergaenzung/vmake/misc.c:88` | `calloc` | ja | `fatal("out of memory")` |
 | icheck | `userspace/icheck/icheck.c:145` | `malloc` | ja | `Not enough core; duplicates unchecked`: arbeitet ohne Doppelpruefung weiter (Rueckfall) |
@@ -107,7 +99,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | make | `userspace/make/make.c:107` | `malloc` | ja | `fatal("kein Speicher")` (deutsche Meldung, nach Sprachregel zu migrieren) |
 | nm | `userspace/nm/nm.c:166` | `malloc` | ja | `nm: out of memory on FILE`, `exit(2)` |
 | nm | `userspace/nm/nm.c:168` | `realloc` | ja | wie 166 |
-| sh | `userspace/sh/setbrk.c:14` | `sbrk` | nein | Wrapper: `brkend = a+incr` ohne Pruefung, Aufrufer: `stak.c:35` (`locstak`) ungeprueft, `fault.c:26` (`MEMF`, prueft -1, `error(nospace)`); bei -1 ist `brkend` falsch und die Halde laeuft (*Annahme*) in den Stapel; `blok.c` (`alloc`) nutzt `setbrk` indirekt |
+| sh | `userspace/sh/setbrk.c:14` | `sbrk` | ja (Schritt 3) | `setbrk` gibt bei -1 ohne `brkend` zu aendern -1 zurueck; `stak.c` `locstak` ruft dann `error(nospace)` (Prompt bzw. Abbruch mit `no space`), `main.c` meldet `sh: no space`, `exit(1)` wenn schon der Anfang fehlt; `fault.c` (`MEMF`) prueft wie bisher |
 | tar | `userspace/tar/tar.c:414` | `malloc` | ja | `Out of memory. Link information lost`, macht weiter |
 
 ## 3. Zusammenfassung je Programm
@@ -158,3 +150,39 @@ Zuwachs 0 (Abfrage) und alle regulaeren Faelle laufen unveraendert.  `brk` ist u
 (`wrap_up`: Break 9000H, `sbrk(7800H)`; ohne Behebung "gelingt" es und der Break steht bei 0800H, d. h. mitten im Programm; `wrap_down`: `sbrk(-7000H)` bei Break 1876H springt auf A876H.)  Der Test ist ohne die Behebung rot (Behauptung `wrap_up: -1 ...` fehlt).
 
 **Auslieferung:** die Quelle ist geaendert, die Programme noch nicht: ausgelieferte `libc.a` und `libc_alt` enthalten das alte Glied.  Jede spaeter aus `userspace/libc` gebaute `libc.a` aendert damit jedes gelinkte Programm (in `abweichungen.md` eingetragen).  **Neubau erledigt (2026-12-15):** `python3 -I tools/plus/basisbau.py libc` assembliert `sbrk.s` im Gast (`as -u`) und ersetzt nur das Glied `sbrk.o` der ausgelieferten `libc.a` (212 -> 300 B, 140 Glieder, alle anderen bytegleich); Test `tests/test_plus_basisbau_libc.py` (Gast: Programm ohne `sbrk.s` zeigt nur mit der neuen `libc.a` ENOMEM); Rundlauf aller 55 Programme und 43/43 Proben: `doc/plus/basisbau_o.md` Abschnitt 5.  Offen: Stufe 0 der Plan-60-Regression, `libc.a` auf den Disketten.  Abgrenzung: der Stapel, der in die Halde waechst, und `exec` mit data+bss ueber FF00H bleiben offen (`fehler.md`).
+
+
+## 6. Schritt 3: die ungeprueften Stellen (Stand 2026-12-16)
+
+Je Stelle eine kleine Behebung (Ergebnis pruefen, Meldung im Stil des Programms, Status != 0; `ed`, `adb`, `sh` kehren nach Moeglichkeit zum Prompt zurueck bzw. verlieren nichts); Quellstellen siehe Tabelle 2 (Spalte "geprueft" = "ja (Schritt 3)").
+Behoben direkt im Quelltext (Regel von Plan 53 B1a: kein Schalter), kein Eintrag in `kregress`.
+
+**Test** (`tools/plus/speichertest.py`, `tests/test_plus_speichertest.py`, Gast): jedes Programm wird **zweimal** gebaut (`cc -O -c`, ausgelieferte Werkzeugkette): aus dem Arbeitsbaum ("fix") und aus den Quellen des Commits 2968174 ("alt"), beide mit
+einem Hilfsglied vor `-lc`, das Speichermangel erzeugt, und im Gast mit demselben Skript gefahren; fix muss bestehen, alt nicht (rot/gruen).
+Hilfsglieder (`tests/data/speichermangel/`): `mfail.c` (ersetzt `malloc`/`free`/`realloc`, benutzt eine Kopie von `userspace/libc/malloc.c`; Umgebungsvariable `MFAILAT=N` = ab dem N-ten Aufruf, `MFAILSZ=S` = jede Anforderung von genau S Bytes
+scheitert, so trifft ein Binary mehrere Stellen), `sbfail.s` (ersetzt `_sbrk`/`_brk` durch die behobene Fassung, aber Wachsen scheitert nach den ersten K Anforderungen mit ENOMEM), `guard.c` (nur adb, siehe unten).
+
+| Programm | Stelle | Behebung | Skript (Gast) | alt / fix | Mehr Text (B, gleiches Hilfsglied) |
+|---|---|---|---|---|---|
+| dd | `dd.c:270ff` | `exit(1)` statt `exit(0)` bei `not enough memory` | `dd bs=512 if=/dev/null of=/dev/null`, sbrk scheitert | alt `rc=0`, fix `rc=1` | 0 |
+| quot | `quot.c:243` | NULL: `quot: out of memory`, `exit(1)` | `MFAILAT=2 quot /dev/rrk1` | alt Ausgabe der Tabelle `rc=0`, fix `quot: out of memory` `rc=1` | +44 |
+| tsort | `tsort.c:61` | NULL: `error("too many items")` | `MFAILSZ=4`, Eingabe `a b` | alt `a b` `rc=0`, fix `tsort: too many items` `rc=1` | +32 |
+| deroff | `deroff.c:183` | NULL: `fatal("Cannot allocate memory")` | `.so f`, `MFAILSZ=4` | alt `Cannot open file f` `rc=1` (lief mit NULL weiter), fix `Cannot allocate memory` `rc=1` | +42 |
+| diff | `diff.c:201` | NULL: `noroom()` (`files too big, try -h`, Status 2) | `diff /tmp /tmp/f`, `MFAILSZ=100` | alt `rc=0`, fix Meldung `rc=2` | +8 |
+| find | `find.c:230` | -1: `find: out of memory`, `exit(1)` | `find /tmp -cpio /tmp/c`, sbrk scheitert | alt keine Meldung, fix Meldung `rc=1` | +56 |
+| ed | `ed.c:145` | NULL: `?MEM?`, `exit(1)` (noch kein Text) | `ed` mit `MFAILSZ=256` (128 Eintraege) | alt `?` `rc=0`, fix `?MEM?` `rc=1` | +40 |
+| expr | `expr.y:116` (`emalloc`), 10 Stellen in `.y`/`.c` | `emalloc`: `yyerror("no space")`, Status 2; `expr.c` mit dem Gast-yacc neu erzeugt | 5 Faelle (`+`, `length`, `index`, `:` ohne/mit `\(`), je eine Anforderungsgroesse | alt 5x `null`/Ergebnis `rc=0`, fix 5x `no space` `rc=2` | +44 |
+| lex | `parser.y:298` (`%k`) | NULL: `error("Too little core for size classes")`; **die uebrigen Stellen waren schon geprueft** (die Liste von Schritt 1 war hier zu pessimistisch) | `%k 50`, `MFAILSZ=50` | alt laeuft mit NULL weiter, fix Meldung `rc=1` | +52 |
+| sh | `setbrk.c`, `stak.c` `locstak`, `main.c` | `setbrk` -1 ohne `brkend` zu aendern; `locstak`: `error(nospace)`; `main`: `sh: no space`, `exit(1)` | `sh -c ...`, sbrk scheitert sofort (K=0) bzw. nach der ersten Anforderung (K=1) | K=0: alt `: is not an identifier`, fix `sh: no space` `rc=1`; K=1: alt `: cannot execute`, fix `no space` `rc=1` | +78 |
+| adb | `setup.c:81` | bei -1: `symvec` = 0 (kein Symbolvektor; `findsym` kennt das), kein Schreiben ueber -1 | `0?x` und `$q` bei scheiternder sbrk | **alt und fix gleich** (siehe unten) | +24 |
+
+**adb:** der Fehlerfall ist im Gast nicht sichtbar: ohne Pruefung steht `symvec` = -1 und `symptr->typslave = ESYM` schreibt an Adresse -1+2 (16-Bit-Ueberlauf, Adresse 1); das Programm laeuft mit gleicher Ausgabe weiter, auch der Text (Adressen 0..15, `guard.c` vergleicht ihn beim Beenden mit der Datei) bleibt gleich.
+Es gibt also keinen roten Test; die Behebung ist durch den gruenen Lauf (Meldung `not enough space for symbols`, `0?x` und `$q` laufen sauber, Status 0, kein verfaelschter Text) und die Quelle belegt, die Wirkung des alten Fehlers *nicht gemessen* (Annahme: Schreiben auf eine unbeobachtete Adresse).
+
+**Nicht behoben (Grund):**
+* `dc3.c:526` und `dc3.c:559` (`dc`, Ersatz-`realloc` im Fehlerpfad): der Block wurde unmittelbar davor mit `free` freigegeben und wird mit seiner alten Groesse wieder angefordert; der V7-Allokator liefert ihn dann immer (kein Wachsen noetig), NULL waere eine zerstoerte Halde.  Nicht erreichbar, kein Test.
+* `dc2.c:319`, `diff.c:132/324`, `dd.c:270`, `c2` `c20.c:691`, `sort.c:242`: Reserve-/Folgenlosstellen (siehe Abschnitt 3).
+* `sort.c:240` (Schleife `brk(ep)`), `fsck`, `malloc.c:94`: schon geprueft bzw. nur `sbrk(0)`.
+
+Programm-Laufproben (`laufprobe.py pruefen`, gebaut mit unserem c2 und `libc.a` mit `sbrk`-Behebung): siehe `doc/plus/basisbau_o.md` Abschnitt 6.
+`erg`-Programme: Test `erg.py alles NAME` (Gast) bleibt gleich dem Erwartungstext (deroff, diff, expr, find, lex, quot, tsort), die eingecheckten Staende `fertig/` sind neu abgelegt (`erg.py ablegen`).

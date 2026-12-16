@@ -132,3 +132,19 @@ Ergebnis: **55 von 55 gebaut**.  Groessen gegen den sbrk-Lauf (Abschnitt 5):
 * **Proben (`laufprobe.py pruefen --bin`):** 43 ok; `nroff` ohne Kandidat (wie immer).  Im ersten Gesamtlauf war `adb` rot, obwohl die Binaerdatei **bytegleich** zu der des
   sbrk-Laufs ist: `$r` haengt an einen Registerwert ein Symbol an (`_environ+#51`), sobald die Prozessnummer gross genug ist, und `adb` lief dort als letzte von zehn Proben.
   Behoben in `laufprobe.py` (`adb` beginnt immer eine neue Sitzung); dieselben zehn Proben danach 10 ok (*gemessen* 2026-12-15).
+
+## 6. Programme mit geprueften Speicheranforderungen (Plan 53 B2a Schritt 3)
+
+Stand 2026-12-16, *gemessen*.  `basisbau.py bauen --nur adb,dd,ed,sh --libc sbrk` (unser c2, `libc.a` mit `sbrk`-Behebung) mit den Quellen nach `doc/plus/speichermangel.md` Abschnitt 6, danach `laufprobe.py pruefen adb dd ed sh --bin ...`:
+4 von 4 gebaut, **Proben 4 ok** (`adb`, `dd`, `ed`, `sh` wie im Original).
+
+| Programm | Text vorher (Abschnitt 5) | Text jetzt | Aenderung |
+|---|---|---|---|
+| dd | 6650 | 6650 | 0 (`exit(0)` -> `exit(1)`) |
+| ed | 11186 | 11218 | +32 |
+| adb | 21516 | 21540 | +24 |
+| sh | 16772 | 16836 | +64 |
+
+Text/Data/bss jetzt: dd 6650/2024/1208, ed 11218/242/4900, adb 21540/6264/3116, sh 16836/1548/330.  Daten durch Schritt 3: `ed` +8 B, `sh` +14 B (neue Meldungstexte), `adb` und `dd` unveraendert (Unterschiede zum Original wie in Abschnitt 3 von der libc).
+
+Die `erg`-Programme (`find`, `deroff`, `diff`, `expr`, `quot`, `tsort`, `lex`) gehoeren nicht zu den 55 Programmen des Basisbaus; ihre Staende stehen in `userspace/ergaenzung/NAME/fertig/` (neu mit der ausgelieferten Werkzeugkette, `erg.py alles` gleich dem Erwartungstext).

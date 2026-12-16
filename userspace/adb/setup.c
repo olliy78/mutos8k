@@ -79,6 +79,8 @@ setsym()
 			IF (symptr=symvec)==-1
 			THEN	printf("%s\n",BADNAM);
 				symptr=symvec=sbrk(sizeof (SYMSLAVE));
+				/* mutos-plus (plan 53 B2a step 3): no storage at all: no symbol vector (findsym handles 0) */
+				IF symvec==-1 THEN symptr=symvec=0; FI
 			ELSE	symset();
 				WHILE (symp=symget()) ANDF errflg==0
 				DO  symval=symp->symv; symflg=symp->symf;
@@ -87,7 +89,7 @@ setsym()
 				    symptr++;
 				OD
 			FI
-			symptr->typslave=ESYM;
+			IF symptr THEN symptr->typslave=ESYM; FI
 		FI
 	FI
 	IF magic==0 THEN txtmap.e1=maxfile; FI

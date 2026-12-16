@@ -122,6 +122,8 @@ yylex(){
 						if (debug) printf( "Size classes (%%k) now %d\n",pchlen);
 # endif
 						pchar=pcptr=myalloc(pchlen, sizeof(*pchar));
+						if(pchar == 0)	/* mutos-plus: plan 53 B2a step 3 */
+							error("Too little core for size classes");
 						continue;
 					case 't': case 'T': 	/* character set specifier */
 						ZCH = atoi(p+2);
