@@ -1,0 +1,9 @@
+g12_3 chunk 0 done 233 sigins 0 other 17 970799AF
+g12_3 chunk 1 done 230 sigins 0 other 20 0474C6FD
+g12_3 chunk 2 done 224 sigins 0 other 26 68009E8E
+g12_3 chunk 3 done 226 sigins 0 other 24 B0A08121
+g12_3 chunk 4 done 235 sigins 0 other 15 5C6B5256
+g12_3 chunk 5 done 231 sigins 0 other 19 33B193F9
+g12_3 chunk 6 done 227 sigins 0 other 23 6B1C49FA
+g12_3 chunk 7 done 235 sigins 0 other 15 3A98A870
+end: ok

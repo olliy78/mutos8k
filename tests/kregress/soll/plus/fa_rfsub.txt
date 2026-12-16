@@ -1,0 +1,9 @@
+g13_1 chunk 0 done 250 sigins 0 other 0 06FABE2E
+g13_1 chunk 1 done 250 sigins 0 other 0 CE22219E
+g13_1 chunk 2 done 250 sigins 0 other 0 21167D79
+g13_1 chunk 3 done 250 sigins 0 other 0 9480DF6F
+g13_1 chunk 4 done 250 sigins 0 other 0 D32C503F
+g13_1 chunk 5 done 249 sigins 0 other 1 22518815
+g13_1 chunk 6 done 250 sigins 0 other 0 C5F78F98
+g13_1 chunk 7 done 250 sigins 0 other 0 66331617
+end: ok

@@ -1,6 +1,6 @@
 """Plan 62 O0: size inventory of the plus kernel (tools/plus/kopt_zaehlen.py) on the kernel corpus tests/data/hostc2/kernel_plus.tar.gz.
 Host only.  The counters are checked on small constructed assembler modules; the corpus run needs gcc -m32 (host c2), the check of the
-length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-u2 (not committed)."""
+length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-u3 (not committed)."""
 import hashlib
 import os
 import subprocess
@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kopt_korpus  # noqa: E402
 import kopt_zaehlen as K  # noqa: E402
 
-BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-u2")
-BINAER_SHA = "125010edd54684a586e484eaee51d1a2fef6b329f81b23f5f479c70b85a8470a"
+BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-u3")
+BINAER_SHA = "54d3dfc0f4da1038cd0a66f544b6023c95b78943f65607e8c08632b0ed7a0088"
 
 
 def _gcc32():
@@ -173,7 +173,7 @@ def test_korpus_summen(kern):
     z = K.zaehlen(K.kern_aus_korpus(alles_o=True), kern)
     zweit = K.zaehlen(K.kern_aus_korpus(alles_o=True), K.kern_aus_korpus())
     assert {k: z.summe(k) for k, _ in K.KANDIDATEN} == {k: zweit.summe(k) for k, _ in K.KANDIDATEN}
-    assert kern.text + kern.data == 37722                       # measured: BSS start 935AH (plan 64 U2: with the floating point emulator)
+    assert kern.text + kern.data == 38688                       # measured: BSS start 9720H (plan 64 U3: with the floating point emulator, 1968 B)
     assert sum(g for _, g in K.bss_liste()) == 16780
     assert sum(m.groesse["text"] for m in kern.module) == kern.text
     for k in ("inc_tot", "cret", "bit", "calr", "blatt", "ohne_o"):
@@ -189,7 +189,7 @@ def test_korpus_summen(kern):
 
 def test_laengenmodell_gegen_gastkernel(kern):
     if not os.path.isfile(BINAER):
-        pytest.skip("disks/gebaut/mutos_1216.plus-u2 missing")
+        pytest.skip("disks/gebaut/mutos_1216.plus-u3 missing")
     b = open(BINAER, "rb").read()
     if hashlib.sha256(b).hexdigest() != BINAER_SHA:
         pytest.skip("another kernel file")

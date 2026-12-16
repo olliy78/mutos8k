@@ -18,7 +18,7 @@ import fpmodell as M  # noqa: E402
 
 pytestmark = pytest.mark.skipif(emu.fehlt() or shutil.which("g++") is None, reason="emulator project or g++ missing")
 
-STUFE = int(os.environ.get("FP_STUFE", "2"))
+STUFE = int(os.environ.get("FP_STUFE", "3"))
 FENSTER = (0x6000, 0x6100)          # user data window of the cases
 LESBAR = (0x4000, 0x6100)           # readable (includes the instruction at 0x4000)
 SCHREIBBAR = (0x6000, 0x6100)
@@ -185,3 +185,210 @@ def test_asm_flds_grenzen_gegen_modell(maschine):
         n[stat] = n.get(stat, 0) + 1
         assert fphost.SIG.get(e["rc"]) == stat and e["fp"] == s2 and e["mem"] == mem2 and e["pc"] == pc2, (stat, [hex(x) for x in w], z[:30])
     assert n.get("ok", 0) > 1500 and n.get("SIGFPT", 0) > 300, n
+
+
+# ---------------------------------------------------------------- U3: arithmetic and conversions, targeted vectors (stage 3 only)
+
+def _lauf_faelle(maschine, faelle):
+    """faelle: list of (st, regs, ps, pc, words, window); -> list of mismatch descriptions and a status counter"""
+    import fphost
+    zeilen = [fphost.fall(st, regs, ps, pc, w, win, lesbar=LESBAR, schreibbar=SCHREIBBAR) for st, regs, ps, pc, w, win in faelle]
+    n, bad = {}, []
+    for z, (st, regs, ps, pc, w, win) in zip(maschine.lauf(zeilen), faelle):
+        stat, s2, r2, fcw, pc2, mem2 = _modell(st, regs, ps, pc, w, win, LESBAR, SCHREIBBAR)
+        e = fphost.ergebnis(z)
+        n[stat] = n.get(stat, 0) + 1
+        if not (e["status"] == "ok" and e["callee"] and fphost.SIG.get(e["rc"]) == stat and e["fp"] == s2 and e["regs"] == r2 and e["ps"] == fcw
+                and e["pc"] == pc2 and e["mem"] == mem2):
+            bad.append((stat, [hex(x) for x in w], z[:60]))
+    return bad, n
+
+
+def _fl_wort(r):
+    """a random float bit pattern: mostly normal, some exponent 0 / FF, ties for the narrowing are not needed here"""
+    e = r.choice([0, 255] + [r.randrange(1, 255)] * 6)
+    return r.getrandbits(1) << 31 | e << 23 | r.getrandbits(23)
+
+
+ARITH_OPS = ("fadd", "fsub", "fmul", "fdiv")
+N_ARITH = 2000
+
+
+def faelle_reg(op, n=N_ARITH):
+    r = random.Random("reg" + op)
+    faelle = []
+    for a, b in M.vektoren(op, n):
+        st = M.FPZustand()
+        st.f[0], st.f[1] = a, b
+        fa, fb = r.choice([(0, 1), (3, 5), (7, 2), (4, 4)])
+        if fa == fb:
+            st.f[fa] = a
+        else:
+            st.f[fa], st.f[fb] = a, b
+        faelle.append((st, [0] * 16, r.getrandbits(16), 0x100, M.kodiere(op, fa, fb), (0x6000, bytes(64))))
+    if op in ("fadd", "fsub"):                             # sparse small operands: exact ties and sticky bits after the alignment (d = 2..62)
+        for _ in range(n // 3):
+            ea = r.randrange(80, 1900)
+            a = r.getrandbits(1) << 63 | ea << 52 | (r.getrandbits(52) if r.getrandbits(1) else 0)
+            b = r.getrandbits(1) << 63 | (ea - r.randrange(2, 63)) << 52 | sum(1 << r.randrange(52) for _ in range(r.randrange(0, 4)))
+            st = M.FPZustand()
+            st.f[0], st.f[1] = a, b
+            faelle.append((st, [0] * 16, 0x1000, 0x100, M.kodiere(op, 0, 1), (0x6000, bytes(64))))
+    for k in range(n // 10):                               # exponent 7FF in one operand (SIGFPT), denormal operands (= 0)
+        st = M.FPZustand()
+        st.f[0] = r.choice([0x7FF0 << 48, 0xFFF0 << 48 | 1, 0x7FF8 << 48, 5, M.SIGN | 7, 0, M.SIGN, M.bits(1.5)])
+        st.f[1] = r.choice([0x7FF0 << 48, 5, M.bits(2.0), 0, M.SIGN, M.bits(-3.25)])
+        faelle.append((st, [0] * 16, 0x1234, 0x100, M.kodiere(op, 0, 1), (0x6000, bytes(64))))
+    return faelle
+
+
+def faelle_mem(op, groesse, n=N_ARITH):
+    r = random.Random("mem" + op + groesse)
+    faelle = []
+    for a, b in M.vektoren(op, n):
+        st = M.FPZustand()
+        fa = r.randrange(8)
+        st.f[fa] = a
+        ea = 0x6000 + 2 * r.randrange(8)
+        by = b.to_bytes(8, "big") if groesse == "d" else _fl_wort(r).to_bytes(4, "big") + bytes(4)
+        m = r.choice([("r", 1 + r.randrange(14)), ("da", ea), ("x", 1 + r.randrange(14), 0)])
+        regs = [r.getrandbits(16) for _ in range(16)]
+        if m[0] == "r":
+            regs[m[1]] = ea
+        elif m[0] == "x":
+            m = ("x", m[1], (ea - regs[m[1]]) & 0xFFFF)
+        faelle.append((st, regs, r.getrandbits(16), 0x100, M.kodiere(op + groesse, fa, m), (0x6000, by + bytes(range(56)))))
+    return faelle
+
+
+def faelle_i2d(quad, n=N_ARITH):
+    r = random.Random("i2d%d" % quad)
+    bits = 64 if quad else 32
+    faelle = []
+    for v in M.ganzzahlen(bits, n):
+        st = M.FPZustand()
+        fa = r.randrange(8)
+        st.f[fa] = r.getrandbits(64)
+        k = r.choice([0, 4, 8]) if quad else 2 * r.randrange(7)
+        regs = [r.getrandbits(16) for _ in range(16)]
+        u = v & ((1 << bits) - 1)
+        for i in range(bits // 16):
+            regs[k + i] = (u >> (bits - 16 * (i + 1))) & 0xFFFF
+        faelle.append((st, regs, r.getrandbits(16), 0x100, M.kodiere("fldiq" if quad else "fldil", "load", fa, k), (0x6000, bytes(64))))
+    return faelle
+
+
+def faelle_d2i(quad, n=N_ARITH):
+    r = random.Random("d2i%d" % quad)
+    bits = 64 if quad else 32
+    ds = M.doubles_fuer_ganzzahl(n)
+    for v in (-(1 << (bits - 1)), (1 << (bits - 1)) - 1, 1 << (bits - 1), -(1 << (bits - 1)) - 1, 0, 1, -1):
+        ds.append(M.bits(float(v)))
+    for h in (0.5, 1.5, 2.5, -0.5, -1.5, -2.5, 0.49999999999999994, 0.5000000000000001, 4503599627370495.5, 0.25):
+        ds.append(M.bits(h))
+    ds += [0x7FF0 << 48, 5, M.SIGN | 9, M.SIGN]
+    faelle = []
+    for b in ds:
+        st = M.FPZustand()
+        fa = r.randrange(8)
+        st.f[fa] = b
+        st.user = r.choice([2, 2, 0, 4, 6, 0x12345670, 0x12345672])
+        k = r.choice([0, 4, 8]) if quad else 2 * r.randrange(7)
+        regs = [r.getrandbits(16) for _ in range(16)]
+        faelle.append((st, regs, r.getrandbits(16), 0x100, M.kodiere("fldiq" if quad else "fldil", "store", fa, k), (0x6000, bytes(64))))
+    return faelle
+
+
+@pytest.mark.skipif(STUFE < 3, reason="arithmetic is stage 3 (U3)")
+@pytest.mark.parametrize("op", ARITH_OPS)
+def test_asm_arith_register_form(maschine, op):
+    """fadd/fsub/fmul/fdiv f,f: 2000 pairs of M.vektoren (ties, cancellation, exponent limits, zeros) plus 200 cases with 7FF / denormal operands"""
+    bad, n = _lauf_faelle(maschine, faelle_reg(op))
+    assert not bad, bad[:3]
+    assert n.get("ok", 0) > 1500 and n.get("SIGFPT", 0) > 30, n
+
+
+@pytest.mark.skipif(STUFE < 3, reason="arithmetic is stage 3 (U3)")
+@pytest.mark.parametrize("op", ARITH_OPS)
+@pytest.mark.parametrize("groesse", ("d", "s"))
+def test_asm_arith_speicherform(maschine, op, groesse):
+    """faddd/fsubd/fmuld/fdivd (double operand) and fadds/... (float operand, widened) with @Rn, DA and x(Rn): 2000 pairs each"""
+    bad, n = _lauf_faelle(maschine, faelle_mem(op, groesse))
+    assert not bad, bad[:3]
+    assert n.get("ok", 0) > 1000, n          # measured 1120..2000 (division: zero divisors and overflow are SIGFPT)
+
+
+@pytest.mark.skipif(STUFE < 3, reason="conversions are stage 3 (U3)")
+@pytest.mark.parametrize("quad", (False, True))
+def test_asm_ganzzahl_nach_double(maschine, quad):
+    """fldil / fldiq f,rr/rq: 2000 integers including the limits, all allowed register numbers"""
+    bad, nn = _lauf_faelle(maschine, faelle_i2d(quad))
+    assert not bad, bad[:3]
+    assert nn == {"ok": N_ARITH}, nn
+
+
+@pytest.mark.skipif(STUFE < 3, reason="conversions are stage 3 (U3)")
+@pytest.mark.parametrize("quad", (False, True))
+def test_asm_double_nach_ganzzahl(maschine, quad):
+    """fldil / fldiq rr/rq,f: doubles around integers, ties (.5), the limits, 7FF; the rounding modes rz / rn (user cell); overflow = SIGFPT"""
+    bad, nn = _lauf_faelle(maschine, faelle_d2i(quad))
+    assert not bad, bad[:3]
+    assert nn.get("ok", 0) > 1000 and nn.get("SIGFPT", 0) > 20, nn
+
+
+@pytest.mark.skipif(STUFE < 3, reason="conversions are stage 3 (U3)")
+def test_asm_ganzzahl_register_grenzen(maschine):
+    """rr14 / rq12 / odd or misaligned register numbers are SIGINS (the frame has r14 and r15 apart); SIGINS wins over SIGFPT"""
+    faelle = []
+    for quad in (False, True):
+        for k in range(16):
+            for mode in ("load", "store"):
+                st = M.FPZustand()
+                st.f[1] = M.bits(2.0 ** 70)               # would be SIGFPT as a store
+                faelle.append((st, [7] * 16, 0x1000, 0x100, M.kodiere("fldiq" if quad else "fldil", mode, 1, k), (0x6000, bytes(64))))
+    bad, nn = _lauf_faelle(maschine, faelle)
+    assert not bad, bad[:3]
+    assert nn.get("SIGINS", 0) > 40 and nn.get("ok", 0) > 5, nn
+
+
+# ---------------------------------------------------------------- deliberately spoiled assembler: every one must turn the comparison red
+
+# (name, vector set, old text, new text); the vector sets are the cases above reduced to 600
+MUTANTEN = [
+    ("fadd: add becomes subtract", ("reg", "fadd"), "\taddl\trr6,rr2\n", "\tsubl\trr6,rr2\n"),
+    ("fsub: sign of the subtrahend not flipped", ("reg", "fsub"), "\tcp\tr12,#%90\n\tjr\tne,ad\n\txor\tr4,#%8000\n", "\tcp\tr12,#%90\n\tjr\tne,ad\n\txor\tr4,#%0000\n"),
+    ("fmul: one iteration too few", ("reg", "fmul"), "\tld\tr12,#64\nml1:", "\tld\tr12,#63\nml1:"),
+    ("fdiv: quotient bit not set", ("reg", "fdiv"), "\tinc\tr11,#1\ndn:", "\tinc\tr11,#2\ndn:"),
+    ("fdiv: one iteration too few", ("reg", "fdiv"), "\tld\tr12,#55\n", "\tld\tr12,#54\n"),
+    ("fadd: alignment sticky bit lost", ("reg", "fadd"), "\tldk\tr11,#1\nal4:", "\tclr\tr11\nal4:"),
+    # (not listed: "sticky for d >= 64 lost" -- equivalent: a lone bit 0 never changes the rounding of X +- tiny, shown by the model comparison)
+    ("pack: tie goes up always", ("reg", "fmul"), "\tbit\tr3,#0\n\tjr\teq,pk6\npk5:", "\tbit\tr3,#1\n\tjr\teq,pk6\npk5:"),
+    ("pack: sticky of fmul/fdiv not applied", ("reg", "fdiv"), "\tor\tr3,#1\npk3:", "\tor\tr3,#0\npk3:"),
+    ("fldil: negative integers not negated", ("i2d", False), "\ttest\tr13\n\tjr\teq,il4\n", "\ttest\tr13\n\tjr\tne,il4\n"),
+    ("fldiq to integer: tie not rounded to even", ("d2i", True), "\tbit\tr3,#0\n\tjr\teq,iq5\niq4:", "\tbit\tr3,#1\n\tjr\teq,iq5\niq4:"),
+    ("fldil to integer: range check of the minimum", ("d2i", False), "\tsub\tr4,#%8000\n", "\tsub\tr4,#%8001\n"),
+    ("fldil to integer: round mode ignored (always truncate)", ("d2i", False), "\tand\tr7,#6\n\tjr\teq,iq5\n", "\tand\tr7,#0\n\tjr\teq,iq5\n"),
+]
+
+
+def _mutanten_faelle(satz):
+    art, a = satz[0], satz[1]
+    if art == "reg":
+        return faelle_reg(a, 600)
+    if art == "i2d":
+        return faelle_i2d(a, 600)
+    return faelle_d2i(a, 600)
+
+
+@pytest.mark.skipif(STUFE < 3, reason="stage 3 (U3)")
+@pytest.mark.parametrize("name,satz,alt,neu", MUTANTEN, ids=[m[0] for m in MUTANTEN])
+def test_mutanten_werden_rot(tmp_path, name, satz, alt, neu):
+    import fphost
+    quelle = open(fphost.QUELLE).read()
+    assert quelle.count(alt) == 1, "mutation site not unique/found: %r" % alt
+    gut = fphost.Maschine(str(tmp_path / "gut"))
+    faelle = _mutanten_faelle(satz)
+    assert not _lauf_faelle(gut, faelle)[0]
+    schlecht = fphost.Maschine(str(tmp_path / "schlecht"), quelle.replace(alt, neu, 1))
+    bad, _ = _lauf_faelle(schlecht, faelle)
+    assert bad, "the spoiled assembler was not detected: " + name

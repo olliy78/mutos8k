@@ -303,7 +303,7 @@ def test_stufe0_r5_jobs_und_gruppen():
     assert [t["name"] for t in s2[:len(s1)]] == [t["name"] for t in s1]
     assert not [t for t in kregress.auswaehlen(2, None, "original") if t["kern"] == "plus"]
     assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "g2", "sw", "t2", "mem"}
-    assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS) - {"la", "bau", "ergA", "ergB", "xcc"}      # stage 3 adds these
+    assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS) - {"la", "bau", "ergA", "ergB", "xcc", "fpa"}      # stage 3 adds these
     assert {t["job"] for t in kregress.auswaehlen(3)} == set(kat.JOBS)
     assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "g2", "sw", "t2", "mem", "la"}      # BAU, LAST, type 3: plus only
     assert kregress.stufe0() == [] or all("expected output missing" in x for x in kregress.stufe0())
@@ -454,8 +454,8 @@ def test_stufe3_katalog_und_regeln():
     import kregress_katalog as kat
     k = {t["name"]: t for t in kat.katalog()}
     s3 = [t for t in k.values() if t["stufe"] == 3]
-    assert {t["gruppe"] for t in s3} == {"BAU", "LAGE", "LAST"}
-    assert {t["job"] for t in s3} == {"la", "bau", "ergA", "ergB", "xcc"}
+    assert {t["gruppe"] for t in s3} == {"BAU", "LAGE", "LAST", "FP"}
+    assert {t["job"] for t in s3} == {"la", "bau", "ergA", "ergB", "xcc", "fpa"}          # fpa: the 16 floating point groups of plan 64 U3
     la = [t["name"] for t in s3 if t["job"] == "la"]
     assert la[:14] == ["la_" + n for n, _ in __import__("gastbau").TESTS] and la[14:] == ["la_swap", "la_swapps", "la_swapreq"]      # ALT first, then the swap load
     assert "/tmp/la_b1 " in k["la_b1"]["befehle"][0] and "/tmp/la_b10 " in k["la_b10"]["befehle"][0] and "/tmp/b1\\b" not in k["la_b10"]["befehle"][0]

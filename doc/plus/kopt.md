@@ -192,5 +192,5 @@ Gezaehlt als Ausfuehrungen des ersten Befehls der Marke (`csv` von `call csv`, `
    Wanduhrzeit der zaehlenden Laeufe: Stufe 1 253 s (Plan 60: "~3 Min."), Selbstbau 1084 s (`gastbau.md`: 852 s ohne Zaehler) -- `cover` kostet also bis rund ein Viertel.
 
 **Nachtrag 2026-12-16 (Plan 64 U2):** der Kernel hat mit dem Gleitkomma-Emulator (`fpemu.s`, Haken in `trap.c` mit `-DPLUSCFG`) ein Modul und einen Haken mehr.  Der Korpus (`tests/data/hostc2/kernel_plus.tar.gz`) wurde neu
-erzeugt (`kopt_korpus.py`, 30 Module, Gast 533 s), Referenzkernel der Tests ist jetzt `disks/gebaut/mutos_1216.plus-u2` (37 888 B, Text + Daten 37 722 B = 935AH, sha256 `125010ed...8470a`, nicht eingecheckt):
+erzeugt (`kopt_korpus.py`, 30 Module, Gast 533 s), Referenzkernel der Tests ist seit Plan 64 U3 `disks/gebaut/mutos_1216.plus-u3` (38 912 B, Text + Daten 38 688 B = 9720H, sha256 `54d3dfc0...0088`, nicht eingecheckt; bei U2 war es `plus-u2`, 37 722 B):
 das Laengenmodell trifft wieder alle 230 `call csv`.  Die Zahlen oben (36 864 B, `plus-f5`) sind der Stand davor.

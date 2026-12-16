@@ -1,0 +1,9 @@
+g11_3 chunk 0 done 230 sigins 0 other 20 16D2F002
+g11_3 chunk 1 done 235 sigins 0 other 15 D9B08D50
+g11_3 chunk 2 done 231 sigins 0 other 19 49096182
+g11_3 chunk 3 done 237 sigins 0 other 13 FCC06D40
+g11_3 chunk 4 done 235 sigins 0 other 15 EC33C45F
+g11_3 chunk 5 done 235 sigins 0 other 15 7A782156
+g11_3 chunk 6 done 233 sigins 0 other 17 E52F6920
+g11_3 chunk 7 done 233 sigins 0 other 17 28B7F52F
+end: ok

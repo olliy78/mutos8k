@@ -1,0 +1,9 @@
+g14_1 chunk 0 done 250 sigins 0 other 0 A7A6CD55
+g14_1 chunk 1 done 250 sigins 0 other 0 DAFE2B20
+g14_1 chunk 2 done 250 sigins 0 other 0 569A9806
+g14_1 chunk 3 done 250 sigins 0 other 0 3014A9ED
+g14_1 chunk 4 done 250 sigins 0 other 0 70159650
+g14_1 chunk 5 done 250 sigins 0 other 0 CBCD728A
+g14_1 chunk 6 done 250 sigins 0 other 0 C96A2702
+g14_1 chunk 7 done 250 sigins 0 other 0 D9C4AE2D
+end: ok

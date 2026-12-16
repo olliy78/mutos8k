@@ -45,6 +45,8 @@ JOBS = {
     "mem": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 900},
     # fp (plan 64): the floating point emulation of the mutos-plus kernel; own session (one more program on /mnt), plus kernels only
     "fp": {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 2400},
+    # fpa (plan 64 U3): 16 groups of 2000 cases (one instruction form each) of the same program, stage 3 of the regression set; own session because of the run time
+    "fpa": {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 5400},
     "t2": {"wurzel": 2, "wpa": False, "kern": "alle", "wanduhr": 1500},
     "t3": {"wurzel": 3, "wpa": False, "kern": "plus", "wanduhr": 1500},
     "sw3": {"wurzel": 3, "wpa": True, "kern": "plus", "wanduhr": 2400},
@@ -57,7 +59,7 @@ JOBS = {
     "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "fp")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "fp", "fpa")       # start order: the longest first
 # stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
 LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
 LAGE_JOBS = ("s1", "la")
@@ -248,6 +250,13 @@ def erg_teilung(namen):
 
 
 def stufe3():
+    import fptest
+    fpa = [test("fa_" + n, "FP", 3, ["/mnt/kfq g %d %d %d >/tmp/fa_%s 2>&1" % (kd, sb, fptest.N_GRUPPE, n)], fertig=("kfq",), job="fpa", seit="Plan 64 U3")
+           for n, kd, sb in fptest.GRUPPEN]
+    return fpa + stufe3_rest()
+
+
+def stufe3_rest():
     """AP R6: BAU, LAGE, LAST.  LAGE: the job la (also run for every kernel variant); BAU/LAST: extern jobs (command + result text from its log)."""
     k = []
     # -- job la: ALT work tests (judged by their rule only: /mnt carries more files here, b1 would differ from the Soll) + the swap load of sw

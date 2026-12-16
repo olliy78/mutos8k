@@ -1,0 +1,9 @@
+g13_2 chunk 0 done 217 sigins 0 other 33 52FC92F0
+g13_2 chunk 1 done 214 sigins 0 other 36 DCEC327E
+g13_2 chunk 2 done 213 sigins 0 other 37 41CB4704
+g13_2 chunk 3 done 223 sigins 0 other 27 8B024DEB
+g13_2 chunk 4 done 225 sigins 0 other 25 253CF84F
+g13_2 chunk 5 done 218 sigins 0 other 32 A9364114
+g13_2 chunk 6 done 220 sigins 0 other 30 06DAD409
+g13_2 chunk 7 done 210 sigins 0 other 40 132BFA73
+end: ok

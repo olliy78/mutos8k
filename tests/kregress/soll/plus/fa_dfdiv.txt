@@ -1,0 +1,9 @@
+g11_2 chunk 0 done 211 sigins 0 other 39 520B4E5D
+g11_2 chunk 1 done 200 sigins 0 other 50 5059B682
+g11_2 chunk 2 done 204 sigins 0 other 46 72AF0AF8
+g11_2 chunk 3 done 206 sigins 0 other 44 482B1F91
+g11_2 chunk 4 done 197 sigins 0 other 53 82A21265
+g11_2 chunk 5 done 206 sigins 0 other 44 22EEE1FF
+g11_2 chunk 6 done 210 sigins 0 other 40 3C18D063
+g11_2 chunk 7 done 208 sigins 0 other 42 8299F63C
+end: ok

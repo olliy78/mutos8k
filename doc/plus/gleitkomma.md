@@ -277,3 +277,30 @@ Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `kernel/plus/fpemu.s` (As
 * **Befunde der Gast-Werkzeugkette** (beim Bau des Testprogramms): der Gast-`as` verstuemmelt das erste globale Symbol eines Moduls, wenn ein `ldm adresse,regs` (Speichern mit Absolutadresse) davor steht
   (hier umgangen: Speichern ueber den Stapel + `ldir`); externe Symbole sind in Befehlen der EPA-Familie (`fldd f0,_sym`) nicht moeglich (Daten daher im selben Modul in BSS); `cc -O` macht aus `0x4F00 | b` das
   Ergebnis `b` (im Test `+` statt `|`).  Nicht behoben, nur umgangen.
+
+## 6. Umsetzung U3 (Rechenwerk und Wandlungen; 2026-12-17)
+
+Quellen: `kernel/plus/fpemu.s` (jetzt 1 968 B Text), Modell `tools/plus/fpmodell.py` (`stufe=3`).  *gemessen* = mit Befehl/Lauf belegt (Host-Harness `tests/test_plus_fpemu.py`, Gastjobs `fp`/`fpa`).
+
+* **Befehle:** `fadd fsub fmul fdiv` (Register- und Speicherformen `faddd..fdivd`, `fadds..fdivs`; `fsubs`/`fdivs` kosten keinen eigenen Code) und `fldil`/`fldiq` in beiden Richtungen.  `fabs fint fsqr` bleiben `SIGINS`
+  (Entscheidung des Projektinhabers, Plan 64 3d).  Rundung der Rechenbefehle zum Naechsten, bei Gleichstand gerade; `double -> long/quad` nach `user` (`rz` schneidet ab, sonst Naechstes/gerade, `rp`/`rm` wie `rn`); Ueberlauf,
+  Division durch 0, Operand mit Exponent 7FF, Ergebnis ausserhalb des Ganzzahlbereichs: `SIGFPT`; Unterlauf: +0.  Bei jedem Fehler bleibt alles unveraendert (Ziel, Speicher, `user`, Flags): der Zielwert wird erst am
+  Ende geschrieben.
+* **Algorithmus (derselbe wie im Modell, `tools/plus/fpmodell.py`):** `unp` zerlegt einen `double` in Vorzeichen, Exponent und Mantisse `<< 10` (64 Bit in `rq0`); `pak` normalisiert (Linksschieben), setzt das "klebrige" Bit,
+  rundet mit den 11 Schutzbits, setzt Exponent und Vorzeichen zusammen und prueft den Bereich.  `fadd/fsub`: Ordnen nach Betrag, Ausrichten mit Klebebit (Verschieben, Sammeln des verlorenen Bits), 64-Bit-Addition oder -Subtraktion;
+  `fmul`: 64 Schleifenschritte Schieben-und-Addieren ueber `acc:mult` (128-Bit-Produkt, obere 64 Bit + Klebebit der unteren); `fdiv`: 55 Schritte Restdivision (Quotient 54-55 Bit + Klebebit des Rests);
+  `fldil/fldiq` nach `double`: Betrag, Negieren, `pak`; nach Ganzzahl: Schieben um `1085 - e` mit Rundebit und Klebebit.  Alle Rechenwege kommen mit `rq0..rq4`, `r8..r13` ohne Stapel aus (Kontext r8/r10/r11 auf dem Stapel).
+* **Aenderung am Modell (nicht vom Plan gefordert, deshalb hier begruendet):** `fldil`/`fldiq` akzeptieren als Registerpaar `rr` nur gerade Nummern bis 12 und als Vierfachregister nur Vielfache von 4 bis 8; `rr14` und `rq12` sind `SIGINS`
+  (wie schon `fldctl`: `r14` und `r15` liegen im Trap-Rahmen nicht nebeneinander, `r15` ist der gesicherte Benutzerstapelzeiger bei `rp+16`).  `c1` erzeugt nur `rr0/rr2` (gemessen: `a2.s`), `modf` benutzt `rq0`.  Ausserdem prueft das Modell
+  die Registernummer **vor** der Umwandlung (`SIGINS` vor `SIGFPT`); vorher kam bei falscher Nummer und zugleich unmoeglicher Zahl `SIGFPT`.  Sonst ist das Modell unveraendert (Rundung, Grenzen, 7FF, Null).
+* **Groesse (gemessen):** Modul 1 968 B (U2: 1 002 B), dazu der Haken 32 B: **2 000 B** Emulator (Grenze 2 048 B).  Kurzsprung/`calr`-Umstellung (`calr` statt `call`, 39 Stellen -> -78 B) und gemeinsame Sprungstummel fuer `jr` (-46 B)
+  waren noetig; ohne sie waeren es 2 120 B gewesen.  Die Marken `res`, `neg`, `sc`, `shl`, `pack`, `pz` sind im Gast-`as` Befehls-/Schluesselwoerter (Fehler "syntax error" beim Kernelbau): umbenannt (`rslt ngl scx shlp pak pzr`).
+* **Pruefung (gemessen):**
+  * Host (`tests/test_plus_fpemu.py`, FP_STUFE=3, der echte Assemblercode auf dem Z8000-Kern, bitgleich zum Modell einschliesslich Register, `ps`, `pc`, Speicher): je Rechenbefehl 2 000 Paare der Registerform (`M.vektoren`: Gleichstand, Ausloeschung,
+    Exponentengrenzen, Nullen) + 200 Faelle mit 7FF-/Denormaloperanden + 666 spaerliche Paare fuer Gleichstand und Klebebit bei `fadd`/`fsub`; je Speicherform `d` und `s` 2 000 Paare mit `@Rn`, `DA`, `x(Rn)`; `fldil`/`fldiq` 2 000 Ganzzahlen in
+    Registerrichtung und ~2 000 Doubles (Gleichstaende .5, Grenzen, 7FF, Rundungsarten) in Gegenrichtung; Registergrenzen (`rr14`, `rq12`, ungerade) -> `SIGINS`.  Bei jedem `SIGFPT` ist Ziel, Speicher, `user` und Flags unveraendert (Vergleich des ganzen Zustands).
+  * 12 gezielte Verderbungen des Assemblers (`test_mutanten_werden_rot`: Addition/Subtraktion, Vorzeichen bei `fsub`, Schleifenzaehler von `fmul`/`fdiv`, Quotientenbit, Klebebit beim Ausrichten und bei `fmul`/`fdiv`, Rundung bei Gleichstand,
+    Negieren bei `fldil`, Gleichstand bei `fldiq`, Bereichspruefung, Rundungsart) werden alle rot.  *Nicht* verderbbar: ein Klebebit fuer Abstand >= 64 (aequivalent, das Modell rundet gleich).
+  * Gast (Kernel `plus-u3`): Job `fp` 1 500 + 300 gemischte Faelle gleich dem Modell (128 s); Job `fpa` (Stufe 3 der Testreihe) 16 Gruppen zu **2 000 Faellen je Befehlsform** (vier Rechenbefehle x Register/`d`/`s` und `fldil`/`fldiq` x beide Richtungen,
+    insgesamt 32 000 Faelle) gleich dem Modell (649 s Wanduhr); alle 17 Tests auf `plus-u2` rot.  `fork`, `exec` (Zustand geloescht, `user` = 2) und Prozesswechsel im Job `fp` wie bei U2.
+  * Regression auf `plus-u3`: Stufe 1 26/26, Stufe 2 63/63; Stapel 332 B (`g2`) und 296 B (`fpa`).  Stufe 3 gehoert zu U5, nicht gelaufen.

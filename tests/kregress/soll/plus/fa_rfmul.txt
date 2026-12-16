@@ -1,0 +1,9 @@
+g13_3 chunk 0 done 242 sigins 0 other 8 5B56A90E
+g13_3 chunk 1 done 244 sigins 0 other 6 4E39DCD1
+g13_3 chunk 2 done 248 sigins 0 other 2 D2FC6202
+g13_3 chunk 3 done 241 sigins 0 other 9 D6010890
+g13_3 chunk 4 done 247 sigins 0 other 3 5C2BC690
+g13_3 chunk 5 done 246 sigins 0 other 4 761E46E6
+g13_3 chunk 6 done 249 sigins 0 other 1 3C1E6DB5
+g13_3 chunk 7 done 244 sigins 0 other 6 93119912
+end: ok

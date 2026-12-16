@@ -1,0 +1,9 @@
+g14_0 chunk 0 done 193 sigins 0 other 57 7A919BDA
+g14_0 chunk 1 done 200 sigins 0 other 50 11CAD6B7
+g14_0 chunk 2 done 189 sigins 0 other 61 41307E61
+g14_0 chunk 3 done 185 sigins 0 other 65 89B0DB42
+g14_0 chunk 4 done 186 sigins 0 other 64 993B2520
+g14_0 chunk 5 done 196 sigins 0 other 54 6C37F513
+g14_0 chunk 6 done 198 sigins 0 other 52 5E8E37B3
+g14_0 chunk 7 done 192 sigins 0 other 58 1E6ADF1A
+end: ok

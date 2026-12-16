@@ -19,7 +19,7 @@ SOLL = PROJECT_ROOT / "tests" / "kregress" / "soll" / "plus" / "fp.txt"
 
 def test_soll_ist_vom_modell():
     """the checked-in expected output is exactly what the model computes (stage 2 = the kernel without arithmetic)"""
-    assert SOLL.read_text() == "\n".join(fptest.zeilen(2)) + "\n"
+    assert SOLL.read_text() == "\n".join(fptest.zeilen(3)) + "\n"
 
 
 def test_soll_deckt_die_klassen_ab():
@@ -28,8 +28,21 @@ def test_soll_deckt_die_klassen_ab():
     for t in z:
         st[t[2]] = st.get(t[2], 0) + 1
     assert len(z) == fptest.NCASE + fptest.NRAW
-    assert st["0"] > 700 and st["4"] > 700 and st.get("8", 0) >= 3, st       # done / SIGINS / SIGFPT (SIGBUS cannot occur in a MUTOS process)
+    assert st["0"] > 700 and st["4"] > 300 and st.get("8", 0) >= 3, st       # done / SIGINS / SIGFPT (SIGBUS cannot occur in a MUTOS process)
     assert len({t[3] for t in z}) > 1700                                       # the hashes differ: the cases differ
+
+
+def test_gruppen_soll_dateien():
+    """the Soll files of the 16 group tests of job fpa exist and start with what the model computes (first chunk of 250; the whole file is
+    compared by the guest run)"""
+    assert len(fptest.GRUPPEN) == 16 and fptest.N_GRUPPE >= 2000
+    for n, kd, sb in fptest.GRUPPEN:
+        z = (SOLL.parent / ("fa_%s.txt" % n)).read_text().splitlines()
+        assert len(z) == (fptest.N_GRUPPE + 249) // 250 + 1 and z[-1] == "end: ok"
+        assert z[0].split()[:3] == ["g%d_%d" % (kd, sb), "chunk", "0"]
+    # the first chunk can be recomputed completely for one group
+    kd, sb = 13, 3
+    assert (SOLL.parent / "fa_rfmul.txt").read_text().splitlines()[0] == fptest.gruppe(kd, sb, 250)[0]
 
 
 def test_stufe3_aendert_nur_die_rechenbefehle():

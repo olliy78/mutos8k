@@ -1,0 +1,9 @@
+g12_2 chunk 0 done 191 sigins 0 other 59 2447E8A7
+g12_2 chunk 1 done 189 sigins 0 other 61 3C7A16B7
+g12_2 chunk 2 done 191 sigins 0 other 59 34E8F115
+g12_2 chunk 3 done 186 sigins 0 other 64 1A3DD7C1
+g12_2 chunk 4 done 183 sigins 0 other 67 7CBDEDB9
+g12_2 chunk 5 done 191 sigins 0 other 59 40AABEBA
+g12_2 chunk 6 done 192 sigins 0 other 58 0C4CF55C
+g12_2 chunk 7 done 187 sigins 0 other 63 2EAA1383
+end: ok

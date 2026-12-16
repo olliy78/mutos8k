@@ -20,8 +20,13 @@ NOP = 0x8D07
 
 
 class Gen:
-    def __init__(self):
-        self.seed = 64
+    def __init__(self, seed=64, fkind=-1, fsub=-1):
+        self.seed = seed
+        self.fkind = fkind          # group mode: forced instruction kind and forced operation / direction (-1 = random)
+        self.fsub = fsub
+
+    def pick(self, m):
+        return self.fsub if self.fsub >= 0 else self.rn(m)
 
     def rnd(self):
         self.seed = (self.seed * 69069 + 1) & 0xFFFFFFFF
@@ -93,7 +98,7 @@ def mem(g, f, b, w1):
 
 
 def gins(g, f):
-    k = g.rn(19)
+    k = g.fkind if g.fkind >= 0 else g.rn(19)
     a = g.rn(8)
     b = g.rn(8)
     f.nw = 2
@@ -120,30 +125,30 @@ def gins(g, f):
         c = 2 * g.rn(7)
         ins[0], ins[1] = 0x8F58, 0xC001 | (c << 8)
     elif k == 8:
-        fl = g.rn(2)
+        fl = g.pick(2)
         mem(g, f, 4, (0x8003 if fl else 0x8001) | (a << 8))
     elif k == 9:
-        fl = g.rn(2)
+        fl = g.pick(2)
         mem(g, f, 0xC, (0x8003 if fl else 0x8001) | (a << 8))
     elif k == 10:
-        fl = g.rn(2)
+        fl = g.pick(2)
         mem(g, f, 4, (0x8093 if fl else 0x8091) | (a << 8))
     elif k == 11:
-        op = g.rn(4)
+        op = g.pick(4)
         mem(g, f, 4, 0x4083 + (op << 4) + (a << 8))
     elif k == 12:
-        op = g.rn(4)
+        op = g.pick(4)
         mem(g, f, 4, 0x4081 + (op << 4) + (a << 8))
     elif k == 13:
-        op = g.rn(4)
+        op = g.pick(4)
         ins[0], ins[1] = 0x8E04 | (a << 4), 0x4080 + (op << 4) + (b << 8)
     elif k == 14:
         n = 2 * g.rn(7)
-        fl = g.rn(2)
+        fl = g.pick(2)
         ins[0], ins[1] = 0x8F00 | (a << 4) | (8 if fl else 0), 0x8021 | (n << 8)
     elif k == 15:
         n = 4 * g.rn(3)
-        fl = g.rn(2)
+        fl = g.pick(2)
         ins[0], ins[1] = 0x8F00 | (a << 4) | (8 if fl else 0), 0x8023 | (n << 8)
     elif k == 16:
         ins[0], ins[1] = 0x8E04 | (a << 4), 0x80A0 | (b << 8)
@@ -222,7 +227,7 @@ def rechne(f, stufe):
     return sig, h
 
 
-def zeilen(stufe=2):
+def zeilen(stufe=3):
     g = Gen()
     z = ["odd: ok"]
     for i in range(NCASE):
@@ -233,6 +238,31 @@ def zeilen(stufe=2):
         z.append("r %d %d %08X" % (i, sig, h))
     z += ["fork_child: ok", "fork_parent: ok", "exec: ok", "switch_child: ok", "switch_parent: ok", "end: ok"]
     return z
+
+
+def gruppe(kind, sub, n, stufe=3):
+    """expected output of `kfq g KIND SUB N`: chunk lines of 250 cases (counts of done / SIGINS / other signals and a hash of the case hashes)"""
+    g = Gen(1000 + kind * 16 + sub, kind, sub)
+    z = []
+    for ci in range((n + 249) // 250):
+        sg = [0, 0, 0]
+        hh = 0
+        for i in range(250):
+            if ci * 250 + i >= n:
+                break
+            sig, h = rechne(mkfall(g, False), stufe)
+            sg[0 if sig == 0 else 1 if sig == 4 else 2] += 1
+            hh = mix(hh, h)
+        z.append("g%d_%d chunk %d done %d sigins %d other %d %08X" % (kind, sub, ci, sg[0], sg[1], sg[2], hh))
+    z.append("end: ok")
+    return z
+
+
+# the heavy groups of stage 3 of the test (job fpa): (name, kind, sub): per instruction N_GRUPPE cases
+N_GRUPPE = 2000
+GRUPPEN = [("%s%s" % (fam, op), kind, i)
+           for fam, kind in (("r", 13), ("d", 11), ("s", 12))
+           for i, op in enumerate(("fadd", "fsub", "fdiv", "fmul"))] + [("il_st", 14, 0), ("il_ld", 14, 1), ("iq_st", 15, 0), ("iq_ld", 15, 1)]
 
 
 def fall_zeigen(name, index, stufe):
@@ -251,7 +281,7 @@ def fall_zeigen(name, index, stufe):
 
 
 if __name__ == "__main__":
-    stufe = 2
+    stufe = 3
     a = sys.argv[1:]
     if "--stufe" in a:
         i = a.index("--stufe")
@@ -259,5 +289,7 @@ if __name__ == "__main__":
         del a[i:i + 2]
     if a and a[0] == "soll":
         print("\n".join(zeilen(stufe)))
+    elif a and a[0] == "gruppe":
+        print("\n".join(gruppe(int(a[1]), int(a[2]), int(a[3]), stufe)))
     elif a and a[0] == "fall":
         fall_zeigen(a[1], int(a[2]), stufe)

@@ -13,7 +13,7 @@ Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegm
 | 023C, 023E..0255 | 2 + 24 B | Zeiger auf die Kerneltabelle (`ps`/`pstat`), Kennzeichenkette `M8KID` | `ps`, `pstat`, `uname`, `M8KBOOT` lesen diese Adressen | nein | `kernel/h/m8kc.h`, Plan 47 §7 |
 | 0000..8F4F | 36 688 B | Text + initialisierte Daten (Original 36 288 B bis 8DC0); `fdpad` (140 B) ist entfernt, Rest `lagepad` 4 B | Linker (`kernel/plus/Makefile`) | ja (schwimmt) | *gemessen*: BSS-Beginn 8F50H (`gastbau.py alles`, 2026-12-15) |
 | 8F50..D0DC | 16 780 B | BSS: u. a. Puffer 20 x 512, Pufferkoepfe 20 x 24, Inodes 50 x 74, Dateien 50 x 8, `proc` 30 x 28, `coremap`/`swapmap`, `slpque`, tty | Linker; Reihenfolge `kernel/plus/bss.s` | ja (schwimmt) | *gemessen* ebd. |
-| **D0DC..E536** | **5 210 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** (Plan 61 M0b: >= 4 096 B verlangt) | -- | -- | *gemessen*: `BSS_GRENZE` = E536 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`); Lauf mit Schreibwache ueber D18C..E535: 0 Treffer (`tests/test_plus_seg0.py`) |
+| **D0DC..E536** (Stand M0b; nach Plan 64 U3 D8AC..E536 = 3 210 B, §8) | **5 210 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** (Plan 61 M0b: >= 4 096 B verlangt) | -- | -- | *gemessen*: `BSS_GRENZE` = E536 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`); Lauf mit Schreibwache ueber D18C..E535: 0 Treffer (`tests/test_plus_seg0.py`) |
 | E536..E856 | 800 B | feste Objekte aus `kernel/plus/abs.s`: `cfreelist` E536, `ttyhw` E53A, `ttyobuf` 4 x 80 E572, `lpt` E6B2, `lpbuf` 256 E6E6, `lpmbx` E7E6, **Plattennachricht ("Postfach") `rkmbox` E802**, `fdbuf` E810, `fdmbx` E828, `fdu` E836, Zellen `nofault` E846 / `nofhdl` E848 / `fpcell` E84A, `mapq` E84C, `mapbusy` E854; `absend` E856 (Ende des Loeschens in `start`) | `abs.s` | ja, mit `abs.s`, `BSS_GRENZE`, Testwerkzeugen (`seg0karte.py`) | *gemessen*: Boot, Arbeitstests, Regression Stufe 1-3 (siehe §6) |
 | E856..E860 | 10 B | frei | -- | -- | *abgeleitet* |
 | E860..EB70 | 784 B | Zeichenbloecke `cfree` (49 x 16 B; 16 B ausgerichtet, `CROUND`) | `abs.s` | ja | `kernel/plus/README.md` |
@@ -23,7 +23,7 @@ Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegm
 | FC00..FFFF | 1 024 B | laufendes `u` (bis +15C) und **Kernelstapel** (waechst von 0000 abwaerts in `u_fparea`) | `u` fest (Kernel-C, `abs.s`) | nein | `kernel/h/user.h` |
 
 Der frueher als "frei" gefuehrte Bereich D8A0..EB7F (4 832 B) ist durch den Umzug fast ganz aufgegangen: der feste Block (1 594 B) liegt jetzt bei E536..EB70; davor die Reserve.
-Kernelfreier Platz insgesamt: 5 210 B + 10 + 16 B, **alles** davon fuer Code, Daten und BSS nutzbar, soweit sie vor E536 liegen (Grenze `BSS_GRENZE`).
+Kernelfreier Platz insgesamt (Stand M0b; nach Plan 64 U3 siehe §8): 5 210 B + 10 + 16 B, **alles** davon fuer Code, Daten und BSS nutzbar, soweit sie vor E536 liegen (Grenze `BSS_GRENZE`).
 
 ## 2. Wer kennt die festen Adressen? (M0b Schritt 1, 2026-12-15)
 
@@ -66,7 +66,7 @@ Wert als dem Muster = Stapel reicht mindestens so tief).
 
 ## 4. Absehbarer Bedarf (*Annahme*, Schaetzung; wird je Plan gemessen)
 
-| Vorhaben | Text/Daten/BSS (zusammenhaengend, gegen die 5 210 B Reserve) | feste Bereiche (`abs.s`) |
+| Vorhaben | Text/Daten/BSS (zusammenhaengend, gegen die Reserve: 5 210 B bei M0b, 3 210 B nach Plan 64 U3, siehe §8) | feste Bereiche (`abs.s`) |
 |---|---|---|
 | Plan 61 M3/M4 u-Slot-Umbau, Erkennung, Zaehler | 300..600 B | -- |
 | Plan 61 M6 Zusatzpuffer (nur EM1024) | ~100 B Code | 3 752 B in EC00..FBFF (nur EM1024) |
@@ -76,7 +76,7 @@ Wert als dem Muster = Stapel reicht mindestens so tief).
 | Plan 53 Fehlerbehebungen | je wenige Bytes | -- |
 | **Summe** | **~1,1..2,2 KB** | ~0,6 KB (+3,75 KB nur EM1024) |
 
-Die Reserve (5 210 B) deckt die Summe mit grossem Abstand; neue feste Bereiche (Tabelle fuer den Plattencache) gehen in die `abs.s`-Zone unter EB80 (dort sind noch 26 B frei) oder
+*Stand M0b:* die Reserve (5 210 B) deckte die Summe mit grossem Abstand; seit Plan 64 U3 sind es 3 210 B (§8), die Summe (1,1..2,2 KB, *Annahme*) passt weiterhin; neue feste Bereiche (Tabelle fuer den Plattencache) gehen in die `abs.s`-Zone unter EB80 (dort sind noch 26 B frei) oder
 als gewoehnliche BSS-Variable in die Reserve.
 
 ## 5. Umsetzung (Plan 61 M0b, 2026-12-15)
@@ -103,9 +103,19 @@ als gewoehnliche BSS-Variable in die Reserve.
 * **`test_plus_cpa*`** (K1520_PLUS_KERNEL = dieser Kernel): erster Lauf 90 Tests ohne Fehler bis zur Zeitgrenze, der Rest in drei Teilen: 35 und 38 Tests gruen, 40 Tests gruen (4896 s); zusammen 203 Tests ohne Fehler.
 * Stapel: unveraendert gegenueber §3 (Messung am Kernel davor; der Umzug aendert keinen Aufrufweg).
 
-## 8. Plan 64 U2: Gleitkomma-Emulator im Kernel (2026-12-16)
+## 8. Plan 64 U2/U3: Gleitkomma-Emulator im Kernel (2026-12-17)
 
-* Text + Daten **37 722 B** (0000..935A), +1034 B gegen den Stand von Plan 61 M0b (36 688 B): `fpemu.o` 1002 B (`kernel/plus/fpemu.s`, Text), Haken in `trap.o` 32 B.  BSS 935A..D4E6 (16 780 B, unveraendert); Grenze E536.
-* **Reserve 4 176 B** (D4E6..E536; vorher 5 210 B); die Forderung von M0b (>= 4 096 B) ist knapp erfuellt.  U3 (Rechenwerk, geschaetzt 800-1000 B) bringt sie auf rund 3,2-3,4 KB, unter den Bedarf von Plan 61/50/51 (1,1-2,2 KB)
-  bleibt noch Platz; die 2-KB-Grenze fuer den Emulator wird dabei fast erreicht.
-* Stapel: Job `fp` 296 B (kleiner als der Hoechstwert 332 B von `g2`), der Emulator selbst <= 30 B ab Eintritt.  Keine festen Adressen: der Emulator benutzt `_u`/`_copyin`/`_copyout` ueber Symbole.
+**Gemessen** (`gastbau.py bauen`, Kernel `disks/gebaut/mutos_1216.plus-u3`, sha256 `54d3dfc0...0088`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E536 |
+|---|---|---|---|
+| Plan 61 M0b (`plus-m0b`) | 36 688 B (8F50) | D0DC | 5 210 B |
+| Plan 64 U2 (`plus-u2`) | 37 722 B (935A) | D4E6 | 4 176 B |
+| Plan 64 U3 (`plus-u3`) | **38 688 B (9720)** | **D8AC** | **3 210 B** |
+
+* Der Emulator belegt **2 000 B**: Modul `fpemu.o` 1 968 B (`kernel/plus/fpemu.s`) + Haken in `trap.o` 32 B (Text+Daten U2 -> U3: +966 B = 1 968 - 1 002).  Grenze des Plans: 2 048 B, also 48 B frei.  Keine BSS-Zelle (der Zustand liegt in `u`).
+* **Reserve nach U3: 3 210 B** (D8AC..E536).  Das ist weniger als die 4 096 B, die der Abschluss von M0b als Mindestreserve verlangt hatte, und mehr als der geschaetzte Bedarf der Plaene 61/50/51 (1,1..2,2 KB, *Annahme*, §4);
+  nach Abzug dieses Bedarfs bleiben (Annahme) mindestens 1,0 KB.  Die Reihenfolge Gleitkomma vor Plattencache (Plan 64 3b.6) ist damit eingehalten; der Plattencache (400..800 B) passt.
+* **Stapel** (*gemessen*, `seg0_messung.py last --job ...` auf `plus-u3`, Abzug nach jedem Befehl): Job `g2` **332 B** (unveraendert gegen M0b), Job `fpa` (alle Rechen- und Wandlungsbefehle mit Fehlerfaellen) **296 B**; verfuegbar sind 532 B.
+  Der Emulator selbst braucht ab Eintritt hoechstens **32 B** (Host-Harness, tiefste Stapelstelle ueber 8000 Faelle aller Rechen- und Wandlungsbefehle, einschliesslich Rahmen von 6 B) und beim Zugriff auf Benutzerdaten
+  `copyin`/`copyout` (je 8 B Aufrufrahmen, an flachen Stellen).  Nicht gemessen: ein Lauf mit gleichzeitiger Last auf allen Ebenen (Swap-Last gleichzeitig mit Gleitkomma).

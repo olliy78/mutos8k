@@ -1,0 +1,9 @@
+g11_0 chunk 0 done 249 sigins 0 other 1 7F3A1A64
+g11_0 chunk 1 done 242 sigins 0 other 8 740A19C8
+g11_0 chunk 2 done 249 sigins 0 other 1 76207D88
+g11_0 chunk 3 done 250 sigins 0 other 0 7486330B
+g11_0 chunk 4 done 244 sigins 0 other 6 13E0E92C
+g11_0 chunk 5 done 247 sigins 0 other 3 FA8C7924
+g11_0 chunk 6 done 244 sigins 0 other 6 63786F04
+g11_0 chunk 7 done 249 sigins 0 other 1 6BDFE0B2
+end: ok

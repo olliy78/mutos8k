@@ -1,0 +1,9 @@
+g12_1 chunk 0 done 236 sigins 0 other 14 CECD022E
+g12_1 chunk 1 done 236 sigins 0 other 14 44D4B9E6
+g12_1 chunk 2 done 227 sigins 0 other 23 AD177DE9
+g12_1 chunk 3 done 232 sigins 0 other 18 69DB4326
+g12_1 chunk 4 done 235 sigins 0 other 15 3A3F558B
+g12_1 chunk 5 done 231 sigins 0 other 19 12C4F07A
+g12_1 chunk 6 done 225 sigins 0 other 25 F825B004
+g12_1 chunk 7 done 233 sigins 0 other 17 46C6C3A1
+end: ok

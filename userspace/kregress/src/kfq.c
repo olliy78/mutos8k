@@ -21,7 +21,7 @@ unsigned code[96];
 long seed;
 int env[3];		/* jmp_buf of the MUTOS libc: 3 words (return address, sp, fp) */
 int sig;
-int dbg;		/* debug: print the details of the last case */
+int dbg, quiet;		/* debug: print the details of the last case */
 
 #define NCASE	1500
 #define NRAW	300
@@ -103,6 +103,7 @@ unsigned *w;
 
 int ins[3];
 int nw;
+int fkind, fsub;	/* group mode: forced instruction kind and forced sub-choice (operation / direction), -1 = random */
 int skipreg;	/* register that holds an operand address (form @Rn): not hashed */
 
 /* memory operand: form 0 @Rn, 1 DA, 2 x(Rn); EA = qmem + 0..8 (odd too).  There is no unmapped address in a MUTOS process (the whole 64 KB segment is
@@ -136,12 +137,23 @@ int w0, b, w1;
 	}
 }
 
+pick(m)
+int m;
+{
+	if (fsub >= 0)
+		return fsub;
+	return rn(m);
+}
+
 /* choose and encode one instruction of the "kinds" (plan 64 section 4 of the test) */
 gins()
 {
 	int k, a, b, c, op, f, n;
 
-	k = rn(19);
+	if (fkind >= 0)
+		k = fkind;
+	else
+		k = rn(19);
 	a = rn(8);
 	b = rn(8);
 	nw = 2;
@@ -156,14 +168,14 @@ gins()
 	case 5: ins[0] = 0x8E04; ins[1] = 0xC640 + (2 * rn(4)); break;			/* fsetmode */
 	case 6: c = 2 * rn(7); ins[0] = 0x8F50; ins[1] = 0xC001 + (c << 8); break;	/* fldctl rr,user */
 	case 7: c = 2 * rn(7); ins[0] = 0x8F58; ins[1] = 0xC001 + (c << 8); break;	/* fldctl user,rr */
-	case 8: f = rn(2); mem(0, 4, (f ? 0x8003 : 0x8001) + (a << 8)); break;		/* fldd / flds load */
-	case 9: f = rn(2); mem(0, 0xC, (f ? 0x8003 : 0x8001) + (a << 8)); break;	/* fldd / flds store */
-	case 10: f = rn(2); mem(0, 4, (f ? 0x8093 : 0x8091) + (a << 8)); break;	/* fnegd / fnegs */
-	case 11: op = rn(4); mem(0, 4, 0x4083 + (op << 4) + (a << 8)); break;		/* faddd .. fdivd (U3) */
-	case 12: op = rn(4); mem(0, 4, 0x4081 + (op << 4) + (a << 8)); break;		/* fadds .. fdivs (U3) */
-	case 13: op = rn(4); ins[0] = 0x8E04 + (a << 4); ins[1] = 0x4080 + (op << 4) + (b << 8); break;	/* fadd f,f (U3) */
-	case 14: n = 2 * rn(7); f = rn(2); ins[0] = 0x8F00 + (a << 4) + (f ? 8 : 0); ins[1] = 0x8021 + (n << 8); break;	/* fldil (U3) */
-	case 15: n = 4 * rn(3); f = rn(2); ins[0] = 0x8F00 + (a << 4) + (f ? 8 : 0); ins[1] = 0x8023 + (n << 8); break;	/* fldiq (U3) */
+	case 8: f = pick(2); mem(0, 4, (f ? 0x8003 : 0x8001) + (a << 8)); break;		/* fldd / flds load */
+	case 9: f = pick(2); mem(0, 0xC, (f ? 0x8003 : 0x8001) + (a << 8)); break;	/* fldd / flds store */
+	case 10: f = pick(2); mem(0, 4, (f ? 0x8093 : 0x8091) + (a << 8)); break;	/* fnegd / fnegs */
+	case 11: op = pick(4); mem(0, 4, 0x4083 + (op << 4) + (a << 8)); break;		/* faddd .. fdivd (U3) */
+	case 12: op = pick(4); mem(0, 4, 0x4081 + (op << 4) + (a << 8)); break;		/* fadds .. fdivs (U3) */
+	case 13: op = pick(4); ins[0] = 0x8E04 + (a << 4); ins[1] = 0x4080 + (op << 4) + (b << 8); break;	/* fadd f,f (U3) */
+	case 14: n = 2 * rn(7); f = pick(2); ins[0] = 0x8F00 + (a << 4) + (f ? 8 : 0); ins[1] = 0x8021 + (n << 8); break;	/* fldil (U3) */
+	case 15: n = 4 * rn(3); f = pick(2); ins[0] = 0x8F00 + (a << 4) + (f ? 8 : 0); ins[1] = 0x8023 + (n << 8); break;	/* fldiq (U3) */
 	case 16: ins[0] = 0x8E04 + (a << 4); ins[1] = 0x80A0 + (b << 8); break;		/* an unknown function of the class: SIGINS */
 	case 17: ins[0] = 0x8E24 + (a << 4); ins[1] = 0xC031 + (b << 8); break;		/* fsettrap: SIGINS */
 	case 18: ins[0] = 0x8E04 + (a << 4); ins[1] = 0x80D0 + (b << 8); break;		/* SIGINS */
@@ -275,7 +287,8 @@ int idx, raw;
 	mix(sig ? 0 : (qflg & 0xF0));
 	for (i = 0; i < 12; i++)
 		mix(qmem[i]);
-	printf("%s %d %d %04x%04x\n", name, idx, sig, (unsigned)((h >> 16) & 0xFFFFL), (unsigned)(h & 0xFFFFL));
+	if (!quiet)
+		printf("%s %d %d %04x%04x\n", name, idx, sig, (unsigned)((h >> 16) & 0xFFFFL), (unsigned)(h & 0xFFFFL));
 	if (dbg) {
 		printf("ins %04x %04x %04x nw %d sig %d flg %x skip %d\n", ins[0], ins[1], ins[2], nw, sig, qflg, skipreg);
 		for (i = 0; i < 36; i++)
@@ -285,7 +298,8 @@ int idx, raw;
 		for (i = 0; i < 12; i++)
 			printf("m%d %04x\n", i, qmem[i]);
 	}
-	fflush(stdout);	/* a hang or crash must leave the lines so far in the file */
+	if (!quiet)
+		fflush(stdout);	/* a hang or crash must leave the lines so far in the file */
 }
 
 copy(to, from, n)
@@ -325,6 +339,30 @@ char **argv;
 	int i, p, st, q1[2], q2[2];
 	char c;
 
+	if (argc > 4 && argv[1][0] == 'g') {	/* group mode: kfq g KIND SUB N  = N cases of one instruction kind with one operation (SUB), summary lines */
+		int k, n, sg[3], ci;
+		long hh;
+
+		fkind = atoi(argv[2]);
+		fsub = atoi(argv[3]);
+		n = atoi(argv[4]);
+		seed = 1000L + fkind * 16 + fsub;
+		for (ci = 0; ci * 250 < n; ci++) {
+			sg[0] = sg[1] = sg[2] = 0;
+			hh = 0;
+			for (i = 0; i < 250 && ci * 250 + i < n; i++) {
+				quiet = 1;
+				runcase("g", ci * 250 + i, 0);
+				sg[sig == 0 ? 0 : sig == 4 ? 1 : 2]++;
+				hh = (hh << 5) | ((hh >> 27) & 31L);
+				hh ^= h;
+			}
+			printf("g%d_%d chunk %d done %d sigins %d other %d %04x%04x\n", fkind, fsub, ci, sg[0], sg[1], sg[2], (unsigned)((hh >> 16) & 0xFFFFL), (unsigned)(hh & 0xFFFFL));
+			fflush(stdout);
+		}
+		printf("end: ok\n");
+		exit(0);
+	}
 	if (argc > 2 && argv[1][0] == 'd') {	/* debug: kfq d N  runs the cases 0..N and prints the details of case N */
 		int n;
 
@@ -349,6 +387,7 @@ char **argv;
 	}
 	signal(14, 0);
 	alarm(650);	/* a hung test ends the program (the lines printed so far stay in the file) instead of the whole session */
+	fkind = fsub = -1;
 	seed = 64L;
 	/* ordinary word access at an odd address ignores bit 0 (CPU); the emulator follows that */
 	qmem[0] = 0x1234; qmem[1] = 0x5678;

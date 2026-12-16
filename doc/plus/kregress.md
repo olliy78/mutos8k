@@ -799,3 +799,12 @@ Zustand muss unveraendert sein).  *Gemessen* 2026-12-16: 74 s (Gast), gleich dem
   (der Test braucht jetzt etwa 70 s Gastzeit von 400 s Alarm).
 * **Falle des Testprogramms** (*gemessen*): `longjmp` der libc laeuft die Rahmenkette ab `r14` ab; mit dem Zufallswert in `r14` hing es in einer Schleife (Fall 945).  Das Programm benutzt darum `qlong` (`kfq1.s`).
 * `bauen` speichert kein Programm mehr, wenn `cc`/`as`/`ld` Fehler meldeten (`kregress.bau_fehler`, Test in `tests/test_plus_kregress.py`); vorher landete ein Programm mit undefinierten Symbolen als `fertig/*.bin`.
+
+### 13.1 Plan 64 U3: Rechenwerk und Wandlungen (2026-12-17)
+
+* Das Soll von `fp` kommt jetzt aus dem Modell mit `stufe=3` (die Rechenarten 11..15 liefern Ergebnisse statt `SIGINS`); das Programm ist dasselbe.
+* **Job `fpa`, Stufe 3, 16 Tests `fa_*`**: `kfq g KIND SUB N` fuehrt N = 2 000 Faelle **einer** Befehlsform aus (`r`/`d`/`s` = Registerform / `d`-Speicherform / `s`-Speicherform x `fadd fsub fdiv fmul`; `il_st il_ld iq_st iq_ld` = `fldil`/`fldiq`
+  nach Ganzzahl / aus Ganzzahl) und druckt je 250 Faelle eine Zeile (Zahl erledigt / SIGINS / andere Signale, Hash der Fallhashes); Soll `tests/kregress/soll/plus/fa_*.txt` aus `fptest.py gruppe`.  Gemessen: 649 s Wanduhr fuer alle 16
+  (je Gruppe etwa 40 s); die Frist je Befehl (3e9 Zyklen) ist weit genug, kein Eingriff noetig.  Weil es 11 Minuten dauert, steht der Job in Stufe 3 (nicht in Stufe 2); Aufruf einzeln:
+  `kregress.py lauf --stufe 3 --nur FP --kernel DATEI --referenz plus --arbeit DIR`.
+* Stufe 3 insgesamt (`--lage-kontrolle` usw.) gehoert zu U5.

@@ -1,5 +1,5 @@
 """Plan 62 O1: run-time profile (tools/plus/kopt_profil.py).  Host tests: evaluation of `cover report` text on a small constructed map and
-on the real map of the kernel as built (needs the host c2 = gcc -m32 and disks/gebaut/mutos_1216.plus-u2, else skipped).  The guest part
+on the real map of the kernel as built (needs the host c2 = gcc -m32 and disks/gebaut/mutos_1216.plus-u3, else skipped).  The guest part
 (`lauf`) is marked `gast`: it needs the emulator, exit 77 / skip without it."""
 import os
 import subprocess
@@ -11,7 +11,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kopt_profil as P  # noqa: E402
 
-BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-u2")
+BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-u3")
 KARTE = [(0x0000, "_vectors", "low"), (0x0100, "_a", "m1"), (0x0120, "_b", "m1"), (0x0200, "_c", "m2")]
 
 
@@ -54,11 +54,11 @@ def _gcc32():
         return False
 
 
-@pytest.mark.skipif(not (_gcc32() and os.path.isfile(BINAER)), reason="needs gcc -m32 (host c2) and disks/gebaut/mutos_1216.plus-u2")
+@pytest.mark.skipif(not (_gcc32() and os.path.isfile(BINAER)), reason="needs gcc -m32 (host c2) and disks/gebaut/mutos_1216.plus-u3")
 def test_echte_karte_passt_zum_kernel():
     k, ende = P.karte_plus(BINAER)
     d = {n: a for a, n, _ in k}
-    assert ende == 36070 and k[0][:2] == (0, "_vectors")
+    assert ende == 37036 and k[0][:2] == (0, "_vectors")
     assert len(k) == len({n for _, n, _ in k}) and [a for a, _, _ in k] == sorted(a for a, _, _ in k)
     # call csv / cret: the entry points are 14 B each and sit where the binary has the `ld`/`push` prologue (csv is called 230 times)
     assert d["csv"] == 0x610 and d["cret"] == 0x61E

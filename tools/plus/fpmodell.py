@@ -398,6 +398,8 @@ def _step(st, w, regs, fcw, mem, ops, stufe):
         if stufe >= 3 and cls == 0x8000 and fn == 2 and size in (1, 3) and b in (0, 8):   # fldil / fldiq (U3)
             quad = size == 3
             fa = freg(a)
+            if c > (8 if quad else 12) or c % (4 if quad else 2):      # rr: even, <= 12; rq: multiple of 4, <= 8 (rr14/rq12 reach r15, which is not contiguous in the frame)
+                raise Ins
             if b == 8:
                 st.f[fa] = int_zu_double(_signed(_rr(regs, c, quad), 64 if quad else 32))
             else:
