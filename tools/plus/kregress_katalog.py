@@ -43,6 +43,8 @@ JOBS = {
     "sw": {"wurzel": 1, "wpa": True, "kern": "alle", "wanduhr": 2400},
     # mem: its own session, because one more program on /mnt would change the expected file and block counts of the tests of g2
     "mem": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 900},
+    # fp (plan 64): the floating point emulation of the mutos-plus kernel; own session (one more program on /mnt), plus kernels only
+    "fp": {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 2400},
     "t2": {"wurzel": 2, "wpa": False, "kern": "alle", "wanduhr": 1500},
     "t3": {"wurzel": 3, "wpa": False, "kern": "plus", "wanduhr": 1500},
     "sw3": {"wurzel": 3, "wpa": True, "kern": "plus", "wanduhr": 2400},
@@ -55,7 +57,7 @@ JOBS = {
     "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "fp")       # start order: the longest first
 # stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
 LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
 LAGE_JOBS = ("s1", "la")
@@ -76,7 +78,7 @@ PLATTEN = {
 CMD_BIN = ("dd", "cmp", "cp", "echo")
 CMD_ETC = ("icheck", "dcheck")
 
-GRUPPEN = ("ALT", "BOOT", "PROC", "SIG", "PIPE", "MEM", "FS", "GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "BAU", "LAGE", "LAST")
+GRUPPEN = ("ALT", "BOOT", "PROC", "SIG", "PIPE", "MEM", "FS", "GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "BAU", "LAGE", "LAST", "FP")
 REFERENZEN = ("original", "plus")
 
 # files the ALT tests need on /mnt (gastbau.testdateien provides them; kernel headers come along as *.h)
@@ -206,6 +208,8 @@ def stufe2():
                   seit="Plan 60 R5"))
     # Plan 53 B1b (fault F5): the heap against the stack; the original kernel destroys the child ("accepted"/"destroyed"), mutos-plus answers ENOMEM
     k.append(test("brk", "MEM", 2, ["/mnt/kbrk >/tmp/brk 2>&1"], fertig=("kbrk",), job="mem", seit="Plan 53 B1b"))
+    # Plan 64 U2: floating point emulation (kfq.c + kfq1.s; expected output computed by tools/plus/fptest.py from the model, tests/kregress/soll/plus/fp.txt)
+    k.append(test("fp", "FP", 2, ["/mnt/kfq >/tmp/fp 2>&1"], fertig=("kfq",), job="fp", seit="Plan 64 U2"))
     k.append(test("kons1", "KONS", 2, kons_befehle(""), dateien=cmds, job="g2", seit="Plan 60 R5", normal=("zeit",), regel="kons"))
     k.append(test("kons2", "KONS", 2, kons2_befehle(""), dateien=cmds, job="g2", boot=2, seit="Plan 60 R5", normal=("zeit",), regel="kons"))
     # -- host check of all floppy images of a job after its last boot (the independent counterpart of icheck/dcheck: k1520disktool check --full)

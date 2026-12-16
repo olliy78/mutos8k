@@ -146,7 +146,7 @@ def quelle_sha(pfad):
 
 
 # test programs (userspace/kregress/src/NAME.c) that need further source files (assembler stubs) in the build
-EXTRA = {"kproc": ["kgetppid.s"]}
+EXTRA = {"kproc": ["kgetppid.s"], "kfq": ["kfq1.s"]}
 
 
 def quellhash(name):
@@ -160,6 +160,18 @@ def quellhash(name):
         b = open(os.path.join(SRC_DIR, f), "rb").read()
         h.update(f.encode() + b"\0" + str(len(b)).encode() + b"\0" + b)
     return h.hexdigest()
+
+
+BAU_FEHLER = ("Undefined:", "internal error", "cannot open", "Fatal error", "Can't find", "error exit", "multiply defined")
+
+
+def bau_fehler(text):
+    """Messages of cc/as/ld that mean the program is NOT usable although a binary file exists (ld writes one with undefined symbols).
+    -> the first matching marker or None."""
+    for m in BAU_FEHLER:
+        if m in (text or ""):
+            return m
+    return None
 
 
 def zeilen_regel(text):
@@ -770,6 +782,10 @@ def cmd_bauen(a):
         r = erg_[n]
         if r["err"].strip():
             print("%s: cc messages:\n%s" % (n, r["err"].strip()))
+        if bau_fehler(r["err"]):
+            print("FAILURE: %s: the build reported errors (%s), nothing stored" % (n, bau_fehler(r["err"])))
+            fehl += 1
+            continue
         if not r["bin"]:
             print("FAILURE: %s: no binary" % n)
             fehl += 1

@@ -245,8 +245,9 @@ def test_zustand_packen():
     z.f[3] = M.bits(2.5)
     z.user = 0x12345676
     by = z.packen()
-    assert len(by) == 72 and by[24:32] == struct.pack(">d", 2.5) and by[64:68] == bytes.fromhex("12345676")
+    assert len(by) == 72 and by[24:32] == struct.pack(">d", 2.5) and by[64:68] == bytes.fromhex("12345674")      # user XOR 2
     assert M.FPZustand.entpacken(by) == z
+    assert M.FPZustand.entpacken(bytes(72)).user == 2 and M.FPZustand().packen() == bytes(72)       # zeroed area = rz
 
 
 # ---------------------------------------------------------------- instruction level
@@ -367,7 +368,6 @@ def test_step_fehler_aendern_nichts():
 
     pruef(M.kodiere("fdiv", 0, 1), "SIGFPT")                                # division by zero
     pruef(M.kodiere("fldd", "load", 2, ("da", 0x2000)), "SIGBUS")           # not readable
-    pruef(M.kodiere("fldd", "load", 2, ("da", 0x101)), "SIGBUS")            # odd
     pruef(M.kodiere("fldd", "store", 0, ("da", 0x100)), "SIGBUS")           # not writable
     pruef(M.kodiere("fldd", "store", 0, ("da", 0x7F8 + 0x0)), "SIGBUS")     # crosses into the writable area edge: 7F8..800 is outside
     pruef(M.kodiere("fldd", "load", 2, ("da", 0xFFC)), "SIGBUS")            # crosses the end of the readable range
@@ -392,6 +392,20 @@ def test_step_fehler_aendern_nichts():
     mem.b[0x20:0x28] = struct.pack(">Q", 0x7FF0 << 48)
     snap = (list(st.f), st.user, list(regs), bytes(mem.b))
     pruef(M.kodiere("faddd", 0, ("da", 0x20)), "SIGFPT")
+
+
+def test_ungerade_adresse_wie_wortzugriff():
+    """plan 64 3c.4: bit 0 of an operand address is ignored like in every word access of the CPU"""
+    mem = M.Speicher()
+    mem.b[0x100:0x108] = struct.pack(">d", 2.5)
+    for a in (0x100, 0x101):
+        st = M.FPZustand()
+        assert M.step(st, M.kodiere("fldd", "load", 1, ("da", a)), [0] * 16, 0, mem)[0] == "ok" and st.f[1] == M.bits(2.5)
+    st.f[2] = M.bits(-1.5)
+    assert M.step(st, M.kodiere("fldd", "store", 2, ("da", 0x201)), [0] * 16, 0, mem)[0] == "ok"
+    assert mem.b[0x200:0x208] == struct.pack(">d", -1.5)
+    m2 = M.Speicher(lesbar=[(0, 0x200)], schreibbar=[(0, 0x200)])
+    assert M.step(st, M.kodiere("fldd", "load", 1, ("da", 0x1FD)), [0] * 16, 0, m2)[0] == "SIGBUS"     # words 1FC, 1FE ok, 200 not
 
 
 def test_step_nicht_emulierte_befehle_sind_sigins():

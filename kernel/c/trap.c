@@ -93,6 +93,12 @@ register unsigned ident;
 		pc += 2;
 		if (fuword(pc-4) == 0xF009 && u.u_signal[SIGINS] == 0)
 			goto out;
+#ifdef PLUSCFG
+		/* Plan 64 U2: floating point emulation (kernel/plus/fpemu.s): 0 = instruction done (frame pc and flags set), else the signal */
+		if ((i = fpemu(&r0, pc-4)) == 0)
+			goto out;
+		break;
+#endif
 		i = SIGINS;
 		break;
 

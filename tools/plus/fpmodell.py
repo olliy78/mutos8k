@@ -4,7 +4,7 @@ The model defines WHAT the assembler emulator (kernel/plus/, U2/U3) computes; th
 it word by word.  It is checked against Python float / fractions in tests/test_plus_fpmodell.py.
 
 Rules (owner decisions of plan 64 section 3b):
-  * Register = IEEE-754 binary64 bit pattern (int, 64 bit), big endian in memory.  f0..f7; `user` = 32-bit control cell.
+  * Register = IEEE-754 binary64 bit pattern (int, 64 bit), big endian in memory.  f0..f7; `user` = 32-bit control cell, stored as user XOR 2.
   * Arithmetic (fadd fsub fmul fdiv, float -> double widening, int -> double) rounds to nearest, ties to even (IEEE).
   * Conversion double -> long/quad follows the rounding mode in `user` (low nibble set by fsetmode: rn 0, rz 2, rp 4, rm 6):
     rz (bits 2..1 == 01) truncates, every other mode rounds to nearest/even (rp and rm are NOT implemented separately).
@@ -18,11 +18,13 @@ Rules (owner decisions of plan 64 section 3b):
     FCW (C=80 Z=40 S=20 V=10); all other FCW bits stay untouched.
   * float (binary32, big endian) only in flds/fadds/..: widened exactly (exponent 0 -> +0, exponent FF -> SIGFPT); stored
     rounded to nearest/even, overflow -> SIGFPT, underflow -> +0.
-  * Operand address of a memory form must be even (word access) and inside the user data; otherwise SIGBUS.  An unknown
+  * Operand addresses: word accesses ignore bit 0 of the address (as every word access of the CPU, plan 64 3c.4); an address outside the user
+    memory gives SIGBUS.  An unknown
     instruction, f8..f15, a misaligned rr/rq register or a non-table form gives SIGINS.  On any signal nothing (register,
     flag, memory) is changed.
 
-Instruction level: `step(st, words, regs, fcw, mem)` -> (status, new_fcw, nwords), see below.
+Instruction level: `step(st, words, regs, fcw, mem, stufe=3)` -> (status, new_fcw, nwords); stufe 2 = the kernel of plan 64 U2 (moves, compare,
+fldctl, fsetmode only: arithmetic and fldil/fldiq are SIGINS), stufe 3 = U3 complete.
 """
 import random
 import struct
@@ -231,7 +233,8 @@ def setze_flags(fcw, f):
 # ---------------------------------------------------------------- state
 
 class FPZustand:
-    """f0..f7 (64-bit patterns) and `user`.  Packed layout of u_fparea: f0..f7 big endian (64 bytes), user (4 bytes), 4 bytes reserve = 72 bytes."""
+    """f0..f7 (64-bit patterns) and `user` (the value the program sees; 2 after exec).  Packed layout of u_fparea: f0..f7 big endian (64 bytes),
+    the cell `user XOR 2` (4 bytes: a zeroed area means mode rz), 4 bytes reserve = 72 bytes (plan 64 3c.1)."""
 
     def __init__(self):
         self.f = [0] * 8
@@ -244,14 +247,14 @@ class FPZustand:
         return z
 
     def packen(self):
-        return struct.pack(">8QI4x", *self.f, self.user)
+        return struct.pack(">8QI4x", *self.f, self.user ^ USER_RESET)
 
     @classmethod
     def entpacken(cls, by):
         t = struct.unpack(">8QI4x", by)
         z = cls()
         z.f = list(t[:8])
-        z.user = t[8]
+        z.user = t[8] ^ USER_RESET
         return z
 
     def __eq__(self, o):
@@ -261,7 +264,10 @@ class FPZustand:
 # ---------------------------------------------------------------- instruction level
 
 class Speicher:
-    """test memory of the user program: bytearray, `lesbar` / `schreibbar` = list of (start, end) ranges; word aligned access only"""
+    """test memory of the user program: bytearray, `lesbar` / `schreibbar` = lists of (start, end) ranges.  Like every word access of a
+    program (the CPU clears bit 0 of the address, measured/documented: plan 64 3c.4) and like fuword/copyin, an access of n bytes at
+    address a is n/2 word accesses at (a & ~1) + 2k (16-bit wrap); each word is checked against the ranges.  Stores need read AND write
+    access to all words (the kernel probes by reading first), so nothing is written on a fault."""
 
     def __init__(self, size=0x10000, lesbar=None, schreibbar=None):
         self.b = bytearray(size)
@@ -269,21 +275,28 @@ class Speicher:
         self.schreibbar = schreibbar if schreibbar is not None else [(0, size)]
 
     @staticmethod
-    def _ok(bereiche, a, n):
-        return any(s <= a and a + n <= e for s, e in bereiche)
+    def _worte(a, n):
+        return [(a + 2 * k) & 0xFFFE for k in range(n // 2)]
+
+    @staticmethod
+    def _ok(bereiche, w):
+        return any(s <= w and w + 2 <= e for s, e in bereiche)
 
     def lesen(self, a, n):
-        if a & 1 or not self._ok(self.lesbar, a, n):
+        ws = self._worte(a, n)
+        if not all(self._ok(self.lesbar, w) for w in ws):
             raise MemFault
-        return bytes(self.b[a:a + n])
+        return b"".join(bytes(self.b[w:w + 2]) for w in ws)
 
     def pruefen_schreiben(self, a, n):
-        if a & 1 or not self._ok(self.schreibbar, a, n):
+        ws = self._worte(a, n)
+        if not all(self._ok(self.lesbar, w) and self._ok(self.schreibbar, w) for w in ws):
             raise MemFault
 
     def schreiben(self, a, by):
         self.pruefen_schreiben(a, len(by))
-        self.b[a:a + len(by)] = by
+        for k, w in enumerate(self._worte(a, len(by))):
+            self.b[w:w + 2] = by[2 * k:2 * k + 2]
 
 
 ARITH = {0x8: fadd, 0x9: fsub, 0xA: fdiv, 0xB: fmul}
@@ -305,7 +318,7 @@ def _rr_setzen(regs, n, quad, v):
         regs[n + i] = (v >> (16 * (k - 1 - i))) & 0xFFFF
 
 
-def step(st, words, regs, fcw, mem):
+def step(st, words, regs, fcw, mem, stufe=3):
     """Emulate one EPA instruction (what the kernel hook does).  `st` = FPZustand, `words` = instruction words (at least 3
     given, the instruction length is determined here), `regs` = CPU registers r0..r15 (list of 16 ints, r15 = user stack pointer),
     `fcw` = saved flag word, `mem` = Speicher.
@@ -316,7 +329,7 @@ def step(st, words, regs, fcw, mem):
     r2 = list(regs)
     ops = []                                    # deferred memory writes
     try:
-        n, f2 = _step(s2, words, r2, fcw, mem, ops)
+        n, f2 = _step(s2, words, r2, fcw, mem, ops, stufe)
         for a, by in ops:
             mem.pruefen_schreiben(a, len(by))
     except FPT:
@@ -332,7 +345,7 @@ def step(st, words, regs, fcw, mem):
     return "ok", f2, n
 
 
-def _step(st, w, regs, fcw, mem, ops):
+def _step(st, w, regs, fcw, mem, ops, stufe):
     w0, w1 = w[0], w[1]
     h = w0 >> 8
     a = (w0 >> 4) & 15
@@ -362,7 +375,7 @@ def _step(st, w, regs, fcw, mem, ops):
                 st.f[fa] = st.f[fs]
             elif cls == 0x8000 and fn == 9:                      # fneg f,f
                 st.f[fa] = st.f[fs] ^ SIGN
-            elif cls == 0x4000 and fn in ARITH:
+            elif cls == 0x4000 and fn in ARITH and stufe >= 3:
                 st.f[fa] = ARITH[fn](st.f[fa], st.f[fs])
             else:
                 raise Ins
@@ -375,12 +388,14 @@ def _step(st, w, regs, fcw, mem, ops):
         raise Ins
     if h == 0x8F:
         if (w1 & 0xF0FF) == 0xC001 and a == 5 and b in (0, 8):   # fldctl
+            if c % 2 or c > 12:                      # rr14 (r14 + stack pointer) is not contiguous in the frame: not supported
+                raise Ins
             if b == 0:
                 _rr_setzen(regs, c, False, st.user)
             else:
                 st.user = _rr(regs, c, False)
             return 2, fcw
-        if cls == 0x8000 and fn == 2 and size in (1, 3) and b in (0, 8):   # fldil / fldiq
+        if stufe >= 3 and cls == 0x8000 and fn == 2 and size in (1, 3) and b in (0, 8):   # fldil / fldiq (U3)
             quad = size == 3
             fa = freg(a)
             if b == 8:
@@ -415,7 +430,7 @@ def _step(st, w, regs, fcw, mem, ops):
         if load and cls == 0x8000 and fn == 9:                   # fnegd/fnegs
             st.f[fa] = _ld(mem, addr, dbl) ^ SIGN
             return n, fcw
-        if load and cls == 0x4000 and fn in ARITH:               # faddd ... fdivs
+        if load and cls == 0x4000 and fn in ARITH and stufe >= 3:   # faddd ... fdivs (U3)
             st.f[fa] = ARITH[fn](st.f[fa], _ld(mem, addr, dbl))
             return n, fcw
     raise Ins

@@ -293,7 +293,7 @@ def test_stufe0_r5_jobs_und_gruppen():
     import kregress
     import kregress_katalog as kat
     k = {t["name"]: t for t in kat.katalog()}
-    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM"}
+    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM", "FP"}
     assert all(t["job"] == "s1" and t["boot"] == 1 and t["kern"] == "alle" for t in k.values() if t["stufe"] == 1)     # stage 1 stays one boot
     assert all(k[n]["kern"] == "plus" for n in k if k[n]["job"] in ("t3", "sw3"))          # the original kernel cannot boot a type 3 root
     assert all(k[n]["boot"] == 2 for n in ("kons2", "t2kons2", "t3kons2"))
@@ -491,3 +491,14 @@ def test_pstat_p_lage_maskiert_adressabhaengige_spalten():
     c = a.replace("100 0 0 0 0", "100 0 7 0 0")                      # a nonzero LINK
     assert kregress._pstat_p_lage(kregress.normalisieren(t, a)) == kregress.normalisieren(t, c, True)
     assert kregress.normalisieren(t, a.replace(" 14 2 ", " 15 2 "), True) != kregress.normalisieren(t, a, True)   # NI still compared
+
+
+def test_bau_fehler_erkennt_unbrauchbare_programme():
+    """kregress bauen must not store a binary when cc/as/ld reported errors (a kfp with undefined symbols was stored once, plan 64 U2)"""
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+    import kregress as K
+    assert K.bau_fehler("Undefined:\n_fpsb\n_end\nkfp1.o: internal error: symbol not found") == "Undefined:"
+    assert K.bau_fehler("ld:kfp.o: cannot open") == "cannot open"
+    assert K.bau_fehler("/mnt/kfp.c: 15: Can't find include file setjmp.h") == "Can't find"
+    assert K.bau_fehler("") is None and K.bau_fehler(None) is None
+    assert K.bau_fehler("/mnt/x.c: 12: warning: something harmless") is None

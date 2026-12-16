@@ -4,7 +4,7 @@
 # Two dd calls in a pipe (an intermediate file does not fit on drive A, measured 2026-11-16: no space left).
 SRC = /mnt
 CFLAGS = -O -I$(SRC)
-OBJS = low.o shim.o abs.o alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o machdep.o main.o malloc.o nami.o pipe.o prf.o rdwri.o rk.o sig.o slp.o subr.o sys1.o sys2.o sys3.o sys4.o text.o trap.o tty.o tty2.o ureg.o conf.o sysent.o daten.o bss.o
+OBJS = low.o shim.o abs.o alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o machdep.o main.o malloc.o nami.o pipe.o prf.o rdwri.o rk.o sig.o slp.o subr.o sys1.o sys2.o sys3.o sys4.o text.o trap.o tty.o tty2.o ureg.o conf.o sysent.o fpemu.o daten.o bss.o
 
 mutos_1216: lk
 	/mnt/dd if=lk ibs=16 skip=1 obs=512 | /mnt/dd of=mutos_1216 bs=512 conv=sync
@@ -14,6 +14,8 @@ low.o: $(SRC)/low.s
 	as -u -o low.o $(SRC)/low.s
 shim.o: $(SRC)/shim.s
 	as -u -o shim.o $(SRC)/shim.s
+fpemu.o: $(SRC)/fpemu.s
+	as -u -o fpemu.o $(SRC)/fpemu.s
 bss.o: $(SRC)/bss.s
 	as -u -o bss.o $(SRC)/bss.s
 abs.o: $(SRC)/abs.s
@@ -31,7 +33,7 @@ sys4.o: $(SRC)/sys4.c $(SRC)/param.h
 text.o: $(SRC)/text.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/text.c
 trap.o: $(SRC)/trap.c $(SRC)/param.h
-	cc -O -Dbackup=sigret -I$(SRC) -c $(SRC)/trap.c
+	cc -O -DPLUSCFG -Dbackup=sigret -I$(SRC) -c $(SRC)/trap.c
 tty.o: $(SRC)/tty.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/tty.c
 tty2.o: $(SRC)/tty2.c $(SRC)/param.h

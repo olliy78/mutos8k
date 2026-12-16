@@ -101,5 +101,5 @@ Ausgabe -- deren Laufzeittest (`%f` mit richtigen Ziffern) gehoert hierher.  Pla
 |---|---|---|---|
 | S1-S4 | **fertig** (Studie `doc/plus/gleitkomma.md`; Entscheidungen fuer den Inhaber in §4.9) | 2026-12-15 | siehe `git log` ("Plan 64 S1-S4") |
 | U1 | **fertig** (`tools/plus/fpmodell.py`, `tests/test_plus_fpmodell.py`, 22 Tests gegen Python-`float`; Befehlsebene `step`, Vektorgeneratoren) | 2026-12-15 | siehe `git log` ("Plan 64 U1") |
-| U2 | wartet auf den Plan-61-M0b-Commit von `kernel/plus/abs.s` (Kernel-Dateien gesperrt) | 2026-12-15 | |
+| U2 | **fertig** (`kernel/plus/fpemu.s` 1002 B, Haken in `trap.c`; Host-Harness gegen das Modell, Gastjob `fp` gleich dem Modell, auf dem M0b-Kernel rot; Stufe 1 und 2; Text +1034 B, Reserve 4 176 B; SIGBUS im Gast nicht ausloesbar, nur Host; Befunde in `gleitkomma.md` §5) | 2026-12-16 | siehe `git log` ("Plan 64 U2") |
 | U3-U6 | offen | | |

@@ -248,3 +248,32 @@ Bewegungen/Vergleich/Wandlung + Hook, **U3** Rechenwerk, **U4** Gasttests/`c1`-K
 
 Offen/nicht gemessen: Bitbild von `float`; Zeit je Befehl (Annahmen, erst U1 misst); Versatz von `r14` im `csv`-Rahmen von `trap()`; Stapelmehrbedarf des Emulatorpfads; Verhalten von `c1` bei `float`-Anfangswerten
 nach der Korrektur.
+
+## 5. Umsetzung U2 (Haken, Verteiler, Bewegungen; 2026-12-16)
+
+Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `kernel/plus/fpemu.s` (Assembler), Haken in `kernel/c/trap.c` (`-DPLUSCFG`), Modell `tools/plus/fpmodell.py`.  Alle Zahlen *gemessen*, soweit nicht anders vermerkt.
+
+* **Haken** (`trap.c`, Fall `1+USER`, hinter der `F009`-Probe): `if ((i = fpemu(&r0, pc-4)) == 0) goto out; break;`.  Ohne `-DPLUSCFG` ist `trap.c` unveraendert.  `fpemu` liefert 0 (erledigt:
+  Rahmen-PC und Flags gesetzt, bei Dreiwortformen PC + 2 mehr) oder die Signalnummer 4 `SIGINS`, 8 `SIGFPT`, 10 `SIGBUS`; im Fehlerfall ist **nichts** geaendert.  `trap.o` wird dafuer mit `-DPLUSCFG` gebaut.
+* **Rahmen von `trap()`** (`csv`: `r14` = F; argumente ab F+4): `r0..r7` bei `&r0` = F+8 (`+2n`), `r8..r14` darunter bei `&r0 - 20 + 2(n-8)` (`r14` = F = `&r0 - 8`), Benutzer-`r15` bei `&r0 + 16`,
+  `ps` bei `&r0 + 20`, `pc` bei `&r0 + 24`.  Belegt durch die Gastvektoren (alle Operandenregister `r1..r14` und `@r15`-freie Formen, Vergleich mit dem Modell) und die Host-Probe (`tests/test_plus_fpemu.py`).
+  `rr12..` und `rr14` (`r14`/`r15` liegen nicht nebeneinander) sind als `fldctl`-Ziel nicht zugelassen (SIGINS).
+* **Zustand**: `u_fparea` ab `u+15C`: `f0..f7` (8 x 8 B, IEEE-Doppelwort, big endian) bei +0, `user` bei +64 als **`user XOR 2`** (ein genulltes `u` ist Modus `rz`; `exec` loescht schon die ersten 144 Byte,
+  `fork` kopiert das ganze `u`, ein Prozesswechsel/Swap nimmt es mit), Zwischenspeicher fuer Benutzerdaten bei +72 und +80 (je 8 B).  Sonst benutzt nichts diese Bytes (`savfp`/`restfp` sind Stumpfe, `trap`
+  setzt `u_fpsaved` = 0); `ptrace` darf sie schreiben.  Benutzerspeicher nur ueber `copyin`/`copyout` (nicht `fuword`: dessen Rueckgabe -1 ist von einem Datenwort nicht zu unterscheiden); vor jedem Schreiben
+  wird derselbe Bereich gelesen **und mit denselben Daten zurueckgeschrieben** (Probe), damit ein Fehler nichts halb aendert.
+* **Ungerade Operandenadresse** (*gemessen*, Gast `odd: ok`): ein gewoehnlicher Wortzugriff des Programms ignoriert Bit 0 (Kern `core/primitives/z8000.h`: "A0 wird von der CPU geloescht"), `copyin`/`copyout` tun dasselbe;
+  der Emulator folgt dem ohne eigene Pruefung (Modell: `Speicher`).
+* **Kein SIGBUS im Gast ausloesbar** (*gemessen*): ein MUTOS-Prozess hat seinen ganzen 64-KB-Bereich (`sureg` ist leer, keine Grenzen; `write(pipe, 0x8000, 2)` gelingt, ein Schreiben hinter dem Break
+  landet in fremdem Speicher).  Der Pfad "fehlerhafte Benutzeradresse -> SIGBUS" ist deshalb nur auf dem Host geprueft (`copyin`/`copyout` des Harness liefern -1: 2000 Faelle je Lauf, alle gleich dem Modell).
+* **Groesse**: Modul `fpemu.o` 1002 B Text; Kernel `text+data` 36 688 -> 37 722 B (**+1034 B**: 1002 B Modul, Rest 32 B der Haken in `trap.o`); BSS 935A..D4E6, **Reserve 4 176 B** (vorher 5 210 B).  Gesamt-Grenze des Plans: 2 KB
+  fuer den Emulator; U3 (Rechenwerk) hat damit noch rund 1 000 B (Schaetzung in der Uebergabe).
+* **Stapel** (`seg0_messung.py last --job fp`): tiefster Stand 296 B im Job `fp` (alle Wege, auch Signale); Host-Harness: der Emulator selbst braucht ab Eintritt hoechstens 30 B (14 B gerettete Register,
+  Rueckkehradresse, Argumente, `copyin`/`copyout`-Aufrufe).  Der bisherige Hoechstwert 332 B (Job `g2`) bleibt, Reserve damit unveraendert mindestens 128 B.
+* **Pruefung**: (1) Host: `tests/test_plus_fpemu.py` fuehrt den **echten Assemblercode** (z8kasm + Z8000-Kern des Emulatorprojekts, `tools/plus/fphost.py`, `fpharness.cpp`) mit 12 000 Zufallsfaellen gegen das Modell aus
+  (Rueckgabe, FP-Zustand, `r1..r14`, `ps`, `pc`, Speicher), 3 x 20 000 Faelle in der Handprobe ohne Abweichung; alle 11 gezielten Verderbungen des Assemblers (Rundung, Vorzeichen, Grenzen, Registerabbildung, Flags) werden rot (`test_asm_flds_grenzen_gegen_modell` mit 4 000 Randfaellen deckt die `flds`-Rundung ab).  (2) Gast: Job `fp` (`kfq` + `kfq1.s`,
+  `userspace/kregress/src/`, Soll `tests/kregress/soll/plus/fp.txt` aus `tools/plus/fptest.py`): 2 400 + 300 Faelle mit zufaelligem Zustand, Befehlsworte als Daten (unabhaengig vom `c1`), Hash ueber FP-Zustand,
+  Register, Flags und Operandenspeicher gegen das Modell, dazu `fork`, `exec`, Prozesswechsel; auf dem Kernel `mutos_1216.plus-m0b` rot.
+* **Befunde der Gast-Werkzeugkette** (beim Bau des Testprogramms): der Gast-`as` verstuemmelt das erste globale Symbol eines Moduls, wenn ein `ldm adresse,regs` (Speichern mit Absolutadresse) davor steht
+  (hier umgangen: Speichern ueber den Stapel + `ldir`); externe Symbole sind in Befehlen der EPA-Familie (`fldd f0,_sym`) nicht moeglich (Daten daher im selben Modul in BSS); `cc -O` macht aus `0x4F00 | b` das
+  Ergebnis `b` (im Test `+` statt `|`).  Nicht behoben, nur umgangen.

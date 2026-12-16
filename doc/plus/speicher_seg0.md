@@ -102,3 +102,10 @@ als gewoehnliche BSS-Variable in die Reserve.
   mit dem Wegfall von `fdpad` verlor die Kontrolle ihre Lage, nicht ihre Wirksamkeit; die Variante wurde angepasst.
 * **`test_plus_cpa*`** (K1520_PLUS_KERNEL = dieser Kernel): erster Lauf 90 Tests ohne Fehler bis zur Zeitgrenze, der Rest in drei Teilen: 35 und 38 Tests gruen, 40 Tests gruen (4896 s); zusammen 203 Tests ohne Fehler.
 * Stapel: unveraendert gegenueber §3 (Messung am Kernel davor; der Umzug aendert keinen Aufrufweg).
+
+## 8. Plan 64 U2: Gleitkomma-Emulator im Kernel (2026-12-16)
+
+* Text + Daten **37 722 B** (0000..935A), +1034 B gegen den Stand von Plan 61 M0b (36 688 B): `fpemu.o` 1002 B (`kernel/plus/fpemu.s`, Text), Haken in `trap.o` 32 B.  BSS 935A..D4E6 (16 780 B, unveraendert); Grenze E536.
+* **Reserve 4 176 B** (D4E6..E536; vorher 5 210 B); die Forderung von M0b (>= 4 096 B) ist knapp erfuellt.  U3 (Rechenwerk, geschaetzt 800-1000 B) bringt sie auf rund 3,2-3,4 KB, unter den Bedarf von Plan 61/50/51 (1,1-2,2 KB)
+  bleibt noch Platz; die 2-KB-Grenze fuer den Emulator wird dabei fast erreicht.
+* Stapel: Job `fp` 296 B (kleiner als der Hoechstwert 332 B von `g2`), der Emulator selbst <= 30 B ab Eintritt.  Keine festen Adressen: der Emulator benutzt `_u`/`_copyin`/`_copyout` ueber Symbole.

@@ -190,3 +190,7 @@ Gezaehlt als Ausfuehrungen des ersten Befehls der Marke (`csv` von `call csv`, `
 6. **Idle:** `_idle` (1,3 %) zaehlt nur Befehle; die Zeit im `halt` ist unsichtbar.  Wartezeit des Gastes geht damit nicht in die Anteile ein.
 7. **Grenzen:** zwei Lasten, beide ohne Terminalverkehr und ohne Plattentreiber der U880-Seite im Blick (nur U8001 gezaehlt); Befehlsanteile, keine Takte; die Karte ordnet gemeinsame Rumpfe (spl) der vorderen Marke zu.
    Wanduhrzeit der zaehlenden Laeufe: Stufe 1 253 s (Plan 60: "~3 Min."), Selbstbau 1084 s (`gastbau.md`: 852 s ohne Zaehler) -- `cover` kostet also bis rund ein Viertel.
+
+**Nachtrag 2026-12-16 (Plan 64 U2):** der Kernel hat mit dem Gleitkomma-Emulator (`fpemu.s`, Haken in `trap.c` mit `-DPLUSCFG`) ein Modul und einen Haken mehr.  Der Korpus (`tests/data/hostc2/kernel_plus.tar.gz`) wurde neu
+erzeugt (`kopt_korpus.py`, 30 Module, Gast 533 s), Referenzkernel der Tests ist jetzt `disks/gebaut/mutos_1216.plus-u2` (37 888 B, Text + Daten 37 722 B = 935AH, sha256 `125010ed...8470a`, nicht eingecheckt):
+das Laengenmodell trifft wieder alle 230 `call csv`.  Die Zahlen oben (36 864 B, `plus-f5`) sind der Stand davor.

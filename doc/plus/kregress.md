@@ -786,3 +786,16 @@ Stufe 0 danach: `pytest -m "not gast"` fuer `tests/test_plus_kregress.py` 27 bes
 Stufe-3-Lauf; ohne `brk` in `g2` wieder gleich).  Ein neuer Test mit eigenem Programm gehoert deshalb nicht in eine Sitzung, deren Soll Datei- oder Blockzahlen enthaelt.
 
 Seit B1b ist die Fuellung `fdpad[140 + KREG_PAD]` (vorher 184; die Angaben in §11 gelten fuer den damaligen Stand): +44 B Code in `sbreak`, BSS-Lage unveraendert; mit 184 B haette `pad256` die Grenze D266H ueberschritten (BSS bis D290H, *gemessen*).
+
+## 13. Test `fp` (Plan 64 U2): Gleitkomma-Emulation
+
+Eigener Job `fp` (Gruppe FP, Stufe 2, nur `plus`-Kernel), Programm `userspace/kregress/src/kfq.c` + `kfq1.s` (der Name enthaelt bewusst kein `fp`), Soll `tests/kregress/soll/plus/fp.txt`, **vom Modell erzeugt**
+(`python3 -I tools/plus/fptest.py soll [--stufe 2|3]`; `tests/test_plus_fptest.py` haelt Soll und Generator gleich).  Die Befehlsworte werden als Daten in einen Codeblock gepatcht (unabhaengig vom `c1`); je Fall zufaelliger
+FP-Zustand, `user`, Register r1..r14, Flags und Operandenspeicher; eine Zeile `name index signal hash` (Hash ueber FP-Zustand, Register, Flags, Speicher).  1500 Faelle der Befehlsarten + 300 rohe Befehlsworte
+(8E 8F 0E 4E), dazu `odd` (Bit 0 einer Wortadresse wird ignoriert), `fork_child/parent`, `exec`, `switch_child/parent` (Prozesswechsel ueber Pipes).  Signale werden gefangen (Zeile mit Signalnummer, der
+Zustand muss unveraendert sein).  *Gemessen* 2026-12-16: 74 s (Gast), gleich dem Modell; auf `mutos_1216.plus-m0b` (ohne Emulator) rot.
+* **SIGBUS ist im Gast nicht ausloesbar** (ein Prozess hat seinen ganzen 64-KB-Bereich, keine Grenzen); dieser Pfad ist nur auf dem Host geprueft (`tests/test_plus_fpemu.py`, Harness mit `copyin`/`copyout` = -1).
+* Stufe 3 (U3): `fptest.py soll --stufe 3` und neues Soll; die Rechenfaelle (Arten 11..15) gehen dann von SIGINS auf Ergebnis ueber.  Die Fristen (`fristen.json`) und die Zahl der Faelle sind dann anzupassen
+  (der Test braucht jetzt etwa 70 s Gastzeit von 400 s Alarm).
+* **Falle des Testprogramms** (*gemessen*): `longjmp` der libc laeuft die Rahmenkette ab `r14` ab; mit dem Zufallswert in `r14` hing es in einer Schleife (Fall 945).  Das Programm benutzt darum `qlong` (`kfq1.s`).
+* `bauen` speichert kein Programm mehr, wenn `cc`/`as`/`ld` Fehler meldeten (`kregress.bau_fehler`, Test in `tests/test_plus_kregress.py`); vorher landete ein Programm mit undefinierten Symbolen als `fertig/*.bin`.
