@@ -304,3 +304,92 @@ Quellen: `kernel/plus/fpemu.s` (jetzt 1 968 B Text), Modell `tools/plus/fpmodell
   * Gast (Kernel `plus-u3`): Job `fp` 1 500 + 300 gemischte Faelle gleich dem Modell (128 s); Job `fpa` (Stufe 3 der Testreihe) 16 Gruppen zu **2 000 Faellen je Befehlsform** (vier Rechenbefehle x Register/`d`/`s` und `fldil`/`fldiq` x beide Richtungen,
     insgesamt 32 000 Faelle) gleich dem Modell (649 s Wanduhr); alle 17 Tests auf `plus-u2` rot.  `fork`, `exec` (Zustand geloescht, `user` = 2) und Prozesswechsel im Job `fp` wie bei U2.
   * Regression auf `plus-u3`: Stufe 1 26/26, Stufe 2 63/63; Stapel 332 B (`g2`) und 296 B (`fpa`).  Stufe 3 gehoert zu U5, nicht gelaufen.
+
+## 7. Anwendung U4: Gleitkomma in echten Programmen (2026-12-16)
+
+Kernel `disks/gebaut/mutos_1216.plus-u3` (Emulator U3), `c1` und `libc.a` wie Plan 63 (`python3 -I tools/plus/ffltpr.py c1 --arbeit work/ffltpr`: Stufe 1 mit dem ausgelieferten `c1`, Stufe 2 = Fixpunkt, `libc_ffltpr.a`).
+Werkzeug und Tests: `tools/plus/fpanw.py` (Gastlauf `gast`, Modelle der V7-Bibliothek), `tests/test_plus_fpanw.py` (Host schnell, Gast `gast`), Programme `tests/data/fpanw/`.
+Alle Werte *gemessen*, Laufprotokolle unter `work/fpanw/t_<name>/lauf.log` (nicht eingecheckt, `pytest -m gast` erzeugt sie neu).
+
+### 7.1 `c1` mit Dezimalkonstanten (Punkt 1)
+
+* **`c1` stirbt nicht mehr** (Plan 63 §1a: "Fatal error" ohne Emulation).  Die Konstanten stehen als die IEEE-Worte im Objekt: `2.5` = 4004 0000 0000 0000, `-2.5`, `0.1` = 3FB9 9999 9999 999A, `123456.789`, `1.5e10`, `1e-300`, `1e300`, im Quelltext als Anfangswert (`double d = 2.5`) wie im Ausdruck (`return 2.5; x*3.25+0.5`).
+* **Erwartung = V7-`atof`** (`fpanw.v7_atof`, Algorithmus von `gen/atof.c` mit `big = 2^53`, der Konstanten D0 `4340...` des MUTOS-`atof`, nicht 2^56 wie im V7-Text): das Gastergebnis ist **bitgleich** dem Modell.  Gegen das richtig gerundete Python: gleich bis auf **`1e300` und `1e-300` (je 4 ulp daneben)** -- der Algorithmus bildet 5^n durch wiederholtes Quadrieren, das ist kein Fehler des Emulators.  `123456789012345678` liegt 1 ulp unter dem richtigen Wert (die 18. Ziffer wird wegen `fl >= 2^53` nicht mehr aufgenommen).
+* **Befund beim Test (von mir in Plan 63 verursacht, jetzt behoben):** `userspace/c1/atof.s` (Datenwort-Quelle des `c1`-eigenen `atof`) enthielt die **absoluten Adressen** des Originalbilds (die vier Konstanten bei 888E/8896/889E/88A6 und die Ctype-Tabelle `__ctype_+1` = 8B2B).  Sobald sich die Textgroesse des `c1` aendert (Plan 63 `fltused`: +36 B), lesen sie falsche Daten: `atof` lieferte fuer **jede** Konstante mit Dezimalpunkt 0.  Behebung: Verweise `WV D0`, `D8`, `D10`, `D18` und `WV __ctype_+%1`.  Test rot mit dem Plan-63-`c1` (alle Konstanten 0), gruen mit der Behebung.
+
+### 7.2 Die beiden offenen `c1`-Fehler aus `fltused.md` §7 und ein dritter (Punkt 7)
+
+| Fehler | Ursache | Behebung (alle mit `-DC1_NO_...` abschaltbar, nur fuer Tests) | Test |
+|---|---|---|---|
+| `i = (a == b)` mit `double`: `fld i,r2`, vom `as` abgelehnt | Vorlagenbuchstabe `V` (`c10.c`) fragt `isfloat(p)`; fuer einen Vergleichsknoten sieht `isfloat` auf die Operanden (fuer die Wahl des Vergleichs), der WERT des Vergleichs ist aber `int` | `V` setzt kein `f` fuer Knoten mit `RELAT` (`C1_NO_RELFIX`) | `test_c1_relation_als_wert_gibt_int_speicherbefehl` (ausgeliefertes `c1`: `fld`, `as`: "illegal number or type of operands"; neu: `ld`, `cc -c` still) |
+| `float`-Anfangswerte als 8 Byte in eine 4-Byte-Variable | `doinit` gibt `FLOAT` wie `DOUBLE` aus (vier Worte): falscher Wert (`float f = 2.5` lieferte 4004 0000 = 2,0625) und der Nachbar (Feldelement, naechste Variable) 4 Byte zu spaet | `dtof()` (c10.c): IEEE-Single, zum Naechsten/gerade, unter dem kleinsten normalen 0, Ueberlauf Fehlermeldung; ausserdem `float x = 0` -> 2 Worte (`C1_NO_FLOATINIT`) | `test_c1_float_anfangswerte_sind_ieee_single` (rot: 9 Eintraege zu 4 Worten; gruen: 2 Worte je `float`, Werte = `struct.pack(">f")` der Modellkonstante) |
+| **neu:** `printf("%d", (int)x)` druckt 0 | Tabelle `sp52` (`table.s`, Umwandlung `double -> int` als Funktionsargument) schiebt `R'` (hohes Wort des `long` aus `fldil`) statt `R+'` (niedriges); die Zuweisung `i = x` war richtig | `push @,R+'` in `userspace/c1/table.s` und neu erzeugtes `table_z8k.s` (`cvopt_z8k.py uebersetzen`, +2 B) | `test_c1_cast_double_nach_int_als_argument` (rot: `x=3: 0`; gruen: 3, 6, 3, 3, 3, 3) |
+
+*Eine Beobachtung, die sich als Fehlalarm erwies:* `long`-Verschiebungen um 16 oder mehr Stellen (`(long)x << 19`) liefern mit diesem `cc` falsche Ergebnisse (gemessen: `4 << 19` ergab `4 << 16`); `dtof` rechnet deshalb nur mit 16-Bit-Woertern.  Nicht weiter untersucht.
+
+Selbstbau: `ffltpr.py c1`: Stufe 1 (ausgeliefertes `c1`) 37 580 B, Stufe 2 = Stufe 3 **bytegleich 36 188 B** (Text 30 506), **Fixpunkt gruen**; `userspace/c1/table.s`: `cvopt_z8k.py pruefen` (Bild == Tabelle) ist durch die Behebung absichtlich nicht mehr gleich (nur mit dem Arbeitsbild `c1.raw`, ohne dieses uebersprungen).
+
+### 7.3 `printf %f %e %g` (Punkt 2)
+
+`pf.c`: 46 Werte (0, -0, +-1, Halbe, 1/3, 12345.6789, 99.9996, 1e5..1e16, 123456789012345678, 1e-5..1e-300, 2.2e-308, 2^52, 2^53+1, 2^32, 9.2e18 ...) mal 15 Formate (`%f %e %g %.0f %.2f %.10f %12.3f %-12.3f %012.3f %.0e %.3e %.12e %.1g %.3g %.12g`) = 690 Ausgaben; die Werte kommen als rohe Worte (kein `c1`-Weg dazwischen).
+* **Gast == V7-Modell (`fpanw.v7_format`: `ecvt.c`, `gcvt.c`, `fltpr.s` mit denselben IEEE-Operationen in Python): 690 von 690 gleich.**  Eine einzige Abweichung des Modells vom MUTOS-`fltpr`: dessen `pscien` schreibt den Exponenten richtig dreistellig (`e-300`), das V7-PDP-Original `:`/`N`.
+* **Gast gegen das richtig gerundete C-`printf` (Python)** -- 503 gleich, der Rest erklaert (`fpanw.klasse`, kein "unerklaert"):
+  * 157 **Stil** (gleiche Zahl, V7-Schreibweise): `%g` ohne fuehrende Null (`.1`, `.25`), `1.e+05` statt `100000`, `5.e+00` bei `%.0e` (der Punkt steht auch bei Genauigkeit 0).
+  * 11 **Rundung**: `ecvt` addiert 5 hinter der letzten Stelle, Gleichstaende gehen **nach oben** (dezimale Halbe: `%.0f` von 0.5, 2.5 gibt `1`, `3` statt `0`, `2`; `0.125 %.2f` gibt `0.13`); Python rundet den exakten Binaerwert (halbe zur geraden).  Nie mehr als eine Einheit der letzten Stelle.
+  * 7 **Ziffern hinter der 15..17. Stelle**: die Ziffern entstehen durch wiederholtes Multiplizieren mit 10 (`123456789012345678.0` gibt `...670`, richtig `...680`); gilt fuer alles ab etwa 1e16.
+  * 12 **`%g` mit Exponent >= 100**: `gcvt` schreibt zwei Zeichen `decpt/10+'0'`, `decpt%10+'0'` (`1.e-:0` fuer 1e-100, `1.e-N0` fuer 1e-300); `%e` dagegen richtig.
+* **Werte ab 2^63 gar nicht**: `1e22`, `6.02e23`, `1e100`, `1e300`, `1.8e308`, `9.3e18`, `-1e19`: `ecvt` ruft `modf`, das ab 2^63 `SIGFPT` bekommt (Kernabzug).  Nur festgehalten, Behebung U6 (`test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` wird dann absichtlich rot).
+* Ein langer `%f` (>= etwa 1e120) wuerde den 134-Byte-Puffer von `doprnt` ueberlaufen; wegen `modf` unerreichbar.
+* Rot ohne Emulator: derselbe `pf` auf `plus-m0b` gibt keine einzige Zeile (`SIGINS`): `test_ohne_emulator_kernel_m0b_stirbt_printf_mit_sigins`.
+
+### 7.4 `atof ecvt fcvt gcvt modf frexp ldexp` (Punkt 3)
+
+`lib.c`: 125 Faelle, je einer in einem `fork`-Kind (`alarm(40)`); Gast == Modell fuer **alle 143 Ausgabezeilen** (`fpanw.lib_erwartet`, V7-Modelle plus die gemessenen Abweichungen von C):
+* `atof`: 28 Texte (Vorzeichen, Leerzeichen, `.5`, `5.`, `1E3`, `+3.25e2`, `abc` -> 0, 1e300, 1e-300, 18 Ziffern, `1.7976931348623157e308` -> `SIGFPT` wegen 5^n-Ueberlauf).
+* `modf`: richtig bis 2^63; **`modf(2^63)`, `2^64`, `1e22`, `1e300`: `SIGFPT` (Status 88)** wie gefordert nur festgehalten; `modf(-2^63)` geht (passt in 64 Bit).  Der Bruchteil einer Null ist `+0` (`modf(-0.0)`, `modf(-2^62)`: Python `-0.0`; Regel "eine errechnete Null ist +0").
+* `frexp`: richtig, **`frexp(-0.0)` kehrt nie zurueck** (Fehler der Bibliothek, nicht des Emulators: `frexp.s` prueft `TESTL RR2` auf das ganze Wort einschliesslich Vorzeichen, normalisiert dann endlos); `frexp(+0.0)` geht.
+* `ldexp`: richtig im normalen Bereich; `ldexp(1,1024)` -> `SIGFPT`; **kein Unterlauftest**: `ldexp(1,-1023)` gibt 0, `ldexp(1,-1100)` ein Wort mit uebergelaufenem Exponentenfeld (`FB30 0000 ...`, negativ und riesig statt 0).
+* `ecvt/fcvt/gcvt`: 18 + 15 Faelle gleich dem V7-Modell (Ziffern, `decpt`, Vorzeichen), u. a. `fcvt(0.5, 0)`, Uebertrag `99.99 -> 100`, `(1e-300, 8)`.
+
+### 7.5 Prozesse (Punkt 4)
+
+* **Drei Programme zugleich, `fork` + `exec`** (`fpz`): der Elternprozess rechnet `sum(0)`, drei per `fork`+`execl` gestartete Kinder `sum(1..3)` (je 1500 Schritte `s = s + i*y/(i+k)`: `fldil fmul fdiv fadd`, zeitgeteilt); alle vier Ergebnisse **bitgleich Python** (`fpanw.fpz_summe`).
+* **Swap mit lebenden FP-Registern** (`fsw`, `fsw1.s`): vier Kinder mit je 12 KB Daten laden `f0..f7` mit eigenem Muster (`ldf`), blockieren in `read` auf einer Pipe und werden vom Elternprozess nacheinander freigegeben; danach `stf` und Vergleich: `children 4 good 4 bad 0`.  **Dass wirklich ausgelagert wurde**: (a) `ps` waehrend des Wartens: zwei der Kinder `slp inode` **ohne `*`** (nicht im Kern); (b) die Plattenanforderungen des Kernels (Postfach-Log, `swap_last.anfragen`): **86 Swap-Schreib- und 82 Swap-Lese-Anforderungen** im Auslagerungsbereich (Bloecke 250..482); damit stimmen die Register nach Aus- und Einlagerung (`u` samt `u_fparea` wandert mit).  Mehr als vier Kinder: auf der Wurzel Typ 1 (244 Swapbloecke) bleibt die Maschine stehen -- auch **ohne** Gleitkomma (Kontrolle `-DNOFP`: gleiches Verhalten, `kregress_katalog.py`: "8 children halt the machine there"), kein Fehler des Emulators.
+
+### 7.6 Signale (Punkt 5)
+
+`fpsig.c`, jeder Fall in einem Kind mit `alarm(60)`:
+
+| Fall | gemessen |
+|---|---|
+| Division durch 0, kein Handler | Status 0x88: von `SIGFPT` (8) getoetet, Kernabzug |
+| Handler (`signal(8, h)`) ruft `exit(7)` | wird aufgerufen, Status 0x700 |
+| Handler **kehrt zurueck** | der Handler wird einmal aufgerufen, danach laeuft das Programm **hinter** dem fehlerhaften Befehl weiter (die Division wird nicht wiederholt, das Ziel bleibt unveraendert); Status 0x100 (das `exit(1)` hinter der Division) |
+| Handler `longjmp` ins Hauptprogramm, 3 mal | geht; 3 Aufrufe, `setjmp` liefert 1, danach normaler Ablauf (Status 0x500) |
+| gewoehnliches `setjmp`/`longjmp` (kein FP, kein Signal), 3 mal | geht (`back i i+1`) |
+| `longjmp` aus dem Handler eines gewoehnlichen Signals (`SIGINT` per `kill`), 3 mal | geht |
+| `SIGINT`-Handler kehrt zurueck, waehrend ein `double`-Ausdruck in einer Schleife laeuft | Ergebnis richtig (`x == 3`, ein Aufruf) |
+
+Die "Schleife mit zufaelligem `r14`", die der U2-Agent im libc-`longjmp` sah, trat **nicht** auf: der libc-`longjmp` laeuft die `r14`-Kette bis zum gesicherten Rahmen ab (`setjmp.s`), das ging in allen drei `longjmp`-Faellen.  *Annahme* zur U2-Beobachtung: ein `longjmp` auf einen Rahmen, der nicht auf der aktuellen Kette liegt (anderer Aufrufweg), laeuft dort ueber die Kette hinaus; nicht gemessen.
+
+### 7.7 Zeit (Punkt 6)
+
+Gemessen als Zyklen der emulierten Maschine zwischen den Markern zweier Gastbefehle (Debugger-Log, `fpanw.marken_zyklen`); Umrechnung mit dem Takt **4 MHz** des U8001 (*Annahme* nach `doc/referenz/a5120_16.md`).  `fpt KIND 3000` fuehrt 3000 Schleifendurchlaeufe aus; die Differenz zweier Arten ist ein Befehl:
+
+| Befehl (je Aufruf, einschliesslich Trap, Dekodieren, Emulation) | Zyklen | ms bei 4 MHz |
+|---|---|---|
+| `fldd` (laden/speichern) | 2 359 | 0,59 |
+| `fldil` (int -> double; mit `ld`, `exts`) | 3 184 | 0,80 |
+| `faddd` | 4 217 | 1,05 |
+| `fmuld` | 7 551 | 1,89 |
+| `fdivd` | 7 134 | 1,78 |
+| ein `printf("%f\n")` (60 mal, im Mittel) | 409 229 | **102** |
+
+(U-Schaetzung §4.6: 0,5-0,7 / 1,0-1,3 / 1,1-1,4 / 3,2-4,5 ms: `fmul`/`fdiv` ~ zweimal bzw. halb so teuer wie geschaetzt.)  **Programme ohne Gleitkomma: keine Kosten** -- der Haken in `trap.c` sitzt nur im Fall "extended instruction"; gemessen: dieselben Befehle (20 000 Systemaufrufe, Ganzzahlschleife, `cc -c`) auf `plus-u3` und `plus-m0b` unterscheiden sich um **weniger als 0,02 %** (Verhaeltnisse u3/m0b 1,000004, 0,999997, 1,000005, 0,999997, 1,000195; Test `test_programme_ohne_gleitkomma_kosten_keine_zeit`).
+
+### 7.8 Nicht gemacht / offen
+
+* Die Zeitmessung beruht auf dem Zykluszaehler des Emulators und der Annahme 4 MHz; keine Messung an der echten Maschine.
+* `frexp(-0.0)`, `ldexp` ohne Unterlauftest, `modf >= 2^63` (U6), `%g` mit Exponent >= 100: Befunde, nicht behoben (Bibliothek; U6 oder spaeter).
+* Mehr als vier Kinder im Swap-Test auf der Wurzel Typ 1 (Maschine bleibt stehen, vorbestehend).
+* Kein Fehler in `kernel/plus/fpemu.s` gefunden.

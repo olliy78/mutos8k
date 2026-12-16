@@ -93,9 +93,11 @@ Der `c1` der Stufe 1 liegt fuer die Tests in `work/ffltpr/c1/stage1.bin` (nicht 
 (`adb` hat Gleitkomma und behaelt `fltpr`); Proben 43 ok (`adb` erst nach Behebung der Probe, die an der Prozessnummer hing).  Tabelle: `doc/plus/basisbau_o.md` §6.
 Die Archivreihenfolge ist durch `tests/test_plus_ffltpr.py` (Host) gesichert.
 
-## 7. Offene Punkte (Plan 63, spaeterer Schritt; aus der Studie `doc/plus/gleitkomma.md` §3, *nicht* hier behoben)
+## 7. Offene Punkte -- erledigt in Plan 64 U4 (2026-12-16)
 
-* `c1`: `i = (a == b)` mit `double` erzeugt `fld _i,r2`, das `as` ablehnt.
-* `c1`: Gleitkomma-Initialisierer werden als 8 Byte in eine 4-Byte-Variable (`float`) geschrieben.
-* `c1` stuerzt an Dezimalkonstanten ab (Plan 56/64), deshalb arbeiten die Tests mit `x*2`.
-* Nebenwirkung der Zeilenverschiebung in `c10.c`: `doc/plus/speichermangel.md` (`c10.c:76` -> `:80`) nachgezogen.
+* `c1`: `i = (a == b)` mit `double` (`fld i,r2`): **behoben** (`c10.c`, Vorlagenbuchstabe `V` ohne `f` fuer Vergleichsknoten; Test rot/gruen).
+* `c1`: Gleitkomma-Anfangswerte als 8 Byte in eine 4-Byte-Variable: **behoben** (`dtof` in `c10.c`: IEEE-Single).
+* `c1` stuerzt an Dezimalkonstanten ab: mit dem Emulator (U3) kein Absturz mehr; **aber** dieses Plan-63-`c1` lieferte fuer jede Konstante 0, weil `userspace/c1/atof.s` absolute Adressen des Originalbilds enthielt (888E.., 8B2B), die mit dem um 36 B groesseren Text falsch waren: **behoben** (Verweise statt Adressen).  Das war ein Fehler meiner Plan-63-Aenderung, der erst mit dem Emulator sichtbar wurde.
+* **Neu gefunden und behoben:** `printf("%d", (int)x)` druckte 0 (`table.s` `sp52` schob das hohe statt des niedrigen Worts).
+* Der `c1`-Selbstbau-Fixpunkt (Stufe 2 == Stufe 3, 36 188 B) gilt mit allen vier Aenderungen.  Einzelheiten und Tests: `doc/plus/gleitkomma.md` §7.1/§7.2.
+* Nebenwirkung der Zeilenverschiebung in `c10.c`: `doc/plus/speichermangel.md` (`c10.c:76` -> `:80`) nachgezogen (Plan 63 A).

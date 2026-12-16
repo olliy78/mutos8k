@@ -779,7 +779,13 @@ loop:
 		goto loop;
 
 	case 'V':
+#ifndef C1_NO_RELFIX
+		/* plus (plan 64 U4): isfloat() takes a relational node for a float (it looks at its operands, for the choice of the compare),
+		   but the VALUE of a relation is an int: `i = (a == b)` with doubles got the float store `fld i,r2`, which as rejects. */
+		if (isfloat(p)=='f' && (opdope[p->op]&RELAT)==0)
+#else
 		if (isfloat(p)=='f')
+#endif
 			putchar('f');
 		goto loop;
 
@@ -1261,6 +1267,9 @@ struct tnode *atree;
 	register int type;
 	float sfval;
 	int fval[4];
+#ifndef C1_NO_FLOATINIT
+	unsigned sval[2];
+#endif
 	long lval;
 	int chrf;
 
@@ -1319,6 +1328,12 @@ struct tnode *atree;
 				goto illinit;
 			ltod(tree->tr1->lvalue, fval);
 		} else if (tree->op==CON || tree->op==LCON) {
+#ifndef C1_NO_FLOATINIT
+			if (type==FLOAT) {		/* plus: a float is 4 bytes (see dtof) */
+				printf("WV %%0;WV %%0\n");
+				return;
+			}
+#endif
 			printf("WV %%0;WV %%0;WV %%0;WV %%0\n");
 			return;
 		} else
@@ -1326,6 +1341,15 @@ struct tnode *atree;
 		if (yf0==0) {
 			if (tree->op==FCON)
 				printf("L%d:\n", tree->value);
+#ifndef C1_NO_FLOATINIT
+			/* plus (plan 64 U4): a float variable is 4 bytes (IEEE single); the initialiser used to be the 8 bytes of a double: wrong value,
+			   and the neighbour (array element, next variable) came 4 bytes too late */
+			if (type==FLOAT) {
+				dtof(fval, sval);
+				printf("WV %%%x;WV %%%x\n", sval[0], sval[1]);
+				return;
+			}
+#endif
 			printf("WV %%%x;WV %%%x;WV %%%x;WV %%%x\n", fval[0], fval[1], fval[2], fval[3]);
 			return;
 		}
@@ -1357,6 +1381,51 @@ struct tnode *atree;
 illinit:
 	error("illegal initialization\n");
 }
+
+#ifndef C1_NO_FLOATINIT
+/*
+ * plus (plan 64 U4): the four words of a double d[0..3] -> the two words of an IEEE single f[0..1], rounded to nearest, ties to even (as the kernel
+ * emulator rounds `flds`); below the smallest normal single the result is +0 (no denormals), above the largest it is an error.
+ */
+dtof(d, f)
+unsigned *d, *f;
+{
+	register unsigned s;
+	register e;
+	unsigned hi, lo;
+
+	/* only 16 bit unsigned arithmetic: the long shifts by 16 or more of this cc give wrong results (measured) */
+	s = d[0] & 0100000;
+	e = (d[0] >> 4) & 03777;
+	if (e == 0) {
+		f[0] = 0;
+		f[1] = 0;
+		return;
+	}
+	hi = ((d[0] & 017) << 3) | (d[1] >> 13);
+	lo = (d[1] << 3) | (d[2] >> 13);
+	if ((d[2] & 010000) && ((d[2] & 07777) || d[3] || (lo & 1))) {
+		if (++lo == 0) {
+			if (++hi == 0200) {
+				hi = 0;
+				e++;
+			}
+		}
+	}
+	e = e - 1023 + 127;
+	if (e <= 0) {
+		f[0] = 0;
+		f[1] = 0;
+		return;
+	}
+	if (e >= 255) {
+		error("floating constant too large for float");
+		e = 254;
+	}
+	f[0] = s | (e << 7) | hi;
+	f[1] = lo;
+}
+#endif
 
 /*
  * Not V7 changes: this is V7 movreg for the Z8000 (original at 1EFC).  Register

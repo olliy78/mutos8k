@@ -1,4 +1,5 @@
 ! RECONSTRUCTED (W6): the text of c1's own atof (57CE..5A3F, 626 B, differs from the shipped libc.a member: an older atof) as data words (no source with these instructions); the constants D0..D18 are the data of the libc member !
+! mutos-plus (plan 64 U4): the four absolute addresses of the constants in the code (888E 8896 889E 88A6 in the original image) and the address of the ctype table (8B2B = __ctype_+1) are now references to D0 D8 D10 D18 and __ctype_+1; with the fixed addresses every change of the c1 text size (plan 63 fltused) made atof read the wrong data and return 0 for every constant with a decimal point !
 atof_ module
 $NONSEGMENTED
 constant
@@ -30,7 +31,7 @@ _atof:
 	WV	%28
 	WV	%4F04
 	WV	%8003
-	WV	%888E
+	WV	D0
 	WV	%4FEC
 	WV	%8003
 	WV	%FFD2
@@ -73,7 +74,7 @@ _atof:
 	WV	%E914
 	WV	%4F04
 	WV	%8003
-	WV	%8896
+	WV	D8
 	WV	%4FE4
 	WV	%40B3
 	WV	%FFDC
@@ -100,7 +101,7 @@ _atof:
 	WV	%8833
 	WV	%A13C
 	WV	%66C2
-	WV	%8B2B
+	WV	__ctype_+%1
 	WV	%EED8
 	WV	%B0C
 	WV	%2E
@@ -117,7 +118,7 @@ _atof:
 	WV	%E914
 	WV	%4F04
 	WV	%8003
-	WV	%8896
+	WV	D8
 	WV	%4FE4
 	WV	%40B3
 	WV	%FFDC
@@ -143,7 +144,7 @@ _atof:
 	WV	%8833
 	WV	%A13C
 	WV	%66C2
-	WV	%8B2B
+	WV	__ctype_+%1
 	WV	%EED9
 	WV	%BD81
 	WV	%89BB
@@ -183,7 +184,7 @@ _atof:
 	WV	%8833
 	WV	%A13C
 	WV	%66C2
-	WV	%8B2B
+	WV	__ctype_+%1
 	WV	%EEF0
 	WV	%8D84
 	WV	%ED03
@@ -217,13 +218,13 @@ _atof:
 	WV	%E657
 	WV	%4F04
 	WV	%8003
-	WV	%889E
+	WV	D10
 	WV	%4FEC
 	WV	%8003
 	WV	%FFEC
 	WV	%4F04
 	WV	%8003
-	WV	%88A6
+	WV	D18
 	WV	%4FEC
 	WV	%8003
 	WV	%FFE4

@@ -1079,7 +1079,7 @@ sp52:
 	fsetmode	rz
 	fldil	U,\R
 	fldctl	user,A
-	push	@,R'
+	push	@,R+'
 
 / group at 6950
 sp57:
