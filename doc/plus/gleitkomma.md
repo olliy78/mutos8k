@@ -393,3 +393,64 @@ Gemessen als Zyklen der emulierten Maschine zwischen den Markern zweier Gastbefe
 * `frexp(-0.0)`, `ldexp` ohne Unterlauftest, `modf >= 2^63` (U6), `%g` mit Exponent >= 100: Befunde, nicht behoben (Bibliothek; U6 oder spaeter).
 * Mehr als vier Kinder im Swap-Test auf der Wurzel Typ 1 (Maschine bleibt stehen, vorbestehend).
 * Kein Fehler in `kernel/plus/fpemu.s` gefunden.
+
+## 8. Umsetzung U6: `libm` und die Reparatur von `modf`, `frexp`, `ldexp` (2026-12-16)
+
+Quellen: `userspace/libm/` (16 V7-Quellen **unveraendert** aus `original/unix-v7/usr/src/libm`, dazu `math.h`, `errno.h`), `userspace/libc/{modf,frexp,ldexp}.c` (neu, ersetzen die Datenwort-Glieder `modf.s frexp.s ldexp.s` in der Bibliothek), Werkzeug `tools/plus/libm.py bauen`, Tests `tests/test_plus_libm.py` (7 Host-, 8 Gasttests), Ausfuehrung `tools/plus/libmtest.py`.  Alles *gemessen* auf dem Kernel `plus-u3`, Laeufe unter `work/u6/` (nicht eingecheckt).
+
+### 8.1 Archiv
+
+* **Der Blocker aus Plan 56 ist weg**: die 16 Quellen uebersetzen mit dem `c1` aus U4 ohne Fehler (`cc -c`, ohne `-O`: das V7-`compall` nimmt `-O`; dem ausgelieferten `c2` traue ich bei Gleitkommacode nicht).  Enthalten: `sin cos tan asin acos atan atan2 sinh cosh tanh exp log log10 pow sqrt hypot cabs floor ceil fabs j0 j1 y0 y1 jn yn`; die V7-`math.h` deklariert `fmod` und `gamma`, die V7-`libm` hat keine (nicht gebaut).
+* `math.h` (Plus-Fassung): `HUGE` ist `1.7e308` (V7 PDP-11: 1.7e38, `LOGHUGE 39`; hier `709`); *nicht* der groesste `double`, weil `atof` des `c1` fuer `1.7976931348623157e308` den Exponenten `7FF` (NaN) ergibt.
+* **`libm.a`**: 16 Glieder in einer Reihenfolge, die der Ein-Durchlauf-`ld` braucht (Plan 63 A1: ein Glied steht **hinter** allen, die es brauchen; `libm.py ordnung`, Host-Test): `tanh tan sinh pow jn j1 j0 sin log hypot fabs exp floor asin sqrt atan`; **31 502 B** Archiv.  Davon sind aber nur **8 396 B Text und 2 008 B Daten**; der Rest (10 404 B Relokation, 10 020 B Symbole, auch alle lokalen Marken `L123`) wird beim Binden nicht in das Programm uebernommen.  Ein Programm bindet nur die Glieder, die es braucht (`sqrt.o` + `frexp.o` etwa 1,5 KB).
+* Ablage: `work/u6/bau/libm.a` (und `libc_u6.a`); auf **keine** Auslieferungsdiskette.  Zum Binden: `cc -o x x.c /mnt/libm.a` oder `ld ... libm.a libc.a`.
+* `libc_u6.a` = die `libc.a` aus Plan 63 mit den Gliedern `modf.o frexp.o ldexp.o` ersetzt (Reihenfolge und Kopfdaten gleich; 73 168 B, vorher 72 024 B: modf 804 B Objekt, frexp 376 B, ldexp 616 B; Text zusammen groesser als die Datenwort-Glieder).  **Programme ohne Gleitkomma bleiben bytegleich**: `p_int` mit `libc_ffltpr.a` und mit `libc_u6.a` gebunden: gleiche Datei (`test_groessen_ohne_gleitkomma`, Text/Daten/bss und Bytes gleich), denn `modf/frexp/ldexp` werden ohne Gleitkomma nicht gebunden.
+
+### 8.2 Genauigkeit gegen mpmath (Punkt "jede Funktion")
+
+268 Faelle (22 Funktionen, je 6-17 Argumente: Null, negativ, Naehe der Pole, grosse Argumente, Bereichsgrenzen, Fehlerfaelle), jeder in einem `fork`-Kind; Referenz mpmath mit 50 Stellen auf `double` gerundet; gemessen in ulp des genauen Werts.  Toleranzen `libmtest.toleranz` (absolut, begruendet im Quelltext); **alle Faelle innerhalb**, groesstes Verhaeltnis Fehler/Toleranz 0,79 (`sin`):
+
+| Funktion | max. Fehler (ulp, ohne die Ausreisser unten) | Anmerkung |
+|---|---|---|
+| `atan` `atan2` `sqrt` `tanh` `hypot` `log10` | 0,3 - 1,7 | fast richtig gerundet |
+| `log` | 5,5 | |
+| `sinh` `cosh` | 8 | `exp`-Abzug |
+| `jn` `yn` `y0` `y1` | 12,7 / 21,4 / 60 / 92 | absolut < 1,4e-15 |
+| `tan` | 153 | Argumentreduktion (bei 100: 3,5e-14 absolut) |
+| `asin` | 35,5 | verliert Stellen bei 0,999999 (absolut 8e-15) |
+| `exp` | 256 (700: 3e-16 relativ x 700) | der Fehler waechst mit dem Betrag des Arguments (Rundung von `arg*log2e`) |
+| `pow` | 457 (`10^300`: 9,999999999999321e299) | gleicher Grund: `exp(y*log(x))`, Fehler ~ `|y ln x|` mal 2^-52 |
+| `j0` `j1` | 283 / 129 | in der Naehe der Nullstellen ist ein ulp-Mass sinnlos |
+| `sin` `cos` | 4 968 / 2,2e6 | die **Ausreisser**: `sin(6.28)` (Wert -3e-3: Ausloeschung, absolut 1e-15), `sin(1e5)` (absolut 1,5e-11 = 1e-16 mal Argument: Argumentreduktion rechnet mit `modf` und der 55-Bit-Konstante), `cos(pi/2)` (Wert 6e-17, absolut 1,1e-16), `acos(0.999999)` (Wert 1,4e-3, Differenz 8e-15), `j0`/`j1` an der Nullstelle, `exp(-740)` (unter der kleinsten normalen Zahl: der Emulator hat keine Denormale: 0) |
+
+* **Fehlerfaelle mit `errno`** (genau wie V7, gemessen): `sqrt(-1)` 0, `EDOM`; `log(0)`, `log(-1)`: `-HUGE`, `EDOM`; `log10(<=0)`: `-HUGE*log10(e)` = `-7,38e307`, `EDOM` (V7 multipliziert die Fehlerzahl von `log`); `asin/acos(|x|>1)`: 0, `EDOM`; `pow(0,0)`, `pow(0,<0)`, `pow(<0, 0.5)`: 0, `EDOM`; `y0 y1 (<=0)`, `yn(n, <=0)`: `-HUGE`, `EDOM`; `exp(>709.78)`: `ERANGE` (bis 10000 ueber `ldexp`: groesster `double`, ueber 10000 `HUGE`); `exp(<-745)`: 0; `pow` mit Ueberlauf `ERANGE`.  `fabs` ohne Fehler.
+* **Nachgewiesen nicht erreichbar (V7-Verhalten)**: kein Fehler fuer `tan`-Polstelle (`1.5707963...` ist im `double` nicht der Pol).
+* Gemessen ohne Befund: das V7-`libm` rechnet mit den 55 Bit Mantisse der PDP-11 gedacht (die Konstanten haben 22 Stellen), auf dem 53-Bit-`double` des Emulators ergibt das die obigen Fehler; die Algorithmen sind nicht auf IEEE zugeschnitten (z. B. `sqrt` Newton mit fester Schrittzahl, korrekt gerundet auf 0,6 ulp).
+
+### 8.3 `modf`, `floor`, `ceil` und `printf` ab 2^63 (Punkt 2)
+
+* **Neues `modf`** (C, `userspace/libc/modf.c`): ab `|x| >= 2^52` ist der ganze Teil `x` selbst und der Bruchteil 0 (Entscheidung des Projektinhabers, Plan §3d); darunter wird die Mantisse ueber die vier 16-Bit-Woerter ohne Gleitkommabefehl abgeschnitten (`*ip`), der Bruchteil ist `x - *ip` (eine einzige Subtraktion, exakt).  Kein 64-Bit-Zwischenwert mehr, also kein `SIGFPT`.
+* **Rot/gruen** (`test_modf_frexp_ldexp_repariert_gleich_dem_soll`, `..._vorher_rot`, `test_libm_floor_ceil_bei_2hoch63_...`): `modf`, `floor`, `ceil` bei `2^52`, `2^52+1`, `2^53`, `2^62`, `2^63`, `2^64`, `1e22`, `1e300`, `DBL_MAX`, je auch negativ, `0.5`, `-0.5`, `4503599627370495.5`: mit der Plan-63-Bibliothek Status 0x88 (`SIGFPT` mit Kernabzug) fuer alle Betraege >= 2^63 (und `x < -2^63`); mit der Reparatur Wert und Bruchteil gleich Python.  Eine Null als ganzer Teil behaelt das Vorzeichen (`modf(-0.5)` gibt `-0`, `modf(-0.0)` `-0`); der Bruchteil einer ganzen Zahl ist `+0`.
+* **`printf` ab 2^63** (`pfb`-Faelle): `%e %g %.12e %.12g %.0e %.0f %.3f` fuer `2^63`, `9.3e18`, `-1e19`, `1e22`, `6.02214076e23`, `12345678901234567890`, `2^100`, `-2^70`, `1e30`, `1.5e45`, `7.77e60` **gleich dem V7-Modell**; vorher alle `SIGFPT`.  Grenze: der V7-`ecvt` hat 80 Byte Puffer.  Ab **79 ganzzahligen Stellen** (`1e78`, `1e100`, `1e300`, `DBL_MAX`) schreibt `ecvt` vor den Puffer, `%f` haengt NUL-Bytes an (gemessen `1e78 %.3f` = 79 Ziffern, `.`, drei NUL), `%g` schreibt den Exponenten als `:0`/`N0` (zwei Zeichen `decpt/10+'0'`); `%e` bleibt richtig.  Nur festgehalten (Test prueft den `%e`-Teil), kein Eingriff in `ecvt`/`fltpr`.
+
+### 8.4 `frexp` und `ldexp` (Punkt 3)
+
+* **`frexp`** (C, `frexp.c`): Exponentenfeld 0 -> Null (Ergebnis `x`, Exponent 0), sonst Mantisse aus den Woertern; `frexp(-0.0)` kehrt zurueck (vorher `SIGALRM` nach 40 s, Endlosschleife der Normalisierung).  Alle 30 Werte (auch `2^63`, `1e300`, `DBL_MAX`) gleich `math.frexp`.
+* **`ldexp`** (C, `ldexp.c`): Ergebnisexponent <= 0: Unterlauf gibt `+0` (V7 `ldexp11.s`: Null; der Emulator kennt keine Denormale und keine Null mit Vorzeichen als Ergebnis: `ldexp(-1, -1100)` gibt `+0`); Ergebnisexponent >= 7FF: **`errno = ERANGE`, Ergebnis `+-` groesster `double`** (V7 `ldexp11.s`: `HUGE`, `ERANGE`; hier der groesste `double`, weil `HUGE` aus `math.h` nicht in die libc gehoert); `ldexp(0, n)` = 0.  Vorher: Ueberlauf `SIGFPT`, Unterlauf ein Exponentenfeld, das ueberlaeuft (`ldexp(1,-1100)` gab `FB30 0000 ...`).
+* **Rot/gruen**: 20 Paare (`LD_PAARE`: `n = 0, +-10, 1023, 1024, -1022, -1023, -1100, 2000, +-30000`, Nullen, `1e300` mal 2^10, 1.5 mal 2^1024): neu alle gleich dem Modell; alt 7 Abweichungen (Status 0x88 bei Ueberlauf, falsches Exponentenfeld, Vorzeichen der Null).
+* `errno` nach `ldexp`: `ERANGE` (34) nur bei Ueberlauf, sonst unveraendert.
+
+### 8.5 Die Verschiebung eines `long` um 16 oder mehr (Punkt 4)
+
+Gemessen (Quelle `tools/plus/fpanw.py shl_quelle`, 155 Verschiebungen, alt und neu): **ein Fehler, in beiden `c1`** (dem ausgelieferten und dem aus Plan 63/64), und nur eine Form:
+
+| Form | Ergebnis |
+|---|---|
+| `long << Konstante`, Zaehler 1..16 | richtig |
+| `long << Konstante`, Zaehler **17..31** | **falsch**: wie `<< 16` (`0x12345678 << 17` gibt `0x56780000`) |
+| `long >> Konstante` (vorzeichenbehaftet) 1..31 | richtig |
+| `long << Variable`, `>> Variable` 1..31 | richtig |
+| `1L << Konstante` (beide Operanden Konstanten, vom `c1` gefaltet) 1..31 | richtig |
+| `unsigned long` | gibt es in diesem `cc` nicht ("Misplaced 'long'") |
+
+**Ursache** (leicht zu sehen): `userspace/c1/c12.c`, Funktion `optim`, Fall `LSHIFT/RSHIFT/ASLSH/ASRSH`: `/* Not V7: shift counts are clamped (a long count <= 32 is still cut at 16) */ if (tree->type==LONG && tree->tr2->value>32) ... = 32; else if (tree->tr2->value>16) ... = 16;` -- die `else if` gilt auch fuer `LONG` mit Zaehler 17..32; der Kommentar beschreibt das Verhalten des **Originals** (aus dem Bild rekonstruiert), es ist also ein Fehler der Hersteller-`c1`, den die Rekonstruktion treu uebernommen hat.  Die Rechtsverschiebung ist nicht betroffen, weil sie vorher als negative Linksverschiebung ankommt (Zaehler < 0).  Der erzeugte Befehl ist `slal rr2,#%10`.  **Betroffener Code im Repository: keiner gefunden.**  Gesucht (Quellen `kernel/`, `userspace/` ohne `libc_alt` und `work`): Zaehler 17..31 als Zahl (`<< 17` ...): nur `1L<<24`, `1L<<16`, `1L<<30` (`adb/main.c`, `libm/sqrt.c`): Konstantenfaltung, richtig; `<< BSHIFT` (9), `<< TYLEN`, `<< HALFLONG` (16): im sicheren Bereich.  Nicht durchsucht: Makros, deren Zaehler erst nach der Auswertung 17+ wird.  Nicht behoben (Auftrag); die Behebung waere eine Zeile in `c12.c` (`>32` -> `>=32`/Fallunterscheidung `LONG`), mit dem Selbstbau-Fixpunkt zu pruefen.

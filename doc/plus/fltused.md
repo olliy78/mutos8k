@@ -101,3 +101,10 @@ Die Archivreihenfolge ist durch `tests/test_plus_ffltpr.py` (Host) gesichert.
 * **Neu gefunden und behoben:** `printf("%d", (int)x)` druckte 0 (`table.s` `sp52` schob das hohe statt des niedrigen Worts).
 * Der `c1`-Selbstbau-Fixpunkt (Stufe 2 == Stufe 3, 36 188 B) gilt mit allen vier Aenderungen.  Einzelheiten und Tests: `doc/plus/gleitkomma.md` §7.1/§7.2.
 * Nebenwirkung der Zeilenverschiebung in `c10.c`: `doc/plus/speichermangel.md` (`c10.c:76` -> `:80`) nachgezogen (Plan 63 A).
+
+## 8. Der `long`-Verschiebefehler des `cc` (Plan 64 U6, 2026-12-16; nicht behoben)
+
+Kleinster Fall: `long lv, r; lv = 0x12345678L; r = lv << 17;` gibt `0x56780000` statt `0xACF00000` (es wurde um 16 verschoben).  **Beide `c1` betroffen** (ausgeliefert und Plan 63/64, gleiche Ausgabe).
+Betroffen ist nur die **Linksverschiebung eines `long` um eine Konstante 17..31** (`slal rr2,#%10`); richtig sind: Zaehler 1..16, **alle** Rechtsverschiebungen mit Konstante, alle Verschiebungen mit **Variablen**-Zaehler, `1L << Konstante` (vom `c1` gefaltet).  `unsigned long` gibt es nicht ("Misplaced 'long'").
+Ursache: `userspace/c1/c12.c` (`optim`, Kommentar "Not V7: shift counts are clamped (a long count <= 32 is still cut at 16)"): `if (LONG && value>32) value = 32; else if (value>16) value = 16;` -- die zweite Bedingung gilt auch fuer `LONG` 17..32; das ist das Verhalten des Original-`c1` (aus dem Bild rekonstruiert).
+Im Repository **kein betroffener Code** (Quellen von `kernel/` und `userspace/` nach Zaehlern 17..31 durchsucht: nur gefaltete `1L<<24/16/30`).  Einzelheiten, Messreihe und Suche: `doc/plus/gleitkomma.md` §8.5.

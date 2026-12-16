@@ -725,3 +725,47 @@ FPSIG_ERWARTET = ["case 0 status 88", "h1 signal", "case 1 status 700", "case 2 
                   "back 0 1", "back 1 2", "back 2 3", "case 4 status 400",
                   "back5 0 1 calls 1", "back5 1 1 calls 2", "back5 2 1 calls 3", "case 5 status 300",
                   "x 3 calls 1", "case 6 status 0"]
+
+
+# ------------------------------------------------------------------ long shifts of the cc (plan 64 U6 item 4): constant and variable counts, left/right, signed/unsigned
+SHL_LV, SHL_LVN, SHL_UV = 0x12345678, -0x12345678, 0x92345678
+
+
+def shl_quelle():
+    z = []
+    for c in range(1, 32):
+        z.append("\tr = lv << %d; pr(\"Lc\", %d, r);\n\tr = lvn >> %d; pr(\"Rc\", %d, r);\n\tr = 1L << %d; pr(\"Kc\", %d, r);" % ((c,) * 6))
+    return """/* Plan 64 U6: shifts of long by 16 or more.  Lc = lv << const, Rc = lvn >> const, Kc = 1L << const (constant folded), Lv/Rv = the same with a variable count.
+   (`unsigned long` does not exist in this cc: "Misplaced 'long'".) */
+long lv, lvn, r;
+int n;
+
+pr(t, c, v)
+char *t;
+long v;
+{
+	printf("%%s %%d %%lx\\n", t, c, v);
+}
+
+main()
+{
+	lv = 0x12345678L;
+	lvn = -0x12345678L;
+%s
+	for (n = 1; n < 32; n++) {
+		r = lv << n; pr("Lv", n, r);
+		r = lvn >> n; pr("Rv", n, r);
+	}
+	exit(0);
+}
+""" % "\n".join(z)
+
+
+def shl_erwartet():
+    m = 0xFFFFFFFF
+    z = []
+    for c in range(1, 32):
+        z += ["Lc %d %X" % (c, (SHL_LV << c) & m), "Rc %d %X" % (c, (SHL_LVN >> c) & m), "Kc %d %X" % (c, (1 << c) & m)]
+    for n in range(1, 32):
+        z += ["Lv %d %X" % (n, (SHL_LV << n) & m), "Rv %d %X" % (n, (SHL_LVN >> n) & m)]
+    return z

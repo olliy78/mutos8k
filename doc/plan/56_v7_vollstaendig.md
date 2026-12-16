@@ -20,7 +20,7 @@ und dem V7-Addenda-Band (`original/v7addenda/`, Bell Laboratories 12/1980), nich
 | **A1 Addenda** | `fsck`, `lpr`, `lpd`; danach `fgrep` (neue Fassung), `sed`-Fehlerbehebung, `tmac.r`, `malloc.c` (libc) | hoechster Nutzen |
 | **A2 klein, portabel** | `su` `newgrp` `chgrp` `wall` `write` `update` `makekey` `crypt` `col` `deroff` `tabs` `cb` `diff3` `random` `checkeq` `ptx` `calendar` `quot` | je Gasttest |
 | **A3 mit Kernel/Uhr** | `cron`, `at`/`atrun` (Uhr: Plan 50), `ac`/`accton`/`sa` (Abrechnung im Kernel?), `dmesg` (Meldungspuffer?), `mail` | erst pruefen, ob der Kernel es traegt |
-| **A4 libm und Folge** | `libm` (V7 `usr/src/libm`), dann `units`, `bas` | `libm` als Archiv im Gast, Ablage wie `libl.a` |
+| **A4 libm und Folge** | `libm` (V7 `usr/src/libm`), dann `units`, `bas` | `libm` als Archiv im Gast, Ablage wie `libl.a`.  **2026-12-16: `libm.a` gebaut** (Plan 64 U6, `userspace/libm`, `tools/plus/libm.py`); frei sind damit `units`, `bas`, `random` (brauchen nur noch Quellen/Bau), `dc`/`bc` mit Bruechen; `awk` braucht `libm` + `printf %g` (richtig bis 79 Stellen) |
 | **A5 gross** | `awk` (Addenda), `tbl`, `neqn`, `spell`, `prep`, `ratfor`, `struct`, `prof`, `lint` | Groessenprobe (64 KB je Prozess, vgl. `yacc` SMALL) |
 | **A6 Spiele** | `arithmetic` `backgammon` `fish` `fortune` `hangman` `quiz` `wump`, Skript `words` | Daten (`fortunes`, `quiz.k`, `/usr/dict/words`) brauchen Platz |
 | **A7 Datensicherung** | `dump`, `dumpdir`, `restor` | Band ueber `mt`/Kernel-Bandtreiber |
@@ -50,8 +50,8 @@ Kommentar `Differs from V7` bzw. `Differs from the V7 addenda` in der Quelle und
 **Befund Gleitkomma (gemessen 2026-12-07):** `c1` stuerzt an jeder Gleitkomma-Konstante mit Bruch/Dezimalpunkt ab ("Fatal error in /usr/lib/c1";
 Probe: `y = 2.5` stuerzt, `x*2`, `int`/`float`/`double`-Umwandlungen bauen).  Laeuft ein Programm mit Gleitkommabefehlen, endet es mit Signal 4
 (illegal instruction, Exit 132): der Kernel rettet zwar den Zustand eines Rechenzusatzes (EPU, `savfp`/`restfp`, `u_fparea`), emuliert die
-Befehle aber nicht, und der Emulator hat keine EPU.  Damit sind `random`, `units`, `bas`, `libm` und alles mit Gleitkomma blockiert, bis entweder
-der Emulator eine EPU (Z8070) bekommt oder der Kernel die Befehle emuliert.  Ob die echte A5120.16 eine EPU hatte: *offen*.
+Befehle aber nicht, und der Emulator hat keine EPU.  Damit waren `random`, `units`, `bas`, `libm` und alles mit Gleitkomma blockiert, bis entweder
+der Emulator eine EPU (Z8070) bekommt oder der Kernel die Befehle emuliert.  Ob die echte A5120.16 eine EPU hatte: *offen*.  **Stand 2026-12-16: aufgehoben** durch die Kernel-Emulation (Plan 64 U3) und `libm` (U6); Rest: `c1`-Absturz an Dezimalkonstanten behoben (Plan 64 U4).
 
 Spiele (A6) zurueckgestellt: ihre Daten liegen unter festen Pfaden (`/usr/games/lib/fortunes`, `/usr/games/quiz.k`, `/usr/dict/words`), die
 `usr`-Diskette ist voll; erst mit einer Entscheidung zur Diskettenaufteilung (Plan 49/51).
