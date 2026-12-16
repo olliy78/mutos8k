@@ -107,6 +107,11 @@ das ist) und **Plan 53 B1** (F1/F2/F6 im c2 behoben).  Dann:
 
 Gesamtfolge damit: Plan 60 -> Plan 53 B1 -> Plan 62 O0/O1 -> Plan 61 M0..M1 -> Plan 62 O2..O5 -> Plan 61 M2..M10 -> Plan 62 O6..O8.
 
+**Entscheidung des Projektinhabers (2026-12-16):** O2-O4 werden **vor** Plan 61 M1 gezogen (nach Plan 64 hat die Reserve in Segment 0 nur noch 3 210 B,
+`doc/plus/speicher_seg0.md` §8).  Zugleich: pruefen, ob der Kernel unter CP/A `dev0` (Rohfloppy-Treiber) braucht, als Vorlage fuer eine Entscheidung; und eine
+Studie, welche weiteren Einsparungen in Segment 0 **ohne funktionale Einschraenkung** moeglich sind (auch ausserhalb der c2-Regeln: Datenlage, Puffer, Texte).
+O5 und O6 bleiben nach M1 bzw. M7.
+
 ## 8. Risiken
 
 * **Compilerfehler sind schwer zu finden:** eine falsche Regel kann an einer seltenen Stelle wirken.  Gegenmittel: eine Regel je Schritt, Zahl der Anwendungen im
