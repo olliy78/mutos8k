@@ -59,6 +59,8 @@ char **argv;
 		if(i==j||present(i,j)) 
 			continue;
 		t = (struct predlist *)malloc(sizeof(struct predlist));
+		if(t==NULL)	/* mutos-plus: plan 53 B2a step 3 */
+			error("too many items",empty);
 		t->nextpred = j->inedges;
 		t->pred = i;
 		j->inedges = t;

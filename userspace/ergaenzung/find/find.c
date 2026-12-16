@@ -229,6 +229,10 @@ struct anode *e3() { /* parse parens and predicates */
 		}
 		Buf = (short *)sbrk(512);
 		Wp = Dbuf = (short *)sbrk(5120);
+		if(Buf == (short *)-1 || Dbuf == (short *)-1) {	/* mutos-plus: plan 53 B2a step 3 */
+			pr("find: out of memory\n");
+			exit(1);
+		}
 		return(mk(cpio, (struct anode *)0, (struct anode *)0));
 	}
 	else if(EQ(a, "-newer")) {

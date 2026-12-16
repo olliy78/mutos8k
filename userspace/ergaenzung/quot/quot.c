@@ -241,6 +241,10 @@ char *s;
 	for(n=0; s[n]; n++)
 		;
 	p = malloc((unsigned)n+1);
+	if (p == NULL) {	/* mutos-plus: plan 53 B2a step 3 */
+		printf("quot: out of memory\n");
+		exit(1);
+	}
 	for(n=0; p[n] = s[n]; n++)
 		;
 	return(p);

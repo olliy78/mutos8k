@@ -181,6 +181,8 @@ for(q = namechain ; q; q = q->nextp)
 		}
 
 q = (struct chain *) calloc(1, sizeof(*chainblock));
+if (q == NULL)	/* mutos-plus: plan 53 B2a step 3 */
+	fatal("Cannot allocate memory", (char *) NULL);
 q->nextp = namechain;
 q->datap = copys(fname);
 namechain = q;

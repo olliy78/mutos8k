@@ -199,6 +199,8 @@ char **pa1, **pa2;
 	a2 = *pa2;
 	if(stat(a1,&stbuf)!=-1 && ((stbuf.st_mode&S_IFMT)==S_IFDIR)) {
 		b1 = *pa1 = malloc(100);
+		if(b1==NULL)	/* mutos-plus: plan 53 B2a step 3 */
+			noroom();
 		while(*b1++ = *a1++) ;
 		b1[-1] = '/';
 		a1 = b1;

@@ -270,7 +270,7 @@ char	**argv;
 	sbrk(64);	/* For good measure */
 	if(ibuf == (char *)-1 || obuf == (char *)-1) {
 		fprintf(stderr, "not enough memory\n");
-		exit(0);
+		exit(1);	/* mutos-plus: failure status (V7: exit(0)); plan 53 B2a step 3 */
 	}
 	ibc = 0;
 	obc = 0;
