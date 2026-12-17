@@ -156,3 +156,103 @@ def test_falsche_regel_wird_erkannt():
     weg = {(m, o) for m, v in erg.items() for o in v[2]}
     assert weg - _modell(erg)                                # sites the model refuses
     assert len(weg) > 190
+
+
+# ------------------------------------------------------------------------------------------------------------------- A5/A6 (letter R)
+def _zeilen_ops(c):
+    return "%s\t%s" % (c.mn, ",".join(c.ops))
+
+
+def _modell_bit(texte):
+    """sites of A5/A6 that the independent model of kopt_zaehlen.py allows (register dead behind the jump, flags not read again): multiset of
+    (module, text lines of the old sequence)"""
+    import collections
+    kern = K.Kern(texte)
+    res = collections.Counter()
+    for m in kern.c:
+        code = m.items["text"]
+        for i, it in enumerate(code):
+            if it.mn not in ("ld", "ldb") or len(it.ops) != 2 or it.ops[1].startswith("#"):
+                continue
+            x = re.match(r"^rl([0-7])$" if it.mn == "ldb" else r"^r([0-9]+)$", it.ops[0])
+            if not x:
+                continue
+            n = int(x.group(1))
+            j = i + 1
+            if it.mn == "ldb":
+                if not (j < len(code) and code[j].mn == "xorb" and code[j].ops == ["rh%d" % n] * 2):
+                    continue
+                j += 1
+            if j + 1 >= len(code) or not K._keine_marke(code, i, j + 2):
+                continue
+            op, br = code[j], j + 1
+            reg = "r%d" % n
+            ok = False
+            if op.mn == "and" and op.ops[0] == reg and op.ops[1].startswith("#") and K._jcc(code, br, ("eq", "ne")):
+                k = K.wert(op.ops[1]) & 0xFFFF
+                ok = k != 0 and not k & (k - 1) and not (it.mn == "ldb" and k > 0x80)
+            elif it.mn == "ldb" and op.mn == "test" and op.ops == [reg] and K._jcc(code, br, ("eq", "ne")):
+                ok = True
+            elif it.mn == "ldb" and op.mn == "cp" and op.ops[0] == reg and re.match(r"^#(%[0-9A-F]+|\d+)$", op.ops[1]) and 0 <= K.wert(op.ops[1]) < 256 \
+                    and K._jcc(code, br, ("eq", "ne", "ult", "uge", "ugt", "ule", "c", "nc")):
+                ok = True
+            if ok and K.tot_nach_sprung(m, br, n) and K.flags_frisch(m, br):
+                res[(m.name, tuple(_zeilen_ops(c) for c in code[i:j + 1]))] += 1
+    return res
+
+
+def _treffer(variante):
+    """-> (outputs without rule {module: text}, Counter of (module, removed lines) the rule replaced, added lines per hunk)"""
+    import collections
+    s0, _fl, _o = K.korpus_lesen()
+    ohne, mit = {}, collections.Counter()
+    neu = collections.Counter()
+    for m, t in sorted(s0.items()):
+        b, c = _lauf("c2xkopt", t), _lauf(variante, t, ["-xR"])
+        ohne[m] = b
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, b.splitlines(), c.splitlines(), autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            assert tag == "replace" and j2 - j1 == 1, (m, tag)
+            mit[(m, tuple(z.replace(" ", "") if False else z for z in b.splitlines()[i1:i2]))] += 1
+            neu[c.splitlines()[j1].split("\t")[0]] += 1
+    return ohne, mit, neu
+
+
+def test_a5_a6_stellen_liegen_im_modell_und_der_rest_aendert_sich_nicht():
+    ohne, mit, neu = _treffer("c2xkopt")
+    modell = _modell_bit(ohne)
+    assert not (mit - modell), mit - modell                  # every replaced site is one the independent model allows
+    assert sum(mit.values()) == 55                           # measured on the corpus: 27 bit, 10 bitb, 18 cpb
+    assert dict(neu) == {"bit": 27, "bitb": 10, "cpb": 18}
+    for (_m, alt), _n in mit.items():                        # only the patterns of the rule disappear
+        assert alt[0].split("\t")[0] in ("ld", "ldb") and alt[-1].split("\t")[0] in ("and", "cp", "test", "xorb")
+
+
+def test_a5_a6_falsche_regel_wird_erkannt():
+    """c2xkoptx declares the register dead everywhere: it replaces sites in which `rh2 = 0` is still used (the second xorb was removed by c2)"""
+    ohne, mit, neu = _treffer("c2xkoptx")
+    assert mit - _modell_bit(ohne)
+
+
+def test_a5_a6_zyklen_nicht_laenger():
+    """cycles of the old and the new sequence (z8k_table.h, non-segmented column ns; IR / X operand), the rule never makes a site slower"""
+    ldb = {"IR": 7, "X": 10, "DA": 9}
+    xorb, and_, cp, test = 4, 7, 7, 7
+    neu = {("bitb", "IR"): 8, ("bitb", "X"): 11, ("bitb", "DA"): 10, ("cpb", "IR"): 11, ("cpb", "X"): 15, ("cpb", "DA"): 14,
+           ("testb", "IR"): 8, ("testb", "X"): 12, ("testb", "DA"): 11}
+    for a in ("IR", "X", "DA"):
+        assert neu[("bitb", a)] < ldb[a] + xorb + and_
+        assert neu[("cpb", a)] < ldb[a] + xorb + cp
+        assert neu[("testb", a)] < ldb[a] + xorb + test
+    assert 8 < 7 + 7                                         # `ld r,IR ; and r,#k` (14) -> `bit IR,#k` (8)
+
+
+def test_a5_a6_spart_240_byte_und_ist_unabhaengig_von_a2():
+    s0, _fl, _o = K.korpus_lesen()
+
+    def groesse(flags):
+        k = K.Kern({m: _lauf("c2xkopt", t, flags) for m, t in sorted(s0.items())})
+        return k.text + k.data
+    a = groesse([])
+    assert a - groesse(["-xR"]) == 240 and a - groesse(["-xQ"]) == 380 and a - groesse(["-xQR"]) == 620

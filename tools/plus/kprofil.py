@@ -12,7 +12,7 @@ does not collide with other work on that file.
 
   o      : no change, the shipped cc -O (the build of every kernel before plan 62 O3)
   kopt0  : variant c2xkopt without letters = the standard c2 with the fixes F1/F2/F6 (acceptance O3: functionally equal to `o`)
-  kopt   : variant c2xkopt with the letters of the size rules that exist so far (Q = A2/A3; more in O4)
+  kopt   : variant c2xkopt with the letters of the size rules that exist so far (Q = A2/A3, R = A5/A6; more in O4)
 
 Exit codes as gastbau.py (77 = emulator missing).
 """
@@ -31,7 +31,7 @@ import gastbau  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 XCC_BIN = os.path.join(WURZEL, "userspace", "cc", "work", "bau", "xcc_c2_s.bin")
-PROFILE = {"o": None, "kopt0": ("c2xkopt", ""), "kopt": ("c2xkopt", "Q")}
+PROFILE = {"o": None, "kopt0": ("c2xkopt", ""), "kopt": ("c2xkopt", "QR")}
 
 
 def cc_zeilen(text, buchstaben):

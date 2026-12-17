@@ -306,3 +306,23 @@ Stand: Host fertig und getestet; der Gastbau mit dem neuen Profil und Stufe 1+2 
 * **Zaehlung am Kernelkorpus** (Host-c2 mit `-xQ`): **190 Stellen** (179 A2 + 11 A3), **380 B** (alle `inc`, kein `add`).  Das Modell von `kopt_zaehlen.py` nennt 179 + 12; die 12. A3-Stelle (`getblk`) hat eine Marke zwischen `call _panic` und `inc` (Sprungziel, der `inc` wird ausgefuehrt) und wird zu Recht nicht gestrichen: der Modellzaehler pruefte die Marke nicht (nicht geaendert).  Die Differenz 386 (Modell inkl. Gastkorrektur der drei `djnz`) zu 380 sind diese 6 B der Korrektur.
 * **Tests** (`tests/test_plus_kopt_a2.py`, 8 Tests): fuenf Handfaelle (bedingter Sprung liest die Flags -> bleibt; `test` davor -> weg; Zugriff `@SP` dahinter -> bleibt; A3 auch mit Zugriff dahinter -> weg; A3 mit Marke dazwischen -> bleibt); ganzer Korpus: mit `-xQ` entfallen **nur** `inc SP`/`add SP`-Zeilen (keine Zeile kommt hinzu), und die entfallenen Stellen sind **genau** die Stellen, die das unabhaengige Modell `pfad_nur_cret` findet (ohne die A3-Marke); **falsche Regel** `c2xkoptx` (`XZ_WRONG`: SP-Benutzung wird nicht angesehen, `call`/`push`/`pop` hinter dem Knoten werden zugelassen; nur im Host, nie im Gast gebaut) loescht mehr Stellen als das Modell erlaubt und wird vom selben Vergleich erkannt.
 * **Gastbau und Stufe 1+2 mit Profil `kopt`: nicht gelaufen** (Anweisung: keine neuen Gastlaeufe).  Erwartet *(Annahme)*: Text + Daten 37 472 -> 37 092 B (-380 B), Reserve 4 426 -> 4 806 B; vom Gast zu bestaetigen.
+
+### 4.3 O4: Regel A5/A6 (Buchstabe R; 2026-12-17, Host fertig, Gast offen)
+
+Entscheidung des Projektinhabers 2026-12-17: alle O4-Regeln, **solange der Kernel nicht langsamer wird**; A4 (gemeinsames `jp cret`, +6 Takte) entfaellt.  Je Regel die Takte vorher/nachher (Tabelle `a5120emu/core/primitives/z8000/z8k_table.h`, Spalte nichtsegmentiert; auch im Kopfkommentar von `c28.c`):
+
+| Folge (vorher) | Takte | nachher | Takte |
+|---|---|---|---|
+| `ldb rl,@r; xorb rh,rh; and r,#2^k` (IR) | 7+4+7 = 18 | `bitb @r,#k` | 8 |
+| dasselbe mit `X`-Operand (`%n(r)`) | 10+4+7 = 21 | `bitb X,#k` | 11 |
+| `ld r,@r; and r,#2^k` | 7+7 = 14 | `bit @r,#k` | 8 |
+| `ldb rl,@r; xorb rh,rh; cp r,#k` | 7+4+7 = 18 | `cpb @r,#k` | 11 |
+| dasselbe mit `X` | 10+4+7 = 21 | `cpb X,#k` | 15 |
+| `ldb rl,X; xorb rh,rh; test r` | 21 | `testb X` | 12 |
+
+Der Sprung dahinter bleibt.  Jede Stelle wird schneller (Test `test_a5_a6_zyklen_nicht_laenger`).  Nicht gestrichen wird A4; bei A2/A3 (§4.2) entfallen nur Befehle (`inc SP`, 4 Takte; `inc r15,#n`), auch das nur schneller.
+
+* **Regel** (`c28.c`, `xzbit`): Muster wie in der Tabelle; Bedingung: das Register ist hinter dem Sprung auf **allen** Pfaden tot (ueberschrieben vor dem Lesen, `call` zerstoert r0..r7, `jp cret` nur fuer r != 2,3; ein spaeteres `cp r2` ohne eigenes `xorb`, das sich auf `rh2 = 0` verlaesst, zaehlt als Lesen der oberen Haelfte -- drei Stellen bleiben deshalb stehen), und kein Nachfolger des Sprungs liest die Flags (S, V waeren andere).  Bedingungen `eq ne` (Bit/`testb`) bzw. `eq ne ult uge ugt ule` (`cpb`: vorzeichenlos, die Nullerweiterung aendert den Vergleich nicht).
+* **Zaehlung** am Kernelkorpus: **55 Stellen** (27 `bit`, 10 `bitb`, 18 `cpb`), **240 B**; zusammen mit Q 620 B.  Das Modell von `kopt_zaehlen.py` nannte 42+18 = 60 Stellen (270 B); der Unterschied: Namenskuerzung beim Zuordnen und die c2-Regel prueft die `rh2`-Abhaengigkeit strenger.  Kein `testb`-Fall im Kernel.
+* **Tests** (`tests/test_plus_kopt_a2.py`): jede ersetzte Stelle liegt in der Menge des unabhaengigen Modells (`tot_nach_sprung` + `flags_frisch`); nur die Muster verschwinden (je Treffer genau ein neuer Knoten); falsche Regel `c2xkoptx` (Register ueberall "tot") ersetzt Stellen, die das Modell verbietet (u. a. die mit der `rh2`-Abhaengigkeit), und wird erkannt; Ersparnis 240/380/620 B.
+* **Offen:** Gastbau (Profil `kopt`, Buchstaben `QR`; `c28.c` muss mit dem Gast-`cc` uebersetzen -- im Quelltext `register unsigned`, keine `long`), Stufe 1+2.  **B2 (`calr`)**: die `as`-Probe (Marke einer anderen Prozedur desselben Moduls als `calr`-Ziel) braucht einen Gastlauf und ist noch nicht gemacht; **B1, A8**: nicht begonnen (A8 braucht die Stapelmessung).

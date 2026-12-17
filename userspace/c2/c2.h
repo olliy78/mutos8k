@@ -206,6 +206,7 @@ extern int xfl3;	/* third flag word (xfl2 is full, W10ah) */
 #define	XWVAL	59	/* wval (R16 emits the word of a jr that the guest as rejects) */
 #define	XNOP	58	/* nop (only c2x -xM inserts it, R58) */
 #define	XRAS	0x400	/* D  (xfl3) as (mkpair): `and rN,#%FFFF` behind `xor rM,rM` of the same pair before `ldl X,rrM` goes (c2x_as/c27.c xasand, W7w) */
+#define	XRR	0x1000	/* R  (xfl3) A5/A6: bit/byte compare instead of load + zero extension (c2x_kopt/c28.c xzpassr, plan 62 O4) */
 #define	XRQ	0x800	/* Q  (xfl3) A2/A3: dead `inc SP,#n` before `jp cret` and behind `call _panic` (c2x_kopt/c28.c xzpass, plan 62 O4) */
 #define	XRK	0x20	/* K  (xfl3) K1-K6: the kernel rules of the older c2 (c2x_k/c25.c xkpass, W10ap) */
 #define	XR93	0x1	/* y  (xfl3) R93-R96: the mirror-of-r2 forms of the old c2 for cc (c20.c xccpass, W10ah) */

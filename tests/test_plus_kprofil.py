@@ -25,4 +25,4 @@ def test_alle_cc_zeilen_werden_xcc_zeilen():
 
 def test_profil_o_aendert_nichts_und_namen():
     assert kprofil.PROFILE["o"] is None
-    assert kprofil.PROFILE["kopt0"] == ("c2xkopt", "") and kprofil.PROFILE["kopt"][1] == "Q"
+    assert kprofil.PROFILE["kopt0"] == ("c2xkopt", "") and kprofil.PROFILE["kopt"][1] == "QR"
