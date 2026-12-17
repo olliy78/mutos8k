@@ -38,6 +38,7 @@
 #include "c2.h"
 
 #ifdef C2X_KOPT
+int	xzuflag;		/* letter U (A8): xfl3 has no free bit left (16 of 16) */
 char	*xcomma();
 struct node *xzvis[96];		/* visited nodes of one search ... */
 char	xzvfl[96];		/* ... and the flag state (1 = a node has written the flags) in which they were reached */
@@ -717,6 +718,156 @@ xzleaf()
 	}
 }
 
+
+/* ------------------------------------------------------------------------------------------------------------------------ B2 */
+/* c2x -xN: B2, `calr` instead of `call` for a call to a function of the SAME module that lies BEHIND us (already printed).
+     call _f   (4 bytes, 12 cycles)  ->  calr _f   (2 bytes, 10 cycles; calr reaches +-4 KB, the guest as accepts a global label of another procedure of
+     the module: doc/plus/kopt.md 4.6, tools/plus/kopt_asprobe.py)
+   c2 prints one function before it reads the next, so only functions that came BEFORE the call are known: xznam/xzpos hold the name (the first seven
+   characters behind the `_`, as the 8-character limit of as) and the start of every function seen so far; xzbase = bytes of all nodes passed so far
+   (ilen of c2 after the other rules, a converted call counts 2).  The distance is the difference to the start of the target; calls whose target is not
+   in the table (external, or later in the module) stay.  The rule allows |distance| <= 3500 (reach 4094, margin for ilen). */
+#define	XZNF	96
+char	xznam[XZNF][8];
+int	xzpos[XZNF];
+int	xznf;
+int	xzbase;
+
+xzcalr()
+{
+	register struct node *p;
+	register char *s, *n;
+	register i, k;
+	char *pend;
+
+	pend = 0;
+	for (p = first.forw; p != 0; p = p->forw) {
+		if (p->op == 0 && p->code != 0 && p->code[0] == '~' && p->code[1] == '~') {
+			pend = p->code + 2;
+			continue;
+		}
+		if (p->op == EROU && pend != 0) {
+			if (xznf < XZNF) {
+				for (k = 0; k < 7 && pend[k] != 0 && pend[k] != ':'; k++)
+					xznam[xznf][k] = pend[k];
+				xznam[xznf][k] = 0;
+				xzpos[xznf++] = xzbase;
+			}
+			pend = 0;
+		}
+		if (p->op == CALL && p->code != 0 && p->code[0] == '_') {
+			for (i = 0; i < xznf; i++) {
+				s = p->code + 1;
+				n = xznam[i];
+				for (k = 0; k < 7 && n[k] != 0 && s[k] == n[k]; k++)
+					;
+				if (k == 7 || (n[k] == 0 && s[k] == 0))
+					break;
+			}
+			if (i < xznf) {
+				k = xzpos[i] - (xzbase + 2);
+#ifdef XZ_WRONG
+				if (k > 20000 || k < -20000)	/* deliberately wrong (tests only): the reach is not looked at */
+#else
+				if (k < -3500 || k > 3500)
+#endif
+				{
+					xzbase += ilen(p);
+					continue;
+				}
+				p->op = 0;
+				p->code = copy(2, "calr\t", p->code);
+				xzbase += 2;
+				continue;
+			}
+		}
+		xzbase += ilen(p);
+	}
+}
+
+
+/* ------------------------------------------------------------------------------------------------------------------------ A8 */
+/* c2x -xU: A8, two stack cleanups in one basic block become one.
+     call f ; inc SP,#a ; push .. ; call g ; inc SP,#b   ->   call f ; push .. ; call g ; inc SP,#(a+b)
+   Within the block (no label, no jump, no return, no node that names SP or r15 except `push @SP,X`) the callee finds its arguments through its own frame
+   pointer, so the deferred cleanup does not matter to it; the pushes between lie `a` bytes deeper.  Only `inc SP,#n` nodes whose sum stays <= 16 (the
+   2-byte form) are merged.  Cost: the kernel stack is up to 16 bytes deeper at that point (doc/plus/speicher_seg0.md: reserve of the kernel stack and
+   the measurement behind the rule); the cycles drop by 4 per merge (an `inc SP` of 4 cycles less, the merged one costs the same). */
+xzmerge()
+{
+	register struct node *p, *last;
+	register v, lv;
+	char buf[16];
+
+	last = 0;
+	lv = 0;
+	for (p = first.forw; p != 0; p = p->forw) {
+		switch (p->op) {
+		case LABEL:
+		case DLABEL:
+		case JMP:
+		case JBR:
+		case CBR:
+		case CBRS:
+		case SOB:
+		case JSW:
+		case EROU:
+			last = 0;
+			continue;
+		case 0:
+			if (p->code != 0 && p->code[0] != '~')
+				last = 0;	/* ret and other raw text */
+			continue;
+		case INC:
+			if (p->subop == 0 && p->code != 0 && xzpre(p->code, "SP,#")) {
+				v = xzimm(p->code + 3);
+				if (v <= 0) {
+					last = 0;
+					continue;
+				}
+				if (last != 0 && lv + v <= 16) {
+					v += lv;
+					buf[0] = 'S';
+					buf[1] = 'P';
+					buf[2] = ',';
+					buf[3] = '#';
+					buf[4] = '%';
+					if (v >= 16) {
+						buf[5] = '1';
+						buf[6] = '0' + v - 16;
+						buf[7] = 0;
+					} else if (v >= 10) {
+						buf[5] = 'A' + v - 10;
+						buf[6] = 0;
+					} else {
+						buf[5] = '0' + v;
+						buf[6] = 0;
+					}
+					p->code = copy(1, buf);
+					delnode(last);
+				}
+				last = p;
+				lv = v;
+				continue;
+			}
+			break;
+		case PUSH:
+			if (p->code != 0 && xzpre(p->code, "@SP,") && !xzsp(p->code + 4))
+				continue;
+			break;
+		case CALL:
+			if (p->code != 0 && !xzsp(p->code))
+				continue;
+			break;
+		}
+#ifdef XZ_WRONG
+		continue;	/* deliberately wrong (tests only, variant c2xkoptx): an access to SP between the cleanups does not end the block */
+#endif
+		if (p->code != 0 && xzsp(p->code))
+			last = 0;
+	}
+}
+
 /* c2x -xQ: A2 and A3 */
 xzpass()
 {
@@ -744,6 +895,18 @@ xzpassr()
 xzpasss()
 {
 	xzcret();
+}
+
+/* c2x -xU: A8 */
+xzpassu()
+{
+	xzmerge();
+}
+
+/* c2x -xN: B2 */
+xzpassn()
+{
+	xzcalr();
 }
 
 /* c2x -xL: B1 */

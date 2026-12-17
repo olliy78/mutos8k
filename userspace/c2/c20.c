@@ -533,6 +533,10 @@ xdeny(c)
 }
 #endif
 
+#ifdef C2X_KOPT
+extern int xzuflag;	/* letter U of c2x_kopt/c28.c */
+#endif
+
 xparse(s)
 register char *s;
 {
@@ -600,7 +604,7 @@ register char *s;
 			xdeny(c);
 #endif
 #ifndef C2X_KOPT
-		if (c == 'Q' || c == 'R' || c == 'C' || c == 'L')
+		if (c == 'Q' || c == 'R' || c == 'C' || c == 'L' || c == 'N' || c == 'U')
 			xdeny(c);
 #endif
 		for (i = 0; i < 16; i++) {
@@ -652,6 +656,10 @@ register char *s;
 			xfl3 |= XRS;
 		if (c == 'L')
 			xfl3 |= XRL;
+		if (c == 'N')
+			xfl3 |= XRN;
+		if (c == 'U')
+			xzuflag = 1;
 #endif
 #ifdef C2X_CPP
 		if (c == 'P')
@@ -795,7 +803,11 @@ char **argv;
 		if (xfl3 & XRL)
 			xzpassl();	/* c2x -xL: B1 leaf without frame (c2x_kopt/c28.c); before A4, which then does not see the jp cret that became ret */
 		if (xfl3 & XRS)
-			xzpasss();	/* c2x -xS: A4 shared jp cret (c2x_kopt/c28.c) */
+			xzpasss();
+		if (xzuflag)
+			xzpassu();	/* c2x -xU: A8 merge stack cleanups (c2x_kopt/c28.c) */
+		if (xfl3 & XRN)
+			xzpassn();	/* c2x -xN: B2 calr backward (c2x_kopt/c28.c); last, after all rules that change lengths */	/* c2x -xS: A4 shared jp cret (c2x_kopt/c28.c) */
 #endif
 #ifdef C2X_ED
 		if (xfl3 & XRED)

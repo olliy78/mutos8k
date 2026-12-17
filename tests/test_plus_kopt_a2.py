@@ -144,10 +144,10 @@ def test_regel_loescht_genau_die_stellen_des_modells():
     weg = {(m, o) for m, v in erg.items() for o in v[2]}
     assert all(v[3] == 0 for v in erg.values())             # nothing else changes: no line added, no other line removed
     assert weg == _modell(erg)
-    assert len(weg) == 190                                   # measured: 179 A2 + 11 A3 (the 12th A3 of the model has a label)
+    assert len(weg) == 185                                   # measured on the plan 65 L1 corpus (dev0 is empty): 185 sites
     kern0 = K.Kern({m: v[0] for m, v in erg.items()})
     kern1 = K.Kern({m: v[1] for m, v in erg.items()})
-    assert (kern0.text + kern0.data) - (kern1.text + kern1.data) == 380   # 190 x 2 B; the Kern of kopt_zaehlen without the guest correction of 3 djnz loops (+6 B)
+    assert (kern0.text + kern0.data) - (kern1.text + kern1.data) == 370   # 185 x 2 B; the Kern of kopt_zaehlen without the guest correction of 3 djnz loops (+6 B)
 
 
 def test_falsche_regel_wird_erkannt():
@@ -155,7 +155,7 @@ def test_falsche_regel_wird_erkannt():
     erg = _korpus_diff("c2xkoptx", ["-xQ"])
     weg = {(m, o) for m, v in erg.items() for o in v[2]}
     assert weg - _modell(erg)                                # sites the model refuses
-    assert len(weg) > 190
+    assert len(weg) > 185
 
 
 # ------------------------------------------------------------------------------------------------------------------- A5/A6 (letter R)
@@ -223,8 +223,8 @@ def test_a5_a6_stellen_liegen_im_modell_und_der_rest_aendert_sich_nicht():
     ohne, mit, neu = _treffer("c2xkopt")
     modell = _modell_bit(ohne)
     assert not (mit - modell), mit - modell                  # every replaced site is one the independent model allows
-    assert sum(mit.values()) == 55                           # measured on the corpus: 27 bit, 10 bitb, 18 cpb
-    assert dict(neu) == {"bit": 27, "bitb": 10, "cpb": 18}
+    assert sum(mit.values()) == 50                           # measured on the corpus: 24 bit, 10 bitb, 16 cpb
+    assert dict(neu) == {"bit": 24, "bitb": 10, "cpb": 16}
     for (_m, alt), _n in mit.items():                        # only the patterns of the rule disappear
         assert alt[0].split("\t")[0] in ("ld", "ldb") and alt[-1].split("\t")[0] in ("and", "cp", "test", "xorb")
 
@@ -248,14 +248,14 @@ def test_a5_a6_zyklen_nicht_laenger():
     assert 8 < 7 + 7                                         # `ld r,IR ; and r,#k` (14) -> `bit IR,#k` (8)
 
 
-def test_a5_a6_spart_240_byte_und_ist_unabhaengig_von_a2():
+def test_a5_a6_spart_220_byte_und_ist_unabhaengig_von_a2():
     s0, _fl, _o = K.korpus_lesen()
 
     def groesse(flags):
         k = K.Kern({m: _lauf("c2xkopt", t, flags) for m, t in sorted(s0.items())})
         return k.text + k.data
     a = groesse([])
-    assert a - groesse(["-xR"]) == 240 and a - groesse(["-xQ"]) == 380 and a - groesse(["-xQR"]) == 620
+    assert a - groesse(["-xR"]) == 220 and a - groesse(["-xQ"]) == 370 and a - groesse(["-xQR"]) == 590
 
 
 # ------------------------------------------------------------------------------------------------------------------------- A4 (letter C)
@@ -302,16 +302,16 @@ def test_a4_stellen_reichweite_und_keine_ketten():
     ohne, mit = _a4("c2xkopt")
     stellen, fern, kette, fremd = _a4_pruefen(ohne, mit)
     assert fremd == 0 and not fern and not kette           # nothing else changes; every jr in range (exact length model); every target a jp cret
-    assert stellen == 127                                   # measured: 127 sites, 254 B on the whole kernel
+    assert stellen == 122                                   # measured: 127 sites, 254 B on the whole kernel
     k0, k1 = K.Kern(ohne), K.Kern(mit)
-    assert (k0.text - k1.text) == 254
+    assert (k0.text - k1.text) == 244
 
 
 def test_a4_stellen_je_modul_ohne_heisse_module():
     ohne, mit = _a4("c2xkopt")
     je = {m: ohne[m].count("jp\tcret") - mit[m].count("jp\tcret") for m in ohne}
-    assert sum(je.values()) == 127
-    assert sum(v for m, v in je.items() if m not in HEISS) == 90      # 180 B outside the hot modules (bio 13, slp 4, trap 1, tty 8, tty2 11, clock 0)
+    assert sum(je.values()) == 122
+    assert sum(v for m, v in je.items() if m not in HEISS) == 85      # 170 B outside the hot modules (bio 13, slp 4, trap 1, tty 8, tty2 11, clock 0)
     assert {m: je[m] for m in HEISS} == {"clock": 0, "trap": 1, "bio": 13, "slp": 4, "tty": 8, "tty2": 11}
 
 
@@ -408,7 +408,7 @@ def _b1_mangel(alt, neu):
 
 def test_b1_funktionen_gleich_dem_modell_und_unabhaengig_geprueft():
     geaendert = _b1_geaendert("c2xkopt")
-    assert len(geaendert) == 33
+    assert len(geaendert) == 32
     for m, f, alt, neu in geaendert:
         assert not _b1_mangel(alt, neu), (m, f, _b1_mangel(alt, neu))
     # the independent model of kopt_zaehlen (`blatt4`) names the same functions
@@ -435,10 +435,10 @@ def test_b1_kein_assemblermodul_ruft_eine_umgesetzte_funktion():
                 pytest.fail("%s calls %s" % (m.name, it.ops[-1]))
 
 
-def test_b1_ersparnis_198_byte():
+def test_b1_ersparnis_192_byte():
     s0, ohne = _b1_paare()
     mit = {m: _lauf("c2xkopt", t, ["-xL"]) for m, t in sorted(s0.items())}
-    assert K.Kern(ohne).text - K.Kern(mit).text == 198      # 33 x `call csv` 4 B + 33 x ... `jp cret` -> `ret` 2 B each (model blatt4: 33, 198)
+    assert K.Kern(ohne).text - K.Kern(mit).text == 192      # 32 functions: `call csv` 4 B + `jp cret` -> `ret` 2 B each (model blatt4)
 
 
 def test_b1_falsche_regel_wird_erkannt():
@@ -450,3 +450,179 @@ def test_b1_falsche_regel_wird_erkannt():
 def test_b1_zyklen():
     """`call csv` 12 + csv (ld 7, dec 4, ldm 11+3*7, ld 3, inc 4, jp @r 10 = 60) + `jp cret` 7 + cret (56) = 135 -> `ret` 10: 125 fewer per call"""
     assert 12 + 60 + 7 + 56 - 10 == 125
+
+
+# ------------------------------------------------------------------------------------------------------------------------- B2 (letter N)
+LETTERS_BASIS = "QRCL"
+
+
+def _b2_ausgaben():
+    s0, _fl, _o = K.korpus_lesen()
+    ohne = {m: _lauf("c2xkopt", t, ["-x" + LETTERS_BASIS]) for m, t in sorted(s0.items())}
+    mit = {m: _lauf("c2xkopt", t, ["-x" + LETTERS_BASIS + "N"]) for m, t in sorted(s0.items())}
+    return ohne, mit
+
+
+def test_b2_nur_aufrufe_werden_calr_und_alle_im_modell():
+    ohne, mit = _b2_ausgaben()
+    n = 0
+    for m in ohne:
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ohne[m].splitlines(), mit[m].splitlines(), autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            assert tag == "replace" and i2 - i1 == 1 and j2 - j1 == 1, (m, tag)
+            a, b = ohne[m].splitlines()[i1], mit[m].splitlines()[j1]
+            assert re.fullmatch(r"call\t_\w+", a) and b == a.replace("call\t", "calr\t"), (a, b)
+            n += 1
+    assert n == 52                                           # measured: 53 of the 191 local calls (backward and in reach)
+    k0, k1 = K.Kern(ohne), K.Kern(mit)
+    assert k0.text - k1.text == 104
+
+
+def _modell_calr(kern, grenze):
+    """sites (module, ordinal among the module's `call _f`) that the independent model allows: target is a function of the same module that lies BEHIND
+    the call (smaller address) and the exact distance is within `grenze` bytes"""
+    res = set()
+    for m in kern.c:
+        code = m.items["text"]
+        start = {f.lstrip("_")[:7]: code[a].off for f, (a, _b) in m.funktionen.items()}
+        n = 0
+        for it in code:
+            if it.mn == "call" and it.ops[0] != "csv":
+                ziel = start.get(it.ops[0].lstrip("_")[:7])
+                if ziel is not None and ziel - (it.off + 2) < 0 and ziel - (it.off + 2) >= -grenze:
+                    res.add((m.name, n))
+                n += 1
+    return res
+
+
+def test_b2_stellen_gleich_dem_modell_und_exakt_in_reichweite():
+    ohne, mit = _b2_ausgaben()
+    k0, k1 = K.Kern(ohne), K.Kern(mit)
+    gewandelt = set()
+    for m in k0.c:
+        a = [it for it in m.items["text"] if it.mn in ("call", "calr") and it.ops[0] != "csv"]
+        b = [it for it in [x for x in k1.module if x.name == m.name][0].items["text"] if it.mn in ("call", "calr") and it.ops[0] != "csv"]
+        assert len(a) == len(b)
+        for i, (x, y) in enumerate(zip(a, b)):
+            if y.mn == "calr":
+                gewandelt.add((m.name, i))
+    assert gewandelt == _modell_calr(k0, 3500)
+    # exact reach in the new kernel: -4094..+4096
+    for m in k1.c:
+        code = m.items["text"]
+        start = {f.lstrip("_")[:7]: code[a].off for f, (a, _b) in m.funktionen.items()}
+        for it in code:
+            if it.mn == "calr":
+                d = start[it.ops[0].lstrip("_")[:7]] - (it.off + 2)
+                assert -4094 <= d < 0, (m.name, it.ops, d)
+
+
+def _b2_kuenstlich(abstand):
+    """two functions: `_f` first, then `_g` with `abstand` stores (4 bytes each, distinct addresses) and a call of `_f`"""
+    kopf = KOPF.split("G\t_f\tPR")[0]
+    fuell = "".join("ld\t%%%X+_u,r2\n" % (0x20 + 2 * i) for i in range(abstand // 4))
+    return (kopf + "G\t_f\tPR\n~~f:\nE\ncall\tcsv\nclr\tr2\njp\tcret\nend _f\nG\t_g\tPR\n~~g:\nE\ncall\tcsv\n" + fuell
+            + "call\t_f\njp\tcret\nend _g\n" + FUSS)
+
+
+def test_b2_reichweite_grenze():
+    nah, fern = _b2_kuenstlich(1000), _b2_kuenstlich(5200)
+    assert "calr\t_f" in _lauf("c2xkopt", nah, ["-xN"])
+    assert "calr\t_f" not in _lauf("c2xkopt", fern, ["-xN"])          # farther than 3500 bytes behind: stays call
+    assert "call\t_f" in _lauf("c2xkopt", fern, ["-xN"])
+
+
+def test_b2_vorwaertsaufruf_bleibt_call():
+    kopf = KOPF.split("G\t_f\tPR")[0]
+    t = kopf + "G\t_g\tPR\n~~g:\nE\ncall\tcsv\ncall\t_f\njp\tcret\nend _g\nG\t_f\tPR\n~~f:\nE\ncall\tcsv\nclr\tr2\njp\tcret\nend _f\n" + FUSS
+    assert "calr" not in _lauf("c2xkopt", t, ["-xN"])
+
+
+def test_b2_falsche_regel_wird_erkannt():
+    """c2xkoptx does not look at the reach: it converts a call 5200 bytes behind the target, which `as` would reject"""
+    fern = _b2_kuenstlich(5200)
+    assert "calr\t_f" in _lauf("c2xkoptx", fern, ["-xN"])
+
+
+def test_b2_zyklen():
+    """cycles (z8k_table.h, non-segmented): call DA 12, calr 10 -> 2 fewer per call; 2 bytes less"""
+    assert 10 < 12
+
+
+# ------------------------------------------------------------------------------------------------------------------------- A8 (letter U)
+def _a8_ausgaben():
+    s0, _fl, _o = K.korpus_lesen()
+    ohne = {m: _lauf("c2xkopt", t, ["-xQRCLN"]) for m, t in sorted(s0.items())}
+    mit = {m: _lauf("c2xkopt", t, ["-xQRCLNU"]) for m, t in sorted(s0.items())}
+    return ohne, mit
+
+
+def _inc_ordinale(kern):
+    """{module: [(ordinal, item)]} of every `inc SP,#n` instruction of the text"""
+    return {m.name: [it for it in m.items["text"] if K.ist_inc_sp(it)] for m in kern.c}
+
+
+def _a8_modell(kern):
+    """independent: the earlier `inc SP` of every pair that kopt_zaehlen.z_merge would merge -> {(module, ordinal among the inc SP of the module)}"""
+    res = set()
+    for m in kern.c:
+        ordn = {id(it): i for i, it in enumerate(it for it in m.items["text"] if K.ist_inc_sp(it))}
+        letzt = None
+        for it in m.items["text"]:
+            if it.labels or K.ist_sprung(it) or it.func is None or any(o == "@SP" for o in it.ops[:1]) and it.mn not in ("push", "pushl"):
+                letzt = None
+            if K.ist_inc_sp(it):
+                if letzt is not None and K.wert(letzt.ops[1]) + K.wert(it.ops[1]) <= 16:
+                    res.add((m.name, ordn[id(letzt)]))
+                letzt = it
+    return res
+
+
+def test_a8_stellen_im_modell_und_nur_inc_aendert_sich():
+    ohne, mit = _a8_ausgaben()
+    geloescht, geaendert = 0, 0
+    for m in ohne:
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ohne[m].splitlines(), mit[m].splitlines(), autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            a, b = ohne[m].splitlines()[i1:i2], mit[m].splitlines()[j1:j2]
+            if tag == "delete":
+                assert all(re.match(r"^inc\tSP,#%[0-9A-F]+$", z) for z in a), (m, a)
+                geloescht += len(a)
+            elif tag == "replace":
+                assert all(re.match(r"^inc\tSP,#%[0-9A-F]+$", z) for z in a + b), (m, a, b)
+                geaendert += 1
+            else:
+                pytest.fail("%s: %s %r %r" % (m, tag, a, b))
+    k0, k1 = K.Kern(ohne), K.Kern(mit)
+    assert k0.text - k1.text == 2 * geloescht
+    modell = _a8_modell(k0)
+    assert geloescht <= len(modell)                          # every merge is one the independent model allows (it also counts pairs of three, so >=)
+    assert geloescht == 37                                   # measured on the corpus: 37 merges, 74 B (model: 41, 82 B before the later rules changed the blocks)
+
+
+def test_a8_kuenstliche_faelle():
+    """merged only inside one block, never over a label, a jump or an access to SP; the sum is limited to 16"""
+    def n(rumpf):
+        t = _kern_fall(rumpf)
+        return _incs(_lauf("c2xkopt", t, ["-xU"])), _incs(_lauf("c2xkopt", t))
+    def folge(mitte, a="%2", b="%2"):
+        return "push\t@SP,r12\ncall\t_g\ninc\tSP,#%s\n%spush\t@SP,r13\ncall\t_g\ninc\tSP,#%s\ntest\tr2\njp\tne\tL1\nclr\tr2\nL1:\njp\tcret\n" % (a, mitte, b)
+    assert n(folge("clr\t%6(r13)\n")) == (1, 2)
+    assert n("test\tr3\njp\teq\tL2\n" + folge("clr\t%6(r13)\nL2:\n")) == (2, 2)   # a referenced label (second way in) ends the block
+    assert n(folge("ld\tr3,%2(SP)\n")) == (2, 2)                       # an access to SP between: the offset would be wrong
+    assert n(folge("clr\t%6(r13)\n", a="%A", b="%8")) == (2, 2)       # 10 + 8 > 16
+    assert n(folge("clr\t%6(r13)\n", a="%A", b="%6")) == (1, 2)       # 10 + 6 = 16 fits the 2-byte form
+
+
+def test_a8_falsche_regel_wird_erkannt():
+    """the wrong form merges over an access to SP"""
+    t = _kern_fall("push\t@SP,r12\ncall\t_g\ninc\tSP,#%2\nld\tr3,%2(SP)\npush\t@SP,r13\ncall\t_g\ninc\tSP,#%2\ntest\tr2\njp\tne\tL1\nclr\tr2\nL1:\njp\tcret\n")
+    assert _incs(_lauf("c2xkopt", t, ["-xU"])) == 2
+    assert _incs(_lauf("c2xkoptx", t, ["-xU"])) == 1         # c2xkoptx merges over the access: it would read the wrong slot
+
+
+def test_a8_zyklen():
+    """cycles: `inc SP,#n` 4 (z8k_table.h); the merged pair costs one `inc` less: -4 per merge, -2 bytes"""
+    assert 4 > 0

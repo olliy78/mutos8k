@@ -191,3 +191,16 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
   `tty1`, der **erste Drucker** (`cat > /dev/lp`), `/dev/rrk0`, `ps`, `pstat` laufen; Reserve-Wache 0 Schreibzugriffe.  Der Test war mit dem ersten Bau **rot** (tty3 liess sich oeffnen, weil `tty.o` und `daten.o` ohne
   `-DPLUSCFG` gebaut waren und noch NTTY 4 sahen): die Makefile-Regeln sind angepasst, ein Host-Test (`test_alle_schaltermodule_werden_mit_pluscfg_gebaut`) haelt es fest.
 
+
+## 10a. Plan 62 O4 auf den L1-Quellen (2026-12-18, `plus-l1o` und `plus-l1kopt`)
+
+**Gemessen** (Gastbau mit `tools/plus/kprofil.py`, Quellen nach Plan 65 L1 mit abgeschaltetem `dev0`, Einzelheiten `doc/plus/kopt.md` §4.7); Grenze des festen Blocks E672.
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-l1o` (Profil `o`, ausgeliefertes `cc -O`) | 35 780 B (8BC4) | CD14 | 6 494 B |
+| `plus-l1kopt` (Profil `kopt`: Regeln Q R C L N U, heisse Module ohne C) | **34 678 B (8776)** | **C8C6** | **7 596 B** |
+
+* Ersparnis der Compilerregeln **1 102 B**.  Die Reserve von 7 596 B deckt den Bedarf fuer EM1024, RTC und GIDE (Annahme des Projektinhabers: 6,5 KB) mit etwa 1 KB Abstand.
+* **Kernelstapel** (*gemessen*, `seg0_messung.py last`, Abzug nach jedem Befehl): Jobs `g2` und `fp` auf `plus-l1kopt` je **330 B**, `g2` auf `plus-l1o` ebenfalls **330 B**; verfuegbar 532 B.  B1 (kein `csv`-Rahmen bei Blattfunktionen) und A8 (bis 16 B tiefer zwischen zwei Aufrufen) heben sich in den gemessenen Pfaden auf; die Stapelwache sprach nie an.  Die Abzuege sind Stichproben nach jedem Befehl, keine Dauerwache ueber die Tiefe.
+* Regression Stufe 1 (26) und Stufe 2 (63): je eine Abweichung `pp` (Zeitwert `p_time` in `pstat -p`, auch auf `plus-o2`, zeitabhaengig), sonst keine.  Stufe 3 nicht gelaufen.

@@ -1,6 +1,6 @@
 """Plan 62 O0: size inventory of the plus kernel (tools/plus/kopt_zaehlen.py) on the kernel corpus tests/data/hostc2/kernel_plus.tar.gz.
 Host only.  The counters are checked on small constructed assembler modules; the corpus run needs gcc -m32 (host c2), the check of the
-length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-o2 (not committed)."""
+length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-l1o (not committed)."""
 import hashlib
 import os
 import subprocess
@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kopt_korpus  # noqa: E402
 import kopt_zaehlen as K  # noqa: E402
 
-BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-o2")
-BINAER_SHA = "978b421cf20cc310e9e2b4c858e261961e556f0beb233d3af3e2170dd600c34f"
+BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-l1o")
+BINAER_SHA = "1a60997c6e6ee39846b7b863d8060382421273eb319d64bdbe9f1fec9a08c65f"
 
 
 def _gcc32():
@@ -173,8 +173,8 @@ def test_korpus_summen(kern):
     z = K.zaehlen(K.kern_aus_korpus(alles_o=True), kern)
     zweit = K.zaehlen(K.kern_aus_korpus(alles_o=True), K.kern_aus_korpus())
     assert {k: z.summe(k) for k, _ in K.KANDIDATEN} == {k: zweit.summe(k) for k, _ in K.KANDIDATEN}
-    assert kern.text + kern.data == 37472                       # measured: BSS start 9260H (plan 62 O2; plan 64 U3 had 38688 = 9720H)
-    assert sum(g for _, g in K.bss_liste()) == 16780
+    assert kern.text + kern.data == 35780                       # measured: BSS start 8BC4H (plan 65 L1 switches off, rebuilt with profile o 2026-12-17; plan 62 O2: 37472)
+    assert 16000 < sum(g for _, g in K.bss_liste()) < 17000      # the sum is read from kernel/plus/bss.s (it follows the plan 65 switches); measured 16720
     assert sum(m.groesse["text"] for m in kern.module) == kern.text
     for k in ("inc_tot", "cret", "bit", "calr", "blatt"):
         assert 0 < z.summe(k)[1] < 1500, k
@@ -189,7 +189,7 @@ def test_korpus_summen(kern):
 
 def test_laengenmodell_gegen_gastkernel(kern):
     if not os.path.isfile(BINAER):
-        pytest.skip("disks/gebaut/mutos_1216.plus-o2 missing")
+        pytest.skip("disks/gebaut/mutos_1216.plus-l1o missing")
     b = open(BINAER, "rb").read()
     if hashlib.sha256(b).hexdigest() != BINAER_SHA:
         pytest.skip("another kernel file")

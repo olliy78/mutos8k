@@ -12,7 +12,7 @@ does not collide with other work on that file.
 
   o      : no change, the shipped cc -O (the build of every kernel before plan 62 O3)
   kopt0  : variant c2xkopt without letters = the standard c2 with the fixes F1/F2/F6 (acceptance O3: functionally equal to `o`)
-  kopt   : variant c2xkopt with the letters of the size rules that exist so far (Q = A2/A3, R = A5/A6, C = A4, L = B1); the hot modules (HEISS) without C
+  kopt   : variant c2xkopt with the letters of the size rules that exist so far (Q = A2/A3, R = A5/A6, C = A4, L = B1, N = B2, U = A8); the hot modules (HEISS) without C
 
 Exit codes as gastbau.py (77 = emulator missing).
 """
@@ -33,7 +33,7 @@ WURZEL = os.path.dirname(os.path.dirname(HIER))
 XCC_BIN = os.path.join(WURZEL, "userspace", "cc", "work", "bau", "xcc_c2_s.bin")
 HEISS = ("clock", "trap", "bio", "slp", "tty", "tty2")      # hot modules of the O1 profile: no shared `jp cret` there (owner 2026-12-17: +6 cycles per return)
 # profile -> (variant, letters of every module, {module: letters} that differ)
-PROFILE = {"o": None, "kopt0": ("c2xkopt", "", {}), "kopt": ("c2xkopt", "QRCL", {m: "QRL" for m in HEISS})}
+PROFILE = {"o": None, "kopt0": ("c2xkopt", "", {}), "kopt": ("c2xkopt", "QRCLNU", {m: "QRLNU" for m in HEISS})}
 
 
 def cc_zeilen(text, buchstaben, je_modul=None):

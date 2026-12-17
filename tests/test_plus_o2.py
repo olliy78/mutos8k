@@ -18,7 +18,7 @@ STAYS = ("nulldev", "nodev", "nullsys")          # their addresses stand in the 
 PLUSCFG_MODULES = ("fio", "sig", "lp", "sys4", "text", "ureg", "dev0", "slp", "sys1", "trap", "main", "machdep", "sys3")
 # measured on the O2 kernel (doc/plus/kopt.md section 3): text + data of the guest-built kernel; a new c2 rule or a new module may lower it,
 # anything above means a saving was lost.
-TEXT_DATA_MAX = 37472
+TEXT_DATA_MAX = 35780
 
 
 def _gcc32():
@@ -83,6 +83,8 @@ def test_dev0_postfachzugriffe_mit_und_ohne_O():
     ohne = _funktionen(K.c2_lauf({"dev0": s0["dev0"]}, {"dev0": "-DPLUSCFG"})["dev0"])
     mit = _funktionen(K.c2_lauf({"dev0": s0["dev0"]}, {"dev0": "-O -DPLUSCFG"})["dev0"])
     assert list(ohne) == list(mit)
+    if "fdopen" not in mit:
+        pytest.skip("dev0 is switched off in the plus build (plan 65 L1, FDDRV): the corpus module holds no function; the check stays for a corpus with FDDRV")
     # the mailbox pointer is r12 in fdopen/fdstart, r13 in fdintr (register variable order of the source)
     for f, r in (("fdopen", "r12"), ("fdintr", "r13")):
         assert _mailbox(mit[f], r) == _mailbox(ohne[f], r), f      # every load and store identical, in order
