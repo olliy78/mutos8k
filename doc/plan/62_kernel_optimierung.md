@@ -116,7 +116,10 @@ O5 und O6 bleiben nach M1 bzw. M7.
 Plan 65 L1 (`doc/plan/65_serielle_leitungen.md`).  Die Zaehlungen fuer O4 sind danach auf dem Kernel ohne `dev0` zu wiederholen.
 
 **Entscheidung des Projektinhabers (2026-12-17):** alle c2-Regeln aus O4 werden umgesetzt, **soweit sie den Kernel nicht verlangsamen** (mehr Speicher schadet nicht).
-Damit faellt A4 (gemeinsames `jp cret`, +6 Takte je Ruecksprung) weg; die Freigabe "nur im Profil `s`" vom 2026-12-12 ist dadurch ersetzt.  Fuer jede Regel wird die
+Damit faellt A4 (gemeinsames `jp cret`, +6 Takte je Ruecksprung) weg; die Freigabe "nur im Profil `s`" vom 2026-12-12 ist dadurch ersetzt.
+**Ergaenzt am selben Tag:** A4 wird doch umgesetzt, aber **nicht in den heissen Modulen** (`clock.c`, `trap.c`, `bio.c`, `slp.c`, `tty.c`, `tty2.c`; Laufzeitprofil
+`doc/plus/kopt.md` §2): dort traegt der Ruecksprung die Laufzeit, in den uebrigen Modulen kostet er hoechstens einen Bruchteil von 0,7 % der Kernelzeit (*Schaetzung*
+aus §2.4).  Zu belegen: Stellen und Bytes je Modul, Anteil der betroffenen Ruecksprungausfuehrungen im Profil.  Fuer jede Regel wird die
 Taktzahl der betroffenen Stellen gezeigt (gleich oder kleiner).
 
 ## 8. Risiken
