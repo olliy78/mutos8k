@@ -139,3 +139,16 @@ als gewoehnliche BSS-Variable in die Reserve.
   Stufe 1: 26 Tests, 0 Abweichungen, 742 s (`work/o2/s1.log`); Stufe 2: 63 Tests, 0 Abweichungen, 996 s (`work/o2/s2.log`; mit `sw`/`sw3` Swap-Last, die den Auslagerungszweig von `newproc` treiben).  Stufe 3 (LAGE, Fixpunkt) **nicht gelaufen** (vor Merge/Auslieferung).
 * Die Laeufe benutzten den Werkzeugstand `tools/plus/gastlauf.py` mit der noch nicht eingecheckten Aenderung des U5-Agenten (Schnappschuss `work/o2/sF/` ist byteweise gleich der Arbeitskopie); keine Haenger, Bau und Stufe 1/2 liefen durch.  Die Werkzeugdateien sind nicht Teil dieses Commits.
 * Die Tabelle `text[]` (Datenobjekt, 18 B in `text.o`) bleibt: O2 hat nur Aufrufe und Funktionen gestrichen, die Tabelle ist Teil der spaeteren Entscheidung (Studie `seg0_studie.md`).  `dev0` bleibt im Bau (mit `-O`).  Gastbau `bauen`: Pruefung des `lk`-Kopfs, BSS-Ende <= E536 und `cfree` E860..EB70 bestanden (`work/o2/bF.log`).
+
+## 10. Plan 62 O3/O4: Compilerregeln (2026-12-17)
+
+**Gemessen** (Gastbau mit `tools/plus/kprofil.py`, Kernel `disks/gebaut/mutos_1216.plus-kopt0` und `plus-kopt`, Einzelheiten `doc/plus/kopt.md` §4.6):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E536 |
+|---|---|---|---|
+| `plus-o2` (§9) | 37 472 B (9260) | D3EC | 4 426 B |
+| `plus-kopt0` (c2xkopt ohne Regel, F6 aktiv) | 37 466 B (925A) | D3E6 | 4 432 B |
+| `plus-kopt` (Regeln Q R C L, heisse Module ohne C) | **36 502 B (8E96)** | **D022** | **5 396 B** |
+
+* Ersparnis der Regeln zusammen **964 B** (Q 380, R 240, C 180 ausserhalb der heissen Module, L 198, ohne die Schnittmenge C/L); Stufe 1 (26 Tests) und Stufe 2 (63 Tests) ohne Abweichung.  Der Kernel braucht dabei weniger Takte (-2,8 % nach dem Modell, A4 kostet 0,13 %).
+* Weniger Rahmen heisst weniger Kernelstapel (B1: kein `csv`-Rahmen von 14 B je Blattaufruf); die Stapelmessung von §3 wurde mit diesem Kernel **nicht wiederholt**.

@@ -152,8 +152,8 @@ Folgen aus der Studie (korrigieren §2/§3):
 | O0 | erledigt: Korpus `tests/data/hostc2/kernel_plus.tar.gz`, `tools/plus/kopt_zaehlen.py`, Ergebnis und Empfehlung `doc/plus/kopt.md` §1 (A1/A7 entfallen, neuer Posten `dev0` ohne `-O`, 330 B) | 2026-12-12 | 1d8b383 |
 | O1 | erledigt: `tools/plus/kopt_profil.py` (echte Befehlszaehler aus `cover`, kein Abtasten), Lasten Stufe 1 + Kernel-Selbstbau, Rangliste und `csv`/`cret`-Haeufigkeit `doc/plus/kopt.md` §2; `resume` ist kein Hotspot, `_bcopy` 7-10 %, `csv`+`cret` 11-12 % der Kernelbefehle | 2026-12-15 | 026e4b6 |
 | O2 | erledigt (Stufe 0/1/2 siehe `speicher_seg0.md` §9): `dev0` mit `-O` 330 B, Stummel + tote Textpfade + `overlay` 714 B, `newproc` 56 B, `lpsgtty` 116 B = **-1 216 B**, Text + Daten 37 472 B, Reserve **4 426 B**; Messung `doc/plus/kopt.md` §3 | 2026-12-16 | siehe `git log` (`Plan 62 O2`) |
-| O3 | Host fertig (`c2xkopt`, `xcc`-Profilschalter `tools/plus/kprofil.py`, `doc/plus/kopt.md` §4); Gastabnahme (Kernel `kopt0` gegen `plus-o2`, Stufe 1+2) **offen** | 2026-12-17 | (Commit) |
-| O4 | Regel A2/A3 (Q) Host fertig: 190 Stellen, 380 B, Tests inkl. falscher Regel; Gastbau und Stufe 1+2 **offen**; weitere Regeln nach Durchsicht | 2026-12-17 | (Commit) |
+| O3 | erledigt: Variante `c2xkopt` (Gast gebaut, 29 210 B), `tools/plus/kprofil.py`; Kernel `plus-kopt0` 37 466 B (-6 B gegen `plus-o2`: F6 `djnz`, erklaert); Stufe 1/2 fuer `plus-kopt0` selbst nicht gefahren, `doc/plus/kopt.md` §4.6 | 2026-12-17 | siehe `git log` |
+| O4 | Regeln Q (A2/A3), R (A5/A6), C (A4, nicht in den heissen Modulen), L (B1) erledigt und im Gast abgenommen: `plus-kopt` 36 502 B (-964 B, Reserve 5 396 B), Stufe 1 (26) und 2 (63) 0 Abweichungen, A4 gemessen 0,13 % der Kerneltakte, Gesamt -2,8 % Takte; **B2** (`as`-Probe gut, c2-Regel nur rueckwaerts moeglich) und **A8** (Stapelmessung) offen; Stufe 3 nicht gelaufen | 2026-12-17 | siehe `git log` |
 | O5 | offen | | |
 | O6 | offen | | |
 | O7 | offen | | |
