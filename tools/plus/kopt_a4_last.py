@@ -43,8 +43,8 @@ def stellen():
     s0, _fl, _o = K.korpus_lesen()
     res = collections.Counter()
     for m, t in sorted(s0.items()):
-        b = c2_aus(t, "QR").splitlines()
-        c = c2_aus(t, "QR" if m in kprofil.HEISS else "QRC").splitlines()
+        b = c2_aus(t, "QRL").splitlines()
+        c = c2_aus(t, "QRL" if m in kprofil.HEISS else "QRCL").splitlines()
         for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, b, c, autojunk=False).get_opcodes():
             if tag == "replace":
                 f = [x for x in b[:i1] if x.startswith("~~")][-1][2:-1]

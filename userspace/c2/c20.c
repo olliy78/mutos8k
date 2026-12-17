@@ -600,7 +600,7 @@ register char *s;
 			xdeny(c);
 #endif
 #ifndef C2X_KOPT
-		if (c == 'Q' || c == 'R' || c == 'C')
+		if (c == 'Q' || c == 'R' || c == 'C' || c == 'L')
 			xdeny(c);
 #endif
 		for (i = 0; i < 16; i++) {
@@ -650,6 +650,8 @@ register char *s;
 			xfl3 |= XRR;
 		if (c == 'C')
 			xfl3 |= XRS;
+		if (c == 'L')
+			xfl3 |= XRL;
 #endif
 #ifdef C2X_CPP
 		if (c == 'P')
@@ -790,6 +792,8 @@ char **argv;
 			xzpass();	/* c2x -xQ: A2/A3 dead inc SP (kernel size rules, c2x_kopt/c28.c, plan 62 O4) */
 		if (xfl3 & XRR)
 			xzpassr();	/* c2x -xR: A5/A6 bit and byte compare (c2x_kopt/c28.c) */
+		if (xfl3 & XRL)
+			xzpassl();	/* c2x -xL: B1 leaf without frame (c2x_kopt/c28.c); before A4, which then does not see the jp cret that became ret */
 		if (xfl3 & XRS)
 			xzpasss();	/* c2x -xS: A4 shared jp cret (c2x_kopt/c28.c) */
 #endif

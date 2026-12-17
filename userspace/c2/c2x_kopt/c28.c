@@ -525,6 +525,198 @@ xzcret()
 	}
 }
 
+
+/* ------------------------------------------------------------------------------------------------------------------------ B1 */
+/* c2x -xL: B1, a leaf function without frame.  Applies to a function whose first node is `call csv` (the unit starts behind the `E` of the function) and
+   whose body, up to the `~~name:` comment of the next function, has
+     - no call, push, pop, no jump through a register or table, no operand that names SP, r15 or r14 except `%N(FP)` with N >= 4 (an argument; `-%N(FP)`
+       is a local, FP alone is the frame as a value: both refuse the function),
+     - the register variables r8..r13 only as plain `rN` (never inside rrN, rqN, rlN, rhN),
+     - as many registers of r4..r7 that the body does not mention at all as there are register variables.
+   Then: `call csv` goes; every register variable is renamed to such a free register (the callers hold nothing in r0..r7 across a call: the call is
+   assumed to destroy them, doc/plus/kopt.md B1; the host test also shows that no assembler module calls a converted function); `%N(FP)` becomes
+   `%(N-2)(r15)` (there is no frame pointer, the return address is at @r15, the first argument at 2(r15)); every `jp cret` becomes `ret`; a function
+   with another reference to `cret` (conditional jump) is left alone.
+   Cycles: `call csv` 12 + csv 60 + `jp cret` 7 + cret 56 = 135 become `ret` 10: 125 fewer per call (csv saves r8..r14, cret restores them).
+   Bytes: 4 for `call csv`, 2 for every `jp cret`. */
+char	xzfr[16];	/* register variable r8..r13 -> new register, index = number - 8 (0 = none) */
+
+/* c is a character that can be part of a name or number (a token of the node text does not start behind it) */
+xzid(c)
+register c;
+{
+	return((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_');
+}
+
+/* scan the node text s: *used gets a bit for every register 0..15 that a token names (rN, rlN, rhN, rrN, rqN: all the registers they cover),
+   *vars a bit for every plain rN with 8 <= N <= 13.  Returns 0 (refuse) for: SP, r14, r15 (also inside rrN, rqN), FP other than `%H(FP)` with H >= 4 and even,
+   a register variable inside rrN/rqN. */
+xzscan(s, used, vars)
+char *s;
+int *used, *vars;
+{
+	register char *q, *b;
+	register k, n, r, c;
+	int h;
+
+	for (b = q = s; *q; q++) {
+		if (q > b && xzid(q[-1]))
+			continue;
+		if (q[0] == 'S' && q[1] == 'P')
+			return(0);
+		if (q[0] == 'F' && q[1] == 'P') {
+			if (q == b || q[-1] != '(' || q[2] != ')' || (q[3] != 0 && q[3] != ','))
+				return(0);
+			h = 0;
+			for (r = 0, n = 2; q - n > b && ((q[-n] >= '0' && q[-n] <= '9') || (q[-n] >= 'A' && q[-n] <= 'F')); n++)
+				;
+			if (q - n < b || q[-n] != '%' || (q - n > b && q[-n - 1] != ',') || n == 2)
+				return(0);
+			for (r = n - 1; r >= 2; r--)
+				h = h * 16 + (q[-r] <= '9' ? q[-r] - '0' : q[-r] - 'A' + 10);
+			if (h < 4 || (h & 1))
+				return(0);
+			continue;
+		}
+		if (q[0] != 'r')
+			continue;
+		c = q[1];
+		k = 1;
+		n = 1;
+		if (c == 'r' || c == 'q') {
+			k = c == 'r' ? 2 : 4;
+			n = 2;
+		} else if (c == 'l' || c == 'h')
+			n = 2;
+		if (q[n] < '0' || q[n] > '9')
+			continue;
+		r = q[n] - '0';
+		if (q[n + 1] >= '0' && q[n + 1] <= '9')
+			r = r * 10 + q[n + 1] - '0';
+		if (r + k > 16)
+			return(0);
+		for (c = 0; c < k; c++)
+			*used |= 1 << (r + c);
+		if (r + k > 14)
+			return(0);
+		if (r >= 8 && r <= 13 && k == 1 && n == 1)
+			*vars |= 1 << r;
+		else if (r + k > 8 && !(k == 1 && n == 1))
+			return(0);
+	}
+	return(1);
+}
+
+/* rewrite the node text s: plain register variables through xzfr, `%H(FP)` to `%(H-2)(r15)` -> new string */
+char *
+xzrew(s)
+char *s;
+{
+	char buf[LSIZE + 8];
+	register char *o, *q, *b;
+	register c, n, v;
+
+	o = buf;
+	for (b = q = s; *q; ) {
+		if (!(q > b && xzid(q[-1]))) {
+			if (q[0] == 'r' && q[1] >= '0' && q[1] <= '9') {
+				n = q[1] - '0';
+				v = 2;
+				if (q[2] >= '0' && q[2] <= '9') {
+					n = n * 10 + q[2] - '0';
+					v = 3;
+				}
+				if (n >= 8 && n <= 13) {
+					*o++ = 'r';
+					*o++ = '0' + xzfr[n - 8];
+					q += v;
+					continue;
+				}
+			}
+			if (q[0] == 'F' && q[1] == 'P') {
+				o--;	/* the `(` copied before */
+				c = 0;
+				while ((o[-1] >= '0' && o[-1] <= '9') || (o[-1] >= 'A' && o[-1] <= 'F'))
+					o--;
+				for (n = 0; o + n < buf + LSIZE + 8 && ((o[n] >= '0' && o[n] <= '9') || (o[n] >= 'A' && o[n] <= 'F')); n++)
+					c = c * 16 + (o[n] <= '9' ? o[n] - '0' : o[n] - 'A' + 10);
+				c -= 2;
+				if (c >= 16)
+					*o++ = "0123456789ABCDEF"[c / 16];
+				*o++ = "0123456789ABCDEF"[c % 16];
+				*o++ = '(';
+				*o++ = 'r';
+				*o++ = '1';
+				*o++ = '5';
+				q += 2;
+				continue;
+			}
+		}
+		*o++ = *q++;
+	}
+	*o = 0;
+	return(copy(1, buf));
+}
+
+xzleaf()
+{
+	register struct node *p, *e, *c;
+	register k, i, n;
+	int used, vars;
+
+	c = first.forw;
+	if (c == 0 || c->op != CALL || c->code == 0 || !equstr(c->code, "csv"))
+		return;
+	used = vars = n = 0;
+	for (e = c->forw; e != 0; e = e->forw) {
+		if (e->op == 0 && e->code != 0 && e->code[0] == '~') {
+			if (e->code[1] == '~')
+				break;	/* `~~name:` of the next function */
+			continue;	/* `~name:=` comment of c1 */
+		}
+		if (e->op == EROU || e->op == END || e->op == TEXT || e->op == CODE || e->op == DSEC || e->op == SDEF || e->op == BSS || e->op == DATA)
+			break;
+		if (e->op == CALL || e->op == PUSH || e->op == POP || e->op == JSW || e->op == DLABEL)
+			return;
+		if (e->code != 0 && e->code[0] == '@' && (e->op == JMP || e->op == JBR || e->op == CBR || e->op == CBRS))
+			return;
+		if (e->op == JMP && e->code != 0 && equstr(e->code, "cret")) {
+			n++;
+			continue;
+		}
+		if (e->code != 0 && xzpre(e->code, "cret"))
+			return;		/* any other jump to cret */
+		if (e->code != 0 && !xzscan(e->code, &used, &vars))
+			return;
+	}
+	if (e == 0 || n == 0)
+		return;
+	for (k = 0; k < 16; k++)
+		xzfr[k] = 0;
+	i = 4;
+	for (k = 8; k <= 13; k++) {
+		if (!(vars & (1 << k)))
+			continue;
+#ifdef XZ_WRONG
+		/* deliberately wrong (tests only, variant c2xkoptx): a register of r4..r7 that the body already uses is taken as well */
+#else
+		while (i <= 7 && (used & (1 << i)))
+			i++;
+#endif
+		if (i > 7)
+			return;
+		xzfr[k - 8] = i++;
+	}
+	delnode(c);
+	for (p = first.forw; p != e; p = p->forw) {
+		if (p->op == JMP && p->code != 0 && equstr(p->code, "cret")) {
+			p->op = 0;
+			p->code = "ret";
+		} else if (p->code != 0 && !(p->op == 0 && p->code[0] == '~'))
+			p->code = xzrew(p->code);
+	}
+}
+
 /* c2x -xQ: A2 and A3 */
 xzpass()
 {
@@ -552,5 +744,11 @@ xzpassr()
 xzpasss()
 {
 	xzcret();
+}
+
+/* c2x -xL: B1 */
+xzpassl()
+{
+	xzleaf();
 }
 #endif

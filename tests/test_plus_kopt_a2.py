@@ -324,3 +324,129 @@ def test_a4_falsche_regel_ueberschreitet_die_reichweite():
 def test_a4_zyklen():
     """cycles of a returning path through a converted site: `jr` (6, the table lists 6 for a taken jr) + `jp cret` (7) instead of `jp cret` (7): +6"""
     assert 6 + 7 - 7 == 6
+
+
+# ------------------------------------------------------------------------------------------------------------------------- B1 (letter L)
+def _funktionstexte(text):
+    """{function marker (`~~name:`): [lines]} of a c2 output; the lines of a function run from its `E` to the next marker"""
+    res, cur = {}, None
+    for z in text.splitlines():
+        if z.startswith("~~"):
+            cur = z[2:-1]
+            res[cur] = []
+        elif cur is not None:
+            res[cur].append(z)
+    return res
+
+
+def _b1_paare():
+    s0, _fl, _o = K.korpus_lesen()
+    return s0, {m: _lauf("c2xkopt", t) for m, t in sorted(s0.items())}
+
+
+def _b1_geaendert(variante):
+    """-> list of (module, function, old lines, new lines) of the functions that -xL changed"""
+    s0, ohne = _b1_paare()
+    res = []
+    for m in sorted(ohne):
+        neu = _lauf(variante, s0[m], ["-xL"])
+        a, b = _funktionstexte(ohne[m]), _funktionstexte(neu)
+        assert list(a) == list(b), m
+        for f in a:
+            if a[f] != b[f]:
+                res.append((m, f, a[f], b[f]))
+    return res
+
+
+REGEX = re.compile(r"\b(?:rr|rq|rl|rh|r)(\d+)\b")
+
+
+def _b1_mangel(alt, neu):
+    """independent check of one converted function: returns a list of violations (empty = the new text is the old one with the three allowed changes)"""
+    fehler = []
+    koerper = [z for z in alt if not z.startswith(("~", "end ", "E"))]
+    if "call\tcsv" not in alt:
+        return ["no call csv in the old text"]
+    if any(re.match(r"^(call|calr|push|pushl|pop|popl)\t", z) and z != "call\tcsv" for z in alt):
+        fehler.append("call/push/pop in the old function")
+    if any(re.search(r"\b(SP|r15|r14)\b", z) or re.search(r"-%[0-9A-F]+\(FP\)", z) for z in alt):
+        fehler.append("SP, r14, r15 or a local (negative FP offset) in the old function")
+    benutzt = {int(n) for z in alt for n in REGEX.findall(z)}
+    kopie = [z for z in alt if z != "call\tcsv"]
+    if len(kopie) != len(neu):
+        return fehler + ["line count: old without call csv %d, new %d" % (len(kopie), len(neu))]
+    abb = {}
+    for o, n in zip(kopie, neu):
+        if o == "jp\tcret":
+            if n != "ret":
+                fehler.append("jp cret not turned into ret: %r" % n)
+            continue
+        o2 = re.sub(r"%([0-9A-F]+)\(FP\)", lambda m: "%%%X(r15)" % (int(m.group(1), 16) - 2), o)
+        # register names: r8..r13 -> new register; everything else must be unchanged
+        ro, rn = re.split(r"(\b(?:rr|rq|rl|rh|r)\d+\b)", o2), re.split(r"(\b(?:rr|rq|rl|rh|r)\d+\b)", n)
+        if len(ro) != len(rn):
+            fehler.append("token count differs: %r / %r" % (o, n))
+            continue
+        for x, y in zip(ro, rn):
+            if x == y:
+                continue
+            mx, my = re.fullmatch(r"r(\d+)", x), re.fullmatch(r"r(\d+)", y)
+            if not (mx and my and 8 <= int(mx.group(1)) <= 13):
+                fehler.append("unexpected change %r -> %r in %r" % (x, y, o))
+                continue
+            if abb.setdefault(int(mx.group(1)), int(my.group(1))) != int(my.group(1)):
+                fehler.append("register r%s renamed inconsistently" % mx.group(1))
+        if ro[0:1] != rn[0:1] and False:
+            pass
+    ziele = list(abb.values())
+    if len(set(ziele)) != len(ziele):
+        fehler.append("two register variables share a new register")
+    if any(not 4 <= z <= 7 or z in benutzt for z in ziele):
+        fehler.append("new register outside r4..r7 or already used by the old function: %r (used %r)" % (ziele, sorted(benutzt)))
+    return fehler
+
+
+def test_b1_funktionen_gleich_dem_modell_und_unabhaengig_geprueft():
+    geaendert = _b1_geaendert("c2xkopt")
+    assert len(geaendert) == 33
+    for m, f, alt, neu in geaendert:
+        assert not _b1_mangel(alt, neu), (m, f, _b1_mangel(alt, neu))
+    # the independent model of kopt_zaehlen (`blatt4`) names the same functions
+    s0, ohne = _b1_paare()
+    kern = K.Kern(ohne)
+    z = K.Zaehler()
+    for m in kern.c:
+        K.z_blatt(m, z)
+    modell = {(s[0], s[1].lstrip("_")[:7]) for s in z.stellen["blatt4"]}
+    meine = {(m, f[:7]) for m, f, _a, _n in geaendert}
+    assert meine == modell
+
+
+def test_b1_kein_assemblermodul_ruft_eine_umgesetzte_funktion():
+    """the callers of C code that keep values in r4..r7 across a call would break: no assembler module CALLS a converted function (shim.s `jp _ttyinit` is a tail jump: the return goes to the C caller, whose view is unchanged)"""
+    geaendert = _b1_geaendert("c2xkopt")
+    namen = {"_" + f for _m, f, _a, _n in geaendert}
+    kern = K.Kern(_b1_paare()[1])
+    for m in kern.module:
+        if m in kern.c:
+            continue
+        for it in m.items["text"]:
+            if it.mn in ("call", "calr") and it.ops and it.ops[-1][:8] in {n[:8] for n in namen}:
+                pytest.fail("%s calls %s" % (m.name, it.ops[-1]))
+
+
+def test_b1_ersparnis_198_byte():
+    s0, ohne = _b1_paare()
+    mit = {m: _lauf("c2xkopt", t, ["-xL"]) for m, t in sorted(s0.items())}
+    assert K.Kern(ohne).text - K.Kern(mit).text == 198      # 33 x `call csv` 4 B + 33 x ... `jp cret` -> `ret` 2 B each (model blatt4: 33, 198)
+
+
+def test_b1_falsche_regel_wird_erkannt():
+    """c2xkoptx takes registers of r4..r7 that the function already uses"""
+    falsch = [(m, f) for m, f, alt, neu in _b1_geaendert("c2xkoptx") if _b1_mangel(alt, neu)]
+    assert falsch
+
+
+def test_b1_zyklen():
+    """`call csv` 12 + csv (ld 7, dec 4, ldm 11+3*7, ld 3, inc 4, jp @r 10 = 60) + `jp cret` 7 + cret (56) = 135 -> `ret` 10: 125 fewer per call"""
+    assert 12 + 60 + 7 + 56 - 10 == 125

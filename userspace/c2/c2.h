@@ -206,6 +206,7 @@ extern int xfl3;	/* third flag word (xfl2 is full, W10ah) */
 #define	XWVAL	59	/* wval (R16 emits the word of a jr that the guest as rejects) */
 #define	XNOP	58	/* nop (only c2x -xM inserts it, R58) */
 #define	XRAS	0x400	/* D  (xfl3) as (mkpair): `and rN,#%FFFF` behind `xor rM,rM` of the same pair before `ldl X,rrM` goes (c2x_as/c27.c xasand, W7w) */
+#define	XRL	0x4000	/* L  (xfl3) B1: leaf function without frame (c2x_kopt/c28.c xzpassl, plan 62 O4) */
 #define	XRS	0x2000	/* C  (xfl3) A4: shared jp cret (c2x_kopt/c28.c xzpasss, plan 62 O4) */
 #define	XRR	0x1000	/* R  (xfl3) A5/A6: bit/byte compare instead of load + zero extension (c2x_kopt/c28.c xzpassr, plan 62 O4) */
 #define	XRQ	0x800	/* Q  (xfl3) A2/A3: dead `inc SP,#n` before `jp cret` and behind `call _panic` (c2x_kopt/c28.c xzpass, plan 62 O4) */
