@@ -12,7 +12,7 @@ does not collide with other work on that file.
 
   o      : no change, the shipped cc -O (the build of every kernel before plan 62 O3)
   kopt0  : variant c2xkopt without letters = the standard c2 with the fixes F1/F2/F6 (acceptance O3: functionally equal to `o`)
-  kopt   : variant c2xkopt with the letters of the size rules that exist so far (Q = A2/A3, R = A5/A6; more in O4)
+  kopt   : variant c2xkopt with the letters of the size rules that exist so far (Q = A2/A3, R = A5/A6, C = A4); the hot modules (HEISS) without C
 
 Exit codes as gastbau.py (77 = emulator missing).
 """
@@ -31,12 +31,18 @@ import gastbau  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 XCC_BIN = os.path.join(WURZEL, "userspace", "cc", "work", "bau", "xcc_c2_s.bin")
-PROFILE = {"o": None, "kopt0": ("c2xkopt", ""), "kopt": ("c2xkopt", "QR")}
+HEISS = ("clock", "trap", "bio", "slp", "tty", "tty2")      # hot modules of the O1 profile: no shared `jp cret` there (owner 2026-12-17: +6 cycles per return)
+# profile -> (variant, letters of every module, {module: letters} that differ)
+PROFILE = {"o": None, "kopt0": ("c2xkopt", "", {}), "kopt": ("c2xkopt", "QRC", {m: "QR" for m in HEISS})}
 
 
-def cc_zeilen(text, buchstaben):
-    """cc lines of a mk1/Makefile text -> xcc lines with the letters (only lines that have -O: the optimiser is what the profile changes)"""
-    return re.sub(r"^\tcc (-O\b.*)$", lambda m: "\txcc -X%s %s" % (buchstaben, m.group(1)), text, flags=re.M)
+def cc_zeilen(text, buchstaben, je_modul=None):
+    """cc lines of a mk1/Makefile text -> xcc lines with the letters (only lines that have -O: the optimiser is what the profile changes);
+    je_modul = {module: letters} for modules that get other letters than the rest"""
+    def ersatz(m):
+        mod = re.search(r"\$\(SRC\)/(\w+)\.c$", m.group(1))
+        return "\txcc -X%s %s" % ((je_modul or {}).get(mod.group(1) if mod else None, buchstaben), m.group(1))
+    return re.sub(r"^\tcc (-O\b.*)$", ersatz, text, flags=re.M)
 
 
 def usr_platte(variante, ziel):
@@ -60,11 +66,11 @@ def anwenden(profil, arbeit):
         raise SystemExit("unknown profile %s (known: %s)" % (profil, ", ".join(PROFILE)))
     if PROFILE[profil] is None:
         return
-    variante, buchstaben = PROFILE[profil]
+    variante, buchstaben, je_modul = PROFILE[profil]
     os.makedirs(arbeit, exist_ok=True)
     os.environ["MUTOS_USR_DISK"] = usr_platte(variante, arbeit)
     orig = gastbau.variante_anwenden
-    gastbau.variante_anwenden = lambda text, var: cc_zeilen(orig(text, var), buchstaben)
+    gastbau.variante_anwenden = lambda text, var: cc_zeilen(orig(text, var), buchstaben, je_modul)
 
 
 def main(argv=None):

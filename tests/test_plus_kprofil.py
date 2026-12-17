@@ -25,4 +25,13 @@ def test_alle_cc_zeilen_werden_xcc_zeilen():
 
 def test_profil_o_aendert_nichts_und_namen():
     assert kprofil.PROFILE["o"] is None
-    assert kprofil.PROFILE["kopt0"] == ("c2xkopt", "") and kprofil.PROFILE["kopt"][1] == "QR"
+    assert kprofil.PROFILE["kopt0"][:2] == ("c2xkopt", "") and kprofil.PROFILE["kopt"][1] == "QRC"
+
+
+def test_heisse_module_ohne_buchstabe_c():
+    t = _texte()
+    neu = kprofil.cc_zeilen(t, "QRC", {m: "QR" for m in kprofil.HEISS})
+    for m in kprofil.HEISS:
+        assert re.search(r"^\txcc -XQR -O .*/%s\.c$" % m, neu, re.M), m
+    assert len(re.findall(r"^\txcc -XQRC -O ", neu, re.M)) == 30 - len(kprofil.HEISS)
+    assert set(kprofil.HEISS) == {"clock", "trap", "bio", "slp", "tty", "tty2"}

@@ -458,6 +458,73 @@ xzbit()
 	}
 }
 
+
+/* ------------------------------------------------------------------------------------------------------------------------ A4 */
+/* node p is the unconditional `jp cret` */
+xzjc(p)
+register struct node *p;
+{
+	return(p->op == JMP && p->code != 0 && equstr(p->code, "cret"));
+}
+
+/* c2x -xC: A4, the shared return.  c2 optimises one function at a time and prints it before it reads the next, so a `jp cret` can only jump BACKWARD to
+   the one before it: every `jp cret` that stays gets a label (insertl, no bytes), and a later `jp cret` that lies within jr range of the label of the
+   latest such one becomes `jr L` to it (2 bytes less; the target is itself a `jp cret`, never a chain).  State across the units of one c2 run:
+   xzlab = label of the latest staying `jp cret` (0 = none), xzcar = bytes from its start to the end of the nodes seen so far (ilen of c2, the length
+   model that c2 uses for its own jr/jp decision; a converted jump counts 2).  jr reaches -256..+254 from the end of the jr: the rule allows a jump
+   whose own start lies at most 248 bytes behind the label, 8 bytes of margin for ilen.  A new section (data, bss) ends the sequence. */
+int	xzlab;
+int	xzcar;
+int	xzlno = 30000;
+
+xzcret()
+{
+	register struct node *p;
+	struct node *lp;
+
+	for (p = first.forw; p != 0; p = p->forw) {
+		if (p->op == DSEC || p->op == SDEF || p->op == BSS || p->op == DLABEL || p->op == DATA) {
+			xzlab = 0;
+			continue;
+		}
+		if (!xzjc(p)) {
+			xzcar += ilen(p);
+			continue;
+		}
+#ifdef XZ_WRONG
+		if (xzlab != 0) {	/* deliberately wrong (tests only): the range is not looked at */
+#else
+		if (xzlab != 0 && xzcar <= 248) {
+#endif
+			p->op = JBR;
+			p->subop = 0;
+			p->code = 0;
+			p->labno = xzlab;
+			p->ref = 0;
+			xzcar += 2;
+		} else {
+			if (p->back->op == LABEL)
+				xzlab = p->back->labno;
+			else {
+				/* own numbers (30000 up): the labels of c2 (isn, 9000 up) keep their names, so the output differs only by the rule */
+				lp = (struct node *)alloc(sizeof first);
+				lp->op = LABEL;
+				lp->subop = 0;
+				lp->labno = xzlno++;
+				lp->ref = 0;
+				lp->code = 0;
+				lp->refc = 1;
+				lp->back = p->back;
+				lp->forw = p;
+				p->back->forw = lp;
+				p->back = lp;
+				xzlab = lp->labno;
+			}
+			xzcar = ilen(p);
+		}
+	}
+}
+
 /* c2x -xQ: A2 and A3 */
 xzpass()
 {
@@ -479,5 +546,11 @@ xzpass()
 xzpassr()
 {
 	xzbit();
+}
+
+/* c2x -xC: A4 */
+xzpasss()
+{
+	xzcret();
 }
 #endif

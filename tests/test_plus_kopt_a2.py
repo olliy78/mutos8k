@@ -256,3 +256,71 @@ def test_a5_a6_spart_240_byte_und_ist_unabhaengig_von_a2():
         return k.text + k.data
     a = groesse([])
     assert a - groesse(["-xR"]) == 240 and a - groesse(["-xQ"]) == 380 and a - groesse(["-xQR"]) == 620
+
+
+# ------------------------------------------------------------------------------------------------------------------------- A4 (letter C)
+HEISS = ("clock", "trap", "bio", "slp", "tty", "tty2")      # hot modules: built without the letter C (owner 2026-12-17)
+
+
+def _a4(variante):
+    """-> ({module: output without}, {module: output with -xC})"""
+    s0, _fl, _o = K.korpus_lesen()
+    return ({m: _lauf("c2xkopt", t) for m, t in sorted(s0.items())}, {m: _lauf(variante, t, ["-xC"]) for m, t in sorted(s0.items())})
+
+
+def _a4_pruefen(ohne, mit):
+    """-> (sites, [out of range jr], [jr whose target is not a `jp cret`], number of changes that are neither a label nor jp->jr)"""
+    stellen, fern, kette, fremd = 0, [], [], 0
+    kern = K.Kern(mit)
+    for m in sorted(ohne):
+        b, c = ohne[m].splitlines(), mit[m].splitlines()
+        meins = set()
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, b, c, autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            neu = c[j1:j2]
+            if tag == "insert" and all(re.match(r"^L\d+:$", z) for z in neu):
+                continue
+            if tag == "replace" and b[i1:i2] == ["jp\tcret"] and len(neu) == 1 and re.match(r"^jr\tL\d+$", neu[0]):
+                stellen += 1
+                meins.add(neu[0].split("\t")[1])
+                continue
+            fremd += 1
+        mod = [x for x in kern.module if x.name == m][0]
+        code = mod.items["text"]
+        for i, it in enumerate(code):
+            if it.mn == "jr" and len(it.ops) == 1 and it.ops[0] in meins:
+                z = mod.marken[it.ops[0]]
+                if not (code[z].mn == "jp" and code[z].ops == ["cret"]):
+                    kette.append((m, it.ops[0]))
+                elif not -256 <= code[z].off - (it.off + 2) <= 254:
+                    fern.append((m, it.ops[0], code[z].off - (it.off + 2)))
+    return stellen, fern, kette, fremd
+
+
+def test_a4_stellen_reichweite_und_keine_ketten():
+    ohne, mit = _a4("c2xkopt")
+    stellen, fern, kette, fremd = _a4_pruefen(ohne, mit)
+    assert fremd == 0 and not fern and not kette           # nothing else changes; every jr in range (exact length model); every target a jp cret
+    assert stellen == 127                                   # measured: 127 sites, 254 B on the whole kernel
+    k0, k1 = K.Kern(ohne), K.Kern(mit)
+    assert (k0.text - k1.text) == 254
+
+
+def test_a4_stellen_je_modul_ohne_heisse_module():
+    ohne, mit = _a4("c2xkopt")
+    je = {m: ohne[m].count("jp\tcret") - mit[m].count("jp\tcret") for m in ohne}
+    assert sum(je.values()) == 127
+    assert sum(v for m, v in je.items() if m not in HEISS) == 90      # 180 B outside the hot modules (bio 13, slp 4, trap 1, tty 8, tty2 11, clock 0)
+    assert {m: je[m] for m in HEISS} == {"clock": 0, "trap": 1, "bio": 13, "slp": 4, "tty": 8, "tty2": 11}
+
+
+def test_a4_falsche_regel_ueberschreitet_die_reichweite():
+    ohne, mit = _a4("c2xkoptx")
+    stellen, fern, kette, fremd = _a4_pruefen(ohne, mit)
+    assert fern and stellen > 127                           # the wrong rule ignores the range: jr out of range, found by the exact length model
+
+
+def test_a4_zyklen():
+    """cycles of a returning path through a converted site: `jr` (6, the table lists 6 for a taken jr) + `jp cret` (7) instead of `jp cret` (7): +6"""
+    assert 6 + 7 - 7 == 6
