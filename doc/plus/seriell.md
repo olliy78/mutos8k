@@ -1,0 +1,113 @@
+# Serielle Leitungen am A5120.16 (Plan 65)
+
+Stand 2026-12-17.  Bezug: `doc/plan/65_serielle_leitungen.md`.  Kennzeichnung: *gemessen* (Lauf/`rg` mit Befehl), *abgeleitet* (aus Quelle gelesen, nicht im Lauf geprueft), *Annahme*.
+Dieser Abschnitt 1 ist AP **L0 (Bestand)**; keine Aenderung, kein Gastlauf (die Maschine war fuer andere Laeufe reserviert).
+
+## 1. Bestand (L0)
+
+### 1.1 Wer kennt die festen Adressen von `ttyhw`, `ttyobuf`, `lpt`/`lpbuf`/`lpmbx`, `fdbuf`/`fdmbx`/`fdu`?  -- **Niemand ausserhalb des Kernels** (Befund: Schalter-Umbau erlaubt)
+
+* **Mechanismus** (*abgeleitet*, Quelle): jede Nachricht an die U880-Seite (Platte, Drucker, Konsole/tty, Roh-Floppy) geht ueber `mapalloc(mp, n)` -> `mapstart` -> Wort bei **0006** -> `ISR_ANFRAGE` liest die
+  Zeigeradresse dort und merkt sie im DCB (+4/+5, `mutoscpa.mac:2711`), `MELDEN` schreibt Status/Zaehlung an diese Adresse zurueck.  Die Adresse des Postfachs (`rkmbox`), der tty-Eintraege (`ttyhw[d]`,
+  `tty.c:177/214`, Klasse 4), der Druckereintraege (`lpmbx[d]`, `lp.c:315`) und der Floppy (`fdmbx`, `dev0.c:213`) wird **bei jeder Nachricht** neu uebergeben; die Ausgabepuffer (`ttyobuf[d]`, `lpbuf[d]`,
+  `fdbuf`) stehen als `mb_addr` **in** der Nachricht (`tty.c:49/174`, `lp.c:312`), `fdu` ist nur Kernelzustand.  `lpt` (Druckerzustand) und `ttyt` sind reiner Kernelzustand.
+* **Empfang:** ein Zeichen von der seriellen Leitung geht **nicht** ueber den Speicher: `EING_ZEICHEN` gibt es mit `OUT (0ACH),A` und den Vektor mit `OUT (0ADH),B` an den Z8000 (`mutoscpa.mac:1442`), `tcrint` im Kernel
+  bekommt das Zeichen im Argument (`ch >> 8`).  Kein fester Speicherort.
+* **Suche** (*gemessen* mit `rg`, 2026-12-17): die Adressen aller Objekte (D26A, D2A2, D3E2, D416, D516, D540, D558, D566 im Original und im Plus-Kernel vor Plan 61 M0b; E53A .. E836 seit M0b) und die Namen `ttyhw|ttyobuf|lpbuf|lpmbx|fdmbx|fdbuf|fdu`
+  kommen in `mutos_io/` (beide Fassungen `mutosio.mac`, `mutoscpa.mac`), `mutos_io/cpa/src/m8kboot.mac`, `tests/`, `tools/`, `userspace/` **nicht** vor -- ausser in den Werkzeugen, die die Adressen aus `abs.s`
+  lesen (`tools/plus/seg0karte.py`, `tests/test_plus_seg0.py`).  Die Messung von Plan 61 M0b (Boot, Stufe 1-3 und `test_plus_cpa*` gruen mit dem verlegten Block) bestaetigt es im Lauf.
+* **Folge fuer L1:** der feste Block darf schrumpfen und wandern; es gibt nichts, das auf einer Adresse bleiben muesste.  Fest bleiben nur das Wort 0006, die Tabelle EB80 (`M8KBOOT`) und `u` bei FC00.
+
+### 1.2 Hardware: die seriellen Kanaele (*abgeleitet* aus der Kartendokumentation im Emulatorentwurf)
+
+Quelle: `../a5120emu/doc/design/06_k8025_ass.md` (§1, §9, §10) und `19_serielle_schnittstellen.md`; alle seriellen Kanaele des A5120.16 liegen auf der ASS K8025:
+
+| Kanal | Stecker | Anschlussart | Taktquelle | Belegung heute |
+|---|---|---|---|---|
+| SIO A32 Kanal A (5CH/5DH) | X4 | IFSS | CTC A34 K0, fest 9600 Bd | Tastatur K7637 |
+| SIO A32 Kanal B (5EH/5FH) | X3 | IFSS | CTC A34 K0, fest 9600 Bd | Drucker (`/dev/lp`) |
+| SIO A33 Kanal A (50H/51H) | X6 | **V.24** mit RTS/CTS/DTR/DCD (`/CTSA = V106 ^ V107`, `/DCDA = V109 ^ V107`) | ZRE-CTC K0 (Brueckung W1:7 wie gezeichnet) oder CTC A34 K2 (W1:7 versetzt) | `tty1` |
+| SIO A33 Kanal B (52H/53H) | X5 | **IFSS ohne Steuerleitungen** (`DCDB` folgt nur V107) | ZRE-CTC K0 (Wickelverbindung X7-X8 wie gezeichnet) oder CTC A34 K1 (**Wickelverbindung X8-X9**) | unbenutzt |
+
+* Mehr als diese vier Kanaele gibt es nicht; ein zweiter Drucker haette keinen freien Kanal (Plan 65 §2).  Der **zweite Druckerplatz** des Kernels ist daher kein Treiber fuer eine zweite Leitung, sondern ein
+  Platz fuer ein zweites Druckergeraet ueber **dieselbe** Mailbox-Klasse 1; die U880-Seite hat nur einen Druckerblock (`DCB1`, eine Einheit, `TAB_KL1`), `lpopen` lehnt Einheit 1 schon heute ab (`nlp = 1`).
+* **Baudrate (*abgeleitet*, Annahme zu pruefen):** `INIT_SIO` programmiert nur den Zeitkonstanten-Teiler von **CTC A34 Kanal 2** (Port 5AH, 9600/TC) -- der wirkt auf A33-A **nur mit versetzter Bruecke W1:7**;
+  wie gezeichnet kommt der Takt von der ZRE-CTC K0 (dort stellt ihn das BIOS ein).  Fuer Kanal B gilt dasselbe mit CTC A34 Kanal 1 (Port 59H) und der Wickelverbindung X8-X9.  `M8KCFG` laesst die
+  Bruecke W1:7 als Annahme stehen (`m8kcfg_bedienung.md` Zeile "tty1 baud").  Kanal B bekommt also **nur dann** einen eigenen Takt, wenn X8-X9 gewickelt ist (Hardware-Pruefliste, Plan 65 §5).
+
+### 1.3 Was `mutoscpa` fuer `tty1..tty3` heute tut (*abgeleitet*, `mutoscpa.mac` Zeilen ~1417-1630 und 2705-2760)
+
+| Thema | Befund |
+|---|---|
+| **DCBs** | `DCB4`/`DCB5`/`DCB6` = tty1/tty2/tty3, Vektoren **28H / 2CH / 30H** zum Z8000, Z80-Puffer `BUF_TTY1..3` (DCB-Layout `2705`); Klasse 2, Einheit 1..3 (Einheit 0 = Konsole `KONSOLE_AUS`) |
+| **Senden** | `TTY1_AUS`/`TTY2_AUS`/`TTY3_AUS` bauen je einen Auftrag (`AUF3`..`AUF5`, Zeiger und Zaehler aus der Nachricht +2/3, +14/15) und rufen `SIO_SENDEN`; **alle drei senden ueber Kanal A** (`OUT (50H)`, Status `IN (51H)`, Bit 2 = Tx-Puffer leer); Kommentar im Code: "Befund, nicht beabsichtigt?".  Kanal B (52H/53H) wird **nie beschrieben**.  Ein Auftrag laeuft zur Zeit (`V_SIO_ZEIGER`, `V_SIO_REST`, `V_SIO_IY`, ein gemeinsamer Satz fuer alle Leitungen) |
+| **Sende-Interrupt** | `ISR_SIO_A_TX` und `ISR_SIO_B_TX` rufen beide `SIO_BYTE` (sendet weiter ueber **50H**); am Ende `LD A,28H / OUT (51H)` (Tx-Interrupt zuruecksetzen, nur Kanal A) und Rueckruf `TTYn_FERTIG` ueber `V_SIO_RUECK` |
+| **Empfang** | `ISR_SIO_A_RX` (Kanal A) -> Ring `QUEUE_TTY1`, `ISR_SIO_B_RX` (Kanal B) -> Ring `QUEUE_TTY2`; beide: Status lesen (Bit 0 Zeichen da), Zeichen `AND 7FH`, `QUEUE_PUSH`, Klasse 4 melden (Bit 1 bzw. 2 der Maske `08H`); `EING_TTY1`/`EING_TTY2` (Vektor 26H/2AH) bzw. `EING_TTY3` (2EH, **ohne Ring-Fuellung: QUEUE_TTY3 wird von keiner ISR gefuellt**) holen es ab.  Ein voller Ring (Tiefe 40, Index 04H..2BH) wirft das **neue** Zeichen weg (`V_VERLUST`).  Im Lauf bisher nie erreicht (Kommentar `mutoscpa.mac:1417`) |
+| **Init** | `INIT_TTY1` (Ring + `INIT_SIO`), `INIT_TTY2` (nur Ring), `INIT_TTY3` (nur Ring).  `INIT_SIO` setzt CTC 5AH (Kanal 2: Steuerwort 07H, Zeitkonstante `SIO_TC`, per `CFG_SERIAL` aus `M8KCFG` Byte 43 patchbar), schreibt `TAB_SIO_A` (9 Byte) nach 51H und `TAB_SIO_B` (11 Byte) nach 53H per `OTIR`, traegt die IM-2-Vektoren ein (`INTVEC+30H..3EH`: B-Tx, B-Rx (3 Eintraege), A-Tx, A-Rx (3 Eintraege)) |
+| **Format** | A: `18H` (WR0 Reset), `04H,45H` (WR4: x16, 1 Stopp, Paritaet **ungerade**), `05H,28H` (WR5: Tx 7 Bit, Tx an, **RTS und DTR nicht gesetzt**), `03H,41H` (WR3: Rx 7 Bit, Rx an, **kein Auto-Enable**), `01H,1EH` (WR1: Tx-/Rx-Interrupt, Status-Vektor).  B: gleiche Werte plus `02H,30H` (WR2: Basisvektor 30H) -- also ebenfalls 7O1 mit x16-Takt |
+| **Konfiguration** | nur Kanal A ueber `M8KCFG` (Bytes 43..46: Zeitkonstante, WR3, WR4, WR5; `CFG_SERIAL` patcht `SIO_TC+1` und `TAB_SIO_A+2/4/6`); Kanal B hat keine Felder, der Patch-Block ist hinten erweiterbar (Plan 65 L2) |
+| **UDOS-Fassung** | `mutosio.mac` ist in diesem Teil gleich gebaut (Kanal A fuer alle drei Leitungen) -- *abgeleitet*, nicht Teil des Plus-Betriebs |
+
+Folgerung fuer L2: Senden ueber **52H/53H** fuer Einheit 2 mit eigenem Auftragsblock, eigener Tx-Interruptbehandlung (`ISR_SIO_B_TX` setzt Tx-Reset auf **53H**), eigene Fertigmeldung `TTY2_FERTIG`;
+`QUEUE_TTY3`/`EING_TTY3`/`TTY3_AUS`/`DCB6` werden mit `tty3 aus` im Kernel nie angesprochen und koennen bleiben.
+
+### 1.4 Rohbetrieb und 8 Bit im tty-Treiber (*abgeleitet*, `kernel/c/tty.c`, `tty2.c`, `h/tty.h`)
+
+* **Modi des V7-Treibers vorhanden:** `RAW` (040), `CBREAK` (02), `TANDEM` (01), `ODDP` (0100), `EVENP` (0200), `ECHO`, `CRMOD`, `XTABS` ... (`kernel/h/tty.h:145-155`), gesetzt ueber `stty`/`TIOCSETP`
+  (`ttioccomm` im `tcioctl`); Vorgabe beim ersten Oeffnen `t_flags = 0x518`, `t_state = 0x14` (`tcopen`).
+* **Eingang** (`ttyinput`, `tty2.c:404`): `c &= 0377; if ((t_flags & RAW) == 0) c &= 0177;` -- im Rohbetrieb bleiben **alle 8 Bit** erhalten, ausserhalb wird das Paritaetsbit abgeschnitten.  Im Rohbetrieb gibt es
+  keine Zeilenbearbeitung, kein `^S/^Q` (die Zeichen gehen als Daten durch), `ttread` liefert, was da ist (`t_rawq`).
+* **Ausgang (nicht 8-Bit-sauber):** `tcstart` (`tty.c:140`): `if (t_flags & 0x20 /* RAW */) *cp++ = c & 0x7F;` -- im Rohbetrieb wird beim **Senden** Bit 7 abgeschnitten; ausserhalb des Rohbetriebs gelten Zeichen > 0x7F als
+  Verzoegerungscodes (`0x80` = Seitenumbruch-Merker, sonst `timeout(ttrstrt, ..)`).  Fuer eine 8-Bit-Kopplung muss `tcstart` im Rohbetrieb `c` unmaskiert uebergeben (Kernelaenderung, L4).
+* **Strecke Leitung -> Kernel -> Leitung** ist insgesamt heute 7-Bit: SIO 7 Bit mit Paritaet (WR3/WR4/WR5), `ISR_SIO_*_RX` maskiert `AND 7FH`, `tcstart` maskiert im Rohbetrieb.  Fuer 8-Bit-Betrieb sind drei Stellen
+  zu aendern: WR3 (Rx 8 Bit), WR4 (keine Paritaet), WR5 (Tx 8 Bit) ueber `M8KCFG` (Kanal A existiert; Kanal B Plan 65 L2), `AND 7FH` in der Empfangs-ISR (eine Stelle je Kanal), `tcstart` im Kernel.
+* **Flusssteuerung im Treiber:** `TANDEM` (XON/XOFF, `ttyinput` ruft `ttyblock`, V7) sendet XOFF/XON an den Partner, wenn die Rohschlange voll wird; das Anhalten der eigenen Ausgabe durch ein empfangenes `^S`
+  gilt nur ausserhalb des Rohbetriebs.  Rohbetrieb mit Software-Flusssteuerung ist also nicht vorgesehen -> fuer `kermit`/`uucp` braucht man Hardware-Handshake oder eine Protokollebene mit eigener Fensterung.
+
+### 1.5 Handshake-Moeglichkeiten der SIO-Initialisierung (*abgeleitet*, Z80-SIO-Registerbeschreibung; fuer den Emulator siehe 1.6)
+
+* **Ausgang RTS/DTR:** WR5 Bit 1 = RTS, Bit 7 = DTR.  Heute `28H`: beide **aus**.  Ohne RTS=1 sieht der Partner kein Sendebereit.  Zu aendern ueber das `M8KCFG`-Byte WR5 (Kanal A) -- z. B. `EAH` (8 Bit, Tx an, RTS, DTR).
+* **Eingang CTS/DCD:** WR3 Bit 5 = "Auto Enables": mit 1 steuert **CTS** den Sender und **DCD** den Empfaenger selbsttaetig (der Sender haelt an, solange CTS fehlt, ohne Software).  Heute `41H`: aus.  CTS/DCD lassen
+  sich sonst ueber RR0 (Bits 3/5) abfragen; die ISR beachtet RR0 nur auf Bit 0 (Zeichen) und Bit 2 (Tx leer), `INIT_SIO` setzt WR1 ohne External/Status-Interrupt-Freigabe fuer Aenderungen der Steuerleitungen
+  (WR1 = `1EH`: Bit 0 = 0).  Mit Auto Enables **ohne** Software-Beteiligung genuegt also WR3 = `E1H` (8 Bit, Auto Enables, Rx an) auf Kanal A.
+* **Empfangsseitiger Rueckstau (RTS fallen lassen, wenn der Ring voll wird):** noch nicht im Code (der Ring wirft ein neues Zeichen weg).  Ein Halte-RTS braeuchte eine Schwelle in `QUEUE_PUSH`/`ISR_SIO_A_RX`
+  (Plan 65 L4); das 40-Zeichen-Ring ist kurz (bei 9600 Bd ~42 ms), die Z8000-Seite holt die Zeichen ueber Klasse 4 ab, wenn die U880-Hauptschleife dran ist (`mutoscpa` bedient Klassen reihum, Platte blockiert
+  synchron, siehe `TASTE_ZWISCHEN`).  *Annahme*: bei Plattenzugriffen bleiben Zeichen deshalb kurzzeitig liegen; mit 8 Bit Rohdaten und 9600 Bd ist ein Ueberlauf **moeglich** (`V_VERLUST` zaehlt).
+* **IFSS (Kanal B)** hat keine Steuerleitungen (Emulatorentwurf §10): `DCDB` folgt V107 nur wenn an der V.24 etwas haengt.  Das Terminal an IFSS braucht daher XON/XOFF (ausserhalb des Rohbetriebs gut
+  moeglich, `ttyinput`/`tcstart` implementieren es).
+
+### 1.6 Emulator: Kanal B, Takt, Ausgabewege (*abgeleitet* aus dem Emulatorentwurf `a5120emu`; **nicht im Lauf geprueft**)
+
+* **Ausfuehrung:** jeder der drei Kanaele A33-A, A33-B, A32-B ist ein `SerialAnschluss` des `SerialHub` der `A5120Machine` (Reihenfolge Index 0 = DFUE/V.24, 1 = DFUE/IFSS, 2 = Drucker; die Tastatur nicht einstellbar) und laesst
+  sich nach aussen fuehren als **Telnet**, **RFC 2217** (Client oder Server) oder **Datei** (nur Senden); Kanal B (A33-B) ist damit auch vom Emulator erreichbar (`doc/merkposten/serielle_schnittstellen.md`).
+* **Takt:** Wandler taktet in **Maschinenzeit** nach der vom Gast programmierten Baudrate (SIO-Teiler x CTC-Takte); Taktquellen von Kanal B: ZRE-CTC K0 (`X7-X8`, gezeichnet) oder CTC A34 K1 (`X8-X9`).
+  Die Tabelle `06_k8025_ass.md` §10 fuehrt je Schnittstelle "Taktquellen (Index 0 = gezeichnet)", also mehrere waehlbare Quellen; *Annahme*: die Wahl "CTC A34 K1 (X8-X9)" ist im Emulator einstellbar -- im L2-Lauf zu setzen und zu pruefen, sonst gilt ZRE-CTC K0.
+* **Steuerleitungen im Emulator:** RTS-Halt greift erst, wenn der Gast RTS einmal gesetzt hat ("CP/A und SCPX am A5120 setzen RTS auf A33-A nie"); danach haelt der Wandler den Empfang sofort an.  Mit CTS-Auto-Enable
+  (WR3 Bit 5) und RTS aus dem Gast ist ein Handshake mit einem RFC-2217-Partner im Emulator daher **testbar**.  Nullmodemkreuzung (RTS->CTS, DTR->DSR/DCD) nur in der Rolle Server.
+* **Binaerdaten:** "XON/XOFF beachten" des Emulators haelt den **eigenen** Empfang an, wenn der Gast 13H sendet -- fuer Binaerdaten aus (Merkposten); Telnet-Transport verdoppelt/escapt `FFH` (IAC) und behandelt CR/NUL
+  (*Annahme*: fuer die 64-KB-Pruefung von L4 mit RFC 2217 oder Datei statt Telnet testen).
+
+### 1.7 Offene Punkte fuer die folgenden APs (nicht gemessen)
+
+1. **L2:** Kanal-B-Senden und -Tx-Interrupt (Abschnitt 1.3), Einstellung der Taktquelle im Emulator, `M8KCFG`-Felder fuer Kanal B; Platz in `mutoscpa` (Segment 9000H) messen; ob `QUEUE_TTY2` bei dem aktuellen Ring (40 Zeichen) fuer das Terminal reicht.
+2. **L3:** `/dev/tty2` und `getty`; Konsole bleibt `tty0` -- die Konsole (Einheit 0) geht ueber BIOS `CONOUT` (`KONSOLE_AUS`), nicht ueber die SIO.
+3. **L4:** `AND 7FH` in der Empfangs-ISR, 8 Bit in WR3/WR4/WR5, `tcstart` im Rohbetrieb ohne Maskierung, RTS-Halt oder Protokollfensterung, Durchsatz bei 9600 Bd gegen den Emulator (Zeichentakt) und gegen die U880-Auslastung.
+4. **Kernel `NTTY = 3`** (Plan 65 L1): `tty3` und die Einheit 3 der U880-Seite werden vom Kernel nie angesprochen; `ps`/`pstat -t` zaehlen `cf_8c94` (`nkl11`) Leitungen.
+
+### 1.8 Was `M8KCFG` und `mutoscpa` fuer tty2 und die Konfiguration beider Leitungen brauchen (Vorgabe des Projektinhabers 2026-12-17; Umsetzung in L2/L3)
+
+Vorgabe: der Drucker `/dev/lp` bleibt in jedem Fall und wird weiter ueber `M8KCFG` eingestellt (Bytes 40..42: WR3, WR4, WR5 von SIO A32 B; unveraendert, Takt fest 9600 Bd); `tty1` und `tty2` bekommen beide einen `getty`; beide
+Leitungen werden ueber `M8KCFG` eingestellt.  *Abgeleitet* aus `m8kboot.mac` (Patch-Block) und `mutoscpa.mac` (`CFG_SERIAL`, `CFGTAB`):
+
+* **Patch-Block** (128 Byte, `m8kboot.mac` ab `CFG:`): genutzt sind heute 0..46 (`CFGLEN` = 47); **47..126 sind frei**.  Fuer tty2 (SIO A33 B): ein Byte Zeitkonstante (CTC A34 Kanal 1, Port 59H, nur mit X8-X9 wirksam) und
+  drei Bytes WR3/WR4/WR5 -- also **47..50**, `CFGLEN` 51.  Aeltere Bloecke (Laenge 31, 40, 47) gelten weiter: fehlende Felder bleiben die Vorgaben des Abbilds (Mechanismus `CFGMIN`/`CFGK3`).  Fuer den Handshake
+  von tty1 (RTS/CTS) und 8 Bit brauchen die vorhandenen Bytes 44..46 keine neuen Felder: sie sind fertige Registerwerte (WR3 `E1H`, WR4 `04H`/`45H`, WR5 `EAH`, siehe 1.5); neu ist nur die Auswahl im Dialog.
+* **`CFGTAB` im Abbild** (`mutoscpa.mac:2382`, 32 Byte, Block-Byte 31 + n): belegt sind +0..+15; **+16 und +17 sind Zellen, die `M8KBOOT` nach dem Kopieren selbst setzt** (Faehigkeitsziffer des Kernels,
+  Swap-Kennzeichen, `m8kboot.mac:336/338`), +18..+31 reserviert.  Die tty2-Felder koennen also **nicht** 1:1 auf +16..+19 landen: entweder die neuen Block-Bytes 47..50 nach **CFGTAB+18..21** kopieren
+  (`LD BC,CFGLEN-31` und die Zuordnung in `m8kboot.mac:331` anpassen) oder die beiden `M8KBOOT`-Zellen verlegen.  Der Adresswert `CFGTAB EQU 0A286H` in `m8kboot.mac` und `build.py --check` ziehen mit.
+* **`mutoscpa`:** `CFG_SERIAL` (nach `INIT`, vor `INIT_SIO`) muss `TAB_SIO_B` patchen (Offsetwerte im 11-Byte-Feld: WR4 an Stelle +4, WR5 +6, WR3 +8; WR2 `30H` bleibt) und die Zeitkonstante in einen **neuen** `SIO_TC2`-Operanden
+  fuer CTC 59H (`INIT_SIO` programmiert heute nur 5AH); dazu die Kanal-B-Sende- und -Tx-Interruptbehandlung aus 1.3 (Auftrag ueber 52H/53H, Tx-Reset `28H` nach 53H) -- das alles in Segment 9000H/9400H, dessen Platz
+  zu messen ist (`plan 61 §4`: "45 B in 9000H" frei; *Annahme*, reicht fuer die Registerwerte, fuer eine zweite Sendeschleife kaum -- sonst Verlagerung in ein anderes Segment).
+* **`M8KCFG`** (`m8kcfg.mac`): Dialog je Leitung (Baudrate, Datenbits, Paritaet, Handshake; tty1: RTS/CTS aus/ein, tty2: XON/XOFF), Kodierung in die Registerwerte (`CFG_SERIAL` kopiert sie nur), `Version` unveraendert (`CFGVER` 1,
+  Laenge steuert die Faehigkeit), `doc/plus/m8kcfg_bedienung.md` erweitern; Test `tests/test_plus_cpa_lader.py` (19 Tests Patchblock/Dialog) um die neuen Felder erweitern.
+* **getty/`/etc/ttys`** (L3): `tty1` und `tty2` je eine Zeile mit `getty`, Knoten `/dev/tty2` (Major 0, Minor 2) auf der Wurzel; der Drucker braucht nichts davon.
