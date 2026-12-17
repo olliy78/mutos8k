@@ -28,6 +28,12 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
 XCC_TEIL = ("echo", "wc", "cat", "df", "size", "ls", "cmp", "dd", "date", "ar", "ed")
 
 
+# Programs whose source on mutos-plus differs from the original on purpose (plan 53 B2a step 3: dd.c `exit(1)`, ed.c `?MEM?` check).  The xcc check compares with
+# the SHIPPED binaries byte for byte, so it builds the unchanged text (the state of `main`, copied to tests/data/xcc_original/; tests/test_plus_kregress.py
+# keeps the copies tied to the plus sources: they may differ only in the lines marked `mutos-plus`).
+XCC_ORIGINAL = {"dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c"}
+
+
 # Programs whose expected output (test/erwartet.txt) was recorded on the ORIGINAL kernel and which a mutos-plus kernel answers differently on purpose
 # (plan 60 section 2 rule 1): the output must be exactly this one (uname: identification string of the kernel, K9.3/K9.5; measured 2026-12-12).
 BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 2\na r=0\nfalsch r=2\n"}
@@ -77,6 +83,8 @@ def cmd_xcc(a):
     for n in namen:
         var = pipeline.XCC_VARIANTE.get(n)
         base = ["bau", n, "--xcc", "--libc", "alt", "--parallel", "1"] + (["--variante", var] if var else [])
+        if n in XCC_ORIGINAL:       # the unchanged source as variant neu_x (default name of the xcc variant)
+            base += ["--quelle", "%s=%s" % (var or "neu_x", os.path.join(WURZEL, XCC_ORIGINAL[n]))]
         b = pipeline.main(base)
         import io
         import contextlib

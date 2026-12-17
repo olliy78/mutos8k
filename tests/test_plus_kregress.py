@@ -63,10 +63,10 @@ def test_stufe0_verdorbene_varianten_stimmig():
             assert re.search(r"^\tcc .* -D%s -c \$\(SRC\)/%s\.c$" % (re.escape(sw), mod), neu, re.M), name
             if name in ("f8", "f8lage") and mod == "slp":
                 assert "-DPLUSCFG" not in re.search(r"^\tcc .*/slp\.c$", neu, re.M).group(0)
-    # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant brings the BSS to 8FD8H, the collision position (+132)
+    # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant (original wakeup, no padding) lands the BSS where runout and the pipe channel of inode 46 share a hash chain
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
-    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=132"      # plan 61 M0b: 8F50 + 4 (original wakeup) + 132 = 8FD8
+    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=0"      # plan 64 U5: BSS 9724 (9720 + 4 of the original wakeup), runout and inode 46 in chain 57
     assert all(v in gastbau.VARIANTEN for v in kat.LAGE_VARIANTEN + kat.LAGE_KONTROLLE)
 
 
@@ -502,3 +502,61 @@ def test_bau_fehler_erkennt_unbrauchbare_programme():
     assert K.bau_fehler("/mnt/kfp.c: 15: Can't find include file setjmp.h") == "Can't find"
     assert K.bau_fehler("") is None and K.bau_fehler(None) is None
     assert K.bau_fehler("/mnt/x.c: 12: warning: something harmless") is None
+
+
+def test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden():
+    """kregress_last.XCC_ORIGINAL: the copies of the unchanged dd.c / ed.c differ from the mutos-plus sources only by lines marked `mutos-plus`
+    (so a change of those programs on the branch cannot silently drift away from the byte comparison with the shipped binaries)"""
+    import difflib
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+    import kregress_last as KL
+    assert set(KL.XCC_ORIGINAL) == {"dd", "ed"}
+    for n, rel in KL.XCC_ORIGINAL.items():
+        alt = (PROJECT_ROOT / rel).read_text(encoding="latin-1").splitlines()
+        neu = (PROJECT_ROOT / "userspace" / n / (n + ".c")).read_text(encoding="latin-1").splitlines()
+        diff = [z for z in difflib.unified_diff(alt, neu, lineterm="", n=0) if z[:1] in "+-" and z[:3] not in ("+++", "---")]
+        assert diff, n
+        added = [z for z in diff if z[0] == "+"]
+        # every added line is part of a marked change: the marker is on the added lines of the block (see the comments in the sources)
+        assert any("mutos-plus" in z for z in added), n
+        assert len(diff) <= 8, (n, diff)
+
+
+def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
+    """plan 64 U5: the LAGE control f8lage can only show F8 when `runout` and the pipe channel of inode 46 share a sleep hash chain; the BSS layout
+    (bss.s) and the measured start of the control kernel (original wakeup, text+data 9724H with the emulator) must keep that so"""
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+    import gastbau
+    bss = (PROJECT_ROOT / "kernel" / "plus" / "bss.s").read_text()
+    assert gastbau.lage_kollision(0x9724, bss) == (57, 57)         # measured red: work/u5/f8la (la_swap hangs)
+    assert gastbau.lage_kollision(0x9724 + 132, bss) == (62, 61)   # the old control (pad 132) missed
+    assert gastbau.lage_kollision(0x8FD8, bss) == (63, 63)                  # the collision position of plan 54d (doc/plus/gastbau.md 17), bss.s unchanged in that respect
+    import re
+    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \("-DPLUSCFG",\)\), "daten": \("KREG_PAD=0", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
+
+
+def test_marker_je_diskette_gleich_dem_skript():
+    """plan 64 U5: gastlauf.markierungen (marker files put on each source disk) must be exactly what the debugger script reads from the disk that is
+    mounted at that moment (`cat fertigN` after a `mount D .../d<k>.hfe`; a wechsel step reads fertig<n> from the work disk A and fertig<n+1> from the new disk)"""
+    import re
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+    import gastlauf
+    for befehle, ndisk in ((["a", ("wechsel", 1), "b", "c"], 2),
+                           (["a", ("wechsel", 1), "b", "c", ("wechsel", 2), "d", "e"] + ["t%d" % i for i in range(20)], 3),
+                           (["a", ("wechsel", 1), "b", ("wechsel", 0), "c", ("wechsel", 2), "d"], 3),
+                           (["a", "b"], 1)):
+        skript, nmark = gastlauf.skript("/x", [None] * ndisk, befehle, 1000)
+        mp = gastlauf.markierungen(befehle, ndisk)
+        gelesen = [set() for _ in range(ndisk)]
+        aktuell = 0
+        for z in skript.splitlines():
+            m = re.match(r"mount D /x/d(\d+)\.hfe", z)
+            if m:
+                aktuell = int(m.group(1))
+            for n in re.findall(r"cat\\s(?:/tmp/)?fertig(\d+)", z.replace("\\s", "\\s")):
+                if "/tmp/fertig" in z.replace("\\s", " ") or "cat\\s/tmp/fertig" in z:
+                    continue                       # read from work disk A (qa)
+                gelesen[aktuell].add(int(n))
+        # drive D starts with d0.hfe: the first mount line of the script is the boot one
+        assert [sorted(x) for x in gelesen] == [sorted(x) for x in mp], (befehle, gelesen, mp)
+        assert sum(len(x) for x in mp) + sum(1 for b in befehle if isinstance(b, tuple)) == nmark

@@ -396,3 +396,11 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * `K1520_PLUS_KERNEL=<Kernel> python3 -I mutos_io/cpa/build.py --check`: gruen.  Schnelle Tests `tests/test_plus_selbstbau.py`: 11 bestanden.
 * Kopie des Kernels: `disks/gebaut/mutos_1216.plus-54d` (nicht eingecheckt).
 * *Nicht gemessen:* echte Hardware; der Fehler im ausgelieferten `mutos_1216` (nur abgeleitet, §17.1).
+
+## 18. Plan 64 U5: Fixpunkt-Lauf 2 und Kollisionslage (2026-12-17)
+
+* **Quelldisketten im Fixpunkt (`gastlauf.lauf`):** die Markerdateien `fertigN` liegen nur noch auf der Diskette, bei der der Schritt laeuft (`markierungen`), nicht auf allen: Lauf 2 hat 36 Schritte; bei Disketten von 220 KB (Diskette 2 mit
+  `fpemu.s`) liess der Block- und Inodeverbrauch von 36 Markern das Kopieren scheitern ("Kein Platz mehr auf dem Datentraeger", `work/u5/s3/bau/job.log`).  Marker je Diskette jetzt 1 / 3 / 17.
+* **Kollisionslage F8 (§17) mit dem Emulator im Kernel:** die Lage haengt von Text+Daten und `bss.s` ab (`gastbau.lage_kollision`, Kette von `runout` und `inode[46]+2`).  Mit Text+Daten 9720 trifft die Kontrolle `f8lage`
+  (Original-`wakeup`, +4 B, `KREG_PAD=0`) die Lage BSS 9724: beide in Kette 57; `plus-u3` selbst (BSS 9720) liegt ebenfalls in 57/57 -- und besteht nur wegen der Behebung in `wakeup`.  Gemessen: ohne Behebung `la_swap` Haenger (`work/u5/f8la`).
+  Der Bau der Kontrolle prueft die Kollision (`FAILURE ... F8 cannot show`), damit eine tote Kontrolle auffaellt.  Einzelheiten `doc/plus/kregress.md` §14.

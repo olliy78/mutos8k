@@ -808,3 +808,29 @@ Zustand muss unveraendert sein).  *Gemessen* 2026-12-16: 74 s (Gast), gleich dem
   (je Gruppe etwa 40 s); die Frist je Befehl (3e9 Zyklen) ist weit genug, kein Eingriff noetig.  Weil es 11 Minuten dauert, steht der Job in Stufe 3 (nicht in Stufe 2); Aufruf einzeln:
   `kregress.py lauf --stufe 3 --nur FP --kernel DATEI --referenz plus --arbeit DIR`.
 * Stufe 3 insgesamt (`--lage-kontrolle` usw.) gehoert zu U5.
+
+
+## 14. Stufe 3 auf `plus-u3`: drei Funde (Plan 64 U5, 2026-12-17)
+
+Erster Lauf `work/u5/s3` (nicht geloescht).  Drei Ergebnisse waren rot oder unwirksam; Ursache und Behebung:
+
+1. **`bau` (Fixpunkt), "Kein Platz mehr auf dem Datentraeger" beim Kopieren der Quellen von Lauf 2.**  *Ursache (gemessen/abgeleitet):* `gastlauf.lauf` legte die Markerdateien `fertig1..fertigN` auf **jede** Quelldiskette; Lauf 2 hat 36 Schritte,
+   also 36 Dateien mit je einem Block und einem Inode auf Diskette 2 (Makefile, 220 440 B, mit `fpemu.s` (10 KB) am Rand der 239 KB).  Behebung (`tools/plus/gastlauf.py`): `markierungen()` legt je Diskette nur die Marker der Schritte an, die bei
+   ihr eingehaengt laufen (`skript` liest `cat fertigN` immer von der gerade eingehaengten Diskette); Diskette 1: 1, 2: 3, 3: 17 Marker statt je 36.  Der Quelltext des Emulators bleibt unveraendert (Kommentare).  Nachweis: siehe unten (Fixpunkt).
+2. **`xcc`: dd 7279/7280 und ed 812/11456 Byte gleich.**  *Ursache:* `userspace/dd/dd.c` (`exit(1)` bei Speichermangel) und `userspace/ed/ed.c` (`?MEM?`-Pruefung) sind seit Plan 53 B2a Schritt 3 absichtlich geaendert; der xcc-Vergleich geht gegen die
+   ausgelieferten Binaerdateien.  Behebung (`tools/plus/kregress_last.py`): `XCC_ORIGINAL` bildet `dd` und `ed` auf die unveraenderten Quellen `tests/data/xcc_original/{dd,ed}.c` (Stand von `main`) ab, `cmd_xcc` baut sie als Variante `neu_x`
+   (`pipeline.py bau --quelle neu_x=DATEI`); die Pruefung bleibt der Byte-Vergleich mit dem Original.  Host-Test `test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden`: die Kopien duerfen sich von den Plus-Quellen nur in den mit
+   `mutos-plus` markierten Aenderungen unterscheiden.  Die anderen neun Programme des xcc-Satzes (echo wc cat df size ls cmp date ar) sind gegen `main` unveraendert (`git diff main`).  *Gemessen* (`work/u5/xcc.log`): dd 7280/7280, ed 11456/11456 gleich.
+3. **LAGE-Kontrolle `f8lage` blieb gruen ("control NOT found").**  *Ursache (gemessen):* F8 (`gastbau.md` §17) trifft nur, wenn `runout` und der Pipe-Kanal des Inode-Eintrags 46 (`inode + 46*74 + 2`, Jobfolge `la`) in derselben
+   Schlafkette `(x >> 5) & 63` liegen.  Beides liegt in der BSS, die Kette haengt also vom BSS-Beginn ab (`gastbau.lage_kollision`, aus `bss.s` berechnet).  Mit dem Emulator ist Text+Daten 9720; die Kontrolle (Original-`wakeup`, +4 B) mit `KREG_PAD=132`
+   begann bei 97A8: `runout` Kette 62 / Pipe Kette 61 (*berechnet*), keine Kollision, kein F8.  Mit `KREG_PAD=0` beginnt die BSS bei 9724 und beide liegen in Kette 57 (*berechnet*).  *Gemessen* (`work/u5/f8la`, Kernel `work/u5/mutos_1216.f8` = `gastbau.py bauen --var f8`,
+   sha256 `bf72ebfd...6468`): Job `la` auf dem Kernel ohne F8-Behebung: `la_swap`, `la_swapps`, `la_swapreq` **Haenger**, die elf Arbeitstests und `pp pi pf` gleich; Kandidat `plus-u3` im selben Lauf gruen ("control found (red, as expected)").
+   Behebung: `VARIANTEN["f8lage"]` nimmt `KREG_PAD=0` (der Kernel ist damit der von `--var f8`); `gastbau.pruefen` bricht den Bau der Kontrolle ab, wenn die beiden Ketten nicht zusammenfallen (Meldung "F8 cannot show"); Host-Test
+   `test_f8lage_kontrolle_kollidiert_im_aktuellen_layout`.  *Merke:* die Kollisionslage haengt von jeder Aenderung an Text+Daten oder an `bss.s` ab; der Bauabbruch meldet es dann beim naechsten Stufe-3-Lauf statt eine tote Kontrolle zu behalten.
+   Die 8FD8-Lage von 2026-12-10 (`runout` 8FF0) kollidiert mit der heutigen `bss.s` weiterhin (Ketten 63/63), nur ist sie mit dem 9720 grossen Text nicht mehr erreichbar (Auffuellung negativ).
+
+**Rerun `work/u5/s3b` (2026-12-16/17, unbrauchbar, Ursache Ueberlast):** 65 von 100 Abweichungen auf `plus-u3`, 44 von 44 je LAGE-Variante, Jobs 5 Stunden lang ("HANG ... wanduhr").  Geprueft (*gemessen*):
+(a) die Aenderung an `gastlauf.py` (`markierungen`) ist unschuldig: die CP/A-Jobs benutzen von `gastlauf` nur `skript`, und ein Host-Test (`test_marker_je_diskette_gleich_dem_skript`) zeigt, dass die Marker je Diskette genau die sind, die das Skript
+liest (auch bei `wechsel`-Schritten); ein einzelner Job `s1` auf `plus-u3` mit dem heutigen Stand: 26 von 26 gleich in 7 Minuten (`work/u5/chk.log`); (b) im Gastprotokoll von `g2` (`work/u5/s3b/g2/boot/lauf.log`) laeuft der Gast mit normalem Zyklenfortschritt weiter und wartet auf `END26`, die Meldung ist `HANG ... wanduhr`
+(Wanduhrkappe, nicht Zyklenkappe); `s1`, `t2`, `mem`, `fp`, `fpa` und alle LAGE-Jobs schrieben nicht einmal ein `job.log` (nie bis zum Emulatorstart gekommen).  Gleichzeitig liefen bis zu 14 Stufe-3-Jobs, die CP/A-Suite und Bauten anderer Arbeiten (Last bis etwa 13 auf 16 Kernen).
+Folge: Stufe 3 nur auf einem sonst leeren Rechner starten (Absprache mit dem Auftraggeber).

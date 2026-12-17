@@ -64,7 +64,10 @@ VARIANTEN = {
     "pad64": {"daten": ("KREG_PAD=64", ())},
     "pad256": {"daten": ("KREG_PAD=256", ())},
     # f8 + padding 132: the original wakeup() is 4 bytes longer; since plan 61 M0b (fdpad gone, BSS of the plus kernel at 8F50) 132 puts the BSS back to the collision position 8FD8H of doc/plus/gastbau.md 17
-    "f8lage": {"slp": ("KREGV_F8", ("-DPLUSCFG",)), "daten": ("KREG_PAD=132", ())},
+    # plan 64 U5: KREG_PAD=0.  F8 needs `runout` and the pipe channel of inode entry 46 (inode + 46*74 + 2) in the same sleep hash chain ((x >> 5) & 63);
+    # that depends on the shift of the BSS: with the emulator in the kernel (text+data 9720) the original wakeup() (+4 B) puts the BSS at 9724, where both are in
+    # chain 57 (measured: la_swap hangs); the old padding 132 (-> 9728+...) left them in different chains and the control stayed green.  `lage_kollision` checks it at every build.
+    "f8lage": {"slp": ("KREGV_F8", ("-DPLUSCFG",)), "daten": ("KREG_PAD=0", ())},
 }
 VARIANTE = "none"
 
@@ -157,6 +160,16 @@ def cfree_lage(abs_s, ureg_c):
     return von, bis
 
 
+def lage_kollision(text_data, bss_s):
+    """Plan 64 U5: the sleep hash chains ((x >> 5) & 63, slp.c HASH) of `runout` and of the pipe channel `inode[46] + 2` (struct inode 74 bytes, entry 46 =
+    the one the swap load of the job la uses, doc/plus/gastbau.md 17) for a kernel whose BSS starts at text_data.  -> (chain runout, chain pipe)."""
+    a, d = text_data, {}
+    for n, g in basis.bss_groessen(bss_s):
+        d[n] = a
+        a += g
+    return (d["_runout"] >> 5) & 63, ((d["_inode"] + 46 * 74 + 2) >> 5) & 63
+
+
 def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     """Host check of lk (read only).  -> (text, data, bss, (cfree_start, cfree_end), bss_end); raises Fehler."""
     magic, text, data, bss = struct.unpack(">4H", lk[:8])
@@ -231,6 +244,11 @@ def pruefen(erg):
     # plan 54c K9.3: identification string at the fixed address
     if kern[KENN_ADR:KENN_ADR + 11] != b"MUTOS-PLUS " or kern[KENN_ADR + 23] != 0:
         fehler.append("no identification string 'MUTOS-PLUS ...' at %04X" % KENN_ADR)
+    if VARIANTE == "f8lage":       # the control is only worth something when F8 can strike in this layout
+        a, b = lage_kollision(text + data, erg["_bss_s"])
+        print("f8lage: chain of runout %d, chain of the pipe channel of inode 46: %d" % (a, b))
+        if a != b:
+            fehler.append("control f8lage: runout (chain %d) and the pipe channel (chain %d) do not collide: F8 cannot show" % (a, b))
     # plan 54d: no rule for the start of the BSS any more (the former limits "text + data < 9000H" and "BSS at 8FD8" were the
     # symptom of the wakeup() fault in slp.c, doc/plus/gastbau.md 17); only the end of the BSS is checked (lk_pruefen)
     return fehler

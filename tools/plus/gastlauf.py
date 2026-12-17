@@ -79,6 +79,45 @@ def _create(img, inodes):
         raise RuntimeError("create %s: %s" % (img, o))
 
 
+def markierungen(befehle, ndisk):
+    """-> per source disk the marker numbers whose file `fertigN` must be on it: the guest reads `cat fertigN` from the disk that is mounted at
+    that step (see skript).  Marker files cost a block and an inode each; with ~35 steps (fixpunkt run 2) putting all of them on every disk made
+    disk 2 overflow (plan 64 U5: 'Kein Platz mehr auf dem Datentraeger')."""
+    mp = [set() for _ in range(ndisk)]
+    cur, nr = 0, 0
+    for b in befehle:
+        nr += 1
+        if isinstance(b, tuple):
+            nr += 1
+            cur = b[1]
+            mp[cur].add(nr)
+        else:
+            mp[cur].add(nr)
+    return mp
+
+
+def diskette_bauen(arbeit, k, d, marker, ausfuehrbar=()):
+    """Source disk image d<k>.hfe from the files d plus the marker files of `marker`; every file gets mtime 1987."""
+    q = os.path.join(arbeit, "q%d" % k)
+    shutil.rmtree(q, ignore_errors=True)
+    os.makedirs(q)
+    for n, t in d.items():
+        with open(os.path.join(q, n), "wb") as f:
+            f.write(t if isinstance(t, bytes) else t.encode("latin-1"))
+    for i in sorted(marker):
+        with open(os.path.join(q, "fertig%d" % i), "w") as f:
+            f.write("END%d\n" % i)
+    names = sorted(os.listdir(q))
+    img = os.path.join(arbeit, "d%d.hfe" % k)
+    _create(img, len(names) + 40)
+    _put(img, [os.path.join(q, f) for f in names if not f.endswith(".fileinfo")])
+    for n in names:
+        if n.endswith(".fileinfo"):
+            continue
+        args = ["--mtime", MTIME_1987] + (["--mode", "0755"] if n in ausfuehrbar else [])
+        gast_as._lauf([gast_as.disktool(), "attr", img, n] + args)
+
+
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=3_000_000_000, ausgabe=None, schirm=False):
     """disketten: list of {name: bytes|str}, one source disk each (disk 0 is mounted first).
     befehle: shell command strings or ("wechsel", i).  rueck: names to fetch from /tmp.  Returns {name: bytes|None}.
@@ -108,25 +147,9 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     tmp = os.path.join(arbeit, "tmp.hfe")
     _create(tmp, 200)
     _put(tmp, [os.path.join(qa, f) for f in sorted(os.listdir(qa))])
+    mp = markierungen(befehle, len(disketten))
     for k, d in enumerate(disketten):
-        q = os.path.join(arbeit, "q%d" % k)
-        shutil.rmtree(q, ignore_errors=True)
-        os.makedirs(q)
-        for n, t in d.items():
-            with open(os.path.join(q, n), "wb") as f:
-                f.write(t if isinstance(t, bytes) else t.encode("latin-1"))
-        for i in range(1, nmark + 1):
-            with open(os.path.join(q, "fertig%d" % i), "w") as f:
-                f.write("END%d\n" % i)
-        names = sorted(os.listdir(q))
-        img = os.path.join(arbeit, "d%d.hfe" % k)
-        _create(img, len(names) + 40)
-        _put(img, [os.path.join(q, f) for f in names if not f.endswith(".fileinfo")])
-        for n in names:
-            if n.endswith(".fileinfo"):
-                continue
-            args = ["--mtime", MTIME_1987] + (["--mode", "0755"] if n in ausfuehrbar else [])
-            gast_as._lauf([gast_as.disktool(), "attr", img, n] + args)
+        diskette_bauen(arbeit, k, d, mp[k], ausfuehrbar)
     sk, _ = skript(arbeit, disketten, befehle, frist, schirm)
     skf = os.path.join(arbeit, "lauf.dbg")
     with open(skf, "w") as f:
