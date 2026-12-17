@@ -168,7 +168,7 @@ Reihenfolge danach:
    * as_code ohne `S`: **hinfaellig** (`as_code.c noopt` seit W7w);
    * sync `libc_alt`: **erledigt** (W10ar);
    * `xpush`-Modell ed.ed: **erledigt** (K1); cpp.cpp: **einziger Rest** -- ein Schleifenblock (`L81` in `cotoken`) im Host-Modell, Knotenzahlen R1/R4/R5.
-     Reine Modellluecke des Host-c2: der echte Gastbau (`xcc`) ist bytegleich (55/55).  **Nicht weiterverfolgt** (Entscheidung offen beim Projektinhaber: bei Bedarf eigenes Paket).
+     Reine Modellluecke des Host-c2: der echte Gastbau (`xcc`) ist bytegleich (55/55).  **Entscheidung Projektinhaber 2026-12-17: wird nicht gemacht** (Aufwand mittel bis hoch, Ueberanpassungsrisiko, kein Nutzen fuer die Bytegleichheit des Originals; Host-Modell bleibt bei 68/71 mit cpp.cpp als bekannter Luecke).  Plan 52 Kleinkram damit abgeschlossen.
 5. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
    *W9a 2026-12-10 (`wk_w9a.md`):* `usr`/`cmd`-Diskette aus den im Gast gebauten Binaries (`w9.py`, Haken `MUTOS_USR_DISK`): Kernel 230/230 bytegleich + Boot, sh/ed/ls `--xcc` bytegleich (Diskette A und B mit eigener libc.a: 111/140 Glieder G); ohne `--xcc` Original-libc == B-libc (ls/ed/od); offen: `xccalle` 55/55 mit Diskette B.

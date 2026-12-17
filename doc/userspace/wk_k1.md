@@ -60,7 +60,7 @@ Neue Messung am Host (ohne Gast): `.sn` aller 71 Korpusmodule frisch mit `hostc2
   bildet die c2x-Reihenfolge nach (s0 -> R102 als Text -> Host-c2 -> `uspace.c2_cpp_s(..., pre=True)`): cpy **EQUAL**, cpp.cpp bleibt **ein**
   Schleifenblock (`L81` in `cotoken`, Folge von `jr`/`jp`-Reihenfolge).  Dieser Rest haengt an den Knotenzahlen von R1 (`p`), R4 (`c`), R5 (`5`):
   ohne eines dieser Zeichen aendert c2x denselben Block (24/54/41 Zeilen Differenz, sonst gleich) -- also dieselbe Art Fenster-Nachbildung wie
-  `c2_r4fenster` (passwd, W10ak2).  Nicht weiter verfolgt (Aufwand hoch, kein Nutzen fuer das Original: cpp ist mit xcc bytegleich).
+  `c2_r4fenster` (passwd, W10ak2).  Nicht weiter verfolgt (Aufwand hoch, kein Nutzen fuer das Original: cpp ist mit xcc bytegleich).  **Entscheidung Projektinhaber 2026-12-17: bleibt so**, nicht mehr geplant.
   `cpp102.py` ist **nicht** in `xpush` eingehaengt: cpy wuerde dort gegen die Gast-`.sn` laufen, die vom Host-c2 an drei Stellen abweicht.
 
 ## 2. R80-R91 (ed), R113-R116 (cpp): Quellform?
