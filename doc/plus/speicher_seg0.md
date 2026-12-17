@@ -178,11 +178,11 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 | Bau | Text | Daten | BSS | Text + Daten | BSS-Ende | Blockanfang = Grenze | Reserve |
 |---|---|---|---|---|---|---|---|
 | Schalter **an** (FDDRV, NLP 2, NTTY 4) | 35 820 | 1 652 | 16 780 | 37 472 (9260) | D3EC | E536 | 4 426 B (wie `plus-o2`) |
-| Schalter **aus** (Plus-Bau) | 34 206 | 1 574 | 16 720 | **35 780 (8BC4)** | **CD14** | **E672** | **5 214 B** |
-| Unterschied | -1 614 | -78 | -60 | **-1 692** | -1 752 | +316 | **+788 B** |
+| Schalter **aus** (Plus-Bau) | 34 206 | 1 574 | 16 720 | **35 780 (8BC4)** | **CD14** | **E672** | **6 494 B** |
+| Unterschied | -1 614 | -78 | -60 | **-1 692** | -1 752 | +316 | **+2 068 B** |
 
 * Der Bau "an" ist **bytegleich** zu `disks/gebaut/mutos_1216.plus-o2` (sha256 `978b421c...`): mit den Schaltern an ist der Umfang genau der von vorher.
-* Die Reserve waechst um 788 B, weil der feste Block (+316 B) und der Kernel (-1 692 B Text + Daten, BSS -60 B) schrumpfen; sie liegt wieder ueber 4 096 B (M0b-Mindestreserve).
+* Die Reserve waechst um 2 068 B (E672 - CD14 = 6 494 B), weil das BSS-Ende um 1 752 B sinkt (-1 692 B Text + Daten, -60 B BSS) und der feste Block um 316 B spaeter beginnt (Berichtigung 2026-12-17: der Bericht nannte 5 214 B / +788 B, ein Rechenfehler; die Grenzen aus dem Bauprotokoll `aus.out` ergeben 6 494 B); sie liegt wieder ueber 4 096 B (M0b-Mindestreserve).
   (Die Studie schaetzte ~2,1 KB: `dev0` war durch Plan 62 O2 schon mit `-O` gebaut, sein Rest war nur 1 614 B Text.)
 * **Regression** (Kernel `work/wt_l1/work/l1/kern_aus2`, 35 840 B, sha256 `1a60997c...`; Soll `plus`): Stufe 2 63 Tests, 1 Abweichung (554 s, `work/wt_l1/work/l1/s2b.out`): `pp` (`pstat -p`, Spalte TI = `p_time` des
   Prozesses, Zeitwert 0xD statt 0xC).  Dieselbe Abweichung zeigt der **unveraenderte** Kernel `plus-o2` auf diesem Rechner (Stufe 1, `s1o2.out`), sie ist also ein Zeiteffekt der Messung (der Gast laeuft schneller als

@@ -81,7 +81,7 @@ tests/          pytest; guest tests are marked `gast` and skip (exit 77 / pytest
   otherwise `make` always rebuilds.  End every guest session with `sync`.
 * Keystrokes: wait for the prompt after every `keys` (use unique markers + `gscreen`), otherwise characters get lost.
 * Fixed addresses the U880 side knows: the word at 0006 (the kernel hands it the address of every message, so the disk mailbox may lie anywhere), the table of `M8KBOOT` at EB80, `u` at FC00.
-  Fixed objects of the plus kernel (`kernel/plus/abs.s`, map `doc/plus/speicher_seg0.md`): E536..EB6F, disk mailbox E802 (until plan 61 M0b D266..D8A0, mailbox D532); the original kernel keeps D532.  Reserve for text+data+BSS: up to E536.
+  Fixed objects of the plus kernel (`kernel/plus/abs.s`, map `doc/plus/speicher_seg0.md`): E672..EB6F in the plus build (block start follows the switches FDDRV/NLP/NTTY of plan 65 L1, `kernel/h/param.h`; E536 with all switches on), disk mailbox E838 (E802 with all on; until plan 61 M0b D266..D8A0, mailbox D532); the original kernel keeps D532.  Reserve for text+data+BSS: up to the block start (`basis.BSS_GRENZE`).
 
 ## Proof standards
 
