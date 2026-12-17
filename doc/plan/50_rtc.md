@@ -16,6 +16,10 @@ MUTOS laeuft mit der **echten Uhrzeit**: beim Start liest das System die RTC; `d
   (`clock`, Vektor 02H von `mutos_io`) zaehlt weiter.  Gemessen wird das im AP R1.
 * **Arbeitsablauf:** fuer `make` im Gast wird heute bewusst das Jahr 1987 gestellt (CLAUDE.md "Working in the guest"); eine echte Uhr darf diesen Ablauf nicht brechen.
 
+## 2a. Vorgabe des Projektinhabers (2026-12-17)
+
+CP/A bringt RTC-Unterstuetzung mit: das Lesen und Stellen der Uhr laeuft auf der U880-Seite, die Kernelseite bleibt schlank (passt zu §3.1/§3.2).
+
 ## 3. Entwurf (Empfehlung)
 
 1. **Neue Postfach-Klasse "Uhr"** in `mutos_io` (Klasse 5): Lesen liefert die RTC-Zeit, Schreiben stellt sie.  Der Kernel fragt beim Start (nach `iinit`) und setzt

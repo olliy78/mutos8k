@@ -115,6 +115,10 @@ O5 und O6 bleiben nach M1 bzw. M7.
 **Entscheidung des Projektinhabers (2026-12-17):** `dev0`, der zweite Druckerplatz und `tty3` werden per `#ifdef` abgeschaltet (im Plus-Bau aus); umgesetzt in
 Plan 65 L1 (`doc/plan/65_serielle_leitungen.md`).  Die Zaehlungen fuer O4 sind danach auf dem Kernel ohne `dev0` zu wiederholen.
 
+**Entscheidung des Projektinhabers (2026-12-17):** alle c2-Regeln aus O4 werden umgesetzt, **soweit sie den Kernel nicht verlangsamen** (mehr Speicher schadet nicht).
+Damit faellt A4 (gemeinsames `jp cret`, +6 Takte je Ruecksprung) weg; die Freigabe "nur im Profil `s`" vom 2026-12-12 ist dadurch ersetzt.  Fuer jede Regel wird die
+Taktzahl der betroffenen Stellen gezeigt (gleich oder kleiner).
+
 ## 8. Risiken
 
 * **Compilerfehler sind schwer zu finden:** eine falsche Regel kann an einer seltenen Stelle wirken.  Gegenmittel: eine Regel je Schritt, Zahl der Anwendungen im

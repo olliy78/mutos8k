@@ -28,6 +28,15 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 5. **Werkzeuge:** `icheck`, `ncheck`, `dcheck` sind fuer 16 384 Bloecke zu klein (gemessen fuer Disketten, Plan 49 §1); `fsck` wird nicht ergaenzt (MUTOS bleibt V7).
 6. **Pufferzahl** `NBUF` und Speicher: messen, ob 20 Puffer bei Plattenbetrieb genuegen.
 
+## 3a. Vorgaben des Projektinhabers (2026-12-17)
+
+* **Viel auf der U880-Seite:** CP/A bringt GIDE- und RTC-Unterstuetzung mit; der Plattenzugriff laeuft ueber das BIOS in `mutoscpa`, die Kernelseite bleibt schlank
+  (bestaetigt §1/§3.2: derselbe Weg wie bei den Disketten).
+* **Die Platte bzw. eine Partition ist ein Blockgeraet** (mit Rohgeraet wie `rk`/`rrk`).
+* **Mehrere Partitionen an den Kernel uebergeben** (zu pruefen): z. B. eine CP/A-Startpartition, `/`, Swap und `/usr` oder `/home` -- je Partition ein CP/A-Laufwerk
+  (8 MB, §3.1) und eine MUTOS-Einheit.  Belegung und Minor-Plan in P1.
+* Ziel der Folgeplaene: **EM1024 + RTC + GIDE**; der Speicher in Segment 0 (nach Plan 62 O2 und Plan 65 L1 rund 6,5 KB Reserve, *Schaetzung*) gilt als ausreichend.
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
