@@ -109,6 +109,15 @@ def test_plus_mit_schaltern_aus_ist_anders():
     assert "fdstart" in dev0_an and "fdopen" in dev0_an
 
 
+def test_alle_schaltermodule_werden_mit_pluscfg_gebaut():
+    """The switches of param.h have their plus values only under -DPLUSCFG: every module that reads NTTY/NLP/FDDRV must be compiled with it, else it
+    keeps the original scope (4 lines) while bss.s and abs.s are laid out for 3 (found in the first guest run: tty3 still opened)."""
+    mk = (PLUS / "Makefile").read_text() + (PLUS / "mk1").read_text()
+    for modul in ("tty", "lp", "dev0", "conf", "daten"):
+        regel = re.search(r"^%s\.o:.*\n\t(.*)$" % modul, mk, re.M)
+        assert regel and "-DPLUSCFG" in regel.group(1).split(), modul
+
+
 def test_lpt_und_ttyt_passen_zu_den_schaltern():
     """The arrays of the BSS and of the fixed block have the sizes the switches give; the kernel refuses what does not exist."""
     sizes = {n: g for n, _, g in seg0karte.layout(seg0karte.schalter())}

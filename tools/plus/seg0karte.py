@@ -86,7 +86,7 @@ def schalter(param_h=None):
     if not m:
         raise ValueError("no PLUSCFG switch block in param.h")
     plus = m.group(1)
-    z = {k: int(re.search(r"#ifndef %s\n#define\t%s\t(\d+)" % (k, k), plus).group(1)) for k in ("NLP", "NTTY")}
+    z = {k: int(re.search(r"#define\t%s\t(\d+)" % k, plus).group(1)) for k in ("NLP", "NTTY")}
     return {"ntty": z["NTTY"], "nlp": z["NLP"], "fddrv": bool(re.search(r"^#define\tFDDRV\b", plus, re.M))}
 
 

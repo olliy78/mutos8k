@@ -35,7 +35,7 @@ text.o: $(SRC)/text.c $(SRC)/param.h
 trap.o: $(SRC)/trap.c $(SRC)/param.h
 	cc -O -DPLUSCFG -Dbackup=sigret -I$(SRC) -c $(SRC)/trap.c
 tty.o: $(SRC)/tty.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/tty.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/tty.c
 tty2.o: $(SRC)/tty2.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/tty2.c
 ureg.o: $(SRC)/ureg.c $(SRC)/param.h
@@ -45,4 +45,4 @@ conf.o: $(SRC)/conf.c $(SRC)/param.h
 sysent.o: $(SRC)/sysent.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sysent.c
 daten.o: $(SRC)/daten.c $(SRC)/param.h $(SRC)/proc.h
-	cc -O -I$(SRC) -c $(SRC)/daten.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/daten.c

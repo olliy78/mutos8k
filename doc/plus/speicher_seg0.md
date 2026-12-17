@@ -173,4 +173,21 @@ sich unmittelbar unter `_absend` (E856, fest), `cfree` bleibt bei E860; **die U8
 | `nofault` / `nofhdl` / `fpcell` / `mapq` / `mapbusy` / `absend` | E846 / E848 / E84A / E84C / E854 / E856 | gleich |
 | `cfree` | E860 | E860 |
 
-Blockanfang und Reserve: siehe die Messung unten (@L1@).
+Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen`, Logs `work/wt_l1/work/l1/aus.out`, `an.out`):
+
+| Bau | Text | Daten | BSS | Text + Daten | BSS-Ende | Blockanfang = Grenze | Reserve |
+|---|---|---|---|---|---|---|---|
+| Schalter **an** (FDDRV, NLP 2, NTTY 4) | 35 820 | 1 652 | 16 780 | 37 472 (9260) | D3EC | E536 | 4 426 B (wie `plus-o2`) |
+| Schalter **aus** (Plus-Bau) | 34 206 | 1 574 | 16 720 | **35 780 (8BC4)** | **CD14** | **E672** | **5 214 B** |
+| Unterschied | -1 614 | -78 | -60 | **-1 692** | -1 752 | +316 | **+788 B** |
+
+* Der Bau "an" ist **bytegleich** zu `disks/gebaut/mutos_1216.plus-o2` (sha256 `978b421c...`): mit den Schaltern an ist der Umfang genau der von vorher.
+* Die Reserve waechst um 788 B, weil der feste Block (+316 B) und der Kernel (-1 692 B Text + Daten, BSS -60 B) schrumpfen; sie liegt wieder ueber 4 096 B (M0b-Mindestreserve).
+  (Die Studie schaetzte ~2,1 KB: `dev0` war durch Plan 62 O2 schon mit `-O` gebaut, sein Rest war nur 1 614 B Text.)
+* **Regression** (Kernel `work/wt_l1/work/l1/kern_aus2`, 35 840 B, sha256 `1a60997c...`; Soll `plus`): Stufe 2 63 Tests, 1 Abweichung (554 s, `work/wt_l1/work/l1/s2b.out`): `pp` (`pstat -p`, Spalte TI = `p_time` des
+  Prozesses, Zeitwert 0xD statt 0xC).  Dieselbe Abweichung zeigt der **unveraenderte** Kernel `plus-o2` auf diesem Rechner (Stufe 1, `s1o2.out`), sie ist also ein Zeiteffekt der Messung (der Gast laeuft schneller als
+  bei der Aufnahme des Solls), kein Fehler von L1.  Stufe 3 steht aus.
+* **Gasttests** `tests/test_plus_schalter.py` + `tests/test_plus_seg0.py` mit diesem Kernel: 24 Tests gruen (246 s, `gt2.out`): `fd0`/`rfd0` -> `cannot open` ohne `I/O error`/`tm0:`, `tty3` und Drucker 2 lassen sich nicht oeffnen,
+  `tty1`, der **erste Drucker** (`cat > /dev/lp`), `/dev/rrk0`, `ps`, `pstat` laufen; Reserve-Wache 0 Schreibzugriffe.  Der Test war mit dem ersten Bau **rot** (tty3 liess sich oeffnen, weil `tty.o` und `daten.o` ohne
+  `-DPLUSCFG` gebaut waren und noch NTTY 4 sahen): die Makefile-Regeln sind angepasst, ein Host-Test (`test_alle_schaltermodule_werden_mit_pluscfg_gebaut`) haelt es fest.
+
