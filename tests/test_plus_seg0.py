@@ -149,3 +149,25 @@ def test_reserve_unberuehrt_und_postfach_umgezogen(tmp_path):
     assert seg0_messung.treffer(log, bss_ende_max, basis.BSS_GRENZE - 1, nur_nichtnull=True) == []
     anf = swap_last.anfragen(log)
     assert len(anf) >= 10, "disk requests seen at the new mailbox: %d" % len(anf)
+
+
+# ---- plan 62 O8: the default watch range of seg0_messung.py follows the layout ----------------------------------------------------------------
+def test_messung_standardbereich_folgt_dem_layout():
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+    import seg0_messung as M
+    import seg0karte
+    import kopt_zaehlen
+    bss = sum(g for _, g in kopt_zaehlen.bss_liste())
+    # a kernel file as built: text+data N bytes, last data object lagepad {1,0,0,0}, padded with zeros to 512
+    for textdaten in (34678, 35780, 38688):
+        kern = bytes([0x55]) * (textdaten - 4) + bytes([1, 0, 0, 0]) + bytes(512 - textdaten % 512)
+        von, bis = M.standardbereich(kern)
+        assert von == textdaten + bss and bis == seg0karte.block_start(seg0karte.schalter()) - 1
+        assert von < bis                                   # the range exists and lies below the fixed block
+    # the old fixed default (D8A0..EB7F) is gone: with the plus build of plan 65 L1 it lies inside the fixed block (E672 and up)
+    assert seg0karte.block_start(seg0karte.schalter()) < 0xEB7F
+    # against the real kernels when present: the BSS end of the guest build logs (doc/plus/speicher_seg0.md 10a)
+    for name, ende in (("l1o", 0xCD14), ("l1kopt", 0xC8C6)):
+        p = PROJECT_ROOT / "disks" / "gebaut" / ("mutos_1216.plus-" + name)
+        if p.is_file():
+            assert M.bss_ende(p.read_bytes()) == ende, name

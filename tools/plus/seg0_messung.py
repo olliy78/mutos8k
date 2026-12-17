@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Plan 61 M0b: measurements in kernel segment 0 under a regression load (no kernel or tool behaviour change).
 
-  seg0_messung.py last --kernel FILE --arbeit DIR [--job s1] [--von D8A0 --bis EB7F]
+  seg0_messung.py last --kernel FILE --arbeit DIR [--job s1] [--von HEX --bis HEX]   (default: BSS end of the kernel .. start of the fixed block - 1)
       Runs one guest job of the kernel regression set (plan 60, default s1 = stage 1) in this process with
-        (a) a write watch on the range --von..--bis (the memory that M0b wants to keep free; every hit is a use),
+        (a) a write watch on the range --von..--bis (the memory between the BSS and the fixed block, that M0b wants to keep free; every hit is a use),
         (b) a pattern fill of the stack area of `u` (FD5C..FFFF = u_fparea +15C..+3FC and the stack above it) right after `start`
             has cleared the segment (breakpoint on the `call _main` of start),
         (c) a dump of EC00..FFFF (the four u slots + the live u) after every test command (marker END<n>).
@@ -175,6 +175,22 @@ def bericht(arbeit, von, bis):
     return not reserve and not tief
 
 
+def bss_ende(kern, bss_summe=None):
+    """End of the BSS of the kernel file `kern` (bytes): text + data end where the file ends minus its zero tail plus the 3 bytes behind the first
+    byte of the last data object `lagepad` ({1, 0, 0, 0}, kernel/plus/daten.c; a kernel built with -DKREG_PAD=n needs --von), plus the size of the BSS
+    (sum of kernel/plus/bss.s).  Checked against the build logs of plus-u3, plus-o2, plus-l1o, plus-l1kopt (tests/test_plus_seg0.py)."""
+    if bss_summe is None:
+        import kopt_zaehlen
+        bss_summe = sum(g for _, g in kopt_zaehlen.bss_liste())
+    return len(kern.rstrip(b"\0")) + 3 + bss_summe
+
+
+def standardbereich(kern):
+    """(von, bis) of the unused memory behind the BSS: from the BSS end to the first fixed object - 1 (follows the layout of kernel/plus/abs.s, plan 65 L1)"""
+    import seg0karte
+    return bss_ende(kern), seg0karte.block_start(seg0karte.schalter()) - 1
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -182,17 +198,20 @@ def main(argv=None):
     p.add_argument("--kernel", required=True)
     p.add_argument("--arbeit", required=True)
     p.add_argument("--job", default="s1")
-    p.add_argument("--von", default="D8A0")
-    p.add_argument("--bis", default="EB7F")
+    p.add_argument("--von", help="hex; default: end of the BSS of the kernel file (bss_ende)")
+    p.add_argument("--bis", help="hex; default: start of the fixed block - 1 (seg0karte)")
     q = sp.add_parser("stapel")
     q.add_argument("ordner")
     r = sp.add_parser("bericht", help="evaluate the log and dumps of an earlier `last` run")
     r.add_argument("ordner")
-    r.add_argument("--von", default="D8A0")
-    r.add_argument("--bis", default="EB7F")
+    r.add_argument("--von", help="hex; mandatory here (the kernel file is not at hand)")
+    r.add_argument("--bis", help="hex; default: start of the fixed block - 1")
     a = ap.parse_args(argv)
     if a.cmd == "bericht":
-        return 0 if bericht(a.ordner, int(a.von, 16), int(a.bis, 16)) else 1
+        if not a.von:
+            ap.error("bericht needs --von")
+        bis = int(a.bis, 16) if a.bis else standardbereich(b"")[1]
+        return 0 if bericht(a.ordner, int(a.von, 16), bis) else 1
     if a.cmd == "stapel":
         auswerten(a.ordner)
         return 0
@@ -200,7 +219,11 @@ def main(argv=None):
     if cpa.fehlt(werkzeug=True):
         print("emulator or tool chain missing")
         return SKIP
-    return last(a.arbeit, a.kernel, a.job, int(a.von, 16), int(a.bis, 16))
+    von, bis = standardbereich(open(a.kernel, "rb").read())
+    von = int(a.von, 16) if a.von else von
+    bis = int(a.bis, 16) if a.bis else bis
+    print("write watch %04X..%04X (BSS end .. fixed block - 1)" % (von, bis))
+    return last(a.arbeit, a.kernel, a.job, von, bis)
 
 
 if __name__ == "__main__":

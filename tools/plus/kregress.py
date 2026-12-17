@@ -87,11 +87,24 @@ def _ps(t):
     return re.sub(r"\b\d+%", "<CPU>", t)
 
 
+def _pstat_p_zeit(t):
+    """`pstat -p`: the TI column is `p_time`, the seconds a process has been in core (clock.c counts it once a second and stops at 127 = 7F).  A process
+    that lives long enough shows the saturated 7F (fixed, stays visible); a young one (the `pstat` process itself) shows a value that depends on the
+    timing of the run (measured plan 65 L1 / plan 62 O4: 0xC in the reference, 0xD in other runs) and is masked.  Applied to the actual output
+    and to the expected output, so the reference file is not re-recorded."""
+    def a(f):
+        if f[6] != "7F":
+            f[6] = "<TI>"
+    return _spalten(t, "LOC S", 18, a)
+
+
 def _pstat_p(t):
     """`pstat -p` (pp): per process the table address LOC, the pid PI (not 0, 1, 2), the CPU usage CP (time) and the kernel addresses in WCH,
-    LINK and TEXT when they are not 0 (0 = no wait channel / not linked / no text: that stays visible)."""
+    LINK and TEXT when they are not 0 (0 = no wait channel / not linked / no text: that stays visible).  TI: see _pstat_p_zeit."""
     def a(f):
         f[0], f[7] = "<ADR>", "<CP>"
+        if f[6] != "7F":
+            f[6] = "<TI>"
         if f[10] not in ("0", "1", "2"):           # pid 0, 1, 2: scheduler, init, console shell (fixed)
             f[10] = "<PID>"
         for i in (14, 15, 16):
@@ -503,6 +516,8 @@ def bewerten_test(t, referenz, erg, lage=False):
     if not os.path.isfile(p):
         return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)] + regel, ""
     soll = open(p, encoding="latin-1").read()
+    if "pstat_p" in t["normal"]:                   # the reference holds the raw TI (p_time) of the recorded run: mask it like the actual output
+        soll = _pstat_p_zeit(soll.rstrip("\n")) + "\n"
     if lage and "pstat_p" in t["normal"]:          # the expected output is compared under the same extra masks (_pstat_p_lage)
         soll = _pstat_p_lage(soll.rstrip("\n")) + "\n"
     if soll == ist:

@@ -60,9 +60,9 @@ def test_stufe0_verdorbene_varianten_stimmig():
     for name, v in gastbau.VARIANTEN.items():
         neu = gastbau.variante_anwenden(mk, name)
         for mod, (sw, weg) in v.items():
-            assert re.search(r"^\tcc .* -D%s -c \$\(SRC\)/%s\.c$" % (re.escape(sw), mod), neu, re.M), name
+            assert re.search(r"^\tx?cc .* -D%s -c \$\(SRC\)/%s\.c$" % (re.escape(sw), mod), neu, re.M), name
             if name in ("f8", "f8lage") and mod == "slp":
-                assert "-DPLUSCFG" not in re.search(r"^\tcc .*/slp\.c$", neu, re.M).group(0)
+                assert "-DPLUSCFG" not in re.search(r"^\tx?cc .*/slp\.c$", neu, re.M).group(0)
     # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant (original wakeup, no padding) lands the BSS where runout and the pipe channel of inode 46 share a hash chain
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
@@ -486,7 +486,7 @@ def test_pstat_p_lage_maskiert_adressabhaengige_spalten():
     t = {"normal": ("pstat_p",)}
     a = kopf + "<ADR> 3 1 32 0 0 C <CP> 14 2 <PID> 2 200 100 0 0 0 0\n"
     b = a.replace(" C ", " D ")
-    assert kregress.normalisieren(t, a) != kregress.normalisieren(t, b)
+    assert kregress.normalisieren(t, a) == kregress.normalisieren(t, b)           # plan 62 O8: TI (p_time of a young process) is masked in every run
     assert kregress.normalisieren(t, a, True) == kregress.normalisieren(t, b, True)
     c = a.replace("100 0 0 0 0", "100 0 7 0 0")                      # a nonzero LINK
     assert kregress._pstat_p_lage(kregress.normalisieren(t, a)) == kregress.normalisieren(t, c, True)
@@ -560,3 +560,61 @@ def test_marker_je_diskette_gleich_dem_skript():
         # drive D starts with d0.hfe: the first mount line of the script is the boot one
         assert [sorted(x) for x in gelesen] == [sorted(x) for x in mp], (befehle, gelesen, mp)
         assert sum(len(x) for x in mp) + sum(1 for b in befehle if isinstance(b, tuple)) == nmark
+
+
+# ---- plan 62 O8: pstat -p, the TI column (p_time) is timing dependent; everything else stays compared --------------------------------------
+PP_KOPF = "4 processes\n LOC S  F PY  SIG UI TI CP NI PGR  PI PPI ADD SIZ  WCH LINK TEXT CLKT\n"
+PP_ZEILEN = ["9AD2 1  3  0    0  0 7F C9 14   0   0   0   0   0 878E    0    0     0",
+             "9AEE 1  0 1E    0  0 7F  0 14   0   1   0  2B 100 9AEE    0    0     0",
+             "9B0A 1  1 1E    0  0 7F  0 14   2   2   1 100 100 9B0A    0    0     0",
+             "9B26 3  1 32    0  0  C  0 14   2  57   2 200 100    0    0    0     0"]
+
+
+def _pp(zeilen):
+    from kregress import normalisieren, _pstat_p_zeit
+    return normalisieren({"normal": ["pstat_p"]}, PP_KOPF + "\n".join(zeilen) + "\n")
+
+
+def test_pp_ti_der_jungen_prozesse_wird_maskiert_7f_bleibt():
+    from kregress import _pstat_p_zeit
+    a = _pp(PP_ZEILEN)
+    b = _pp(PP_ZEILEN[:3] + [PP_ZEILEN[3].replace(" C  0", " D  0")])        # the pstat process: 0xC -> 0xD
+    assert a == b and "<TI>" in a
+    assert " 7F " in a                                                             # the saturated value stays visible
+    # the reference file is masked the same way, without re-recording
+    soll = open(os.path.join(os.path.dirname(__file__), "kregress", "soll", "original", "pp.txt")).read()
+    assert "<TI>" in _pstat_p_zeit(soll.rstrip("\n")) and " C " in soll         # the file itself still holds the raw 0xC
+
+
+def test_pp_alle_anderen_spalten_bleiben_im_vergleich():
+    """every column except LOC, TI (young), CP, PI (not 0/1/2) and non-zero WCH/LINK/TEXT is still compared: a change there changes the text"""
+    basis = _pp(PP_ZEILEN)
+    maskiert = {0, 6, 7}
+    for zeile in range(4):
+        felder = PP_ZEILEN[zeile].split()
+        for i in range(18):
+            if i in maskiert or (i == 10 and felder[i] not in ("0", "1", "2")) or (i in (14, 15, 16) and felder[i] != "0"):
+                continue
+            neu = list(felder)
+            neu[i] = "7E" if neu[i] == "7F" else (neu[i] + "1")
+            if i == 6:
+                continue
+            zl = list(PP_ZEILEN)
+            zl[zeile] = " ".join(neu)
+            assert _pp(zl) != basis, (zeile, i)
+    # the masked ones: LOC, CP, a young TI, a pid > 2, a non-zero WCH change nothing
+    felder = PP_ZEILEN[3].split()
+    for i, v in ((0, "1111"), (7, "FF"), (6, "5"), (10, "99")):
+        neu = list(felder)
+        neu[i] = v
+        zl = PP_ZEILEN[:3] + [" ".join(neu)]
+        assert _pp(zl) == basis, i
+    zl = list(PP_ZEILEN)
+    zl[0] = zl[0].replace("878E", "1234")                                           # a non-zero WCH stays an address
+    assert _pp(zl) == basis
+    zl[3] = zl[3].replace(" 100    0    0    0     0", " 100 1234    0    0     0")  # but 0 -> non-zero WCH is visible
+    assert _pp(zl) != basis
+    # a fixed process that stops showing the saturated 7F is NOT hidden: the mask treats every value but 7F as "young", so 7F -> 0 turns `7F` into `<TI>`
+    zl = list(PP_ZEILEN)
+    zl[0] = zl[0].replace(" 7F ", "  0 ")
+    assert _pp(zl) != basis
