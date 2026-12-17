@@ -34,7 +34,7 @@ HOST = os.path.join(C2DIR, "work", "host")
 SCHALE = os.path.join(HIER, "hostc2")
 # module per define (see c2gegen.var)
 ZUSATZ = {"C2X_ED": "c2x_ed/c22.c", "C2X_CPP": "c2x_cpp/c23.c", "C2X_K": "c2x_k/c25.c", "C2X_C1": "c2x_c1/c26.c",
-          "C2X_AS": "c2x_as/c27.c", "C2X_HZ": "c2x_hz/c24.c"}
+          "C2X_AS": "c2x_as/c27.c", "C2X_HZ": "c2x_hz/c24.c", "C2X_KOPT": "c2x_kopt/c28.c"}
 
 
 KORPUS = os.path.join(U.REPO, "tests", "data", "hostc2", "korpus.tar.gz")

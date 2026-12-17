@@ -599,6 +599,10 @@ register char *s;
 		if (c == 'D')
 			xdeny(c);
 #endif
+#ifndef C2X_KOPT
+		if (c == 'Q')
+			xdeny(c);
+#endif
 		for (i = 0; i < 16; i++) {
 			if (xl1[i] == c)
 				xfl |= 1 << i;
@@ -638,6 +642,10 @@ register char *s;
 #ifdef C2X_AS
 		if (c == 'D')
 			xfl3 |= XRAS;
+#endif
+#ifdef C2X_KOPT
+		if (c == 'Q')
+			xfl3 |= XRQ;
 #endif
 #ifdef C2X_CPP
 		if (c == 'P')
@@ -772,6 +780,10 @@ char **argv;
 #ifdef C2X_K
 		if (xfl3 & XRK)
 			xkpass();	/* c2x -xK: K1-K6 (kernel, c2x_k/c25.c, W10ap) */
+#endif
+#ifdef C2X_KOPT
+		if (xfl3 & XRQ)
+			xzpass();	/* c2x -xQ: A2/A3 dead inc SP (kernel size rules, c2x_kopt/c28.c, plan 62 O4) */
 #endif
 #ifdef C2X_ED
 		if (xfl3 & XRED)
