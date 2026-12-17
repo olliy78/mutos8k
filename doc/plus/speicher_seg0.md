@@ -152,3 +152,25 @@ als gewoehnliche BSS-Variable in die Reserve.
 
 * Ersparnis der Regeln zusammen **964 B** (Q 380, R 240, C 180 ausserhalb der heissen Module, L 198, ohne die Schnittmenge C/L); Stufe 1 (26 Tests) und Stufe 2 (63 Tests) ohne Abweichung.  Der Kernel braucht dabei weniger Takte (-2,8 % nach dem Modell, A4 kostet 0,13 %).
 * Weniger Rahmen heisst weniger Kernelstapel (B1: kein `csv`-Rahmen von 14 B je Blattaufruf); die Stapelmessung von §3 wurde mit diesem Kernel **nicht wiederholt**.
+
+## 11. Plan 65 L1: der feste Block folgt den Schaltern (2026-12-17)
+
+`kernel/h/param.h` hat drei Schalter (Plan 65 §3.2): `FDDRV` (Rohfloppy-Treiber `dev0`), `NLP` (Druckerplaetze), `NTTY` (Leitungen einschliesslich Konsole).  Im Plus-Bau sind sie **aus**
+(`FDDRV` nicht gesetzt, `NLP` 1, `NTTY` 3); ohne `-DPLUSCFG` (Original) und fuer den Bau "an" (`FDDRV`, `NLP 2`, `NTTY 4`) gilt der Umfang von vorher.  `kernel/plus/abs.s` und `bss.s` entstehen aus den
+Schaltern (`tools/plus/seg0karte.py`: `layout`, `abs_s_erzeugen`, `bss_s_fuer`; `tests/test_plus_schalter.py` haelt die eingecheckten Dateien gleich dem Erzeugnis).  Die kleinen Objekte stapeln
+sich unmittelbar unter `_absend` (E856, fest), `cfree` bleibt bei E860; **die U880-Seite kennt keine der Adressen** (Plan 65 L0, `doc/plus/seriell.md` §1), `BSS_GRENZE` ist der Blockanfang.
+
+| Objekt | Plus-Bau (Schalter aus) | alles an (wie M0b) |
+|---|---|---|
+| `cfreelist` | E672 | E536 |
+| `ttyhw` (14 B je Leitung) | E676, 3 x | E53A, 4 x |
+| `ttyobuf` (80 B je Leitung) | E6A0, 3 x | E572, 4 x |
+| `lpt` (26 B je Platz) | E790, 1 x | E6B2, 2 x |
+| `lpbuf` (128 B je Platz) | E7AA, 1 x | E6E6, 2 x |
+| `lpmbx` (14 B je Platz) | E82A, 1 x | E7E6, 2 x |
+| Postfach `rkmbox` | E838 | E802 |
+| `fdbuf` / `fdmbx` / `fdu` | fehlen | E810 / E828 / E836 |
+| `nofault` / `nofhdl` / `fpcell` / `mapq` / `mapbusy` / `absend` | E846 / E848 / E84A / E84C / E854 / E856 | gleich |
+| `cfree` | E860 | E860 |
+
+Blockanfang und Reserve: siehe die Messung unten (@L1@).

@@ -25,7 +25,7 @@ char icode[26] = {
 int szicode = 26;				/* 8B4C */
 
 /* dn3 */
-int cf_8c94 = 4;				/* 8C94 number of terminals (nkl11 of ps/pstat via cf_nlist[3]) */
+int cf_8c94 = NTTY;			/* 8C94 number of terminals (nkl11 of ps/pstat via cf_nlist[3]); plan 65: NTTY of param.h */
 char *conptr = conlog;				/* 8C96 write pointer in the console log ring */
 int nlp = 1;					/* 8C98 number of printers */
 

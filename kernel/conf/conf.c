@@ -46,7 +46,11 @@ int ttyopen(), ttread(), ttwrite(), ttyinput(), ttstart();
 
 
 struct bdevsw bdevsw[] = {
+#ifdef FDDRV
 	{ fdopen,  fdclose,  fdstrategy, &fdtab },	/* 0 = fd */
+#else
+	{ nodev,   nodev,    nodev,      0 },	/* 0 = fd (plan 65 L1: dev0 off) */
+#endif
 	{ nodev,   nodev,    nodev,      0 },	/* 1 = unused */
 	{ nodev,   nodev,    nodev,      0 },	/* 2 = unused */
 	{ nodev,   nodev,    nodev,      0 },	/* 3 = unused */
@@ -65,7 +69,11 @@ struct cdevsw cdevsw[] = {
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 7 = unused */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 8 = unused */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 9 = unused */
+#ifdef FDDRV
 	{ fdopen,  fdclose,  fdread,  fdwrite, FDIOCTL, nulldev, 0 },	/* 10 = fd raw */
+#else
+	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 10 = fd raw (plan 65 L1: dev0 off) */
+#endif
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 11 = unused */
 	{ nodev,   nodev,    nodev,   nodev,   nodev,   nulldev, 0 },	/* 12 = unused */
 	{ rkopen,  rkclose,  rkread,  rkwrite, RKIOCTL, nulldev, 0 },	/* 13 = rk raw */

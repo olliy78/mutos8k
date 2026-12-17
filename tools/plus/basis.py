@@ -25,11 +25,12 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import gesamtbau as G  # noqa: E402
 import gast_as  # noqa: E402
+import seg0karte  # noqa: E402
 import gastlauf  # noqa: E402
 import rundlauf_gast  # noqa: E402
 
 KAPAZITAET = 239 * 1024     # free bytes of an empty 26x128 MFM disk (measured, doc/plus/gastbau.md)
-BSS_GRENZE = 0xE536         # `cfreeli` (first absolute symbol of abs.s, moved from D266 by plan 61 M0b; tests/test_plus_seg0.py keeps it equal to abs.s)
+BSS_GRENZE = seg0karte.block_start(seg0karte.schalter())   # `cfreeli` = start of the fixed block; follows the switches of kernel/h/param.h (plan 65 L1; E536 with all on, plan 61 M0b)
 # historical: file names of the P1.1 layout (see the module docstring)
 ASM = ["low.s", "bss.s", "shim.s", "abs.o"] + ["dn%d.s" % i for i in range(len(G.NAT_DATEN))]
 

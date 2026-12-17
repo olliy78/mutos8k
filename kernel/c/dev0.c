@@ -22,6 +22,13 @@
  * fdmbx D558 (mailbox 14 bytes), fdbuf D540 (buffer for fdsub), rfdbuf CEAC (physio).  The table fdcmd 8D6A and the jump tables of the
  * switch statements (8D5E, 8D64, 8D78, 8D88) lie behind the tables of tty2.c. */
 #include "param.h"
+#ifndef FDDRV
+/* plan 65 L1: the plus build leaves the raw floppy driver out (nothing opens major 0 / cdev 10, doc/plus/seg0_studie.md part A); conf.c has nodev rows.
+ * What stays is the interrupt routine of vector 1AH, which the vector table of low.s refers to. */
+fdintr()
+{
+}
+#else
 #include "systm.h"
 #include "dir.h"
 #include "user.h"
@@ -462,3 +469,4 @@ caddr_t arg;
  * (mailbox class 3, "no caller in the kernel, never run" above) has no counterpart on the U880 side of mutoscpa; its ioctl text frees the
  * room for rkioctl (rk.c) -- the BSS of the mutos-plus kernel must not move (doc/plus/cpa.md 17.1), see kernel/plus/daten.c fdpad.
  */
+#endif /* FDDRV */

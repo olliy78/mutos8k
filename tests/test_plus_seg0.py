@@ -44,12 +44,16 @@ def test_karte_stimmig():
 def test_karte_erkennt_fehler():
     """The checker is not a rubber stamp: overlap, an object behind EB80 and a wrong `_absend` are refused."""
     s = _abs_s()
+    sym = seg0karte.abs_symbole(s)
+
+    def setze(name, neu):
+        return s.replace("$ABS %%%04X\nG\n%s\t" % (sym[name], name), "$ABS %%%04X\nG\n%s\t" % (neu, name))
     with pytest.raises(ValueError, match="overlaps"):
-        seg0karte.karte(s.replace("$ABS %E572", "$ABS %E550"), _ureg())
+        seg0karte.karte(setze("_ttyobuf", sym["_ttyhw"] + 4), _ureg())
     with pytest.raises(ValueError, match="table of M8KBOOT"):
-        seg0karte.karte(s.replace("$ABS %E860", "$ABS %EB00"), _ureg())
+        seg0karte.karte(setze("_cfree", 0xEB00), _ureg())
     with pytest.raises(ValueError, match="_absend"):
-        seg0karte.karte(s.replace("$ABS %E856", "$ABS %E858"), _ureg())
+        seg0karte.karte(setze("_absend", sym["_absend"] + 2), _ureg())
 
 
 def test_grenzen_der_werkzeuge_gleich_der_karte():
@@ -58,7 +62,9 @@ def test_grenzen_der_werkzeuge_gleich_der_karte():
     import gastbau
     sym = seg0karte.abs_symbole(_abs_s())
     assert basis.BSS_GRENZE == sym["_cfreeli"] == min(v for n, v in sym.items() if n != "_u")
-    assert (gastbau.FREI_VON, gastbau.FREI_BIS) == (sym["_cfreeli"], seg0karte.TABELLE)
+    # FREI_VON is the lowest address a fixed object may have (the block start with all switches on, E536); the plus build starts higher (plan 65 L1)
+    assert gastbau.FREI_VON <= sym["_cfreeli"] and gastbau.FREI_BIS == seg0karte.TABELLE
+    assert sym["_cfreeli"] == seg0karte.block_start(seg0karte.schalter())
     assert seg0karte.postfach() == (sym["_rkmbox"], sym["_rkmbox"] + 13)
 
 

@@ -41,7 +41,7 @@ dev_t dev;
 	register d;
 
 	d = minor(dev);
-	if (d >= 4) {
+	if (d >= NTTY) {
 		u.u_error = ENXIO;
 		return;
 	}

@@ -39,6 +39,30 @@
 #define	NCARGS	5120		/* # characters in exec arglist (guessed) */
 
 /*
+ * plan 65 L1: switches for hardware the A5120.16 does not have or the plus build does not serve.  They are the single place of the
+ * configuration: kernel/c, kernel/conf and kernel/plus/daten.c read them; kernel/plus/abs.s and bss.s are generated from them
+ * (tools/plus/seg0karte.py, checked by tests/test_plus_schalter.py).
+ *   FDDRV  defined: the raw floppy driver dev0 (bdevsw[0], cdevsw[10], vector 1AH) is built; not defined: both rows are nodev, dev0.c is only
+ *          the empty interrupt routine the vector table of low.s refers to.
+ *   NLP    printer slots in memory (lpt, lpbuf, lpmbx); lp.c refuses unit >= NLP.
+ *   NTTY   lines including the console (ttyt, ttyhw, ttyobuf); tcopen refuses minor >= NTTY.
+ * Without PLUSCFG (the original) everything is on and the code is unchanged.  The plus build has all three off: FDDRV not defined, NLP 1, NTTY 3.
+ * To build "on" (today's scope before plan 65) define FDDRV, NLP 2, NTTY 4 before this header and use the "on" abs.s/bss.s of seg0karte.py.
+ */
+#ifdef PLUSCFG
+#ifndef NLP
+#define	NLP	1
+#endif
+#ifndef NTTY
+#define	NTTY	3
+#endif
+#else
+#define	FDDRV
+#define	NLP	2
+#define	NTTY	4
+#endif
+
+/*
  * priorities
  * probably should not be
  * altered too much

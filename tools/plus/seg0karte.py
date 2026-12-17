@@ -19,13 +19,6 @@ UREG_C = os.path.join(WURZEL, "kernel", "c", "ureg.c")
 
 TABELLE = 0xEB80          # configuration table of M8KBOOT (kernel/h/m8kc.h), the fixed objects must end below it
 U_ADRESSE = 0xFC00        # live u (outside of the block)
-# size of each fixed object in bytes (from the C declarations / kernel/h/mbx.h; the end of the last one before the next start is checked, not assumed)
-GROESSE = {
-    "_cfreeli": 4, "_ttyhw": 56, "_ttyobuf": 320, "_lpt": 52, "_lpbuf": 256, "_lpmbx": 28, "_rkmbox": 14, "_fdbuf": 24, "_fdmbx": 14,
-    "_fdu": 16, "_nofault": 2, "_nofhdl": 2, "_fpcell": 2, "_mapq": 8, "_mapbusy": 2, "_absend": 0,
-}
-
-
 def abs_symbole(abs_s):
     """`$ABS %ADDR` + `G` + `_name L` triples of abs.s -> {name: address}."""
     return {m.group(2): int(m.group(1), 16) for m in re.finditer(r"^\$ABS %([0-9A-F]{4})\nG\n(\w+)\tL$", abs_s, re.M)}
@@ -71,6 +64,73 @@ def wpa_postfach(kern=None):
     return "wpa em:%04X..%04X" % (von, bis)
 
 
+# ---- plan 65 L1: the layout follows the switches of kernel/h/param.h ----------------------------------------------------------------
+PARAM_H = os.path.join(WURZEL, "kernel", "h", "param.h")
+BSS_S = os.path.join(WURZEL, "kernel", "plus", "bss.s")
+ABSEND = 0xE856           # end of the small objects, fixed: `cfree` (E860, 16 byte aligned) follows after a gap of 10 bytes
+CFREE = 0xE860
+# order of the objects in abs.s (ascending addresses within the block: cfreeli .. fdu, nofault.., mapq, mapbusy; rkmbox between lpmbx and fdbuf)
+BLOCK = [("_cfreeli", lambda c: 4), ("_ttyhw", lambda c: 14 * c["ntty"]), ("_ttyobuf", lambda c: 80 * c["ntty"]), ("_lpt", lambda c: 26 * c["nlp"]),
+         ("_lpbuf", lambda c: 128 * c["nlp"]), ("_lpmbx", lambda c: 14 * c["nlp"]), ("_rkmbox", lambda c: 14),
+         ("_fdbuf", lambda c: 24 if c["fddrv"] else 0), ("_fdmbx", lambda c: 14 if c["fddrv"] else 0), ("_fdu", lambda c: 16 if c["fddrv"] else 0),
+         ("_nofault", lambda c: 2), ("_nofhdl", lambda c: 2), ("_fpcell", lambda c: 2), ("_mapq", lambda c: 8), ("_mapbusy", lambda c: 2)]
+# order of the entries in the file (as checked in since plan 61 M0b; the assembler does not care)
+DATEI_REIHE = ["_cfreeli", "_ttyhw", "_ttyobuf", "_lpt", "_lpbuf", "_lpmbx", "_fdbuf", "_fdmbx", "_fdu", "_mapq", "_mapbusy", "_cfree", "_rkmbox", "_nofault",
+               "_nofhdl", "_fpcell", "_absend"]
+
+
+def schalter(param_h=None):
+    """Switches of the plus build from kernel/h/param.h: {"ntty": n, "nlp": n, "fddrv": bool} (the `#ifdef PLUSCFG` branch)."""
+    t = param_h if param_h is not None else open(PARAM_H, encoding="latin-1").read()
+    m = re.search(r"#ifdef PLUSCFG\n(.*?)#else\n(.*?)#endif", t, re.S)
+    if not m:
+        raise ValueError("no PLUSCFG switch block in param.h")
+    plus = m.group(1)
+    z = {k: int(re.search(r"#ifndef %s\n#define\t%s\t(\d+)" % (k, k), plus).group(1)) for k in ("NLP", "NTTY")}
+    return {"ntty": z["NTTY"], "nlp": z["NLP"], "fddrv": bool(re.search(r"^#define\tFDDRV\b", plus, re.M))}
+
+
+AN = {"ntty": 4, "nlp": 2, "fddrv": True}      # all on = the scope of the plus kernel before plan 65 (and of the original)
+
+
+def layout(c):
+    """-> [(name, address, size)] of the fixed objects for the switches c (small objects stacked directly below _absend, then _absend, _cfree)."""
+    gr = [(n, f(c)) for n, f in BLOCK]
+    start = ABSEND - sum(g for _, g in gr)
+    res, pos = [], start
+    for n, g in gr:
+        if g:
+            res.append((n, pos, g))
+        pos += g
+    res.append(("_absend", ABSEND, 0))
+    return res
+
+
+def abs_s_erzeugen(c, vorlage=None):
+    """Text of kernel/plus/abs.s for the switches c (header and `_u` copied from the checked-in file)."""
+    vorlage = vorlage if vorlage is not None else lies_abs()
+    kopf = vorlage[:vorlage.index("$ABS")]
+    ende = vorlage[vorlage.rindex("$ABS %FC00"):]
+    adr = {n: a for n, a, _ in layout(c)}
+    adr["_cfree"] = CFREE
+    out = [kopf]
+    for n in DATEI_REIHE:
+        if n in adr:
+            out.append("$ABS %%%04X\nG\n%s\tL\n%s:\n" % (adr[n], n, n))
+    out.append(ende)
+    return "".join(out)
+
+
+def bss_s_fuer(c, vorlage=None):
+    """bss.s for the switches c: `_ttyt` is 60 bytes per line."""
+    t = vorlage if vorlage is not None else open(BSS_S).read()
+    return re.sub(r"(G\t_ttyt\tA\[%)[0-9A-F]+( B\])", lambda m: "%s%X%s" % (m.group(1), 60 * c["ntty"], m.group(2)), t)
+
+
+def block_start(c):
+    return layout(c)[0][1]
+
+
 def ncl(ureg_c):
     m = re.search(r"^#define\s+NCLIST\s+(\d+)", ureg_c, re.M)
     if not m:
@@ -78,10 +138,11 @@ def ncl(ureg_c):
     return int(m.group(1))
 
 
-def karte(abs_s, ureg_c):
+def karte(abs_s, ureg_c, c=None):
     """-> sorted list of (start, end, name) of the fixed objects below EB80 (cfree sized from NCLIST * 16).  ValueError on overlap, on an object
     reaching the table of M8KBOOT or when an object lies above the markers (`_absend` must follow the last small object)."""
     sym = abs_symbole(abs_s)
+    groessen = {n: g for n, _, g in layout(c if c is not None else schalter())}
     for n in ("_cfreeli", "_cfree", "_absend", "_rkmbox", "_u"):
         if n not in sym:
             raise ValueError("%s missing in abs.s" % n)
@@ -89,9 +150,9 @@ def karte(abs_s, ureg_c):
     for n, a in sym.items():
         if n == "_u":
             continue
-        g = ncl(ureg_c) * 16 if n == "_cfree" else GROESSE.get(n)
+        g = ncl(ureg_c) * 16 if n == "_cfree" else groessen.get(n)
         if g is None:
-            raise ValueError("object %s of abs.s has no size in seg0karte.GROESSE" % n)
+            raise ValueError("object %s of abs.s is not an object of the switch layout (seg0karte.layout)" % n)
         obj.append((a, a + g, n))
     obj.sort()
     for (a1, e1, n1), (a2, e2, n2) in zip(obj, obj[1:]):

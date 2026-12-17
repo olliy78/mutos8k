@@ -53,7 +53,7 @@ dev_t dev;
 	register struct lp *lp;
 
 	d = dev & 3;
-	if (d >= nlp || d >= 2 || (lp = &lpt[d])->l_flag) {
+	if (d >= nlp || d >= NLP || (lp = &lpt[d])->l_flag) {
 		u.u_error = EIO;
 		return;
 	}
