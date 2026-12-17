@@ -7,6 +7,9 @@ Stand 2026-12-17.  Gilt nur im Branch `mutos-plus` (Plan 47 §2: Codeaenderung e
 * Am A5120.16 sollen **1 Drucker, 1 zusaetzliches Terminal und 1 Leitung zu einem anderen Rechner** (`uucp`, `kermit`, ...) betrieben werden.
 * **Terminal an IFSS, Rechnerkopplung an V.24.**
 * Der **zweite Druckerplatz** und **tty3** werden nicht gestrichen, sondern **per `#ifdef` abgeschaltet** (im Plus-Bau aus).
+* **Ergaenzt 2026-12-17:** `/dev/lp` bleibt in jedem Fall und wird ueber `M8KCFG` eingestellt (heute schon: Plan 54 K4, Bytes 40..42).  **`tty1` und
+  `tty2` bekommen zunaechst beide einen `getty`**; `kermit`/`uucp` kommen spaeter hinter den `getty` (Anmeldung eines Kopplungskontos).  **Beide Leitungen
+  werden ueber `M8KCFG` eingestellt.**  Der Projektinhaber hat ein Terminal, das IFSS und V.24 kann (Test an beiden Leitungen moeglich).
 * Der Treiber **`dev0`** (Major 0 / cdev 10, Bandgeraet-Muster ueber Postfach, ohne Hardware) wird ebenfalls **per `#ifdef` abgeschaltet**
   (Grundlage: `doc/plus/seg0_studie.md`, Teil A).
 
@@ -32,9 +35,11 @@ Mehr als drei Leitungen neben der Tastatur gibt es nur mit einer zweiten Schnitt
 
 ## 3. Festlegungen
 
-1. **Geraetenummern folgen der Hardware:** `tty1` = SIO A33 Kanal A (V.24, X6) = **Rechnerkopplung** (ohne `getty`); `tty2` = SIO A33 Kanal B (IFSS, X5) = **Terminal**
-   (mit `getty`).  Grund: `tty1` und seine `M8KCFG`-Felder (Bytes 44..46, "SIO A33 Kanal A") behalten ihre Bedeutung; neu ist nur Kanal B.  *Vorschlag*, vom
-   Projektinhaber zu bestaetigen, falls er das Terminal lieber als `tty1` saehe.
+1. **Geraetenummern folgen der Hardware:** `tty1` = SIO A33 Kanal A (V.24, X6), vorgesehen fuer die Rechnerkopplung; `tty2` = SIO A33 Kanal B (IFSS, X5),
+   vorgesehen fuer das Terminal.  **Beide mit `getty`** (Entscheidung 2026-12-17); die Kopplung laeuft spaeter ueber eine Anmeldung.  `tty1` und seine
+   `M8KCFG`-Felder (Bytes 44..46) behalten ihre Bedeutung; neu ist Kanal B.
+1a. **`M8KCFG`:** Drucker (vorhanden), `tty1` (vorhanden) und **`tty2` neu** (Baudrate, Datenbits, Paritaet, Stoppbits; Patch-Block hinten erweitern, Version 1,
+   belegte Laenge erhoehen, alte Bloecke bleiben gueltig).  Der Drucker bleibt in jedem Fall; abgeschaltet wird nur der zweite, nie nutzbare Druckerplatz.
 2. **Schalter** (Kernel, `kernel/h/param.h` bzw. Makefile; im Plus-Bau **aus**, ohne `-DPLUSCFG` unveraendert wie das Original):
    `FDDRV` (Treiber `dev0`), `NLP` (Zahl der Druckerplaetze, Plus 1), `NTTY` (Zahl der Leitungen einschliesslich Konsole, Plus 3).  Mit Schalter "an" muss
    der Plus-Kernel wieder den heutigen Umfang haben (Test: Bau mit an und aus).
@@ -49,9 +54,9 @@ Mehr als drei Leitungen neben der Tastatur gibt es nur mit einer zweiten Schnitt
 | **L0** | **Bestand:** wer kennt die festen Adressen von `ttyhw`/`ttyobuf`/`lp*`/`fd*` (Quelle `mutoscpa`, `mutos_io`, Tests); was `mutoscpa` fuer tty1..3 heute tut (Kanal, Puffer, Init, Empfang); 8-Bit- und Rohbetrieb des tty-Treibers (V7 `RAW`, `ANYP`, `stty`), Handshake-Moeglichkeiten der SIO-Initialisierung; Emulator: Kanal B erreichbar, Takt (X8-X9). | kurz | Bestand in `doc/plus/seriell.md` §1, gemessen/abgeleitet/Annahme getrennt |
 | **L1** | **Kernel-Schalter:** `FDDRV`, `NLP`, `NTTY` wie §3.2; `conf.c` traegt `nodev` fuer abgeschaltete Eintraege; Groesse messen; `ps`/`pstat` pruefen. | ja | Bau mit Schaltern aus und an; Stufe 1+2 (vor Commit), Stufe 3 zum Abschluss; offenes `/dev/rfd0` bzw. Drucker 2 bzw. tty3 gibt sofort einen Fehler (Test); Original-Rundlauf ohne `-DPLUSCFG` bytegleich |
 | **L2** | **`mutoscpa`: tty2 auf Kanal B:** Senden ueber 52H, Empfang, Interrupt; Einstellung in `M8KCFG` (Baudrate/Format fuer Kanal B, Patch-Block hinten erweitern); Platz in `mutoscpa` messen. | ja | Zeichen in beide Richtungen ueber die Emulator-Leitung X5; tty1 unveraendert; `test_plus_cpa*` gruen |
-| **L3** | **Terminal an tty2:** Geraeteknoten `/dev/tty2` auf der Wurzeldiskette, `getty`/`/etc/ttys`, Login ueber die Telnet-Leitung des Emulators, Arbeit an zwei Terminals zugleich. | ja | Login und ein Arbeitstest ueber tty2; Konsole unbeeinflusst |
+| **L3** | **`getty` an tty1 und tty2:** Geraeteknoten `/dev/tty2` auf der Wurzeldiskette, beide Leitungen in `/etc/ttys`, Login ueber die Telnet-Leitungen des Emulators, Arbeit an Konsole und zwei Terminals zugleich; Einstellung beider Leitungen ueber `M8KCFG` (V.24 und IFSS, je 2 Baudraten). | ja | Login und ein Arbeitstest je Leitung, gleichzeitig; Konsole und Drucker unbeeinflusst; spaeter Pruefung am echten Terminal (Hardware-Pruefliste) |
 | **L4** | **Kopplung an tty1:** 8-Bit-Rohbetrieb, RTS/CTS (wenn die SIO-Initialisierung es zulaesst, sonst XON/XOFF mit Begruendung), Dateiuebertragung Host <-> Gast ueber die V.24-Leitung des Emulators (zuerst mit `cat`/`stty raw`), Durchsatz messen. | ja | Datei von 64 KB bitgleich in beide Richtungen |
-| **L5** | **`cu`/`uucp` (V7) und `kermit`:** V7 `cu` und `uucp` bauen (Plan 56 nachziehen); fuer `kermit` eine kleine Fassung fuer V7 suchen und bewerten (Groesse, Lizenz) -- Entscheidung des Projektinhabers vor dem Bau. | ja | `cu` gegen einen Host-Partner; `uucp`-Uebertragung; `kermit` nach Entscheidung |
+| **L5** | **`cu`/`uucp` (V7) und `kermit`** (spaeter, hinter dem `getty` als Anmeldekonto): V7 `cu` und `uucp` bauen (Plan 56 nachziehen); fuer `kermit` eine kleine Fassung fuer V7 suchen und bewerten (Groesse, Lizenz) -- Entscheidung des Projektinhabers vor dem Bau. | ja | `cu` gegen einen Host-Partner; `uucp`-Uebertragung; `kermit` nach Entscheidung |
 | **L6** | **Abschluss:** Doku (`seriell.md`, `abweichungen.md`, `cpa.md`, `m8kcfg_bedienung.md`), Hardware-Pruefliste (IFSS braucht am Terminal eine Stromschleife bzw. einen Pegelwandler; Wickelverbindung X8-X9 fuer den Takt von Kanal B), Stufe 3, `test_plus_cpa*`. | ja | alles gruen |
 
 Reihenfolge: L0 -> L1 (unabhaengig von L2 und spart Platz in Segment 0 fuer Plan 62/61) -> L2 -> L3 -> L4 -> L5 -> L6.
