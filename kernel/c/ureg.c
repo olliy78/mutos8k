@@ -83,10 +83,13 @@ cinit()
  *	}
  * }
  */
+/* mutos-plus (plan 62 O2): left out, its two calls in slp.c are gone */
+#ifndef PLUSCFG
 /* KERNEL 3D40 */
 sureg()
 {
 }
+#endif
 
 /*
  * MUTOS: without memory management hardware estabur is only a size check

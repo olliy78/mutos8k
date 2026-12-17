@@ -168,12 +168,15 @@ register struct inode *ip;
 			u.u_error = EROFS;
 			return(1);
 		}
+/* mutos-plus (plan 62 O2): ITEXT is never set (xalloc is empty), xrele is an empty stub */
+#ifndef PLUSCFG
 		if (ip->i_flag&ITEXT)		/* try to free text */
 			xrele(ip);
 		if(ip->i_flag & ITEXT) {
 			u.u_error = ETXTBSY;
 			return(1);
 		}
+#endif
 	}
 	if(u.u_uid == 0)
 		return(0);

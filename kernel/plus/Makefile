@@ -29,9 +29,9 @@ sys1.o: $(SRC)/sys1.c $(SRC)/param.h
 sys2.o: $(SRC)/sys2.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/sys2.c
 sys4.o: $(SRC)/sys4.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/sys4.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys4.c
 text.o: $(SRC)/text.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/text.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/text.c
 trap.o: $(SRC)/trap.c $(SRC)/param.h
 	cc -O -DPLUSCFG -Dbackup=sigret -I$(SRC) -c $(SRC)/trap.c
 tty.o: $(SRC)/tty.c $(SRC)/param.h
@@ -39,7 +39,7 @@ tty.o: $(SRC)/tty.c $(SRC)/param.h
 tty2.o: $(SRC)/tty2.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/tty2.c
 ureg.o: $(SRC)/ureg.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/ureg.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/ureg.c
 conf.o: $(SRC)/conf.c $(SRC)/param.h
 	cc -O -DPLUSCFG -Dcf_a620=ipc -Dcf_a628=buffers -Dcf_ceac=rfdbuf -I$(SRC) -c $(SRC)/conf.c
 sysent.o: $(SRC)/sysent.c $(SRC)/param.h

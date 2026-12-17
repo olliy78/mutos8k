@@ -155,10 +155,15 @@ register unsigned ident;
 	 * instruction; MUTOS: backup() and grow() with the saved SP.)
 	 */
 	case 9+USER: /* segmentation exception */
+#ifdef PLUSCFG
+		/* mutos-plus (plan 62 O2): grow() always returned 0, so both paths led to SIGSEG; backup() (sigret) is still called */
+		backup(u.u_ar0);
+#else
 		a = sp;
 		if (backup(u.u_ar0) == 0)
 			if (grow(a))
 				goto out;
+#endif
 		i = SIGSEG;
 		break;
 

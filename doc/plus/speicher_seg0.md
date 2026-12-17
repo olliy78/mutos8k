@@ -13,7 +13,7 @@ Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegm
 | 023C, 023E..0255 | 2 + 24 B | Zeiger auf die Kerneltabelle (`ps`/`pstat`), Kennzeichenkette `M8KID` | `ps`, `pstat`, `uname`, `M8KBOOT` lesen diese Adressen | nein | `kernel/h/m8kc.h`, Plan 47 §7 |
 | 0000..8F4F | 36 688 B | Text + initialisierte Daten (Original 36 288 B bis 8DC0); `fdpad` (140 B) ist entfernt, Rest `lagepad` 4 B | Linker (`kernel/plus/Makefile`) | ja (schwimmt) | *gemessen*: BSS-Beginn 8F50H (`gastbau.py alles`, 2026-12-15) |
 | 8F50..D0DC | 16 780 B | BSS: u. a. Puffer 20 x 512, Pufferkoepfe 20 x 24, Inodes 50 x 74, Dateien 50 x 8, `proc` 30 x 28, `coremap`/`swapmap`, `slpque`, tty | Linker; Reihenfolge `kernel/plus/bss.s` | ja (schwimmt) | *gemessen* ebd. |
-| **D0DC..E536** (Stand M0b; nach Plan 64 U3 D8AC..E536 = 3 210 B, §8) | **5 210 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** (Plan 61 M0b: >= 4 096 B verlangt) | -- | -- | *gemessen*: `BSS_GRENZE` = E536 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`); Lauf mit Schreibwache ueber D18C..E535: 0 Treffer (`tests/test_plus_seg0.py`) |
+| **D0DC..E536** (Stand M0b; nach Plan 64 U3 D8AC..E536 = 3 210 B, §8; nach Plan 62 O2 D3EC..E536 = **4 426 B**, §9) | **5 210 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** (Plan 61 M0b: >= 4 096 B verlangt) | -- | -- | *gemessen*: `BSS_GRENZE` = E536 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`); Lauf mit Schreibwache ueber D18C..E535: 0 Treffer (`tests/test_plus_seg0.py`) |
 | E536..E856 | 800 B | feste Objekte aus `kernel/plus/abs.s`: `cfreelist` E536, `ttyhw` E53A, `ttyobuf` 4 x 80 E572, `lpt` E6B2, `lpbuf` 256 E6E6, `lpmbx` E7E6, **Plattennachricht ("Postfach") `rkmbox` E802**, `fdbuf` E810, `fdmbx` E828, `fdu` E836, Zellen `nofault` E846 / `nofhdl` E848 / `fpcell` E84A, `mapq` E84C, `mapbusy` E854; `absend` E856 (Ende des Loeschens in `start`) | `abs.s` | ja, mit `abs.s`, `BSS_GRENZE`, Testwerkzeugen (`seg0karte.py`) | *gemessen*: Boot, Arbeitstests, Regression Stufe 1-3 (siehe §6) |
 | E856..E860 | 10 B | frei | -- | -- | *abgeleitet* |
 | E860..EB70 | 784 B | Zeichenbloecke `cfree` (49 x 16 B; 16 B ausgerichtet, `CROUND`) | `abs.s` | ja | `kernel/plus/README.md` |
@@ -23,7 +23,7 @@ Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegm
 | FC00..FFFF | 1 024 B | laufendes `u` (bis +15C) und **Kernelstapel** (waechst von 0000 abwaerts in `u_fparea`) | `u` fest (Kernel-C, `abs.s`) | nein | `kernel/h/user.h` |
 
 Der frueher als "frei" gefuehrte Bereich D8A0..EB7F (4 832 B) ist durch den Umzug fast ganz aufgegangen: der feste Block (1 594 B) liegt jetzt bei E536..EB70; davor die Reserve.
-Kernelfreier Platz insgesamt (Stand M0b; nach Plan 64 U3 siehe §8): 5 210 B + 10 + 16 B, **alles** davon fuer Code, Daten und BSS nutzbar, soweit sie vor E536 liegen (Grenze `BSS_GRENZE`).
+Kernelfreier Platz insgesamt (Stand M0b; nach Plan 64 U3 siehe §8, nach Plan 62 O2 §9): 5 210 B + 10 + 16 B, **alles** davon fuer Code, Daten und BSS nutzbar, soweit sie vor E536 liegen (Grenze `BSS_GRENZE`).
 
 ## 2. Wer kennt die festen Adressen? (M0b Schritt 1, 2026-12-15)
 
@@ -119,3 +119,23 @@ als gewoehnliche BSS-Variable in die Reserve.
 * **Stapel** (*gemessen*, `seg0_messung.py last --job ...` auf `plus-u3`, Abzug nach jedem Befehl): Job `g2` **332 B** (unveraendert gegen M0b), Job `fpa` (alle Rechen- und Wandlungsbefehle mit Fehlerfaellen) **296 B**; verfuegbar sind 532 B.
   Der Emulator selbst braucht ab Eintritt hoechstens **32 B** (Host-Harness, tiefste Stapelstelle ueber 8000 Faelle aller Rechen- und Wandlungsbefehle, einschliesslich Rahmen von 6 B) und beim Zugriff auf Benutzerdaten
   `copyin`/`copyout` (je 8 B Aufrufrahmen, an flachen Stellen).  Nicht gemessen: ein Lauf mit gleichzeitiger Last auf allen Ebenen (Swap-Last gleichzeitig mit Gleitkomma).
+
+## 9. Plan 62 O2: Quelleinsparungen (2026-12-16)
+
+**Gemessen** (`gastbau.py bauen`, Kernel `disks/gebaut/mutos_1216.plus-o2`, 37 888 B, sha256 `978b421c...c34f`; Einzelschritte und Herleitung `doc/plus/kopt.md` §3):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E536 |
+|---|---|---|---|
+| Plan 64 U3 (`plus-u3`) | 38 688 B (9720) | D8AC | 3 210 B |
+| `dev0` mit `-O` (-330 B) | 38 358 B (95D6) | D762 | 3 540 B |
+| + Stummel, tote Textpfade, `overlay` (-714 B) | 37 644 B (930C) | D498 | 4 254 B |
+| + u-Kopie in `newproc` (-56 B) | 37 588 B (92D4) | D460 | 4 306 B |
+| + `lpsgtty` (-116 B, **Plan 62 O2**, `plus-o2`) | **37 472 B (9260)** | **D3EC** | **4 426 B** |
+
+* Die Reserve (4 426 B) liegt wieder ueber der Mindestreserve von 4 096 B, die der Abschluss von Plan 61 M0b verlangt hatte (§6); der Bedarf der Plaene 61/50/51 (1,1..2,2 KB, §4) bleibt gedeckt, danach bleiben (Annahme) mindestens 2,2 KB.
+* Feste Objekte (E536..EB70) und BSS-Groesse (16 780 B) unveraendert; `proc`/`inode`/`user`/`file` unveraendert (`ps`, `pstat`, `uname` ohne Aenderung).
+* Der Kernelstapel ist **nicht neu gemessen** (§3: Hoechstwert 332 B, `fpa` 296 B).  Die gestrichenen Aufrufe verkuerzen Aufrufketten nur (`swapin`, `sched`, `access`, `unlink`, `chmod`, `newproc` ohne zusaetzlichen Rahmen); neue Rahmen gibt es nicht.
+* **Regression** (Kernel `plus-o2`, Soll `plus`): Stufe 0 (`pytest -m "not gast"`): 511 passed, 1 bekannter Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`), Log `work/o2/stage0.log`;
+  Stufe 1: 26 Tests, 0 Abweichungen, 742 s (`work/o2/s1.log`); Stufe 2: 63 Tests, 0 Abweichungen, 996 s (`work/o2/s2.log`; mit `sw`/`sw3` Swap-Last, die den Auslagerungszweig von `newproc` treiben).  Stufe 3 (LAGE, Fixpunkt) **nicht gelaufen** (vor Merge/Auslieferung).
+* Die Laeufe benutzten den Werkzeugstand `tools/plus/gastlauf.py` mit der noch nicht eingecheckten Aenderung des U5-Agenten (Schnappschuss `work/o2/sF/` ist byteweise gleich der Arbeitskopie); keine Haenger, Bau und Stufe 1/2 liefen durch.  Die Werkzeugdateien sind nicht Teil dieses Commits.
+* Die Tabelle `text[]` (Datenobjekt, 18 B in `text.o`) bleibt: O2 hat nur Aufrufe und Funktionen gestrichen, die Tabelle ist Teil der spaeteren Entscheidung (Studie `seg0_studie.md`).  `dev0` bleibt im Bau (mit `-O`).  Gastbau `bauen`: Pruefung des `lk`-Kopfs, BSS-Ende <= E536 und `cfree` E860..EB70 bestanden (`work/o2/bF.log`).

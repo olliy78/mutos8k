@@ -81,11 +81,14 @@ startup()
 
 /*
  * MUTOS: empty function (V7 has no counterpart; position between startup and sendsig).
+ * mutos-plus (plan 62 O2): left out with -DPLUSCFG, together with its call in main().
  */
+#ifndef PLUSCFG
 /* KERNEL 35AC */
 kstub()
 {
 }
+#endif
 
 /*
  * Let a process handle a signal by simulating an interrupt
@@ -118,7 +121,9 @@ sendsig(p, n)
 
 	sp = u.u_ar0[8];
 	sp -= 8;
-	grow(sp);
+#ifndef PLUSCFG
+	grow(sp);	/* mutos-plus: grow() only returns 0, the result is not used (plan 62 O2) */
+#endif
 	suword(sp+6, u.u_ar0[12]);
 	suword(sp+4, u.u_ar0[11]);
 	suword(sp+2, u.u_ar0[10]);

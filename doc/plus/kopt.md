@@ -98,6 +98,9 @@ Die Studie zaehlte am Original bzw. an der Rueckuebersetzung des Plus-Kernels (8
    schon `fdioctl` "ohne Gegenstelle").  Ganz entfernt waeren es ~1,6 KB Text (mit `-O`) -- eine Entscheidung des Projektinhabers, unter dem
    UDOS-Start mit `mutos_io` wird der Treiber vermutlich gebraucht.
 
+*Nachtrag 2026-12-16 (Plan 62 O2):* Rang 1 (`dev0` mit `-O`) und Rang 2 (Stummel, mit den toten Textpfaden darum 714 statt 216 B) sind umgesetzt, dazu zwei weitere Posten (`newproc`, `lpsgtty`): §3.
+Die Zahlen dieses Abschnitts sind der Stand davor (Referenz `plus-u3`); die neu gezaehlte Tabelle steht in §3.6.
+
 ## §2 Laufzeitprofil (AP O1, 2026-12-15)
 
 Alles *gemessen*, soweit nicht als *Annahme* gekennzeichnet.  Gemessen wird am Plus-Kernel `disks/gebaut/mutos_1216.plus-f5` (36 864 B, sha256 `b56361b4...94a7`;
@@ -194,3 +197,94 @@ Gezaehlt als Ausfuehrungen des ersten Befehls der Marke (`csv` von `call csv`, `
 **Nachtrag 2026-12-16 (Plan 64 U2):** der Kernel hat mit dem Gleitkomma-Emulator (`fpemu.s`, Haken in `trap.c` mit `-DPLUSCFG`) ein Modul und einen Haken mehr.  Der Korpus (`tests/data/hostc2/kernel_plus.tar.gz`) wurde neu
 erzeugt (`kopt_korpus.py`, 30 Module, Gast 533 s), Referenzkernel der Tests ist seit Plan 64 U3 `disks/gebaut/mutos_1216.plus-u3` (38 912 B, Text + Daten 38 688 B = 9720H, sha256 `54d3dfc0...0088`, nicht eingecheckt; bei U2 war es `plus-u2`, 37 722 B):
 das Laengenmodell trifft wieder alle 230 `call csv`.  Die Zahlen oben (36 864 B, `plus-f5`) sind der Stand davor.
+
+## §3 Quelleinsparungen (AP O2, 2026-12-16)
+
+Alles *gemessen*, soweit nicht anders gekennzeichnet.  Bezug: Referenzkernel `disks/gebaut/mutos_1216.plus-u3` (Text + Daten 38 688 B = 9720H, BSS-Ende D8AC, Reserve 3 210 B).
+Ergebnis: Kernel `disks/gebaut/mutos_1216.plus-o2` (37 888 B, sha256 `978b421c...c34f`, nicht eingecheckt), **Text + Daten 37 472 B = 9260H, BSS 9260..D3EC, Reserve bis E536
+4 426 B** (**-1 216 B**).  Jeder Schritt wurde einzeln im Gast gebaut (`gastbau.py bauen`, je ein Quellstand unter `work/o2/s*`, Logs `work/o2/b*.log`):
+
+| Stand | Text + Daten | Ersparnis | Log |
+|---|---|---|---|
+| `plus-u3` (Bezug) | 38 688 B | -- | `doc/plus/speicher_seg0.md` §8 |
+| A: `dev0` mit `-O` | 38 358 B (95D6) | **330 B** | `work/o2/bA.log` |
+| B: A + Stummel und tote Textpfade + `overlay` in `getxfile` | 37 644 B (930C) | **714 B** | `work/o2/bAB.log` |
+| D: B + doppelte u-Kopie in `newproc` | 37 588 B (92D4) | **56 B** | `work/o2/bABD.log` |
+| L: D + `lpsgtty` | 37 472 B (9260) | **116 B** | `work/o2/bF.log` |
+
+Das Laengenmodell von `kopt_zaehlen.py` (neuer Korpus, 30 Module, Gast 533 s) trifft den Kernel auf das Byte (37 472) und alle 218 `call csv`.  Alle Aenderungen stehen unter
+`-DPLUSCFG` (neu auch in `fio sig lp sys4 text ureg` in `mk1`/`Makefile`); ohne den Schalter ist der Quelltext unveraendert (Vorverarbeitung mit `gcc -E -P` vor/nach der
+Aenderung fuer alle 12 geaenderten Dateien ohne Leerzeilen gleich; der Rundlauf des Originalbaus bleibt damit bytegleich).
+
+### 3.1 A: `dev0` mit `-O` (330 B)
+
+`kernel/plus/mk1`: `cc -O -DPLUSCFG` statt `cc -DPLUSCFG` (der Originalkernel baute `dev0` ohne `-O`, der Rundlauf `OHNE_O=1` bleibt).  `dev0.o` 2 024 -> 1 694 B (Modell, Korpus).
+**Pruefung der Geraetezugriffe** (Host-c2 auf der c1-Ausgabe, `tests/test_plus_o2.py::test_dev0_postfachzugriffe_mit_und_ohne_O`):
+`dev0` kennt keine Ein-/Ausgabebefehle und keine festen Adressen; es spricht den U880 nur ueber das Postfach `fdmbx` (`struct rkmbx`, Zeiger `mp`) an, der Anstoss ist der
+Aufruf `mapalloc(mp, 6)` in `fdstart`.  Es gibt **keine Warteschleife auf ein Postfachfeld** (Warten nur ueber `sleep`/`iowait` auf Pufferflaggen, Kernelspeicher).  Befund im Unterschied
+der c2-Ausgaben mit/ohne `-O`:
+* `fdopen`, `fdintr`: die Folge aller Zugriffe ueber den Postfachzeiger (Laden und Speichern, Offsets, Reihenfolge) ist **identisch**; c2 entfernt dort nur Wiederholungen von Registerladungen (`xorb rh2,rh2`) und kuerzt Spruenge.
+* `fdstart`: alle Ladevorgaenge identisch; von den Speicherungen nach `mb_cnt` (+8) entfallen nur Wiederholungen, weil c2 die Enden der beiden Seek-Pfade zusammenlegt (`L9002`): **jeder Pfad schreibt `mb_cnt` genau einmal**.
+  Die Anstossfolge am Ende ist unveraendert und zuletzt: `mb_cmd = 6`, `mb_unit`, `mb_dir`, `mb_stat = 0`, dann `push 6; push mp; call mapalloc; inc SP,#4`.
+* `fdadj` liest das Register des Aufrufers (`mp` ist nicht zugewiesen, Kommentar in `dev0.c`): c2 aendert die Registerzuteilung nicht (c1), beide Fassungen lesen r12 = `bp` von `fdintr`; die Funktion wird nie erreicht (`fdintr` ohne Aufrufer).
+* Ob der Treiber im Plus-Kernel ueberhaupt gebraucht wird, entscheidet ein anderes Paket (der Hinweis bleibt: er ist im Lauf nie erreicht, `dev0.c` Kopf); faellt er weg, entfaellt auch dieser Gewinn (330 B der 1 694 B).
+* **Nicht geprueft:** ein Gastlauf, der `/dev/fd0` tatsaechlich oeffnet (kein Test des Regressionssatzes tut das; unter `mutoscpa` gibt es keine Gegenstelle fuer das Rohfloppy-Postfach).  Der Beleg ist der Befund im Assembler.
+
+### 3.2 B: Stummel, tote Textpfade, `overlay` (714 B)
+
+Gestrichen unter `-DPLUSCFG` (je Stelle `#ifndef PLUSCFG` mit Kommentar; alle Aufrufstellen mit, sonst bleibt der Binder ohne Funktion):
+
+* **12 Stummel** (Funktionsrumpf, Modell): `kstub` 2, `sureg` 2, `expand` 8, `grow` 10, `xalloc` 12, `xstub1`/`xstub2`/`xlock`/`xunlock`/`xccdec`/`xumount`/`xrele` je 8 = **90 B**.
+  Stehen bleiben `nulldev`, `nodev`, `nullsys` (Adressen in `conf.c`/`sysent.c`).  `grow()` lieferte immer 0: in `trap()` (Fall 9+USER) fuehrten damit beide Wege zu `SIGSEG`; es bleibt der Aufruf
+  `backup(u.u_ar0)` (= `sigret`, Nebenwirkung), die Abfrage entfaellt; in `sendsig` war der Wert unbenutzt.
+* **Totes Text-Sharing** (`p_textp` bleibt fuer immer NULL, `xalloc` ist leer und setzt weder `p_textp` noch `ITEXT`; kein anderer Ort setzt sie, `rg`): `xfree` (142 B, kehrt am ersten Test zurueck) mit den drei Aufrufen in `sys1.c`;
+  in `swapin` der Block `if (xp = p->p_textp) {...}` (-114 B), in `newproc` Kopie und Zaehlen von `p_textp` (-56 B), in `sched` die Abfrage `XLOCK` (-18 B), in `access`/`unlink`/`chmod` die `ITEXT`-Pruefungen mit `xrele`
+  und dem unerreichbaren `ETXTBSY` (-24/-32/-22 B), `xccdec` in `xswap` (-8 B), `xumount` in `sumount` (-8 B).  Die Struktur `proc` behaelt `p_textp` (Layout fuer `ps`/`pstat` unveraendert).
+* **`getxfile`: der `overlay`-Zweig** (-138 B mit `xfree`/`xalloc`): `overlay` wird gesetzt (`= 0`) und nie geaendert; der Zweig war unerreichbar.  Rueckgabe jetzt `return(0)`.
+* Aufteilung nach Funktion aus dem Modell (Summe 714 B): Rumpfe der Stummel 90, `xfree` 142, Aufrufstellen und tote Pfade in den Aufrufern 482 (`getxfile` 138, `swapin` 114, `newproc` 56, `unlink` 32, `access` 24, `main` 24, `chmod` 22, `trap` 20, `sched` 18, ...).
+  Die Schaetzung des O0 (216 B fuer die Stummel allein) war eine Untergrenze: sie zaehlte nur Aufruf und Stapelbereinigung, nicht die Tests davor und die toten Zweige dahinter.
+
+### 3.3 D: doppelte u-Kopie in `newproc` (56 B)
+
+Die vier Segmente der u-Seite wurden im Zweig "kein Kern frei" (vor `xswap`) und im Zweig "Kern frei" (nach dem Abbild) je einmal kopiert.  Jetzt ein Block hinter `if/else`:
+`rip->p_stat == SIDL` (im ersten Zweig gesetzt) unterscheidet den Auslagerungszweig fuer das folgende `xswap`.  Reihenfolge je Zweig unveraendert (Kern frei: Abbild, dann u; sonst u, dann `xswap`).
+Wirkungsnachweis: Stufe 1/2 forken bei freiem Kern (jeder Test) und bei Kernmangel (Swap-Last `sw`, `sw3`, Stufe 2); bei geaendertem Zweig waeren sie rot.
+
+### 3.4 L: `lpsgtty` (116 B)
+
+Nichts im Kernel ruft `lpsgtty` und keine Tabelle nennt es (`cdevsw[5].d_sgtty` ist `nulldev`; Suche ueber alle Module des Korpus und die Assemblerquellen).  Die Suche nach solchen "toten" Funktionen
+(Namen ohne Verweis, ausser dem eigenen) fand sonst nur `xstub1`/`xstub2`.
+
+### 3.5 Nachweis
+
+* Host: `tests/test_plus_o2.py` (Makefile-Schalter, Stummel nicht im Korpus und kein Aufruf, `nulldev`/`nodev`/`nullsys` bleiben, Text + Daten <= 37 472 B, `dev0`-Zugriffe);
+  `tests/test_plus_kopt.py`, `test_plus_kopt_profil.py` auf `plus-o2` umgestellt (Korpus neu, 218 `call csv`, `ohne_o` 0).
+* Regression: siehe `doc/plus/speicher_seg0.md` §9.
+* Nicht geaendert: Layout von `proc`, `inode`, `user`, `file` (`ps`/`pstat`/`uname` laufen unveraendert).
+* Beim Zaehlen neu: Korpusstand und Zahlen von §1 sind der Stand vor O2; die Rangliste fuer O3/O4 mit dem O2-Kernel steht in §3.6.
+
+### 3.6 Vorbereitung O3/O4 (neu gezaehlt am O2-Kernel)
+
+`python3 -I tools/plus/kopt_zaehlen.py [--stellen KANDIDAT]` auf dem neuen Korpus (Text + Daten 37 472 B; alle 30 Module laufen jetzt durch c2, `ohne_o` 0).  Vorher in Klammern (Stand §1.3, `plus-u3`):
+
+| Kandidat | Stellen | Byte | vorher |
+|---|---|---|---|
+| A2 totes `inc r15` vor `cret` | 179 | 358 | 181 / 362 |
+| A3 `inc SP` hinter `panic` | 12 | 24 | 12 / 24 |
+| A4 gemeinsames `jp cret` (nur Profil `s`) | 147 | 294 | 158 / 316 |
+| B2 `calr` im Modul | 191 | 382 | 194 / 388 |
+| A5 Bittest + A6 Zeichentest | 42 + 18 | 188 + 72 = 260 | 45 + 17 / 270 |
+| B1 Blatt ohne Rahmen (r4..r7; r6/r7) | 33 (28) | 198 (168) | 34 / 204 |
+| A8 Stapelbereinigung zusammenlegen | 41 | 82 | 43 / 86 |
+| A1 `jp` -> `jr`, A7 | 3, 0 | 6, 0 | entfallen |
+
+Die Stummel (B1-Blaetter ohne Rahmen) sind weg, die Ueberschneidung A4/B1 bleibt (rund 60 B).  Summe A2-B1 nach Abzug der Ueberschneidung **rund 1,45 KB** (ohne A8), mit A8 1,5 KB (vorher 2,2 KB bei Rang 1-8 einschliesslich der in O2 umgesetzten Posten); die c2-Posten selbst hat O2 nicht angetastet, nur die Stellen in gestrichenem Code entfernt.
+
+Werkzeuge: `tools/plus/kopt_zaehlen.py` (Laengenmodell, `--stellen`, `--binaer` prueft gegen den Gastkernel), Host-c2 `tools/userspace/hostc2.py` (`bauen --variante NAME`, `lauf`, `vergleich --gegen plain`),
+c2-Quellen `userspace/c2/` (`c20.c`, `c21.c`, Regelmodule `c2x_*/`), Varianten in `tools/userspace/c2gegen.py` `VARIANTEN` (`c2xk` = Kernel K1-K6; `c2xkopt` gibt es noch nicht), `xcc` (`tools/userspace/xcc.py`, Buchstaben je Modul),
+Laufzeitprofil `tools/plus/kopt_profil.py` (§2), Studie mit den Regelentwuerfen `doc/plus/kopt_studie.md`.  Vorschlag fuer die Reihenfolge (O3: Variante `c2xkopt` ohne Regel, F1/F2/F6, `xcc` im Kernelbau, Profilschalter in `gastbau.py`; O4: je eine Regel, je Regel Host-Korpus, Gastbau, Stufe 1+2):
+1. A2/A3 (totes `inc r15`; 191 Stellen, 382 B; einfachste Regel, Lebendigkeit: `r15` wird nach `cret` nicht gelesen, nach `panic` kein Rueckkehrweg),
+2. A4 (nur Profil `s`; 147 Stellen, 294 B; +6 Takte je Rueckkehr, Entscheidung des Projektinhabers 2026-12-12),
+3. B2 `calr` im Modul (191 Stellen, 382 B; vorher `as`-Probe, ob `calr` fuer alle Entfernungen gebildet wird),
+4. A5/A6 (260 B; eine Lebendigkeitspruefung, `eq/ne/vorzeichenlos`; 35 Stellen mit lebendem Register bleiben unberuehrt),
+5. B1 (198 B, mittel; -113 Takte je Aufruf, auch fuer Profil `p`), A8 zuletzt nach der Messung des Kernelstapels (Reserve 128..200 B, `speicher_seg0.md` §3).

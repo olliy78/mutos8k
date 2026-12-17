@@ -264,6 +264,8 @@ core()
  * grow the stack to include the SP
  * true return if successful.
  */
+/* mutos-plus (plan 62 O2): left out, its two calls (machdep.c sendsig, trap.c) are gone */
+#ifndef PLUSCFG
 /* KERNEL 0E38 */
 grow()
 {
@@ -273,6 +275,7 @@ grow()
 
 	return(0);
 }
+#endif
 
 /*
  * sys-trace system call.

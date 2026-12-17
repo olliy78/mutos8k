@@ -236,7 +236,9 @@ sumount()
 	dev = getmdev();
 	if(u.u_error)
 		return;
-	xumount(dev);	/* remove unused sticky files from text table */
+#ifndef PLUSCFG
+	xumount(dev);	/* remove unused sticky files from text table (empty stub, left out with -DPLUSCFG, plan 62 O2) */
+#endif
 	update();
 	for(mp = &mount[0]; mp < &mount[NMOUNT]; mp++)
 		if(mp->m_bufp != NULL && dev == mp->m_dev)

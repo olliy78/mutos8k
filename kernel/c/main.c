@@ -76,7 +76,9 @@ main()
 	 * set up 'known' i-nodes
 	 */
 
-	kstub();	/* MUTOS: V7 clkstart(); the Z8001 clock is started elsewhere (empty stub) */
+#ifndef PLUSCFG
+	kstub();	/* MUTOS: V7 clkstart(); the Z8001 clock is started elsewhere (empty stub; left out with -DPLUSCFG, plan 62 O2) */
+#endif
 	spl0();	/* MUTOS: not in V7 (purpose assumed: enable interrupts after the clock is started) */
 	cinit();
 	binit();
@@ -94,7 +96,9 @@ main()
 	 */
 
 	if(newproc()) {
-		expand(USIZE + (int)btoc(szicode));
+#ifndef PLUSCFG
+		expand(USIZE + (int)btoc(szicode));	/* empty stub, left out with -DPLUSCFG (plan 62 O2) */
+#endif
 		estabur((unsigned)0, btoc(szicode), (unsigned)0, 0, RO);
 		copyout((caddr_t)icode, (caddr_t)0, szicode);
 		/*

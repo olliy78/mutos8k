@@ -306,8 +306,10 @@ loop:
 		if (rp->p_stat==SZOMB
 		 || (rp->p_flag&(SSYS|SLOCK|SULOCK|SLOAD))!=SLOAD)
 			continue;
-		if (rp->p_textp && rp->p_textp->x_flag&XLOCK)
+#ifndef PLUSCFG
+		if (rp->p_textp && rp->p_textp->x_flag&XLOCK)	/* mutos-plus: p_textp is always NULL (plan 62 O2) */
 			continue;
+#endif
 		if (rp->p_stat==SSLEEP&&rp->p_pri>=PZERO || rp->p_stat==SSTOP) {
 			if (maxsize < rp->p_size) {
 				p = rp;
@@ -347,13 +349,19 @@ loop:
 swapin(p)
 register struct proc *p;
 {
+#ifndef PLUSCFG
 	register struct text *xp;
+#endif
 	register int a;
 	register t;	/* MUTOS only */
+#ifndef PLUSCFG
 	register x;	/* Hippe: int x; register needed (int: swapin 86 of 103 words differ) */
+#endif
 
 	if ((a = malloc(coremap, p->p_size)) == NULL)
 		return(0);
+/* mutos-plus (plan 62 O2): p_textp is always NULL, no shared text */
+#ifndef PLUSCFG
 	if (xp = p->p_textp) {
 		xlock(xp);
 		if (xp->x_ccount==0) {
@@ -369,6 +377,7 @@ register struct proc *p;
 		xp->x_ccount++;
 		xunlock(xp);
 	}
+#endif
 	/* MUTOS (Z8001): the process image is read into the segment with the u area at EC00 + 4*a; the image size is
 	 * the fixed u size 0x104.  V7: "swap(p->p_addr, a, p->p_size, B_READ);
 	 * mfree(swapmap, ctod(p->p_size), p->p_addr);" */
@@ -417,7 +426,9 @@ swtch()
 	 */
 	if (u.u_procp != &proc[0]) {
 		if (savu(u.u_rsav)) {	/* MUTOS: savu (V7: save) */
-			sureg();
+#ifndef PLUSCFG
+			sureg();	/* empty stub, left out with -DPLUSCFG (plan 62 O2) */
+#endif
 			return;
 		}
 		if (u.u_fpsaved==0) {
@@ -528,7 +539,9 @@ retry:
 	rpp->p_uid = rip->p_uid;
 	rpp->p_pgrp = rip->p_pgrp;
 	rpp->p_nice = rip->p_nice;
+#ifndef PLUSCFG
 	rpp->p_textp = rip->p_textp;
+#endif
 	rpp->p_pid = mpid;
 	rpp->p_ppid = rip->p_pid;
 	rpp->p_time = 0;
@@ -542,10 +555,12 @@ retry:
 	for(n=0; n<NOFILE; n++)
 		if(u.u_ofile[n] != NULL)
 			u.u_ofile[n]->f_count++;
-	if(up->p_textp != NULL) {
+#ifndef PLUSCFG
+	if(up->p_textp != NULL) {	/* mutos-plus: p_textp is always NULL (plan 62 O2) */
 		up->p_textp->x_count++;
 		up->p_textp->x_ccount++;
 	}
+#endif
 	u.u_cdir->i_count++;
 	if (u.u_rdir)
 		u.u_rdir->i_count++;
@@ -565,7 +580,9 @@ retry:
 	 * here's where it will resume.
 	 */
 	if (savu(u.u_ssav)) {	/* MUTOS: savu (V7: save) */
-		sureg();
+#ifndef PLUSCFG
+		sureg();	/* empty stub, left out with -DPLUSCFG (plan 62 O2) */
+#endif
 		return(1);
 	}
 	if (u.u_fpsaved==0) {	/* MUTOS only: save the floating point state */
@@ -578,6 +595,33 @@ retry:
 	 * new process, swap out the current process to generate the
 	 * copy.
 	 */
+#ifdef PLUSCFG
+	/* mutos-plus (plan 62 O2): the u area is copied once, behind the if/else (it was written out twice); the else branch keeps its order
+	 * (image first, then u), the swap branch still copies u before xswap.  rip->p_stat == SIDL tells the swap branch apart. */
+	if(a == NULL) {
+		rip->p_stat = SIDL;
+		rpp->p_addr = a1;
+	} else {
+		/*
+		 * There is core, so just copy.
+		 */
+		rpp->p_addr = a;
+		while(n--)
+			copyseg(a1++, a++);
+	}
+	/* MUTOS (Z8001): the u area (4 segment units from the page above &u) is copied into the image of the new process */
+	n = 4;
+	a1 = ((unsigned)&u + 0xFF) >> 8;
+	a = (rpp->p_addr >> 8) * 0x400;
+	a += 0xECFF;
+	a = (unsigned)a >> 8;
+	while(n--)
+		copyseg(a1++, a++);
+	if(rip->p_stat == SIDL) {
+		xswap(rpp, 0, 0);
+		rip->p_stat = SRUN;
+	}
+#else
 	if(a == NULL) {
 		rip->p_stat = SIDL;
 		rpp->p_addr = a1;
@@ -607,6 +651,7 @@ retry:
 		while(n--)
 			copyseg(a1++, a++);
 	}
+#endif
 	u.u_procp = rip;
 	setrq(rpp);
 	rpp->p_flag |= SSWAP;
@@ -619,8 +664,11 @@ retry:
  * images, see newproc/swapin; the original function is an empty
  * stub of 8 bytes.)
  */
+/* mutos-plus (plan 62 O2): left out, its call in main() is gone */
+#ifndef PLUSCFG
 /* KERNEL 20F6 */
 expand()
 {
 	register i;
 }
+#endif

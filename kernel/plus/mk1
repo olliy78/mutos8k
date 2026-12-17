@@ -12,13 +12,13 @@ bio.o: $(SRC)/bio.c $(SRC)/param.h
 clock.o: $(SRC)/clock.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/clock.c
 dev0.o: $(SRC)/dev0.c $(SRC)/param.h
-	cc -DPLUSCFG -I$(SRC) -c $(SRC)/dev0.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/dev0.c
 fio.o: $(SRC)/fio.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/fio.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/fio.c
 iget.o: $(SRC)/iget.c $(SRC)/param.h
 	cc -O -I$(SRC) -c $(SRC)/iget.c
 lp.o: $(SRC)/lp.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/lp.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/lp.c
 machdep.o: $(SRC)/machdep.c $(SRC)/param.h
 	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/machdep.c
 main.o: $(SRC)/main.c $(SRC)/param.h
@@ -36,7 +36,7 @@ rdwri.o: $(SRC)/rdwri.c $(SRC)/param.h
 rk.o: $(SRC)/rk.c $(SRC)/param.h $(SRC)/m8kc.h
 	cc -O -DPLUSCFG -Dusrseg=usegm -I$(SRC) -c $(SRC)/rk.c
 sig.o: $(SRC)/sig.c $(SRC)/param.h
-	cc -O -I$(SRC) -c $(SRC)/sig.c
+	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/sig.c
 # sys3.c is on disk 1 since plan 54a K6.2c: disk 2 had no room left for the fixpoint run
 sys3.o: $(SRC)/sys3.c $(SRC)/param.h
 	cc -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys3.c

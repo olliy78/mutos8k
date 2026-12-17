@@ -211,12 +211,15 @@ unlink()
 		u.u_error = EBUSY;
 		goto out;
 	}
+/* mutos-plus (plan 62 O2): ITEXT is never set (xalloc is empty), xrele is an empty stub */
+#ifndef PLUSCFG
 	if (ip->i_flag&ITEXT)
 		xrele(ip);	/* try once to free text */
 	if (ip->i_flag&ITEXT && ip->i_nlink==1) {
 		u.u_error = ETXTBSY;
 		goto out;
 	}
+#endif
 	u.u_offset -= sizeof(struct direct);
 	u.u_base = (caddr_t)&u.u_dent;
 	u.u_count = sizeof(struct direct);
@@ -290,8 +293,11 @@ chmod()
 		uap->fmode &= ~ISVTX;
 	ip->i_mode |= uap->fmode&07777;
 	ip->i_flag |= ICHG;
+/* mutos-plus (plan 62 O2): ITEXT is never set */
+#ifndef PLUSCFG
 	if (ip->i_flag&ITEXT && (ip->i_mode&ISVTX)==0)
 		xrele(ip);
+#endif
 	iput(ip);
 }
 

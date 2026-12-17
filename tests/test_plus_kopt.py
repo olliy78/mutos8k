@@ -1,6 +1,6 @@
 """Plan 62 O0: size inventory of the plus kernel (tools/plus/kopt_zaehlen.py) on the kernel corpus tests/data/hostc2/kernel_plus.tar.gz.
 Host only.  The counters are checked on small constructed assembler modules; the corpus run needs gcc -m32 (host c2), the check of the
-length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-u3 (not committed)."""
+length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-o2 (not committed)."""
 import hashlib
 import os
 import subprocess
@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kopt_korpus  # noqa: E402
 import kopt_zaehlen as K  # noqa: E402
 
-BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-u3")
-BINAER_SHA = "54d3dfc0f4da1038cd0a66f544b6023c95b78943f65607e8c08632b0ed7a0088"
+BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-o2")
+BINAER_SHA = "978b421cf20cc310e9e2b4c858e261961e556f0beb233d3af3e2170dd600c34f"
 
 
 def _gcc32():
@@ -159,7 +159,7 @@ def test_korpus_passt_zum_makefile():
     assert flags == kopt_korpus.module_flags()
     assert set(s0) == set(flags) and len(s0) == 30
     assert "commit" in origin
-    assert "-O" not in flags["dev0"].split()
+    assert "-O" in flags["dev0"].split()                        # plan 62 O2: every C module runs through c2
 
 
 @pytest.fixture(scope="module")
@@ -173,13 +173,13 @@ def test_korpus_summen(kern):
     z = K.zaehlen(K.kern_aus_korpus(alles_o=True), kern)
     zweit = K.zaehlen(K.kern_aus_korpus(alles_o=True), K.kern_aus_korpus())
     assert {k: z.summe(k) for k, _ in K.KANDIDATEN} == {k: zweit.summe(k) for k, _ in K.KANDIDATEN}
-    assert kern.text + kern.data == 38688                       # measured: BSS start 9720H (plan 64 U3: with the floating point emulator, 1968 B)
+    assert kern.text + kern.data == 37472                       # measured: BSS start 9260H (plan 62 O2; plan 64 U3 had 38688 = 9720H)
     assert sum(g for _, g in K.bss_liste()) == 16780
     assert sum(m.groesse["text"] for m in kern.module) == kern.text
-    for k in ("inc_tot", "cret", "bit", "calr", "blatt", "ohne_o"):
+    for k in ("inc_tot", "cret", "bit", "calr", "blatt"):
         assert 0 < z.summe(k)[1] < 1500, k
     # measured on this corpus (doc/plus/kopt.md 1); a new corpus changes them
-    assert z.summe("ohne_o") == (1, 330)
+    assert z.summe("ohne_o") == (0, 0)       # plan 62 O2: dev0 is built with -O (it was 1 module, 330 B)
     assert z.summe("jp_jr")[1] < 20          # the shipped c2 has already shortened the jumps
     assert sum(m.even for m in kern.module) == 8                # one byte at the end of the data of eight modules
     zeilen = []
@@ -189,7 +189,7 @@ def test_korpus_summen(kern):
 
 def test_laengenmodell_gegen_gastkernel(kern):
     if not os.path.isfile(BINAER):
-        pytest.skip("disks/gebaut/mutos_1216.plus-u3 missing")
+        pytest.skip("disks/gebaut/mutos_1216.plus-o2 missing")
     b = open(BINAER, "rb").read()
     if hashlib.sha256(b).hexdigest() != BINAER_SHA:
         pytest.skip("another kernel file")

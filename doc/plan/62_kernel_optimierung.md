@@ -141,7 +141,7 @@ Folgen aus der Studie (korrigieren §2/§3):
 |---|---|---|---|
 | O0 | erledigt: Korpus `tests/data/hostc2/kernel_plus.tar.gz`, `tools/plus/kopt_zaehlen.py`, Ergebnis und Empfehlung `doc/plus/kopt.md` §1 (A1/A7 entfallen, neuer Posten `dev0` ohne `-O`, 330 B) | 2026-12-12 | 1d8b383 |
 | O1 | erledigt: `tools/plus/kopt_profil.py` (echte Befehlszaehler aus `cover`, kein Abtasten), Lasten Stufe 1 + Kernel-Selbstbau, Rangliste und `csv`/`cret`-Haeufigkeit `doc/plus/kopt.md` §2; `resume` ist kein Hotspot, `_bcopy` 7-10 %, `csv`+`cret` 11-12 % der Kernelbefehle | 2026-12-15 | 026e4b6 |
-| O2 | offen | | |
+| O2 | erledigt (Stufe 0/1/2 siehe `speicher_seg0.md` §9): `dev0` mit `-O` 330 B, Stummel + tote Textpfade + `overlay` 714 B, `newproc` 56 B, `lpsgtty` 116 B = **-1 216 B**, Text + Daten 37 472 B, Reserve **4 426 B**; Messung `doc/plus/kopt.md` §3 | 2026-12-16 | siehe `git log` (`Plan 62 O2`) |
 | O3 | offen | | |
 | O4 | offen | | |
 | O5 | offen | | |

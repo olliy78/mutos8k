@@ -320,6 +320,8 @@ lpxfer(dev)
  * flags and indent (one word), lines and columns per page.  Nothing in the kernel calls it
  * (cdevsw[5].d_sgtty is nodev).  The byte access follows the Z8000 byte order (first byte = high byte).
  */
+/* mutos-plus (plan 62 O2): left out with -DPLUSCFG, nothing refers to it (116 bytes) */
+#ifndef PLUSCFG
 /* KERNEL 695A */
 lpsgtty(dev, v)
 register char *v;
@@ -339,3 +341,4 @@ register char *v;
 		lp->l_mcc = u.u_arg[2];
 	}
 }
+#endif

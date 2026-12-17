@@ -63,7 +63,9 @@ register os;
 	if(a == NULL)
 		panic("out of swap space");
 	p->p_flag |= SLOCK;
-	xccdec(p->p_textp);
+#ifndef PLUSCFG
+	xccdec(p->p_textp);	/* mutos-plus: empty stub, no shared text (plan 62 O2) */
+#endif
 	swap(a, p->p_addr, 0x104, B_WRITE, up);	/* V7: swap(a, p->p_addr, os, B_WRITE) */
 	if(ff)
 		mfree(coremap, os, p->p_addr);
@@ -76,6 +78,12 @@ register os;
 	}
 }
 
+/*
+ * mutos-plus (plan 62 O2), only with -DPLUSCFG: everything below is left out.  MUTOS has no shared text table (p_textp stays NULL for
+ * ever, xalloc is empty and never sets it, ITEXT is never set), so xfree returns at its first test and the eight stubs do nothing;
+ * their calls are removed in sys1.c, slp.c, fio.c, sys4.c, sys3.c.
+ */
+#ifndef PLUSCFG
 /*
  * relinquish use of the shared text segment
  * of a process.
@@ -368,3 +376,4 @@ xstub2()
 {
 	register i;
 }
+#endif

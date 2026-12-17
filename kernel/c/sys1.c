@@ -188,7 +188,9 @@ register struct inode *ip;
 	register sep;
 	register unsigned ts, ss;
 	register i;
+#ifndef PLUSCFG
 	int overlay;
+#endif
 	long lsize;
 
 	/*
@@ -222,7 +224,9 @@ register struct inode *ip;
 		goto bad;
 	}
 	sep = 0;
+#ifndef PLUSCFG
 	overlay = 0;
+#endif
 	/* MUTOS: only the plain (407-like) formats; sep stays 0 and overlay stays 0 (V7 also knows 410, 411, 405) */
 	if (u.u_ex[0] == (int)0xE807) {
 		lsize = (long)(unsigned)u.u_ex[2] + (unsigned)u.u_ex[1];
@@ -273,6 +277,9 @@ register struct inode *ip;
 	}
 	ds = btoc((unsigned)lsize);
 	ss = btoc(nargc + ns) + 5;	/* MUTOS: V7 SSIZE + btoc(nargc), SSIZE is 5 */
+#ifdef PLUSCFG
+	{	/* mutos-plus (plan 62 O2): overlay is always 0, the overlay branch is left out */
+#else
 	if (overlay) {
 		if ((u.u_sep == 0 && ctos(ts) != ctos(u.u_tsize)) || nargc) {
 			u.u_error = ENOMEM;
@@ -288,6 +295,7 @@ register struct inode *ip;
 		else
 			u.u_ar0[12] = u.u_ex[5] & ~1;
 	} else {
+#endif
 		if (estabur(ts, ds, ss, sep, 2))
 			goto bad;
 
@@ -298,11 +306,15 @@ register struct inode *ip;
 		 */
 
 		u.u_prof.pr_scale = 0;
+#ifndef PLUSCFG
 		xfree();
+#endif
 		/* MUTOS: no expand(); the whole 256-click segment of the process is cleared (V7: i = USIZE+ds+ss; expand(i)) */
 		for (i = 0x100; --i >= 0; )
 			clearseg(u.u_procp->p_addr + i);
-		xalloc(ip);
+#ifndef PLUSCFG
+		xalloc(ip);	/* xfree/xalloc: no shared text, left out with -DPLUSCFG (plan 62 O2) */
+#endif
 
 		/*
 		 * read in data segment
@@ -338,7 +350,11 @@ register struct inode *ip;
 	u.u_sep = sep;
 	estabur(ts, ds, ss, sep, 2);
 bad:
+#ifdef PLUSCFG
+	return(0);
+#else
 	return(overlay);
+#endif
 }
 
 /*
@@ -423,7 +439,9 @@ exit(rv)
 		plock(u.u_rdir);
 		iput(u.u_rdir);
 	}
-	xfree();
+#ifndef PLUSCFG
+	xfree();	/* no shared text (plan 62 O2) */
+#endif
 	mfree(coremap, p->p_size, p->p_addr);
 	p->p_stat = SZOMB;
 	((struct xproc *)p)->xp_xstat = rv;
