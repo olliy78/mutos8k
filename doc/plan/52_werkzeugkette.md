@@ -161,12 +161,14 @@ Reihenfolge danach:
    Regression ohne Schalter 72/73 (`sh/fault` unter c2xc1 +9 B, schon vorher so); `xccalle` 55/55 bytegleich, Kernel `gesamtbau.py --xcc` 230/230, bootet.
    *K3 2026-12-10 (`wk_k3.md`):* fuer R80-R91 und R113-R116 keine Quellform gefunden (34 Kandidaten an den getesteten Stellen; die Regelstellen stehen im V7-Text, der Unterschied liegt im aelteren c2); Regeln bleiben; R90 ist eine `x4cnt`-Folge.
    **Punkt 4 damit abgeschlossen** bis auf `xpush` cpp.cpp (Modellluecke ohne Folgen fuer die Bytegleichheit, `wk_k1.md`).
-   * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
-   * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
-   * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
-   * as_code ohne `S`: Ursache des 64-KB-Ueberlaufs messen (Halde);
-   * `xpush`-Modell: cpp.cpp (Reihenfolge R102) und ed.ed (nur mit `--spezial`) gleichziehen (63/65 -> 65/65);
-   * sync `libc_alt`.
+   **Restliste bereinigt 2026-12-17** (Punkte vorher als Liste, Stand je Punkt nach `wk_k1.md`-`wk_k3.md`, `wk_w10ar.md`):
+   * `xdeny` fuer `E`, `P`, `1`, `K`: **erledigt** (K2: c2x lehnt fremde Gruppenbuchstaben selbst ab);
+   * R80-R91 (ed), R113-R116 (cpp): **erledigt als Regeln** (K3: keine Quellform gefunden, Unterschied liegt im aelteren c2);
+   * `bau passwd --libc alt` (635/9124 B): **hinfaellig** (K1: Fehlablesung, `neu_c2_s` bytegleich, R69 feuert);
+   * as_code ohne `S`: **hinfaellig** (`as_code.c noopt` seit W7w);
+   * sync `libc_alt`: **erledigt** (W10ar);
+   * `xpush`-Modell ed.ed: **erledigt** (K1); cpp.cpp: **einziger Rest** -- ein Schleifenblock (`L81` in `cotoken`) im Host-Modell, Knotenzahlen R1/R4/R5.
+     Reine Modellluecke des Host-c2: der echte Gastbau (`xcc`) ist bytegleich (55/55).  **Nicht weiterverfolgt** (Entscheidung offen beim Projektinhaber: bei Bedarf eigenes Paket).
 5. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
    *W9a 2026-12-10 (`wk_w9a.md`):* `usr`/`cmd`-Diskette aus den im Gast gebauten Binaries (`w9.py`, Haken `MUTOS_USR_DISK`): Kernel 230/230 bytegleich + Boot, sh/ed/ls `--xcc` bytegleich (Diskette A und B mit eigener libc.a: 111/140 Glieder G); ohne `--xcc` Original-libc == B-libc (ls/ed/od); offen: `xccalle` 55/55 mit Diskette B.
