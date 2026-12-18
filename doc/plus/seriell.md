@@ -152,4 +152,25 @@ Leitungen werden ueber `M8KCFG` eingestellt.  *Abgeleitet* aus `m8kboot.mac` (Pa
    Belege: `tests/test_plus_cpa_l3.py::test_seitenanhalt_nach_24_zeilen_und_stty_length_0` (tty1 mit `length` 24 haelt vor dem Ende an und setzt nach einer Taste fort; tty2 nach `stty length 0` liefert den
    ganzen Befehl samt Prompt ohne Eingabe).  Fuer einen Rechner an der Leitung (L4: Dateiuebertragung) ist der Seitenanhalt unerwuenscht: `stty length 0` (oder eine Tabelle ohne Laenge in `getty`, das ist ein Original-
    Programm und hier unveraendert).  Der fruehere Verdacht (`MELDEN`, verlorener Tx-Interrupt) war falsch.
+### 2.4 Plan 65 L4 Schritt 1: Messung des Empfangswegs (*gemessen*, 2026-12-18)
+
+Werkzeug: `tools/plus/seriell_burst.py` (Kernel `plus-l1kopt`, CP/A, tty im Raw-Modus ohne Echo: `stty raw -echo length 0`, gelesen von `dd bs=1 count=N`; der Host schickt den Burst
+mit voller Leitungsgeschwindigkeit; abgetastet werden alle 10 000 Maschinenzyklen Schreib- und Leseindex des Rings `QUEUE_TTYn` und `V_VERLUST`).  Takt 2,4576 MHz: ein Zeichen bei 9600 Baud 7O1 dauert
+2560 Zyklen (960 Zeichen/s) -- die gemessenen Abstaende der Pushes bestaetigen das.  Ring: 40 Plaetze (Index 04..2BH), nutzbar 39.
+
+| Burst | tty1: im Ring | tty1: verloren | tty2: im Ring | tty2: verloren | Ring-Hoechststand |
+|---|---|---|---|---|---|
+| 40 | 40 | 0 | 40 | 0 | 23 |
+| 64 | 62 | 2 | 61 | 3 | 39 (voll) |
+| 128 | 90 | 38 | 92 | 36 | 39 |
+| 200 | 125 | 75 | 121 | 79 | 39 |
+| 448 | 232 | 216 | 229 | 219 | 39 |
+
+* **Abfuehrung Ring -> Kernel** (ein Zeichen je Klasse-4-Runde: `OUT ACH` + Vektor, Kernel `ttyinput`): bei voll laufendem Ring **~400 Zeichen/s** mit `dd bs=1` als Leser (6100 Zyklen/Zeichen), **~550 Zeichen/s**
+  wenn nur die Shell im Raw-Modus liest (4500 Zyklen/Zeichen).  Die Leitung liefert 960 Zeichen/s.  Beide Leitungen verhalten sich gleich.
+* **Antwort auf die Frage:** beides.  Der Ring (39 Zeichen) fasst nur Buendel bis ~60 Zeichen; die Abfuehrung ist mit 400..550 Zeichen/s deutlich langsamer als die Leitung, ein Buendel der Laenge L braucht daher
+  einen Ring von rund L * (1 - Abfuehrrate/960) = 0,43..0,58 L (448 -> 260 Plaetze).  Ein Dauerstrom mit Leitungsgeschwindigkeit (Kermit-Sliding-Window, uucp) laeuft **trotz grosser Ringe** irgendwann
+  ueber: dafuer braucht es mehrere Zeichen je Kernelnachricht (schnellere Abfuehrung) oder Flusssteuerung (XON/XOFF des Kernels, RTS an tty1).
+* Beim Tippen eines 66-Zeichen-Befehls in einem Zug gingen Zeichen verloren (die Zeile kam verstuemmelt an); die Messungen schicken ihre Befehle deshalb in Stuecken zu 12 Zeichen.
+
 3. tty3 sendet weiter ueber Kanal A; der Kernel spricht tty3 im Plus-Bau nicht mehr an (`NTTY` 3).
