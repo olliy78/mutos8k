@@ -36,6 +36,7 @@ Mehr als drei Leitungen neben der Tastatur gibt es nur mit einer zweiten Schnitt
 ## 3. Festlegungen
 
 0. **L4 (Entscheidung 2026-12-18):** Voreinstellung von `tty1` bleibt **7O1** (vorhandenes Terminal laeuft weiter); **8N1 mit RTS/CTS** ist eine Auswahl in `M8KCFG`.
+   **Postfachprotokoll (Entscheidung 2026-12-18):** zwischen Plus-Kernel und `mutoscpa` darf es sich inkompatibel aendern (beide Seiten in unserer Hand, nichts veroeffentlicht); `mutoscpa` muss weiter den **Original-Kernel** bedienen (Erkennung ueber die Faehigkeitsziffer `CFGTAB+16`, `cpa.md` K9.3).
 1. **Geraetenummern folgen der Hardware:** `tty1` = SIO A33 Kanal A (V.24, X6), vorgesehen fuer die Rechnerkopplung; `tty2` = SIO A33 Kanal B (IFSS, X5),
    vorgesehen fuer das Terminal.  **Beide mit `getty`** (Entscheidung 2026-12-17); die Kopplung laeuft spaeter ueber eine Anmeldung.  `tty1` und seine
    `M8KCFG`-Felder (Bytes 44..46) behalten ihre Bedeutung; neu ist Kanal B.
