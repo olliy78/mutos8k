@@ -60,6 +60,8 @@ Disketten: die neuen Programme liegen auf `v7erg3` (`tools/disks/bauangaben_v7er
 
 ## 5. Offene Fragen
 
+*Entscheidung 2026-12-18:* (1) Spoolverzeichnis kommt mit Plan 51 auf die Platte; (2) `/etc/checklist` = Wurzel und Dateneinheiten; (3) Messfrage, vor A3 im Kernel nachsehen.
+
 1. Spoolverzeichnis `/usr/spool/lpd` liegt auf der vollen `usr`-Diskette (8 Bloecke frei): reicht fuer Auftraege mit Namensverweis, nicht fuer `lpr -c`.
    Endgueltige Ablage mit Plan 49/51.
 2. `/etc/checklist` fuer `fsck` ohne Argument: Inhalt fuer die MUTOS-Laufwerke festlegen (`/dev/rrk2` Wurzel, ...).

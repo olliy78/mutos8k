@@ -30,6 +30,12 @@ CP/A bringt RTC-Unterstuetzung mit: das Lesen und Stellen der Uhr laeuft auf der
 4. **Schalter** fuer den Gastbau: RTC ignorieren bzw. Startzeit fest (z. B. 1987), damit `make` und die bisherigen Tests unveraendert laufen.
 5. **Jahr 2000 ff.:** `time_t` ist 32 Bit (bis 2038); `date` stellt mit zweistelliger Jahreszahl (19yy) -- pruefen, ob Jahre >= 2000 gestellt und angezeigt werden.
 
+### 3a. Entscheidungen des Projektinhabers (2026-12-18)
+
+* §3.1 (Klasse "Uhr", Kernel holt die Zeit beim Start, `stime` schreibt zurueck) und §3.2 (rohe BCD-Ziffern in `mutos_io`, Umrechnung im Kernel): **ja**.
+* §3.3 Zeitzone: **RTC laeuft in UTC, Kernel in UTC** (`TIMEZONE` 0, `DSTFLAG` 0 wie heute); Ortszeit mit Sommer-/Winterzeit rechnen die Anwendungen ueber eine Zeitzonen-Umgebungsvariable um (statt fester Zeitzone in der libc).  Ausgestaltung offen (siehe Gespraech 2026-12-18).
+* §3.5: `date` darf vierstellige Jahre (kommentierte Abweichung vom V7-Text).
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
