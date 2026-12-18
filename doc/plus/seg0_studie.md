@@ -174,7 +174,7 @@ Verworfen (mit Grund): **Init-Code ueberlappt mit den BSS-Feldern** ohne Verwert
 5. **Init-Code als Puffer** -- 1 024 B, mittel, mittel.  Lohnt, wenn die Reserve nach Plan 61 M3-M7 wieder knapp wird.
 6. **`i_addr` in 3 Byte** -- ~750 B, mittel-gross, mittel.  Nur wenn Platz weiter fehlt (Dateisystemkern).
 7. **Aufruf-Abstraktion** -- 300-630 B, mittel-gross, mittel; als c2-Regel im Rahmen Plan 62 O4 mit pruefbar (Korpus).
-8. **`conlog`** -- ~150 B: Entscheidung des Projektinhabers (Diagnosehilfe).
+8. **`conlog`** -- ~150 B (128 B Ring + `conptr` + ~20 B Code in `tty.c` `putchar`).  **Entscheidung Projektinhaber 2026-12-18: bleibt** (Diagnosehilfe: die letzten ~128 Zeichen Kernelausgabe stehen nach einem Haenger im Speicherabzug, nuetzlich fuer RTC/GIDE/EM1024).  Als Reduzierungsmoeglichkeit vorgemerkt: wird die Reserve knapp, ein Schalter wie in Plan 65 L1 (`param.h`, Ring und Kopierzeile unter `#ifdef`).
 
 Summe Nr. 1-4 (ohne Compilerarbeit): **~2,5 KB**; mit Nr. 5 **~3,5 KB**; mit Nr. 6-7 **~4,5-5 KB**.  Die Reserve von 3 210 B stiege auf rund 5,7 KB (nur 1-4) bzw. 6,7 KB (mit 5), zusaetzlich zu den Plan-62-Posten
 (c2-Regeln A2-A6, B1, B2: ~2,2 KB).  **Nicht empfohlen** (Einschraenkung): Tabellen verkleinern (Nr. 12), serielle Leitungen (Nr. 14), Assembler-Neufassung (Nr. 13, Aufwand/Risiko), `sysent`-Trennung (Nr. 9, 55 B), `M8KBOOT`-Tabellenrest (Nr. 15).

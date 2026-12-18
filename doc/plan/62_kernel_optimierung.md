@@ -40,7 +40,7 @@ Aussagen sind *gemessen* (mit Fundstelle), *abgeleitet* oder *Annahme*.
   Unter `-DPLUSCFG` Aufrufe streichen, Funktionen entfernen.
 * **Doppelter Code:** z. B. die zweimal vorhandene u-Kopie in `newproc`; gemeinsame Hilfsfunktionen.
 * **Texte:** `panic`/`printf`-Texte (`kernel/abdeckung/textpool.txt`) kuerzen oder teilen.
-* **Daten:** Felder mit Statistik- oder Fuellzweck (`fdpad`; `bufcount[NBUF]` long, `conlog` 128 B, `cf_a464` 180 B -- Zweck pruefen), Ausrichtungsluecken in
+* **Daten:** Felder mit Statistik- oder Fuellzweck (`fdpad`; `bufcount[NBUF]` long, `conlog` 128 B -- bleibt nach Entscheidung 2026-12-18, nur vorgemerkt, `seg0_studie.md` Teil A Nr. 8; `cf_a464` 180 B -- Zweck pruefen), Ausrichtungsluecken in
   `bss.s`, Strukturen mit zu breiten Feldern (`char` statt `int`, wo der Wertebereich es zulaesst).  **Achtung:** `ps`/`pstat`/`uname` lesen Strukturen ueber
   `/dev/kmem` -- jede Layoutaenderung zieht diese Programme nach.
 * **Abstimmung auf den Optimierer:** Quellformen, die c1/c2 besser uebersetzen (Registervariablen, Zeiger statt Index, gemeinsame Ausdruecke), gezielt an den
