@@ -174,3 +174,40 @@ mit voller Leitungsgeschwindigkeit; abgetastet werden alle 10 000 Maschinenzykle
 * Beim Tippen eines 66-Zeichen-Befehls in einem Zug gingen Zeichen verloren (die Zeile kam verstuemmelt an); die Messungen schicken ihre Befehle deshalb in Stuecken zu 12 Zeichen.
 
 3. tty3 sendet weiter ueber Kanal A; der Kernel spricht tty3 im Plus-Bau nicht mehr an (`NTTY` 3).
+
+### 2.5 Plan 65 L4 Schritt 2: Empfangsring und Blockuebergabe (Kernelfaehigkeit 3)
+
+**2a. Ring (nur mutoscpa).**  `QUEUE_TTY1/2` (40 Plaetze, 8-Bit-Indizes, 00H galt als "leer") sind durch Ringe von **511 Zeichen** ersetzt (`RING1` C000H, `RING2` C200H, 16-Bit-Zeiger,
+Kopf `RHDR1/2`, Code `RING_INIT/RING_PUSH/RING_POP/RP_NEXT/EING_RZ` im neuen Segment **BF40H**).  Der Platz kommt aus dem alten Stapelbereich (`STKBOT` BF00H -> **C400H**, Stapel 1206 B; gemessene
+Tiefe 58 B, `ende >= STKBOT+0x100` bleibt wahr); das Abbild behaelt die Laenge (`IMGLEN` 3968H: der Bereich lag schon im Abbild).  `V_VERLUST` zaehlt weiter verworfene Zeichen.  Beweis:
+`tests/test_plus_cpa_l4.py::test_buendel_ohne_verlust[neu]` (64, 200, 448 Zeichen auf tty1 und tty2: nichts verloren; `[alt]` mit dem Stand vor L4 ist rot: 2..219 Zeichen verloren).
+
+**2b. Blockuebergabe (Kernel + mutoscpa, Faehigkeitsziffer 3, `MUTOS-PLUS 1.0 3`).**  Die Messung 2.4 zeigt: kostet jedes Zeichen einen Vektorinterrupt plus `ttyinput` plus einen Lesevorgang des Lesers (4500 Zyklen = ~550 Zeichen/s mit der Shell als Leser,
+der Z8000 ist dabei zu 99 % belegt).  Neu: der Kernel stellt je geoeffneter Leitung **eine Empfangsanforderung** in das Postfach (Klasse 2, `mb_unit` = 4 + Leitung, `mb_dir` = 0 (lesen), `mb_addr` =
+`ttyibuf[d]`, `mb_cnt` = 128).  `RX_ANF` (mutoscpa) merkt sie nur (DCB7/DCB8 `+22` Bit 1 = scharf, Bit 2 = Blockbetrieb); `EING_RZ` kopiert alle Zeichen des Rings (bis 128) in den Z80-Puffer des DCB
+(`BUF_RX1/2` 8000H/8080H) und schliesst die Anforderung wie einen Plattenlesezugriff ab: `MELDEN` kopiert in den Kernelpuffer, schreibt Status und Anzahl in die Nachricht und gibt den bisherigen
+Empfangsvektor der Leitung (26H / 2AH).  `tcrint` verarbeitet den Block (`ttyinput` je Zeichen) und stellt die Anforderung neu.  Ohne Anforderung (Original-Kernel, Plus-Kernel der Faehigkeit < 3, Leitung nie
+geoeffnet) und fuer tty3 bleibt der Ein-Zeichen-Weg unveraendert, im Blockbetrieb warten Zeichen im Ring, bis eine Anforderung scharf ist (Reihenfolge bleibt).  Das Postfachprotokoll darf sich
+inkompatibel aendern (Entscheidung des Eigentuemers 2026-12-18); mutoscpa unterstuetzt weiter den Original-Kernel (Faehigkeit 0, keine Anforderung kommt).
+
+### 2.6 Plan 65 L4: Pruefstand fuer Dateiuebertragung (Befunde des Werkzeugs, *gemessen* 2026-12-18)
+
+`tools/plus/seriell_datei.py` schickt eine Datei von 64 KB mit allen 256 Byteswerten ueber tty1 (X6) in beide Richtungen (8N1 + RTS/CTS, Raw-Modus).  Beim Bau des Pruefstands zeigten sich Eigenschaften der
+Strecke, die mit mutoscpa und Kernel nichts zu tun haben und die jeder Test mit binaeren Daten beachten muss:
+
+* **Telnet NVT:** ohne die Option BINARY verwirft der Emulator-Server NUL-Bytes und paart ein einzelnes CR mit NUL (`CR NUL`).  Der Pruefstand antwortet daher auf `WILL/DO BINARY` und `SGA`
+  (`Leitung(binaer=True)` in `tools/plus/seriell_lauf.py`); damit sind NUL und CR Nutzdaten.  Die uebrigen Tests behalten das NVT-Verhalten (`\r\x00` im Puffer).
+* **`stty -tabs` heisst in MUTOS "Tabulatoren durch Leerzeichen ersetzen"** (V7-Bedeutung); fuer binaere Daten gilt `stty raw -echo -crmod tabs width 0 length 0`.  `width` muss 0 sein: `ttyoutput` faltet auch im
+  Raw-Modus nach `t_width` Zeichen eine Zeile.
+* **Vor dem Senden auf den Raw-Modus warten:** wartet der Host nur auf `# `, trifft der Datenstrom die noch gekochte Leitung (Zeilenbearbeitung, Echo, Shell als Leser).  Der Pruefstand startet ein Skript
+  (`/mnt/r.sh`, Zeilen ueber 40 Zeichen sind wegen des Eingabepuffers ohnehin zu vermeiden), das nach `stty raw` eine Markendatei ausgibt; erst danach sendet der Host.
+* **`dd` zaehlt bis 32767** (`argument 65536 out of range`): vier Laeufe zu 16384 Bytes, `bs=1`.
+* **Echo ist kein gueltiger Pruefer bei voller Leitungsgeschwindigkeit:** der Ausgabekanal verwirft Echo, wenn die Ausgabewarteschlange voll ist (Eigenschaft von V7).  Geprueft wird daher mit `dd` in eine Datei und `cmp`.
+* **RTS-Reaktion des Partners:** der Host darf nur wenige Zeichen auf dem Weg haben, wenn mutoscpa RTS senkt (`sende_gebremst`: 2 Zeichen je 5120 Zyklen); der Emulator meldet RTS in `serial_status(i).rts`.
+* **Der Rechner war waehrend der Messungen durch andere Auftraege ausgelastet** (Last 20..40): die 120-s-Grenze von `cparun` beim Bau der Bootdiskette schlug mehrfach zu; `work/l4/retry.sh` wiederholt.
+
+**Ergebnis Richtung Gast -> Host (Phase A):** 65536 Byte, alle 256 Werte, **bitgleich**, 246 Mio. Zyklen = 100 s = **~650 Byte/s** (Leitung 960 Byte/s: der Kernel gibt die Ausgabe in Bloecken zu 80 Byte an mutoscpa).
+**Richtung Host -> Gast (Phase B):** alle 65536 Byte gesendet, die vier `dd`-Laeufe enden, `V_VERLUST` 0, Zaehler `V_CPUSH` = `V_CPOP` (mutoscpa verliert nichts, Kernel und `dd` bekommen alles);
+mit `dd bs=1` als Leser ~175 Byte/s (Leser-begrenzt, RTS haelt den Host an).  Der Vergleich mit `cmp` auf dem Gast ist noch nicht abgeschlossen (offener Punkt: ob die letzten Bytes einer Uebertragung ohne weitere Eingabe ankommen;
+`EING_RZ` liefert den Ringinhalt auch bei weniger als 64 Zeichen sofort, das zeigen die Anmeldung (5 Zeichen) und die Buendel von 64 Zeichen; die Pruefung mit 10 Bytes folgt als Test).
+

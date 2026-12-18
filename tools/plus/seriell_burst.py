@@ -78,7 +78,7 @@ def messen(arbeit, kernel, groessen, leitungen, io_quelle=None, com=None, melde=
             for n in groessen:
                 l.puffer.clear()
                 if leser == "sleep":                            # nobody reads: pure interrupt and ttyinput cost (one burst per boot, the shell stays blocked)
-                    cmd = b"/bin/stty raw -echo length 0;/usr/bin/sleep 300\r"
+                    cmd = b"/bin/stty raw -echo length 0;/bin/cat >/dev/null\r"
                 else:
                     cmd = ("/bin/stty raw -echo length 0;/mnt/dd of=/tmp/rx%d bs=1 count=%d\r" % (li, n)).encode()
                 for i in range(0, len(cmd), 12):                # a long line typed at once would overflow the old ring itself
@@ -123,6 +123,48 @@ def messen(arbeit, kernel, groessen, leitungen, io_quelle=None, com=None, melde=
     finally:
         g.ende()
     return res
+
+
+def echo_pruefen(arbeit, kernel, daten, leitungen, io_quelle=None, com=None, raw=True):
+    """Raw mode with echo: every byte the line receives comes back through the kernel.  Send `daten` in one burst per line and return, per line,
+    (echo == daten, received echo).  Proves order and integrity of the receive path (and the transmit path of the echo) for the given bytes.
+    `daten` must not contain CR/LF/TAB when the tty maps them (`stty raw -crmod -tabs` is set here), nor the characters of the line editing in cooked mode."""
+    wurzel = W.patch(emu.mutos_disk("a5120_mutos8000_root_mfm.hfe"), os.path.join(arbeit, "root.hfe"))
+    g = S.Gast(os.path.join(arbeit, "g"), kernel, {"x": b"x\n"}, wurzel=wurzel, io_quelle=io_quelle, com=com)
+    erg = {}
+    try:
+        g.boot()
+        ls = [g.leitung(0), g.leitung(1)]
+        g.anmelden()
+        g.e.key_press(ord("z"), False, True)
+        g.laufe(300_000)
+        g.e.key_release(ord("z"))
+        g.laufe(300_000)
+        g.warte_bis(lambda: all(b"login: " in bytes(l.puffer) for l in ls), 3_000_000_000)
+        for l in ls:
+            l.puffer.clear()
+            l.sende(b"root\r")
+        g.warte_bis(lambda: all(b"# " in bytes(l.puffer) for l in ls), 3_000_000_000)
+        for li in leitungen:                                     # the shell of each line stays blocked in sleep (no way back to cooked mode)
+            l = ls[li]
+            l.puffer.clear()
+            cmd = b"/bin/stty raw -crmod -tabs echo length 0;/bin/cat >/dev/null\r"
+            for i in range(0, len(cmd), 12):
+                l.sende(cmd[i:i + 12])
+                g.laufe(500_000)
+        g.laufe(250_000_000)
+        for li in leitungen:
+            ls[li].puffer.clear()
+        for li in leitungen:                                    # both lines at the same time
+            ls[li].sende(daten)
+        ziel = len(daten)
+        g.warte_bis(lambda: all(len(ls[li].puffer) >= ziel for li in leitungen), 14_000_000_000, was="echo of %d bytes" % ziel)
+        g.laufe(50_000_000)
+        for li in leitungen:
+            erg[li] = (bytes(ls[li].puffer) == daten, bytes(ls[li].puffer))
+    finally:
+        g.ende()
+    return erg
 
 
 if __name__ == "__main__":

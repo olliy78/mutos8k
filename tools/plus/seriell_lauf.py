@@ -53,7 +53,8 @@ def binding():
 class Leitung:
     """Telnet client on one serial line of the emulator (server role there).  Strips Telnet commands, keeps everything received in `puffer`."""
 
-    def __init__(self, port):
+    def __init__(self, port, binaer=False):
+        self.binaer = binaer          # answer the BINARY / SGA offers of the emulator: then a NUL is data and a CR is not padded (RFC 856)
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=5)
         self.sock.setblocking(False)
         self.puffer = bytearray()
@@ -94,7 +95,13 @@ class Leitung:
                 if i + 2 >= len(d):
                     self._rest = d[i:]
                     return
-                i += 3          # options are not answered (the emulator needs no negotiation, checked in the run)
+                if self.binaer and d[i + 2] in (0, 3):                  # BINARY, SUPPRESS-GO-AHEAD: agree
+                    antwort = {WILL: DO, DO: WILL}.get(d[i + 1])
+                    if antwort is not None:
+                        self.sock.setblocking(True)
+                        self.sock.sendall(bytes([IAC, antwort, d[i + 2]]))
+                        self.sock.setblocking(False)
+                i += 3          # other options are not answered (the emulator needs no negotiation, checked in the run)
             elif d[i + 1] == SB:
                 j = d.find(bytes([IAC, SE]), i)
                 if j < 0:
@@ -109,6 +116,25 @@ class Leitung:
         self.sock.setblocking(True)
         self.sock.sendall(bytes(daten).replace(bytes([IAC]), bytes([IAC, IAC])))
         self.sock.setblocking(False)
+
+    def sende_gebremst(self, g, i, daten, stueck=8, zyklen=19_000, rts=True, max_zyklen=4_000_000_000):
+        """Send `daten` the way a peer with RTS/CTS flow control does: a piece of `stueck` bytes every `zyklen` machine cycles (~ line speed at 9600 baud: 8 bytes
+        per 20 480 cycles), and only while the guest holds RTS (emulator serial status of line i; `rts=False` ignores it).  Returns (cycles used, number of pieces
+        that had to wait for RTS)."""
+        pos = 0
+        warte = 0
+        z = 0
+        while pos < len(daten):
+            if rts and not g.e.serial_status(i).rts:
+                warte += 1
+            else:
+                self.sende(daten[pos:pos + stueck])
+                pos += stueck
+            g.laufe(zyklen, chunk=zyklen)
+            z += zyklen
+            if z > max_zyklen:
+                raise TimeoutError("sent %d of %d bytes" % (pos, len(daten)))
+        return z, warte
 
     def zu(self):
         try:
@@ -240,8 +266,8 @@ class Gast:
         self.tippe("/etc/mount /dev/rk1 /usr;/etc/mount /dev/rk3 /mnt;/etc/mount /dev/rk0 /tmp;cd /mnt;PATH=/bin:/usr/bin:/mnt\r")
         self.laufe(150_000_000)
 
-    def leitung(self, i):
-        l = Leitung(self.ports[i])
+    def leitung(self, i, binaer=False):
+        l = Leitung(self.ports[i], binaer)
         self.leitungen.append(l)
         return l
 
