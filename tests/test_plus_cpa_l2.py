@@ -59,7 +59,12 @@ def test_platz_in_mutoscpa():
     """The image did not grow: the segments end where they ended, CFGTAB is still at the address M8KBOOT knows (build.py --check), and the room that is
     left is reported by the print below (-s)."""
     import cpa_disk
-    b = cpa_disk._build()
+    try:
+        b = cpa_disk._build()
+    except SystemExit as e:         # exit 77: M80/emulator tool chain missing (CLAUDE.md: skip, not fail)
+        if e.code == 77:
+            pytest.skip("CP/M tool chain missing")
+        raise
     m = b.marken()
     print("room left: segment 9000H %d B, segment 9400H %d B, filler behind the sender of channel B %d B"
           % (0x9400 - m["SEG9000E"], 0xA400 - m["SEG9400E"], 36))
@@ -102,8 +107,8 @@ def _cmd_datei(name):
     import gast_as
     import gastbau
     sub = "etc/" if name == "mknod" else "bin/"
-    d = os.path.join(os.environ.get("TMPDIR", "/tmp"), "l2cmd_%d" % os.getpid())
-    os.makedirs(d, exist_ok=True)
+    import tempfile
+    d = tempfile.mkdtemp(prefix="l2cmd_")        # fresh directory per call: the DiskTool refuses to overwrite
     subprocess.run([gast_as.disktool(), "get", gast_as.disk(gastbau.CMD_HFE), sub + name, "--to", d], check=True, stdout=subprocess.DEVNULL)
     return open(os.path.join(d, sub + name), "rb").read()
 
