@@ -48,6 +48,12 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
   Prozessabbilder aus, aber nur in ihrer tatsaechlichen Groesse (Daten + Stapel + u, gemeinsamer Text einmal), keine Seiten; die Disketten haben 244/256/414 Bloecke (122..207 KB).
   Typ-4-Wurzel damit *Vorschlag*: Dateisystem 14 336 Bloecke, `swplo` 14336, `nswap` 2048 (in P1 festlegen).
 
+* **Belegung (2026-12-18):** `rk` mit 8 Einheiten -- 0..3 Disketten, 4..7 Plattenpartitionen.  **Erste Partition: `/` + Swap** (vollstaendiges System wie auf den Disketten,
+  ~7 MB Dateisystem; Compiler, `nroff`, Bibliotheken bleiben an ihren V7-Pfaden `/lib`, `/usr/lib`, weil `cc`/`nroff` sie fest kennen).  **Zweite Partition: `/usr2`** (Zusatz- und eigene
+  Programme, `/usr2/bin` im `PATH` ueber `.profile`), fest eingehaengt in `/etc/rc`.  Mindestens zwei weitere Partitionen frei nach Wunsch, von Hand eingehaengt (z. B. `/usr/src`,
+  `/usr/doc`, `/mnt`).  Kein `/var` (V7: Spool und Protokolle unter `/usr`).
+* **Vorbereitete Verzeichnisse** auf der Plattenwurzel: `/mnt/rk0` .. `/mnt/rk3` fuer die Disketten, `/usr2`, die Einhaengepunkte als leere Verzeichnisse.
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
