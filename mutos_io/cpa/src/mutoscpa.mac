@@ -1665,6 +1665,8 @@ SIO_BYTE:
 	OR A
 	RET
 SB_ERR:
+	LD HL,V_TXERR		; statistics (plan 65 L4): transmit requests ended with an error (Tx buffer not empty)
+	INC (HL)
 	LD A,0C0H
 	LD D,(IY+9)
 	LD E,(IY+8)
@@ -1793,7 +1795,7 @@ V_SIOB_IY2:
 	DB	00H,00H
 V_SIOB_RUECK:
 	DB	00H,00H
-	FILLFF	19
+	FILLFF	15
 ; ==========================================================================
 ; CP/A support (plan 48 C3.2): BIOS jump list, console output/input, fatal halt
 ; ==========================================================================
@@ -3702,10 +3704,16 @@ HSP_AUS:
 	LD A,(TAB_SIO_A+4)
 HSP_WR5:
 	LD E,A
+	LD A,I			; P/V = IFF2: remember whether interrupts were enabled (the BIOS CONST of ISR_TAKT may enable them)
+	PUSH AF
+	DI			; between the two OUTs a SIO interrupt would read RR5 instead of RR0 (garbage: "Tx buffer not empty": the transmit request is aborted)
 	LD A,05H
 	OUT (51H),A
 	LD A,E
 	OUT (51H),A
+	POP AF
+	RET PO
+	EI
 	RET
 ; RTS_AUS: drop RTS of tty1 (handshake on only); V_RTS1 = 0, so that HS_PRUEF raises it again as soon as the ring is <= 128 characters.  Changes AF DE.
 RTS_AUS:
@@ -3738,6 +3746,8 @@ HS_TICK:
 	LD (V_RTSW),A
 	RET
 V_RTSW:
+	DB	00H
+V_TXERR:
 	DB	00H
 V_CPUSH:
 	DW	0000H

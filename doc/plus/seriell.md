@@ -225,3 +225,15 @@ Strecke, die mit mutoscpa und Kernel nichts zu tun haben und die jeder Test mit 
 mit `dd bs=1` als Leser ~175 Byte/s (Leser-begrenzt, RTS haelt den Host an).  Der Vergleich mit `cmp` auf dem Gast ist noch nicht abgeschlossen (offener Punkt: ob die letzten Bytes einer Uebertragung ohne weitere Eingabe ankommen;
 `EING_RZ` liefert den Ringinhalt auch bei weniger als 64 Zeichen sofort, das zeigen die Anmeldung (5 Zeichen) und die Buendel von 64 Zeichen; die Pruefung mit 10 Bytes folgt als Test).
 
+### 2.7 Plan 65 L4: Fehler "Sendeauftrag bricht ab" beim RTS-Schreiben (gefunden und behoben, *gemessen* 2026-12-18)
+
+Phase A des 64-KB-Pruefstands (Gast -> Host, 8N1 + RTS/CTS) verlor bei 5 von 11 Laeufen 60..140 Byte in ein bis zwei Luecken (immer an denselben Stellen: Versatz 1510 bzw. 35891 -- der Ablauf ist im Emulator reproduzierbar).
+Beweisfuehrung:
+
+* **Nicht der Host:** die Zahl der Bytes, die der Emulator vom SIO des Gastes uebernahm (`serial_status(0).bytes_gesendet`), war gleich der Zahl, die der Telnet-Leser des Hosts erhielt (z. B. 65569 = 65569).  Der Gast hat die Bytes nie gesendet.
+* **Nicht der Kernel:** der Kernel uebergab die ganzen 65536 Byte; neuer Zaehler `V_TXERR` in `mutoscpa` (Sendeauftraege, die mit "Tx-Puffer nicht leer" endeten, `SB_ERR`) zeigte in den fehlerhaften Laeufen **2**, in den guten 0: mit jedem Fehler wird der Rest des 80-Byte-Blocks verworfen.
+* **Nur mit RTS/CTS:** dieselbe Strecke mit 8N1 **ohne** Handshake: 4 von 4 Laeufen bitgleich, `V_TXERR` 0.
+* **Ursache:** `HS_PRUEF` schreibt WR5 (RTS) mit `OUT (51H),05H` und `OUT (51H),WR5`.  Wird dazwischen eine SIO-Unterbrechung bedient (die BIOS-Tastenabfrage in `ISR_TAKT` gibt Unterbrechungen frei), liest die Tx-ISR mit `IN A,(51H)` nicht RR0 sondern das
+  ueber den Zeiger gewaehlte Register und sieht "Puffer nicht leer".  Behoben: die beiden `OUT` stehen unter `DI` (Zustand von IFF2 wird mit `LD A,I` gesichert und wiederhergestellt).
+* **Nach der Korrektur:** 6 Laeufe Phase A bitgleich, 65536 Byte in 100 s (~650 Byte/s), `V_TXERR` 0.
+

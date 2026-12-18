@@ -79,6 +79,7 @@ def uebertragen(arbeit, kernel, com, rts=True, io_quelle=None, laenge=LAENGE, ph
         if "tx" in phasen:
             # --- guest -> host
             l1.puffer.clear()
+            basis_tx = g.e.serial_status(0).bytes_gesendet          # what the emulator took from the guest SIO so far
             tippe(raw + b";/bin/cat /mnt/daten;/bin/stty -raw echo crmod\r")
             g.warte_bis(lambda: bytes(l1.puffer).count(daten[:32]) >= 1, 3_000_000_000, was="start of the data from the guest")
             i0 = bytes(l1.puffer).find(daten[:32])
@@ -88,9 +89,20 @@ def uebertragen(arbeit, kernel, com, rts=True, io_quelle=None, laenge=LAENGE, ph
                 for x in g.leitungen:
                     x.lies()
             erg["tx_zyklen"] = c
+            g.laufe(200_000_000)
+            st = g.e.serial_status(0)
+            erg["emu_gesendet"] = st.bytes_gesendet - basis_tx          # bytes the guest SIO sent (emulator count) since the command
+            erg["host_empfangen"] = len(l1.puffer)
+            erg["tx_fehler"] = g.e.mem_read(SB._marken()["V_TXERR"])     # mutoscpa: transmit requests ended with "Tx buffer not empty"
             buf = bytes(l1.puffer)
             i = buf.find(daten[:32])
             erg["tx_ok"] = i >= 0 and buf[i:i + laenge] == daten
+            if i >= 0 and not erg["tx_ok"]:
+                x = buf[i:]
+                k = next((k for k in range(min(len(x), laenge)) if x[k] != daten[k]), None)
+                erg["tx_erste_abweichung"] = k
+                if k is not None:                       # length of the gap: the smallest g with x[k:] == daten[k+g:]
+                    erg["tx_luecke"] = next((g_ for g_ in range(1, 600) if x[k:k + 64] == daten[k + g_:k + g_ + 64]), None)
             open(os.path.join(arbeit, "tx.bin"), "wb").write(buf)
             erg["tx_bytes"] = len(buf) - i if i >= 0 else 0
             g.laufe(400_000_000)

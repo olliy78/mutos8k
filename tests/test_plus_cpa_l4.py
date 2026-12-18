@@ -220,3 +220,22 @@ def test_zehn_bytes_kommen_ohne_weitere_eingabe_an(tmp_path):
         pytest.skip(str(e))
     for li, (ok, got) in erg.items():
         assert ok, (li, got)
+
+
+@gast
+def test_datei_64k_beide_richtungen_8n1_rtscts(tmp_path):
+    """64 KB with all 256 byte values over tty1 (X6), 8N1 + RTS/CTS, raw mode, bit-identical in both directions (guest -> host: host compares; host -> guest: dd to files, `cmp`
+    on the guest; the host honours RTS).  About 10 minutes of wall clock."""
+    import emu
+    if emu.fehlt():
+        pytest.skip("emulator project missing")
+    import seriell_datei as D
+    import seriell_lauf as S
+    com = D.com_8n1((PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").read_bytes())
+    try:
+        erg = D.uebertragen(str(tmp_path / "d"), _kern3(), com)
+    except S.Fehlt as e:
+        pytest.skip(str(e))
+    assert erg["tx_ok"], erg
+    assert erg["rx_ok"], erg
+    print("throughput guest->host %.0f B/s, host->guest %.0f B/s (dd bs=1 bound)" % (65536 / (erg["tx_zyklen"] / 2457600), 65536 / (erg["rx_zyklen"] / 2457600)))
