@@ -171,3 +171,27 @@ def test_messung_standardbereich_folgt_dem_layout():
         p = PROJECT_ROOT / "disks" / "gebaut" / ("mutos_1216.plus-" + name)
         if p.is_file():
             assert M.bss_ende(p.read_bytes()) == ende, name
+
+
+def test_postfach_folgt_dem_kernelabbild():
+    """plan 65 L1 moved the disk mailbox (E802 with all switches on -> E838).  seg0karte.postfach(kern) must take it from the image
+    (the `ld rN,#_rkmbox` of rkstart): an older plus kernel (plus-u3, E802) watched at E838 gave an empty request list (test_plus_fpanw swap)."""
+    import sys
+    sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+    import seg0karte as s
+    neu = [x for n, x, _ in s.layout(s.schalter()) if n == "_rkmbox"][0]
+    alt = [x for n, x, _ in s.layout(s.AN) if n == "_rkmbox"][0]
+    assert (alt, neu) == (0xE802, 0xE838)
+    def bild(adr):
+        b = bytearray(0x1000)
+        b[0x300:0x300 + len(s.NEU_KENNUNG)] = s.NEU_KENNUNG
+        b[0x800:0x804] = b"\x21\x03" + adr.to_bytes(2, "big")
+        b[0x900:0x902] = (0xE802 if adr != 0xE802 else 0xE838).to_bytes(2, "big")    # a plain data word must not count
+        return bytes(b)
+    assert s.postfach(bild(0xE802)) == (0xE802, 0xE802 + 13)
+    assert s.postfach(bild(0xE838)) == (0xE838, 0xE838 + 13)
+    assert s.postfach(bytes(0x1000)) == (s.ALT_POSTFACH, s.ALT_POSTFACH + 13)       # original layout
+    gebaut = PROJECT_ROOT / "disks" / "gebaut"
+    for name, adr in (("mutos_1216.plus-u3", 0xE802), ("mutos_1216.plus-l1kopt", 0xE838)):
+        if (gebaut / name).exists():
+            assert s.postfach((gebaut / name).read_bytes())[0] == adr, name

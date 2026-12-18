@@ -45,8 +45,26 @@ def layout_neu(kern):
 def postfach(kern=None, abs_s=None):
     """Disk mailbox (struct rkmbx, 14 bytes): (first, last) address.  Without `kern` the layout of the checked-in abs.s; with a kernel image
     (bytes) the layout of that kernel (the regression set also runs the original kernel, whose mailbox is at D532)."""
-    a = adresse("_rkmbox", abs_s) if kern is None or layout_neu(kern) else ALT_POSTFACH
+    if kern is not None and not layout_neu(kern):
+        a = ALT_POSTFACH
+    else:
+        a = adresse("_rkmbox", abs_s)
+        if kern is not None:
+            a = _postfach_im_bild(kern, a)
     return a, a + 13
+
+
+def _postfach_im_bild(kern, vorgabe):
+    """plan 65 L1 moved the mailbox with the switches (E838 in the plus build, E802 with all switches on = plus kernels before L1).
+    rkstart loads its address with `ld rN,#_rkmbox` (21 0N hi lo); take the candidate the image really loads, else `vorgabe`."""
+    kand = []
+    for c in (schalter(), AN):
+        a = [x for n, x, _ in layout(c) if n == "_rkmbox"][0]
+        if a not in kand:
+            kand.append(a)
+    zahl = {a: len(re.findall(b"\x21[\x00-\x0f]" + re.escape(a.to_bytes(2, "big")), kern)) for a in kand}
+    best = max(kand, key=lambda a: zahl[a])
+    return best if zahl[best] else vorgabe
 
 
 def postfach_aus_log(log):
