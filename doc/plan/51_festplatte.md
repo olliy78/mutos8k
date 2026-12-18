@@ -54,6 +54,10 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
   `/usr/doc`, `/mnt`).  Kein `/var` (V7: Spool und Protokolle unter `/usr`).
 * **Vorbereitete Verzeichnisse** auf der Plattenwurzel: `/mnt/rk0` .. `/mnt/rk3` fuer die Disketten, `/usr2`, die Einhaengepunkte als leere Verzeichnisse.
 
+* **Start (2026-12-18):** P6 (Start ohne Diskette) ist **Ziel**, nicht optional: der Emulator hat ein ROM, das direkt von der Platte startet -> Entwicklungssystem im Emulator ohne
+  Diskettenwechsel (CP/A, `M8KBOOT`, Kernel auf der ersten GIDE-Partition; Wurzel = Einheit 4).  Reihenfolge P5 (Wurzel auf der Platte, Start noch von Diskette) -> P6.
+  Der echte A5120.16 des Projektinhabers hat (noch) keine GIDE: fuer ihn wird zu Meilensteinen ein **Diskettensatz** erzeugt (wie heute, `tools/disks`).
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
@@ -63,6 +67,6 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 | P3 | Kernel: Einheiten und Groessen fuer die Platte, Geraeteknoten | `mkfs` auf der Platte, einhaengen, schreiben, nach Neustart lesen |
 | P4 | Werkzeuge fuer 16 384 Bloecke (`icheck`, `ncheck`, `dcheck`, `df`, `mkfs`) | Gast-Tests auf voller Platteneinheit |
 | P5 | Wurzel und Swap auf der Platte, Bau einer Plattenwurzel (`tools/disks`) | Boot mit Plattenwurzel, Arbeitstests, Swap unter Last |
-| P6 | (optional) Start ohne Diskette: CP/A von der Platte, Lader und Kernel auf C: | Kaltstart nur mit Platte bis `login:` |
+| P6 | Start ohne Diskette (Ziel, Emulator-ROM): CP/A von der Platte, Lader und Kernel auf C: | Kaltstart nur mit Platte bis `login:` |
 
 Alle Aenderungen in `doc/plus/abweichungen.md`.  Emulatorarbeiten (z. B. DiskTool fuer MUTOS-Dateisysteme in GIDE-Laufwerken) gehoeren nach `a5120emu`.
