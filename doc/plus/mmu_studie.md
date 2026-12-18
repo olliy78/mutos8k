@@ -755,6 +755,34 @@ und die Textgroesse ablesen: liegt sie unter 64 KB, ist `vi` mit `E811` erreichb
 `vi`/`ex`, `csh`, `Mail`, Pascal, INGRES, `pcc`/`f77`.  Dafuer reicht Hardware fuer getrennte I/D (Variante B genuegt schon, C ist besser) und Kernelstufe M3;
 Datenfenster, Overlays und segmentierte Programme (5.3-5.5) sind dafuer nicht noetig.
 
+### 5.6a 2.11BSD-Programme mit Overlays (Auswertung 2026-12-18)
+
+**Quelle (gelesen):** Makefiles des 2.11BSD-Quellbaums, Spiegel `https://github.com/RetroBSD/2.11BSD` (Ausschnitt nur der Makefiles, Scratchpad, nicht eingecheckt),
+gesucht nach `ld -Z` (Overlay-Gruppe; `-Y` beendet die Overlays); `README` des Baums; `ld(1)` von 2.11BSD.  Overlayzahl = Zahl der `-Z`-Gruppen der Bindezeile.
+
+| Programm | Overlays | Art | Bemerkung |
+|---|---|---|---|
+| `ex`/`vi` | 2 mit getrennter I/D, 5 ohne | Editor | zwei Bindevarianten im Makefile (`SEPFLAG`) |
+| `csh` | 2 | Shell | README: auch auf I/D-Maschinen mit Overlays |
+| `tcsh` | 7 | Shell | |
+| `sendmail` | 3 | Mailserver | README: laeuft nur mit getrennter I/D |
+| `f77` (`f77pass1`) | 2 mit I/D, 6 ohne | Fortran-77-Compiler | |
+| `pi` (Berkeley Pascal) | 6 | Pascal-Uebersetzer | |
+| `ccom` (`pcc`) | 2 | C-Compiler Pass 1 | |
+| `uucico` | 2 | UUCP | |
+| `named` | 2, nur mit DEBUG und STATS | DNS (BIND) | sonst ohne Overlays |
+| `jove` | 5 | Editor (Emacs-artig) | Beitrag (`usr/new`) |
+| `kermit` 5A | 4 | Dateiuebertragung | Beitrag, Columbia-Lizenz |
+| `rn`, `notes` | je 2 | News, Diskussion | Beitraege |
+| `hack`, `phantasia`, `warp` | 5, 3, 3 | Spiele | |
+
+Nicht dabei: INGRES (kein Overlay-Makefile in 2.11BSD), Franz Lisp (README: nicht auf das neue System umgestellt).  Getrennte I/D senkt die Overlayzahl (`ex` 5 -> 2,
+`f77` 6 -> 2); mit dem Mapper waeren meist die I/D-Varianten zu bauen.  Daten bleiben bei 64 KB je Programm.
+
+**Entscheidung des Projektinhabers (2026-12-18):** fuer MUTOS-plus ist es **zulaessig, Software ausserhalb von V7 zu ergaenzen** (2BSD und Beitraege; Lizenz je Paket pruefen
+und in `LICENSE` vermerken).  Die Auswahl richtet sich nach dem Datentraeger: was auf Disketten passt, wird gesondert festgelegt; ein umfangreiches System ist erst mit Festplatte
+(Plan 51, GIDE) sinnvoll.
+
 ## 6. Vorschlag Stufen (je mit Test, Regel mutos-plus)
 
 | Stufe | Inhalt | Nachweis |
