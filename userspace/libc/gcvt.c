@@ -1,6 +1,9 @@
 /*
  * gcvt  - Floating output conversion to
  * minimal length string
+ *
+ * mutos-plus (plan 64, doc/plus/gleitkomma.md 8.4): the exponent has three digits from 100 on.  V7 writes exactly two (decpt/10+'0',
+ * decpt%10+'0'), so 1e100 came out as 1e+:0 and 1e-300 as 1e-N0.
  */
 
 char	*ecvt();
@@ -33,6 +36,10 @@ char *buf;
 			*p2++ = '-';
 		} else
 			*p2++ = '+';
+		if (decpt >= 100) {
+			*p2++ = decpt/100 + '0';
+			decpt %= 100;
+		}
 		*p2++ = decpt/10 + '0';
 		*p2++ = decpt%10 + '0';
 	} else {
