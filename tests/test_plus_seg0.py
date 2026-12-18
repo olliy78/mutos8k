@@ -167,10 +167,13 @@ def test_messung_standardbereich_folgt_dem_layout():
     # the old fixed default (D8A0..EB7F) is gone: with the plus build of plan 65 L1 it lies inside the fixed block (E672 and up)
     assert seg0karte.block_start(seg0karte.schalter()) < 0xEB7F
     # against the real kernels when present: the BSS end of the guest build logs (doc/plus/speicher_seg0.md 10a)
-    for name, ende in (("l1o", 0xCD14), ("l1kopt", 0xC8C6)):
+    # kernels built before plan 65 L4 lack the L4 BSS objects (_ttyrx, _ttyibuf: 156 bytes), so they are measured with the BSS of their build
+    vor_l4 = sum(g for n, g in kopt_zaehlen.bss_liste() if n not in ("_ttyrx", "_ttyibuf"))
+    assert bss - vor_l4 == 0x1C + 0x80
+    for name, ende, summe in (("l1o", 0xCD14, vor_l4), ("l1kopt", 0xC8C6, vor_l4), ("l4kopt", 0xCAB4, bss)):
         p = PROJECT_ROOT / "disks" / "gebaut" / ("mutos_1216.plus-" + name)
         if p.is_file():
-            assert M.bss_ende(p.read_bytes()) == ende, name
+            assert M.bss_ende(p.read_bytes(), summe) == ende, name
 
 
 def test_postfach_folgt_dem_kernelabbild():

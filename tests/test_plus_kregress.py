@@ -493,6 +493,24 @@ def test_pstat_p_lage_maskiert_adressabhaengige_spalten():
     assert kregress.normalisieren(t, a.replace(" 14 2 ", " 15 2 "), True) != kregress.normalisieren(t, a, True)   # NI still compared
 
 
+def test_referenz_plus_maskiert_adressabhaengige_spalten():
+    """Plan 65 L4 moved the BSS by 156 bytes: in stage 2 `pp` showed init with a nonzero LINK (another sleeper in its slpque hash chain).
+    Against reference plus the LAGE masks apply always; against the original reference the column is still compared."""
+    import kregress
+    import kregress_katalog as kat
+    t = [x for x in kat.katalog() if x["name"] == "pp"][0]
+    # raw `pstat -p` of the stage-2 run of the L4 kernel (sha256 6e38118d...)
+    ist = ("4 processes\n LOC S  F PY  SIG UI TI CP NI PGR  PI PPI ADD SIZ  WCH LINK TEXT CLKT\n"
+           "9C24 1  3  0    0  0 7F E3 14   0   0   0   0   0 88E0    0    0     0\n"
+           "9C40 1  0 1E    0  0 7F  0 14   0   1   0  2B 100 9C40    0    0     0\n"
+           "9C5C 1  1 1E    0  0 7F  0 14   2   2   1 100 100 9C5C 9C40    0     0\n"
+           "9C78 3  1 32    0  0  C  2 14   2  57   2 200 100    0    0    0     0\n")
+    assert kregress.bewerten_test(t, "plus", {"pp": ist.encode()})[0] == "gleich"
+    assert kregress.bewerten_test(t, "original", {"pp": ist.encode()})[0] == "ABWEICHUNG"
+    siz = ist.replace(" 100 100 9C5C", " 100  40 9C5C")                 # SIZ is not address-derived: still a deviation under plus
+    assert kregress.bewerten_test(t, "plus", {"pp": siz.encode()})[0] == "ABWEICHUNG"
+
+
 def test_bau_fehler_erkennt_unbrauchbare_programme():
     """kregress bauen must not store a binary when cc/as/ld reported errors (a kfp with undefined symbols was stored once, plan 64 U2)"""
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
