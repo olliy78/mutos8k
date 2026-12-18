@@ -12,7 +12,7 @@ Die Abschnitte 1 bis 5 dokumentieren den Weg der Studie; verbindlich ist dieser 
 1. **Ziel:** zuschaltbare Trennung von Programm und Daten (`E811`, wie PDP-11 `411`) **plus bedarfsgenaue Belegung** (4-KB-Seiten), damit grosse V7/2BSD-Programme
    (`vi`/`ex`, `csh`, INGRES, volle `yacc`/`lex`-Tabellen, 5.6) laufen.  Segmentierte Programme, Xenix-artige Speichermodelle: kein Ziel.
 2. **Hardware:** **Abbildungs-SRAM ("Mapper")**, Abschnitt 4.7: SRAM 32K x 8 (Index Kontext/I-D/Segment/A15..A12 -> 4-KB-Seite), 74HCT273 (Kontext, `MAPEN`,
-   `MAPPRG`), 74HCT245, 74HCT244 (Durchreichen), 74HCT00/10; optional zweites SRAM fuer Schutz (`V`/`W`/`X`, Schreibsperre, `SEGT`).  Hauptspeicher 2 x AS6C4008 (512K x 8 SRAM) = 1 MB.
+   Bit 5 frei), Tabelle als Segmente 64..79 im Systembetrieb (4.7.1), 74HCT245, 74HCT244 (Durchreichen), 74HCT00/10; optional zweites SRAM fuer Schutz (`V`/`W`/`X`, Schreibsperre, `SEGT`).  Hauptspeicher 2 x AS6C4008 (512K x 8 SRAM) = 1 MB.
    Alles DIL, kein GAL, Bauteile "praktisch heute" (nachbaufreundlich, nicht zeitgetreu).
 3. **Vertraeglichkeit:** nach dem Ruecksetzen reicht der Mapper durch; das originale MUTOS 8000 und alle EM256-Software laufen unveraendert (4.7).
 4. **Timing:** ohne Wartetakt bei 4 MHz, kleinste Reserve 60 ns (4.8); auch der 55-ns-Mapper-SRAM genuegt.
@@ -305,7 +305,7 @@ Zwei Z8010-Varianten:
 | Bausteine | 3 x Z8010 (48 Pins, NMOS), NBR-Register, 2 x 74HCT85, Auswahl 2-3 Gatter-ICs, Spezial-E/A-/CS-Dekodierung 1, Durchreich-Treiber fuer Systembetrieb 2 x 74HCT244 -> **etwa 10** | 2 x Z8010, Auswahl/Dekodierung 1-2, Treiber 2 -> **etwa 6** | SRAM 1, Kontextregister 74HCT273 1, Datenbustreiber 74HCT245 1, Gatter 1-2 -> **etwa 4-5**, alles kleine Standardteile |
 | Adresspfad der Platine | Z8010 liefert A8..A23 (Basis + Offset-High-Byte): A8..A15 zum Speicher kommen **aus der MMU**, nicht mehr vom Adresslatch; Umbau des Speicher-Adresspfads | wie Z3 | nur A12..A15 + Segment werden ersetzt; A0..A11 unveraendert |
 | Timing | Datenblatt: bis 175 ns, bei 4 MHz ohne Wartetakt (`z8010_mmu.md` §8), in der P8000 erprobt | wie Z3 | SRAM 10-15 ns + Gatter, nach `/AS`; eigene Rechnung noetig, aber grosser Abstand |
-| Programmierung | Spezial-E/A (Status 3); die Karte dekodiert Status 3 heute **nicht** (`a5120_16.md` §7.3) -> neue Dekodierung | wie Z3 | Kontextregister per Standard-E/A; Tabelle beschreiben z. B. per Schreibzugriff im Systembetrieb mit Programmierbit (*Entwurf*) |
+| Programmierung | Spezial-E/A (Status 3); die Karte dekodiert Status 3 heute **nicht** (`a5120_16.md` §7.3) -> neue Dekodierung | wie Z3 | Kontextregister per Standard-E/A; Tabelle im Systembetrieb als Segmente 64..79 les- und schreibbar (4.7.1) |
 | Schutz / Fehler | eingebaut: Grenze, RO, SEGT, SUP (Schreibunterdrueckung), Fehlerregister | wie Z3 | nur mit Zusatz (Gueltig-/Schreibbit + Gatter + SEGT): +1 Gehaeuse; ohne: Abfallseite |
 | Kontextwechsel | keiner noetig: 64 Deskriptoren je MMU, Prozess *i* behaelt Segmentnummer *i* (wie heute `usegm`) | wie Z3 | ein Registerwort |
 | Granularitaet | 256 B (= MUTOS-Klick) | 256 B | 4 KB |
@@ -345,10 +345,10 @@ neuen Platine unveraendert.
 | Nr. | Baustein | Aufgabe |
 |---|---|---|
 | 1 | SRAM 32K x 8, 10..15 ns, 5 V (DIP-28 lieferbar) | Abbildungstabelle: Index = Kontext (4 Bit) + I/D (`INSTR`) + Segment (4 Bit, spaeter fuer segmentierte Programme; nichtsegmentiert konstant) + A15..A12; Ausgang = physische 4-KB-Seite (8 Bit = 1 MB) |
-| 2 | 74HCT273 | Kontextregister: Kontext 0..3, `MAPEN`, Programmierbit `MAPPRG`, 2 frei; RESET16 loescht |
-| 3 | 74HCT245 | Datenbus -> SRAM beim Beschreiben der Tabelle (Kernel im Systembetrieb, `MAPPRG = 1`: ein Schreibzugriff schreibt den Tabelleneintrag statt den Speicher, *Entwurf*) |
+| 2 | 74HCT273 | Kontextregister: Kontext 0..3, `MAPEN` (Bit 4), Bit 5 frei, `PROTEN` (Bit 6), Bit 7 frei; RESET16 loescht |
+| 3 | 74HCT245 | Datenbus <-> SRAM beim Lesen/Schreiben der Tabelle ueber die Segmente 64..79 (4.7.1) |
 | 4 | 74HCT244 | Durchreichen bei `MAPEN = 0` oder Systembetrieb |
-| 5 | 74HCT00 oder 74HCT10 | `/OE`-Auswahl SRAM/244, `/WE` des SRAM, E/A-Dekodierung des Kontextregisters |
+| 5 | 74HCT00 oder 74HCT10 | `/OE`-Auswahl SRAM/244, `/WE` des SRAM, E/A-Dekodierung des Kontextregisters, Erkennung Tabellenfenster (SN6 im Systembetrieb), I/D-Indexbit aus A11 statt `INSTR` im Fenster |
 | 6 (optional, Schutz) | zweites SRAM 32K x 8 + freie Gatter aus 5 | Bits `V` (gueltig), `W` (beschreibbar), `X` (Warnzone): bei Verstoss `/WE` zum Speicher sperren und `SEGT` an den U8001 (auf der neuen Platine verdrahten); ggf. ein Latch fuer die Fehleradresse (+1) |
 
 Damit **5 Gehaeuse** ohne Schutz, **6 bis 7** mit Schutz; kein GAL.
@@ -358,6 +358,21 @@ das Schutz-SRAM braucht nur 3 Bit Breite (`V`, `W`, `X`), die 5 freien Bits koen
 genuegt 8K x 8 (6264); schnelle 8K-Typen sind aber kaum noch erhaeltlich, schnelle **32K x 8** (z. B. 62256-Bauform mit 10..15 ns, 5 V, DIP-28) gut -> **zweimal derselbe
 32K-x-8-Typ**, A13/A14 auf Masse (oder als Reserve fuer mehr Kontexte).  Massgeblich ist die Zugriffszeit (10..15 ns), nicht die Groesse.  Die Ein-Baustein-Loesung 4.5.1a wird mit dem Mapper ueberfluessig (I/D steckt im Index), bleibt aber als
 Rueckfall, falls der Mapper nicht bestueckt wird.
+
+#### 4.7.1 Zugriff des Kernels auf die Tabelle: eigene Segmente (Entscheidung 2026-12-18)
+
+Ein Programmierbit (`MAPPRG`: solange gesetzt, gehen Schreibzugriffe im Systembetrieb in das SRAM) wurde verworfen: auch `push`, `call` und Interruptrahmen wuerden dann
+im SRAM landen.  Stattdessen ist die Tabelle **im Systembetrieb als Segmente 64..79 ansprechbar**:
+
+* Speicherzyklus im Systembetrieb mit **SN6 = 1** -> nicht der Hauptspeicher, sondern die Mapper-SRAMs.  Segment **64 + s** (SN0..3 = s) ist die Tabelle fuer Zielsegment *s*
+  im **aktuellen Kontext** (Kontextregister).
+* Offset: A15..A12 = Seite, **A11 = I/D** (im Fenster ersetzt A11 das Befehlsabruf-Signal am Index), A0 = 0 (gerades Byte, AD8..15) Seiteneintrag, A0 = 1 Schutzeintrag;
+  Wortzugriff = beide.  Lesen und Schreiben wie gewoehnlicher Speicher, Interrupts und Stapel unberuehrt.
+* Hardware: Indexleitungen wie bei der Uebersetzung (SN0..3, A15..A12, Kontext); dazu ein Gatter fuer "SN6 und Systembetrieb und Speicherzyklus" und eins fuer die Wahl A11/`INSTR`
+  am I/D-Indexbit -- passt in Baustein 5, kein zusaetzliches Gehaeuse.
+* Ohne Mapper bzw. bei `MAPEN = 0`: die Segmente >= 16 verhalten sich wie heute auf der EM1024 (Spiegelung auf `SN & 15`); das originale MUTOS benutzt sie nicht.
+  Das Fenster ist **unabhaengig von `MAPEN`** aktiv, sobald der Mapper bestueckt ist (der Kernel fuellt die Tabelle vor dem Einschalten).  Vertraeglichkeit setzt voraus,
+  dass Original-Software im Systembetrieb nie Segmente >= 64 anspricht (Original-Kernel prueft Speicher nur bis 0x400 Klicks = Segment 0..3); Nachweis in M0.
 
 **Hauptspeicher hinter dem Mapper** (*Vorschlag*, keine Datenblattpruefung in dieser Studie): **statisches RAM statt DRAM**.  Zwei SRAM **512K x 8** (5 V, DIP-32, 55 ns,
 z. B. AS6C4008, neu erhaeltlich) ergeben 512K Worte x 16 Bit = **1 MB**; Adresse A1..A19 (A12..A19 vom Mapper bzw. Durchreichen), je Chip ein `/CE` fuer oberes/unteres Byte
@@ -377,8 +392,7 @@ U8001 (Status 0001) laufen weiter und sind fuer SRAM bedeutungslos.  Paritaet: b
 
 Pruefen beim Entwurf: Eingangspegel der 2,7..5,5-V-SRAMs bei 5 V gegen TTL-Ausgaenge der vorhandenen Karte (VIH), sonst HCT-Treiber dazwischen.
 
-**Offen fuer den Schaltungsentwurf:** Timing A15..A12 nach `/AS` -> SRAM -> Speicher; Pegel von `INSTR`/N/S; E/A-Adresse; ob das Programmierverfahren (Schreibzugriff mit `MAPPRG`)
-mit dem Speichertiming der Platine vertraeglich ist, sonst eigenes Adressregister fuer die Tabelle (+1 bis 2 Gehaeuse).  Emulator: Modell in `k1520emu` *vor* der Platine (Stufe M0, Abschnitt 6).
+**Offen fuer den Schaltungsentwurf:** Timing A15..A12 nach `/AS` -> SRAM -> Speicher; Pegel von `INSTR`/N/S; E/A-Adresse; Zeitverhalten des Tabellenfensters (SRAM-Zugriff statt Speicherzugriff, Hauptspeicher dabei gesperrt).  Emulator: Modell in `k1520emu` *vor* der Platine (Stufe M0, Abschnitt 6).
 
 ### 4.8 Zeitrechnung Mapper + SRAM (2026-12-18)
 
