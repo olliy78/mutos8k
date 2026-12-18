@@ -37,6 +37,17 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
   (8 MB, §3.1) und eine MUTOS-Einheit.  Belegung und Minor-Plan in P1.
 * Ziel der Folgeplaene: **EM1024 + RTC + GIDE**; der Speicher in Segment 0 (nach Plan 62 O2 und Plan 65 L1 rund 6,5 KB Reserve, *Schaetzung*) gilt als ausreichend.
 
+## 3b. Entscheidungen des Projektinhabers (2026-12-18)
+
+* **Geraet (§3.2):** derselbe `rk` mit mehr Einheiten (Disketten 0..3, Plattenpartitionen ab 4); die Tabelle von `M8KBOOT` bei EB80 (`kernel/h/m8kc.h`) waechst von 4 auf 8 Eintraege (Platz in P1 pruefen).
+* **Laufwerkstyp:** eine GIDE-Partition bekommt einen eigenen Typ wie die Disketten (`mu_fmt` 4 = GIDE 8 MB, 16 384 Bloecke); `M8KBOOT` traegt Typ und Blockzahl (`mu_blks`) ein, `mutoscpa` rechnet
+  Bloecke in Sektoren des CP/A-Laufwerks um, der Kernel sieht nur die Blockzahl (`rkblks`).  Ein spaeterer GIDE-Treiber mit groesseren Partitionen bekommt einen neuen Typ, ohne Kernelaenderung,
+  solange die Einheit <= 65 535 Bloecke hat (`mu_blks` 16 Bit, knapp 32 MB).
+* **Zuordnung** MUTOS-Einheit -> CP/A-Laufwerk frei ueber `M8KCFG`, wie bei den Disketten.
+* **Swap hinter dem Wurzeldateisystem** (kein eigenes Laufwerk), wie bei den Disketten ueber `swapcfg` nach dem Typ der Wurzel.  Groesse etwa **1 MB (2048 Bloecke)**: V7 lagert ganze
+  Prozessabbilder aus, aber nur in ihrer tatsaechlichen Groesse (Daten + Stapel + u, gemeinsamer Text einmal), keine Seiten; die Disketten haben 244/256/414 Bloecke (122..207 KB).
+  Typ-4-Wurzel damit *Vorschlag*: Dateisystem 14 336 Bloecke, `swplo` 14336, `nswap` 2048 (in P1 festlegen).
+
 ## 4. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
