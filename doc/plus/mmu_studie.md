@@ -305,7 +305,7 @@ Zwei Z8010-Varianten:
 | Bausteine | 3 x Z8010 (48 Pins, NMOS), NBR-Register, 2 x 74HCT85, Auswahl 2-3 Gatter-ICs, Spezial-E/A-/CS-Dekodierung 1, Durchreich-Treiber fuer Systembetrieb 2 x 74HCT244 -> **etwa 10** | 2 x Z8010, Auswahl/Dekodierung 1-2, Treiber 2 -> **etwa 6** | SRAM 1, Kontextregister 74HCT273 1, Datenbustreiber 74HCT245 1, Gatter 1-2 -> **etwa 4-5**, alles kleine Standardteile |
 | Adresspfad der Platine | Z8010 liefert A8..A23 (Basis + Offset-High-Byte): A8..A15 zum Speicher kommen **aus der MMU**, nicht mehr vom Adresslatch; Umbau des Speicher-Adresspfads | wie Z3 | nur A12..A15 + Segment werden ersetzt; A0..A11 unveraendert |
 | Timing | Datenblatt: bis 175 ns, bei 4 MHz ohne Wartetakt (`z8010_mmu.md` §8), in der P8000 erprobt | wie Z3 | SRAM 10-15 ns + Gatter, nach `/AS`; eigene Rechnung noetig, aber grosser Abstand |
-| Programmierung | Spezial-E/A (Status 3); die Karte dekodiert Status 3 heute **nicht** (`a5120_16.md` §7.3) -> neue Dekodierung | wie Z3 | Kontextregister per Standard-E/A; Tabelle im Systembetrieb als Segmente 64..79 les- und schreibbar (4.7.1) |
+| Programmierung | Spezial-E/A (Status 3); die Karte dekodiert Status 3 heute **nicht** (`a5120_16.md` §7.3) -> neue Dekodierung | wie Z3 | Kontextregister per Spezial-E/A (neue Dekodierung von Status 3, 4.9); Tabelle im Systembetrieb als Segmente 64..79 les- und schreibbar (4.7.1) |
 | Schutz / Fehler | eingebaut: Grenze, RO, SEGT, SUP (Schreibunterdrueckung), Fehlerregister | wie Z3 | nur mit Zusatz (Gueltig-/Schreibbit + Gatter + SEGT): +1 Gehaeuse; ohne: Abfallseite |
 | Kontextwechsel | keiner noetig: 64 Deskriptoren je MMU, Prozess *i* behaelt Segmentnummer *i* (wie heute `usegm`) | wie Z3 | ein Registerwort |
 | Granularitaet | 256 B (= MUTOS-Klick) | 256 B | 4 KB |
@@ -334,9 +334,9 @@ neuen Platine unveraendert.
 2. **Hinter der Segmentweiche, vor dem 8/16-Umschalter A41.**  Der Mapper nimmt die von der Segmentweiche gebildete Segmentnummer (Modus 0, 1 oder 2) und sitzt nur im
    16-Bit-Pfad.  Damit bleiben Modus 0/1 (BIOS-Selbsttests, CP/A-Treiber) und das U880-Fenster (`mutos_io`, Ein-/Auslagern per Mailbox) unberuehrt.
 3. **Eigene E/A-Adresse ohne Ueberschneidung.**  Heute schreibt **jede** U8001-E/A-Adresse mit AD7 = 1 die Register A33 und A35 (`a5120_16.md` §7.3).  Das Kontextregister braucht
-   eine Unterscheidung, z. B. A33/A35 bei AD7 = 1, AD6 = 0 und Mapper bei AD7 = 1, AD6 = 1.  Der Original-Kernel schreibt nur `%0080` (gemessen:
-   `rg -n -i '\b(out|outb)\b' kernel/asm/ref/*.s`, 8 Stellen, alle `%0080`) -> vertraeglich.  **Offen:** welche Ports die U8001-Pruefprogramme der Firmware (`em16abl` u. a.)
-   beschreiben -- vor dem Festlegen der Dekodierung pruefen.
+   eine Unterscheidung.  **Entscheidung 2026-12-18 (4.9): Spezial-E/A** (`SOUTB`, Status 3), das die Karte heute nicht dekodiert -- die Dekodierung von A33/A35 bleibt
+   unveraendert, kein Konflikt mit Standard-E/A-Ports von Kernel (nur `%0080`, gemessen: `rg -n -i '\b(out|outb)\b' kernel/asm/ref/*.s`) oder Pruefprogrammen.
+   (Erster Entwurf war AD7 = 1, AD6 = 1 bei Standard-E/A.)
 4. **Segmente wie EM1024.**  Die Vertraeglichkeit der Speicherausstattung ist schon nachgewiesen: das originale MUTOS bootet auf der EM1024 unveraendert und nutzt Segment 0..3
    (`mem = 196608`, gemessen im Emulator, `doc/referenz/em1024.md` §4, `doc/plus/em1024.md` Tabelle).  Der Mapper aendert daran im Aus-Zustand nichts.
 
@@ -436,6 +436,74 @@ Bedingungen, damit die Rechnung haelt:
 3. Die Mapper-Ausgaenge schalten zwischen SRAM und Durchreich-244 nur mit N/S und `MAPEN`; N/S ist mit dem Status gueltig (>= 50 ns vor `/AS`), das Umschalten (Gatter 15 +
    Freigabe 30 = 45 ns) liegt im selben Fenster wie der Index.
 4. `SEGT` (Schutzverletzung) kann im selben Zyklus gesetzt werden; der U8001 tastet es mit 70 ns Vorlauf an der Taktflanke ab und behandelt es am Befehlsende.
+
+### 4.9 Aufteilung auf Platinen: was auf den EM256-Karten ist und was SRAM einspart (2026-12-18)
+
+**Quellen (gelesen):** Schaltteillisten `~/projects/A5120.16/docs/tiffe/062-9005/Bauteilliste.jpg` (Steuerkarte) und `062-9000/Bauteilliste.jpg` (Speicherkarte EM256),
+Handbuch-Auszug `~/projects/CPA_Workbench/tools/16bitTest/docs/Auszug_Handbuch.md` (III.1, III.2, Steckerbelegung X3/X4), `doc/referenz/a5120_16.md` §7.
+Typzuordnung DDR -> West (*allgemeine Kenntnis*): DL000/002/004/008/010/020/074/123/175 = 74LS00/02/04/08/10/20/74/123/175, D193 = 74193, DL253/257 = 74LS253/257,
+DS8205 = 8205 (1-aus-8), DS8212/8216/8282/8286 = Intel-Bustreiber/-latches, K155RU2 = 74189 (16 x 4 RAM), K155IP2 = 74180 (Paritaet), DL8127 = Taktgenerator (*Annahme*).
+
+**Steuerkarte 062-9005: 48 Schaltkreise** (UB8001, U855-PIO, 46 Logik).  Funktionen (III.1): Takt A55; Statusdecoder A45/A46; Segmentweiche A42 + Umschalter A41;
+Register A33-A36 (DS8212/8282); E/A-Dekoder A14; PIO A32; Attributspeicher A22; Betriebsartensteuerung (A29, A31, A38, A212, A310, A311); RDY-Bildung; Speicherprioritaet
+MEMDI/MDI/MDO; AD-Treiber A52/A43 (8286); **Eigenrefreshgenerator** (A113 7474, A114 74123, Gatter A211; erzeugt bei ausbleibendem `RU` Refreshzyklen und **WAIT** fuer beide CPUs);
+Einzelbefehlszaehler A53/A54.
+
+**Speicherkarte 062-9000: 28 Logikschaltkreise + 36 DRAM** (64K x 1, 4 Bloecke x (8 + Paritaet); die Liste fuehrt den DRAM-Typ U2164 nur unter A1, A2 -- die 36 Stueck nennt das Handbuch
+III.2.3, die 36 Abblockkondensatoren C5 passen dazu).  Funktionen:
+
+| Funktion | Bausteine | mit SRAM |
+|---|---|---|
+| DRAM-Matrix | 36 x 64K x 1 | **2 x AS6C4008** (1 MB) |
+| Zeilen-/Spaltenadressregister RA-8, CA-8, RA-16, CA-16 | A13..A16 (4 x 8282) | ersetzt durch **Adressquellen-Wahl** U880/U8001 fuer 19 Leitungen: ca. 3 x 74HCT573 (U8001, mit `/AS` gelatcht, `/OE`) + 3 x 74HCT244 (U880) -> etwa gleich viele |
+| Ablaufsteuerung RAS/CAS, Verzoegerungsglieder V1/V2 | A22, A32, A34, A35, A36, A43 (teilw.), A45, A54 | **entfaellt** -> 1 Gatter-IC fuer `/CE`, `/OE`, `/WE` je Byte |
+| RAS-Decoder | Gatter in A34/A35 | **entfaellt** (Byteauswahl aus B/W und AOI im selben Gatter-IC) |
+| Refreshzaehler + Refreshadresstreiber | A24, A25 (74193), A26 (8282) | **entfaellt** -- aber `RU` muss weiter kommen, sonst schaltet die Steuerkarte ihren Eigenrefresh mit WAIT ein (s. u.): 1 Zaehler (74HCT4040 an `RFI`) oder Pulsquelle |
+| Paritaet | A60, A61 (74180), Teile A43/A44, FF A46, LED V1 | **entfaellt** (`PER` per Pull-up inaktiv; NMI ist auf der Steuerkarte ohnehin nicht verbunden, §7.3) |
+| Datentreiber intern / K1520-Datenbus | A55..A59 (5 x 8216), A11, A12 (8286) | 2 x 74HCT245 (U8001 16 Bit) + 2 x 74HCT245 (U880-Byte auf obere/untere Bank) |
+| Sonstiges | A23, A33, A44 (Gatter/Inverter) | 1 |
+
+**Neue Speicherkarte mit SRAM, Mapper und EM1024-Latch (*Schaetzung*):** 2 SRAM + 6 Adresstreiber + 4 Datentreiber + 1-2 Gatter + 1 `RU`-Erzeugung + Mapper 5 (4.7) + Schutz 1
++ Segmentlatch `B0H` fuer SG2P/SG3P 1 = **etwa 21 bis 23 Gehaeuse statt 64**.
+
+**Was das Kabel X3/X4 heute fuehrt** (Belegungsplan, gelesen): AD0..15, AS, MREQ-8, MREQ-16, RDI, WRI, RFI, B/W, AOI, A15I, A14-8, SG0, SG1, 8/16, PR, PER, RU.
+**Es fehlen** fuer EM1024 und Mapper: **SN2, SN3** (Segmente 4..15), **SN6** (Tabellenfenster 4.7.1), **N/S**, **Status ST0..3** bzw. `INSTR`, **DS**, Modus der Segmentweiche
+(A33 Bit 6/7, damit SN2/SN3 nur in Modus 2 wirken), **RESET16** (Kontextregister loeschen), Rueckleitung **SEGT** (auf der Steuerkarte fest H).
+
+**Folgen fuer die Aufteilung:**
+
+* **A1 -- nur Speicherkarte tauschen, 256 KB SRAM, kein Mapper:** reiner Ersatz der DRAM-Karte, Steuerkarte und Kabel unveraendert, etwa 12-15 Gehaeuse.  Gut als Reparaturloesung, bringt aber weder EM1024 noch Mapper.
+* **A2 -- Steuerkarte behalten, neue Speicherkarte mit EM1024 + Mapper:** die fehlenden ~12 Signale holt ein **Zwischensockel unter dem UB8001** (greift SN2..6, ST0..3, N/S, DS ab
+  und fuehrt `SEGT` vom Sockel getrennt zur neuen Karte) plus zwei Draehte fuer A33 Bit 6/7 und RESET16 ueber ein zweites Flachkabel.  Die Originalkarte bleibt **elektrisch unveraendert**
+  und rueckbaubar, wenn die beiden Abgriffe ohne Leiterbahnschnitt gehen (*am Bestueckungsplan pruefen*).
+* **B -- eine Platine:** Steuerkarte ohne Eigenrefresh (~46) + neue Speicherseite (~22) = **etwa 68 Gehaeuse** auf 215 x 170 mm.  Die alte Speicherkarte traegt heute 64 (davon 36 kleine DIP-16);
+  mit Vierlagenplatine *vermutlich* machbar, aber eng (Flaechenabschaetzung, kein Layout).  Das "TTL-Grab" der Steuerkarte bleibt -- es ist K1520-Anpassung, Register, PIO,
+  Betriebsartensteuerung, nicht Speicher; SRAM spart dort nur den Eigenrefresh (2 bis 3 Gehaeuse).
+* **Empfehlung (*Wertung*):** zwei Karten wie im Original beibehalten und die **neue Speicherkarte** als Kern bauen (A2).  Wer eine Original-Steuerkarte hat, steckt sie mit Zwischensockel
+  dazu; wer keine hat, bekommt spaeter einen **Nachbau der Steuerkarte**, der die Zusatzsignale gleich auf einen zweiten Stecker legt.  Eine Einplatinenloesung (B) lohnt erst, wenn ohnehin
+  beide Karten neu gebaut werden.
+
+**Nachtrag 2026-12-18 -- beide Karten werden nachgebaut** (Originale zu selten).  Damit entfaellt der Zwischensockel.  Entscheidung offen zwischen
+(a) Steuerkarte schaltungstreu nachbauen + neue Speicherkarte und (b) Komplett-Neuentwurf.  **Empfehlung (*Wertung*): (a), mit drei bewussten Abweichungen:**
+1. zweiter Stecker zur Speicherkarte mit SN2..SN6, ST0..3 (oder `INSTR`), N/S, DS, A33 Bit 6/7, RESET16; `SEGT` von der Speicherkarte statt fest H (Bruecke, damit rueckruestbar);
+2. Eigenrefreshgenerator (A113, A114, Teile A211) **bleibt** (berichtigt 2026-12-18): ohne ihn verliert eine Original-DRAM-Karte an der neuen Steuerkarte ihren Inhalt,
+   sobald keine CPU auffrischt (Betriebsartwechsel, U8001-Refresh aus); fuer den Kreuztausch ist er Pflicht.  Die neue Speicherkarte liefert deshalb **weiter `RU`**
+   (Zaehler an `RFI`, 1 Gehaeuse), damit sie an einer Original-Steuerkarte keine Eigenrefresh-WAITs ausloest.  Erst in einer reinen SRAM-Fassung koennen beide Teile entfallen;
+3. Paritaet entfaellt (`PER` per Pull-up).
+Gruende: die Steuerkarte ist der kompatibilitaetskritische Teil (CP/A-BIOS, MON8000, MUTOS, `em256*`-Pruefprogramme sehen nur ihre Ports und Bits); das Emulatormodell ist gegen
+genau diesen Schaltplan und am Geraet (G1..G5) geprueft und bleibt so die Referenz zum Fehlersuchen; ein Neuentwurf ohne GAL/CPLD spart nur etwa 5..8 Gehaeuse, mit GAL mehr, aber
+dann ist die Logik nicht mehr am Originalplan pruefbar.  Solange ein Originalsatz vorhanden ist, laesst sich **kreuzweise in Betrieb nehmen** (neue Steuerkarte + alte Speicherkarte,
+alte Steuerkarte + neue Speicherkarte mit Zwischensockel) -- nur zwei Unbekannte nie zugleich.  Eine Einplatinenfassung kann folgen, wenn beide Karten laufen (Layouts zusammenlegen).
+Bauteilwahl: Logik 74HCT (TTL-Pegel des U8001 passen), K1520-Bustreiber in 74LS/74F oder 74ABT wegen der Buslast (*Annahme*, am Bus nachmessen); DS8282 -> 74HCT573, DS8286 -> 74HCT245,
+DS8212 -> 74HCT574 bzw. '374 mit Freigabelogik (*Pinbelegung weicht ab, kein Sockeltausch*), DS8205 -> 74HCT138, K155RU2 -> SRAM + 74HCT244/240.  **Vollstaendige Umstellungstabelle: `doc/plus/em_steuerkarte_bauteile.md`.**
+
+**Zwei Folgerungen fuer den Mapper-Entwurf:**
+1. **`RU`:** die Steuerkarte erwartet von der Speicherkarte das Umlaufsignal des Refreshzaehlers.  Bleibt es aus, laeuft ihr Monoflop ab und sie erzeugt Eigenrefresh-Zyklen mit **WAIT fuer
+   U880 und U8001** (III.1.11) -- funktional harmlos, aber Leistungsverlust.  Die neue Karte muss `RU` weiter liefern (Zaehler an `RFI`, wie bisher A24/A25, nur ohne Adresstreiber).
+   Laeuft keine CPU-Auffrischung (U8001-Refresh aus, wie bei `fw_march`, §7.7), haelt nur eine freie Pulsquelle den Generator ruhig -- am Schaltplan entscheiden.
+2. **Kontextregister ueber Spezial-E/A statt Standard-E/A:** die Steuerkarte dekodiert Spezial-E/A (Status 3, `SOUT`/`SIN`) **nicht** (§7.3).  Legt man das Kontextregister dorthin,
+   braucht die Dekodierung von A33/A35 (heute: jede Standard-E/A mit AD7 = 1) **keine Aenderung** und es gibt keinen Konflikt mit Firmware-Ports -- wichtig fuer A2, wo die Steuerkarte
+   unveraendert bleiben soll.  Spezial-E/A ist wie Standard-E/A privilegiert.  **Entschieden 2026-12-18**, an das Emulatormodell weitergegeben.
 
 ## 5. Software: zusaetzlich oder Systemumbau?
 
