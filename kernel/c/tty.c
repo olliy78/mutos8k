@@ -27,6 +27,12 @@
 
 extern struct rkmbx ttyhw[4];		/* D26A */
 extern char ttyobuf[4][80];		/* D2A2 */
+#ifdef PLUSCFG
+/* plan 65 L4 (capability 3): block delivery of the received characters.  One posted receive request per open line (class 2 unit 4 + line,
+   direction 0), answered by mutoscpa with up to 64 characters in ttyibuf and the count in mb_cnt; the vector is the old receive vector of the line. */
+extern struct rkmbx ttyrx[2];		/* bss.s: tty1 and tty2, index d - 1 */
+extern char ttyibuf[2][64];		/* bss.s: 2 x 64 B */
+#endif
 extern char *conptr;			/* 8C96 */
 extern char conlog[];			/* 8DE8 */
 extern char conend[];			/* 8E68 */
@@ -57,6 +63,10 @@ dev_t dev;
 		if (d)
 			hp->mb_stat = 1;
 		ttychars(tp);
+#ifdef PLUSCFG
+		if (d >= 1 && d <= 2 && ttyrx[d - 1].mb_cmd == 0)
+			tcrxreq(d);
+#endif
 	} else if ((tp->t_state & XCLUDE) && u.u_uid) {
 		u.u_error = EBUSY;
 		return;
@@ -79,6 +89,9 @@ tcread(dev)
 dev_t dev;
 {
 	ttread(&ttyt[minor(dev)]);
+#ifdef PLUSCFG
+	tcrxkick(&ttyt[minor(dev)]);
+#endif
 }
 
 /* KERNEL 61B0 */
@@ -100,6 +113,69 @@ dev_t dev;
 		wakeup(&tp->t_outq);
 }
 
+#ifdef PLUSCFG
+/* post the receive request of line d = 1 or 2 (mb_unit 4 + d, read, ttyibuf[d - 1], capacity 64) */
+tcrxreq(d)
+register d;
+{
+	register struct rkmbx *hp;
+
+	hp = &ttyrx[d - 1];
+	hp->mb_cmd = 4;
+	hp->mb_unit = 4 + d;
+	hp->mb_dir = 0;
+	hp->mb_stat = 0;
+	hp->mb_seg = 0;
+	hp->mb_addr = ttyibuf[d - 1];
+	hp->mb_cnt = 64;
+	mapalloc(hp, 4);
+}
+
+/* the request withheld by tcrint is posted when the reader (tcread) has emptied the raw queue far enough (or tcioctl flushed it) */
+tcrxkick(tp)
+register struct tty *tp;
+{
+	register s;
+
+	s = spl5();
+	if ((tp->t_hwf & 1) && tp->t_rawq.c_cc < TTYHOG / 5) {
+		tp->t_hwf &= ~1;
+		tcrxreq(minor(tp->t_dev));
+	}
+	splx(s);
+}
+
+/* KERNEL 620E (plus: the answer of the posted request is a block, else one character in the high byte of ch as before) */
+tcrint(dev, ch)
+dev_t dev;
+register unsigned ch;
+{
+	register c;
+	register struct tty *tp;
+	register struct rkmbx *hp;
+	register char *cp;
+
+	tp = &ttyt[minor(dev)];
+	c = minor(dev);
+	hp = &ttyrx[c - 1];
+	if (c >= 1 && c <= 2 && hp->mb_cmd != 0 && hp->mb_stat != 0) {
+		cp = ttyibuf[c - 1];
+		c = hp->mb_cnt;
+		if (c > 64)
+			c = 64;
+		while (c-- > 0)
+			ttyinput(*cp++ & 0377, tp);
+		/* backpressure (plan 65 L4): while the reader leaves much in the raw queue the request is withheld; the ring of mutoscpa fills up, RTS (tty1) drops */
+		if (tp->t_rawq.c_cc >= TTYHOG / 2)
+			tp->t_hwf |= 1;
+		else
+			tcrxreq(minor(dev));
+		return;
+	}
+	c = ch >> 8;
+	ttyinput(c, tp);
+}
+#else
 /* KERNEL 620E */
 tcrint(dev, ch)
 dev_t dev;
@@ -112,6 +188,7 @@ register unsigned ch;
 	c = ch >> 8;
 	ttyinput(c, tp);
 }
+#endif
 
 /* KERNEL 623C */
 tcioctl(dev, cmd, addr, flag)
@@ -119,6 +196,9 @@ dev_t dev;
 {
 	if (ttioccomm(cmd, &ttyt[minor(dev)], addr, dev) == 0)
 		u.u_error = ENOTTY;
+#ifdef PLUSCFG
+	tcrxkick(&ttyt[minor(dev)]);		/* TIOCFLUSH may have emptied the raw queue */
+#endif
 }
 
 /* KERNEL 6274 */
@@ -138,7 +218,11 @@ register struct tty *tp;
 		if ((c = getc(&tp->t_outq)) < 0)
 			break;
 		if (tp->t_flags & 0x20)
+#ifdef PLUSCFG
+			*cp++ = c;		/* plan 65 L4: raw output keeps all 8 bits */
+#else
 			*cp++ = c & 0x7F;
+#endif
 		else if (c <= 0x7F)
 			*cp++ = c;
 		else if (c == 0x80) {

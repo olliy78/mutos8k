@@ -871,13 +871,14 @@ DEFK3:	DEFB	0FFH,0FFH,0FFH,0FFH,0,1,1,1,1	; K3 fields 31..39 of a block without 
 DEFK4:	DEFB	41H,4DH,28H,01H,41H,45H,28H	; K4 fields 40..46 of a block without them
 DEFK5:	DEFB	01H,41H,45H,28H		; plan 65 L2: tty2 CTC 59H time constant, WR3, WR4, WR5 (fields 47..50) of a block without them
 ; --- line settings: prompt, summary label, descriptor (see ASKCH) -----------------------------------------------------
-NLINE	EQU	9
+NLINE	EQU	10
 LINTAB:	DEFW	T_PBQ,T_PBS,D_PBIT
 	DEFW	T_PPQ,T_PPS,D_PPAR
 	DEFW	T_PSQ,T_PSS,D_PSTP
 	DEFW	T_TRQ,T_TRS,D_TBD
 	DEFW	T_TBQ,T_TBS,D_TBIT
 	DEFW	T_TPQ,T_TPS,D_TPAR
+	DEFW	T_THQ,T_THS,D_THS	; plan 65 L4: tty1 handshake (RTS/CTS)
 	DEFW	T_URQ,T_URS,D_UBD	; plan 65 L2: tty2 (SIO A33 B)
 	DEFW	T_UBQ,T_UBS,D_UBIT
 	DEFW	T_UPQ,T_UPS,D_UPAR
@@ -915,6 +916,12 @@ D_PPAR:	DEFB	41,03H,41,0
 	DEFB	'O',0,01H,0
 	DEFB	'E',0,03H,0
 	DEFB	0
+; handshake: WR3 D5 (auto enables: CTS gates the transmitter) in field 44, WR5 D7 + D1 (DTR, RTS asserted) in field 46; mutoscpa drops RTS itself when its ring is
+; nearly full (plan 65 L4).  N = none (default)
+D_THS:	DEFB	44,20H,46,82H
+	DEFB	'N',0,0,0
+	DEFB	'R',0,20H,82H
+	DEFB	0
 D_TPAR:	DEFB	45,03H,45,0
 	DEFB	'N',0,0,0
 	DEFB	'O',0,01H,0
@@ -950,6 +957,8 @@ T_TPQ:	DEFM	'tty1 parity (N/O/E) ['
 	DEFB	'$'
 T_URQ:	DEFM	'tty2 baud rate (9600/4800/2400/1200/600/300/150/75) ['
 	DEFB	'$'
+T_THQ:	DEFM	'tty1 handshake (N/R=RTS+CTS) ['
+	DEFB	'$'
 T_UBQ:	DEFM	'tty2 data bits (7/8) ['
 	DEFB	'$'
 T_UPQ:	DEFM	'tty2 parity (N/O/E) ['
@@ -957,6 +966,8 @@ T_UPQ:	DEFM	'tty2 parity (N/O/E) ['
 T_URS:	DEFM	'  tty2 baud   : '
 	DEFB	'$'
 T_UBS:	DEFM	'  tty2 bits   : '
+	DEFB	'$'
+T_THS:	DEFM	'  tty1 handshk: '
 	DEFB	'$'
 T_UPS:	DEFM	'  tty2 parity : '
 	DEFB	'$'

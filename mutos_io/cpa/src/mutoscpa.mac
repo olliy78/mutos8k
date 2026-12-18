@@ -23,11 +23,11 @@ SEG3_BASE	EQU	0A400H
 SEG4_BASE	EQU	0C8B6H
 SEG5_BASE	EQU	0B936H	; plan 57 F2: formatting code in the upper part of the former stack area (segment B936H)
 SEG6_BASE	EQU	0BF40H	; plan 65 L4: receive rings of tty1/tty2 (code and headers here, data at RING1/RING2), also in the former stack area
-RING1	EQU	0C000H	; 512 bytes, aligned to 200H (RP_NEXT wraps on the pointer)
-RING2	EQU	0C200H
+RING1	EQU	0C200H	; 512 bytes, aligned to 200H (RP_NEXT wraps on the pointer)
+RING2	EQU	0C400H
 ; Stack (plan 48 C3.2): grows down from INITSP through STKBOT..INITSP-1 (0F80H bytes, painted with E5H at the start)
 INITSP	EQU	SEG4_BASE
-STKBOT	EQU	0C400H	; plan 65 L4: the two receive rings lie below (stack depth measured 58 B in operation, 1206 B stay)
+STKBOT	EQU	0C600H	; plan 65 L4: the two receive rings lie below (stack depth measured 58 B in operation, 694 B stay)
 ; CP/A interrupt vector table (register I = F7H, checked at the start): vector slot address = INTVEC + vector byte
 INTVEC	EQU	0F700H
 ; Copy of the 14-byte request message in the data segment: +0 class, +1 unit
@@ -40,6 +40,8 @@ BUF_CONS	EQU	0A5B6H
 BUF_TTY1	EQU	0A636H
 BUF_TTY2	EQU	0A6B6H
 BUF_TTY3	EQU	0A736H
+BUF_RX1	EQU	BUF_TTY3	; plan 65 L4: receive buffers of the block delivery (64 B each) share the buffer of tty3 (never used: the kernel has no tty3).  Not below 9000H: with the EM bus
+BUF_RX2	EQU	BUF_TTY3+40H	; granted (LDIR into the kernel buffer) the Z80 sees EM memory there, measured: reads of 8000H return 00H
 
 
 ; ---- Segment 9000H .. 922CH ----
@@ -296,6 +298,7 @@ CFG_SERIAL:
 	LD (SIO_TC+1),A
 	LD A,(CFGTAB+13)	; tty1 WR3
 	LD (TAB_SIO_A+6),A
+	CALL RXM_A
 	LD A,(CFGTAB+14)	; tty1 WR4
 	LD (TAB_SIO_A+2),A
 	LD A,(CFGTAB+15)	; tty1 WR5
@@ -304,6 +307,7 @@ CFG_SERIAL:
 	LD (SIO_TC2+1),A
 	LD A,(CFGTAB+19)	; tty2 WR3
 	LD (TAB_SIO_B+8),A
+	CALL RXM_B
 	LD A,(CFGTAB+20)	; tty2 WR4
 	LD (TAB_SIO_B+4),A
 	LD A,(CFGTAB+21)	; tty2 WR5
@@ -680,6 +684,7 @@ ISR_TAKT:
 	XOR A
 	CALL BIT_SETZEN
 IT_ZAEHLER:
+	CALL HS_TICK		; plan 65 L4: RTS up again after a quiet time without disk jobs
 	CALL TASTE_UEBERGABE	; backlog of keys: hand one over now (the main loop may sit in a BIOS READ)
 	LD HL,V_TAKT
 	INC (HL)
@@ -1102,6 +1107,7 @@ T_WP_HINWEIS_E:
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
 ; TAB_RK_CPA directly (FFH = no drive; plans 49/51 enter their drives there).
 PLATTE:
+	CALL RTS_AUS		; plan 65 L4: the BIOS disk transfer blocks the interrupts (SIO overrun): ask the peer to pause (RTS/CTS lines only)
 	CALL TASTE_ZWISCHEN	; also before the transfer (the Z8000 has just posted the request and waits)
 	LD A,(IX+14)
 	CP 11H
@@ -1592,9 +1598,11 @@ ISR_SIO_A_RX:
 	BIT 0,A
 	JR Z,ISA_ENDE
 	IN A,(50H)
-	AND 7FH
+ISA_MASK:
+	AND 7FH			; plan 65 L4: operand FFH when WR3 says 8 bits (RXM_A)
 	LD HL,RHDR1
 	CALL RING_PUSH
+	CALL HS_PRUEF
 	LD A,08H
 	CALL KLASSE_ADR
 	LD A,01H
@@ -1609,7 +1617,8 @@ ISR_SIO_B_RX:
 	BIT 0,A
 	JR Z,ISB_ENDE
 	IN A,(52H)
-	AND 7FH
+ISB_MASK:
+	AND 7FH			; plan 65 L4: operand FFH when WR3 says 8 bits (RXM_B)
 	LD HL,RHDR2
 	CALL RING_PUSH
 	LD A,08H
@@ -1784,7 +1793,7 @@ V_SIOB_IY2:
 	DB	00H,00H
 V_SIOB_RUECK:
 	DB	00H,00H
-	FILLFF	28
+	FILLFF	19
 ; ==========================================================================
 ; CP/A support (plan 48 C3.2): BIOS jump list, console output/input, fatal halt
 ; ==========================================================================
@@ -2788,10 +2797,10 @@ TAB_KL2:
 	DW	TTY3_AUS
 	DW	DCB3
 	DW	IGNORIEREN
-	DW	DCB3
-	DW	IGNORIEREN
-	DW	DCB3
-	DW	IGNORIEREN
+	DW	DCB7
+	DW	RX_ANF
+	DW	DCB8
+	DW	RX_ANF
 	DW	DCB3
 	DW	IGNORIEREN
 TAB_KL4:
@@ -3638,6 +3647,106 @@ RHDR1:
 	DW	RING1,RING1
 RHDR2:
 	DW	RING2,RING2
+; RXM_A / RXM_B: A = WR3 of the channel -> patch the mask of the receive ISR: 7FH (7 bits, as before) or FFH (WR3 bits 7,6 = 11: 8 bits, all bits are data)
+RXM_A:
+	LD (V_HS1),A
+	CALL RXM_WERT
+	LD (ISA_MASK+1),A
+	RET
+RXM_B:
+	CALL RXM_WERT
+	LD (ISB_MASK+1),A
+	RET
+RXM_WERT:
+	AND 0C0H
+	CP 0C0H
+	LD A,7FH
+	RET NZ
+	LD A,0FFH
+	RET
+; HS_PRUEF: RTS/CTS of tty1 (only when WR3 D5 = auto enables is set, M8KCFG choice R): RTS is dropped when the ring holds >= 384 characters and raised again
+; at <= 128 (hysteresis, state in V_RTS1).  CTS gates the transmitter in hardware.  Changes AF DE HL.  tty2 (IFSS) has no control lines.
+HS_PRUEF:
+	LD A,(V_HS1)
+	BIT 5,A
+	RET Z
+	LD HL,(RHDR1)
+	LD DE,(RHDR1+2)
+	OR A
+	SBC HL,DE
+	LD A,H
+	AND 01H
+	LD H,A			; HL = number of characters in the ring (0..511)
+	LD A,(V_RTS1)
+	OR A
+	JR Z,HSP_AUS
+	LD DE,0180H
+	OR A
+	SBC HL,DE
+	RET C
+	XOR A
+	LD (V_RTS1),A
+	LD A,(TAB_SIO_A+4)	; WR5 of the configuration without RTS
+	AND 0FDH
+	JR HSP_WR5
+HSP_AUS:
+	LD A,(V_RTSW)
+	OR A
+	RET NZ			; a disk job ran lately: keep RTS low (see RTS_AUS)
+	LD DE,0081H
+	OR A
+	SBC HL,DE
+	RET NC
+	LD A,01H
+	LD (V_RTS1),A
+	LD A,(TAB_SIO_A+4)
+HSP_WR5:
+	LD E,A
+	LD A,05H
+	OUT (51H),A
+	LD A,E
+	OUT (51H),A
+	RET
+; RTS_AUS: drop RTS of tty1 (handshake on only); V_RTS1 = 0, so that HS_PRUEF raises it again as soon as the ring is <= 128 characters.  Changes AF DE.
+RTS_AUS:
+	LD A,(V_HS1)
+	BIT 5,A
+	RET Z
+	DI
+	LD A,0AH
+	LD (V_RTSW),A		; 10 ticks (50 ms) without a disk job before RTS may rise
+	XOR A
+	LD (V_RTS1),A
+	LD A,(TAB_SIO_A+4)
+	AND 0FDH
+	LD E,A
+	LD A,05H
+	OUT (51H),A
+	LD A,E
+	OUT (51H),A
+	EI
+	RET
+; HS_TICK: every 5 ms: count the quiet time down, then let HS_PRUEF raise RTS (also with an empty ring, where no character would trigger it).  Changes AF DE HL.
+HS_TICK:
+	LD A,(V_HS1)
+	BIT 5,A
+	RET Z
+	LD A,(V_RTSW)
+	OR A
+	JR Z,HS_PRUEF
+	DEC A
+	LD (V_RTSW),A
+	RET
+V_RTSW:
+	DB	00H
+V_CPUSH:
+	DW	0000H
+V_CPOP:
+	DW	0000H
+V_HS1:
+	DB	00H			; WR3 of tty1 (CFG_SERIAL): D5 = handshake
+V_RTS1:
+	DB	01H			; RTS asserted
 ; RING_INIT: HL = header, DE = ring base
 RING_INIT:
 	LD (HL),E
@@ -3688,6 +3797,9 @@ RPU_OK:
 	LD (HL),E
 	INC HL
 	LD (HL),D
+	LD HL,(V_CPUSH)		; statistics: characters accepted by the rings (tty1 and tty2)
+	INC HL
+	LD (V_CPUSH),HL
 	RET
 ; RING_POP: HL = header; CY = 1 and A = character, or CY = 0 when empty.  Changes AF BC DE HL.
 RING_POP:
@@ -3721,9 +3833,27 @@ RPO_HAS:
 	POP HL
 	SCF
 	RET
-; EING_RZ: like EING_ZEICHEN (HL = header of the ring, B = vector, C = unit), but over a ring of this segment
+; --- plan 65 L4 step 2b: block delivery of the received characters (kernel capability 3) ---------------------------------------
+; The kernel posts for each open line one "receive request" (class 2, unit 4 + line, direction 0 = read, buffer address, capacity 128).  RX_ANF only
+; arms it (DCB+22 bit 1 = armed, bit 2 = block mode, sticky).  EING_RZ then moves all characters of the ring (up to the capacity) into the Z80
+; buffer of the DCB and completes the request like a disk read: MELDEN copies the buffer into the kernel buffer, writes status and count into the
+; message and gives the vector of the DCB (26H / 2AH = the old receive vectors) to the kernel, which re-posts the request.  Before the first request
+; (old kernel, or line never opened) and for tty3 the single-character path stays.  In block mode a character stays in the ring until a request is armed
+; (the order of the characters is kept).
+RX_ANF:
+	SET 1,(IX+22)
+	SET 2,(IX+22)
+	JP ENDE_LOESCHEN
+; EING_RZ: like EING_ZEICHEN (HL = header of the ring, B = vector, C = unit), but over a ring of this segment, with the block delivery
 EING_RZ:
 	DI
+	LD IX,DCB7
+	BIT 1,C
+	JR Z,RZ_DCB
+	LD IX,DCB8
+RZ_DCB:
+	BIT 2,(IX+22)
+	JR NZ,RZ_BLOCK
 	IN A,(0A8H)
 	BIT 3,A
 	JP Z,EZ_ENDE
@@ -3737,7 +3867,66 @@ EING_RZ:
 	OUT (0ACH),A
 	LD A,B
 	OUT (0ADH),A
+	PUSH BC
+	CALL HS_PRUEF
+	POP BC
 	JP EZ_ENDE
+RZ_BLOCK:
+	BIT 1,(IX+22)
+	JP Z,EZ_ENDE		; no request armed: the characters wait in the ring
+	PUSH BC
+	LD E,(IX+2)
+	LD D,(IX+3)
+	PUSH DE
+	POP IY
+	LD B,(IX+21)		; capacity (<= 128)
+	LD C,00H		; C counts the characters moved
+RZ_SCHL:
+	DI			; interrupts are open between two characters: 64 characters at 150 cycles would block the SIO for 4 ms (overrun, measured 0.7 % loss)
+	PUSH BC
+	CALL RING_POP
+	POP BC
+	EI
+	JR NC,RZ_ENDE0
+	LD (IY+0),A
+	INC IY
+	INC C
+	DJNZ RZ_SCHL
+	JR RZ_ENDE
+RZ_ENDE0:
+	DI
+RZ_ENDE:
+	CALL HS_PRUEF
+	LD A,C
+	POP BC			; B = vector, C = unit again
+	OR A
+	JP Z,EZ_LEER		; ring empty: clear the class 4 bit
+	LD (IX+15),A
+	LD E,A
+	LD D,00H
+	LD HL,(V_CPOP)		; statistics: characters handed to the kernel in blocks
+	ADD HL,DE
+	LD (V_CPOP),HL
+	XOR A
+	LD (IX+14),A
+	INC A
+	LD (IX+9),A
+	RES 1,(IX+22)
+	LD HL,KLASSE2_MELDUNG
+	LD A,(IX+7)
+	CALL BIT_SETZEN
+	JP EZ_ENDE
+; DCB7 / DCB8: receive requests of tty1 / tty2 (unit 5 / 6 of class 2); same layout as DCB0..6
+DCB7:
+	DB	26H,04H
+	DW	BUF_RX1
+	DB	0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH
+	DB	0FFH,0FFH,0FFH,0FFH,00H,00H,00H
+DCB8:
+	DB	2AH,04H
+	DW	BUF_RX2
+	DB	0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH
+	DB	0FFH,0FFH,0FFH,0FFH,00H,00H,00H
 SEGBF40E:
 	REPT	(100H-(($-SEGBF40) AND 0FFH)) AND 0FFH
 	DB	0FFH

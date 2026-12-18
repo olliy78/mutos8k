@@ -184,11 +184,25 @@ Tiefe 58 B, `ende >= STKBOT+0x100` bleibt wahr); das Abbild behaelt die Laenge (
 
 **2b. Blockuebergabe (Kernel + mutoscpa, Faehigkeitsziffer 3, `MUTOS-PLUS 1.0 3`).**  Die Messung 2.4 zeigt: kostet jedes Zeichen einen Vektorinterrupt plus `ttyinput` plus einen Lesevorgang des Lesers (4500 Zyklen = ~550 Zeichen/s mit der Shell als Leser,
 der Z8000 ist dabei zu 99 % belegt).  Neu: der Kernel stellt je geoeffneter Leitung **eine Empfangsanforderung** in das Postfach (Klasse 2, `mb_unit` = 4 + Leitung, `mb_dir` = 0 (lesen), `mb_addr` =
-`ttyibuf[d]`, `mb_cnt` = 128).  `RX_ANF` (mutoscpa) merkt sie nur (DCB7/DCB8 `+22` Bit 1 = scharf, Bit 2 = Blockbetrieb); `EING_RZ` kopiert alle Zeichen des Rings (bis 128) in den Z80-Puffer des DCB
-(`BUF_RX1/2` 8000H/8080H) und schliesst die Anforderung wie einen Plattenlesezugriff ab: `MELDEN` kopiert in den Kernelpuffer, schreibt Status und Anzahl in die Nachricht und gibt den bisherigen
+`ttyibuf[d-1]`, `mb_cnt` = 64).  `RX_ANF` (mutoscpa) merkt sie nur (DCB7/DCB8 `+22` Bit 1 = scharf, Bit 2 = Blockbetrieb); `EING_RZ` kopiert alle Zeichen des Rings (bis 64) in den Z80-Puffer des DCB
+(`BUF_RX1/2` = A736H/A776H, der Puffer von tty3, den kein Kernel mehr benutzt) und schliesst die Anforderung wie einen Plattenlesezugriff ab: `MELDEN` kopiert in den Kernelpuffer, schreibt Status und Anzahl in die Nachricht und gibt den bisherigen
 Empfangsvektor der Leitung (26H / 2AH).  `tcrint` verarbeitet den Block (`ttyinput` je Zeichen) und stellt die Anforderung neu.  Ohne Anforderung (Original-Kernel, Plus-Kernel der Faehigkeit < 3, Leitung nie
 geoeffnet) und fuer tty3 bleibt der Ein-Zeichen-Weg unveraendert, im Blockbetrieb warten Zeichen im Ring, bis eine Anforderung scharf ist (Reihenfolge bleibt).  Das Postfachprotokoll darf sich
 inkompatibel aendern (Entscheidung des Eigentuemers 2026-12-18); mutoscpa unterstuetzt weiter den Original-Kernel (Faehigkeit 0, keine Anforderung kommt).
+
+**2b, Messwerte und Befunde der Umsetzung (*gemessen* 2026-12-18, Kernel `plus-l4`, Stufe 2 gruen bis auf die bekannte `pp`-Abweichung):**
+
+* Buendel 64 / 200 / 448 Zeichen auf tty1 und tty2: nichts verloren, `dd bs=1` endet; **Abfuehrung Ring -> Kernel bei einem Leser, der Bloecke nimmt (`cat`): das letzte Zeichen von 448 wird 0 Zyklen nach dem Empfang uebergeben** (Ring nie ueber 22),
+  der Kernel der Einzelzeichen-Uebergabe brauchte dafuer 1,9 Mio. Zyklen mehr (0,8 s).  Mit `dd bs=1` als Leser (~400 Zeichen/s, Leser-begrenzt) haelt der Kernel die Empfangsanforderung zurueck (Rohschlange >= TTYHOG/2 = 128, `t_hwf` Bit 0), bis der Leser unter TTYHOG/5 = 51 ist (`tcrxkick` nach `tcread`/`tcioctl`):
+  Rueckdruck ohne neuen Nachrichtentyp; der Ring (511) und bei tty1 RTS nehmen den Rest.
+* **Befunde auf dem Weg:**
+  (a) Mit dem EM-Bus im Besitz der U880 liest `LD A,(8000H)` den EM-Speicher (00H): die Puffer `BUF_RX` duerfen nicht unter 9000H liegen (gemessen mit Marken in `MEL_DATEN`);
+  (b) `tty2.c` wird ohne `-DPLUSCFG` uebersetzt (`kernel/plus/Makefile`): Haken dort bleiben wirkungslos, deshalb liegen alle in `tty.c`;
+  (c) der Kernel braucht fuer neue BSS-Objekte einen Eintrag in `kernel/plus/bss.s` (`lk` prueft die Summe) und die Summe muss unter 17 000 B bleiben (`tests/test_plus_kopt.py`): `ttyrx` 28 B und `ttyibuf` 128 B (2 Leitungen zu 64 B);
+  (d) `getty` schreibt mit gerader Paritaet (Bit 7 gesetzt): auf einer 8-Bit-Leitung sieht der Host `login:` mit gesetztem Bit 7.
+* Die Schleife `RZ_SCHL` oeffnet die Interrupts zwischen zwei Zeichen (`DI`/`EI` je Zeichen): 64 Zeichen mit DI am Stueck sperren die SIO 4 ms und liefern Ueberlaeufe.
+* Zaehler `V_CPUSH` / `V_CPOP` (Zeichen in die Ringe / als Block an den Kernel) als Diagnose in Segment BF40H.
+* Kennung `MUTOS-PLUS 1.0 3`; `tests/kregress/soll/plus/{bootmsg,uname,t2msg,t3msg}.txt` und `kregress_last.py` stehen auf `3`.
 
 ### 2.6 Plan 65 L4: Pruefstand fuer Dateiuebertragung (Befunde des Werkzeugs, *gemessen* 2026-12-18)
 

@@ -96,6 +96,9 @@ def messen(arbeit, kernel, groessen, leitungen, io_quelle=None, com=None, melde=
                     for x in g.leitungen:
                         x.lies()
                     w, r = zeiger()
+                    if (w - pw) % modul > 8 or (r - pr) % modul > 70:       # torn read: the run stopped between the two bytes of a pointer store
+                        g.e.run(40)
+                        w, r = zeiger()
                     pushes += (w - pw) % modul
                     pops += (r - pr) % modul
                     pw, pr = w, r
@@ -129,6 +132,7 @@ def echo_pruefen(arbeit, kernel, daten, leitungen, io_quelle=None, com=None, raw
     """Raw mode with echo: every byte the line receives comes back through the kernel.  Send `daten` in one burst per line and return, per line,
     (echo == daten, received echo).  Proves order and integrity of the receive path (and the transmit path of the echo) for the given bytes.
     `daten` must not contain CR/LF/TAB when the tty maps them (`stty raw -crmod -tabs` is set here), nor the characters of the line editing in cooked mode."""
+    os.makedirs(arbeit, exist_ok=True)
     wurzel = W.patch(emu.mutos_disk("a5120_mutos8000_root_mfm.hfe"), os.path.join(arbeit, "root.hfe"))
     g = S.Gast(os.path.join(arbeit, "g"), kernel, {"x": b"x\n"}, wurzel=wurzel, io_quelle=io_quelle, com=com)
     erg = {}

@@ -28,7 +28,7 @@ PLUS = PROJECT_ROOT / "kernel" / "plus"
 # commit 4d2a3e9 (before plan 65 L1).  "orig" = without -DPLUSCFG, "plus" = with it.  daten.c is a plus-only file.
 GRUNDLINIE = {
     ("kernel/c/lp.c", "orig"): "6ea1579510ea1671", ("kernel/c/lp.c", "plus"): "ef362c2906a89389",
-    ("kernel/c/tty.c", "orig"): "bf1523a9dace6711", ("kernel/c/tty.c", "plus"): "bf1523a9dace6711",
+    ("kernel/c/tty.c", "orig"): "bf1523a9dace6711", ("kernel/c/tty.c", "plus"): "c8090a296e18533c",   # plan 65 L4: block delivery of the received characters (under PLUSCFG), before: bf1523a9dace6711
     ("kernel/c/dev0.c", "orig"): "e698ebe8caee26e7", ("kernel/c/dev0.c", "plus"): "4f6d4f4eb03a3ef2",
     ("kernel/conf/conf.c", "orig"): "a8e66c77e336ef06", ("kernel/conf/conf.c", "plus"): "ea40fc136d59e078",
     ("kernel/plus/daten.c", "plus"): "0be361a26a141aa0",

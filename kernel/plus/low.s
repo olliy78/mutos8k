@@ -150,7 +150,7 @@ L0006:
 ! Faehigkeit 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2 und 3 (swapcfg) !
 Lid:
 	BV %4D;BV %55;BV %54;BV %4F;BV %53;BV %2D;BV %50;BV %4C
-	BV %55;BV %53;BV %20;BV %31;BV %2E;BV %30;BV %20;BV %32
+	BV %55;BV %53;BV %20;BV %31;BV %2E;BV %30;BV %20;BV %33
 	BV %00;BV %00;BV %00;BV %00;BV %00;BV %00;BV %00;BV %00
 L023E:
 	push	@r15,#_trap

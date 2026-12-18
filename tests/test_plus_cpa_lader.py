@@ -340,10 +340,10 @@ def test_m8kcfg_vorhanden_und_ascii():
     (CPA / "src" / "m8kcfg.mac").read_bytes().decode("ascii")
 
 
-LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity", "tty2 baud rate", "tty2 data bits", "tty2 parity"]
+LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity", "tty1 handshake", "tty2 baud rate", "tty2 data bits", "tty2 parity"]
 
 
-def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 9, fmt=("",) * 4):
+def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 10, fmt=("",) * 4):
     """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
 
     `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).

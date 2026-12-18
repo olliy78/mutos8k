@@ -36,7 +36,7 @@ XCC_ORIGINAL = {"dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_orig
 
 # Programs whose expected output (test/erwartet.txt) was recorded on the ORIGINAL kernel and which a mutos-plus kernel answers differently on purpose
 # (plan 60 section 2 rule 1): the output must be exactly this one (uname: identification string of the kernel, K9.3/K9.5; measured 2026-12-12).
-BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 2\na r=0\nfalsch r=2\n"}
+BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 3\na r=0\nfalsch r=2\n"}
 
 
 def kandidat_einsetzen(kernel_pfad, arbeit):

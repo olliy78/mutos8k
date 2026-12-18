@@ -42,7 +42,7 @@ def test_quelle_kanal_b_und_felder():
     q = SRC.read_text(encoding="latin-1")
     assert re.search(r"^TTY2_AUS:\n\tLD IY,AUF4\n\tLD HL,TTY2_FERTIG\n\tLD DE,SIOB_SENDEN", q, re.M)
     assert "OUT (52H),A" in q and "OUT (53H),A" in q and "V_SIOB_RUECK" in q and "SIO_TC2" in q
-    assert re.search(r"LD A,\(CFGTAB\+18\).*\n\tLD \(SIO_TC2\+1\),A\n\tLD A,\(CFGTAB\+19\).*\n\tLD \(TAB_SIO_B\+8\),A\n\tLD A,\(CFGTAB\+20\).*\n\tLD \(TAB_SIO_B\+4\),A\n"
+    assert re.search(r"LD A,\(CFGTAB\+18\).*\n\tLD \(SIO_TC2\+1\),A\n\tLD A,\(CFGTAB\+19\).*\n\tLD \(TAB_SIO_B\+8\),A\n(?:\tCALL RXM_B\n)?\tLD A,\(CFGTAB\+20\).*\n\tLD \(TAB_SIO_B\+4\),A\n"
                      r"\tLD A,\(CFGTAB\+21\).*\n\tLD \(TAB_SIO_B\+6\),A", q)
     b = BOOT.read_text(encoding="latin-1")
     assert "CFGLEN\tEQU\t51" in b and "LD\tDE,CFGTAB+18" in b
@@ -79,7 +79,7 @@ def test_m8kcfg_tty2_tippen(tmp_path):
     """Typed answers for tty2 (4800 baud, 8 bits, no parity) -> block bytes 47..50, used length 51; the prompts and the summary show them."""
     _need()
     arbeit = str(tmp_path)
-    dlg = _dialog("", "", "Y", linie=("",) * 6 + ("4800", "8", "N"))
+    dlg = _dialog("", "", "Y", linie=("",) * 7 + ("4800", "8", "N"))
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)
     for z in ("tty2 baud rate (9600/4800/2400/1200/600/300/150/75) [9600]", "tty2 data bits (7/8) [7]", "tty2 parity (N/O/E) [O]",
               "tty2 baud   : 4800", "tty2 bits   : 8", "tty2 parity : N", "M8KCFG: SAVED"):
@@ -113,12 +113,24 @@ def _cmd_datei(name):
     return open(os.path.join(d, sub + name), "rb").read()
 
 
+def _kern_alt():
+    """A kernel of capability < 3 for the guards that run the mutoscpa of before plan 65 (the block delivery of capability 3 needs the new mutoscpa):
+    K1520_PLUS_KERNEL itself if it is one, else K1520_PLUS_KERNEL_ALT, else skip."""
+    k = _kern()
+    if int(k[0x23E:0x23E + 24].split(b"\0")[0].decode("ascii")[-1]) < 3:
+        return k
+    alt = os.environ.get("K1520_PLUS_KERNEL_ALT")
+    if not alt:
+        pytest.skip("kernel capability 3 needs the new mutoscpa: set K1520_PLUS_KERNEL_ALT to a kernel of capability < 3")
+    return open(alt, "rb").read()
+
+
 def _leitungen(tmp_path, io_quelle=None, com=None, werte=None):
     """Boot with the lines X6 (index 0) and X5 (index 1) connected; the nodes /tmp/tty1, /tmp/tty2 made; returns (guest, line 0, line 1)."""
     import seriell_lauf as S
     dateien = {"mknod": _cmd_datei("mknod"), "dd": _cmd_datei("dd"), "tx1": b"tx-via-tty1-ok\n", "tx2": b"tx-via-tty2-ok\n"}
     try:
-        g = S.Gast(str(tmp_path), _kern(), dateien, io_quelle=io_quelle, com=com)
+        g = S.Gast(str(tmp_path), _kern_alt() if io_quelle else _kern(), dateien, io_quelle=io_quelle, com=com)
         g.boot()
     except S.Fehlt as e:
         pytest.skip(str(e))

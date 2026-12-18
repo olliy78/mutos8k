@@ -154,6 +154,7 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
     schritt("N", LINIEN[6])
     schritt("", LINIEN[7])                  # plan 65 L2: tty2 keeps its defaults
     schritt("", LINIEN[8])
+    schritt("", LINIEN[9])
     schritt("", "Save? (Y/N)")
     dlg += ["keys Y", 'gscreen "M8KCFG: SAVED" 300000000']
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)
