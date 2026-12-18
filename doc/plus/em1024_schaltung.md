@@ -285,3 +285,81 @@ sind fuer die Platine zu teuer und sollten im Modell auf die Schaltung zurueckge
 1. `SIN` liefert nur das Fehlerwort (jede Adresse), kein Register-Ruecklesen, kein Offset;
 2. Fehlerwort als Rohbits wie oben (Index ohne Kontext);
 3. der letzte Verstoss vor der Quittung bleibt im Latch.
+
+**Erledigt (2026-12-18):** das Modell ist angepasst (`k1520emu` `3e672d08`, `664b916d`, gemergt `d404d222`); dazu die Regel "reine X-Warnung laedt den Latch nicht, solange SEGT ansteht" (G6).
+
+## 8. Erweiterung: GIDE und RTC auf derselben Karte (Planung 2026-12-18, *Entwurf*)
+
+**Wunsch des Anwenders:** GIDE (IDE-Platte/DOM/CF) und Echtzeituhr RTC 72421 mit auf die Karte, dafuer **ein weiterer GAL (G9)**, Synergien mit den vorhandenen GALs.
+**Vorbild und Vertraeglichkeit:** GIDE nach Tilmann Reh, Verhalten wie im Emulator (`k1520emu: doc/design/50_gun_gide.md` Abschn. 3, 4): Ports **Basis+4..+F, Basis D0H**,
+RTC an **D5H** mit Registernummer auf **AB8..AB11**, 16-Bit-Datenregister an +8 ueber das Wechsel-FF `LH` (Low-Byte zuerst), Task-File +9..+F setzt `LH` zurueck, +6/+7 = `/CS1`.
+Damit laufen die vorhandenen Treiber unveraendert (Poppe `GIDEHPD0`, Kingstener `gidn`, CP/A-BIOS) und die Plaene 50 (RTC) und 51 (Festplatte) **ohne Aenderung**:
+GIDE und RTC bleiben **K1520-E/A des U880** (Plan 48: nur die U880-Seite erreicht die K1520-Ports).  Kein Konflikt mit den EM-Ports A8H..AFH, B0H.
+Im Emulator ist nichts zu aendern: dort ist es die vorhandene GIDE-Karte an D0H (Konfiguration `em1024+mapper` plus GIDE).
+
+### 8.1 Zusatzbausteine (+4 Gehaeuse)
+
+| Typ | Anzahl | Funktion |
+|---|---|---|
+| ATF22V10C-15 (G9) | 1 | gesamte GIDE-/RTC-Logik (Reh brauchte 16V8 + 20V8) |
+| 74HCT646 | 2 | IDE-Datenbus: #1 KD <-> IDE D0..7 (mit A-Register fuer das gemerkte Low-Byte beim Schreiben), #2 KD <-> IDE D8..15 (mit B-Register fuer das gemerkte High-Byte beim Lesen) |
+| RTC 72421 (Epson, DIP-18, Quarz eingebaut) | 1 | Uhr; D0..3 an KD0..3, A0..3 = AB8..AB11, `/RD`, `/WR` vom K1520-Bus, `/CS0` aus G9 |
+| Kleinteile | -- | 40-pol. IDE-Wanne, Reihenwiderstaende 33 Ohm in den IDE-Datenleitungen (*Empfehlung*), Pull-up IORDY / Pull-down DMARQ nach ATA, Bruecke IDE-Pin 20 (+5 V fuer DOM), CR2032 + Halter + 2 Schottky-Dioden fuer die RTC-Versorgung |
+
+**Synergien (gegen die Einzelkarte nach Reh):** (1) die 646 haengen am **Kartenbus KD hinter A11** (74ABT245) statt direkt am K1520-Bus -- kein eigener Bustreiber, und die
+HCT-646 muessen den Bus nicht treiben; (2) Adress-/Steuerleitungen (`/IORQ`, `/M1`, `/RD`, `/WR`, AB0..AB7) liegen ohnehin an G7 und werden zu G9 nur weiterverzweigt;
+(3) die Freigabe von A11 entsteht **verdrahtet-ODER** aus G7 und G9 (beide `/OE11`-Ausgaenge als Tri-State-Ausgang, der nur aktiv L treibt, + 1 Pull-up) -- kein Gatter;
+(4) eine GAL statt zwei, Basis D0H fest im JEDEC (andere Basis = anderes JEDEC statt Jumper).  `RU`/Refresh, Takt, Reset: IDE-`/RESET` = K1520-`/RESET`.
+
+### 8.2 G9 GIDE + RTC (Register, Takt Pin 1 = `/IORQ`, steigende Flanke = Ende jedes E/A-Zyklus)
+
+Ein: /IORQ (Takt), /M1, /RD, /WR, AB0..AB7 (12).  Aus (10): /IDECS0, /IDECS1, LH (Register), CLK646, /IORD, /IOWR, /G1, /G2, /RTCCS, /OE11b.
+```
+GSEL     = AB[7:4] = 1101b                               ! Basis D0H
+IOC      = !/IORQ & /M1                                  ! E/A-Zyklus, keine Interruptquittung
+P8       = AB[3:0] = 1000b ;  TF = AB3 & !P8             ! +8 Daten, +9..+F Task-File
+C1       = AB[3:1] = 011b  ;  RT = AB[3:0] = 0101b       ! +6/+7 (/CS1), +5 RTC
+!/IDECS0 = GSEL & AB3                                    ! nur aus der Adresse: steht vor /IORD//IOWR (ATA-Setzzeit)
+!/IDECS1 = GSEL & C1
+LH.d     = GSEL & P8 & /M1 ? !LH : (GSEL & TF & /M1 ? 0 : LH)   ! kippt bei jedem +8-Zugriff, Task-File setzt 0 (wie Reh, Abschn. 3.2)
+!CLK646  = GSEL & P8 & !LH & IOC                          ! steigende Flanke am Ende des 1. Zugriffs: #1 merkt Low-Byte (Schreiben), #2 merkt High-Byte (Lesen)
+!/IORD   = GSEL & (AB3 # C1) & IOC & !/RD & !(P8 & LH)     ! 2. Lesezugriff auf +8 ohne Plattenzugriff
+!/IOWR   = GSEL & (AB3 # C1) & IOC & !/WR & !(P8 & !LH)    ! 1. Schreibzugriff auf +8 nur ins Register
+!/G1     = GSEL & (AB3 # C1) & IOC & !(P8 & LH & !/RD)     ! beim 2. Lesen liefert #2 das High-Byte
+!/G2     = GSEL & P8 & LH & IOC
+!/RTCCS  = GSEL & RT & IOC
+!/OE11b  = GSEL & (AB3 # C1 # RT) & IOC                  ! Tri-State-Ausgang, nur L; mit G7 /OE11 verdrahtet
+```
+Feste Verdrahtung: `SAB1 = SBA2 = LH` (Registerausgang direkt), `SBA1 = SAB2 = L`, `DIR` beider 646 = `/RD` (H = KD -> IDE), DA0..2 = AB0..2, IDE-`/RESET` = K1520-`/RESET`.
+Ein Takt fuer beide Register (`CLK646`): beim Lesen faengt #1 nebenbei den KD-Bus ein, beim Schreiben #2 den schwebenden IDE-Bus -- beides wird nie ausgegeben.
+G7 aendert sich nur im JEDEC: `/OE11` wird ebenfalls Tri-State-Ausgang, der nur L treibt.
+
+### 8.3 Platz
+
+Rohflaeche der Gehaeuse (DIP, mit Lotaugenrand): 48 Gehaeuse = **etwa 164 cm2**; mit Verdrahtungszuschlag 1,6 bis 1,8 (Erfahrungswert, *Annahme*) **260 bis 300 cm2**.
+Karte 215 x 170 mm = 365 cm2, abzueglich Steckerleiste und IDE-Wanne/Batterie nutzbar **etwa 320 cm2**.  **Passt**, aber zweilagig eng; **Empfehlung vierlagig**
+(Innenlagen Masse/VCC) -- bei 74ABT/74ACT-Flanken ohnehin sinnvoll.  Vergleich: die originale Speicherkarte trug 64 Gehaeuse auf derselben Flaeche zweilagig.
+
+| Stand | Gehaeuse | Typen |
+|---|---|---|
+| Variante E mit Schutz (Abschn. 2) | 44 | 14 |
+| **+ GIDE + RTC** | **48** | **16** (+ 74HCT646, RTC 72421) |
+| ohne Schutz-Option | 43 | 16 |
+
+### 8.4 Offen (vor dem Schaltplan)
+
+1. **RTC 72421 ist abgekuendigt** (nur Restbestand); `CS1` des 72421 erwartet eine Netzausfall-Erkennung -- Datenblatt beschaffen (`50_gun_gide.md` Abschn. 2: bisher nicht greifbar) und entscheiden: an VCC-Teiler/Spannungswaechter oder wie in Rehs GIDE.
+2. **Lieferbarkeit 74HCT646** pruefen; Ausweich 74ABT646/74F646 (gleiche Pinbelegung, *pruefen*).
+3. **Haltezeit beim Lesen:** `/IORD` und `CLK646` enden im selben GAL-Durchlauf; die Platte haelt die Daten nach `/IORD` nur wenige ns (ATA t_DH >= 5 ns).  Im Schaltplan sicherstellen,
+   dass der Takt **vor** `/IORD` steigt (z. B. `/IORD` zusaetzlich ueber das `/RD`-Ende verlaengern oder `CLK646` aus einem frueheren Signal) -- gegen Rehs `gide1.pds` pruefen.
+4. **Interruptquittung:** `LH` darf bei INTA (`/M1` und `/IORQ` aktiv, Adressbus = PC) nicht kippen; die Setzzeit von `/M1` vor `/IORQ` steigend am Z80-Datenblatt pruefen (wie bei Reh).
+5. **RDY bei GIDE-Zugriffen:** ob die K1520-Seite fuer die GIDE-Ports RDY erwartet (Reh-GIDE: kein RDY) -- am Emulatormodell/CP/A-BIOS pruefen; sonst `IORDY` von G7 um D0H..DFH erweitern.
+6. **Spaetere Option (nicht geplant):** direkter IDE-Zugriff des U8001 im 16-Bit-Weg (kein Umweg ueber `mutos_io`, kein Bytewechsel) -- kostet 2 Transceiver und Dekodierung, bricht
+   das Modell "E/A nur ueber den U880" (Plan 48); erst bewerten, wenn Plan 51 laeuft und die Plattenleistung gemessen ist.
+
+### 8.5 GAL-Typ (2026-12-18)
+
+Alle neun GALs sind **ATF22V10C-15** (ein Typ, austauschbar bis auf das JEDEC; G2, G3, G9 brauchen Register, G3 das gemeinsame asynchrone Ruecksetzen, das der 16V8 nicht hat).
+Groessere DIP-Alternative: **ATF2500C** (PDIP-40, 20 ns, laut Microchip in Produktion) -- koennte grob 2 bis 3 Stueck die neun ersetzen (etwa 6 Gehaeuse weniger); nicht gewaehlt:
+TL866II-Unterstuetzung nicht belegt, Taktaufteilung (`/DS`, `/SPW`, `/IORQ`) nicht geprueft, Funktionen schlechter getrennt.  Nur bei Platzmangel im Layout erneut bewerten.
+
