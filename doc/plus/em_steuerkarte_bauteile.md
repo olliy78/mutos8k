@@ -72,6 +72,13 @@ Die genaue Funktion des DL8127 ist *Annahme* (Am8127-Gegenstueck); vor dem Entwu
 4. **Monoflop/Zeiten:** alles Zeitabhaengige (A114, Verzoegerungen) neu dimensionieren -- HCT ist schneller als LS, Laufzeitketten der Originalschaltung koennen kuerzer werden.
 5. **Kreuztausch:** die neue Steuerkarte muss mit einer **Original-Speicherkarte** (DRAM, Paritaet) laufen: Eigenrefresh, `RU`, `PER`/`PR`, alle Signale von X3/X4 wie im Original.
 
+## 3a. Option: Gatter in GALs (2026-12-18, *Entwurf*)
+
+Die 23 Gatter, 4 Dekoder, Segmentweiche, Umschalter und die Flipflops A19/A29/INT (zusammen etwa 32 Gehaeuse) passen *geschaetzt* in **6..8 ATF22V10C/ATF16V8B**
+(TL866II Plus, `minipro` unter Linux; Uebersetzung `galette`).  Steuerkarte dann **etwa 30 statt 54** Gehaeuse.  Diskret bleiben Register mit Tri-State, Bustreiber, Attributspeicher,
+Takt, Monoflop, Zaehler, PIO, CPU.  Nachweis: Netzliste der Originalschaltung (aus den Scans vollstaendig zu uebertragen) in Python, die `.jed`-Dateien simulieren und erschoepfend
+vergleichen.  Fassung auf einer Karte ohne Refresh: `mmu_studie.md` 4.9, Variante E (etwa 39 Gehaeuse fuer Steuerung + 1 MB + Mapper).
+
 ## 4. Offen
 
 * Lieferbarkeit 74LS03, 74HCT123, 74HCT253, Z84C20 und Am8127-Ersatz am Markt pruefen.

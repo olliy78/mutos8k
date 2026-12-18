@@ -394,6 +394,23 @@ Pruefen beim Entwurf: Eingangspegel der 2,7..5,5-V-SRAMs bei 5 V gegen TTL-Ausga
 
 **Offen fuer den Schaltungsentwurf:** Timing A15..A12 nach `/AS` -> SRAM -> Speicher; Pegel von `INSTR`/N/S; E/A-Adresse; Zeitverhalten des Tabellenfensters (SRAM-Zugriff statt Speicherzugriff, Hauptspeicher dabei gesperrt).  Emulator: Modell in `k1520emu` *vor* der Platine (Stufe M0, Abschnitt 6).
 
+#### 4.7.2 Schaltungsoption G: Mapper-Logik in einem GAL (2026-12-18, *Entwurf*)
+
+Ein **ATF22V10C** (DIP-24, 15 ns, mit TL866II Plus brennbar; JEDEC aus `galette`/`galasm`) ersetzt **drei** Logikbausteine des Mappers:
+
+| ersetzt | im GAL |
+|---|---|
+| 74HCT273 Kontextregister | 6 Registerausgaenge (Kontext 0..3, `MAPEN`, `PROTEN`); Takt Pin 1 = `/DS`, Halten ueber Rueckfuehrung ausser bei Spezial-E/A-Schreiben (Status 3), gemeinsames asynchrones Ruecksetzen = RESET16 |
+| 74HCT00/10 | `/OE`-Wahl SRAM/244, `/WE` Tabelle, Fenster SN6 im Systembetrieb, Indexbit A11 statt `INSTR` im Fenster, Dekodierung Status 3 |
+| Schutzgatter | Schreibsperre und `SEGT` aus V/W/X des Schutz-SRAM |
+
+Bleiben: Abbildungs-SRAM, Schutz-SRAM (optional), 74HCT245 (Tabellendaten, bidirektional), 74HCT244 (Durchreichen; eine Identitaetstabelle statt Durchreiche
+geht nicht, das SRAM ist nach dem Einschalten leer und das Original-MUTOS fuellt es nicht).  **Mapper: 7 -> 5 Gehaeuse mit Schutz, 5 -> 4 ohne.**
+Pinbudget (*Schaetzung*): Eingaenge `/DS`, ST0..3, R/W, N/S, SN6, A11, `INSTR`, MAPEN-Rueckfuehrung intern, AD0..5 (Registerdaten), RESET16, V/W/X = 20 von 22; Ausgaenge 6 Register + `/OE`x2, `/WE`, Indexbit, `SEGT`, Schreibsperre = 12 von 10
+-> **zu viele**: entweder die Registerbits auf die Datenleitungen begrenzen und `/WE` aus `/DS` extern bilden, oder Schutzlogik in einen zweiten GAL zusammen mit der Hauptspeichersteuerung (4.9).  Im Schaltplan festlegen.
+Zeit: ein GAL-Durchlauf (15 ns) statt zwei Gatterstufen, nur im Steuerweg (`/OE`, `/WE`, Fenster), nicht im Adressweg Latch -> SRAM -> Speicher; die knappste Reserve aus 4.8 (60 ns, Schreiben) wird *voraussichtlich* nicht kleiner -- mit Datenblattwerten nachrechnen.
+Pruefung: die erzeugte `.jed`-Sicherungsbelegung in Python simulieren und erschoepfend gegen die Gatterbeschreibung vergleichen (alle Eingangskombinationen), gebrannten Baustein mit dem TL866 zuruecklesen.
+
 ### 4.8 Zeitrechnung Mapper + SRAM (2026-12-18)
 
 **CPU-Werte (gelesen):** U8001 bei 4 MHz, `k1520emu: doc/trascripted/CPU_U8001_8002.md`, Tabelle 10.1 (Robotron-Beschreibung, Transkription; Zahlen = Formel mit `tcc = 250`, `twCH = 105`):
@@ -496,6 +513,48 @@ dann ist die Logik nicht mehr am Originalplan pruefbar.  Solange ein Originalsat
 alte Steuerkarte + neue Speicherkarte mit Zwischensockel) -- nur zwei Unbekannte nie zugleich.  Eine Einplatinenfassung kann folgen, wenn beide Karten laufen (Layouts zusammenlegen).
 Bauteilwahl: Logik 74HCT (TTL-Pegel des U8001 passen), K1520-Bustreiber in 74LS/74F oder 74ABT wegen der Buslast (*Annahme*, am Bus nachmessen); DS8282 -> 74HCT573, DS8286 -> 74HCT245,
 DS8212 -> 74HCT574 bzw. '374 mit Freigabelogik (*Pinbelegung weicht ab, kein Sockeltausch*), DS8205 -> 74HCT138, K155RU2 -> SRAM + 74HCT244/240.  **Vollstaendige Umstellungstabelle: `doc/plus/em_steuerkarte_bauteile.md`.**
+
+**Variante E -- eine Karte, ohne Refresh, Gatter in GALs (Zaehlung 2026-12-18, *Schaetzung* ohne Schaltplan):**  Faellt der Kreuztausch weg (Originalkarten nicht mehr
+eingesetzt), kann alles DRAM-Erbe gehen und die Kartengrenze mit ihren Treibern entfaellt:
+
+| Block | Gehaeuse | Herkunft |
+|---|---|---|
+| U8001, PIO | 2 | 1:1 |
+| Takt (Oszillator, 74AC74, Resetsynchronisation 74HCT74) | 3 | statt DL8127 |
+| K1520: Datentreiber A11 (74ABT245), Offenkollektor A17 (74LS03) | 2 | 1:1 |
+| Register A33 (273), A34 (273 + 244), A35, A36 (573) | 5 | 1:1; INT-FF von A34 in den GAL |
+| Einzelbefehlszaehler A53 (74HCT193), Seitenlatch A13 (74HCT373) | 2 | 1:1 |
+| Attributspeicher (SRAM + 244 + 240) | 3 | wie Nachbau |
+| GALs Steuerteil: 23 Gatter + 4 x 138 + 253 + 257 + FF A19/A29/INT | **etwa 6** | statt 32 |
+| Hauptspeicher 2 x AS6C4008, Daten **direkt am AD-Bus** (der U8001 gibt den Bus bei BUSAK frei) | 2 | -- |
+| Adresslatch U8001 AD0..15 (2 x 573, schliesst A44 ein) | 2 | statt A44 + Karten-Adresslatches |
+| U880-Weg: Adressen 3 x 244, Daten 2 x 245 (Byte oben/unten) | 5 | |
+| Mapper: Abbildungs-SRAM, Schutz-SRAM, 245, 244 | 4 | |
+| Segmentlatch B0H (74HCT175) | 1 | EM1024 |
+| GALs Speicherteil: Speichersteuerung, Mapper-Logik, Kontextregister, Schutz | **etwa 2** | |
+| **Summe** | **etwa 39** | |
+
+Entfallen gegenueber zwei Karten: Eigenrefresh (A113, A114), `RU`-Zaehler, Paritaet, AD-Treiber A43/A52 und die U8001-Datentreiber der Speicherkarte (der Speicher haengt direkt am AD-Bus;
+Last fuer den NMOS-U8001: nur CMOS-Eingaenge, *Annahme*, Flankenzeiten messen), das Kabel.
+
+| Aufbau | Gehaeuse |
+|---|---|
+| Original EM256 (062-9005 + 062-9000) | 48 + 64 = **112** |
+| Nachbau zwei Karten, alles diskret (Steuerkarte 54, Speicherkarte mit Mapper und Schutz 22) | **76** |
+| dito, Speicherkarte mit GAL (Option G + Speichersteuerung) | 54 + 17 = **71** |
+| **Variante E**: eine Karte, kein Refresh, GALs | **etwa 39** |
+
+Ersparnis Variante E: etwa **37 Gehaeuse (knapp die Haelfte)** gegenueber dem diskreten Zweikarten-Nachbau, ein K1520-Steckplatz statt zwei; 39 Gehaeuse auf 215 x 170 mm sind
+*voraussichtlich* zweilagig machbar (die alte Speicherkarte trug 64).  Preis: kein Kreuztausch mit Originalkarten mehr; die Absicherung ruht dann auf dem Emulatormodell und der
+erschoepfenden Pruefung der GAL-Belegungen gegen die Netzliste der Originalschaltung (die dafuer vollstaendig aus den Scans uebertragen werden muss).
+
+**Typenvielfalt Variante E (2026-12-18, *Entwurf*):** neben der Stueckzahl sinkt die Zahl verschiedener Typen, die man beschaffen muss.  Mit vier Vereinheitlichungen --
+Seitenlatch A13 als 74HCT573 statt 373, Attributspeicher im selben schnellen SRAM wie der Mapper, Segmentlatch B0H als 74HCT273 statt 175, Resetsynchronisation im zweiten 74AC74 --
+und den Zaehlern/Flipflops (A53, A19, A29, INT) in den GALs bleiben **etwa 12 Typen**:
+Z8001, U855/Z84C20, 16-MHz-Oszillator, 74AC74, ATF22V10C, AS6C4008, AS7C256C-15, 74HCT244, 74HCT240, 74HCT273, 74HCT573, 74ABT245 (auch fuer die kartinternen Transceiver)
+und 74LS03 (oder Offenkollektor ueber GAL-Ausgang mit OE-Term, ATF22V10C senkt 16 mA, *pruefen*; dann 12).  Der diskrete Zweikarten-Nachbau braucht dagegen etwa **27 Typen**
+(sechs Gattertypen, 74123, 74193, 74253, 74257, 74138, 74175, 4040, zwei SRAM-Typen fuer Tabelle/Attribute ...).  Die GALs sind ein Typ; ob einer oder acht gebrannt werden,
+aendert nur die Zahl der `.jed`-Dateien (Beschriftung der Bausteine mit Platz und Pruefsumme).
 
 **Zwei Folgerungen fuer den Mapper-Entwurf:**
 1. **`RU`:** die Steuerkarte erwartet von der Speicherkarte das Umlaufsignal des Refreshzaehlers.  Bleibt es aus, laeuft ihr Monoflop ab und sie erzeugt Eigenrefresh-Zyklen mit **WAIT fuer
