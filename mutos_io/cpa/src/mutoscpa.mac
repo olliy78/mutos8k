@@ -297,6 +297,14 @@ CFG_SERIAL:
 	LD (TAB_SIO_A+2),A
 	LD A,(CFGTAB+15)	; tty1 WR5
 	LD (TAB_SIO_A+4),A
+	LD A,(CFGTAB+18)	; plan 65 L2: tty2 (SIO A33 B) time constant of CTC 59H channel 1
+	LD (SIO_TC2+1),A
+	LD A,(CFGTAB+19)	; tty2 WR3
+	LD (TAB_SIO_B+8),A
+	LD A,(CFGTAB+20)	; tty2 WR4
+	LD (TAB_SIO_B+4),A
+	LD A,(CFGTAB+21)	; tty2 WR5
+	LD (TAB_SIO_B+6),A
 	JP WARTESCHL0_INIT
 ; --- KBLOCK_SUCHEN: find the keyboard lock of the BIOS (doc/plus/gastbau.md 9).
 ; BIOS `lampen` (keyboard lamps, also the BEL after a disk error) sends a command and waits WITHOUT limit for the answer
@@ -1468,15 +1476,18 @@ INIT_TTY3:
 TTY1_AUS:
 	LD IY,AUF3
 	LD HL,TTY1_FERTIG
+	LD DE,SIO_SENDEN
 	JR TTY_AUS
 TTY2_AUS:
 	LD IY,AUF4
 	LD HL,TTY2_FERTIG
+	LD DE,SIOB_SENDEN	; plan 65 L2: tty2 sends over channel B (52H/53H)
 	JR TTY_AUS
 TTY3_AUS:
 	LD IY,AUF5
 	LD HL,TTY3_FERTIG
-; TTY_AUS: Auftrag fuer SIO_SENDEN aufbauen (IY = AUF3..AUF5), HL = Fertig-Rueckruf
+	LD DE,SIO_SENDEN
+; TTY_AUS: Auftrag fuer SIO_SENDEN aufbauen (IY = AUF3..AUF5), HL = Fertig-Rueckruf, DE = Sender (SIO_SENDEN Kanal A, SIOB_SENDEN Kanal B)
 TTY_AUS:
 	LD (IY+1),0FH
 	LD A,(IX+2)
@@ -1492,7 +1503,11 @@ TTY_AUS:
 	LD (IY+8),L
 	LD (IY+9),H
 	PUSH IX
-	CALL SIO_SENDEN
+	LD BC,TA_RUECK
+	PUSH BC
+	PUSH DE
+	RET			; jump to the sender in DE (SIO_SENDEN / SIOB_SENDEN), it returns to TA_RUECK
+TA_RUECK:
 	POP IX
 	JP ENDE_LOESCHEN
 TTY1_FERTIG:
@@ -1536,6 +1551,10 @@ INIT_SIO:
 	OUT (5AH),A
 SIO_TC:	LD A,01H		; time constant, patched by CFG_SERIAL: baud = 9600 / TC
 	OUT (5AH),A
+	LD A,07H		; plan 65 L2: CTC A34 channel 1 = clock of tty2 (SIO A33 B), effective only with the wire X8-X9
+	OUT (59H),A
+SIO_TC2:	LD A,01H		; time constant of tty2, patched by CFG_SERIAL
+	OUT (59H),A
 	LD B,09H
 	LD C,51H
 	LD HL,TAB_SIO_A
@@ -1670,9 +1689,18 @@ IST_FERTIG:
 	RETI
 ISR_SIO_B_TX:
 	CALL REGS_RETTEN
-	CALL SIO_BYTE
-	JR Z,IST_FERTIG
+	CALL SIOB_BYTE
+	JR Z,ISTB_FERTIG
 	CALL REGS_HOLEN
+	EI
+	RETI
+ISTB_FERTIG:
+	LD A,28H
+	OUT (53H),A
+	CALL REGS_HOLEN
+	PUSH HL
+	LD HL,(V_SIOB_RUECK)
+	EX (SP),HL
 	EI
 	RETI
 V_SIO_ZEIGER:
@@ -1685,7 +1713,73 @@ V_SIO_IY2:
 	DB	00H,00H
 V_SIO_RUECK:
 	DB	00H,00H
-	FILLFF	200
+; --- plan 65 L2: sender of channel B (tty2, SIO A33 B, ports 52H/53H): copy of SIO_SENDEN/SIO_BYTE with its own job state V_SIOB_*.
+; tty1 (A) and tty2 (B) can send at the same time.
+SIOB_SENDEN:
+	LD (V_SIOB_IY),IY
+	LD L,(IY+2)
+	LD H,(IY+3)
+	LD (V_SIOB_ZEIGER),HL
+	LD L,(IY+4)
+	LD H,(IY+5)
+	LD (V_SIOB_REST),HL
+	DI
+	CALL SIOB_BYTE
+	EI
+	RET
+SIOB_BYTE:
+	LD (V_SIOB_IY2),IY
+	LD IY,(V_SIOB_IY)
+	LD BC,(V_SIOB_REST)
+	LD A,B
+	OR C
+	JR Z,SBB_OK
+	IN A,(53H)
+	BIT 2,A
+	JR Z,SBB_ERR
+	LD HL,(V_SIOB_ZEIGER)
+	LD A,(HL)
+	INC HL
+	LD (V_SIOB_ZEIGER),HL
+	OUT (52H),A
+	DEC BC
+	LD (V_SIOB_REST),BC
+	LD IY,(V_SIOB_IY2)
+	LD A,01H
+	OR A
+	RET
+SBB_ERR:
+	LD A,0C0H
+	LD D,(IY+9)
+	LD E,(IY+8)
+	JR SBB_RESTZAHL
+SBB_OK:
+	LD A,80H
+	LD D,(IY+7)
+	LD E,(IY+6)
+SBB_RESTZAHL:
+	LD H,(IY+5)
+	LD L,(IY+4)
+	XOR A
+	SBC HL,BC
+	LD (IY+5),H
+	LD (IY+4),L
+	LD (IY+10),A
+	LD (V_SIOB_RUECK),DE
+	LD IY,(V_SIOB_IY2)
+	XOR A
+	RET
+V_SIOB_ZEIGER:
+	DB	00H,00H
+V_SIOB_REST:
+	DB	00H,00H
+V_SIOB_IY:
+	DB	00H,00H
+V_SIOB_IY2:
+	DB	00H,00H
+V_SIOB_RUECK:
+	DB	00H,00H
+	FILLFF	36
 ; ==========================================================================
 ; CP/A support (plan 48 C3.2): BIOS jump list, console output/input, fatal halt
 ; ==========================================================================
@@ -2378,14 +2472,19 @@ PRN_CONTIN:
 ;   +16     capability digit of the identification string of the kernel (kernel/h/m8kc.h M8KID), 0 = no string = original kernel
 ;   +17     1 = the swap area of the kernel follows the disk type of the root (mutos-plus kernel, or original kernel patched by
 ;           M8KBOOT), 0 = not moved: WURZEL_PRUEFEN checks against 250
-;   +18..31 reserved
+;   plan 65 L2, copied by M8KBOOT from the block bytes 47..50 (length >= 51), else the defaults of the image:
+;   +18     tty2 (SIO A33 B): time constant of CTC 59H channel 1 (baud = 9600 / TC; only with the wire X8-X9)
+;   +19..21 tty2: WR3, WR4, WR5
+;   +22..31 reserved
 CFGTAB:
 	DB	0FFH,0FFH,0FFH,0FFH
 	DB	00H
 	DB	01H,01H,01H,01H		; disk type 1 for every unit
 	DB	41H,4DH,28H		; printer: 7 bit, odd parity, 2 stop bits
 	DB	01H,41H,45H,28H		; tty1: 9600 baud, 7 bit, odd parity, 1 stop bit
-	REPT	16
+	DB	00H,00H			; +16, +17: set by M8KBOOT (see above)
+	DB	01H,41H,45H,28H		; +18..21 tty2 (plan 65 L2): time constant of CTC 59H, WR3, WR4, WR5 (as tty1)
+	REPT	10
 	DB	00H
 	ENDM
 V_SPERRE:

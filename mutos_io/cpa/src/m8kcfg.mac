@@ -14,11 +14,12 @@
 ;     pipe (rootdev 0402): type 3 there needs capability 2; type 2 works with the original kernel (M8KBOOT patches swplo/nswap, K9.4)
 ;     and with a mutos-plus kernel; the root disk's file system has at most 352 (type 2) or 1026 (type 3) blocks (type 1: 250).
 ;     M8KBOOT checks the kernel, M8KBOOT cannot check the disk (mutoscpa does).
+; Plan 65 L2 (used length 51): 47 tty2 time constant of CTC 59H channel 1 (baud = 9600 / TC, only with the wire X8-X9), 48..50 tty2 WR3, WR4, WR5.
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
 ; Fields that an older block does not have (used length 31 or 40) are filled with the defaults after reading; saving writes
-; the used length 47.
+; the used length 51.
 ; Only record 1 is read (BDOS 33) and written (BDOS 34); no other record of the file is touched.
 ; Block invalid (signature, version, length, checksum) -> message, nothing is written.
 ; Dialog: every value is asked ("Kernel file name [MUTOS.SYS]: "); Return alone keeps the value.
@@ -289,11 +290,13 @@ AD4:	OR	A
 ADBAD:	LD	DE,T_BADD
 	CALL	PRTS
 	JR	ASKDRV
-; --- UPGRADE: older block: missing fields := defaults (31..39 if length < 40, 40..46 if < 47), used length := 47 ------
+; --- UPGRADE: older block: missing fields := defaults (31..39 if length < 40, 40..46 if < 47, 47..50 if < 51), used length := 51 ---
 UPGRADE:
 	LD	A,(REC+7)
-	CP	47
+	CP	51
 	RET	NC
+	CP	47
+	JR	NC,UPG5
 	CP	40
 	JR	NC,UPG4
 	LD	HL,DEFK3
@@ -304,7 +307,11 @@ UPG4:	LD	HL,DEFK4
 	LD	DE,REC+40
 	LD	BC,7
 	LDIR
-	LD	A,47
+UPG5:	LD	HL,DEFK5		; plan 65 L2: tty2 fields 47..50
+	LD	DE,REC+47
+	LD	BC,4
+	LDIR
+	LD	A,51
 	LD	(REC+7),A
 	RET
 ; --- ASKUNITS: drive of every unit; a drive used by two units is refused as a whole (asked again from unit 0) --------
@@ -862,14 +869,18 @@ T_NO:	DEFM	'No'
 	DEFB	'$'
 DEFK3:	DEFB	0FFH,0FFH,0FFH,0FFH,0,1,1,1,1	; K3 fields 31..39 of a block without them
 DEFK4:	DEFB	41H,4DH,28H,01H,41H,45H,28H	; K4 fields 40..46 of a block without them
+DEFK5:	DEFB	01H,41H,45H,28H		; plan 65 L2: tty2 CTC 59H time constant, WR3, WR4, WR5 (fields 47..50) of a block without them
 ; --- line settings: prompt, summary label, descriptor (see ASKCH) -----------------------------------------------------
-NLINE	EQU	6
+NLINE	EQU	9
 LINTAB:	DEFW	T_PBQ,T_PBS,D_PBIT
 	DEFW	T_PPQ,T_PPS,D_PPAR
 	DEFW	T_PSQ,T_PSS,D_PSTP
 	DEFW	T_TRQ,T_TRS,D_TBD
 	DEFW	T_TBQ,T_TBS,D_TBIT
 	DEFW	T_TPQ,T_TPS,D_TPAR
+	DEFW	T_URQ,T_URS,D_UBD	; plan 65 L2: tty2 (SIO A33 B)
+	DEFW	T_UBQ,T_UBS,D_UBIT
+	DEFW	T_UPQ,T_UPS,D_UPAR
 ; data bits: WR5 D6-D5 (transmit) and WR3 D7-D6 (receive)
 D_PBIT:	DEFB	42,60H,40,0C0H
 	DEFB	'7',0,20H,40H
@@ -880,6 +891,25 @@ D_TBIT:	DEFB	46,60H,44,0C0H
 	DEFB	'8',0,60H,0C0H
 	DEFB	0
 ; parity: WR4 D0 = enable, D1 = even
+D_UBIT:	DEFB	50,60H,48,0C0H	; tty2: WR5 (50) and WR3 (48)
+	DEFB	'7',0,20H,40H
+	DEFB	'8',0,60H,0C0H
+	DEFB	0
+D_UPAR:	DEFB	49,03H,49,0		; tty2: WR4 (49)
+	DEFB	'N',0,0,0
+	DEFB	'O',0,01H,0
+	DEFB	'E',0,03H,0
+	DEFB	0
+D_UBD:	DEFB	47,0FFH,47,0		; tty2 time constant of CTC 59H channel 1 (effective only with the wire X8-X9)
+	DEFB	'9600',0,1,0
+	DEFB	'4800',0,2,0
+	DEFB	'2400',0,4,0
+	DEFB	'1200',0,8,0
+	DEFB	'600',0,16,0
+	DEFB	'300',0,32,0
+	DEFB	'150',0,64,0
+	DEFB	'75',0,128,0
+	DEFB	0
 D_PPAR:	DEFB	41,03H,41,0
 	DEFB	'N',0,0,0
 	DEFB	'O',0,01H,0
@@ -917,6 +947,18 @@ T_TRQ:	DEFM	'tty1 baud rate (9600/4800/2400/1200/600/300/150/75) ['
 T_TBQ:	DEFM	'tty1 data bits (7/8) ['
 	DEFB	'$'
 T_TPQ:	DEFM	'tty1 parity (N/O/E) ['
+	DEFB	'$'
+T_URQ:	DEFM	'tty2 baud rate (9600/4800/2400/1200/600/300/150/75) ['
+	DEFB	'$'
+T_UBQ:	DEFM	'tty2 data bits (7/8) ['
+	DEFB	'$'
+T_UPQ:	DEFM	'tty2 parity (N/O/E) ['
+	DEFB	'$'
+T_URS:	DEFM	'  tty2 baud   : '
+	DEFB	'$'
+T_UBS:	DEFM	'  tty2 bits   : '
+	DEFB	'$'
+T_UPS:	DEFM	'  tty2 parity : '
 	DEFB	'$'
 T_PBS:	DEFM	'  Printer bits: '
 	DEFB	'$'

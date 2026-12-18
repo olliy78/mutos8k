@@ -26,7 +26,7 @@ gast = pytest.mark.gast
 DEFAULTS = bytes([0xFF] * 4 + [0] + [1] * 4)
 
 
-def _k3_com(units=(0xFF,) * 4, auto=0, fmt=(1,) * 4, laenge=47):
+def _k3_com(units=(0xFF,) * 4, auto=0, fmt=(1,) * 4, laenge=51):
     """m8kboot.com with changed K3 fields (checksum fixed)."""
     com = _com()
     i = _block(com)
@@ -61,7 +61,7 @@ def test_quelle_cfgtab_und_ascii():
 def test_com_k3_standard_unveraendert_zu_checkin():
     com = _com()
     i = _block(com)
-    assert com[i + 31:i + 40] == DEFAULTS and com[i + 7] == 47
+    assert com[i + 31:i + 40] == DEFAULTS and com[i + 7] == 51       # plan 65 L2: used length 51
     assert _k3_com() == com, "helper with default values reproduces the checked-in file"
 
 
@@ -191,7 +191,7 @@ def test_d_alter_block_bootet(tmp_path):
 
 
 @gast
-def test_d_m8kcfg_liest_alten_block_schreibt_laenge_47(tmp_path):
+def test_d_m8kcfg_liest_alten_block_schreibt_laenge_51(tmp_path):
     _need()
     arbeit = str(tmp_path)
     alt = _alter_block()
@@ -200,7 +200,7 @@ def test_d_m8kcfg_liest_alten_block_schreibt_laenge_47(tmp_path):
     neu = _com_von(arbeit, plat)
     i = _block(neu)
     blk = neu[i:i + 128]
-    assert blk[7] == 47 and blk[31:40] == DEFAULTS and blk[40:47] == _com()[i + 40:i + 47] and not any(blk[47:127])
+    assert blk[7] == 51 and blk[31:40] == DEFAULTS and blk[40:51] == _com()[i + 40:i + 51] and not any(blk[51:127])
     assert sum(blk) % 256 == 0
     assert blk[:7] == alt[i:i + 7] and blk[8:31] == alt[i + 8:i + 31], "the older fields are unchanged"
     assert neu[:i] == alt[:i] and neu[i + 128:] == alt[i + 128:], "nothing outside the block is touched"
@@ -243,4 +243,4 @@ def test_e_m8kcfg_k3_dialog(tmp_path):
     i = _block(neu)
     blk = neu[i:i + 128]
     assert list(blk[31:40]) == [3, 0, 2, 0xFF, 1, 1, 1, 1, 1], list(blk[31:40])
-    assert blk[7] == 47 and sum(blk) % 256 == 0
+    assert blk[7] == 51 and sum(blk) % 256 == 0

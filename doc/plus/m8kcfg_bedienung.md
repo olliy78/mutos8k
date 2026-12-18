@@ -22,7 +22,8 @@ Abweichungen in `doc/plus/abweichungen.md` (Zeilen K1-K8).  Alles *gemessen* nur
 | Autostart | `Y`: ohne Bedienmaske starten (nicht festgelegte Einheiten bekommen den Vorschlag der Maske, `cpa.md` §6) | aus | K3 |
 | Unit n type | Diskettentyp der Einheit: 1 = 26x128, 2 = 8x512 einseitig, 3 = WEGA 9x512 doppelseitig 80 Zylinder, 720 KB (Abschnitt 3) | 1 | K6.6, K9.2 |
 | Printer data bits / parity / stop bits | Leitung des Druckers (SIO A32 B) | 7O2 | K4 |
-| tty1 baud / data bits / parity | Leitung von tty1 (SIO A33 A); Baudrate haengt an der Bruecke W1:7 der K8025 (*Annahme*) | 9600 7O1 | K4 |
+| tty1 baud / data bits / parity | Leitung von tty1 (SIO A33 A, V.24, X6); Baudrate haengt an der Bruecke W1:7 der K8025 (*Annahme*) | 9600 7O1 | K4 |
+| tty2 baud / data bits / parity | Leitung von tty2 (SIO A33 B, IFSS, X5; Terminal); Baudrate nur mit der Wickelverbindung X8-X9 (CTC A34 Kanal 1, Port 59H), sonst gilt der Takt der ZRE-CTC K0 (*Annahme* aus dem Emulatorentwurf; im Emulator ist `taktquelle` = CTC A34 K1 einzustellen, Messung `tests/test_plus_cpa_l2.py`) | 9600 7O1 | Plan 65 L2 |
 
 Der Abbildname (Bytes 19..29) ist seit K7 reserviert; `MUTOSIO.IMG` wird nicht mehr gelesen.  Alte Bloecke (Laenge 31/40) bleiben gueltig, `M8KCFG` schreibt Laenge 47.
 

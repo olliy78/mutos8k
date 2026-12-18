@@ -31,12 +31,16 @@ DRITTE = (0x41, 0x4F, 0x28, 0x80, 0x41, 0x47, 0x28)        # 7E2;  75   7E1
 PORTS = ["50", "51", "52", "53", "58", "59", "5A", "5B", "5E", "5F"]
 
 
-def _soll(w=STANDARD):
-    """OUT sequence (port, value) of mutoscpa INIT: keyboard clock, SIO A33 (CTC 5AH, channel A, channel B), printer."""
+TTY2 = (0x01, 0x41, 0x45, 0x28)      # plan 65 L2: tty2 CTC 59H time constant, WR3, WR4, WR5 (default 9600 7O1)
+
+
+def _soll(w=STANDARD, u=TTY2):
+    """OUT sequence (port, value) of mutoscpa INIT: keyboard clock, SIO A33 (CTC 5AH, CTC 59H = tty2 clock, channel A, channel B), printer."""
     p3, p4, p5, tc, t3, t4, t5 = w
-    f = [("58", 5), ("58", 1), ("5A", 7), ("5A", tc)]
+    tc2, u3, u4, u5 = u
+    f = [("58", 5), ("58", 1), ("5A", 7), ("5A", tc), ("59", 7), ("59", tc2)]
     f += [("51", v) for v in (0x18, 4, t4, 5, t5, 3, t3, 1, 0x1E)]
-    f += [("53", v) for v in (0x18, 2, 0x30, 4, 0x45, 5, 0x28, 3, 0x41, 1, 0x1E)]       # channel B (tty2 input) is not configurable
+    f += [("53", v) for v in (0x18, 2, 0x30, 4, u4, 5, u5, 3, u3, 1, 0x1E)]
     f += [("58", 7), ("58", 1)]
     f += [("5F", v) for v in (0x18, 0x18, 4, p4, 3, p3, 5, p5, 2, 0xF0)]
     return f
@@ -49,13 +53,19 @@ VOR_K4 = [(p, int(v, 16)) for p, v in (x.split(":") for x in (
     "5F:18 5F:18 5F:04 5F:4D 5F:03 5F:41 5F:05 5F:28 5F:02 5F:F0").split())]
 
 
-def _werte_com(werte=STANDARD, laenge=47):
-    """m8kboot.com with the K4 bytes 40..46 changed (checksum fixed)."""
+# measured with the build of plan 65 L2 on the same run: VOR_K4 plus the init of CTC 59H (clock of tty2) behind that of 5AH
+VOR_L2 = VOR_K4[:4] + [("59", 7), ("59", 1)] + VOR_K4[4:]
+
+
+def _werte_com(werte=STANDARD, laenge=47, tty2=None):
+    """m8kboot.com with the K4 bytes 40..46 changed (checksum fixed); tty2 = the four bytes 47..50 (plan 65 L2) when given."""
     com = _com()
     i = _block(com)
     blk = bytearray(com[i:i + 128])
     blk[7] = laenge
     blk[40:47] = bytes(werte)
+    if tty2:
+        blk[47:51] = bytes(tty2)
     _neu_summe(blk)
     return com[:i] + bytes(blk) + com[i + 128:]
 
@@ -86,7 +96,8 @@ def test_standardbytes_und_formel():
     com = _com()
     i = _block(com)
     assert com[i + 40:i + 47] == bytes(STANDARD)
-    assert _soll() == VOR_K4
+    assert _soll() == VOR_L2
+    assert com[i + 47:i + 51] == bytes(TTY2)
     # WR4 = x16 (40H) | stop bits (04H = 1, 0CH = 2) | parity (0 none, 1 odd, 3 even); 2457600 / 16 / TC / 16 = baud
     assert STANDARD[1] == 0x40 | 0x0C | 0x01 and STANDARD[5] == 0x40 | 0x04 | 0x01
     assert [2457600 // 256 // tc for tc in (1, 2, 4, 8, 16, 32, 64, 128)] == [9600, 4800, 2400, 1200, 600, 300, 150, 75]
@@ -103,14 +114,15 @@ def test_cfgtab_vorbesetzung_gleich_block():
     adr = b.marken()["CFGTAB"] - 0x9000
     com = _com()
     i = _block(com)
-    assert img[adr:adr + 16] == com[i + 31:i + 47] == b.DEFAULTS
+    assert img[adr:adr + 16] == com[i + 31:i + 47] == b.DEFAULTS[:16]
+    assert img[adr + 18:adr + 22] == com[i + 47:i + 51] == b.DEFAULTS[16:20]      # plan 65 L2: tty2 at CFGTAB+18..21 (+16/+17 are cells of M8KBOOT)
 
 
 # ------------------------------------------------------------------------- (a), (b), (d): OUTs
 
 @gast
 @pytest.mark.parametrize("com,soll", [
-    ("standard", VOR_K4), ("anders", None), ("laenge31", VOR_K4), ("laenge40", VOR_K4)])
+    ("standard", VOR_L2), ("anders", None), ("laenge31", VOR_L2), ("laenge40", VOR_L2)])
 def test_init_outs(tmp_path, com, soll):
     _need()
     bau = {"standard": _com, "anders": lambda: _werte_com(ANDERS), "laenge31": _alter_block, "laenge40": _block40}
@@ -139,7 +151,10 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
     schritt("19200", "Invalid answer")      # not derivable from the CTC clock
     schritt("4800", LINIEN[4])
     schritt("8", LINIEN[5])
-    schritt("N", "Save? (Y/N)")
+    schritt("N", LINIEN[6])
+    schritt("", LINIEN[7])                  # plan 65 L2: tty2 keeps its defaults
+    schritt("", LINIEN[8])
+    schritt("", "Save? (Y/N)")
     dlg += ["keys Y", 'gscreen "M8KCFG: SAVED" 300000000']
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)
     assert log.count("Invalid answer") >= 2 and "M8KCFG: SAVED" in log, log[-3000:]
@@ -150,8 +165,8 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
     neu = _com_von(arbeit, plat)
     i = _block(neu)
     assert tuple(neu[i + 40:i + 47]) == ANDERS, neu[i + 40:i + 47].hex()
-    assert neu[i + 7] == 47 and sum(neu[i:i + 128]) % 256 == 0
-    assert neu[:i + 40] == _com()[:i + 40] and neu[i + 47:i + 127] == _com()[i + 47:i + 127]
+    assert neu[i + 7] == 51 and sum(neu[i:i + 128]) % 256 == 0     # plan 65 L2: M8KCFG writes the used length 51
+    assert neu[:i + 7] == _com()[:i + 7] and neu[i + 8:i + 40] == _com()[i + 8:i + 40] and neu[i + 47:i + 127] == _com()[i + 47:i + 127]
     assert _init_outs(os.path.join(arbeit, "boot"), neu) == _soll(ANDERS)
 
 
@@ -172,7 +187,7 @@ def test_m8kcfg_zweiter_durchgang(tmp_path):
 
 @gast
 def test_m8kcfg_return_behaelt_und_alter_block_40(tmp_path):
-    """All Return on a K3 block (length 40): shows the defaults, writes length 47 with them."""
+    """All Return on a K3 block (length 40): shows the defaults, writes length 51 with them (the K4 and plan 65 L2 fields)."""
     _need()
     arbeit = str(tmp_path)
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _block40()}, _dialog("", "", "Y"), rw=True)

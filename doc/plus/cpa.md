@@ -61,7 +61,7 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 |---|---|---|---|---|
 | 0..5 | 6 | Kennung `M8KCFG` | | K1 |
 | 6 | 1 | Version | 1 | K1 |
-| 7 | 1 | belegte Laenge (31..127) | 47 | K1 (31), K3 (40), K4 (47) |
+| 7 | 1 | belegte Laenge (31..127) | 51 | K1 (31), K3 (40), K4 (47), Plan 65 L2 (51) |
 | 8..18 | 11 | Kernelname (FCB-Form) | `MUTOS   SYS` | K1 |
 | 19..29 | 11 | **reserviert** (bis K6 Abbildname in FCB-Form; seit K7 liest ihn niemand, `M8KCFG` laesst ihn unveraendert) | `MUTOSIO IMG` | K1 |
 | 30 | 1 | Ladelaufwerk (0 = aktuelles, 1 = A: ...) | 0 | K1 |
@@ -71,10 +71,12 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 | 40..42 | 3 | Drucker (SIO A32 Kanal B): Werte fuer WR3, WR4, WR5 | 41H, 4DH, 28H (7O2) | K4 |
 | 43 | 1 | tty1: Zeitkonstante CTC 5AH Kanal 2 (Baud = 9600 / TC) | 1 | K4 |
 | 44..46 | 3 | tty1 (SIO A33 Kanal A): Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | K4 |
-| 47..126 | 80 | frei | 0 | |
+| 47 | 1 | tty2 (SIO A33 Kanal B, IFSS, X5): Zeitkonstante von CTC A34 Kanal 1 (Port 59H; Baud = 9600 / TC, nur mit X8-X9) | 01H (9600) | Plan 65 L2 |
+| 48..50 | 3 | tty2: Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | Plan 65 L2 |
+| 51..126 | 76 | frei | 0 | |
 | 127 | 1 | Pruefsumme (Summe aller 128 Byte = 0 mod 256) | | K1 |
 
-**Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 47.
+**Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 51 (Plan 65 L2; bis dahin 47).
 
 **Konfigurationsflaeche `CFGTAB`** (32 Byte, Marke in `mutoscpa.mac`, Segment 9400H, am Ende hinter `PRN_CONTIN`; Adresse **A286H**..A2A5H seit K6.2b): `M8KBOOT` kopiert nach dem Verschieben des Abbilds (`LDIR`) und vor `JP 9000H` die Blockbytes 31..46 nach `CFGTAB`+0..15 (der Block liegt bei 0180H und bleibt erhalten; ueberschrieben werden nur 9000H-C967H).  Die Adresse steht als `CFGTAB EQU` in `m8kboot.mac`; `build.py --check` liest die Adresse der Marke aus dem M80-Listing von `mutoscpa.mac` und scheitert, wenn beide verschieden sind.
 
@@ -109,11 +111,12 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 
 **Grenzen:**
 * *Annahme:* Die Baudrate wirkt an echter Hardware nur, wenn die Bruecke W1:7 der K8025 den Kanal A der SIO A33 auf CTC A34 Kanal 2 legt (gezeichnet ist laut Emulatorquelle `core/cards/k8025/k8025.cpp` die ZRE-CTC Kanal 0).  `mutos_io` programmiert seit jeher 5AH.  Gemessen sind nur die Portausgaben.
-* Kanal B der SIO A33 (Eingang tty2) bleibt fest 7O1.  `mutos_io` sendet auch tty2/tty3 ueber Kanal A, deren Ausgabe folgt also den tty1-Werten.
+* **Plan 65 L2:** Kanal B der SIO A33 ist tty2 (IFSS, X5): Senden ueber 52H/53H mit eigenem Auftragszustand (`SIOB_SENDEN`, `SIOB_BYTE`, `ISR_SIO_B_TX`, `V_SIOB_*`; tty1 und tty2 koennen gleichzeitig senden), Empfang wie bisher (`ISR_SIO_B_RX`, Ring `QUEUE_TTY2`); `INIT_SIO` programmiert zusaetzlich CTC A34 Kanal 1 (Port 59H, `SIO_TC2`).  Die Einstellungen (Block-Bytes 47..50) kopiert `M8KBOOT` nach `CFGTAB+18..21` (`+16`/`+17` sind die Zellen von `M8KBOOT`), `CFG_SERIAL` in `TAB_SIO_B` (WR4 +4, WR5 +6, WR3 +8) und `SIO_TC2+1`.  *Bis Plan 65 L2:* Kanal B fest 7O1, `mutos_io`/`mutoscpa` sendeten tty2/tty3 ueber Kanal A.  tty3 (`TTY3_AUS`) sendet weiter ueber Kanal A (der Kernel spricht tty3 im Plus-Bau nicht mehr an).
+* **Platz (*gemessen* 2026-12-18, M80-Listing):** das Abbild ist unveraendert gross (7424 B Datei, 14 696 B Speicherabbild); der Code fuer Kanal B steht in der Luecke hinter `V_SIO_RUECK` (Fuellbytes 200 -> 36 B).  Segment 9000H endet vor 93EBH (frei **21 B**, davon `CFG_SERIAL` +16 B), Segment 9400H vor A3C1H (frei **63 B** wie vorher, zusaetzlich 36 B Fuellbytes hinter dem Kanal-B-Code), `M8KBOOT`-Code 057EH von 0580H (2 B Luft: `CFGLEN` 51 und ein zweites `LDIR`).
 * Der Eingang von tty1 wird wie bisher mit 7FH maskiert: 8 Datenbits machen den Empfang nicht 8-Bit-transparent.
 * `PRN_RXISR` maskiert das empfangene Zeichen mit 7FH vor dem Vergleich mit XOFF (13H), weil die SIO bei 7 Datenbits ohne bzw. mit gerader Paritaet Bit 7 = 1 liefert (*abgeleitet*; XON/XOFF nicht gemessen, im Emulator sendet keine Gegenseite).
 
-**`M8KCFG`:** nach der Autostart-Frage `Printer data bits (7/8)`, `Printer parity (N/O/E)`, `Printer stop bits (1/2)`, `tty1 baud rate (...)`, `tty1 data bits (7/8)`, `tty1 parity (N/O/E)`; Return behaelt, Gross-/Kleinschreibung egal, eine Antwort ausserhalb der Auswahl -> `Invalid answer` und erneute Frage.  Passt ein Registerbyte zu keiner Auswahl, zeigt die Frage `?`.  `M8KCFG.COM` 2944 B (Stand K4; seit K6.6 3200 B).
+**`M8KCFG`:** nach der Autostart-Frage `Printer data bits (7/8)`, `Printer parity (N/O/E)`, `Printer stop bits (1/2)`, `tty1 baud rate (...)`, `tty1 data bits (7/8)`, `tty1 parity (N/O/E)`, `tty2 baud rate (...)`, `tty2 data bits (7/8)`, `tty2 parity (N/O/E)` (Plan 65 L2); Return behaelt, Gross-/Kleinschreibung egal, eine Antwort ausserhalb der Auswahl -> `Invalid answer` und erneute Frage.  Passt ein Registerbyte zu keiner Auswahl, zeigt die Frage `?`.  `M8KCFG.COM` 2944 B (Stand K4; seit K6.6 3200 B).
 
 **Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k4.py`):
 * Standardblock: die 36 `OUT` der seriellen Initialisierung (Ports 50H-5BH, 5EH, 5FH) sind in Folge und Wert gleich dem Stand vor K4 (Commit `00a8564`); ebenso mit Bloecken der Laenge 31 und 40.

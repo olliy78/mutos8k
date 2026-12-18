@@ -134,7 +134,7 @@ SWNEW:	DEFB	0,0,01H,60H,01H,0	; swplo 352, nswap 256
 	DEFS	128-($-START)	; up to 0180H, a record boundary of the .COM
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
 ; M8KCFG reads/changes/writes this record.  Layout (offsets in the block; table in doc/plus/cpa.md):
-;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (K1: 31, K3: 40, since K4: 47)
+;   0..5   'M8KCFG'    6  version (1)    7  length of the used part (K1: 31, K3: 40, K4: 47, plan 65 L2: 51)
 ;   8..18  kernel file name (FCB form, 11 bytes)    19..29  reserved (image file name before plan 54 K7; ignored)
 ;   30     load drive: 0 = current drive, 1 = A: ...
 ;   31..34 CP/A drive per MUTOS unit 0..3 (0..3 = A:..D:, 0FFH = not fixed: the operator mask asks)   [K3]
@@ -144,9 +144,11 @@ SWNEW:	DEFB	0,0,01H,60H,01H,0	; swplo 352, nswap 256
 ;   40..42 printer (SIO A32 B): WR3, WR4, WR5                                                          [K4]
 ;   43     tty1: time constant of CTC 5AH channel 2 (baud = 9600 / TC)                                 [K4]
 ;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
-;   47..126  0 (room for later parameters)
+;   47     tty2 (SIO A33 B, IFSS, X5): time constant of CTC 59H channel 1 (baud = 9600 / TC; only with the wire X8-X9)   [plan 65 L2]
+;   48..50 tty2: WR3, WR4, WR5                                                                           [plan 65 L2]
+;   51..126  0 (room for later parameters)
 ;   127    checksum: sum of all 128 bytes = 0 mod 256.
-; Fields 31..39 exist only if the used length is >= 40, fields 40..46 only if it is >= 47; missing fields of an
+; Fields 31..39 exist only if the used length is >= 40, fields 40..46 only if it is >= 47, fields 47..50 only if it is >= 51; missing fields of an
 ; older block (length 31 or 40) count as the default values -- M8KBOOT then leaves the defaults of the image
 ; (CFGTAB) alone.  K4 stores ready register bytes (M8KCFG encodes them), so mutoscpa only copies them.
 ; The checksum is computed by M80 itself: every byte goes through macro CB, which adds it to CKSUM (DEFL).
@@ -160,7 +162,8 @@ CKSUM	DEFL	CKSUM+(X)
 CFGVER	EQU	1
 CFGMIN	EQU	31		; shortest used length still accepted (block of plan 54 K1)
 CFGK3	EQU	40		; used length with the fields 31..39 (K3)
-CFGLEN	EQU	47		; used length of the block written by this build (K4)
+CFGK4	EQU	47		; used length with the fields 40..46 (K4)
+CFGLEN	EQU	51		; used length of the block written by this build (plan 65 L2)
 ; Configuration area of the image (label CFGTAB in mutoscpa.mac, segment 9400H); build.py --check compares this value with
 ; the address of the label in the M80 listing of mutoscpa.mac and fails if they differ.
 CFGTAB	EQU	0A286H
@@ -195,7 +198,11 @@ CFGDRV:	CB	0		; load drive: 0 = current
 	CB	41H		; 44..46: tty1 WR3, WR4, WR5 (7 bit, odd parity, 1 stop bit)
 	CB	45H
 	CB	28H
-	REPT	80		; offsets 47..126
+	CB	01H		; 47: tty2 CTC 59H time constant (9600 baud)
+	CB	41H		; 48..50: tty2 WR3, WR4, WR5 (7 bit, odd parity, 1 stop bit)
+	CB	45H
+	CB	28H
+	REPT	76		; offsets 51..126
 	CB	0
 	ENDM
 	DEFB	(0-CKSUM) AND 0FFH	; offset 127: checksum byte
@@ -326,11 +333,16 @@ POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is sti
 	CP	CFGK3
 	JR	C,NOCFGT
 	LD	BC,CFGK3-31	; K3 fields only
-	CP	CFGLEN
+	CP	CFGK4
 	JR	C,CPCFG
-	LD	BC,CFGLEN-31	; K3 and K4 fields
+	LD	BC,CFGK4-31	; K3 and K4 fields (bytes 31..46 -> CFGTAB+0..15)
 CPCFG:	LD	HL,CFG+31
 	LD	DE,CFGTAB
+	LDIR
+	CP	CFGLEN		; plan 65 L2: A is still the used length, HL = CFG+47 after the copy of the 16 K3/K4 bytes:
+	JR	C,NOCFGT	; the tty2 fields 47..50 go to CFGTAB+18..21 (+16/+17 are cells of M8KBOOT, set below)
+	LD	BC,CFGLEN-CFGK4
+	LD	DE,CFGTAB+18
 	LDIR
 NOCFGT:	LD	A,(KCAP)	; plan 54c K9.3/K9.4: kernel capability (0 = original) and "swap area follows the type" for mutoscpa
 	LD	(CFGTAB+16),A
