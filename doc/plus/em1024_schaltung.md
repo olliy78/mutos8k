@@ -162,7 +162,7 @@ DIRAD    = !(DS & R/W)                                   ! AD-Puffer: zur Karte 
 
 ### G6 MAPPER-STEUERUNG UND SCHUTZ (kombinatorisch)
 
-Ein: WIN, MAPACT, PROTEN, /DS, R/W, B/W, LA0, PV, PW, PX, /MREQ (11).  Aus (8):
+Ein: WIN, MAPACT, PROTEN, /DS, R/W, B/W, LA0, PV, PW, PX, /MREQ, SEGTQ (12).  Aus (8):
 ```
 !/OEMAP  = MAPACT # WIN & R/W                            ! Abbildungs-SRAM treibt P12..19
 !/WEMAP  = WIN & !R/W & DS & (!B/W # !LA0)
@@ -171,7 +171,8 @@ Ein: WIN, MAPACT, PROTEN, /DS, R/W, B/W, LA0, PV, PW, PX, /MREQ (11).  Aus (8):
 !/E245M  = WIN & DS & (!B/W # !LA0) ;  !/E245P = WIN & DS & (!B/W # LA0)   ! DIR = R/W
 BAD      = !PV # !R/W & !PW
 BLOCK    = MAPACT & PROTEN & BAD                         ! Zugriff unterdruecken (/CE, /WE)
-VIOLM    = MAPACT & PROTEN & (BAD # PX) & !/MREQ         ! D des Abtast-FF VT; ohne DS, damit auch Schreibverstoesse rechtzeitig (Abschnitt 6)
+VIOLM    = MAPACT & PROTEN & (BAD # PX & !SEGTQ) & !/MREQ ! D des Abtast-FF VT; ohne DS, damit auch Schreibverstoesse rechtzeitig (Abschnitt 6);
+                                                         ! reine X-Warnung laedt den Fehlerlatch nicht nach, solange SEGT ansteht
 ```
 `/CE` beider Mapper-SRAMs fest L.
 
@@ -271,7 +272,7 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 | SEGT bis Quittung (Status 0100) | ja | SEGT-FF, `/SEGTCLR` | **gleich** |
 | **Lesen per `SIN`** | Lesewahl AD2..1: Register + Status, Fehleroffset, Fehlerindex, FFFFH | **nur ein Wort, jede Adresse:** Fehlerlatch | **Abweichung** -- Register-Ruecklesen, Offset-Latch und Lesewahl kosten 3..4 Gehaeuse (Multiplexer, 2 x 574 Offset); der Kernel haelt eine Schattenkopie des Registers, die Seite genuegt fuer Fehlermeldung und Stapelwachstum.  **Empfehlung: Modell vereinfachen.** |
 | **Fehlerwort** | Bit 0 VALID, 1 WRITE, 2 I, 3 NOV, 4 NOW, 5 WARN, 6 SEGT ansteht; Index mit Kontext | Rohbits: unteres Byte `SG3..0 | A15..A12`, oberes Byte `1, R/W, I, PV, PW, PX, 0, 0` | **Abweichung** -- Kodierung im Kernel statt in Gattern; Kontext kennt der Kernel |
-| **Welcher Verstoss bleibt** | der erste bis zur Quittung | der **letzte** vor der Quittung (574 taktet bei jedem Verstoss) | **Abweichung** -- "erster gewinnt" braucht ein Sperrgatter mit SEGT-Rueckfuehrung (G6 hat keinen Eingang frei).  Fuer die Kernelzwecke gleichwertig; Modell anpassen oder ein Gatter mehr |
+| **Welcher Verstoss bleibt** | der erste bis zur Quittung | der **letzte** vor der Quittung (574 taktet bei jedem Verstoss), **aber** eine reine X-Warnung ueberschreibt nicht, solange SEGT ansteht (`SEGTQ` an G6, kein Zusatzbaustein; Befund aus dem Modellabgleich: sonst koennte eine Warnung einen unterdrueckten Zugriff verdecken und der Kernel faelschlich nur den Stapel vergroessern) | **Abweichung** -- "erster gewinnt" braucht ein Sperrgatter mit SEGT-Rueckfuehrung (G6 hat keinen Eingang frei).  Fuer die Kernelzwecke gleichwertig; Modell anpassen oder ein Gatter mehr |
 | Unterdruecktes Lesen | liefert FFFFH | Bus schwebt (BD-Netze ziehen auf H, *wahrscheinlich* FFFFH) | **gleichwertig**, Software darf sich nicht darauf verlassen (steht so im Entwurf 52) |
 | Power-on-Muster FF/00 | Modell | undefiniert | **gleichwertig** (Entwurf 52: nicht verlassen) |
 | A34-Inhalt bei RESET16 | geloescht | 574 ohne Loeschen, nur INT-FF geloescht | **nicht beobachtbar** (VI-Quittung nur nach neuem Schreiben) |
