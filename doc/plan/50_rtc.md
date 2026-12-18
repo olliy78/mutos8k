@@ -33,7 +33,8 @@ CP/A bringt RTC-Unterstuetzung mit: das Lesen und Stellen der Uhr laeuft auf der
 ### 3a. Entscheidungen des Projektinhabers (2026-12-18)
 
 * §3.1 (Klasse "Uhr", Kernel holt die Zeit beim Start, `stime` schreibt zurueck) und §3.2 (rohe BCD-Ziffern in `mutos_io`, Umrechnung im Kernel): **ja**.
-* §3.3 Zeitzone: **RTC laeuft in UTC, Kernel in UTC** (`TIMEZONE` 0, `DSTFLAG` 0 wie heute); Ortszeit mit Sommer-/Winterzeit rechnen die Anwendungen ueber eine Zeitzonen-Umgebungsvariable um (statt fester Zeitzone in der libc).  Ausgestaltung offen (siehe Gespraech 2026-12-18).
+* §3.3 Zeitzone: **keine Umrechnung.**  Der Kernel uebernimmt die RTC-Zeit unveraendert (`TIMEZONE` 0, `DSTFLAG` 0 wie heute; `ctime` zeigt sie unveraendert an).  Ob die RTC Ortszeit oder UTC traegt, entscheidet der Anwender beim Stellen.
+* Zurueckgestellt (nicht dringend): Zeitzonen-Umgebungsvariable `TZ` mit Sommer-/Winterzeit in `ctime.c` (Eigenentwurf, nicht aus System III), Voreinstellung und zentrale Ablage (`/etc/TZ` ueber `login`).
 * §3.5: `date` darf vierstellige Jahre (kommentierte Abweichung vom V7-Text).
 
 ## 4. Arbeitspakete
