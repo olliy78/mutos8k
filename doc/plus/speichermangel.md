@@ -37,7 +37,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | c0 | `userspace/c0/c00.c:89` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
 | c0 | `userspace/c0/c01.c:479` | `sbrk` | ja | `error("Out of space")`, `exit(1)` |
 | c1 | `userspace/c1/c10.c:80` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
-| c1 | `userspace/c1/c12.c:968` | `sbrk` | ja | `error("Out of space-- c1")`, `exit(1)` |
+| c1 | `userspace/c1/c12.c:973` | `sbrk` | ja | `error("Out of space-- c1")`, `exit(1)` |
 | c2 | `userspace/c2/c20.c:713` | `sbrk` | nein | `sbrk(2)` am Anfang, Ergebnis ungeprueft; Fehlschlag nur bei vollem Speicher vor main (praktisch ausgeschlossen) |
 | c2 | `userspace/c2/c21.c:777` | `sbrk` | ja | `C Optimizer: out of space` auf stderr, `exit(1)` (bekannt: Halde 61K bei as_code, compilerprofile.md) |
 | cc | `userspace/cc/cc.c:424` | `malloc` | ja | `error("no space for file names")`, `dexit()` |
@@ -107,7 +107,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 Zahlen (aus der Tabelle): **78 Aufrufstellen**; **42 geprueft**, 2 "spaeter geprueft" (`dd`), 1 teilweise (`lex`), 1 "ja, aber" (`sort`), **27 nicht geprueft**, 5 reine `sbrk(0)`-Abfragen.
 Von den 27 ungeprueften sind 6 folgenlos (Reserveblock `dummy`: `dc2.c:319`, `diff.c:132`, `diff.c:322`; `dd.c:270`; `c2` `c20.c:691`; `sort.c:242`), bleiben **21 mit Folge**.
 
-* **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:968`), `c2` (`c21.c:777`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).
+* **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:973`), `c2` (`c21.c:777`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).
 * **`ed`:** Anfangspuffer ungeprueft (`ed.c:145`), Wachstum geprueft (`MEM?`, Puffer bleibt).  Mindestforderung nach Plan erfuellt bis auf den Anfang.
 * **`dd`:** Meldung `not enough memory`, aber **Exitstatus 0** (V7-Verhalten); nach Plan zu aendern.
 * **`adb`:** zwei Stellen geprueft, der Rueckfall `setup.c:81` nicht.
