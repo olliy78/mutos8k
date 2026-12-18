@@ -25,7 +25,7 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 3. **Belegung:** welche der 8 Laufwerke bekommt MUTOS, welche bleiben CP/A (das erste GIDE-Laufwerk -- **E:** bei der 4-Floppy-Variante, C: bei 2 Floppys -- traegt `@OS.COM` und die Werkzeuge, fuer den Plattenstart unverzichtbar).
    Ein von MUTOS belegtes Laufwerk ist fuer CP/A unbrauchbar (und umgekehrt).
 4. **Swap:** eigene Einheit auf der Platte (`swapdev`, `swplo`, `nswap`), entlastet die Wurzel.
-5. **Werkzeuge:** `icheck`, `ncheck`, `dcheck` sind fuer 16 384 Bloecke zu klein (gemessen fuer Disketten, Plan 49 §1); `fsck` wird nicht ergaenzt (MUTOS bleibt V7).
+5. **Werkzeuge:** `icheck`, `ncheck`, `dcheck` sind fuer 16 384 Bloecke zu klein (gemessen fuer Disketten, Plan 49 §1); `fsck` stammt aus dem V7-Addendaband, ist zulaessig und vorhanden (Plan 56 A1, `userspace/ergaenzung/fsck`; Entscheidung 2026-12-07, Text berichtigt 2026-12-18).
 6. **Pufferzahl** `NBUF` und Speicher: messen, ob 20 Puffer bei Plattenbetrieb genuegen.
 
 ## 3a. Vorgaben des Projektinhabers (2026-12-17)
@@ -65,7 +65,7 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 | P1 | Entscheidungen §3, Minor-Plan, Laufwerksbelegung | Eintrag in diesem Plan |
 | P2 | `mutos_io`: Einheiten -> GIDE-Laufwerke ueber das BIOS | Lesen/Schreiben aller Bloecke einer Platteneinheit (Muster) |
 | P3 | Kernel: Einheiten und Groessen fuer die Platte, Geraeteknoten | `mkfs` auf der Platte, einhaengen, schreiben, nach Neustart lesen |
-| P4 | Werkzeuge fuer 16 384 Bloecke (`icheck`, `ncheck`, `dcheck`, `df`, `mkfs`) | Gast-Tests auf voller Platteneinheit |
+| P4 | Werkzeuge fuer 16 384 Bloecke: `fsck` auf voller Einheit pruefen; `icheck`, `dcheck`, `ncheck` anheben (Tabellengroessen; `ncheck` bleibt noetig, `fsck` nennt keine Namen); `df`, `mkfs`; `/etc/checklist` mit Plattenwurzel und `/usr2` (Plan 56 Frage 2) | Gast-Tests auf voller Platteneinheit, auch mit Schaeden (`clri`) fuer `fsck` |
 | P5 | Wurzel und Swap auf der Platte, Bau einer Plattenwurzel (`tools/disks`) | Boot mit Plattenwurzel, Arbeitstests, Swap unter Last |
 | P6 | Start ohne Diskette (Ziel, Emulator-ROM): CP/A von der Platte, Lader und Kernel auf C: | Kaltstart nur mit Platte bis `login:` |
 

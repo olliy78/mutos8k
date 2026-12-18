@@ -7,7 +7,7 @@ liegen, aus den V7-Quellen (`original/unix-v7/usr/src/cmd`) mit dem MUTOS-`cc` f
 Auftrag des Projektinhabers (2026-11-10): fehlende V7-Programme wie `make`, `yacc`, `bc`, `egrep` aus V7 nachbauen und ergaenzen.
 
 **Grundsatz (Entscheidung des Projektinhabers, 2026-11-10): MUTOS bleibt ein UNIX V7.**  Ergaenzt wird nur, was V7 selbst enthaelt (`original/unix-v7`).
-Keine Programme aus System III oder anderen Quellen (z. B. `fsck`, `fsdb`, die in V7 fehlen); `original/sys3` bleibt Vergleichsmaterial.  Die vorhandenen Dateisystemwerkzeuge
+Keine Programme aus System III oder anderen Quellen (z. B. das `fsdb` von System III); `original/sys3` bleibt Vergleichsmaterial.  *Nachtrag 2026-12-07/18:* `fsck` steht im V7-Addendaband (`original/v7addenda`), ist damit V7 und zulaessig (Projektinhaber 2026-12-07); nachgebaut in Plan 56 A1 (`userspace/ergaenzung/fsck`).  Die vorhandenen Dateisystemwerkzeuge
 (`icheck dcheck ncheck clri mkfs`) sind die V7-Werkzeuge und passen zum System.
 
 ## 1. Bestand (gemessen)
