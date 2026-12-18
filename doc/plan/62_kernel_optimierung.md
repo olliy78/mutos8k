@@ -106,6 +106,7 @@ das ist) und **Plan 53 B1** (F1/F2/F6 im c2 behoben).  Dann:
 4. O7 nur bei Bedarf; O8 zum Schluss.
 
 Gesamtfolge damit: Plan 60 -> Plan 53 B1 -> Plan 62 O0/O1 -> Plan 61 M0..M1 -> Plan 62 O2..O5 -> Plan 61 M2..M10 -> Plan 62 O6..O8.
+**Neu geordnet (Projektinhaber 2026-12-18):** nach Plan 62 O0..O4/O8 und Plan 65 L1..L6 folgen **Plan 50 (RTC) -> Plan 51 (GIDE) -> Plan 61 (EM1024, ab M1)**; Plan 62 O5..O7 nur bei Platzbedarf.
 
 **Entscheidung des Projektinhabers (2026-12-16):** O2-O4 werden **vor** Plan 61 M1 gezogen (nach Plan 64 hat die Reserve in Segment 0 nur noch 3 210 B,
 `doc/plus/speicher_seg0.md` §8).  Zugleich: pruefen, ob der Kernel unter CP/A `dev0` (Rohfloppy-Treiber) braucht, als Vorlage fuer eine Entscheidung; und eine

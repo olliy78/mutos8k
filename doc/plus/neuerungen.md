@@ -66,8 +66,10 @@ Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
+Reihenfolge: RTC, dann GIDE, dann EM1024.
+
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
-| **EM1024** (1-MB-Speicherkarte, im Emulator) | mehr Prozesse im Speicher, weniger Swap, mehr Puffer | 61 |
 | **Echtzeituhr** ueber CP/A (Datum/Zeit beim Start, `date` stellt die Uhr) | richtige Dateizeiten ohne Eingabe | 50 |
 | **GIDE-Festplatte**: Partitionen zu 8 MB als Blockgeraete (`/` mit Swap, `/usr2`, weitere frei), Start ohne Diskette im Emulator | Entwicklungssystem ohne Diskettenwechsel; Diskettensatz fuer die echte Maschine zu Meilensteinen | 51 |
+| **EM1024** (1-MB-Speicherkarte, im Emulator) | mehr Prozesse im Speicher, weniger Swap, mehr Puffer | 61 |

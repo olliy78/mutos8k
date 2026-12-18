@@ -1,6 +1,6 @@
 # Plan 50: Echtzeituhr (RTC 72421) fuer MUTOS
 
-Stand 2026-11-15, Branch `mutos-plus` (Plan 47).  **Grobplan.**  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).
+Stand 2026-11-15, Branch `mutos-plus` (Plan 47).  **Grobplan.**  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (2026-12-18):** nach Plan 65, vor Plan 51 (GIDE) und Plan 61 (EM1024).
 
 ## 1. Ziel
 
