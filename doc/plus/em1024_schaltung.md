@@ -1,0 +1,286 @@
+# EM1024 neu: Detailplanung der Einkartenfassung mit GALs (Variante E)
+
+Stand: 2026-12-18.  **Entwurf ohne Schaltplan und Layout**; Pinbelegungen der GALs sind Zuteilungen auf Funktionsebene, keine Pinnummern.
+Grundlagen: `doc/plus/mmu_studie.md` 4.7 (Mapper), 4.7.1 (Tabellenfenster), 4.7.2 (Option G), 4.8 (Zeitrechnung), 4.9 (Variante E);
+`doc/plus/em_steuerkarte_bauteile.md` (Bauteile der Steuerkarte); Originalschaltung `doc/referenz/a5120_16.md` Abschn. 7; Emulatormodell
+`k1520emu: doc/design/42_em1024.md` (EM1024) und `doc/design/52_em1024_mapper.md` (Mapper, Zweig `em1024-mapper`, Stand `85995ca8`).
+
+**Ziel:** eine K1520-Karte mit U8001, 1 MB SRAM, Mapper mit Schutz; fuer die Software **gleich der EM256** (Ports A8H..AFH, Register A33..A36, Attributspeicher,
+Segmentweiche, Einzelbefehlszaehler, Betriebsartensteuerung) plus EM1024-Segmentlatch B0H plus Mapper.  Kein DRAM, daher kein Refresh, kein Eigenrefresh, kein `RU`, keine Paritaet.
+Kein Kreuztausch mit Originalkarten.
+
+Schreibweise: `/X` = aktiv L.  Gleichungen in CUPL-Art: `!` nicht, `&` und, `#` oder.  `M8` = Betriebsart 8 Bit (A29 Q = 1, wie Original `8/16`).
+Z8001-Signale: `R/W` (H = Lesen), `B/W` (H = Byte), `N/S` (H = Normalbetrieb), ST3..ST0 Status.
+
+## 1. Blockbild
+
+```
+                 +--------------------------------------------------------------+
+ U8001 AD0..15 --| 2 x 74ABT245 (AD-Puffer, DIR = !(DS & R/W), /E = M8)          |
+                 +---------------------------+----------------------------------+
+                                             | BD0..15 (Kartenbus)
+        +-------------+----------+-----------+-----------+-----------+------------------+
+        |             |          |           |           |           |                  |
+   2 x 573 (LE=AS)  A33 273   A34/A35/A36  2 x AS6C4008  Tabellen-245 x2   Fehlerlatch 2 x 574
+   LA0..LA15        A35 574   574           (H: BD8-15,    |       |
+        |                                   L: BD0-7)    Abb.-SRAM Schutz-SRAM (AS7C256C-15)
+        |  MA1..MA11 (Latch-OE = M8)            ^ MA1..19        | P12..19     | PV PW PX
+        +-------------------------------------->|<---------------+ (= MA12..19)
+                                                |<-- Durchreiche 244 (LA12..15, SG0..3)
+                                                |<-- U880-Adressen 3 x 244 (AB1..13, A14-8, A15-8, SG0P..SG3P)
+ K1520-Bus: DB0..7 --- 2 x 74ABT245 --- BD8-15 / BD0-7      (U880-Speicherzugriff)
+            DB0..7 --- 74ABT245 (A11) --- KD0..7 --- PIO U855, A35/A22/B0H lesen, A34/A36/A22/B0H schreiben
+            AB0..15, /MREQ /IORQ /RD /WR /M1 /RFSH, /MDI -> GAL G7/G8;  RDY, /MEMDI -> 74LS03 (offener Kollektor)
+```
+
+## 2. Stueckliste (44 Gehaeuse mit Schutz, 39 ohne)
+
+| Nr | Typ | Anzahl | Funktion | Original |
+|---|---|---|---|---|
+| 1 | Z8001 / UB8001 | 1 | CPU | A37 |
+| 2 | U855 / Z84C20 | 1 | Steuer-PIO | A32 |
+| 3 | Oszillator 16 MHz | 1 | Takt | Quarz + A55 |
+| 4 | 74ACT74 | 4 | 2 FF Teiler :4 (CPU-Takt), Resetsynchronisation, A29 (8/16), INT-FF (A34), VT (Verstoss abtasten), SEGT-FF, 1 frei | A55, A29, A34-Teil, -- |
+| 5 | 74ABT245 | 2 | AD-Puffer U8001 <-> Kartenbus BD | A43, A52 |
+| 6 | 74HCT573 | 2 | Adresslatch LA0..LA15 (U8001), Ausgaenge = MA1..MA11 + interne LA | A44 + Speicherkarte A13/A14 |
+| 7 | 74HCT244 | 3 | U880-Adressen auf MA1..MA19 (OE = !M8) | Speicherkarte A15/A16 |
+| 8 | AS6C4008-55 | 2 | Hauptspeicher 2 x 512 KB (H = gerade Bytes, L = ungerade) | 36 DRAM |
+| 9 | 74ABT245 | 2 | U880-Daten K1520-DB <-> BD8-15 / BD0-7 | Speicherkarte A55..A59 |
+| 10 | 74ABT245 | 1 | A11: K1520-DB <-> KD (E/A-Verkehr der Karte) | A11 |
+| 11 | 74LS03 | 1 | RDY, /MEMDI auf den K1520-Bus (offener Kollektor) | A17 |
+| 12 | 74HCT273 | 1 | A33 Steuer-16 (U8001 schreibt BD0-7, /MR = RESET16) | A33 |
+| 13 | 74HCT574 | 3 | A34 Vektor (U880 schreibt, OE = VI-Quittung), A35 Status-16, A36 Status-8 | A34, A35, A36 |
+| 14 | AS7C256C-15 | 1 | Attributspeicher (A0..A3 benutzt) | A22 (74189) |
+| 15 | 74HCT573 | 1 | Seitenlatch AB12..15 fuer den Attributspeicher | A13 |
+| 16 | 74HCT240 | 1 | Teil 1: Attribut-Schreibdaten invertiert (KD0..3 -> SRAM); Teil 2: Inverter `AS`, `!M8` | -- |
+| 17 | 74HCT244 | 1 | Teil 1: Attribut ruecklesen; Teil 2: B0H ruecklesen | A12 |
+| 18 | 74HCT273 | 1 | Segmentlatch B0H (SG2P, SG3P; /MR = K1520-RESET) | EM1024 |
+| 19 | AS7C256C-15 | 1 | Abbildungs-SRAM (Index 13 Bit -> Seite P12..P19) | Mapper |
+| 20 | AS7C256C-15 | 1 | Schutz-SRAM (V, W, X) -- *Option* | Mapper |
+| 21 | 74ABT245 | 2 | Tabellenfenster: BD8-15 <-> Abbildungs-SRAM, BD0-7 <-> Schutz-SRAM (zweiter nur mit Schutz) | Mapper |
+| 22 | 74HCT244 | 1 | Durchreiche LA12..15, SG0..3 -> MA12..19 (unabgebildet) | Mapper |
+| 23 | 74HCT574 | 2 | Fehlerlatch (Seite/Segment, Art des Verstosses), OE = `SIN` -- *Option* | Mapper |
+| 24 | ATF22V10C-15 | 8 | G1..G8 (Abschnitt 4) | 23 Gatter, 4 x 8205, 74253, A53, A54, A19 ... |
+
+**Typen: 14** -- Z8001, U855, Oszillator, 74ACT74, 74ABT245, 74HCT573, 74HCT244, 74HCT273, 74HCT574, 74HCT240, 74LS03, AS6C4008, AS7C256C-15, ATF22V10C.
+**Berichtigung gegen `mmu_studie.md` 4.9 (dort "etwa 39"):** die Detailplanung braucht 44 mit Schutz -- die AD-Puffer bleiben (Last am NMOS-U8001, s. 6),
+der Fehlerlatch (2), der zweite Tabellen-245 und ein vierter 74ACT74 (Abtast-FF fuer SEGT, Abschnitt 6) kamen in der Schaetzung nicht vor.  Ohne Schutz-Option (Schutz-SRAM, Tabellen-245 Nr. 2, Fehlerlatch 2 x, ein 74ACT74) 39.
+
+Widerstandsnetze: Pull-ups an PIO-B-Ausgaengen wie Original (R4), an `/MDI`, `/TRQ8`, `RESET16`; 10-kOhm-Netze an LA0..15 und BD0..15 (schwebende CMOS-Eingaenge im 8-Bit-Betrieb,
+wenn Latch und Puffer hochohmig sind).  Die ATF22V10C haben Pin-Keeper (*laut Datenblatt pruefen*).
+
+## 3. Datenwege
+
+**U8001-Speicherzyklus, unabgebildet** (Systembetrieb oder `MAPEN = 0`): AD -> Puffer -> BD -> Latch (LE = AS) -> LA1..LA11 = MA1..MA11; MA12..MA19 aus der Durchreiche
+(LA12..15, SG0..3 aus der Segmentweiche G4).  Byte: `LA0` und `B/W` waehlen `/CEH`/`/CEL` (gerade Adresse = oberes Byte = H, wie EM256 big-endian).  Daten direkt BD <-> SRAM.
+
+**U8001-Speicherzyklus, abgebildet** (Normalbetrieb, `MAPEN = 1`, Status 8..D): Index an das Abbildungs-SRAM = `LA12..15` (A0..A3), `SG0..3` (A4..A7), `IDX8` (A8: I/D),
+`CTX0..3` (A9..A12); seine Ausgaenge treiben MA12..MA19; Durchreiche aus.  Mit `PROTEN` liest G6 parallel V/W/X und sperrt `/WE`/`/CE` (`BLOCK`), meldet den Verstoss (`VIOLM`, abgetastet in T2, Abschnitt 6).
+
+**Tabellenfenster** (Systembetrieb, Speicherzyklus, SN6 = 1, unabhaengig von `MAPEN`): Hauptspeicher aus; Index wie oben, aber `IDX8 = LA11` und `SG0..3 = SN0..3`;
+gerades Byte = Abbildungs-SRAM ueber Tabellen-245 auf BD8-15, ungerades = Schutz-SRAM auf BD0-7; Wort = beide.
+
+**U880-Speicherzugriff** (8-Bit-Betrieb, Seite im Attributspeicher freigegeben): AB1..AB13, A14-8, A15-8, SG0P..SG3P ueber 3 x 244 auf MA1..MA19 (Latch und Durchreiche hochohmig),
+`AB0` waehlt H/L, Daten K1520-DB <-> ABT245 <-> BD8-15 bzw. BD0-7.  Zellenformel wie EM1024: `SG3P..SG0P * 64K + (A15-8, A14-8, AB13..0)`.
+
+**U880-E/A** A8H..AFH, B0H: K1520-DB <-> A11 <-> KD; Register, PIO, Attributspeicher, B0H am KD-Bus.  AB8..15 werden wie im Original nicht dekodiert.
+
+## 4. Die GALs (ATF22V10C: 12 Eingaenge einschliesslich Pin 1, 10 Ein-/Ausgaenge; Register an Pin 1 getaktet, gemeinsames asynchrones Ruecksetzen `AR`)
+
+Statuscodes: `S2 = !ST3&!ST2&ST1&!ST0` (Standard-E/A), `S3` Spezial-E/A, `S4` SEGT-Quittung, `S6` NVI-Quittung, `S7` VI-Quittung, `S9` Stapel;
+Speicher `MEM = ST3 & !(ST2&ST1)` (8..D: Daten, Stapel, EPU-Daten/-Stapel, Befehlsholen).  Alle U8001-Terme mit `!M8` (im 8-Bit-Betrieb schweben die Statusleitungen, BUSAK).
+
+### G1 STATUS (kombinatorisch) -- ersetzt Statusdecoder A45/A46 (2 x 8205), Teile von A47/A48/A310
+
+Ein: ST0..ST3, /DS, R/W, LA7, M8, WIN, LA11, RESET16 (11).  Aus (10):
+```
+MEMC     = !M8 & MEM                                  ! Speicherzyklus U8001
+INSTR    = !M8 & ST3 & ST2 & !ST1                      ! Befehlsholen 1100/1101 (auch LDR/LDAR)
+IDX8     = WIN & LA11 # !WIN & INSTR                   ! I/D-Indexbit, im Fenster aus A11
+!/WRA33  = !M8 & S2 & DS & !R/W & LA7                  ! Takt A33 + A35 (wie Original: nur AD7)
+!/RDA36  = !M8 & S2 & DS & R/W & LA7                   ! A36 auf BD8-15
+!/VIACK  = !M8 & S7 & DS                               ! A34 auf BD0-7
+!/INTCLR = !M8 & S7 & DS # RESET16                     ! INT-FF loeschen
+!/SPW    = !M8 & S3 & DS & !R/W                        ! Takt Mapper-Register (G3)
+!/SPR    = !M8 & S3 & DS & R/W                         ! Fehlerlatch auf BD (SIN)
+!/SEGTCLR= !M8 & S4 & DS # RESET16                     ! SEGT-FF loeschen
+```
+
+### G2 EINZELSCHRITT + BETRIEBSART (Register, Takt Pin 1 = `/DS`, steigende Flanke = Ende jedes U8001-Zyklus) -- ersetzt A53 (74193), A54, A212/A310/A311-Teile
+
+Ein: /DS (Takt), ST0..ST3, M8, A33B3, MO, /TRQ8, /BUSAK, RESET16 (11).  Aus (8): Q0..Q3, ZAEHLT (Register), /NVI, /BUSRQ, A29R.
+```
+LOAD     = !M8 & S6                                    ! NVI-Quittung: Vorlast 11 (= X12 am Geraet, G3-Messung), fest im JEDEC
+STK      = !M8 & S9                                    ! Stapelzyklus
+Q[3:0].d = LOAD ? 1011b : (STK & ZAEHLT ? Q-1 : Q)    ! Abwaertszaehler
+ZAEHLT.d = LOAD ? A33B3 : (ZAEHLT # A33B3)             ! Selbsthaltung A54 (Modell em.cpp: Setzen mit Bit 3, Laden bei der Quittung)
+/NVI     = Q3                                          ! NVI = !QD
+TREN     = !MO ;  TRQ8 = !/TRQ8 ;  BUSAK = !/BUSAK
+!/BUSRQ  = TREN & TRQ8
+A29R     = !( !(TREN & BUSAK & TRQ8) & !RESET16 )      ! /R von A29 (74ACT74), wie Original A310/06, A212/03
+```
+Kein `AR` (A53/A54 werden im Original von RESET16 nicht beruehrt).  Abweichung: Laden synchron am Ende der Quittung statt asynchron waehrend `/DS` -- *pruefen*, ob NVI
+rechtzeitig zurueckgeht (die CPU tastet am Befehlsende ab, nach den Stapelzyklen der Quittung).
+
+### G3 MAPPER-REGISTER (Register, Takt Pin 1 = `/SPW`, `AR` = RESET16)
+
+Ein: /SPW (Takt), BD0..BD4, BD6, RESET16, N/S, SN6, MEMC (10).  Aus (8):
+```
+CTX[3:0].d = BD[3:0] ; MAPEN.d = BD4 ; PROTEN.d = BD6  ! Bits 5, 7 werden nicht gespeichert
+AR         = RESET16
+WIN        = MEMC & !N/S & SN6                         ! Tabellenfenster, unabhaengig von MAPEN, SN4/SN5 egal
+MAPACT     = MEMC & N/S & MAPEN                        ! abgebildeter Zyklus
+```
+Datenhaltezeit nach `/DS` steigend gegen die GAL-Laufzeit von `/SPW` pruefen (Takt kommt ~15 ns nach `/DS`).
+
+### G4 SEGMENTWEICHE + DURCHREICHE (kombinatorisch) -- ersetzt A42 (74253), A41 (74257)
+
+Ein: A33B5, A33B6, A33B7, INSTR, N/S, SN0..SN3, M8, MAPACT, WIN (12).  Aus (5):
+```
+MODE2    = A33B7 & A33B6 ;  MODE1 = A33B7 & !A33B6 ;  MODE0 = !A33B7
+SG0      = WIN & SN0 # !WIN & (MODE0 & A33B5 # MODE1 & INSTR # MODE2 & SN0)
+SG1      = WIN & SN1 # !WIN & (MODE0 & A33B6 # MODE1 & N/S   # MODE2 & SN1)
+SG2      = (WIN # MODE2) & SN2                          ! EM1024: Segmente 4..15 nur Modus 2
+SG3      = (WIN # MODE2) & SN3
+!/OEBYP  = !M8 & !MAPACT & !WIN                          ! Durchreiche treibt MA12..19
+```
+Das U880-Fenster nutzt die Weiche nicht (eigene 244); A41 entfaellt, weil U880- und U8001-Adressen getrennte Treiber haben.
+
+### G5 HAUPTSPEICHER (kombinatorisch) -- ersetzt Ablaufsteuerung/RAS-Decoder der Speicherkarte
+
+Ein: MEMC, /DS, R/W, B/W, LA0, /MREQ8, AB0, /RD, /WR8, WIN, BLOCK (11).  Aus (7):
+```
+SEL16    = MEMC & !WIN & !BLOCK
+SEL8     = !/MREQ8
+!/CEH    = SEL16 & (!B/W # !LA0) # SEL8 & !AB0          ! gerades Byte
+!/CEL    = SEL16 & (!B/W #  LA0) # SEL8 &  AB0
+!/OEM    = SEL16 & R/W & DS # SEL8 & !/RD
+!/WEM    = SEL16 & !R/W & DS # SEL8 & !/WR8              ! ein /WE fuer beide SRAMs, Byteauswahl ueber /CE
+!/OEDH   = SEL8 & !AB0 ;  !/OEDL = SEL8 & AB0            ! U880-Datentreiber (DIR = /RD)
+DIRAD    = !(DS & R/W)                                   ! AD-Puffer: zur Karte ausser beim Lesen
+```
+
+### G6 MAPPER-STEUERUNG UND SCHUTZ (kombinatorisch)
+
+Ein: WIN, MAPACT, PROTEN, /DS, R/W, B/W, LA0, PV, PW, PX, /MREQ (11).  Aus (8):
+```
+!/OEMAP  = MAPACT # WIN & R/W                            ! Abbildungs-SRAM treibt P12..19
+!/WEMAP  = WIN & !R/W & DS & (!B/W # !LA0)
+!/OEPROT = !(WIN & !R/W)                                 ! ausser beim Beschreiben
+!/WEPROT = WIN & !R/W & DS & (!B/W # LA0)
+!/E245M  = WIN & DS & (!B/W # !LA0) ;  !/E245P = WIN & DS & (!B/W # LA0)   ! DIR = R/W
+BAD      = !PV # !R/W & !PW
+BLOCK    = MAPACT & PROTEN & BAD                         ! Zugriff unterdruecken (/CE, /WE)
+VIOLM    = MAPACT & PROTEN & (BAD # PX) & !/MREQ         ! D des Abtast-FF VT; ohne DS, damit auch Schreibverstoesse rechtzeitig (Abschnitt 6)
+```
+`/CE` beider Mapper-SRAMs fest L.
+
+### G7 E/A-DEKODER U880 (kombinatorisch) -- ersetzt A14 (8205) und Gatter
+
+Ein: /IORQ, /M1, /RD, /WR, AB0..AB7 (12).  Aus (10):
+```
+IOA      = !/IORQ & /M1 & AB[7:3] = 10101b               ! A8H..AFH
+IOB0     = !/IORQ & /M1 & AB[7:0] = B0H
+!/CSPIO  = IOA & !AB2                                    ! A8H..ABH (PIO nutzt AB0 = B/A, AB1 = C/D)
+!/WR36   = IOA & AB[2:0]=100b & !/WR   ! ACH            !/WR34 = IOA & AB[2:0]=101b & !/WR   ! ADH
+!/RD35   = IOA & AB[2:0]=110b & !/RD   ! AEH
+!/WR22   = IOA & AB[2:0]=111b & !/WR   ! AFH  !/RD22 = IOA & AB[2:0]=111b & !/RD
+!/WRB0   = IOB0 & !/WR ;  !/RDB0 = IOB0 & !/RD
+!/OE11   = IOA # IOB0                                    ! A11 frei (DIR = /RD)
+IORDY    = IOA # IOB0
+```
+Portaufteilung wie `a5120_16.md` 7.2 (ADH = Vektor, ACH = Status-8, AEH = Status-16 lesen, AFH = Attribut); vor dem Brennen gegen die Tabelle im Emulator (`em.cpp`) pruefen.
+
+### G8 U880-SPEICHER UND K1520-STEUERUNG (kombinatorisch) -- ersetzt A310/A210/A26/A112/A311/A16/A23-Teile
+
+Ein: M8, PEN, WEA, /RAMEN, /MREQ, /RFSH, /MDI, /WR, /M1, /RST (10).  Aus (7):
+```
+MEN      = M8 & PEN & !/RAMEN                            ! Original MEN = !(8/16 & PEN & RAMEN)
+MRQ      = MEN & !/MREQ & /RFSH & /MDI
+!/MREQ8  = MRQ ;   !/WR8 = MRQ & !/WR & WEA              ! Schreiben nur mit Attribut WE
+MEMDIo   = MEN & /MDI   (an 74LS03 -> /MEMDI) ;   !/MDO = MEN & /MDI
+MRDY     = MRQ          (an 74LS03 -> RDY, verdrahtet mit IORDY)
+LE13     = /MREQ                                         ! Seitenlatch durchlaessig ausserhalb von Speicherzyklen
+A29CLK   = !/M1 # !/RST                                  ! Takt A29 = M1 v RST (A16)
+```
+`PEN`, `WEA` kommen aus dem Attributspeicher mit **derselben Polaritaet wie die 74189-Ausgaenge**: die Schreibdaten laufen durch den invertierenden 240, das SRAM speichert also
+`/D` wie der 189 ausgibt; Ruecklesen nicht invertierend (244) liefert wie das Original "negiert".  `LE13` vereinfacht die Originalfreigabe (A19/A23, "haelt nur waehrend ...",
+`a5120_16.md` Z. 858) -- gegen das Emulatormodell (`last_mem_page_`) pruefen.  Polaritaet von RDY/MEMDI am K1520-Bus wie Original A17.
+
+## 5. Diskrete Flipflops (4 x 74ACT74)
+
+| FF | D / Takt | /S | /R | Ausgang |
+|---|---|---|---|---|
+| T1, T2 | Teiler :4 vom 16-MHz-Oszillator | -- | -- | CLK U8001 (AC-Pegel bis VCC) |
+| RS | D = RESET16, Takt CLK | -- | -- | RESET16 synchron -> `/RES` U8001, A33 `/MR`, G1, G3 |
+| A29 | D = H, Takt `A29CLK` (G8) | `!RESET16` | `A29R` (G2) | Q = M8 (8-Bit-Betrieb), LED V2 |
+| INT | D = H, Takt `/WR34` (Ende Schreiben ADH) | -- | `/INTCLR` (G1) | `/VI` an U8001 und PIO A3 |
+| VT | D = `VIOLM` (G6), Takt CLK steigend | -- | -- | /Q -> `/S` des SEGT-FF; Q taktet den Fehlerlatch (2 x 574) |
+| SEGT | -- | /Q von VT | `/SEGTCLR` (G1) | /Q -> `/SEGT` U8001 |
+
+## 6. Zeitrechnung der kritischen Pfade (2026-12-18)
+
+**Werte.**  U8001 4 MHz aus `k1520emu: doc/trascripted/CPU_U8001_8002.md` Tabelle der dynamischen Kennwerte (gelesen; Nummern wie dort), t_CC = 250 ns.
+Bausteine: **Datenblatt-Hoechstwerte aus Kenntnis, vor dem Layout an den Datenblaettern zu bestaetigen**: ATF22V10C-15 t_PD 15, t_CO 10, t_SU 10, t_H 0;
+AS7C256C-15 t_AA 15, t_OE 7; AS6C4008-55 t_AA 55, t_OE 30, t_WP 45, t_AS 0, t_DW 25, t_DH 0; 74HCT573 D->Q 38 (85 Grad C); 74ABT245 5; 74ACT74 Takt->Q 10, /S->Q 10, t_SU 3.
+Zeitnullpunkt **A** = Adresse am U8001 gueltig; die Statusleitungen sind ebenso frueh gueltig (Nr. 48: >= 50 ns vor `AS` steigend, Adresse Nr. 25: >= 55 ns).
+
+**Index des Mappers (gemeinsam fuer alle Pfade).**  LA12..15: Puffer 5 + Latch 38 = **A+43**.  Laengste Kette ueber die GALs: Status -> G1 `MEMC` (15) -> G3 `WIN`/`MAPACT` (15)
+-> G1 `IDX8` bzw. G4 `SG0..3` (15) = **A+45**.  Index stabil spaetestens **A+45**.
+
+| Pfad | Rechnung | Grenze (U8001 bzw. Baustein) | Reserve |
+|---|---|---|---|
+| Abgebildetes Lesen, Adresse | Index 45 + `/OEMAP` (G6 nach `MAPACT` 45+15=60, SRAM t_OE 7) = 67 -> Haupt-SRAM t_AA 55 -> BD 122 -> Puffer **127** | Nr. 11 t_dA(DR) 475 | **348** |
+| Abgebildetes Lesen, `/OE` | `/DS` fallend -> G5 15 -> t_OE 30 -> Puffer 5 = **50** | Nr. 33 t_dDSR(DR) 205 | **155** |
+| Puffer kehrt beim Lesen um | `DIRAD` 15 ns nach `/DS`; zurueck 15 ns nach `/DS` steigend | CPU treibt wieder ab Nr. 13 t_dDS(A) >= 80 | **65**, kein Buskonflikt |
+| **Schutz vor `/WE`** (vorher offen) | Index 45 -> Schutz-SRAM 15 -> G6 `BLOCK` 15 = **A+75** | `/DS` faellt (Schreiben) fruehestens A+180 (Nr. 36, Lesen; Schreiben faellt spaeter) | **>= 105** |
+| Schreiben, Adresse vor `/WE` | MA stabil A+67, `/WEM` = `/DS` + 15 >= A+195; t_AS 0 | AS6C4008 | **>= 128** (Studie 4.8 hatte 60 ns ohne GALs, mit 573 ohne Puffer -- jetzt groesser, weil `/WE` erst aus `/DS` kommt) |
+| Schreiben, Impuls und Daten | `/WEM` so breit wie `/DS` (>= 185, Nr. 40); Daten >= 55 vor `/DS` (Nr. 21), Haltezeit nach `/DS` >= 75 (Nr. 35) | t_WP 45, t_DW 25, t_DH 0 | **140 / >= 55 / >= 60** |
+| G3 `/SPW` als Takt | Takt = `/DS` steigend + G1 (<= 15); Daten auf BD bis >= 75 nach `/DS` (Nr. 35, Puffer-Richtung beim Schreiben fest) | t_H 0, t_SU 10 | Halten **>= 60** |
+| G2 an `/DS` | Status gueltig bis >= 80 nach `/DS` steigend (Nr. 69) | t_H 0 | **80** |
+| Fehlerlatch-Takt | Q von VT in T2/T3 steigend + 10; Eingaenge (LA, SG, PV/PW/PX, R/W) stabil seit A+75 bis Zyklusende | 74HCT574 t_SU ~12 | reichlich |
+| NVI (G2 laedt synchron) | NVI geht <= 10 ns nach Ende der Quittung zurueck; abgetastet wird erst am Ende des naechsten Befehls (Handbuch: "zu Beginn des letzten Taktzyklus im letzten Maschinenzyklus") | Nr. 53 t_sVI 110 | **unkritisch**; Zaehlen am Ende jedes Stapelzyklus wie im Original |
+
+**SEGT -- Befund und Aenderung.**  Der U8001 fragt SEGT "zu Beginn des letzten Taktzyklus im letzten Maschinenzyklus eines jeden Befehls" ab (Handbuch, gelesen), also bei T3 steigend
+mit 70 ns Setzzeit (Nr. 55).  Der erste Entwurf setzte SEGT mit `DS` (`/VIOLDS`).  Beim **Schreiben** faellt `/DS` erst um T2 fallend (Daten >= 55 ns vorher gueltig, Nr. 14/21):
+T2 fallend = 375 ns nach T1 steigend, + bis 70 (Nr. 34) + G6 15 + FF 10 = **470 ns**, gefordert **<= 430** (T3 steigend 500 - 70).  **Zu spaet**: ein Schreibverstoss im letzten
+Zyklus eines Befehls (haeufig, z. B. `LD @R1,R0`) loeste den Trap erst nach dem **folgenden** Befehl aus.  Der Z8010 zieht SEGT deshalb in T2 (`z8010_mmu.md` Abschn. 6.3).
+**Loesung:** Abtast-FF **VT** (74ACT74) mit `D = VIOLM` (G6, ohne DS, nur bei `/MREQ` aktiv), getaktet mit CLK steigend.  `/MREQ` faellt in T1 (Nr. 18: <= 80 nach T1 fallend = 205)
+und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend** aktiv; bei T2 steigend (250) ist `VIOLM` laengst stabil (Adresse <= 100 nach T1 steigend, Nr. 9,
++ 75 = 175; Reserve 75 gegen t_SU 3).  Kein Abtasten in der Einschwingzeit, daher kein falscher Trap.  VT setzt das SEGT-FF bei **T2 + 20 = 270**, gefordert <= 430: **Reserve 160 ns**
+-- fuer Lesen und Schreiben.  Kosten: ein 74ACT74 mehr (VT, ein FF frei), G6 einen Eingang mehr (`/MREQ`).  `BLOCK` bleibt ohne Takt (sperrt `/CE`/`/WE`, beides erst mit DS wirksam).
+
+**AD-Last.**  Mit Puffer sieht der U8001 nur 2 x 74ABT245; ohne Puffer ~15 CMOS-Eingaenge je Leitung (die Zilog-Kennwerte gelten fuer begrenzte Last) -- die Puffer bleiben (wie Original A43/A52).
+
+**Ergebnis:** alle Pfade ohne Wartetakt mit mindestens 55 ns Reserve, sobald die Bausteinwerte an den Datenblaettern bestaetigt sind; einzige Aenderung: SEGT ueber das Abtast-FF VT.
+
+## 7. Abgleich mit dem Emulatormodell (Entwurf 52, Stand `85995ca8`)
+
+| Punkt | Emulator | Schaltung | Bewertung |
+|---|---|---|---|
+| Register schreiben | `SOUT`/`SOUTB`, Status 3, jede Adresse, AD0..7 | G3 an `/SPW`, BD0..4, BD6 | **gleich** |
+| Registerbits 0..3 CTX, 4 MAPEN, 6 PROTEN, 5/7 reserviert | ja | ja | **gleich** |
+| RESET16 loescht Register und SEGT | ja | `AR` G3, `/SEGTCLR` | **gleich** |
+| Index CTX(4) / I/D / Segment(4) / A15..A12 | ja | SRAM-Adresse A12..A0 | **gleich** |
+| Abbildung nur Normalbetrieb, MAPEN, Status 8..D | ja | `MAPACT` | **gleich** |
+| Fenster: System, SN6, unabhaengig von MAPEN, SN4/SN5 ignoriert | ja | `WIN` | **gleich** |
+| Fenster: Segment aus SN0..3 unabhaengig vom Weichenmodus | ja | G4 waehlt bei `WIN` SN0..3 | **gleich** (deshalb in G4 aufgenommen) |
+| I/D im Fenster aus A11 | ja | `IDX8` | **gleich** |
+| Gerades Byte Seite, ungerades Schutz, Wort beide | ja | G6 | **gleich** |
+| Schutz V/W/X, Reihenfolge, X fuehrt aus | ja | `BAD`, `BLOCK`, `VIOLM` | **gleich** |
+| SEGT bis Quittung (Status 0100) | ja | SEGT-FF, `/SEGTCLR` | **gleich** |
+| **Lesen per `SIN`** | Lesewahl AD2..1: Register + Status, Fehleroffset, Fehlerindex, FFFFH | **nur ein Wort, jede Adresse:** Fehlerlatch | **Abweichung** -- Register-Ruecklesen, Offset-Latch und Lesewahl kosten 3..4 Gehaeuse (Multiplexer, 2 x 574 Offset); der Kernel haelt eine Schattenkopie des Registers, die Seite genuegt fuer Fehlermeldung und Stapelwachstum.  **Empfehlung: Modell vereinfachen.** |
+| **Fehlerwort** | Bit 0 VALID, 1 WRITE, 2 I, 3 NOV, 4 NOW, 5 WARN, 6 SEGT ansteht; Index mit Kontext | Rohbits: unteres Byte `SG3..0 | A15..A12`, oberes Byte `1, R/W, I, PV, PW, PX, 0, 0` | **Abweichung** -- Kodierung im Kernel statt in Gattern; Kontext kennt der Kernel |
+| **Welcher Verstoss bleibt** | der erste bis zur Quittung | der **letzte** vor der Quittung (574 taktet bei jedem Verstoss) | **Abweichung** -- "erster gewinnt" braucht ein Sperrgatter mit SEGT-Rueckfuehrung (G6 hat keinen Eingang frei).  Fuer die Kernelzwecke gleichwertig; Modell anpassen oder ein Gatter mehr |
+| Unterdruecktes Lesen | liefert FFFFH | Bus schwebt (BD-Netze ziehen auf H, *wahrscheinlich* FFFFH) | **gleichwertig**, Software darf sich nicht darauf verlassen (steht so im Entwurf 52) |
+| Power-on-Muster FF/00 | Modell | undefiniert | **gleichwertig** (Entwurf 52: nicht verlassen) |
+| A34-Inhalt bei RESET16 | geloescht | 574 ohne Loeschen, nur INT-FF geloescht | **nicht beobachtbar** (VI-Quittung nur nach neuem Schreiben) |
+| Einzelbefehlszaehler | Vorlast bei Quittung, Zaehlen bei Stapelzyklen | G2 synchron | **gleich** im Ergebnis; Zeitpunkt des Ladens s. G2 |
+| Refresh / `RU` | nicht modelliert (offener Punkt) | entfaellt in Variante E | **erledigt** fuer diese Fassung; offen nur fuer die Zweikartenfassung |
+| B0H lesen `FCH | Latch` | ja | 244 Teil 2: Bits 0,1 Latch, Bits 2,3 = VCC; 4..7 offener Bus (FFH) | **gleich**, sofern der K1520-Bus offen H liest (Emulator: offener Bus FFH) |
+
+**Ergebnis:** die Registerschnittstelle, das Tabellenfenster, die Abbildung und der Schutz des Modells sind **mit acht GALs ohne Zusatzaufwand baubar**.  Drei Modellannahmen
+sind fuer die Platine zu teuer und sollten im Modell auf die Schaltung zurueckgenommen werden, bevor der Kernel (Stufe M1) darauf aufbaut:
+1. `SIN` liefert nur das Fehlerwort (jede Adresse), kein Register-Ruecklesen, kein Offset;
+2. Fehlerwort als Rohbits wie oben (Index ohne Kontext);
+3. der letzte Verstoss vor der Quittung bleibt im Latch.

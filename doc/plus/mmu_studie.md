@@ -544,6 +544,8 @@ Last fuer den NMOS-U8001: nur CMOS-Eingaenge, *Annahme*, Flankenzeiten messen), 
 | dito, Speicherkarte mit GAL (Option G + Speichersteuerung) | 54 + 17 = **71** |
 | **Variante E**: eine Karte, kein Refresh, GALs | **etwa 39** |
 
+**Detailplanung (2026-12-18): `doc/plus/em1024_schaltung.md` -- 44 Gehaeuse mit Schutz, 39 ohne (AD-Puffer, Fehlerlatch und SEGT-Abtast-FF waren in der Schaetzung nicht enthalten); Zeitrechnung dort Abschnitt 6, 14 Typen, acht GALs.**
+
 Ersparnis Variante E: etwa **37 Gehaeuse (knapp die Haelfte)** gegenueber dem diskreten Zweikarten-Nachbau, ein K1520-Steckplatz statt zwei; 39 Gehaeuse auf 215 x 170 mm sind
 *voraussichtlich* zweilagig machbar (die alte Speicherkarte trug 64).  Preis: kein Kreuztausch mit Originalkarten mehr; die Absicherung ruht dann auf dem Emulatormodell und der
 erschoepfenden Pruefung der GAL-Belegungen gegen die Netzliste der Originalschaltung (die dafuer vollstaendig aus den Scans uebertragen werden muss).
