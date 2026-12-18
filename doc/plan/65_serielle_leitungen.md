@@ -74,6 +74,6 @@ Reihenfolge: L0 -> L1 (unabhaengig von L2 und spart Platz in Segment 0 fuer Plan
 |---|---|---|---|
 | L0 | erledigt: `doc/plus/seriell.md` §1 | 2026-12-17 | c05d8cf |
 | L1 | erledigt: Schalter FDDRV/NLP/NTTY, Plus-Bau 35 780 B, Reserve 5 214 B | 2026-12-17 | in mutos-plus |
-| L2 | erledigt: tty2 auf Kanal B, `M8KCFG` Bytes 47..50 (belegte Laenge 51), Beweis ueber X5/X6 mit Telnet; Befunde `seriell.md` §2.3 (Eingabering 40 Zeichen, Ausgabe stockt nach ~1000 Byte, beides schon vorher) | 2026-12-18 | (Commit folgt) |
-| L3 | erledigt: `/dev/tty2` und getty-Zeile (`tools/disks/wurzel_tty2.py`), gleichzeitige Anmeldung und Arbeitstest auf Konsole, tty1, tty2, Drucker druckt | 2026-12-18 | (Commit folgt) |
+| L2 | erledigt: tty2 auf Kanal B, `M8KCFG` Bytes 47..50 (belegte Laenge 51), Beweis ueber X5/X6 mit Telnet; Befunde `seriell.md` §2.3 (Eingabering 40 Zeichen, Ausgabe stockt nach ~1000 Byte, beides schon vorher) | 2026-12-18 | `02e1919`, `a297b95`; CP/A-Suite 216/1 uebersprungen (`test_plus_cpa*`, 2:25 h) |
+| L3 | erledigt: `/dev/tty2` und getty-Zeile (`tools/disks/wurzel_tty2.py`), gleichzeitige Anmeldung und Arbeitstest auf Konsole, tty1, tty2, Drucker druckt | 2026-12-18 | `8f8d2a9` |
 | L4-L6 | offen | | |
