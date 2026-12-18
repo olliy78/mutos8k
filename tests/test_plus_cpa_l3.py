@@ -168,3 +168,51 @@ def test_ohne_wurzelpatch_schweigt_tty2(tmp_path):
         assert b"login: " in bytes(l1.puffer) and b"login: " not in bytes(l2.puffer), (bytes(l1.puffer), bytes(l2.puffer))
     finally:
         g.ende()
+
+
+@gast
+def test_seitenanhalt_nach_24_zeilen_und_stty_length_0(tmp_path):
+    """Plan 65 finding 2 (seriell.md 2.3): the output that "stalls after ~1000 bytes" is the page stop of the MUTOS tty driver, not a lost interrupt.
+
+    getty applies the table of /etc/ttys (`2` = 80x24, `w` = 64x16): after `length` lines the driver waits for a key, which it swallows (XPAGE1, ttyinput).
+    tty1 (length 24): the output of `ls -l /dev;cat /etc/ttys` (more than 24 lines) stops short of its last lines and the prompt until a key is sent.
+    tty2 with `stty length 0`: the same command arrives completely, including the prompt, without further input.
+    Red against the earlier explanation (a lost Tx interrupt): then `length 0` would not help."""
+    emu, w = _tool()
+    import seriell_lauf as S
+    quelle = emu.mutos_disk(QUELLE)
+    if not os.path.isfile(quelle):
+        pytest.skip("source root disk missing")
+    wurzel = w.patch(quelle, str(tmp_path / "root_tty2.hfe"))
+    try:
+        g = S.Gast(str(tmp_path / "g"), _kern(), {"x": b"x\n"}, wurzel=wurzel)
+        g.boot()
+    except S.Fehlt as e:
+        pytest.skip(str(e))
+    l1, l2 = g.leitung(0), g.leitung(1)
+    lang = b"/bin/ls -l /dev;/bin/cat /etc/ttys\r"
+    try:
+        _anmeldung(g, (l1, l2))
+        for l in (l1, l2):
+            l.puffer.clear()
+            l.sende(b"root\r")
+        g.warte_bis(lambda: all(b"# " in bytes(l.puffer) for l in (l1, l2)), 3_000_000_000, was="shell prompt on both lines")
+        l2.puffer.clear()
+        l2.sende(b"/bin/stty length 0\r")
+        g.warte_bis(lambda: bytes(l2.puffer).count(b"# ") >= 1 and b"stty" in bytes(l2.puffer), 1_000_000_000, was="stty length 0 on tty2")
+        g.laufe(100_000_000)
+        for l in (l1, l2):
+            l.puffer.clear()
+            l.sende(lang)
+        # tty2 (no page stop): everything including the prompt
+        g.warte_bis(lambda: b"12tty2" in bytes(l2.puffer) and bytes(l2.puffer).rstrip().endswith(b"#"), 6_000_000_000, was="complete output on tty2")
+        g.laufe(1_000_000_000)
+        t1 = bytes(l1.puffer)
+        # tty1 (length 24): stopped before the end, no prompt, until a key arrives
+        assert b"12tty1" in t1 or b"1wconsole" in t1 or b"tty1" in t1, t1[-200:]
+        assert b"12tty2" not in t1 and not t1.rstrip().endswith(b"#"), t1[-200:]
+        l1.sende(b"x")
+        g.warte_bis(lambda: b"12tty2" in bytes(l1.puffer) and bytes(l1.puffer).rstrip().endswith(b"#"), 3_000_000_000, was="output of tty1 continues after a key")
+        assert not bytes(l1.puffer).rstrip().endswith(b"x#") and b"x" not in bytes(l1.puffer)[len(t1):].replace(b"/bin", b"").replace(b"tty", b"")[:3], bytes(l1.puffer)[len(t1):]
+    finally:
+        g.ende()
