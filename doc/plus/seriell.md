@@ -111,3 +111,41 @@ Leitungen werden ueber `M8KCFG` eingestellt.  *Abgeleitet* aus `m8kboot.mac` (Pa
 * **`M8KCFG`** (`m8kcfg.mac`): Dialog je Leitung (Baudrate, Datenbits, Paritaet, Handshake; tty1: RTS/CTS aus/ein, tty2: XON/XOFF), Kodierung in die Registerwerte (`CFG_SERIAL` kopiert sie nur), `Version` unveraendert (`CFGVER` 1,
   Laenge steuert die Faehigkeit), `doc/plus/m8kcfg_bedienung.md` erweitern; Test `tests/test_plus_cpa_lader.py` (19 Tests Patchblock/Dialog) um die neuen Felder erweitern.
 * **getty/`/etc/ttys`** (L3): `tty1` und `tty2` je eine Zeile mit `getty`, Knoten `/dev/tty2` (Major 0, Minor 2) auf der Wurzel; der Drucker braucht nichts davon.
+
+## 2. Umsetzung L2 und L3 (2026-12-18)
+
+### 2.1 L2: tty2 in `mutoscpa` (SIO A33 Kanal B)
+
+* **Was geaendert ist** (`mutos_io/cpa/src/mutoscpa.mac`, `m8kboot.mac`, `m8kcfg.mac`, `build.py`): `TTY2_AUS` sendet ueber Kanal B (`SIOB_SENDEN`/`SIOB_BYTE`, Ports 52H/53H, eigener Auftragszustand `V_SIOB_*`,
+  `ISR_SIO_B_TX` mit eigenem Rueckruf), `INIT_SIO` programmiert CTC A34 Kanal 1 (Port 59H, Zeitkonstante `SIO_TC2`); `CFG_SERIAL` setzt `TAB_SIO_B` (WR3/WR4/WR5) und `SIO_TC2`; `M8KBOOT` kopiert die
+  Block-Bytes 47..50 nach `CFGTAB+18..21` (nicht nach +16/+17: das sind Zellen von `M8KBOOT`); `M8KCFG` fragt drei neue Werte (tty2 Baudrate, Datenbits, Paritaet) und schreibt die belegte Laenge 51; aeltere
+  Bloecke (31, 40, 47) werden beim Lesen mit den Standardwerten (9600 7O1) aufgefuellt.  tty1 und der Drucker sind unveraendert (Bytes 40..46).  Die Abweichung von der Plan-Annahme "47..50" gibt es nicht: die Bytes
+  liegen wie geplant, nur die Zielzellen in `CFGTAB` mussten ausweichen.
+* **Platz in `mutoscpa` (*gemessen*, M80-Listing):** das Abbild ist **unveraendert gross** (Datei 7424 B, Speicherabbild 14 696 B); der neue Code (~164 B) steht in der Fuelluecke hinter `V_SIO_RUECK` (200 -> 36 B Fuellbytes).
+  Frei danach: Segment 9000H **21 B** (endet vor 93EBH, `CFG_SERIAL` +16 B), Segment 9400H **63 B** (endet vor A3C1H, wie vorher) und **36 B** Fuellbytes hinter dem Kanal-B-Code; `M8KBOOT`-Code 057EH von 0580H erlaubt (**2 B** Luft; ein
+  zweites `LDIR` kostet 12 B, daher ohne zweites Laden der Laenge und von `HL`).  Es bleibt also kaum Platz fuer weitere Felder in `M8KBOOT`; L4 (8 Bit, Handshake) kommt ohne neue Felder aus (nur andere Registerwerte).
+* **Beweis (*gemessen*, `tests/test_plus_cpa_l2.py`, Python-Bindung des Emulators, `tools/plus/seriell_lauf.py`):** `k1520dbg` hat keine seriellen Transporte; die Maschine wird deshalb aus Python gebootet (gleiche Hardware, Platten und Bootfolge wie
+  `cpa_lauf`), die Leitungen X6 (tty1) und X5 (tty2) laufen als Telnet-Server, ein Telnet-Client auf dem Host liest und schreibt.  Ergebnis: `cat datei >/dev/tty2` erscheint auf **X5** (nicht auf X6), eine Zeile, die der Host
+  auf X5 sendet, liest der Gast aus `/dev/tty2`; ebenso tty1 auf X6.  Die serielle Statuszeile des Emulators zeigt, was der Gast programmiert hat: tty1 und tty2 9600 Baud, 7 Datenbits, ungerade Paritaet; mit dem Block
+  (Zeitkonstante 2, 8N1) **4800 Baud, 8 Datenbits, keine Paritaet** an X5, tty1 unveraendert.  Rot ohne die Aenderung: der Stand vor L2 (git `1d51251`) sendet tty2 ueber Kanal A, der Text steht auf X6 und nichts auf X5
+  (`test_alter_mutoscpa_sendet_tty2_ueber_kanal_a`).
+* **Emulator:** nichts geaendert, nichts vermisst.  Fuer die Baudrate muss `taktquelle` der Leitung auf "CTC A34" stehen (Kanal A: K2 mit versetzter Bruecke W1:7, Kanal B: K1 mit der Wickelverbindung X8-X9); mit der
+  Vorgabe (ZRE-CTC K0) zeigt der Emulator `baud_nenn = 0` fuer tty1 (der Gast programmiert dann keinen Takt, den der Emulator verwendet).  `k1520dbg` ohne Transporte ist **kein** Fehler des Emulators, die Bindung ist der vorgesehene Weg.
+
+### 2.2 L3: Wurzeldiskette und Anmeldung
+
+* `tools/disks/wurzel_tty2.py` baut aus einer MUTOS-Wurzeldiskette (Typ 1, `mutos8k_ss77_26x128`) eine Kopie mit dem Geraeteknoten `/dev/tty2` (Zeichengeraet 0,2, Modus 0622 wie tty1) und `12tty2` in `/etc/ttys`
+  (`1` = an, `2` = Modus von `/etc/getty` wie tty1); `bau_wurzel_wega.py --tty2` tut dasselbe fuer die Wurzel im Format 1 (WEGA 9x512).  Die Wurzeldiskette des Emulatorprojekts bleibt unberuehrt (Kopie); fuer die Typ-2-Wurzel
+  (`root_8x512`) gibt es den Aufruf noch nicht.
+* **Beweis (*gemessen*, `tests/test_plus_cpa_l3.py`):** nach dem Ende der Einzelbenutzer-Sitzung (^Z) startet `init` ein `getty` auf der Konsole, tty1 **und tty2**; auf X6 und X5 erscheint `login: `, die Anmeldung als `root`
+  gelingt auf beiden Telnet-Leitungen und der Konsole **gleichzeitig**, je ein Arbeitstest (`/bin/ls /dev;/bin/cat /etc/ttys`) liefert auf beiden Leitungen den Inhalt mit `tty2` und `12tty2`, und `cat /etc/motd >/dev/lp` druckt
+  weiter (Telnet-Server auf der Druckerleitung X3).  Rot ohne die Wurzel-Aenderung: mit der Wurzeldiskette des Emulatorprojekts bleibt X5 stumm (`test_ohne_wurzelpatch_schweigt_tty2`).
+
+### 2.3 Befunde (vorhandene Eigenschaften, nicht durch L2/L3 verursacht)
+
+1. **Lange Eingabezeilen gehen verloren:** der Ring `QUEUE_TTY1/2` hat 40 Zeichen und die U880-Hauptschleife liefert ein Zeichen je Klasse-4-Runde; eine Zeile von ~150 Zeichen, die der Host mit voller Leitungsgeschwindigkeit
+  schickt, kommt verstuemmelt an (`V_VERLUST` zaehlt).  Kurze Zeilen (< 40 Zeichen) sind unkritisch.  Fuer L4 (Datei ueber die V.24) ist das die Frage der Flusssteuerung (RTS-Halt oder Fensterung).
+2. **Ausgabe stockt nach ~1000 Byte:** gibt ein Befehl rund 1000 Byte (z. B. `ls -l /dev;cat /etc/ttys`) aus, bleibt der **letzte Block** (~9 Byte und der Prompt) liegen, bis auf der Leitung wieder etwas geschieht.  Gemessen: das tritt
+  mit dem Stand **vor** L2 auf tty1 genauso auf (`mutoscpa` von `1d51251`), unabhaengig vom Kernelprofil (`plus-l1o` und `plus-l1kopt` gleich); der Emulator meldet, dass der Gast nur diese Bytes an die SIO gegeben hat
+  (`bytes_gesendet`), es ist also kein Verlust im Transport.  Ursache **nicht gefunden** (Verdacht: Fertigmeldung des vorletzten Blocks, `MELDEN`/Ebenenpruefung); offen fuer einen eigenen Auftrag.  Die Tests bleiben mit kurzen Befehlen darunter.
+3. tty3 sendet weiter ueber Kanal A; der Kernel spricht tty3 im Plus-Bau nicht mehr an (`NTTY` 3).

@@ -46,9 +46,11 @@ def disktool(*args):
     return r.stdout
 
 
-def baum(abbild, ordner):
-    """`get` the whole image into `ordner` -> {path: (fields of the side sheet, file contents or None)}."""
+def baum(abbild, ordner, anpassen=None):
+    """`get` the whole image into `ordner` -> {path: (fields of the side sheet, file contents or None)}.  anpassen(ordner): change of the tree before it is read (plan 65 L3)."""
     disktool("get", abbild, "--to", ordner)
+    if anpassen:
+        anpassen(ordner)
     aus = {}
     with open(os.path.join(ordner, BEIBLATT), encoding="latin-1") as f:
         for z in f:
@@ -87,8 +89,9 @@ def superblock(abbild):
         return struct.unpack(">HI", f.read(6))
 
 
-def bauen(quelle, ziel, ausgabe=print):
-    """Build `ziel` (.img) from the root disk `quelle` (never written).  Raises Fehler; `ziel` only exists when all is well."""
+def bauen(quelle, ziel, ausgabe=print, tty2=False):
+    """Build `ziel` (.img) from the root disk `quelle` (never written).  Raises Fehler; `ziel` only exists when all is well.
+    tty2: the root with /dev/tty2 and the getty lines for tty1 and tty2 in /etc/ttys (plan 65 L3, tools/disks/wurzel_tty2.py)."""
     if not ziel.endswith(".img"):
         raise Fehler("the target must be a .img file (raw sector image)")
     if FSIZE + NSWAP != 1440:
@@ -98,7 +101,12 @@ def bauen(quelle, ziel, ausgabe=print):
         with open(quelle, "rb") as f, open(kopie, "wb") as g:
             g.write(f.read())
         ordner = os.path.join(tmp, "baum")
-        soll = baum(kopie, ordner)
+        anp = None
+        if tty2:
+            sys.path.insert(0, HIER)
+            import wurzel_tty2
+            anp = wurzel_tty2.anpassen
+        soll = baum(kopie, ordner, anp)
         for p, (felder, _) in soll.items():
             if felder["art"] != "d" and felder.get("nlink") != "1":
                 raise Fehler("%s has %s links: hard links are not supported" % (p, felder.get("nlink")))
@@ -126,6 +134,7 @@ def main(argv=None):
     ap.add_argument("--quelle", help="existing MUTOS root disk (default: %s)" % QUELLE)
     ap.add_argument("--ziel", default=os.path.join(emu.repo(), "disks", "gebaut", "cpa", "root_wega.img"))
     ap.add_argument("--ueberschreiben", action="store_true", help="replace an existing target")
+    ap.add_argument("--tty2", action="store_true", help="plan 65 L3: with /dev/tty2 and getty lines for tty1 and tty2 in /etc/ttys")
     a = ap.parse_args(argv)
     if emu.fehlt():
         print("SKIP: emulator project not found (set K1520EMU)")
@@ -138,7 +147,7 @@ def main(argv=None):
         print("%s exists; use --ueberschreiben or another --ziel" % a.ziel)
         return 1
     try:
-        bauen(quelle, os.path.abspath(a.ziel))
+        bauen(quelle, os.path.abspath(a.ziel), tty2=a.tty2)
     except Fehler as e:
         print("FAILED:", e)
         return 1
