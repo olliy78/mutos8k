@@ -307,6 +307,8 @@ def test_bau_alle_kennt_genau_die_fertigen_disketten():
     im_skript = {n for _, n in bau_alle.LADEDISKETTEN + bau_alle.WURZELN} | set(bau_alle.datendisketten()) \
         | set(bau_alle.DISK_SATZ)
     im_ordner = {p.name for p in FERTIG.glob("*.hfe") if "_v7erg" not in p.name}     # v7erg: bau_alle.py --v7erg, not in the default list
+    if FERTIG.name == "a5120_16_MUTOS":     # the emulator's reference set also holds its own CP/A boot disk (a5120emu bau_cpa.py, 16431bbc), not built here
+        im_ordner = {n for n in im_ordner if not n.startswith("a5120_mutos8000_boot_cpa")}
     assert im_skript == im_ordner
 
 
