@@ -176,7 +176,12 @@ struct tnode *atree;
 		if (tree->tr2->op==CON) {
 			if (tree->type==LONG && tree->tr2->value>32)
 				tree->tr2->value = 32;
+#ifndef C1_NO_SHLFIX
+			/* plus (plan 64 U6): a long count 17..32 is kept (slal/sral take it); only int counts are cut at 16 */
+			else if (tree->type!=LONG && tree->tr2->value>16)
+#else
 			else if (tree->tr2->value>16)
+#endif
 				tree->tr2->value = 16;
 		}
 		if (tree->tr1->type==UNSIGN) {

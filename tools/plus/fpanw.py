@@ -729,6 +729,7 @@ FPSIG_ERWARTET = ["case 0 status 88", "h1 signal", "case 1 status 700", "case 2 
 
 # ------------------------------------------------------------------ long shifts of the cc (plan 64 U6 item 4): constant and variable counts, left/right, signed/unsigned
 SHL_LV, SHL_LVN, SHL_UV = 0x12345678, -0x12345678, 0x92345678
+SHL_GROSS = (0, 0xFFFFFFFF)   # lv << 32, lvn >> 32 as measured with the fixed c1 (E33/E40/F32/F40 also with the shipped one)
 
 
 def shl_quelle():
@@ -738,7 +739,7 @@ def shl_quelle():
     return """/* Plan 64 U6: shifts of long by 16 or more.  Lc = lv << const, Rc = lvn >> const, Kc = 1L << const (constant folded), Lv/Rv = the same with a variable count.
    (`unsigned long` does not exist in this cc: "Misplaced 'long'".) */
 long lv, lvn, r;
-int n;
+int n, iv, ir;
 
 pr(t, c, v)
 char *t;
@@ -756,6 +757,17 @@ main()
 		r = lv << n; pr("Lv", n, r);
 		r = lvn >> n; pr("Rv", n, r);
 	}
+	/* counts at and above 32 (clamped to 32 by c1: the long is shifted out completely) and int shifts (cut at 16) */
+	r = lv << 32; pr("E32", 32, r);
+	r = lv << 33; pr("E33", 33, r);
+	r = lv << 40; pr("E40", 40, r);
+	r = lvn >> 32; pr("F32", 32, r);
+	r = lvn >> 40; pr("F40", 40, r);
+	iv = 0x1235;
+	ir = iv << 15; pr("I15", 15, (long)ir & 0xFFFFL);
+	ir = iv << 16; pr("I16", 16, (long)ir & 0xFFFFL);
+	ir = iv << 17; pr("I17", 17, (long)ir & 0xFFFFL);
+	ir = iv >> 17; pr("J17", 17, (long)ir & 0xFFFFL);
 	exit(0);
 }
 """ % "\n".join(z)
@@ -768,4 +780,7 @@ def shl_erwartet():
         z += ["Lc %d %X" % (c, (SHL_LV << c) & m), "Rc %d %X" % (c, (SHL_LVN >> c) & m), "Kc %d %X" % (c, (1 << c) & m)]
     for n in range(1, 32):
         z += ["Lv %d %X" % (n, (SHL_LV << n) & m), "Rv %d %X" % (n, (SHL_LVN >> n) & m)]
+    # counts >= 32: the c1 clamps them to 32; what slal/sral #32 do is MEASURED (see SHL_GROSS), not assumed
+    z += ["E32 32 %X" % SHL_GROSS[0], "E33 33 %X" % SHL_GROSS[0], "E40 40 %X" % SHL_GROSS[0], "F32 32 %X" % SHL_GROSS[1], "F40 40 %X" % SHL_GROSS[1],
+          "I15 15 8000", "I16 16 0", "I17 17 0", "J17 17 0"]
     return z
