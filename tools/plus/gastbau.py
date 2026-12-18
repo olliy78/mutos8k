@@ -75,14 +75,30 @@ VARIANTE = "none"
 def variante_anwenden(text, var):
     """Apply VARIANTEN[var] to the text of mk1 or Makefile (cc lines of the named modules).  -> new text."""
     for mod, (schalter, weg) in VARIANTEN[var].items():
-        m = re.search(r"^\tcc (.*) -c \$\(SRC\)/%s\.c$" % re.escape(mod), text, re.M)
+        m = re.search(r"^\t(x?cc(?: -X\w*)?) (.*) -c \$\(SRC\)/%s\.c$" % re.escape(mod), text, re.M)
         if not m:
             continue
-        flags = m.group(1)
+        cc, flags = m.group(1), m.group(2)
         for w in weg:
             flags = flags.replace(w + " ", "").replace(" " + w, "")
-        text = text[:m.start()] + "\tcc %s -D%s -c $(SRC)/%s.c" % (flags, schalter, mod) + text[m.end():]
+        text = text[:m.start()] + "\t%s %s -D%s -c $(SRC)/%s.c" % (cc, flags, schalter, mod) + text[m.end():]
     return text
+
+
+def nutzt_xcc():
+    """the checked-in mk1/Makefile (with the active variant) compile with xcc"""
+    return any(re.search(r"^\txcc ", variante_anwenden(open(os.path.join(PLUS, f)).read(), VARIANTE), re.M) for f in ("mk1", "Makefile"))
+
+
+def _usr_datei(pfad, arbeit):
+    """a file of the SHIPPED usr disk -> bytes"""
+    d = os.path.join(arbeit, "usrdatei")
+    os.makedirs(d, exist_ok=True)
+    r = subprocess.run([gast_as.disktool(), "get", gast_as.disk(gast_as.PLATTEN["usr.hfe"]), pfad, "--to", d], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    pf = os.path.join(d, pfad)
+    if r.returncode or not os.path.exists(pf):
+        raise Fehler("disktool get %s: %s" % (pfad, r.stdout.decode("latin-1")))
+    return open(pf, "rb").read()
 
 
 def _cmd_programme(arbeit, namen):
@@ -193,6 +209,11 @@ def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, d3=None, rueck
     d3: files of an optional third source disk (reached with ("wechsel", 2)).  rueck_extra: additional names to fetch from /tmp.
     Returns {name: bytes|None} with make1.log make2.log ls.log lk mutos_1216 and the dict key '_dauer'."""
     d1, d2, c1, c2 = quellen(arbeit)
+    # plan 62 O8: the checked-in mk1/Makefile compile with xcc + c2xkopt (profile kopt); the usr disk of the guest gets both (a COPY, disks/ stay untouched)
+    import kprofil
+    usr = kprofil.default_usr(arbeit, (d1["mk1"], d2["Makefile"]))
+    if usr:
+        print("usr disk with xcc and c2xkopt: %s" % usr)
     for i, d in enumerate((d1, d2), 1):
         print("disk %d: %d files, %d bytes" % (i, len(d), basis.laenge(d)))
     befehle = bau_befehle() + list(extra or [])
@@ -200,9 +221,13 @@ def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, d3=None, rueck
     disks = [d1, d2] + ([d3] if d3 else [])
     if d3:
         print("disk 3: %d files, %d bytes" % (len(d3), basis.laenge(d3)))
-    erg = gastlauf.lauf(os.path.join(arbeit, "gast"), disks, befehle,
-                        ["make1.log", "make2.log", "ls.log", "lk", "mutos_1216"] + list(rueck_extra),
-                        boot_hfe=boot_hfe, ausfuehrbar=["make", "vmake", "dd", "cmp", "ps", "pstat"], frist=frist, ausgabe=aus)
+    try:
+        erg = gastlauf.lauf(os.path.join(arbeit, "gast"), disks, befehle,
+                            ["make1.log", "make2.log", "ls.log", "lk", "mutos_1216"] + list(rueck_extra),
+                            boot_hfe=boot_hfe, ausfuehrbar=["make", "vmake", "dd", "cmp", "ps", "pstat", "rm", "cp"], frist=frist, ausgabe=aus)
+    finally:
+        if usr:                      # the reduced usr disk (one-member libc.a) only serves this session; later boots and tests see the shipped one
+            os.environ.pop("MUTOS_USR_DISK", None)
     print("guest run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
     for n in ("make1.log", "make2.log", "ls.log"):
         print("---", n)
@@ -372,10 +397,16 @@ def fixpunkt(arbeit, k1_datei=None):
     print("=== run 2: boot K1, build, cmp with K1, work tests")
     d3 = testdateien(arbeit)
     d3["k1"] = k1
-    d3.update(_cmd_programme(arbeit, ("cmp",)))
+    d3.update(_cmd_programme(arbeit, ("cmp", "rm", "cp")))      # rm and cp: not on the PATH of the session, the programs ride on the third disk
+    libc_zurueck = []
+    if nutzt_xcc():
+        # plan 62 O8: the build session's usr disk carries xcc + c2xkopt and a one-member libc.a (usr has 4 KB free); the work tests (b8 links with
+        # printf) need the shipped libc.a: it rides on the third disk and replaces the small one after the build (xcc and c2x go, they are not needed any more)
+        d3["libc.a"] = _usr_datei("lib/libc.a", arbeit)
+        libc_zurueck = ["/mnt/rm -f /usr/bin/xcc /usr/lib/c2x /usr/lib/libc.a", "/mnt/cp /mnt/libc.a /usr/lib/libc.a"]
     extra = [("wechsel", 2),
              "cmp /tmp/mutos_1216 /mnt/k1 >/tmp/cmp.log 2>&1 && ls -l /tmp/mutos_1216 >/tmp/gleich 2>&1",
-             "rm -f /tmp/*.o"] + [b for _, b in TESTS]
+             "/mnt/rm -f /tmp/*.o"] + libc_zurueck + [b for _, b in TESTS]
     e2 = bauen(os.path.join(arbeit, "lauf2"), boot_hfe=lade, extra=extra, d3=d3, rueck_extra=["cmp.log", "gleich"] + [n for n, _ in TESTS])
     ok = not pruefen(e2)
     k2 = e2.get("mutos_1216")

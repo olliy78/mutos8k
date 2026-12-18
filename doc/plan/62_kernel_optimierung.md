@@ -157,4 +157,4 @@ Folgen aus der Studie (korrigieren §2/§3):
 | O5 | offen | | |
 | O6 | offen | | |
 | O7 | offen | | |
-| O8 | offen | | |
+| O8 | Standardbau des Plus-Kernels mit Profil `kopt` (Teil): `kernel/plus/Makefile`/`mk1` rufen `xcc -X<Buchstaben>`, `xcc`/`c2xkopt` als eingecheckte Binaerdateien (`userspace/{cc,c2}/fertig`) auf der Baudiskette; `gastbau.py bauen` ohne Optionen == `plus-l1kopt` bitgleich, Fixpunkt K1 == K2 mit `c2xkopt` im Gast, Stufe 1 (26) und 2 (63) ohne Abweichung; `pp`-TI maskiert, `seg0_messung` folgt dem Layout (`doc/plus/kopt.md` §4.8); offen: Stufe 3, Regel fuer neue Module | 2026-12-18 | siehe `git log` |

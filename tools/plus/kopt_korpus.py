@@ -34,7 +34,7 @@ def module_flags():
     res = {}
     for datei in ("mk1", "Makefile"):
         text = open(os.path.join(PLUS, datei)).read()
-        for m in re.finditer(r"^\tcc (.*) -c \$\(SRC\)/(\w+)\.c$", text, re.M):
+        for m in re.finditer(r"^\t(?:x?cc(?: -X\w*)?) (.*) -c \$\(SRC\)/(\w+)\.c$", text, re.M):
             res[m.group(2)] = m.group(1).replace("$(SRC)", "/mnt")
     return res
 
