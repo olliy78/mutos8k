@@ -85,7 +85,7 @@ def test_platte_ruft_bios_c3_3():
 def test_stapel_unter_c8b6():
     t = SRC.read_text(encoding="ascii")
     assert re.search(r"^INITSP\s+EQU\s+SEG4_BASE\b", t, re.M)
-    assert re.search(r"^STKBOT\s+EQU\s+0BF00H\b", t, re.M)   # plan 57 F2: segment B936H below it
+    assert re.search(r"^STKBOT\s+EQU\s+0C400H\b", t, re.M)   # plan 65 L4: the rings of tty1/tty2 (BF40H, C000H, C200H) below it
     assert re.search(r"^INTVEC\s+EQU\s+0F700H\b", t, re.M)
     assert re.search(r"^SEG4_BASE\s+EQU\s+0C8B6H\b", t, re.M)
 

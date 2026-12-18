@@ -22,9 +22,12 @@ SEG2_BASE	EQU	9400H
 SEG3_BASE	EQU	0A400H
 SEG4_BASE	EQU	0C8B6H
 SEG5_BASE	EQU	0B936H	; plan 57 F2: formatting code in the upper part of the former stack area (segment B936H)
+SEG6_BASE	EQU	0BF40H	; plan 65 L4: receive rings of tty1/tty2 (code and headers here, data at RING1/RING2), also in the former stack area
+RING1	EQU	0C000H	; 512 bytes, aligned to 200H (RP_NEXT wraps on the pointer)
+RING2	EQU	0C200H
 ; Stack (plan 48 C3.2): grows down from INITSP through STKBOT..INITSP-1 (0F80H bytes, painted with E5H at the start)
 INITSP	EQU	SEG4_BASE
-STKBOT	EQU	0BF00H
+STKBOT	EQU	0C400H	; plan 65 L4: the two receive rings lie below (stack depth measured 58 B in operation, 1206 B stay)
 ; CP/A interrupt vector table (register I = F7H, checked at the start): vector slot address = INTVEC + vector byte
 INTVEC	EQU	0F700H
 ; Copy of the 14-byte request message in the data segment: +0 class, +1 unit
@@ -1422,15 +1425,15 @@ ROH:
 ; --- Eingabe-Handler Klasse 4 Einheit 1..3: Zeichen der seriellen Leitungen ----------
 ; HL = Ring, B = Vektor an den Z8000 (26H/2AH/2EH), C = Einheit; im Betrieb nie gelaufen
 EING_TTY1:
-	LD HL,QUEUE_TTY1
+	LD HL,RHDR1
 	LD B,26H
 	LD C,01H
-	JR EING_ZEICHEN
+	JP EING_RZ
 EING_TTY2:
-	LD HL,QUEUE_TTY2
+	LD HL,RHDR2
 	LD B,2AH
 	LD C,02H
-	JR EING_ZEICHEN
+	JP EING_RZ
 EING_TTY3:
 	LD HL,QUEUE_TTY3
 	LD B,2EH
@@ -1460,13 +1463,15 @@ EZ_ENDE:
 	JP HAUPT_B
 ; Ringe der Leitungen tty1..tty3 initialisieren; SIO initialisieren
 INIT_TTY1:
-	LD HL,QUEUE_TTY1
-	CALL QUEUE_INIT
+	LD HL,RHDR1
+	LD DE,RING1
+	CALL RING_INIT
 	CALL INIT_SIO
 	RET
 INIT_TTY2:
-	LD HL,QUEUE_TTY2
-	CALL QUEUE_INIT
+	LD HL,RHDR2
+	LD DE,RING2
+	CALL RING_INIT
 	RET
 INIT_TTY3:
 	LD HL,QUEUE_TTY3
@@ -1588,8 +1593,8 @@ ISR_SIO_A_RX:
 	JR Z,ISA_ENDE
 	IN A,(50H)
 	AND 7FH
-	LD HL,QUEUE_TTY1
-	CALL QUEUE_PUSH
+	LD HL,RHDR1
+	CALL RING_PUSH
 	LD A,08H
 	CALL KLASSE_ADR
 	LD A,01H
@@ -1605,8 +1610,8 @@ ISR_SIO_B_RX:
 	JR Z,ISB_ENDE
 	IN A,(52H)
 	AND 7FH
-	LD HL,QUEUE_TTY2
-	CALL QUEUE_PUSH
+	LD HL,RHDR2
+	CALL RING_PUSH
 	LD A,08H
 	CALL KLASSE_ADR
 	LD A,02H
@@ -1779,7 +1784,7 @@ V_SIOB_IY2:
 	DB	00H,00H
 V_SIOB_RUECK:
 	DB	00H,00H
-	FILLFF	36
+	FILLFF	28
 ; ==========================================================================
 ; CP/A support (plan 48 C3.2): BIOS jump list, console output/input, fatal halt
 ; ==========================================================================
@@ -3619,6 +3624,122 @@ FZ_PF2:		JR	FZ_FC
 ; ==== FMTRK END ====
 SEGB936E:
 	REPT	(100H-(($-SEGB936) AND 0FFH)) AND 0FFH
+	DB	0FFH
+	ENDM
+	.DEPHASE
+
+; ---- Segment BF40H: receive rings of tty1 / tty2 (plan 65 L4) --------------------------------------------------
+; 511 characters each (ring of 512 bytes at RING1 / RING2, 16-bit pointers), 8-bit clean (a 00H character is a character; the
+; old 44-byte QUEUE_TTY1/2 held 39 and treated 00H as "empty").  Header (4 bytes): +0/+1 write pointer, +2/+3 read pointer.
+; Full: the NEW character is dropped and V_VERLUST counts it (as QUEUE_PUSH).  The data area lies in the former stack area (STKBOT is C400H).
+	.PHASE	SEG6_BASE
+SEGBF40:
+RHDR1:
+	DW	RING1,RING1
+RHDR2:
+	DW	RING2,RING2
+; RING_INIT: HL = header, DE = ring base
+RING_INIT:
+	LD (HL),E
+	INC HL
+	LD (HL),D
+	INC HL
+	LD (HL),E
+	INC HL
+	LD (HL),D
+	RET
+; RP_NEXT: DE := DE + 1, wrapping at the end of the 512-byte ring (the ring is aligned to 200H: end = low byte 0 and high byte even)
+RP_NEXT:
+	INC DE
+	LD A,E
+	OR A
+	RET NZ
+	BIT 0,D
+	RET NZ
+	DEC D
+	DEC D
+	RET
+; RING_PUSH: A = character, HL = header.  Changes AF BC DE HL.
+RING_PUSH:
+	LD B,A
+	PUSH HL
+	LD E,(HL)
+	INC HL
+	LD D,(HL)
+	PUSH DE			; old write pointer
+	CALL RP_NEXT
+	INC HL
+	LD A,E
+	CP (HL)
+	JR NZ,RPU_OK
+	INC HL
+	LD A,D
+	CP (HL)
+	JR NZ,RPU_OK
+	POP DE			; full: drop
+	POP HL
+	LD HL,V_VERLUST
+	INC (HL)
+	RET
+RPU_OK:
+	POP HL
+	LD (HL),B
+	POP HL
+	LD (HL),E
+	INC HL
+	LD (HL),D
+	RET
+; RING_POP: HL = header; CY = 1 and A = character, or CY = 0 when empty.  Changes AF BC DE HL.
+RING_POP:
+	PUSH HL
+	LD E,(HL)
+	INC HL
+	LD D,(HL)
+	INC HL
+	LD C,(HL)
+	INC HL
+	LD B,(HL)
+	LD A,E
+	CP C
+	JR NZ,RPO_HAS
+	LD A,D
+	CP B
+	JR NZ,RPO_HAS
+	POP HL
+	OR A			; CY = 0
+	RET
+RPO_HAS:
+	LD A,(BC)
+	PUSH AF
+	LD D,B
+	LD E,C
+	CALL RP_NEXT
+	LD (HL),D
+	DEC HL
+	LD (HL),E
+	POP AF
+	POP HL
+	SCF
+	RET
+; EING_RZ: like EING_ZEICHEN (HL = header of the ring, B = vector, C = unit), but over a ring of this segment
+EING_RZ:
+	DI
+	IN A,(0A8H)
+	BIT 3,A
+	JP Z,EZ_ENDE
+	AND 07H
+	CP 04H
+	JP NC,EZ_ENDE
+	PUSH BC
+	CALL RING_POP
+	POP BC
+	JP NC,EZ_LEER
+	OUT (0ACH),A
+	LD A,B
+	OUT (0ADH),A
+	JP EZ_ENDE
+SEGBF40E:
+	REPT	(100H-(($-SEGBF40) AND 0FFH)) AND 0FFH
 	DB	0FFH
 	ENDM
 	.DEPHASE
