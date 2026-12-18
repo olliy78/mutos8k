@@ -175,3 +175,32 @@ def test_quelldisketten_haben_platzreserve(tmp_path):
                 assert blocks(d) <= 450, "variant %s: disk %d needs %d blocks (limit 450, measured overflow at 461)" % (var, i, blocks(d))
     finally:
         gastbau.VARIANTE = alt
+
+
+HEISS = {"clock", "trap", "bio", "slp", "tty", "tty2"}       # plan 62 O8 rule: interrupt or per-character path, without A4 (shared jp cret, +6 cycles per return)
+
+
+def _profilfehler(mk_texte, heiss=HEISS):
+    """plan 62 O8 rule (owner 2026-12-18): every C module of the kernel build is compiled with `xcc -XQRCLNU -O`, the modules of the interrupt
+    or per-character path with `xcc -XQRLNU -O`.  -> list of offences (empty = rule kept)."""
+    fehler = []
+    for t in mk_texte:
+        for zeile in t.splitlines():
+            m = re.match(r"^\t(\S+)(?: (-X\w+))? .*\$\(SRC\)/(\w+)\.c$", zeile)
+            if not m:
+                continue
+            cc, x, mod = m.groups()
+            soll = "-XQRLNU" if mod in heiss else "-XQRCLNU"
+            if cc != "xcc" or x != soll:
+                fehler.append("%s: %s %s (expected xcc %s)" % (mod, cc, x, soll))
+    return fehler
+
+
+def test_kernelmodule_folgen_der_profilregel():
+    mk = _makefiles()
+    assert _profilfehler(mk.values()) == []
+    alle = set(re.findall(r"\$\(SRC\)/(\w+)\.c$", mk["mk1"] + "\n" + mk["Makefile"], re.M))
+    assert HEISS <= alle and len(alle) >= 30          # the hot modules exist; the rule covers the whole kernel
+    # the guard turns red for a new module built with plain cc, for a hot module with A4 and for a normal module without it
+    assert _profilfehler(["\tcc -O -I$(SRC) -c $(SRC)/neu.c"]) and _profilfehler(["\txcc -XQRCLNU -O -c $(SRC)/clock.c"]) \
+        and _profilfehler(["\txcc -XQRLNU -O -c $(SRC)/iget.c"])
