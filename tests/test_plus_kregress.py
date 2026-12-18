@@ -48,7 +48,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
     assert len({x[:8] for x in schalter}) == len(schalter)
     for name, v in gastbau.VARIANTEN.items():
         for mod, (sw, weg) in v.items():
-            if name in ("f8", "f8lage") or sw.startswith("KREG_PAD"):      # f8 = slp.c without -DPLUSCFG (the original wakeup), the switch only labels the build
+            if name == "f8lage" or sw.startswith("KREG_PAD"):      # f8lage = f8 + padding, checked with f8
                 continue
             src = (PROJECT_ROOT / "kernel" / "c" / (mod + ".c")).read_text()
             assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
@@ -61,8 +61,8 @@ def test_stufe0_verdorbene_varianten_stimmig():
         neu = gastbau.variante_anwenden(mk, name)
         for mod, (sw, weg) in v.items():
             assert re.search(r"^\tx?cc .* -D%s -c \$\(SRC\)/%s\.c$" % (re.escape(sw), mod), neu, re.M), name
-            if name in ("f8", "f8lage") and mod == "slp":
-                assert "-DPLUSCFG" not in re.search(r"^\tx?cc .*/slp\.c$", neu, re.M).group(0)
+            if name in ("f8", "f8lage") and mod == "slp":       # plan 62 O2 put more of slp.c under PLUSCFG: f8 must keep it (else xlock/sureg are undefined)
+                assert "-DPLUSCFG" in re.search(r"^\tx?cc .*/slp\.c$", neu, re.M).group(0)
     # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant (original wakeup, no padding) lands the BSS where runout and the pipe channel of inode 46 share a hash chain
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
@@ -528,11 +528,12 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
     import gastbau
     bss = (PROJECT_ROOT / "kernel" / "plus" / "bss.s").read_text()
-    assert gastbau.lage_kollision(0x9724, bss) == (57, 57)         # measured red: work/u5/f8la (la_swap hangs)
+    assert gastbau.lage_kollision(0x9724, bss) == (57, 57)         # measured red: work/u5/f8la (la_swap hangs)  [layout before plan 65 L1]
+    assert gastbau.lage_kollision(0x877A, bss) == (60, 60)         # plan 62 O8 (L1 + kopt): f8lage text+data 877A, measured red: work/f8fix/kr (la_swap hangs)
     assert gastbau.lage_kollision(0x9724 + 132, bss) == (62, 61)   # the old control (pad 132) missed
     assert gastbau.lage_kollision(0x8FD8, bss) == (63, 63)                  # the collision position of plan 54d (doc/plus/gastbau.md 17), bss.s unchanged in that respect
     import re
-    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \("-DPLUSCFG",\)\), "daten": \("KREG_PAD=0", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
+    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=0", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
 
 
 def test_marker_je_diskette_gleich_dem_skript():

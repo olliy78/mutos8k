@@ -130,6 +130,11 @@ register caddr_t chan;
 			p->p_wchan = 0;
 			setrun(p);
 #ifdef PLUSCFG
+#ifndef KREGV_F8
+#define WAKEFIX
+#endif
+#endif
+#ifdef WAKEFIX
 			/*
 			 * mutos-plus (plan 54d): setrun() calls wakeup(&runout) when p is
 			 * swapped out.  If runout hashes to this chain, that inner wakeup
@@ -137,6 +142,9 @@ register caddr_t chan;
 			 * next "q->p_link = ..." would then cut runq behind the swapper and
 			 * lose every process queued after it.  So scan again from the head
 			 * (4BSD does the same, "goto restart").
+			 *
+			 * -DKREGV_F8 (plan 60 R7, spoiled kernel f8) brings back the
+			 * original "p = sp" in an otherwise unchanged plus kernel.
 			 */
 			p = slpque[i];
 			q = NULL;

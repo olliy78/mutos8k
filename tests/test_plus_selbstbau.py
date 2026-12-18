@@ -155,3 +155,23 @@ def test_lang_fixpunkt_des_selbstbaus(tmp_path):
     assert r.returncode == 0, out[-4000:]
     assert "FIXPUNKT: ja" in out, out[-4000:]
     assert "bewerten: no failure" in out
+
+
+def test_quelldisketten_haben_platzreserve(tmp_path):
+    """plan 62 O8: each guest source disk (gastbau.quellen) must keep a reserve.  Measured on the 26x128 MFM disk (k1520disktool put):
+    disk 2 with 45 files and 460 data blocks of 512 bytes was still written, with 461 (slp.c +183 B for KREGV_F8) "no space left"
+    (work/f8fix/none.log).  Limit 450 blocks = 10 blocks (5 KB) of growth; for every spoiled-kernel variant too (they change only make lines)."""
+    import gastbau
+    blocks = lambda d: sum((len(v if isinstance(v, bytes) else v.encode("latin-1")) + 511) // 512 for v in d.values())
+    alt = gastbau.VARIANTE
+    try:
+        for var in ["none"] + sorted(gastbau.VARIANTEN):
+            gastbau.VARIANTE = var
+            try:
+                d1, d2, _, _ = gastbau.quellen(str(tmp_path / var))
+            except (gastbau.Fehler, OSError) as e:      # no emulator / disktool: the usr disk files cannot be read
+                pytest.skip("gastbau.quellen: %s" % e)
+            for i, d in enumerate((d1, d2), 1):
+                assert blocks(d) <= 450, "variant %s: disk %d needs %d blocks (limit 450, measured overflow at 461)" % (var, i, blocks(d))
+    finally:
+        gastbau.VARIANTE = alt

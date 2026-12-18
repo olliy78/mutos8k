@@ -32,8 +32,6 @@ sys2.o: $(SRC)/sys2.c $(SRC)/param.h
 	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/sys2.c
 sys4.o: $(SRC)/sys4.c $(SRC)/param.h
 	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys4.c
-text.o: $(SRC)/text.c $(SRC)/param.h
-	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/text.c
 trap.o: $(SRC)/trap.c $(SRC)/param.h
 	xcc -XQRLNU -O -DPLUSCFG -Dbackup=sigret -I$(SRC) -c $(SRC)/trap.c
 tty.o: $(SRC)/tty.c $(SRC)/param.h
