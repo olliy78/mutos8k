@@ -692,6 +692,23 @@ p = (char *)0xC000 + offset;    /* gewoehnlicher 16-Bit-Zeiger, gilt nur solange
   Daten zeigt.  Typisch fuer Puffer, Zeilenspeicher eines Editors, Symboltabellen, Sortierlaeufe; ungeeignet fuer verzeigerte Strukturen quer ueber Baenke.
 * Grenze: nur Daten, kein Code; kein Compiler noetig, aber das Programm muss dafuer geschrieben oder umgebaut werden.
 
+### 5.5a Overlay-Formen im Ueberblick und Empfehlung (2026-12-18)
+
+Frage des Anwenders: koennen Programme bewusst Overlays verwenden?  Ja -- vier Formen, nach Aufwand geordnet:
+
+| Form | Hardware | Kernel / Werkzeuge | Wechselkosten | Grenze |
+|---|---|---|---|---|
+| 1. **Selbst nachladen** (Programm liest Codeteil mit `read()` in einen Puffer und springt hinein) | keine, **geht heute** | nichts | ein Plattenzugriff je Wechsel | nur ohne getrennte I/D (bei `E811` ist der Code nicht beschreibbar); Programm muss es selbst tun |
+| 2. **Programmkette V7 `405`** (`exec` tauscht nur den Text, Daten bleiben; 5.5) | keine | `getxfile`: `405`-Zweig wieder einschalten | ein `exec` | nur fuer Programme, die in Phasen ablaufen; gleiche Datenlage in allen Teilen |
+| 3. **Automatische Overlays wie 2.9/2.11BSD** (Kopf `430`/`431`; Grundteil + Overlays im selben Adressbereich, Thunks; 5.5) | **Mapper** (vorhanden) | `ld` (Overlay-Bindung, Thunks), `crt0`, Kernel (`exec` laedt alle Overlays in eigene Seiten, Umschaltaufruf, Auslagern); `cc` unveraendert | ein Systemaufruf, der wenige I-Eintraege der Tabelle aendert (16-KB-Bereich = 4 Eintraege): Mikrosekunden | Code > 64 KB (2.11BSD: bis 15 Overlays), Daten weiter 64 KB |
+| 4. **Datenfenster** (`bankalloc`/`bankmap`, 5.5) | Mapper | Kernelaufruf | ein Systemaufruf | nur Daten; Programm verwaltet Griffe statt Zeiger; MUTOS-eigene Erweiterung, kein V7-Vorbild |
+
+**Empfehlung (*Wertung*): Form 3.**  Dafuer gibt es fertige Programme statt nur einer Technik -- vor allem `ex/vi` 3.7 aus 2.11BSD (6 Overlays unter 16 KB, 5.6) und weitere
+2BSD-Programme mit ihren Makefiles.  Die Hardware ist mit dem Mapper vollstaendig vorhanden; der Aufwand liegt in `ld` und Kernel.  Form 2 ist ein kleiner Nebenschritt (kein
+Hardwarebedarf), Form 4 nur bei konkretem Bedarf.
+**Offen:** wie der Umschaltaufruf in 2BSD genau aussieht (Thunk -> Kernel, Form des Aufrufs, Behandlung beim Auslagern und bei Signalen) -- vor Stufe M4a in den 2.9/2.11BSD-Quellen
+nachlesen; die Aussagen zu 2BSD oben sind *allgemeine Kenntnis, nicht nachgeprueft*.
+
 ### 5.6 Nutzen: welche PDP-11-Programme getrennte I/D erschliessen wuerde (Recherche 2026-12-18)
 
 Ziel des Projektinhabers: so nah an die "grosse" PDP-11 (11/44, 45, 70 mit getrennter I/D) heran, dass deren V7-Programme laufen.  Xenix/286-artige
@@ -747,6 +764,7 @@ Datenfenster, Overlays und segmentierte Programme (5.3-5.5) sind dafuer nicht no
 | M2 | Seitenzuteilung nach Bedarf, Auslagern nur belegter Seiten, ungueltige Luecke Daten..Stapel, `SEGT` -> `SIGSEG` | neuer Gasttest: Zugriff in die Luecke liefert Signal; Messung Prozesse im Speicher |
 | M3 | `E811` + Texttabelle (geteilter, schreibgeschuetzter Text) | Gasttest: `-i`-Programm mit 60 KB Text + 60 KB Daten; Schreiben in den Text -> Signal; zwei Instanzen teilen den Text |
 | M4 | `grow` ueber Warnzone, `sbreak` mit Pruefung | Gasttest Rekursion/`brk` |
+| M4a | automatische Overlays wie 2.9/2.11BSD (Kopf `430`/`431`, `ld` + Kernel, 5.5a) | Gasttest: Overlay-Programm mit > 64 KB Code, Wechsel ohne Plattenzugriff; Ziel `ex/vi` 3.7 |
 | M5 | Datenfenster-Aufruf | Gasttest |
 | M6 | (optional) segmentierte Benutzerprogramme | eigener Plan |
 
