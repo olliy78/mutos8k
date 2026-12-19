@@ -50,7 +50,9 @@ def test_check_und_abbild():
     sys.path.insert(0, str(PROJECT_ROOT / "mutos_io"))
     import ladediskette
     daten, segs = ladediskette.baue(quelle=str(CPA / "src" / "mutoscpa.mac"))
-    assert [a for a, _ in segs] == [0x9000, 0x9400, 0xA400, 0xB936, 0xC8B6]   # B936: plan 57
+    assert [a for a, _ in segs] == [0x9000, 0x9400, 0xA400, 0xB936, 0xBF40, 0xC8B6]   # B936: plan 57; BF40: plan 65 L4 receive rings
+    n6 = dict(segs)[0xBF40]
+    assert 0xBF40 + n6 <= 0xC200, "segment BF40 runs into RING1 (C200..C5FF)"            # rings and stack (STKBOT C600) lie above
     for (a, n), (nxt, _) in zip(segs, segs[1:]):
         assert a + n <= nxt, "segment %04X overlaps the next one" % a
     assert len(img) == segs[-1][0] + segs[-1][1] - 0x9000

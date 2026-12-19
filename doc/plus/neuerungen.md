@@ -30,7 +30,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | Neuerung | Nutzen | Status |
 |---|---|---|
 | **Gleitkomma fuer Benutzerprogramme**: der Kernel emuliert die Befehle der fehlenden Gleitkommaeinheit (Z8070) in Assembler | C-Programme mit `float`/`double`, `printf("%f")`, `libm` (sin, exp, log, sqrt ...) laufen | fertig (Plan 64) |
-| **Groesserer Speicherspielraum im Kernel**: rund 7,6 KB Reserve in Segment 0 (nach dem Gleitkomma-Emulator waren es 3,2 KB) durch Quelleinsparungen, abschaltbare unbenutzte Treiber und einen besseren Optimierer | Platz fuer neue Treiber (EM1024, RTC, GIDE) | fertig (Plan 62, Plan 65 L1) |
+| **Groesserer Speicherspielraum im Kernel**: rund 7,1 KB Reserve in Segment 0 (vor dem schnellen Empfangsweg 7,6 KB) (nach dem Gleitkomma-Emulator waren es 3,2 KB) durch Quelleinsparungen, abschaltbare unbenutzte Treiber und einen besseren Optimierer | Platz fuer neue Treiber (EM1024, RTC, GIDE) | fertig (Plan 62, Plan 65 L1) |
 | **Schneller Kernel**: rund 4 % weniger ausgefuehrte Befehle beim Selbstbau | spuerbar bei Last | fertig (Plan 62) |
 | **Fehlerbehebungen**: Prozessverlust in `wakeup` unter Swap-Last, Speicherwachstum ueber den Stapel (`sbreak`), Fehler aus dem Original-`c2` im tty-Treiber | stabil unter Last | fertig (Plan 54d, 53, 47) |
 | **Selbstbau aus Quellen**: der Kernel entsteht vollstaendig im Gast aus eingecheckten Quellen und baut sich selbst bitgleich nach (Fixpunkt) | aenderbares, nachvollziehbares System | fertig (Plan 47) |
@@ -41,8 +41,8 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 |---|---|---|
 | **Drei Leitungen**: Konsole, **tty1 an V.24** (Rechnerkopplung) und **tty2 an IFSS** (zweites Terminal), beide mit Anmeldung (`getty`); Drucker `/dev/lp` bleibt | Arbeit an Konsole und zwei Terminals zugleich | fertig (Plan 65 L2/L3) |
 | Leitungsparameter beider Leitungen ueber `M8KCFG` | Anpassung an das Terminal ohne Neubau | fertig (Plan 65 L2) |
-| **Hoeherer Datendurchsatz im Empfangsweg**: grosse Empfangsringe (511 Zeichen) und Uebergabe mehrerer Zeichen je Nachricht an den Kernel statt eines Zeichens; Rueckstau bis zur Anwendung | lange Eingaben und Dateiuebertragungen gehen nicht mehr verloren (Original: Verlust ab ~60 Zeichen am Stueck, hoechstens 400..550 Zeichen/s weitergegeben bei 960 Zeichen/s auf der Leitung) | in Arbeit (Plan 65 L4) |
-| **8-Bit-Betrieb und RTS/CTS** auf tty1 (8N1 waehlbar in `M8KCFG`, Voreinstellung bleibt 7O1) | Binaerdaten, Hardware-Flusssteuerung | in Arbeit (Plan 65 L4) |
+| **Hoeherer Datendurchsatz im Empfangsweg**: grosse Empfangsringe (511 Zeichen) und Uebergabe mehrerer Zeichen je Nachricht an den Kernel statt eines Zeichens; Rueckstau bis zur Anwendung | lange Eingaben und Dateiuebertragungen gehen nicht mehr verloren (Original: Verlust ab ~60 Zeichen am Stueck, hoechstens 400..550 Zeichen/s weitergegeben bei 960 Zeichen/s auf der Leitung); gemessen: 64 KB bitgleich in beide Richtungen | fertig (Plan 65 L4) |
+| **8-Bit-Betrieb und RTS/CTS** auf tty1 (8N1 waehlbar in `M8KCFG`, Voreinstellung bleibt 7O1) | Binaerdaten, Hardware-Flusssteuerung | fertig (Plan 65 L4) |
 | Dateiuebertragung mit `cu`/`uucp` (V7) und `kermit` | Austausch mit anderen Rechnern | geplant (Plan 65 L5) |
 
 ## 5. Werkzeugkette
