@@ -204,3 +204,16 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * Ersparnis der Compilerregeln **1 102 B**.  Die Reserve von 7 596 B deckt den Bedarf fuer EM1024, RTC und GIDE (Annahme des Projektinhabers: 6,5 KB) mit etwa 1 KB Abstand.
 * **Kernelstapel** (*gemessen*, `seg0_messung.py last`, Abzug nach jedem Befehl): Jobs `g2` und `fp` auf `plus-l1kopt` je **330 B**, `g2` auf `plus-l1o` ebenfalls **330 B**; verfuegbar 532 B.  B1 (kein `csv`-Rahmen bei Blattfunktionen) und A8 (bis 16 B tiefer zwischen zwei Aufrufen) heben sich in den gemessenen Pfaden auf; die Stapelwache sprach nie an.  Die Abzuege sind Stichproben nach jedem Befehl, keine Dauerwache ueber die Tiefe.
 * Regression Stufe 1 (26) und Stufe 2 (63): je eine Abweichung `pp` (Zeitwert `p_time` in `pstat -p`, auch auf `plus-o2`, zeitabhaengig), sonst keine.  Stufe 3 nicht gelaufen.
+
+## 10b. Plan 65 L4: schneller Empfangsweg (2026-12-19, `plus-l4kopt`)
+
+**Gemessen** (`gastbau.py bauen`, `work/l4v/bau.out`; Kernel `disks/gebaut/mutos_1216.plus-l4kopt`, 35 328 B, sha256 `6e38118d...`, bytegleich mit dem Bau des Agenten):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-l4kopt` | **35 016 B (88C8)** | **CAB4** | **7 102 B** |
+
+* Zuwachs gegen `plus-l1kopt`: Text + Daten **+338 B** (`tty.c`: Empfangsanforderung, Rueckdruck, 8 Bit), BSS **+156 B** (`_ttyrx` 28 B, `_ttyibuf` 128 B); Reserve -494 B.
+* Fester Block unveraendert ab E672, Plattenpostfach E838 (`seg0karte.postfach`).
+* Gegen den Bedarf EM1024 + RTC + GIDE (Annahme des Projektinhabers 6,5 KB) bleiben **rund 0,6 KB Abstand**; die vorgemerkten Reduzierungen (`seg0_studie.md` Nr. 5 Init-Code als Puffer, Nr. 6 `i_addr`-Packen) bleiben die Reserve.
+* Regression: Stufe 2 und 3 gleich (Stufe 3 mit Lagekontrolle; Plan 65 §6).

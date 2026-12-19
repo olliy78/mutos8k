@@ -30,7 +30,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | Neuerung | Nutzen | Status |
 |---|---|---|
 | **Gleitkomma fuer Benutzerprogramme**: der Kernel emuliert die Befehle der fehlenden Gleitkommaeinheit (Z8070) in Assembler | C-Programme mit `float`/`double`, `printf("%f")`, `libm` (sin, exp, log, sqrt ...) laufen | fertig (Plan 64) |
-| **Groesserer Speicherspielraum im Kernel**: rund 7,1 KB Reserve in Segment 0 (vor dem schnellen Empfangsweg 7,6 KB) (nach dem Gleitkomma-Emulator waren es 3,2 KB) durch Quelleinsparungen, abschaltbare unbenutzte Treiber und einen besseren Optimierer | Platz fuer neue Treiber (EM1024, RTC, GIDE) | fertig (Plan 62, Plan 65 L1) |
+| **Groesserer Speicherspielraum im Kernel**: rund 7,1 KB Reserve in Segment 0 (nach dem Gleitkomma-Emulator waren es 3,2 KB; der schnelle Empfangsweg kostet 0,5 KB) durch Quelleinsparungen, abschaltbare unbenutzte Treiber und einen besseren Optimierer | Platz fuer neue Treiber (EM1024, RTC, GIDE) | fertig (Plan 62, Plan 65 L1) |
 | **Schneller Kernel**: rund 4 % weniger ausgefuehrte Befehle beim Selbstbau | spuerbar bei Last | fertig (Plan 62) |
 | **Fehlerbehebungen**: Prozessverlust in `wakeup` unter Swap-Last, Speicherwachstum ueber den Stapel (`sbreak`), Fehler aus dem Original-`c2` im tty-Treiber | stabil unter Last | fertig (Plan 54d, 53, 47) |
 | **Selbstbau aus Quellen**: der Kernel entsteht vollstaendig im Gast aus eingecheckten Quellen und baut sich selbst bitgleich nach (Fixpunkt) | aenderbares, nachvollziehbares System | fertig (Plan 47) |
