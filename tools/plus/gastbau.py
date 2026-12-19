@@ -67,7 +67,8 @@ VARIANTEN = {
     # plan 64 U5: KREG_PAD=0.  F8 needs `runout` and the pipe channel of inode entry 46 (inode + 46*74 + 2) in the same sleep hash chain ((x >> 5) & 63);
     # that depends on the shift of the BSS: with the emulator in the kernel (text+data 9720) the original wakeup() (+4 B) puts the BSS at 9724, where both are in
     # chain 57 (measured: la_swap hangs); the old padding 132 (-> 9728+...) left them in different chains and the control stayed green.  `lage_kollision` checks it at every build.
-    "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=0", ())},
+    # plan 65 L4 (BSS +156): with pad 0 the chains are 7/6 (control not built, stage 3 2026-12-19); pad 20 (middle of the window 12..26) -> both 7
+    "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=20", ())},
 }
 VARIANTE = "none"
 

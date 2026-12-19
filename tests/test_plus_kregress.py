@@ -66,7 +66,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
     # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant (original wakeup, no padding) lands the BSS where runout and the pipe channel of inode 46 share a hash chain
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
-    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=0"      # plan 64 U5: BSS 9724 (9720 + 4 of the original wakeup), runout and inode 46 in chain 57
+    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=20"      # plan 65 L4: BSS 88E0 (88CC + 20), runout and inode 46 in chain 7
     assert all(v in gastbau.VARIANTEN for v in kat.LAGE_VARIANTEN + kat.LAGE_KONTROLLE)
 
 
@@ -546,12 +546,16 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
     import gastbau
     bss = (PROJECT_ROOT / "kernel" / "plus" / "bss.s").read_text()
-    assert gastbau.lage_kollision(0x9724, bss) == (57, 57)         # measured red: work/u5/f8la (la_swap hangs)  [layout before plan 65 L1]
-    assert gastbau.lage_kollision(0x877A, bss) == (60, 60)         # plan 62 O8 (L1 + kopt): f8lage text+data 877A, measured red: work/f8fix/kr (la_swap hangs)
-    assert gastbau.lage_kollision(0x9724 + 132, bss) == (62, 61)   # the old control (pad 132) missed
-    assert gastbau.lage_kollision(0x8FD8, bss) == (63, 63)                  # the collision position of plan 54d (doc/plus/gastbau.md 17), bss.s unchanged in that respect
+    # earlier layouts (measured red: 9724 -> chain 57 before plan 65 L1, 877A -> 60 after plan 62 O8) were computed with the BSS before plan 65 L4
+    vor_l4 = "\n".join(z for z in bss.split("\n") if "_ttyrx" not in z and "_ttyibuf" not in z)
+    assert gastbau.lage_kollision(0x9724, vor_l4) == (57, 57)
+    assert gastbau.lage_kollision(0x877A, vor_l4) == (60, 60)
+    assert gastbau.lage_kollision(0x9724 + 132, vor_l4) == (62, 61)          # the old control (pad 132) missed
+    # plan 65 L4 (BSS +156, f8lage text+data 88CC without padding, work/l4v/s3/lage/bau_f8lage.log): pad 0 misses, pad 20 hits
+    assert gastbau.lage_kollision(0x88CC, bss) == (7, 6)
+    assert gastbau.lage_kollision(0x88CC + 20, bss) == (7, 7)
     import re
-    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=0", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
+    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=20", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
 
 
 def test_marker_je_diskette_gleich_dem_skript():
