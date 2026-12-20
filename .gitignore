@@ -14,3 +14,5 @@ userspace/ergaenzung_abnahme/*/work/
 # Plan 48: M80/LINKMT-Bauordner (cpm_bau)
 mutos_io/cpa/build/
 /work/
+userspace/w9c/work*/
+userspace/w9d/work*/

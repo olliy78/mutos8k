@@ -57,10 +57,10 @@ Die Kette laeuft im Gast (K1, `doc/werkzeugkette/k1_cc_im_gast.md`); Quellen ab 
 | W5 | `c2` (V7 `c20.c c21.c c2.h` als Geruest, Z8000-Teil aus dem Binary); danach **Gegenprobe**: jede Regel K1-K6, R1-R91 gegen die `c2`-Quelle einordnen (tut der ausgelieferte c2 das? -> Regel durch echten Lauf ersetzbar; sonst: anderer c2-Stand, z. B. `sh`, `ed`) | W0 | gross |
 | W6 | `c1` (V7 `c10.c`-`c13.c`, `c1.h`, Z8000-`table.s`, `cvopt`) | W0, nach W4 (gemeinsame Header-Kenntnis `c0.h`/`c1.h`) | gross |
 | W7 | `as` (Z8000-Assembler, yacc) | W2 (yacc-Befund) | sehr gross; Ergebnis A ist zulaessig |
-| W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel |
+| W8 | `libc.a` als Ganzes (alle Glieder, Reihenfolge, Archivkopf) und `crt0.o`/`mcrt0.o` | W0; nutzt `libc_alt` | mittel; **W8b 2026-12-12: `libc.a` bytegleich im Gast, `crt0.o`/`mcrt0.o` offen (E)**, `wk_w8b.md` |
 | W9 | **erledigt 2026-12-10 (W9a/W9b)** **Selbsthosting-Beweis**: Gastdiskette `usr` aus den neu gebauten Passen zusammenstellen, damit (a) den Kernel bauen (`tools/kernel/gesamtbau.py`, Ergebnis gleich) und (b) Stichprobe Userspace (`sh`, `ed`, `ls` G) | alle G-Programme | mittel |
 | W10 | **Angepasste Werkzeugkette: `cc` mit waehlbarem `c2`, `c2` mit Schaltern fuer aeltere Staende** (eingeplant 2026-11-18, Abschnitt 6a; Vorrang vor W11, Entscheidung Projektinhaber) | W5 (c2-Quelle), W5e (Gegenprobe), W6 (c1) | gross, in kleinen Schritten |
-| W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
+| W11 | **Herkunft/Verwandtschaft des Compilers** (eingeplant 2026-11-18, Abschnitt 6b; technisch nicht noetig, nach W10) -- **erledigt 2026-12-15** (`werkzeugkette/w11_herkunft.md`: c2 gemeinsame Vorlage mit lcc, cpp System-III-nah, Rest unabhaengig) | W5, W6 (c1, c2 weitgehend rekonstruiert), W7 | mittel |
 
 Parallel moeglich nach W0: W1, W2, W3, W4, W5, W8 (je eigener Branch, je Agent).  W6 nach W4, W7 nach W2.  W9 zuletzt; fuer Programme ohne G nimmt W9 das Original
 und nennt das.
@@ -161,16 +161,38 @@ Reihenfolge danach:
    Regression ohne Schalter 72/73 (`sh/fault` unter c2xc1 +9 B, schon vorher so); `xccalle` 55/55 bytegleich, Kernel `gesamtbau.py --xcc` 230/230, bootet.
    *K3 2026-12-10 (`wk_k3.md`):* fuer R80-R91 und R113-R116 keine Quellform gefunden (34 Kandidaten an den getesteten Stellen; die Regelstellen stehen im V7-Text, der Unterschied liegt im aelteren c2); Regeln bleiben; R90 ist eine `x4cnt`-Folge.
    **Punkt 4 damit abgeschlossen** bis auf `xpush` cpp.cpp (Modellluecke ohne Folgen fuer die Bytegleichheit, `wk_k1.md`).
-   * `xdeny` fuer die Gruppenbuchstaben `E`, `P`, `1`, `K` nur auf dem Host (`pipeline.xcc_einstellung`), nicht in c2x selbst;
-   * R80-R91 (ed) und R113-R116 (cpp) sind 1-2-Stellen-Regeln, Quellform ungeprueft;
-   * `bau passwd --libc alt` (ohne xcc) nicht bytegleich (635/9124 B, `JR Z` statt `JP Z` an der R69-Stelle, `wk_w10ak.md`);
-   * as_code ohne `S`: Ursache des 64-KB-Ueberlaufs messen (Halde);
-   * `xpush`-Modell: cpp.cpp (Reihenfolge R102) und ed.ed (nur mit `--spezial`) gleichziehen (63/65 -> 65/65);
-   * sync `libc_alt`.
+   **Restliste bereinigt 2026-12-17** (Punkte vorher als Liste, Stand je Punkt nach `wk_k1.md`-`wk_k3.md`, `wk_w10ar.md`):
+   * `xdeny` fuer `E`, `P`, `1`, `K`: **erledigt** (K2: c2x lehnt fremde Gruppenbuchstaben selbst ab);
+   * R80-R91 (ed), R113-R116 (cpp): **erledigt als Regeln** (K3: keine Quellform gefunden, Unterschied liegt im aelteren c2);
+   * `bau passwd --libc alt` (635/9124 B): **hinfaellig** (K1: Fehlablesung, `neu_c2_s` bytegleich, R69 feuert);
+   * as_code ohne `S`: **hinfaellig** (`as_code.c noopt` seit W7w);
+   * sync `libc_alt`: **erledigt** (W10ar);
+   * `xpush`-Modell ed.ed: **erledigt** (K1); cpp.cpp: **einziger Rest** -- ein Schleifenblock (`L81` in `cotoken`) im Host-Modell, Knotenzahlen R1/R4/R5.
+     Reine Modellluecke des Host-c2: der echte Gastbau (`xcc`) ist bytegleich (55/55).  **Entscheidung Projektinhaber 2026-12-17: wird nicht gemacht** (Aufwand mittel bis hoch, Ueberanpassungsrisiko, kein Nutzen fuer die Bytegleichheit des Originals; Host-Modell bleibt bei 68/71 mit cpp.cpp als bekannter Luecke).  Plan 52 Kleinkram damit abgeschlossen.
 5. **W9: Selbsthosting** mit beiden Ketten (Abschnitt 6a Schritt 6): Original-Kette fuer alles, was sie bytegleich baut, angepasste
    Kette fuer den Rest.
    *W9a 2026-12-10 (`wk_w9a.md`):* `usr`/`cmd`-Diskette aus den im Gast gebauten Binaries (`w9.py`, Haken `MUTOS_USR_DISK`): Kernel 230/230 bytegleich + Boot, sh/ed/ls `--xcc` bytegleich (Diskette A und B mit eigener libc.a: 111/140 Glieder G); ohne `--xcc` Original-libc == B-libc (ls/ed/od); offen: `xccalle` 55/55 mit Diskette B.
    *W9b 2026-12-10 (`wk_w9b.md`):* auch `root`-Diskette mit den 11 Gast-gebauten Root-Programmen (`MUTOS_ROOT_DISK`); **`xccalle` 55/55 BYTE-IDENTICAL** mit root + usr B + cmd; Kernel 230/230 bytegleich + Boot; libc: die 29 nicht-G-Glieder sind in Text/Daten/BSS/Relokation gleich, nur Symboltabellen verschieden (`w9_libc.py`) -- **W9 erledigt**.
+   *W9c 2026-12-11/12 (`wk_w9c1.md`..`wk_w9c2e.md`, `doc/mutos_io/mkern.md`, Baubuch `doc/from_scratch/`):* ganzes System **nur im Gast**
+   mit drei Laufwerken (A=/usr, B=Arbeit auf /tmp, C=root), libc_alt, xcc und alle c2x-Varianten im Gast gebaut, Uebergaben per Tausch
+   von A; Kernel im Gast gebaut (`kbau.py`) und mit dem UDOS-Werkzeug **MKERN** ohne Wirt auf die Ladediskette.  Gesamtlauf am Stueck
+   2026-12-12 (`w9c.py alles`): **55/55 bytegleich, Kernel bytegleich, Boot ok**; 41 Boots, 196 Diskettenwechsel, 77 Disketten,
+   55,2 h Maschinenzeit (`w9c_zaehlen.py`).  Offen (Baubuch 8.4): Rueckschreiben auf Systemdisketten im Gast, MKERN-Installation ohne Wirt,
+   echte Hardware.  **W9c erledigt.**
+   *W9d 2026-12-12 (`wk_w9d.md`, Baubuch Kapitel 9):* **Systemdisketten from Scratch erledigt.**  `root usr cmd bin cc1 cc2` entstehen im Gast aus leeren Rohlingen (`mkfs`, `mkdir`, `mknod`,
+   `cp`, `chmod`, `chgrp`; `tools/userspace/w9d.py`), kein Robotron-Kompilat und keine Robotron-Diskette als Vorlage; eigene `libc.a`/`crt0.o`/`mcrt0.o` im Gast (140 Glieder: 110 bytegleich, 28 nur Symboltabelle,
+   `popen`/`system` R130).  Header als Quellen `userspace/include/` (14), Konfigurationsdateien als Vorlagen `userspace/systemsatz/vorlagen/`.  Vergleich je Diskette gegen das Original: **0 Fehler** (erklaerte Unterschiede: mtab/utmp leer,
+   libc.a, crt0/mcrt0, mtime, Zylinder 0).  **Befund**: die Originaldisketten enthalten kein `chgrp` (V7 hat es in `/bin`, `chown` behaelt die gid); als **Bauhilfe** wird V7-`chgrp` im Gast gebaut (`w9c.py chgrp`, Job in `alles`) und setzt die gid wie auf den Originalen;
+   es kommt nicht auf den neuen Satz (kann auf `cmd` kopiert werden).  nroff nicht Teil dieses Bauvorhabens.  Funktionsnachweis und Zahlen: **Endgueltig: 55 von 55 in einem Lauf** mit dem fertigen Satz und der korrigierten `libc.a` (2026-12-12, `alles --jobs 6 --neu`, Wanduhr 6603 s, Kernel bytegleich, Boot-Test ok; 42 Boots, 197 Wechsel, 54,5 h Maschinenzeit nach `w9c_zaehlen.py`).  Vorher: 54 von 55 in einem Lauf (`alles --jobs 6 --neu`, Wanduhr 9381 s, Kernel bytegleich, Boot-Test ok) mit der ersten `libc.a` (`popen`/`system` ohne R130); `tar` war 2 Byte verschieden (Dateioffset 6599 und 6601: `0xF9` statt `0xF7`/`0xF5`, Operanden zweier `inc SP,#n`-Befehle, das Muster von R130 -- `tar` linkt `system` aus der neuen `libc.a`).  Nach der Korrektur der libc (9.9) und dem Neuanlegen von `usr`/`cc2`: `alles --nur gruppe_tar2` mit dem neuen Satz: **`tar` BYTE-IDENTICAL** (Wanduhr 2202 s).  Die uebrigen 54 Programme linken weder `popen` noch `system` (sonst waeren sie ebenfalls verschieden gewesen; sonst unterscheiden sich die beiden `libc.a` nur in diesen zwei Gliedern), ihr Ergebnis gilt deshalb auch fuer die korrigierte Bibliothek (*abgeleitet*).  Aufruf: `MUTOS_USR_DISK=.../neu_usr.hfe MUTOS_ROOT_DISK=.../neu_root.hfe MUTOS_CMD_DISK=.../neu_cmd.hfe MUTOS_BOOT_DISK=.../lade.hfe python3 -I tools/userspace/w9c.py alles --work W --jobs 6 --neu`.
+   *W8b (Auftrag Projektinhaber 2026-12-12, Start nach W9d): `libc.a`, `crt0.o`, `mcrt0.o` bytegleich.*  W8 (`wk_w8.md`) liess 29 Glieder
+   offen (24 E: Werte der `~f`-/Abschnittssymbole, vermutlich aelterer `as`-Stand; 5 A: `fltpr ecvt atof frexp ldexp` nur als Datenwort-
+   Quellen, Symboltabelle verschieden) sowie `crt0.o`/`mcrt0.o` (E); die Abhaengigkeit an W6/W7 wurde nach deren Abschluss nicht wieder
+   aufgenommen.  Vorgehen: mit der heutigen Kette neu messen; `~f`-Regel des aelteren `as` als Bauvariante/Schalter (wie `c2x`);
+   echte Quellen fuer die 5 A-Glieder; Archiv im Gast mit `ar` in Originalreihenfolge.  Ziel: `libc.a` (71914 B), `crt0.o`, `mcrt0.o`
+   **bytegleich**, im Gast gebaut; danach W9d-Satz mit dieser libc neu erzeugen und vergleichen.  Danach W11.
+   *W8b erledigt 2026-12-12 (`wk_w8b.md`, Branch `us-wk-w8b`)*: **`libc.a` bytegleich** (71914 B, 140 Glieder samt Koepfen) im Gast; `~f`-Regel = Bauvariante `asx` (`as_ini.c`, `-DASX`, 2 Byte Unterschied zum `as`, w9c-Job `instage_asx`); `fltpr frexp ldexp` als Befehlsquellen,
+   `ecvt atof` in Compilerausgabe-Form (`c1` stirbt im Gast mit SIGILL, wohl EPA im Emulator); Gliedtermine `libc.dates` + `settime` + `ar q`.  Neue `usr`/`cc2`: `w9d.py vergleich` 0 Fehler, `w9c.py alles` **55/55**, Kernel ok.
+   **`crt0.o`/`mcrt0.o` bytegleich (W8c 2026-12-15, `wk_w8c.md`)**: auf Entscheidung des Projektinhabers als **ANNAHME**-Regel in `asx` (Modul endet in `$SECTION` -> Abschnittssymbole = Gesamtgroesse; Belege nur crt0/mcrt0 gegen 140 libc-Glieder); im Gast gemessen: `crt0.o`, `mcrt0.o`, `libc.a` gleich den Originalen, `w9c.py alles` 55/55, Kernel ok.  Der Standard-`as` bleibt unveraendert.
 6. Danach W11 (Herkunft; Befunde System III in cpp: `dodef`-`putc`, `cpy.y` `$2`).
 
 ## 6a. W10: Original- und angepasste Werkzeugkette (Auftrag des Projektinhabers 2026-11-18)
@@ -232,6 +254,11 @@ Die Quellenlage (Versionen, Jahre, erhaltene ZEUS-V7-Binaries oder -Handbuecher)
 3. Gemeinsamkeiten ueber V7 hinaus (gleiche Z8000-spezifische Funktionen, gleiche Tabellenzeilen, gleiche Meldungen) sprechen fuer eine gemeinsame Vorlage;
    Unterschiede in den maschinenabhaengigen Teilen fuer unabhaengige Portierungen.  Ergebnis als Verwandtschaftstabelle je Pass, gemessen vs. *Annahme*.
 4. Falls ein frueher Z8000-V7-Compiler auftaucht: derselbe Vergleich; ggf. erklaert er den **aelteren c2-Stand**, mit dem die MUTOS-Originale gebaut wurden (`wk_w5e.md`).
+
+**Stand 2026-12-15 (W11 gefahren, ohne Gastlauf):** Bericht `doc/werkzeugkette/w11_herkunft.md`, Skript `tools/herkunft/w11_vergleich.py`.
+`c2`: gemeinsame Z8000-Vorlage mit lcc-`lpopt` (optab-Folge 32 gemeinsame Mnemoniks, V7 nur 10; gleiche Opcodes `CBR 2 JMP 4 JSW 5 LABEL 6 DLABEL 7`), Urheber unbelegt (ZEUS bleibt *Annahme*);
+`cpp`: V7-`cpp` mit System-III-Korrekturen (`$2`, `putc`, `enterf==1`), lcc folgt dem spaeteren System-III-Stand; `c0`/`c1`/`ld`/Objektformat/Aufrufkonvention: unabhaengig von lcc (PCC, COFF, Register-Argumente);
+`as`: gleiche Sprache PLZ/ASM, gleiche Abschnittsnamen im WEGA-libc, Quelle nicht vergleichbar; `cc`, `ar`: V7.  Offen: ZEUS-V7-Quelle, Richtung der Ableitung bei `c2`.
 
 Nicht-Ziel: nichts aus WEGA/System III in die MUTOS-Quellen uebernehmen (Grundsatz "MUTOS bleibt V7"); WEGA ist nur Vergleichsmaterial.
 

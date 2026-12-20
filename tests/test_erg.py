@@ -33,6 +33,9 @@ def test_ergaenzung_ordner_vollstaendig():
     for p in (PROJECT_ROOT / "userspace" / "ergaenzung").iterdir():
         if not p.is_dir():
             continue
+        # leftovers of programs that live only on mutos-plus: just an ignored work/ directory
+        if {c.name for c in p.iterdir()} <= {"work"}:
+            continue
         assert (p / "erg.json").is_file(), p
         assert any(p.glob("*.c")), p
         for f in ("befehle.sh", "erwartet.txt", "herkunft.txt"):
