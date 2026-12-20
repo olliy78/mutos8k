@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/sys4.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/sys4.c` (AP H3)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/sys4.c`.  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 
@@ -6,7 +6,7 @@ Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/sys4.c`.  Alle Zahlen **gemessen
 
 * **Origin: complete** (V7), alle 24 Funktionen mit V7-Text (V7 hat in dieser Datei kaum Kommentare, sie bleiben so).  Dateiaehnlichkeit V7 83 % -> 97 %, System III PDP-11 57 % -> 64 %.
 * Rundlauf: **23 von 24 bytegleich, vorher 22 von 24.**  Neu gleich: `chdirec` (V7-Form mit `goto bad`; vorher "Layout der Fehlerbloecke offen", K7c).  Weiter "nahe": `ssig` (39 von 52 Woertern, wie vorher).
-* `ssig`: Der Kernel-`c2` laedt `uap` (Stapelvariable FFF2) vor jedem Zugriff neu aus dem Stapel; der Gast-`c2` behaelt den Wert im Register (Deutung aus Kernel-Disassemblat `kernel/asm/ref/sys2.s` und Wortvergleich, *angenommen*).  Gleiches Muster wie K7c beschrieb ("laedt `uap` nach dem Speichern"); keine Quellform gefunden, die es erzeugt.
+* `ssig`: Der Kernel-`c2` laedt `uap` (Stapelvariable FFF2) vor jedem Zugriff neu aus dem Stapel; der Gast-`c2` behaelt den Wert im Register (Deutung aus Kernel-Disassemblat `mutos8000/kernel/asm/ref/sys2.s` und Wortvergleich, *angenommen*).  Gleiches Muster wie K7c beschrieb ("laedt `uap` nach dem Speichern"); keine Quellform gefunden, die es erzeugt.
 * `ftime`: der V7-Text `t.millitm = (1000*ms)/HZ;` mit `unsigned ms` ergibt ein Wort Unterschied (Objekt `8922`, Kernel `B12A`; *angenommen*: Nullerweiterung `sub r2,r2` statt `exts rr2`, der Kernel teilt vorzeichenbehaftet).
   Vier Probevarianten in einem Gastlauf (`(1000*(int)ms)/HZ`, `(int)(1000*ms)/HZ`, `1000*(int)ms/HZ`, `(int)ms*1000/HZ`) sind alle bytegleich; im Text steht die V7-nahe `(1000*(int)ms)/HZ`.
 * `unlink`: V7 `sizeof(struct direct)` ist bytegleich (die alte Fassung hatte `DIRSIZ+2` mit Cast); `struct direct` = 16 Byte.

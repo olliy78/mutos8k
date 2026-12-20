@@ -37,7 +37,7 @@ Seiten zu Programmen, die es auf MUTOS nicht gibt, kommen nicht auf die Diskette
 ## 4. Offene Fragen
 
 1. Mountpunkt: `nroff`/`man` und die C-`usr`-Diskette wollen beide `/usr`.  Reicht "entweder uebersetzen oder lesen", oder bekommt `man` einen eigenen
-   Mountpunkt und `nroff` die Makros per Pfadpatch (Plan 47 erlaubt Abweichungen; dann in `doc/plus/abweichungen.md`)?
+   Mountpunkt und `nroff` die Makros per Pfadpatch (Plan 47 erlaubt Abweichungen; dann in `mutos-plus/doc/abweichungen.md`)?
 2. Welche Terminaltabelle passt zum A5120-Bildschirm und zu `tty1` (`tab1152`, `tab1157`; Herkunft der Namen nicht belegt)?
 3. Seitenweise Anzeige: V7 hat kein `more`/`pg`; Seiten sind laenger als 24 Zeilen.  Eigenes kleines Programm oder `ed`-Trick?
 4. Sprache der neuen Seiten (M4): Englisch wie V7 (*Annahme* dieses Plans), Projektdoku bleibt Deutsch.

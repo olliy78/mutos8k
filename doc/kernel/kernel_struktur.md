@@ -27,7 +27,7 @@ statische Ablaufverfolgung von `z8kdis` auf den gelaufenen Befehlen, Aufbau der 
 
 ## 2. Karte vorher/nachher
 
-`kernel/karte/karte.txt` wird jetzt erzeugt: handgepflegte Basis `lauf/karte_basis.txt` (Segment, PSA, Vektoren, Tabellen, Namen, Kommentare)
+`mutos8000/kernel/karte/karte.txt` wird jetzt erzeugt: handgepflegte Basis `lauf/karte_basis.txt` (Segment, PSA, Vektoren, Tabellen, Namen, Kommentare)
 plus `code`-Einstiege aus dem Lauf.  Der Erzeuger nimmt so wenige Einstiege wie moeglich (nur 61, weil die Ablaufverfolgung den Rest erreicht) und prueft
 **jeden** der 6 888 ausgefuehrten Befehlsanfaenge gegen die Verfolgung.
 

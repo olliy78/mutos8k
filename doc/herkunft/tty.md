@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/tty.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/tty.c` (AP H5)
 
 Stand 2026-10-31.  Vergleich gegen V7 `dev/kl.c`, `dc.c`, `tty.c`, System III `kl.c`, `tt0.c` und WEGA `ttydev.c`/`siok.c`.  `tty2.c` (die allgemeinen `tt*`-Routinen) ist **nicht** Teil dieses Auftrags (H6; Text der Hippe-Sammlung seit H6c, `tty2.md`).  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 

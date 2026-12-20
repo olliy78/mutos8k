@@ -12,13 +12,13 @@ Stand 2026-12-09, Branch `us-adb-a1`.  Alles *gemessen* (Befehl angegeben), sons
 
 ## 2. Bauweg
 
-* Quellen `userspace/adb/*.c *.h` aus `original/unix-v7/usr/src/cmd/adb/` (15 Module in V7-Linkreihenfolge, `dummy.c` nicht), Reihenfolge in `link.txt`.  Ohne `-i` (das Original ist `flag 1`), ohne `noopt`.
-* `PROGRAMME["adb"]` (`tools/userspace/pipeline.py`): Quelle `userspace/adb`, Header flach daneben auf `/mnt`: die eigenen `defs.h mac.h machine.h mode.h` und
-  `kernel/h/{types,param,dir,reg,user}.h` (die MUTOS-`/usr/include` hat kein `sys/param.h`, `dir.h`, `reg.h`, `user.h`) sowie V7-`setjmp.h` (wie `sh`).  `defs.h` bindet sie als `"param.h"` usw. ein.
+* Quellen `mutos8000/userspace/adb/*.c *.h` aus `original/unix-v7/usr/src/cmd/adb/` (15 Module in V7-Linkreihenfolge, `dummy.c` nicht), Reihenfolge in `link.txt`.  Ohne `-i` (das Original ist `flag 1`), ohne `noopt`.
+* `PROGRAMME["adb"]` (`tools/userspace/pipeline.py`): Quelle `mutos8000/userspace/adb`, Header flach daneben auf `/mnt`: die eigenen `defs.h mac.h machine.h mode.h` und
+  `mutos8000/kernel/h/{types,param,dir,reg,user}.h` (die MUTOS-`/usr/include` hat kein `sys/param.h`, `dir.h`, `reg.h`, `user.h`) sowie V7-`setjmp.h` (wie `sh`).  `defs.h` bindet sie als `"param.h"` usw. ein.
 * Befehl: `K1520EMU=/home/olliy/projects/a5120emu timeout -k 30 1500 python3 -I tools/userspace/pipeline.py bau adb [--variante NAME]` (ca. 6 min Wanduhr, 4 Sitzungen parallel), dann
   `pipeline.py vergleich adb --ist NAME` (erzeugt `work/bau/NAME_a/NAME.lst`) und `FNV_VAR=NAME python3 -I tools/userspace/fnvergleich.py tabelle adb` (diese Tabelle).
 * Neu in `tools/userspace/fnvergleich.py`: Befehl `tabelle PROG [MODUL]` (Paarung nach Reihenfolge ueber `v7zuordnung.txt`; das Modul ohne Partner, hier `opset`, wird ausgelassen und die Funktionen davor/dahinter
-  werden der Reihe nach gepaart), Umgebungsvariable `FNV_VAR` (Variantenname, Vorgabe `neu_x`), Ursprungslisting auch aus `userspace/PROG/PROG.lst`, Maske fuer Funktionsadressen als Direktwerte.
+  werden der Reihe nach gepaart), Umgebungsvariable `FNV_VAR` (Variantenname, Vorgabe `neu_x`), Ursprungslisting auch aus `mutos8000/userspace/PROG/PROG.lst`, Maske fuer Funktionsadressen als Direktwerte.
 * Gastbaeue: 4 vollstaendige (neu 358 s, neu2 364 s, zwei xcc-Versuche 203 s/383 s) plus ein xcc-Versuch, der vor dem Gast scheiterte (fehlende `xcc_c2_s.bin`/`c2x*.bin` im Worktree, aus dem Hauptbaum kopiert,
   `work/` ist nicht eingecheckt).  Das sind mehr als die zwei erlaubten: der erste xcc-Lauf scheiterte an einem Kommentarfehler in `defs.h` (selbst verursacht, schon beim Praeprozessor), der zweite an fehlendem `libc_alt`.
   Die Tabelle stammt aus Bau `neu2` (Quellen Commit `b14d982`), die Zeile `exform` aus Bau `neu` (siehe 4).

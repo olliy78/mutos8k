@@ -1,8 +1,8 @@
 # EM1024 neu: Detailplanung der Einkartenfassung mit GALs (Variante E)
 
 Stand: 2026-12-18.  **Entwurf ohne Schaltplan und Layout**; Pinbelegungen der GALs sind Zuteilungen auf Funktionsebene, keine Pinnummern.
-Grundlagen: `doc/plus/mmu_studie.md` 4.7 (Mapper), 4.7.1 (Tabellenfenster), 4.7.2 (Option G), 4.8 (Zeitrechnung), 4.9 (Variante E);
-`doc/plus/em_steuerkarte_bauteile.md` (Bauteile der Steuerkarte); Originalschaltung `doc/referenz/a5120_16.md` Abschn. 7; Emulatormodell
+Grundlagen: `em1024mmu/doc/mmu_studie.md` 4.7 (Mapper), 4.7.1 (Tabellenfenster), 4.7.2 (Option G), 4.8 (Zeitrechnung), 4.9 (Variante E);
+`em1024mmu/doc/em_steuerkarte_bauteile.md` (Bauteile der Steuerkarte); Originalschaltung `doc/referenz/a5120_16.md` Abschn. 7; Emulatormodell
 `k1520emu: doc/design/42_em1024.md` (EM1024) und `doc/design/52_em1024_mapper.md` (Mapper, Zweig `em1024-mapper`, Stand `85995ca8`).
 
 **Ziel:** eine K1520-Karte mit U8001, 1 MB SRAM, Mapper mit Schutz; fuer die Software **gleich der EM256** (Ports A8H..AFH, Register A33..A36, Attributspeicher,

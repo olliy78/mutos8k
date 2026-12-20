@@ -9,7 +9,7 @@ Alles *gemessen* auf dem Host, soweit nicht anders gekennzeichnet.
 * **Kernelkorpus** `tests/data/hostc2/kernel_plus.tar.gz` (41 KB): c1-Ausgabe (`cc -S`) aller 30 C-Module des Plus-Kernels mit den `-D`-Schaltern aus
   `mk1`/`Makefile`, ein Gastlauf (486 s), Quellstand in `ORIGIN`, Schalter in `FLAGS`.  Neu erzeugen: `tools/plus/kopt_korpus.py`.
 * **Zaehlwerkzeug** `tools/plus/kopt_zaehlen.py` (Host-c2 + Laengenmodell; `--funktionen`, `--stellen KANDIDAT`); Tests `tests/test_plus_kopt.py`.
-* **Pruefung gegen den gebauten Kernel** (`--binaer disks/gebaut/mutos_1216.plus-f5`): alle 230 `call csv` liegen an der berechneten Adresse, Text + Daten
+* **Pruefung gegen den gebauten Kernel** (`--binaer mutos-plus/disks/gebaut/mutos_1216.plus-f5`): alle 230 `call csv` liegen an der berechneten Adresse, Text + Daten
   36 824 B wie gemessen (35 036 + 1 788), dahinter nur Nullen bis 36 864.
 * **Eine Abweichung Host-c2 / Gast-c2:** der `djnz`-Entscheid haengt am Haldeninhalt (Fehler F6, auch ohne die Behebung am Host nicht nachbildbar).
   Drei Schleifen (`bio` L83, `rdwri` L49, `subr` L47) haben im Gast `dec; jr ne`, der Host schreibt `djnz` (6 B); das Werkzeug stellt sie nach
@@ -103,13 +103,13 @@ Die Zahlen dieses Abschnitts sind der Stand davor (Referenz `plus-u3`); die neu 
 
 ## §2 Laufzeitprofil (AP O1, 2026-12-15)
 
-Alles *gemessen*, soweit nicht als *Annahme* gekennzeichnet.  Gemessen wird am Plus-Kernel `disks/gebaut/mutos_1216.plus-f5` (36 864 B, sha256 `b56361b4...94a7`;
+Alles *gemessen*, soweit nicht als *Annahme* gekennzeichnet.  Gemessen wird am Plus-Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-f5` (36 864 B, sha256 `b56361b4...94a7`;
 derselbe wie in §1; der Selbstbau unten liefert ihn bitgleich zurueck).
 
 ### 2.1 Verfahren
 
 * **Der Emulator zaehlt echt.** `k1520dbg` hat im U8001-Kontext `cover on|off|report FILE` (`../a5120emu/tools/k1520dbg.cpp:3772`): je ausgefuehrtem Befehl ein Zaehler,
-  Zeilen `SS:OOOO S|N Zaehler` (S = Systembetrieb, N = Normalbetrieb).  Die vorhandenen Abdeckungslaeufe (`kernel/abdeckung/`, `tools/kernel/lauf.py`) werten davon nur die
+  Zeilen `SS:OOOO S|N Zaehler` (S = Systembetrieb, N = Normalbetrieb).  Die vorhandenen Abdeckungslaeufe (`mutos8000/kernel/abdeckung/`, `tools/kernel/lauf.py`) werten davon nur die
   Menge der Adressen aus; hier werden die Zaehler summiert.  Keine Emulatoraenderung noetig, kein Abtasten (Sampling) noetig.
   **Zaehleinheit sind Befehle, nicht Takte** (`cover` kennt keine Takte); Zeitanteile koennen davon abweichen (*Annahme*, siehe 2.5).
 * **Werkzeug** `tools/plus/kopt_profil.py` (Tests `tests/test_plus_kopt_profil.py`): baut die Funktionskarte des Kernels aus dem Laengenmodell von `kopt_zaehlen.py`
@@ -118,10 +118,10 @@ derselbe wie in §1; der Selbstbau unten liefert ihn bitgleich zurueck).
   Die Last laeuft unveraendert ueber die vorhandenen Skriptbauer (`cpa_lauf`/`gastlauf`); das Werkzeug umhuellt nur `gastlauf.skript` im eigenen Prozess:
   `cpu u8000; cover on; cpu zve1` hinter der Anmeldung (`keys root`), am Ende `cpu u8000; cover off; cover report DATEI`.  **Gezaehlt wird also ab der Anmeldung, nicht der Boot.**
 * **Lasten** (Plan 61 M1 gibt es noch nicht, Plan 62 §5):
-  * **Stufe 1** des Plan 60 (Job `s1`, ein Boot, alle Tests der Stufe 1): `python3 -I tools/plus/kopt_profil.py lauf --last s1 --kernel disks/gebaut/mutos_1216.plus-f5 --arbeit DIR` (253 s Wanduhr).
+  * **Stufe 1** des Plan 60 (Job `s1`, ein Boot, alle Tests der Stufe 1): `python3 -I tools/plus/kopt_profil.py lauf --last s1 --kernel mutos-plus/disks/gebaut/mutos_1216.plus-f5 --arbeit DIR` (253 s Wanduhr).
   * **Kernel-Selbstbau** im Gast (`gastbau.bauen`, vmake, alle 30 Module `cc -O`, `as`, `lk`) unter dem Plus-Kernel: `... lauf --last bau ...` (1084 s Wanduhr);
     der gebaute `mutos_1216` ist bitgleich mit dem Messkernel (sha256 oben).
-  * Auswertung: `python3 -I tools/plus/kopt_profil.py auswerten cover_s1.txt --binaer disks/gebaut/mutos_1216.plus-f5 [--alle]`.
+  * Auswertung: `python3 -I tools/plus/kopt_profil.py auswerten cover_s1.txt --binaer mutos-plus/disks/gebaut/mutos_1216.plus-f5 [--alle]`.
     Volle Listen beider Laeufe (alle getroffenen Funktionen): `tests/data/kopt_profil/profil_s1.txt`, `profil_bau.txt` (Rohberichte, je 0,4 MB, nicht eingecheckt).
 
 ### 2.2 Umfang der Last
@@ -195,18 +195,18 @@ Gezaehlt als Ausfuehrungen des ersten Befehls der Marke (`csv` von `call csv`, `
    Wanduhrzeit der zaehlenden Laeufe: Stufe 1 253 s (Plan 60: "~3 Min."), Selbstbau 1084 s (`gastbau.md`: 852 s ohne Zaehler) -- `cover` kostet also bis rund ein Viertel.
 
 **Nachtrag 2026-12-16 (Plan 64 U2):** der Kernel hat mit dem Gleitkomma-Emulator (`fpemu.s`, Haken in `trap.c` mit `-DPLUSCFG`) ein Modul und einen Haken mehr.  Der Korpus (`tests/data/hostc2/kernel_plus.tar.gz`) wurde neu
-erzeugt (`kopt_korpus.py`, 30 Module, Gast 533 s), Referenzkernel der Tests ist seit Plan 64 U3 `disks/gebaut/mutos_1216.plus-u3` (38 912 B, Text + Daten 38 688 B = 9720H, sha256 `54d3dfc0...0088`, nicht eingecheckt; bei U2 war es `plus-u2`, 37 722 B):
+erzeugt (`kopt_korpus.py`, 30 Module, Gast 533 s), Referenzkernel der Tests ist seit Plan 64 U3 `mutos-plus/disks/gebaut/mutos_1216.plus-u3` (38 912 B, Text + Daten 38 688 B = 9720H, sha256 `54d3dfc0...0088`, nicht eingecheckt; bei U2 war es `plus-u2`, 37 722 B):
 das Laengenmodell trifft wieder alle 230 `call csv`.  Die Zahlen oben (36 864 B, `plus-f5`) sind der Stand davor.
 
 ## §3 Quelleinsparungen (AP O2, 2026-12-16)
 
-Alles *gemessen*, soweit nicht anders gekennzeichnet.  Bezug: Referenzkernel `disks/gebaut/mutos_1216.plus-u3` (Text + Daten 38 688 B = 9720H, BSS-Ende D8AC, Reserve 3 210 B).
-Ergebnis: Kernel `disks/gebaut/mutos_1216.plus-o2` (37 888 B, sha256 `978b421c...c34f`, nicht eingecheckt), **Text + Daten 37 472 B = 9260H, BSS 9260..D3EC, Reserve bis E536
+Alles *gemessen*, soweit nicht anders gekennzeichnet.  Bezug: Referenzkernel `mutos-plus/disks/gebaut/mutos_1216.plus-u3` (Text + Daten 38 688 B = 9720H, BSS-Ende D8AC, Reserve 3 210 B).
+Ergebnis: Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-o2` (37 888 B, sha256 `978b421c...c34f`, nicht eingecheckt), **Text + Daten 37 472 B = 9260H, BSS 9260..D3EC, Reserve bis E536
 4 426 B** (**-1 216 B**).  Jeder Schritt wurde einzeln im Gast gebaut (`gastbau.py bauen`, je ein Quellstand unter `work/o2/s*`, Logs `work/o2/b*.log`):
 
 | Stand | Text + Daten | Ersparnis | Log |
 |---|---|---|---|
-| `plus-u3` (Bezug) | 38 688 B | -- | `doc/plus/speicher_seg0.md` §8 |
+| `plus-u3` (Bezug) | 38 688 B | -- | `mutos-plus/doc/speicher_seg0.md` §8 |
 | A: `dev0` mit `-O` | 38 358 B (95D6) | **330 B** | `work/o2/bA.log` |
 | B: A + Stummel und tote Textpfade + `overlay` in `getxfile` | 37 644 B (930C) | **714 B** | `work/o2/bAB.log` |
 | D: B + doppelte u-Kopie in `newproc` | 37 588 B (92D4) | **56 B** | `work/o2/bABD.log` |
@@ -218,7 +218,7 @@ Aenderung fuer alle 12 geaenderten Dateien ohne Leerzeilen gleich; der Rundlauf 
 
 ### 3.1 A: `dev0` mit `-O` (330 B)
 
-`kernel/plus/mk1`: `cc -O -DPLUSCFG` statt `cc -DPLUSCFG` (der Originalkernel baute `dev0` ohne `-O`, der Rundlauf `OHNE_O=1` bleibt).  `dev0.o` 2 024 -> 1 694 B (Modell, Korpus).
+`mutos-plus/kernel/asm/mk1`: `cc -O -DPLUSCFG` statt `cc -DPLUSCFG` (der Originalkernel baute `dev0` ohne `-O`, der Rundlauf `OHNE_O=1` bleibt).  `dev0.o` 2 024 -> 1 694 B (Modell, Korpus).
 **Pruefung der Geraetezugriffe** (Host-c2 auf der c1-Ausgabe, `tests/test_plus_o2.py::test_dev0_postfachzugriffe_mit_und_ohne_O`):
 `dev0` kennt keine Ein-/Ausgabebefehle und keine festen Adressen; es spricht den U880 nur ueber das Postfach `fdmbx` (`struct rkmbx`, Zeiger `mp`) an, der Anstoss ist der
 Aufruf `mapalloc(mp, 6)` in `fdstart`.  Es gibt **keine Warteschleife auf ein Postfachfeld** (Warten nur ueber `sleep`/`iowait` auf Pufferflaggen, Kernelspeicher).  Befund im Unterschied
@@ -259,7 +259,7 @@ Nichts im Kernel ruft `lpsgtty` und keine Tabelle nennt es (`cdevsw[5].d_sgtty` 
 
 * Host: `tests/test_plus_o2.py` (Makefile-Schalter, Stummel nicht im Korpus und kein Aufruf, `nulldev`/`nodev`/`nullsys` bleiben, Text + Daten <= 37 472 B, `dev0`-Zugriffe);
   `tests/test_plus_kopt.py`, `test_plus_kopt_profil.py` auf `plus-o2` umgestellt (Korpus neu, 218 `call csv`, `ohne_o` 0).
-* Regression: siehe `doc/plus/speicher_seg0.md` §9.
+* Regression: siehe `mutos-plus/doc/speicher_seg0.md` §9.
 * Nicht geaendert: Layout von `proc`, `inode`, `user`, `file` (`ps`/`pstat`/`uname` laufen unveraendert).
 * Beim Zaehlen neu: Korpusstand und Zahlen von §1 sind der Stand vor O2; die Rangliste fuer O3/O4 mit dem O2-Kernel steht in §3.6.
 
@@ -281,8 +281,8 @@ Nichts im Kernel ruft `lpsgtty` und keine Tabelle nennt es (`cdevsw[5].d_sgtty` 
 Die Stummel (B1-Blaetter ohne Rahmen) sind weg, die Ueberschneidung A4/B1 bleibt (rund 60 B).  Summe A2-B1 nach Abzug der Ueberschneidung **rund 1,45 KB** (ohne A8), mit A8 1,5 KB (vorher 2,2 KB bei Rang 1-8 einschliesslich der in O2 umgesetzten Posten); die c2-Posten selbst hat O2 nicht angetastet, nur die Stellen in gestrichenem Code entfernt.
 
 Werkzeuge: `tools/plus/kopt_zaehlen.py` (Laengenmodell, `--stellen`, `--binaer` prueft gegen den Gastkernel), Host-c2 `tools/userspace/hostc2.py` (`bauen --variante NAME`, `lauf`, `vergleich --gegen plain`),
-c2-Quellen `userspace/c2/` (`c20.c`, `c21.c`, Regelmodule `c2x_*/`), Varianten in `tools/userspace/c2gegen.py` `VARIANTEN` (`c2xk` = Kernel K1-K6; `c2xkopt` gibt es noch nicht), `xcc` (`tools/userspace/xcc.py`, Buchstaben je Modul),
-Laufzeitprofil `tools/plus/kopt_profil.py` (§2), Studie mit den Regelentwuerfen `doc/plus/kopt_studie.md`.  Vorschlag fuer die Reihenfolge (O3: Variante `c2xkopt` ohne Regel, F1/F2/F6, `xcc` im Kernelbau, Profilschalter in `gastbau.py`; O4: je eine Regel, je Regel Host-Korpus, Gastbau, Stufe 1+2):
+c2-Quellen `mutos-plus/userspace/c2/` (`c20.c`, `c21.c`, Regelmodule `c2x_*/`), Varianten in `tools/userspace/c2gegen.py` `VARIANTEN` (`c2xk` = Kernel K1-K6; `c2xkopt` gibt es noch nicht), `xcc` (`tools/userspace/xcc.py`, Buchstaben je Modul),
+Laufzeitprofil `tools/plus/kopt_profil.py` (§2), Studie mit den Regelentwuerfen `mutos-plus/doc/kopt_studie.md`.  Vorschlag fuer die Reihenfolge (O3: Variante `c2xkopt` ohne Regel, F1/F2/F6, `xcc` im Kernelbau, Profilschalter in `gastbau.py`; O4: je eine Regel, je Regel Host-Korpus, Gastbau, Stufe 1+2):
 1. A2/A3 (totes `inc r15`; 191 Stellen, 382 B; einfachste Regel, Lebendigkeit: `r15` wird nach `cret` nicht gelesen, nach `panic` kein Rueckkehrweg),
 2. A4 (nur Profil `s`; 147 Stellen, 294 B; +6 Takte je Rueckkehr, Entscheidung des Projektinhabers 2026-12-12),
 3. B2 `calr` im Modul (191 Stellen, 382 B; vorher `as`-Probe, ob `calr` fuer alle Entfernungen gebildet wird),
@@ -295,8 +295,8 @@ Stand: Host fertig und getestet; die Gastabnahme (Bau, Stufe 1+2, Messlauf) steh
 
 ### 4.1 O3: Variante `c2xkopt`, `xcc` im Kernelbau, Profilschalter
 
-* **Variante** `c2xkopt` = `C2X` + `C2X_KOPT` (`tools/userspace/c2gegen.py` `VARIANTEN`, Buchstabe **Q**, `GRUPPENBUCHSTABEN`); Regelmodul `userspace/c2/c2x_kopt/c28.c` (eigene Datei wie `c22.c`..`c27.c`, `c2gegen.py var` kopiert es; Host-Bau `hostc2.py` `ZUSATZ`), Haken in `c20.c` (`xdeny`, Buchstabe, Aufruf `xzpass()` vor `output()`), `c2.h` `XRQ`.  Ohne `-xQ` ist `c2xkopt` der Standard-c2 mit den Fehlerbehebungen F1/F2/F6 (die stehen seit Plan 53 B1a direkt im Quelltext): Host, alle 30 Module des Kernelkorpus **byteweise gleich** dem Host-Standard-c2 (`tests/test_plus_kopt_a2.py::test_ohne_buchstabe_ist_c2xkopt_der_standard_c2`); `c2gegen.py tokcheck` weiter OK.
-* **Gastbau der Variante** (gemessen 2026-12-17): `c2gegen.py var c2xkopt`, dann `pipeline.py bau c2 --c2emu --libc alt --quelle c2xkopt=userspace/c2/work/var/c2xkopt` -> `c2xkopt.bin` **24 242 B**, 431 s, ohne Fehler im Bau (Log `work/o2/c2k.log`; der Nachlauf bricht am Namen `c2xkopt_c2` ab -- Variantenname + `_c2` laenger als 9 Zeichen im Pruefschritt `uspace.lauf_viele`, nur dieser Zusatztest, die `.bin` ist fertig; sie liegt als `userspace/c2/work/bau/c2xkopt_c2.bin`, nicht eingecheckt).
+* **Variante** `c2xkopt` = `C2X` + `C2X_KOPT` (`tools/userspace/c2gegen.py` `VARIANTEN`, Buchstabe **Q**, `GRUPPENBUCHSTABEN`); Regelmodul `mutos-plus/userspace/c2/c2x_kopt/c28.c` (eigene Datei wie `c22.c`..`c27.c`, `c2gegen.py var` kopiert es; Host-Bau `hostc2.py` `ZUSATZ`), Haken in `c20.c` (`xdeny`, Buchstabe, Aufruf `xzpass()` vor `output()`), `c2.h` `XRQ`.  Ohne `-xQ` ist `c2xkopt` der Standard-c2 mit den Fehlerbehebungen F1/F2/F6 (die stehen seit Plan 53 B1a direkt im Quelltext): Host, alle 30 Module des Kernelkorpus **byteweise gleich** dem Host-Standard-c2 (`tests/test_plus_kopt_a2.py::test_ohne_buchstabe_ist_c2xkopt_der_standard_c2`); `c2gegen.py tokcheck` weiter OK.
+* **Gastbau der Variante** (gemessen 2026-12-17): `c2gegen.py var c2xkopt`, dann `pipeline.py bau c2 --c2emu --libc alt --quelle c2xkopt=mutos-plus/userspace/c2/work/var/c2xkopt` -> `c2xkopt.bin` **24 242 B**, 431 s, ohne Fehler im Bau (Log `work/o2/c2k.log`; der Nachlauf bricht am Namen `c2xkopt_c2` ab -- Variantenname + `_c2` laenger als 9 Zeichen im Pruefschritt `uspace.lauf_viele`, nur dieser Zusatztest, die `.bin` ist fertig; sie liegt als `mutos-plus/userspace/c2/work/bau/c2xkopt_c2.bin`, nicht eingecheckt).
 * **Profilschalter** `tools/plus/kprofil.py` (`bauen --profil o|kopt0|kopt --arbeit DIR`): schreibt im Speicher alle `cc -O`-Zeilen von `mk1`/`Makefile` zu `xcc -X<Buchstaben> -O` um, legt `xcc` und `c2x` (= die Variante) auf eine **Kopie** der usr-Diskette (`uspace.xcc_usr`, Haken `MUTOS_USR_DISK` von `gast_as`) und ruft `gastbau.main("bauen")`.  `gastbau.py` selbst bleibt **unveraendert** (dort arbeitet der U5-Agent), der Schalter kollidiert damit nicht.  Profile: `o` (ausgeliefertes `cc -O`), `kopt0` (c2xkopt ohne Buchstaben, Abnahme O3), `kopt` (mit Q).  Host-Test `tests/test_plus_kprofil.py` (alle 30 Zeilen umgeschrieben).
 * **Abnahme O3** (Kernel mit `kopt0` funktionsgleich zu `plus-o2`, Stufe 1+2, Groessenunterschied erklaert): **nicht gelaufen**.  Erwartung (*Annahme*): c2xkopt ohne Buchstaben unterscheidet sich vom ausgelieferten c2 nur dort, wo F1/F2/F6 greifen (Host: `kopt_zaehlen.py` rechnet mit dem Host-c2 und trifft den Gastkernel bis auf drei `djnz`-Schleifen, 6 B, `GAST_OHNE_DJNZ`); der Unterschied ist also null oder wenige Bytes.
 
@@ -356,7 +356,7 @@ Entscheidung des Projektinhabers (2026-12-17): A4 wird umgesetzt, **aber nicht i
 
 ### 4.6 Gastabnahme O3/O4 (2026-12-17, Kernel `plus-kopt0`, `plus-kopt`)
 
-Alles *gemessen* im Gast (Arbeitsordner `work/o2/`, Logs dort).  Kernel `disks/gebaut/mutos_1216.plus-kopt0` (37 888 B, sha256 `f8113deb...d895`) und `plus-kopt` (36 864 B, sha256 `543fb629...a4e0`), nicht eingecheckt.
+Alles *gemessen* im Gast (Arbeitsordner `work/o2/`, Logs dort).  Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-kopt0` (37 888 B, sha256 `f8113deb...d895`) und `plus-kopt` (36 864 B, sha256 `543fb629...a4e0`), nicht eingecheckt.
 
 * **`c2xkopt` im Gast gebaut** (`pipeline.py bau c2 --quelle c2xkopt=...`, `work/o2/c2k2.log`): der Gast-`cc` uebersetzt `c28.c` (alle vier Regeln), `c2xkopt.bin` **29 210 B** (vorher mit nur Q: 24 242 B), Selbstbau-Fixpunkt der Stufen 0..2 des Pipeline-Laufs; 492 s.  Der Zusatztest `lauf_viele` bricht weiter am Namen `c2xkopt_c2` ab (> 9 Zeichen), die `.bin` ist fertig.
 * **O3-Abnahme, Profil `kopt0`** (`kprofil.py bauen --profil kopt0`, `work/o2/k0.log`): Bau fehlerfrei, Text + Daten **37 466 B** (925A), BSS 925A..D3E6.  Gegen `plus-o2` (37 472 B): **-6 B**, erklaert: `c2xkopt` enthaelt die Fehlerbehebung F6; die Host-Rechnung (`GAST_OHNE_DJNZ`) hatte drei Schleifen (`bio` L83, `rdwri` L49, `subr` L47), in denen der ausgelieferte Gast-c2 `dec; jr ne` statt `djnz` schreibt (6 B laenger); c2xkopt schreibt dort `djnz`.  Das Laengenmodell des Hosts sagte 37 466 voraus -- genau getroffen.  **Stufe 1/2 fuer `plus-kopt0` selbst wurde nicht gefahren** (nur Bau und ein Messlauf Stufe 1 mit `cover`, der durchlief); die funktionale Abnahme von O3 ist damit nur indirekt ueber `plus-kopt` belegt, nicht fuer `kopt0` allein.
@@ -393,7 +393,7 @@ Kernel mit Profil `kopt` (`QRCLNU`, heisse Module `QRLNU`): Host-Rechnung 1 096 
 
 * **`pstat -p`, Spalte TI** (`tools/plus/kregress.py`, Normalisierung `pstat_p`): TI ist `p_time`, die Sekunden im Kern (`clock.c` zaehlt einmal je Sekunde, Obergrenze 127 = 7F).  Lang lebende Prozesse (0, 1, 2) zeigen 7F, der junge `pstat`-Prozess einen vom Ablauf abhaengigen Wert (Referenz 0xC, andere Laeufe 0xD; *gemessen* an `plus-o2`, `plus-l1o`, `plus-l1kopt`).  Jetzt wird jeder TI-Wert ausser 7F zu `<TI>` (Ist **und** Soll, das Soll wird beim Vergleich ebenso maskiert; die Referenzdatei `tests/kregress/soll/original/pp.txt` ist **nicht** neu aufgenommen).  Alle anderen Spalten bleiben im Vergleich (Host-Test `test_pp_alle_anderen_spalten_bleiben_im_vergleich`: jede Spalte ausser LOC, TI, CP, PI > 2 und von Null verschiedenes WCH/LINK/TEXT aendert bei einer Aenderung den Text; Gegenprobe der maskierten).  Ein fester Prozess, der die gesaettigte 7F nicht mehr zeigt, faellt auf (aus `7F` wird `<TI>`, der Text weicht von der Referenz ab); verdeckt wird nur der Wert eines jungen Prozesses, dessen Zeit vom Ablauf abhaengt.
 * **`seg0_messung.py last`**: der Standardbereich der Schreibwache folgt jetzt dem Layout: vom BSS-Ende des Kernels (Ende von Text + Daten aus der Kerneldatei, + Summe von `bss.s`) bis `seg0karte.block_start - 1`; `--von/--bis` ueberschreiben (Kernel mit `-DKREG_PAD=n` braucht `--von`).  Pruefung an den vier Kerneln `plus-u3`, `plus-o2`, `plus-l1o`, `plus-l1kopt` (BSS-Ende aus den Baulogs: CD14, C8C6 gleich).  Host-Test `test_messung_standardbereich_folgt_dem_layout`.
-* **Standardbau mit Profil `kopt`**: `kernel/plus/Makefile` und `mk1` rufen `xcc -X<Buchstaben> -O` (QRCLNU; `clock trap bio slp tty tty2` QRLNU).  `xcc` und `c2xkopt` kommen als geprueft eingecheckte Binaerdateien `userspace/cc/fertig/xcc.bin` und `userspace/c2/fertig/c2xkopt.bin` (je `.quelle` = Hash der Quellen; `kprofil.py` bricht ab, wenn sie aelter sind als `cc.c` bzw. `c20.c c21.c c2.h c2x_kopt/c28.c`); `gastbau.py bauen` legt beide auf eine Kopie der usr-Diskette.  Neu bauen: `c2gegen.py var c2xkopt`, `pipeline.py bau c2 --c2emu --libc alt --quelle c2xkopt=userspace/c2/work/var/c2xkopt --arbeit DIR`, `.bin` nach `userspace/c2/work/bau/c2xkopt_c2.bin`, dann `kprofil.py fertig`.  Vergleichsbauten: `kprofil.py bauen --profil o|kopt0`.
+* **Standardbau mit Profil `kopt`**: `mutos-plus/kernel/asm/Makefile` und `mk1` rufen `xcc -X<Buchstaben> -O` (QRCLNU; `clock trap bio slp tty tty2` QRLNU).  `xcc` und `c2xkopt` kommen als geprueft eingecheckte Binaerdateien `mutos-plus/userspace/cc/fertig/xcc.bin` und `mutos-plus/userspace/c2/fertig/c2xkopt.bin` (je `.quelle` = Hash der Quellen; `kprofil.py` bricht ab, wenn sie aelter sind als `cc.c` bzw. `c20.c c21.c c2.h c2x_kopt/c28.c`); `gastbau.py bauen` legt beide auf eine Kopie der usr-Diskette.  Neu bauen: `c2gegen.py var c2xkopt`, `pipeline.py bau c2 --c2emu --libc alt --quelle c2xkopt=mutos-plus/userspace/c2/work/var/c2xkopt --arbeit DIR`, `.bin` nach `mutos-plus/userspace/c2/work/bau/c2xkopt_c2.bin`, dann `kprofil.py fertig`.  Vergleichsbauten: `kprofil.py bauen --profil o|kopt0`.
 * **Abnahme des Standardbaus** (*gemessen* 2026-12-18): `python3 -I tools/plus/gastbau.py bauen --arbeit DIR` ohne weitere Optionen (`work/o2/d0.log`) baut Text + Daten 34 678 B (8776), BSS 8776..C8C6, Kernel 34 816 B, **sha256 `9f834eaf...9456` = `plus-l1kopt` bitgleich** (`cmp` leer).  **Selbstbau-Fixpunkt** `gastbau.py fixpunkt` (K1 = dieser Standardbau, Lauf 2 bootet K1 und baut mit `xcc`/`c2xkopt` im Gast neu, `work/o2/fix3.log`): **K1 == K2** (sha256 gleich, `cmp.log` leer), alle Arbeitstests b1..b11, pp, pi, pf bestanden: `FIXPUNKT: ja`.  Lauf 1 des Fixpunkts wurde durch den eben gemessenen Standardbau ersetzt (`--k1`), nicht zweimal gefahren.
 * **Zwei Folgen der kleinen usr-Diskette** (4 KB frei): (1) die Kopie traegt xcc + c2xkopt und ein Ein-Glied-`libc.a` (`uspace.xcc_usr`); sie gilt nur fuer die Bausitzung (`gastbau.bauen` setzt `MUTOS_USR_DISK` nur dort), Boot und Arbeitstests von `alles` sehen die ausgelieferte Diskette.  (2) Im Fixpunkt-Lauf 2 laufen die Arbeitstests in derselben Sitzung wie der Bau: b8 (`cc t2.c` mit `printf`) braucht das echte `libc.a`.  Es liegt auf der dritten Diskette und ersetzt nach dem Bau (`/mnt/rm`, `/mnt/cp` ebenfalls dort; `rm` und `cp` sind in der Sitzung nicht im Suchpfad, ein `rm -f /tmp/*.o` davor lief bisher ohne Wirkung -- "rm: not found" -- und laeuft jetzt).
 * **Stufe 1 und 2 auf dem Standardbau** (`work/o2/p1.log`, `p2.log`, Kernel = `plus-l1kopt`): Stufe 1 **26 Tests, 0 Abweichungen** (216 s), Stufe 2 **63 Tests, 0 Abweichungen** (535 s); die `pp`-Abweichung der Regeln-Laeufe ist mit der TI-Maskierung weg.  Stufe 3 steht beim Koordinator.

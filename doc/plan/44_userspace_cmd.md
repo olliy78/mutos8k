@@ -5,7 +5,7 @@ Ziel: jedes Programm der Disketten so zurueckbauen, dass der MUTOS-`cc -O -s` im
 Original erzeugt (V7-Text, wo er genuegt), mit demselben Beweisstandard wie bei den elf Programmen der Wurzeldiskette.
 Dieses Dokument ist als Arbeitsauftrag fuer Agenten geschrieben (Modell Sonnet): jeder Auftrag ist in sich abgeschlossen.
 
-## 1. Bestand (gemessen aus `disks/original/a5120_mutos8000_best_*.zip`, Dateigroessen)
+## 1. Bestand (gemessen aus `mutos8000/disks/original/a5120_mutos8000_best_*.zip`, Dateigroessen)
 
 * `cmd` (`bin/`): echo 2168, pwd 3460, df 3562, cp 3592, chmod 3710, kill 3808, mkdir 3950, strip 4030, size 4064, cat 4088, wc 4148,
   rmdir 4160, hex 4326, ln 4330, convert 4602, cmp 4656, chown 5522, od 5552, rm 5782, nm 6028, who 6662, mv 6836, pstat 6866, dd 7296,

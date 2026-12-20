@@ -15,7 +15,7 @@ Vorarbeit je Programm: `libc_alt.py members NAME && quelle NAME && bau NAME` (Ru
 
 ## 1. mt (G)
 
-Quelle `userspace/mt/mt.c`, 65 Zeilen, **kein V7-Text** (in `original/unix-v7` gibt es kein `mt.c`; die Struktur entspricht dem frueheren BSD-`mt`).
+Quelle `mutos8000/userspace/mt/mt.c`, 65 Zeilen, **kein V7-Text** (in `original/unix-v7` gibt es kein `mt.c`; die Struktur entspricht dem frueheren BSD-`mt`).
 Rekonstruktion aus dem Listing: Befehlstabelle `com[]` bei 0CA2 (7 Eintraege `{name, code, ronly}` mit `eof fsf bsf fsr bsr rewind offline`, Codes 0..6, danach Nullsatz),
 `-t tape` statt BSD-`-f`, Standardgeraet `/dev/nrmt0`, `ioctl(mtfd, 'm'<<8|1, &mt_com)` (`6D01`), `mt_com` = `{op, count}`, bss-Reihenfolge `mtfd`, `mt_com`, `tape`.
 Meldungen: `usage: mt [ -t tape ] command [ count ]`, `mt: what's "%s" ?`, `%s %d ` + `perror("failed")`.
@@ -25,7 +25,7 @@ Das c2-Modell (R1 3x, R4 3x) wuerde ihn zerstoeren: dieses Programm kommt aus de
 
 ## 2. tar (G)
 
-Quelle `userspace/tar/tar.c`.  In `original/unix-v7` gibt es **kein** `tar.c`.  Das MUTOS-Binary hat dieselben Zeichenketten und dieselbe Funktionsfolge wie `original/sys3/cmd/tar.c` (u. a. die
+Quelle `mutos8000/userspace/tar/tar.c`.  In `original/unix-v7` gibt es **kein** `tar.c`.  Das MUTOS-Binary hat dieselben Zeichenketten und dieselbe Funktionsfolge wie `original/sys3/cmd/tar.c` (u. a. die
 unsinnigen `strcat(buf, "sort +0 -1 +1nr ")`-Zeilen vor dem `sprintf`, deren Literale im Binary stehen).  Der Text wurde deshalb von dort uebernommen (**nur als Vergleichsquelle**, nicht als Zusatz zu MUTOS: das Programm ist ein
 Originalprogramm der Diskette) und gegen das Listing korrigiert.  Dass das MUTOS-tar aus V7 stammt und sys3 ein Verwandter ist, ist eine **Annahme**; gemessen ist nur, dass dieser Text die Originalbytes erzeugt.
 Abweichungen vom sys3-Text (je mit `/* Differs from ... */` markiert):
@@ -39,7 +39,7 @@ Abweichungen vom sys3-Text (je mit `/* Differs from ... */` markiert):
 8. `getwdir()`: nach `/usr/bin/pwd` weiter `execl("/mnt/bin/pwd", ...)` und `execlp("pwd", "pwd", 0)`.
 Eigencode 0000-1836: 1936 Befehle, alle gleich.
 
-**libc-Teil** (`userspace/libc_alt/tar.members`, 64 Glieder, darunter `doscan`/`scanf` (fscanf/sscanf), `ctime`, `system`, `execvp`): `tools/userspace/libc_alt.py` kannte das Datenglied `ctype_` nur bei `atof`; `doscan` bindet es ebenfalls
+**libc-Teil** (`mutos8000/userspace/libc_alt/tar.members`, 64 Glieder, darunter `doscan`/`scanf` (fscanf/sscanf), `ctime`, `system`, `execvp`): `tools/userspace/libc_alt.py` kannte das Datenglied `ctype_` nur bei `atof`; `doscan` bindet es ebenfalls
 (geaendert: Bedingung `("ctype_", "doscan")`, 130 B Daten; ohne das war die Datenaufteilung um 130 B falsch).  Handkorrekturen `tar.members.zusatz`: `doprnt code=2514,251A,2530`; `ctime exp=...@2FC4` (der Gast-`ctime` hat die Funktionsgrenzen 8 Byte frueher als das Glied der ausgelieferten `libc.a`).
 `karte_extra.txt`: `ohne 2536 00C8 010C 01B6 021E` (Marken mitten im Befehl; ohne sie `--check` mit `Ueberlappung 4`).
 Rundlauf `libc_alt.py bau tar`: 6 Glieder aus C (rdwr, doscan, flsbuf, endopen, ctime, malloc) Text bytegleich, 0 Glieder abweichend.
@@ -61,7 +61,7 @@ Nicht rekonstruiert; Stand gemessen, nicht erzwungen.
   * Registernamen `r10`..`r13`, Meldungen `breakpoint%8t`/`stopped at%8t`, Systemaufrufnamen (`utime ftime ioctl exece umask chroot`).
   115 V7-Literale (PDP-11-Mnemonik von `opset.c`, `sub processes not supported`, `fpsr`, Oktalformate) fehlen im Binary.
 * Folgerung (**Annahme**): `access.c command.c expr.c findfn.c input.c main.c message.c output.c pcs.c sym.c` sind V7-nah; `opset.c` (Z8000-Disassembler), `machine.h`/`defs.h` (Registerlage, `ptrace`-Wortzahlen), `print.c`, `runpcs.c`, `setup.c` und
-  die Hex-Formate in `format.c` sind MUTOS-Eigenbau ohne Vorlage im Repository.  Eine Rekonstruktion braeuchte den ganzen Z8000-Disassembler (Operandtabelle, ca. 6 KB Daten) und die MUTOS-`user`-/`ptrace`-Schnittstelle (`kernel/h/user.h`, `reg.h` sind Platzhalter,
+  die Hex-Formate in `format.c` sind MUTOS-Eigenbau ohne Vorlage im Repository.  Eine Rekonstruktion braeuchte den ganzen Z8000-Disassembler (Operandtabelle, ca. 6 KB Daten) und die MUTOS-`user`-/`ptrace`-Schnittstelle (`mutos8000/kernel/h/user.h`, `reg.h` sind Platzhalter,
   Registerlage der Trap-Frames nicht aufgeloest), ist Mehrtage-Arbeit und wurde hier bewusst nicht begonnen.  Naechster Schritt, falls gewuenscht: V7-Module einzeln mit `cc -O` bauen und je Funktion gegen die Karte vergleichen (unveraenderte Module finden), dann die Maschinenschicht aus dem Listing.
 
 ## 4. Regression und Tests

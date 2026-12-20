@@ -109,6 +109,6 @@ nehmen.  Ergebnis (W9b, gemessen): **`xccalle` 55/55 BYTE-IDENTICAL** mit allen 
 4. **`popen`, `system`**: der Gast-`cc` liefert sie ohne Regel R130 um 2 Byte falsch; in der `libc.a` B ueber das Host-Modell (`mbau`/`ssau`)
    gebaut (`system` G, `popen` E).  Fuer die 55 Programme belanglos (die `S`-Glieder werden nicht neu gebaut).
 5. **Lauf-Einheit**: ein einzelner Aufruf `alles` mit 55/55 plus Kernel in einem Zug ist **nicht** gefahren worden (7, 8.4).
-6. **`ecvt`/`atof` als C unuebersetzbar** (Gast-`c1` stirbt mit SIGILL); seit W8b stehen sie als Compilerausgabe-Form (`userspace/libc/ecvt.s`, `atof.s`) und sind G.
+6. **`ecvt`/`atof` als C unuebersetzbar** (Gast-`c1` stirbt mit SIGILL); seit W8b stehen sie als Compilerausgabe-Form (`mutos8000/userspace/libc/ecvt.s`, `atof.s`) und sind G.
 
 Weitere Offene Punkte der Berichte: 8.4.

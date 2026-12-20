@@ -1,12 +1,12 @@
 # C1.7 Interrupt-Koexistenz mit dem BIOS (GIDE-CP/A)
 
-Stand 2026-11-17, Plan 48 C1.7.  Alles *gemessen* mit `python3 -I versuche/plus_cpa/itest.py --arbeit /tmp/mplus/c1_7/r8` (8 s Wanduhr, Exit 0; Arbeitsordner und
+Stand 2026-11-17, Plan 48 C1.7.  Alles *gemessen* mit `python3 -I mutos-plus/versuche/cpa/itest.py --arbeit /tmp/mplus/c1_7/r8` (8 s Wanduhr, Exit 0; Arbeitsordner und
 Logs dort: `itest.log`, `itrace.txt`), sonst gekennzeichnet.  Maschine: `k1520dbg --em em256 --laderom ul4 --gide=0xD0 --rw`, Systemdiskette
 `a5120_cpa_gide_k7024_2fdd_8gide_system.hfe` (Kopie), B: = Kopie von `a5120_mutos8000_root_fm.hfe` (`ss77_26x128`).  Takte = Maschinentakte des Debuggers (Zeile `[lp] c...`).
 
 ## 1. Aufbau
 
-`versuche/plus_cpa/itest.mac` (-> `ITEST.COM`) traegt einen ISR wie `ISR_TAKT` von `mutos_io` in die CP/A-Tabelle ein: Vektor `F7FAH` (Register `I` = F7, gemessen `I=F7`;
+`mutos-plus/versuche/cpa/itest.mac` (-> `ITEST.COM`) traegt einen ISR wie `ISR_TAKT` von `mutos_io` in die CP/A-Tabelle ein: Vektor `F7FAH` (Register `I` = F7, gemessen `I=F7`;
 CTC-Kanal 1 bei BIOS-Vektorbasis F8H, C1.5 §8), programmiert CTC 0DH wie `mutosio.mac:386-389` (`A7H`, `C0H`).  Der ISR zaehlt, liest die Tastatur ueber BIOS `CONST`/`CONIN`
 in eine Warteschlange und endet mit `EI`/`RETI`; er laeuft auf dem Stapel des Unterbrochenen (wie `ISR_TAKT`).  Phasen, je dreimal: ISR aus (kalt), ISR aus (warm, gleiche
 Startbedingungen wie der Lauf mit ISR), ISR an:

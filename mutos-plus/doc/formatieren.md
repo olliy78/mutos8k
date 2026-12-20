@@ -41,10 +41,10 @@ bleiben sie erhalten -- das Programm darf sich auf keinen Anfangswert verlassen 
 
 ## F1. Spurschreiber und CP/A-Testprogramm
 
-`versuche/plus_cpa/fmtrk.inc` (Block `FMT_TRACK`, ZVE1 + zwei ZVE2-Programme, rund 1,1 KB) ist ein **eigener Entwurf nach dem Muster von `FORMAT.COM`**: gleiche Strombauweise und Steuerwortfolge, aber die Sektor-IDs kommen aus einer 3-Byte-Tabelle (R, CRC) und ein **einziger Fuellblock**
+`mutos-plus/versuche/cpa/fmtrk.inc` (Block `FMT_TRACK`, ZVE1 + zwei ZVE2-Programme, rund 1,1 KB) ist ein **eigener Entwurf nach dem Muster von `FORMAT.COM`**: gleiche Strombauweise und Steuerwortfolge, aber die Sektor-IDs kommen aus einer 3-Byte-Tabelle (R, CRC) und ein **einziger Fuellblock**
 dient allen Datenfeldern (statt eines 4,7-KB-Puffers; `OTIR` ab dem gleichen Zeiger je Sektor); die CRC rechnet ZVE1 (`FZ_CRC`, bitweise, einmal je Spur).  Aufruf: Parameter `FZ_DRV`, `FZ_MODE` (0 MFM/1 FM), `FZ_NSEC`, `FZ_N` (Sektorlaengencode),
 `FZ_G3`, `FZ_C`, `FZ_H`, `FZ_FILL`, `FZ_ILP` (Sektorfolge oder 0), Puffer `FZ_FILLB` (n+2 Byte); Rueckgabe `A` = 0 oder Fehlerbuchstabe.
-`versuche/plus_cpa/fmttest_main.mac` ist das Testprogramm (`FMTTEST.COM`), Host-Seite `tools/plus/cpa_format.py`, Test `tests/test_plus_cpa_f1.py`.
+`mutos-plus/versuche/cpa/fmttest_main.mac` ist das Testprogramm (`FMTTEST.COM`), Host-Seite `tools/plus/cpa_format.py`, Test `tests/test_plus_cpa_f1.py`.
 
 *Gemessen* (Emulator, einfaches CP/A, B: = `create --fs mutos8k_ss77_8x512`): Zylinder 0-1 als 9 x 512 (Luecke 3 = 70): `disk verify` 77 Spuren, 618 Sektoren, 0 CRC-Fehler, `measure` c0..c1 9 x 512 IDs 1-9 MFM, c2..c76 weiter 8 x 512;
 alle 77 Zylinder als 26 x 128 (Luecke 3 = 40): 2002 Sektoren, 0 CRC-Fehler, `measure` passt zu `ss77_26x128`; `check --full` ohne Befund.  FM wird in F6 an der 8"-Variante geprueft.
@@ -76,20 +76,20 @@ Waehrend des Spurschreibens laufen die Interrupts weiter (50-Hz-Takt, Tastatur, 
 * **Zeit (*gemessen*, Emulator, Spur 26x128 MFM):** ein Spurauftrag dauert rund 1,7 Mio. Takte; der Strom braucht dabei rund 1,8 Umdrehungen (Index zu Index 0,42 Mio. Takte), weil ZVE2 nur Takte bekommt, wenn ZVE1 keine Interrupts bedient.
   Das Emulatormodell bildet die Spur aus dem ganzen Strom, unabhaengig davon; **ob der Strom auf echter Hardware vor dem zweiten Index endet, ist offen** (daher `FZ_COUNT` nur zur Diagnose und der Pruefleselauf von `format`).
 
-## F4. Kernel (`-DPLUSCFG`, `kernel/c/rk.c`)
+## F4. Kernel (`-DPLUSCFG`, `mutos-plus/kernel/c/rk.c`)
 
 * `ioctl(fd, RKFMTIOC = 0x6D10, &trk)` auf `/dev/rrkN` (`cdevsw[13].d_ioctl = rkioctl`, `conf.c` unter `PLUSCFG`): `trk` = ein `int` (0..255).  `rkioctl` setzt `u_offset` auf Block `RKFMT + trk` (`0x4000 + trk`), zwei Byte, und ruft `rkwrite`:
   ein roher Schreibauftrag **hinter dem Medienende**.  `rkstrategy` laesst ihn nur durch (`rkfmt`), wenn der Block in `RKFMT..RKFMT+255` liegt, es ein Schreibauftrag ist und die Einheit **nicht eingehaengt** ist; `rkstart` gibt ihn mit
-  Richtung 2 und Blocknummer `trk` an die U880-Seite.  (Bewusst ohne neuen Auftragsweg: neuer Kernelcode ist durch die BSS-Lage-Abhaengigkeit des Plus-Kernels teuer, `doc/plus/cpa.md` §17.1.)
+  Richtung 2 und Blocknummer `trk` an die U880-Seite.  (Bewusst ohne neuen Auftragsweg: neuer Kernelcode ist durch die BSS-Lage-Abhaengigkeit des Plus-Kernels teuer, `mutos-plus/doc/cpa.md` §17.1.)
 * **Sperre:** `rkopen`/`rkclose` zaehlen die Oeffnungen des **Blockgeraets** (Major 4) je Einheit in `rkmnt[4]` (BSS-Ende): `mount` (`smount` -> `d_open`), `umount` (`d_close`) und die Wurzel (`iinit`).  Eingehaengte Einheit,
   Wurzel (= Swap, Pipe) -> `ENXIO`.  Ein 2-Byte-Schreiben bei `0x4000..0x40FF` ohne `ioctl` (`lseek` + `write`) wirkt genauso; ein Schreiben anderswo hinter dem Medienende bleibt `ENXIO`.
 
 ## F5. Programm `format`
 
-`userspace/ergaenzung/format/format.c` (Eigenentwurf, K&R-C, Diskette `v7erg3`, Bau `tools/userspace/erg.py alles format`, eingecheckt `fertig/format.bin` 6432 B): `format [-y] [-t 3] [-b Bloecke] /dev/rrkN` -- Rueckfrage (ohne `-y`), je Spur `ioctl(fd, 0x6D10, trk)`
+`mutos-plus/userspace/ergaenzung/format/format.c` (Eigenentwurf, K&R-C, Diskette `v7erg3`, Bau `tools/userspace/erg.py alles format`, eingecheckt `fertig/format.bin` 6432 B): `format [-y] [-t 3] [-b Bloecke] /dev/rrkN` -- Rueckfrage (ohne `-y`), je Spur `ioctl(fd, 0x6D10, trk)`
 (`trk` = 512 Byte im Datensegment, `trk[0]` = Spurnummer; *gemessen*: `physio` verlangt ganze Bloecke und Adressen im Datensegment, eine automatische Variable oder 2 Byte ergaben `EFAULT`), Fortschritt, dann Pruefleselauf (Typ 1/2: Block 0..493, `-b 608` fuer Typ 2, `-t 3`: 160 Spuren und 1440 Bloecke).
 Der Typ der Einheit kommt nicht vom Programm, sondern aus `M8KCFG` (`mutoscpa` weist Spuren ausserhalb des Typs mit `EIO` ab).  Eine Probe durch Lesen hinter dem Medienende wurde verworfen (bei Typ 3 geraet sie ins BIOS, das auf einer unformatierten Diskette minutenlang wiederholt).
-Kernel-Meldung bei Wurzel/eingehaengt: `ENXIO` ("unit mounted, root, or no such track").  Rahmentest `userspace/ergaenzung/format/test` (Aufruf-/Geraetefehler, Original-Kernel).
+Kernel-Meldung bei Wurzel/eingehaengt: `ENXIO` ("unit mounted, root, or no such track").  Rahmentest `mutos-plus/userspace/ergaenzung/format/test` (Aufruf-/Geraetefehler, Original-Kernel).
 
 ## F6. Typen, Tests, Messwerte
 

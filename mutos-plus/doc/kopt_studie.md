@@ -1,17 +1,17 @@
 # Studie: Groessenoptimierung (Profil `s`) fuer Kernel und Userspace -- Moeglichkeiten, Nutzen, Kosten
 
 Stand 2026-12-12 (zweite Fassung: Userspace-Zahlen ergaenzt), Branch `mutos-plus`.  Nur Theorie und Host-Messung; **kein Gastlauf**, keine Code- oder Planaenderung.
-Bezug: Plan 62 (Kernel), Plan 53 (Profile), `doc/plus/speicher_seg0.md`, `doc/plus/compilerprofile.md`.
+Bezug: Plan 62 (Kernel), Plan 53 (Profile), `mutos-plus/doc/speicher_seg0.md`, `mutos-plus/doc/compilerprofile.md`.
 Kennzeichnung: *gemessen* (Host, Verfahren in §1), *abgeleitet* (aus Quelle/Tabelle gelesen), *Annahme*.
 
 ## 1. Messgrundlage
 
 * **Laengen und Takte je Befehlsform:** Befehlstabelle des Emulators (`a5120emu: core/primitives/z8000/z8k_table.h`, aus dem Zilog-Handbuch, Anhang C).
-  Daraus ein Laengenmodell fuer den MUTOS-`as`-Dialekt.  **Geprueft** an `kernel/asm/ref/*.s`: in allen 27 C-Modulen trifft die berechnete Adresse jede
-  der 1 360 Marken `Lxxxx` und jedes Modulende der Linkkarte (`kernel/karte/linkkarte.txt`) genau (*gemessen*; nur das Handassembler-Modul `low` weicht ab).
+  Daraus ein Laengenmodell fuer den MUTOS-`as`-Dialekt.  **Geprueft** an `mutos8000/kernel/asm/ref/*.s`: in allen 27 C-Modulen trifft die berechnete Adresse jede
+  der 1 360 Marken `Lxxxx` und jedes Modulende der Linkkarte (`mutos8000/kernel/karte/linkkarte.txt`) genau (*gemessen*; nur das Handassembler-Modul `low` weicht ab).
   Takte im Folgenden nichtsegmentiert, aus der Tabelle (*abgeleitet*, nicht im Lauf gemessen).
-* **Kernel, Original** (`kernel/asm/ref`, aelterer c2): 32 988 B Code in den C-Modulen.
-* **Kernel, Plus** (`disks/gebaut/mutos_1216.plus-f5`, 2026-12-12, gebaut mit ausgeliefertem `cc -O`): mit `z8kdis` zurueckuebersetzt, Einstiege = alle 230
+* **Kernel, Original** (`mutos8000/kernel/asm/ref`, aelterer c2): 32 988 B Code in den C-Modulen.
+* **Kernel, Plus** (`mutos-plus/disks/gebaut/mutos_1216.plus-f5`, 2026-12-12, gebaut mit ausgeliefertem `cc -O`): mit `z8kdis` zurueckuebersetzt, Einstiege = alle 230
   Stellen `call csv`; erreicht 32 498 B Code (88 %).  Der Plus-Kernel ist der eigentliche Massstab, das Original zeigt die Formen (Modulgrenzen, Namen).
 * **Userspace:** Host-Korpus `tests/data/hostc2/korpus.tar.gz` (71 c2-Ausgaben des ausgelieferten c2, ~148 KB Code).
 * Wichtige Laengen/Takte (Tabelle):
@@ -27,7 +27,7 @@ Kennzeichnung: *gemessen* (Host, Verfahren in §1), *abgeleitet* (aus Quelle/Tab
 | `bit`/`bitb` IR,#b / X,#b | 2 / 4 | 8 / 11 |
 | `ldb rl,X; xorb rh,rh; and r,#k` | 4+2+4 | 10+4+7 |
 
-* **Kosten von `csv`/`cret`** (`userspace/libc/csv.s`, im Kernel gleich): `call csv` 12 + `csv` 60 + `jp cret` 7 + `cret` 56 = **135 Takte** je Aufruf
+* **Kosten von `csv`/`cret`** (`mutos-plus/userspace/libc/csv.s`, im Kernel gleich): `call csv` 12 + `csv` 60 + `jp cret` 7 + `cret` 56 = **135 Takte** je Aufruf
   einer C-Funktion, 8 B je Funktion (`call csv` + `jp cret`).  `csv` sichert immer r8..r14 (7 Register).
 
 ## 2. Gesamtbild des Kernelcodes (*gemessen*, Original, 32 988 B)

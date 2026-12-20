@@ -1,6 +1,6 @@
-# Herkunft von `kernel/c/alloc.c` (AP H3, Pilot)
+# Herkunft von `mutos8000/kernel/c/alloc.c` (AP H3, Pilot)
 
-Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/alloc.c`; Vergleich: `tools/herkunft/herkunft.py compare kernel/c/alloc.c --ref v7=... s3pdp=...`.
+Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/alloc.c`; Vergleich: `tools/herkunft/herkunft.py compare mutos8000/kernel/c/alloc.c --ref v7=... s3pdp=...`.
 Rundlauf: `tools/herkunft/rundlauf.sh` (siehe `rundlauf.md`), Bezug `mutos_1216` aus dem Original-Archiv.  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 
 ## Ergebnis
@@ -19,7 +19,7 @@ Rundlauf: `tools/herkunft/rundlauf.sh` (siehe `rundlauf.md`), Bezug `mutos_1216`
 
 | Funktion | Kernel | V7-Aehnlichkeit abs (vorher -> nachher) | Klasse | Abweichung von V7 | Rundlauf |
 |---|---|---|---|---|---|
-| alloc | 2F48 | 86 % -> 93 % | veraendert | `s_tfree--`, `s_tfree = 0` (SysIII); `b_addr` statt `b_un.b_addr` (flache `buf.h`); `struct fblk` aus neuem `kernel/h/fblk.h` | nahe (84 von 158 Woertern, wie vorher) |
+| alloc | 2F48 | 86 % -> 93 % | veraendert | `s_tfree--`, `s_tfree = 0` (SysIII); `b_addr` statt `b_un.b_addr` (flache `buf.h`); `struct fblk` aus neuem `mutos8000/kernel/h/fblk.h` | nahe (84 von 158 Woertern, wie vorher) |
 | free | 3086 | 81 % -> 93 % | veraendert | `s_tfree++` (SysIII); `b_addr` | **gleich** |
 | badblock | 316A | 100 % -> 100 % | identisch | im Kernel `static` (kein Symbol); hier global, damit `vergleich.py` die Funktion findet | **gleich** |
 | ialloc | 319E | 89 % -> 93 % | veraendert | `s_tinode--`, `s_tinode = 0` (SysIII); `i_addr[i]` statt `i_un.i_addr[i]`; `(struct dinode *)b_addr` statt `b_un.b_dino` | nahe (169 von 220 Woertern, wie vorher) |
@@ -41,7 +41,7 @@ Beleg der Klasse: Textvergleich mit `original/unix-v7/usr/sys/sys/alloc.c` (geme
 
 ## Offene Punkte
 
-* `kernel/h/buf.h`/`inode.h` sind flach (kein `b_un`, kein `i_un`); die V7-Schreibweise (`bp->b_un.b_addr`) braucht eine Unionsform in den Headern -- erledigt in H4.
+* `mutos8000/kernel/h/buf.h`/`inode.h` sind flach (kein `b_un`, kein `i_un`); die V7-Schreibweise (`bp->b_un.b_addr`) braucht eine Unionsform in den Headern -- erledigt in H4.
 * `fblk.h` ist neu (V7-Text, unveraendert); Layout `df_free` bei +2 stimmt mit dem alten `(int *)b_addr + 1` (gleicher Objektcode).
 
 

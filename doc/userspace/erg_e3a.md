@@ -8,7 +8,7 @@ Ergebnis: **B** (baut, Test gruen).  Binary 28538 B, Bau ca. 275-314 s im Gast, 
 `yacc` muss im Pfad liegen, `yaccpar` im **Arbeitsverzeichnis** (Abweichung 1):
 
 ```
-cat /mnt/yaccpar >/tmp/yaccpar        # einmal; Datei: userspace/ergaenzung/yacc/yaccpar (= V7 usr/lib/yaccpar)
+cat /mnt/yaccpar >/tmp/yaccpar        # einmal; Datei: mutos8000/userspace/ergaenzung/yacc/yaccpar (= V7 usr/lib/yaccpar)
 cd /tmp
 yacc gram.y                           # erzeugt y.tab.c (Schalter: -v -> y.output, -d -> y.tab.h)
 cc -s -o prog y.tab.c ...             # yyparse braucht yylex, yyerror, main

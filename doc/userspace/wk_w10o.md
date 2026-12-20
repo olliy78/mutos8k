@@ -4,7 +4,7 @@ Fortsetzung von `wk_w10n.md` Abschnitt 4. *Gemessen* (Gastlaeufe 2026-11-20), au
 
 ## 1. Aenderung
 * Ein Compile-Define **`C2X`** ersetzt `XPUSH`/`XCMPMEM`/`XHZERO` (alle Zusatzcode unter `#ifdef C2X`; ohne Define bleibt der Quelltext token-identisch, `c2gegen.py tokcheck`).
-  Bau: `c2gegen.py var c2x C2X`, dann `pipeline.py bau c2 --libc alt --quelle c2x=userspace/c2/work/var/c2x`.
+  Bau: `c2gegen.py var c2x C2X`, dann `pipeline.py bau c2 --libc alt --quelle c2x=mutos8000/userspace/c2/work/var/c2x`.
 * Laufzeit: ein Flagwort `xfl` (c2.h, Masken `XR<nr>`, 8-Zeichen-sicher). `main()` liest vor den Dateinamen Argumente `-x<Buchstaben>`; ein `-` ohne `x` bleibt das alte `-` (Statistik).
   Ohne `-x` ist `xfl` = 0 (Absicht: Verhalten wie ausgelieferter c2; erreicht ist es noch nicht, Abschnitt 3).
 * Buchstaben (je eine Regel des aelteren c2): `p` R1 (`inc SP,#n+2 ; push` bleibt), `c` R4 (`ld r0,MEM ; cp r0,#k`), `m` R38 (R0-Wiederverwendung hinter kurzem `jr cc`, braucht `c`),

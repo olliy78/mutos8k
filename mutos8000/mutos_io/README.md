@@ -8,20 +8,20 @@ Entwurf: `doc/plan/40_mutos_io.md`.  **Vollständige Anleitung (Voraussetzungen,
 ## Eine Aenderung machen (der Weg)
 
 ```sh
-# 1. Quelle aendern: mutos_io/src/mutosio.mac  (M80-Syntax, .Z80, CSEG, vier .PHASE-Segmente)
+# 1. Quelle aendern: mutos8000/mutos_io/src/mutosio.mac  (M80-Syntax, .Z80, CSEG, vier .PHASE-Segmente)
 # 2. bauen + gegen das Archiv pruefen (Werkzeugkette aus ~/projects/CPA_Workbench/tools, CPA_TOOLS=...)
-python3 -I mutos_io/build.py            # schreibt mutosio.bin (EINGECHECKT)
-python3 -I mutos_io/ladediskette.py datei /tmp/io     # mutos_io + .fileinfo (segs=, zusatz=, ... neu berechnet)
+python3 -I mutos8000/mutos_io/build.py            # schreibt mutosio.bin (EINGECHECKT)
+python3 -I mutos8000/mutos_io/ladediskette.py datei /tmp/io     # mutos_io + .fileinfo (segs=, zusatz=, ... neu berechnet)
 # 3. Ladediskette bauen (Varianten wie bau_ladediskette.py: k5601, mf3200, mf3200_k5601, *_nur_a, k5601_8x512)
-python3 -I mutos_io/ladediskette.py diskette ziel.hfe --laufwerke k5601
+python3 -I mutos8000/mutos_io/ladediskette.py diskette ziel.hfe --laufwerke k5601
 # 4. im Emulator pruefen (Boot, Bedienmaske, Platte): Skript wie k1520emu: tests/cli/cases/mutos8000_boot_ladediskette_k5601.cli,
 #    mit disk_path auf ziel.hfe; oder von Hand: k1520emu: tools/dev.sh tool k1520dbg --em em256 --laufwerke K5601,K5601,K5601 ziel.hfe
 ```
 
 Der Wächter `k1520emu: tests/python/test_mutos_io_pipeline.py` geht diesen Weg mit einer Textänderung bis zum Bildschirm.
 Nach einer gewollten Änderung ist `mutosio.bin` neu einzuchecken; `ladediskette.py pruefen` (Erstbau == Archiv) schlägt
-dann bewusst an - das Archiv `disks/original/a5120_mutos8000_boot_udos.zip` bleibt das Original, die
-fertigen Disketten in `disks/gebaut/` werden mit `bau_alle.py` neu gebaut, wenn die Änderung ausgeliefert werden soll.
+dann bewusst an - das Archiv `mutos8000/disks/original/a5120_mutos8000_boot_udos.zip` bleibt das Original, die
+fertigen Disketten in `mutos8000/disks/gebaut/` werden mit `bau_alle.py` neu gebaut, wenn die Änderung ausgeliefert werden soll.
 
 ## Aufbau der Datei
 

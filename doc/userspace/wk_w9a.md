@@ -13,13 +13,13 @@ Stand 2026-12-10, Branch `us-wk-w9a`.  Alles *gemessen* (`K1520EMU=/home/olliy/p
 ## 2. Werkzeug
 
     python3 -I tools/userspace/w9.py --check                    # Selbsttest (Austausch einer Datei auf Kopie: Modus/uid/gid/mtime bleiben); Exit 77 ohne Emulator
-    python3 -I tools/userspace/w9.py bau --work userspace/w9/workB   # usr_A.hfe, usr_B.hfe, cmd_A.hfe + cmp-Tabelle
+    python3 -I tools/userspace/w9.py bau --work mutos8000/userspace/w9/workB   # usr_A.hfe, usr_B.hfe, cmd_A.hfe + cmp-Tabelle
 
 * Werkzeugdateien liegen auf `usr` (`bin/cc bin/as bin/ld lib/cpp lib/c0 lib/c1 lib/c2 lib/libc.a lib/crt0.o lib/mcrt0.o`) und `cmd` (`bin/ar bin/nm bin/size bin/strip`); `cc1`/`cc2` sind Teilmengen-Kopien derselben Dateien (vom Gast-Weg nicht benutzt).
 * Ein Binary wird nur eingebaut, wenn es dem Original gleicht; sonst bleibt das Original und die Tabelle sagt es.  Alle 11: `identical, replaced`.
 * Modus, uid, gid, mtime der Originaleintraege werden mit `k1520disktool attr` wiederhergestellt (rm + put).  Dateien unter `disks/` werden nie angefasst.
 * **Haken** (Standard unveraendert): `tools/kernel/gast_as.py disk()` liefert bei gesetztem `MUTOS_USR_DISK` / `MUTOS_CMD_DISK` diese Abbilder statt `usr`/`cmd`.  `gesamtbau.py`, `pipeline.py bau` (auch `--xcc`, das darauf seine Kopie mit `xcc`/`c2x` anlegt) und `uspace.py` kommen alle ueber `gast_as.disk`.  `pipeline.py holen`/`vergleich` lesen weiter die echten Originale (`emu.mutos_disk`).
-* Sitzungsskripte: `userspace/w9/{prog,chainB,libctest}.sh`; Protokolle `userspace/w9/*.log`, `lt/`.
+* Sitzungsskripte: `mutos8000/userspace/w9/{prog,chainB,libctest}.sh`; Protokolle `mutos8000/userspace/w9/*.log`, `lt/`.
 * **Wichtig fuer `--xcc`**: `xcc_usr` ersetzt dort `lib/libc.a` auf der Kopie durch ein Ein-Glied-Archiv (4 KB frei auf `usr`), die `--xcc --libc alt`-Laeufe (und der Kernel, der gar nicht gegen libc linkt) pruefen also **nicht** unsere libc.  Dafuer Abschnitt 4.
 
 ## 3. libc B gegenueber dem Original

@@ -1,7 +1,7 @@
 # Kernel `mutos_1216`: Namen, Strukturen, Tabellen (AP K6b, 2026-10-27)
 
-Abbild 36 352 B, nichtsegmentiert, Ladeadresse 0; Grundlage `kernel_struktur.md` (K6a), Funktionsliste `kernel/abdeckung/funktionen.txt`,
-Karte `kernel/karte/karte_basis.txt`.  Referenz: WEGA-`uts` (`OlliL/P8000`, `WEGA/src/uts/{sys,dev,conf}`, `WEGA/src/head/sys/*.h`), nur als Namens- und
+Abbild 36 352 B, nichtsegmentiert, Ladeadresse 0; Grundlage `kernel_struktur.md` (K6a), Funktionsliste `mutos8000/kernel/abdeckung/funktionen.txt`,
+Karte `mutos8000/kernel/karte/karte_basis.txt`.  Referenz: WEGA-`uts` (`OlliL/P8000`, `WEGA/src/uts/{sys,dev,conf}`, `WEGA/src/head/sys/*.h`), nur als Namens- und
 Reihenfolgegeber; WEGA ist mit einem anderen Compiler gebaut, byteweise Gleichheit gibt es nicht.  Alles, was nicht aus dem Abbild folgt, ist als Vermutung gekennzeichnet.
 
 > **Nachtrag 2026-10-31 (AP H6c):** die Namen der Zeilendisziplin (6D44..7DA6) sind die der Hippe-Sammlung (`ttioccomm`, `wflushtty`, `flushtty`, `ttyretype`, `ttywipe`, `zapc`, `ttybit`, `ttyspcl`, `ttyblock`, `ttstart`, `ttychars`); die Mailbox-Routine 6274 heisst `tcstart`.  Zuordnung: `herkunft/tty2.md`.
@@ -13,7 +13,7 @@ Belege (Spalte "Beleg"):
 * **Text**: Zeichenketten (`panic: %s`, `Timeout table overflow`, ...) im Textpool, Verweise aus `textpool.txt`.
 * **Aufrufgraph**: Aufrufer-/Angerufenenlisten in `funktionen.txt` (z. B. `sleep` ruft `spl6`/`spl0`/`issig`, `wait` ruft `fsig`).
 * **Tabelle**: `sysent` (Anzahl Argumentworte, Reihenfolge = WEGA/V7-Nummern), `bdevsw`/`cdevsw`.
-* **Lauf**: Disassemblat der laufenden Befehle (z. B. `sleep`: u.u_procp = `FC1E`, `p_wchan` bei +0x14, Hashkette `CEC6`); ein Speicherabzug am laufenden Kernel (`k1520dbg --em em256`, Skript `versuche/dbg/kernel_namen_abzug.dbg`) bestaetigt `proc[0]` (Abschnitt 3).
+* **Lauf**: Disassemblat der laufenden Befehle (z. B. `sleep`: u.u_procp = `FC1E`, `p_wchan` bei +0x14, Hashkette `CEC6`); ein Speicherabzug am laufenden Kernel (`k1520dbg --em em256`, Skript `mutos8000/versuche/dbg/kernel_namen_abzug.dbg`) bestaetigt `proc[0]` (Abschnitt 3).
 
 Stufen: **sicher** = Text, Tabelleneintrag oder eindeutiges Verhalten (Konstanten, Offsets) am Code; **wahrscheinlich** = Reihenfolge + Aufrufgraph stimmen, aber kein Text/keine Tabelle;
 **vermutet** = nur Lage/Groesse, hier steht der Name nur im Dokument (nicht in der Karte).  In die Karte (`name`-Zeilen) gehen nur sicher und wahrscheinlich, mit fuehrendem Unterstrich (`_sleep`).

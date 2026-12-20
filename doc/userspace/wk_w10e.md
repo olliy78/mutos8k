@@ -30,7 +30,7 @@ Ursache: `--vorschlaege` (Karte aus `uspace.py`, `karte_bauen`) schlaegt je eine
 (`code 2064` usw.); die Pruefung baut die Karte aber neu, daher kein Unterschied zwischen `main` und Gast. *Annahme*: erst ein neuerer `z8kdis`-Stand im
 Emulatorprojekt liefert diese Vorschlaege (Ursache nicht gegen den alten Stand gemessen).
 
-Behebung: `userspace/{login,ls,passwd}/karte_extra.txt` mit `ohne ADDR` (vorhandener Mechanismus, verwirft den Vorschlag). Danach
+Behebung: `mutos8000/userspace/{login,ls,passwd}/karte_extra.txt` mit `ohne ADDR` (vorhandener Mechanismus, verwirft den Vorschlag). Danach
 `--check login|ls|passwd|as|c1|mv|cpp` alle OK; `pytest -m "not gast"`: 214 bestanden. Die Bauten oben liefen mit diesen Dateien (die Karte aendert die Bytes nicht).
 
 ## 3. Offen

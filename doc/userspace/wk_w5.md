@@ -1,13 +1,13 @@
 # Auftrag W5 (Plan 52): `c2` (`/usr/lib/c2`)
 
-Stand 2026-11-17, Branch `us-wk-w5`.  Alles *gemessen* (Listing `userspace/c2/c2.lst`), soweit nicht *Annahme*.
+Stand 2026-11-17, Branch `us-wk-w5`.  Alles *gemessen* (Listing `mutos8000/userspace/c2/c2.lst`), soweit nicht *Annahme*.
 
 **Ergebnis: F (keine bauende Quelle).**  Erreicht sind: Karte (`--check c2` OK), libc-Teil (`libc_alt` 26 Glieder, `bau c2`: 0 Glieder abweichend),
-Kopf `userspace/c2/c2.h` (Entwurf, nicht gebaut), und eine Lesung des Binaries (unten).  Es gibt keine `c20.c`/`c21.c`, keinen Gastbau, keine neuen c2-Regeln
+Kopf `mutos8000/userspace/c2/c2.h` (Entwurf, nicht gebaut), und eine Lesung des Binaries (unten).  Es gibt keine `c20.c`/`c21.c`, keinen Gastbau, keine neuen c2-Regeln
 (R170-R199 unbenutzt), und deshalb **keine Gegenprobe**.  Grund: das Binary ist kein V7-`c2` mit Z8000-Tabellen, sondern eine weitgehende Neufassung (siehe 2).
 
 ## 1. Karte (fertig)
-`userspace/c2/karte_extra.txt`: 12 `ohne` (Vorschlaege, die Datenworte als Zeiger lesen und mitten in Befehle fallen: 0902 206C 2074 20AA 2102 2120 2578 2920 2A2A 2A36 2E2C 2F2C) und
+`mutos8000/userspace/c2/karte_extra.txt`: 12 `ohne` (Vorschlaege, die Datenworte als Zeiger lesen und mitten in Befehle fallen: 0902 206C 2074 20AA 2102 2120 2578 2920 2A2A 2A36 2E2C 2F2C) und
 30 `code`-Zeilen (Sprungtabellen der Daten bei 4770-48D2 sowie 43C6; tote `jr` bei 2324 250A 305E; Funktionen ohne Aufrufer 20EC 2BD4; doprnt-Faelle).
 Wegen der Tabellen im Datenteil war W0s Ansatz (nur `ohne`) nicht ausreichend, `code` noetig.  `--check c2`: OK (Ueberlappung 0).
 Das Binary: Text 16976 = 0x4250, Daten ab 0x4250, `line[512]` bei 4A10 (BSS-Anfang), `first` 4C10.
@@ -26,8 +26,8 @@ Gegenueber V7 `c20.c/c21.c` (Funktionszuordnung von W0 war an mehreren Stellen f
 
 # Teil b (Branch `us-wk-w5b`): `c2.h` + `c20.c`
 
-Stand 2026-11-17.  Quellen: `userspace/c2/c2.h`, `userspace/c2/c20.c` (Funktionen 0030..151E, 17 Stueck), `userspace/c2/c21.c` (**vorlaeufiger Stub**, nur damit das Programm bindet; Teil zwei ersetzt ihn).
-Aufruf (Gast, ca. 6 min je Lauf): `python3 -I tools/userspace/pipeline.py alles c2 --c2emu --libc alt --ist neu_c2`; Bericht `userspace/c2/work/bau/neu_c2.bericht`.
+Stand 2026-11-17.  Quellen: `mutos8000/userspace/c2/c2.h`, `mutos8000/userspace/c2/c20.c` (Funktionen 0030..151E, 17 Stueck), `mutos8000/userspace/c2/c21.c` (**vorlaeufiger Stub**, nur damit das Programm bindet; Teil zwei ersetzt ihn).
+Aufruf (Gast, ca. 6 min je Lauf): `python3 -I tools/userspace/pipeline.py alles c2 --c2emu --libc alt --ist neu_c2`; Bericht `mutos8000/userspace/c2/work/bau/neu_c2.bericht`.
 
 ## Funktionen (Adresse im Original, V7-Gegenstueck, Befund)
 | Adresse | Funktion | V7 | Befund (gemessen) |
@@ -76,7 +76,7 @@ c2-Modell: **keine neue Regel.**  `C2_AUS["c2"] = {R5, R7, R32, R45}` in `tools/
 
 # Teil c (Branch `us-wk-w5c`): `c21.c` ohne `rmove`
 
-Stand 2026-11-18.  `userspace/c2/c21.c` ersetzt den Stub: alle c21-Funktionen ausser `rmove` sind gelesen und gebaut; `rmove` bleibt ein **markierter Stub** (Teil d), der
+Stand 2026-11-18.  `mutos8000/userspace/c2/c21.c` ersetzt den Stub: alle c21-Funktionen ausser `rmove` sind gelesen und gebaut; `rmove` bleibt ein **markierter Stub** (Teil d), der
 nur die Zeichenketten (13 Literale in Originalreihenfolge) und eine 55-Eintraege-Sprungtabelle erzeugt, damit die Daten stimmen, und der alle anderen Funktionen aufruft
 (`if (i == 0x7777)`, nur damit die Karte des gebauten Abbilds sie dekodiert).  Aufruf wie in Teil b.
 
@@ -110,7 +110,7 @@ Die Zuordnung der W0-Tabelle war an mehreren Stellen falsch: 21BE ist `addsob` (
 
 # Teil d (Branch `us-wk-w5d`): `rmove`
 
-Stand 2026-11-18.  `rmove` (151E, 3232 B) in `userspace/c2/c21.c` ist geschrieben; der Stub samt Hilfsaufrufblock (`if (i == 0x7777)`) ist weg.
+Stand 2026-11-18.  `rmove` (151E, 3232 B) in `mutos8000/userspace/c2/c21.c` ist geschrieben; der Stub samt Hilfsaufrufblock (`if (i == 0x7777)`) ist weg.
 Lauf: `python3 -I tools/userspace/pipeline.py alles c2 --c2emu --libc alt --ist neu_c2`.
 
 ## Ergebnis (gemessen)
@@ -153,7 +153,7 @@ Variablen: `p` R13, `cp` R12, `r r1 flt i` R11..R8, `fl2` (Stack FFF2, Bank des 
 
 # Teil c (Branch `us-wk-w5c`): `c21.c` ohne `rmove`
 
-Stand 2026-11-18.  `userspace/c2/c21.c` ersetzt den Stub: alle c21-Funktionen ausser `rmove` sind gelesen und gebaut; `rmove` bleibt ein **markierter Stub** (Teil d), der
+Stand 2026-11-18.  `mutos8000/userspace/c2/c21.c` ersetzt den Stub: alle c21-Funktionen ausser `rmove` sind gelesen und gebaut; `rmove` bleibt ein **markierter Stub** (Teil d), der
 nur die Zeichenketten (13 Literale in Originalreihenfolge) und eine 55-Eintraege-Sprungtabelle erzeugt, damit die Daten stimmen, und der alle anderen Funktionen aufruft
 (`if (i == 0x7777)`, nur damit die Karte des gebauten Abbilds sie dekodiert).  Aufruf wie in Teil b.
 
@@ -187,7 +187,7 @@ Die Zuordnung der W0-Tabelle war an mehreren Stellen falsch: 21BE ist `addsob` (
 
 # Teil d (Branch `us-wk-w5d`): `rmove`
 
-Stand 2026-11-18.  `rmove` (151E, 3232 B) in `userspace/c2/c21.c` ist geschrieben; der Stub samt Hilfsaufrufblock (`if (i == 0x7777)`) ist weg.
+Stand 2026-11-18.  `rmove` (151E, 3232 B) in `mutos8000/userspace/c2/c21.c` ist geschrieben; der Stub samt Hilfsaufrufblock (`if (i == 0x7777)`) ist weg.
 Lauf: `python3 -I tools/userspace/pipeline.py alles c2 --c2emu --libc alt --ist neu_c2`.
 
 ## Ergebnis (gemessen)

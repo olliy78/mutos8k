@@ -52,7 +52,7 @@ Ein Profil ist ein fester Satz aus Optimierer, Buchstaben und Schaltern; zugeord
 Regeln fuer die Zuordnung:
 1. Vorgabe ist `o`.  Abweichung nur mit Messung: Groesse (Text/Daten/BSS, **Abstand zur 64-KB-Grenze**), Laufzeit (Maschinenzeit des Gastes, Messwerkzeug aus Plan 61 M1),
    oder ein konkretes Limit (z. B. `yacc`-Tabellen, `as`-Symboltabelle).
-2. Jede Zuordnung steht mit Grund und Messwert in **`doc/plus/compilerprofile.md`** (Programm, Modul, Profil, Grund, Messung, Datum).
+2. Jede Zuordnung steht mit Grund und Messwert in **`mutos-plus/doc/compilerprofile.md`** (Programm, Modul, Profil, Grund, Messung, Datum).
 3. Ein Profil darf nur Regeln enthalten, die auf dem Host-Korpus **und** im Gast nachgewiesen sind (Plan 62 §4); jede Regel bleibt einzeln abschaltbar.
 4. Wo frei gewordener Platz ein Limit hebt (z. B. groessere `yacc`-Tabellen, mehr `as`-Symbole), ist das eine **eigene Entscheidung** mit eigenem Test, kein Nebeneffekt.
 
@@ -68,12 +68,12 @@ Regeln fuer die Zuordnung:
 
 | AP | Inhalt | Abnahme |
 |---|---|---|
-| **B0** | **Bestand:** je Programm Bauweg auf `mutos-plus` (Regelsatz, `noopt`, `libc_alt`/Disketten-`libc`), Text/Daten/BSS und **Abstand zur 64-KB-Grenze**, bekannte Limits mit Beleg (§2.2), Funktionstest vorhanden?  Erste Fassung der Profiltabelle (alle `o`). | `doc/plus/fehler.md` (Fehler, Bauwege), `doc/plus/compilerprofile.md` (Profile, Groessen, Limits) |
+| **B0** | **Bestand:** je Programm Bauweg auf `mutos-plus` (Regelsatz, `noopt`, `libc_alt`/Disketten-`libc`), Text/Daten/BSS und **Abstand zur 64-KB-Grenze**, bekannte Limits mit Beleg (§2.2), Funktionstest vorhanden?  Erste Fassung der Profiltabelle (alle `o`). | `mutos-plus/doc/fehler.md` (Fehler, Bauwege), `mutos-plus/doc/compilerprofile.md` (Profile, Groessen, Limits) |
 | **B1** | **Bekannte Fehler beheben** (`doc/system/bekannte_fehler.md`): c2 `opsetup` (F1), Nullpruefungen `retopt`/`iterate` (F2), `as` `loc2` (F3), c2 `addsob` (F6); Kernel: F4 (ohne K6, schon so), F5 `sbreak` ohne Pruefung Halde gegen Stapel (Behebung im Kernel: `ENOMEM` statt Absturz; Regression Plan 60), F7 (K6.2c, erledigt), F8 (Plan 54d, erledigt). | je Fehler ein Test, der ihn ohne Behebung zeigt; Plan 60 Stufe 1+2 fuer F5 |
 | **B2** | **Basisbau `o`:** alle Userspace-Programme und die Werkzeugkette mit Profil `o` im Gast; je Programm ohne Funktionstest eine **Laufprobe** (unten), erst gegen das Original-Binary aufnehmen. | jedes Programm baut, jede Probe gleich dem Original |
 | **B2a** | **Speichermangel behandeln** (unten): jede Anforderung von Halde pruefen; libc `sbrk` gegen 16-Bit-Ueberlauf. | Bestandsliste vollstaendig; je geaendertem Programm ein Test, der ohne Aenderung rot ist |
 | **B3** | **Fehlersuche durch Variation:** jedes Programm zusaetzlich mit anderer Anordnung/anderen Regeln bauen (ohne `-O`, BSS-Reihenfolge vertauscht, spaeter mit `s`/`p`) und das Verhalten vergleichen; Abweichungen = Kandidaten fuer latente Fehler. | Liste der Kandidaten mit Ursache |
-| **B4** | Gefundene Fehler beheben; jeden in `doc/plus/abweichungen.md` (Behebung) **und** auf `main` in `doc/system/bekannte_fehler.md` (Befund) eintragen. | B2-Tests gruen mit allen Bauweisen aus B3 |
+| **B4** | Gefundene Fehler beheben; jeden in `mutos-plus/doc/abweichungen.md` (Behebung) **und** auf `main` in `doc/system/bekannte_fehler.md` (Befund) eintragen. | B2-Tests gruen mit allen Bauweisen aus B3 |
 | **B5** | **Profile zuordnen:** Kandidaten aus B0 (nahe an der Grenze; Werkzeugkette, `sh`, `ed`, `yacc`, `as`, `c1`, `c2x`, `adb` ...) und aus Laufzeitmessungen (Baulauf des Kernels, `cc`-Folge) mit `s`/`p` bauen, messen, zuordnen; Limits, die frei gewordener Platz heben kann, als Einzelentscheidung vorlegen. | Profiltabelle mit Grund und Messung je Abweichung; Funktionstests gruen; Selbstbau-Fixpunkt der Werkzeugkette (Plan 52 W9) gruen |
 | **B6** | **Werkzeugkette auf den Disketten:** die mit ihren Profilen gebaute Kette (`cc c0 c1 c2x as ld`, `libc`) auf den Auslieferungsdisketten; Selbstbau im Gast. | Fixpunkt des Selbstbaus; Kernelbau (Plan 62) mit dieser Kette gruen |
 
@@ -86,7 +86,7 @@ Programme (B4, B5), um die Richtigkeit des Codes zu zeigen.
 **B2a Speichermangel (Auftrag Projektinhaber 2026-12-12).**  Seit B1b liefert `sbrk` `ENOMEM`, statt die Halde in den Stapel laufen zu lassen.  Das nuetzt nur,
 wenn das Programm es merkt: auf einem 16-Bit-System ist der richtige Umgang mit knappem Speicher ein **ausreichender Grund, ein Programm zu aendern**.
 1. **Bestand:** alle Aufrufstellen von `malloc`/`calloc`/`realloc`/`sbrk`/`brk` in Userspace, Werkzeugkette und libc: Ergebnis geprueft ja/nein, Folge bei 0
-   (Meldung, Absturz, stille Fehlausgabe).  Ergebnis in `doc/plus/speichermangel.md`.
+   (Meldung, Absturz, stille Fehlausgabe).  Ergebnis in `mutos-plus/doc/speichermangel.md`.
 2. **libc:** `sbrk` erkennt den 16-Bit-Ueberlauf (`fehler.md`, "Von F5 nicht abgedeckt") und meldet Fehler.
 3. **Programme:** je Programm ein Schritt.  Mindestforderung: klare Meldung (`name: out of memory`) und Exitstatus ungleich 0, keine halbe Ausgabedatei als
    Erfolg.  Wo ohne grossen Umbau moeglich (z. B. `sort`: kleinerer Puffer, `ed`: Befehl ablehnen und Puffer behalten), mit weniger Speicher weiterarbeiten.
@@ -126,19 +126,19 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
   `o` gegen den ausgelieferten c2 an allen Programmen (Unterschiede = Kandidaten).
 * **2026-12-12 B1a (F1, F2, F3, F6 im Werkzeug) erledigt**, Vorgabe des Projektinhabers: auf `mutos-plus` gilt Funktion, nicht Bytegleichheit; die Behebungen stehen
   **direkt im Quelltext** (kein Schalter fuer den Weg "Original nachbilden"; `-DC2_UNFIXED[_Fn]`/`-DAS_UNFIXED` nur fuer Tests und `c2gegen.py tokcheck`).
-  Tests: `tests/test_c2_fixes.py`, `tests/test_as_f3.py` (je Fehler rot ohne, gruen mit).  Messungen und Gastlauf: `doc/plus/abweichungen.md` (53 B1a), `doc/plus/fehler.md`.
+  Tests: `tests/test_c2_fixes.py`, `tests/test_as_f3.py` (je Fehler rot ohne, gruen mit).  Messungen und Gastlauf: `mutos-plus/doc/abweichungen.md` (53 B1a), `mutos-plus/doc/fehler.md`.
   Folge fuer §3: das Profil `o` ist damit der c2 des Baums; die Nachbildungswaechter (`xccalle`) gelten nur noch fuer unveraenderte Teile.
 * **2026-12-12 B1b (F5 im Kernel) erledigt:** `sbreak()` lehnt unter `-DPLUSCFG` ein Wachsen ueber (Benutzer-SP - 512 B) mit `ENOMEM` ab.  Der Abstand ist gemessen: ausgelieferter `c2` auf `as_code`
-  SP `FF5C`, groesster Break `FB02` (1114 B); 1280 B (V7 `SSIZE`) waeren zu viel.  Test `brk` (`kregress`, Stufe 2).  Damit ist B1 abgeschlossen; offene Randfaelle: `doc/plus/fehler.md`.
+  SP `FF5C`, groesster Break `FB02` (1114 B); 1280 B (V7 `SSIZE`) waeren zu viel.  Test `brk` (`kregress`, Stufe 2).  Damit ist B1 abgeschlossen; offene Randfaelle: `mutos-plus/doc/fehler.md`.
   Stufe 3 (*gemessen* 2026-12-12, Wanduhr 5840 s bei fremder Last): alle Jobs und die vier LAGE-Varianten 0 Abweichungen, Kontrolle `f8lage` wie verlangt rot; `g2` hatte 6 Abweichungen durch das zusaetzliche Programm auf `/mnt`, `brk` laeuft seitdem im eigenen Job `mem`; `g2` und `mem` danach neu: 11 Tests, 0 Abweichungen (739 s).
-* **2026-12-15 B2 Laufproben fertig (Schritt 1+2):** 44 der 56 Programme haben eine Differenzprobe gegen das Original (`doc/plus/laufprobe.md`); alle 44 mit den
+* **2026-12-15 B2 Laufproben fertig (Schritt 1+2):** 44 der 56 Programme haben eine Differenzprobe gegen das Original (`mutos-plus/doc/laufprobe.md`); alle 44 mit den
   Originalen gleich, vertauschte Kandidaten rot; Dauer 644 s.  Offen in B2: Basisbau `o` im Gast und die Proben gegen dessen Binaerdateien.
-* **2026-12-15 B2a Schritt 1+2:** Bestand aller Haldenanforderungen in `doc/plus/speichermangel.md` (78 Stellen, 21 ungeprueft mit Folge); libc `sbrk`
-  meldet den 16-Bit-Ueberlauf mit `ENOMEM` (`userspace/libc/sbrk.s`, Test `tests/test_plus_sbrk.py`, ohne Behebung rot).  Offen: `libc.a` neu bauen
+* **2026-12-15 B2a Schritt 1+2:** Bestand aller Haldenanforderungen in `mutos-plus/doc/speichermangel.md` (78 Stellen, 21 ungeprueft mit Folge); libc `sbrk`
+  meldet den 16-Bit-Ueberlauf mit `ENOMEM` (`mutos-plus/userspace/libc/sbrk.s`, Test `tests/test_plus_sbrk.py`, ohne Behebung rot).  Offen: `libc.a` neu bauen
   (erst nach dem Basisbau `o`, damit dessen Vergleich eine feste Grundlage hat), dann Schritt 3 je Programm.
 * **2026-12-15 B2 erledigt (Basisbau `o`):** unser c2 (F1/F2/F6) im Gast gebaut, Fixpunkt Stufe 1 = Stufe 2 (20 374 B); alle 55 Programme mit `cc -O -s` und
   diesem c2 gebaut (1 h, 4 Sitzungen), Laufproben 43/43 gleich dem Original (`nroff` ohne Quelle).  Groessen: rund +1340 B Text durch die ausgelieferte
-  `libc.a` (die Originale sind gegen den aelteren Stand `libc_alt` gebunden), Rest wenige Byte.  `tools/plus/basisbau.py`, `doc/plus/basisbau_o.md`.
+  `libc.a` (die Originale sind gegen den aelteren Stand `libc_alt` gebunden), Rest wenige Byte.  `tools/plus/basisbau.py`, `mutos-plus/doc/basisbau_o.md`.
   Offen: Selbstbau-Fixpunkt der ganzen Kette mit diesen Binaerdateien (B6), Laufzeitvergleich.  Naechster Schritt: `libc.a` mit dem `sbrk` aus B2a neu
   bauen, Basisbau damit wiederholen (Proben), dann B2a Schritt 3.
 * **2026-12-15 Groesse der libc (Entscheidung Projektinhaber):** die rund 1340 B Mehrgroesse des Basisbaus kommen von der Gleitkomma-Ausgabe
@@ -146,4 +146,4 @@ Aus den bisherigen Funden (`doc/system/bekannte_fehler.md`):
   `fltused`/`ffltpr` wird zurueckgeholt: **Plan 63** (`doc/plan/63_fltused.md`), Teil von B5; Gleitkomma selbst wird mit **Plan 64** (Emulation) nutzbar.
 * **2026-12-15 B2a libc und Plan 63 erledigt:** `libc.a` mit `sbrk`-Behebung (+26 B je Programm) und `fltused`/`ffltpr`; Basisbau wiederholt (55/55): 48 Programme
   -1364 B Text, Laufproben 43 ok.  Die `adb`-Probe hing an der Prozessnummer und beginnt jetzt immer eine neue Sitzung (`laufprobe.py`).  Noch nicht auf den
-  Disketten (B6); beim Einspielen `libc.a` vor dem neuen `c1`.  Offen: B2a Schritt 3 (Programme), zwei `c1`-Fehler (`doc/plus/fltused.md` §7).
+  Disketten (B6); beim Einspielen `libc.a` vor dem neuen `c1`.  Offen: B2a Schritt 3 (Programme), zwei `c1`-Fehler (`mutos-plus/doc/fltused.md` §7).

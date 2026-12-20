@@ -38,4 +38,4 @@ Regression: `init` bleibt bei 0 Abweichungsbloecken (536/536) mit R1-R7.
 
 ## stty -- siehe `stty.md`
 Nicht V7 (erweitertes `stty` mit `crmod`, `scope/indctl/tandem`, Verzoegerungen, Terminaltypen, `TIOCGETA/TIOCSETA`); die Quelle ist inzwischen rekonstruiert:
-`userspace/stty/stty.c`, Eigencode befehlsgleich (646/646, nur Adressoperanden weichen ab).  Herkunft, Abweichungen, Regel R10: `stty.md`.
+`mutos8000/userspace/stty/stty.c`, Eigencode befehlsgleich (646/646, nur Adressoperanden weichen ab).  Herkunft, Abweichungen, Regel R10: `stty.md`.

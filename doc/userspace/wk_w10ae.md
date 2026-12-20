@@ -17,7 +17,7 @@ Stand 2026-11-25.  Plan 52, W10.  Vorgaenger: `wk_w10ad.md`.
   (c0/c00, c0/c02, c2/c21, convert, cpp, ed, passwd, tar -- dieselben wie W10ad).  ps ist jetzt gleich (vorher keine Flagregel dafuer).
 * **tar bleibt in der xpush-Liste**, aber aus einem Messgrund: `xpush` ruft das Modell ohne `tar=True` auf, es kennt R92 dort nicht (Differenz genau die R92-Stelle, Zeile 194: Modell `jp eq`, c2x `jr eq`).
   Die echte Gegenprobe (`vergleich` gegen das Original) ist bytegleich; die Abweichung ist also ein Artefakt des Pruefwerkzeugs, keine des c2x.  Nicht geaendert.
-* `tokcheck` (c2/cc) OK; `pytest -q -m "not gast"`: 216 ok (mit kopiertem `disks/gebaut`).
+* `tokcheck` (c2/cc) OK; `pytest -q -m "not gast"`: 216 ok (mit kopiertem `mutos8000/disks/gebaut`).
 
 ## Budget
 c2x-Bau 1, 65-Module-Lauf 1, `bau ps` 1, `bau tar` 1, `vergleich` 2 (Host), `xpush` 1 (Host).

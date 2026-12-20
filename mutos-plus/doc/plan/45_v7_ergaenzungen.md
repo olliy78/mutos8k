@@ -7,12 +7,12 @@ liegen, aus den V7-Quellen (`original/unix-v7/usr/src/cmd`) mit dem MUTOS-`cc` f
 Auftrag des Projektinhabers (2026-11-10): fehlende V7-Programme wie `make`, `yacc`, `bc`, `egrep` aus V7 nachbauen und ergaenzen.
 
 **Grundsatz (Entscheidung des Projektinhabers, 2026-11-10): MUTOS bleibt ein UNIX V7.**  Ergaenzt wird nur, was V7 selbst enthaelt (`original/unix-v7`).
-Keine Programme aus System III oder anderen Quellen (z. B. das `fsdb` von System III); `original/sys3` bleibt Vergleichsmaterial.  *Nachtrag 2026-12-07/18:* `fsck` steht im V7-Addendaband (`original/v7addenda`), ist damit V7 und zulaessig (Projektinhaber 2026-12-07); nachgebaut in Plan 56 A1 (`userspace/ergaenzung/fsck`).  Die vorhandenen Dateisystemwerkzeuge
+Keine Programme aus System III oder anderen Quellen (z. B. das `fsdb` von System III); `original/sys3` bleibt Vergleichsmaterial.  *Nachtrag 2026-12-07/18:* `fsck` steht im V7-Addendaband (`original/v7addenda`), ist damit V7 und zulaessig (Projektinhaber 2026-12-07); nachgebaut in Plan 56 A1 (`mutos-plus/userspace/ergaenzung/fsck`).  Die vorhandenen Dateisystemwerkzeuge
 (`icheck dcheck ncheck clri mkfs`) sind die V7-Werkzeuge und passen zum System.
 
 ## 1. Bestand (gemessen)
 
-Alle Abbilder in `disks/original` (`best_*.zip` und die einzelnen `td0`) per `k1520disktool ls` ausgelesen; die `td0` enthalten **keine** Befehle ausser den
+Alle Abbilder in `mutos8000/disks/original` (`best_*.zip` und die einzelnen `td0`) per `k1520disktool ls` ausgelesen; die `td0` enthalten **keine** Befehle ausser den
 unten genannten (`m8k2_usr`, `m8k_root` sind fuer das Werkzeug nicht lesbar).  Vorhanden sind:
 
 * `root`: cat date login ls sh stty sync, `etc/` getty init mount umount.
@@ -22,7 +22,7 @@ unten genannten (`m8k2_usr`, `m8k_root` sind fuer das Werkzeug nicht lesbar).  V
 
 **Es fehlt ein grosser Teil von V7**, u. a.: `grep fgrep egrep sort find sed tr tail uniq comm diff tee test expr sleep touch time nice su write wall mail cal basename du file`,
 `make yacc lex m4 bc dc awk`, `cron at ac restor dump quot`.  Aufstellung aus `ls original/unix-v7/usr/src/cmd` abzueglich des Bestands (siehe Abschnitt 4).
-(Unser `make` unter `userspace/make` ist selbst gebaut und liegt nicht auf den Disketten.)
+(Unser `make` unter `mutos8000/userspace/make` ist selbst gebaut und liegt nicht auf den Disketten.)
 
 ## 2. Was "bytegleich" hier bedeutet -- nichts
 
@@ -53,7 +53,7 @@ Es gibt **kein Original**, gegen das man vergleichen koennte.  Die Beweisstandar
 | E5 | Rest nach Bedarf: `awk`, `ratfor`, `units`, `ptx`, `crypt`, ... | gross oder Gleitkomma; *Stand: offen* |
 | E6 | **Disketten `v7erg1`/`v7erg2`** (eingeplant 2026-11-16, nach Plan 52 W0) | siehe Abschnitt 8; *Stand 2026-11-17: erledigt* (`erg_e6.md`): v7erg1 27 Programme + `diffh` (52 KB frei), v7erg2 10 Programme + `yaccpar ncform libl.a lib.b` (31 KB frei), Pfade auf `/v7`, alle 39 Tests B unter `/v7`, Abnahme beider Disketten gleich |
 
-`make`: V7-`make` (Verzeichnis `make/`, 8 `.c` + `gram.y`, Mehrdatei) neben unserem `userspace/make`; Vergleich beider ist ein eigener Auftrag.  *Nachtrag 2026-11-15:* gebaut als `userspace/ergaenzung/vmake`, `gram.c` im Gast mit dem MUTOS-`yacc` erzeugt; Unterschiede zu `userspace/make` in `erg_e3b.md`.
+`make`: V7-`make` (Verzeichnis `make/`, 8 `.c` + `gram.y`, Mehrdatei) neben unserem `mutos8000/userspace/make`; Vergleich beider ist ein eigener Auftrag.  *Nachtrag 2026-11-15:* gebaut als `mutos-plus/userspace/ergaenzung/vmake`, `gram.c` im Gast mit dem MUTOS-`yacc` erzeugt; Unterschiede zu `mutos8000/userspace/make` in `erg_e3b.md`.
 
 ## 5. Regeln fuer Agentenauftraege
 

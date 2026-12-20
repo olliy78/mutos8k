@@ -1,6 +1,6 @@
 # /bin/stty -- rekonstruiert (Branch us-stty)
 
-Alles *gemessen* (`pipeline.py alles stty --c2emu --asm`), soweit nicht als *Annahme* markiert.  Quelle `userspace/stty/stty.c`,
+Alles *gemessen* (`pipeline.py alles stty --c2emu --asm`), soweit nicht als *Annahme* markiert.  Quelle `mutos8000/userspace/stty/stty.c`,
 Karte/Listing/Namen daneben.  Vergleichsreferenz: Hippe-Sammlung (TUHS) `original/hippe-v7/bin/stty` (nur Binary).
 
 ## Herkunft (Befund)

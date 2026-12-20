@@ -9,7 +9,7 @@ Drei Dinge haben die Bloecke erklaert: (1) die Modellregeln R101-R109, R111, R11
 (`putc('\n',fout)` in `dodef`, V7-Text) -- 3 Bloecke Schleifenlage; (3) R2 ist fuer cpp aus (Modell: `xorb`-Zaehlung 142 = Original).
 
 ## Analyse (Host, vor dem Bau)
-Modell `c2_cpp_s` auf `userspace/c2/work/gegen/cpp/{cpp,cpy}.s` (Ausgabe des ausgelieferten c2): 44 Stellen in cpp.s (R101 13x, R102 24x, R103, R104 3x, R105-R107, R110-R112 je 1x) und 5 in
+Modell `c2_cpp_s` auf `mutos8000/userspace/c2/work/gegen/cpp/{cpp,cpy}.s` (Ausgabe des ausgelieferten c2): 44 Stellen in cpp.s (R101 13x, R102 24x, R103, R104 3x, R105-R107, R110-R112 je 1x) und 5 in
 cpy.s (R107, R108 2x, R109); das ist, was c2x ohne die Gruppe nicht kann.  Zuordnung der 53 Bloecke des Ausgangsberichts (`vergleich cpp --ist neu_x`), Adressen im Originalabbild:
 
 | Muster (Original gegen c2x ohne Gruppe) | Regel | Bloecke (Adresse) | Status |
@@ -35,13 +35,13 @@ R110 (`jr L81` -> `jp L81` an einer Stelle von `cotoken`) gehoert **nicht** zu c
 Sprung weiter, `xpush` (s. u.) laesst ihn aus.
 
 ## Quellform
-`userspace/cpp/cpp.c` `dodef`: `if (*pin=='\\' && pin[1]=='\n') {putc('\n',fout); continue;}	/* disgusting trick for newlines */` (V7-Text; die Rekonstruktion hatte `continue` ohne `putc`).
+`mutos8000/userspace/cpp/cpp.c` `dodef`: `if (*pin=='\\' && pin[1]=='\n') {putc('\n',fout); continue;}	/* disgusting trick for newlines */` (V7-Text; die Rekonstruktion hatte `continue` ohne `putc`).
 Beleg: die Befehlsfolge des Originals (`ldb rl2,1(r13) ; xorb ; cp r2,#%A ; jr nz ; ... call _flsbuf`).  Messung: `bau cpp --xcc` 53 -> 6 Bloecke (R102 frueh) -> 4 (Quelle, R113-R115-Stand
 noch nicht gebaut) -> Text 13158 -> 13198 mit R113-R115 und R2 aus.  Der Normalbau (`--c2emu`) ist damit **nicht schlechter** (s. Abnahme).
 Die Quelle hat jetzt nur noch die drei in `wk_w2.md` genannten Abweichungen.
 
 ## Aenderungen
-1. `userspace/c2/c2x_cpp/c23.c` (neu, eigenes Modul nur in `c2xcpp`; Grund wie bei `c22.c`: `c20.c` hat keinen Platz in der Symboltabelle von `as`): `xqpass()` = knotenweise Fassung von `c2_cpp_s`
+1. `mutos8000/userspace/c2/c2x_cpp/c23.c` (neu, eigenes Modul nur in `c2xcpp`; Grund wie bei `c22.c`: `c20.c` hat keinen Platz in der Symboltabelle von `as`): `xqpass()` = knotenweise Fassung von `c2_cpp_s`
    (R101-R109, R111-R115, gleiche Bedingungen und Reihenfolge), `xqpre()` = R102 auf der **Eingabe** jeder Funktion (`ldb DST,#k` wird zu `ldk/ld rT,#k ; ldb DST,rlT`, T = 3 bei `r2` im Ziel, sonst 2),
    so dass `comjump`, `shortjmp` und `codemove` den Zustand des alten c2 sehen; die Gruppe `xqpass` macht R102 danach nur noch fuer die Doppelladung (Doppelte werden weggelassen, wie im Modell).
    Kurze Funktionen (eine je Regel, `jr` reicht 254 B), keine neuen `alloc`-Folgen ausser `copy()` des neuen Operandentexts und `xins()`.
@@ -76,10 +76,10 @@ Bild = Text + Daten + BSS aus dem a.out-Kopf (Byte):
   mit dem Original, Befund 0194).  Das Ziel 63/65 ist nicht erreicht: cpp ist das Modell einer Reihenfolge, die c2x jetzt umgekehrt hat; `cpy` ist EQUAL.
 * `xccalle`: **cpp ist nicht G** (Resttabelle) und steht deshalb **nicht** in `XCC_GLEICH`.  Stichprobe `xccalle --nur echo,passwd,ed,ld,cc,c0,convert,tar` (c2x, c2xed, c2xld, c2xcc, c2xc0, c2xcv, c2x je Programm):
   **8 von 8 BYTE-IDENTICAL** (echo 2152, passwd 9124, ed 11456, ld 10710, cc 6520, c0 26810, convert 4586, tar 16984), 2 h-Gesamtlauf nicht wiederholt: kein Binary der Grundvarianten wurde veraendert (Tokenstrom gleich).
-* `pytest -q -m "not gast"`: 217 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`, Umgebung), 4 uebersprungen.
+* `pytest -q -m "not gast"`: 217 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `mutos8000/disks/gebaut`, Umgebung), 4 uebersprungen.
 
 ## Reste (gemessen an der Befehlsfolge, nicht von `vergleich` gezaehlt)
-Gegenprobe: `difflib` ueber normalisierte Befehlsfolgen von Original (`userspace/cpp/work/cpp_v.lst`) und Bau (`work/bau/neu_x_a/neu_x.lst`; Adressen/Marken ausgeblendet).  Eigencode:
+Gegenprobe: `difflib` ueber normalisierte Befehlsfolgen von Original (`mutos8000/userspace/cpp/work/cpp_v.lst`) und Bau (`work/bau/neu_x_a/neu_x.lst`; Adressen/Marken ausgeblendet).  Eigencode:
 | Stelle (Original) | Muster | Vermutung (*Annahme*) |
 |---|---|---|
 | 0E8E, 0FB4 | `xorb ; cp r2,#k ; jr z L ; [test M ; jr z L ;] xorb rh2,rh2 ; add r2,#_toktyp` -- im Original steht der zweite `xorb`, c2x laesst ihn weg | R3/R10/R32 (`hzkeep`, c21.c) verlangen ein `cp` unmittelbar vor dem `jr cc`; hier steht ein `test` (0FB4) bzw. eine Kette (0E8E).  Eine Stelle fuer eine cpp-Regel R116 (Wiedereinfuegen des `xorb` nach `jr cc` vor `add rN`) oder eine Erweiterung von `hzkeep` (Grundvariante -> Neubau aller Varianten) |

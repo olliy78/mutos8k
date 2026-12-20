@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/ureg.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/ureg.c` (AP H5)
 
 Stand 2026-10-31.  Quellen: UNIX V7 `usr/sys/sys/prim.c` (`cinit`) und `usr/sys/sys/ureg.c` (`sureg`, `estabur`).  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 

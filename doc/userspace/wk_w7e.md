@@ -33,4 +33,4 @@ Gast, sequentiell, nach der Aenderung (Befehle wie im Auftrag):
 
 ## 5. Werkzeug-Aenderungen
 
-`tools/userspace/pipeline.py` (`noopt`-Marke, zweite Runde), `tools/userspace/uspace.py` (`Module`, Flags je Modul), `tools/userspace/as_tabellen.py`, `userspace/as/{link.txt,as.h,as_tab.c}`.  Entfernt: `as_ysplit.py`, `as_y{1,2,3}.c`, `as_tab{1,2}.c`, `as_tabd{1,2,3}.h`.
+`tools/userspace/pipeline.py` (`noopt`-Marke, zweite Runde), `tools/userspace/uspace.py` (`Module`, Flags je Modul), `tools/userspace/as_tabellen.py`, `mutos8000/userspace/as/{link.txt,as.h,as_tab.c}`.  Entfernt: `as_ysplit.py`, `as_y{1,2,3}.c`, `as_tab{1,2}.c`, `as_tabd{1,2,3}.h`.

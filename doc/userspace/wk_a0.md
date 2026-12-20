@@ -8,7 +8,7 @@ die Funktionsliste/Zuordnung ueber `tools/userspace/wk_w0.py` mit von Hand geset
 
 `python3 -I tools/userspace/pipeline.py --check adb` -> `adb: text 21490 data 6264, 123 functions, 21 libc names; OK` (vorher FAIL: Ueberlappung 28, nicht kanonisch 3, Marken mitten im Befehl 19).
 `karte adb --ablegen`: `Einstiege 1213, ungueltig 0, Ueberlappung 0, nicht kanonisch 0, Marken mitten im Befehl 0`; Code **21490 B = der ganze Text** (6677 Befehle); `z8kdis --karte k.txt --pruefen adb.raw`: 27754 Bytes, **0 abweichend**.
-Neu: `userspace/adb/karte_extra.txt` (27 `ohne`, 5 `code`, 8 `dwc`); `k.txt`, `adb.lst` neu erzeugt.
+Neu: `mutos8000/userspace/adb/karte_extra.txt` (27 `ohne`, 5 `code`, 8 `dwc`); `k.txt`, `adb.lst` neu erzeugt.
 
 * **27 `ohne`** (falsche Einstiege aus `--vorschlaege`): 18 Konstanten/Datenwoerter, die in die Mitte eines Befehls fallen (`1C08 2032 2102 210C 225E 2578 2800 2900 3220 3538 3644 382E 3878 3920 3A00 3F20 40A0 41E2`);
   7 Einstiege 2 Byte hinter einem 4-Byte-Befehl (`PUSH @R15,%0004(R14)` u. a.: das zweite Wort wurde als Opcode gelesen: `1500 2400 2846 3820 3A20 3700 2A00`); `1F80` (Mitte von `INC %FFEA(R14),#1`) und `2062` (Mitte von `LD %FFF2(R14),#9` bei `2060`).
@@ -20,7 +20,7 @@ Neu: `userspace/adb/karte_extra.txt` (27 `ohne`, 5 `code`, 8 `dwc`); `k.txt`, `a
 
 ## 2. Funktionen, libc, Modulgrenzen
 
-**Funktionsliste** (`userspace/adb/v7zuordnung.txt`): 93 Funktionen von 0030 bis 4CC7 aus den `call csv`-Einstiegen und Aufrufzielen (`wk_w0.py zuordnung` mit V7-Dateien in Linkreihenfolge, danach von Hand korrigiert:
+**Funktionsliste** (`mutos8000/userspace/adb/v7zuordnung.txt`): 93 Funktionen von 0030 bis 4CC7 aus den `call csv`-Einstiegen und Aufrufzielen (`wk_w0.py zuordnung` mit V7-Dateien in Linkreihenfolge, danach von Hand korrigiert:
 `2B2E`/`2B5E` sind `eqstr`/`length`, nicht `length`/-).  Davor `0000-002F` = `crt0` (48 B, `argc/argv/environ`-Anlauf; libc-Glied).
 
 **Linkreihenfolge** (gemessen am Binary): V7 baut mit `cc -o adb -i *.o`, die Shell sortiert: `access command expr findfn format input main message opset output pcs print runpcs setup sym`.
@@ -220,7 +220,7 @@ V7-Funktionen ohne Gegenstueck im Binary: `opset.c:branch`, `print.c:printfregs`
 
 ## 6. Empfehlung fuer A1 (*Annahme*, begruendet)
 
-1. **Geruest in Linkreihenfolge** unter `userspace/adb/` (`access command expr findfn format input main message opset output pcs print runpcs setup sym`, kein `dummy`), je Datei aus dem V7-Text, Abweichungen mit `/* Differs from V7: ... */`;
+1. **Geruest in Linkreihenfolge** unter `mutos8000/userspace/adb/` (`access command expr findfn format input main message opset output pcs print runpcs setup sym`, kein `dummy`), je Datei aus dem V7-Text, Abweichungen mit `/* Differs from V7: ... */`;
    `opset.c` zunaechst als Platzhalter (8 Funktionen + Tabellen).  **`message.c` ist der leichteste erste Schritt**: reine Daten, Reihenfolge und Texte sind bekannt (V7-Text mit geaendertem `version`, 55FE-5859, 30 `MSG`).
 2. **Zuerst die 71 Funktionen der Klasse *gleich*** je Modul mit `cc -O` bauen und gegen die Karte vergleichen (`fnvergleich.py`): `access`, `input`, `main`, `findfn`, `output` (ohne `printf`), `sym`, `setup`, `runpcs` sind die besten Kandidaten (kleine Funktionen, wenig Formattext).
 3. **Danach die 14 abweichenden** (Hex-Formate, `%8t`, `no floating operations`): `exform` (1274 B), `printtrace` (1962 B), `printf` (692 B) sind die dicken.  `printtrace`/`reglist` brauchen die Registerlage aus A2.

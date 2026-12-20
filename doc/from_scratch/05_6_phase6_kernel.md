@@ -3,7 +3,7 @@
 ## Warum
 
 Der Kernel `mutos_1216` (36352 Byte) wird im Gast **natuerlich** gebaut: 29 C-Module werden mit `xcc -O -XK -c`
-(`dev0` ohne `-O`) uebersetzt, mit 8 eingecheckten Assemblerquellen (`kernel/asm/nat/*.s`) in der **Originalreihenfolge**
+(`dev0` ohne `-O`) uebersetzt, mit 8 eingecheckten Assemblerquellen (`mutos8000/kernel/asm/nat/*.s`) in der **Originalreihenfolge**
 gebunden.  Das Datenlayout des Originals ist die Aneinanderreihung der Objektdaten in Linkreihenfolge; nur fuenf kleine
 Stuecke (`regloc`, eine 12-Byte-Tabelle bei 88D4, der `proctop`-Wert, `icode`/`szicode`, `conptr`/`nlp`) definiert keine
 C-Datei: sie stehen als Assemblermodule `dn0..dn4` an ihrer Stelle.
@@ -12,7 +12,7 @@ Frueher (Host-Weg `gesamtbau.py`) wurden Funktionsstuecke auf dem Wirt aus Objek
 Original-Abbild gelesen -- das Original war Eingabe.  Der Gastbau braucht das nicht: es gibt **keinen Wirt-Schritt
 zwischen Quelle und `ld`-Ergebnis**.
 
-Die Assemblerquellen `kernel/asm/nat/` sind eingecheckte **Quellen** (einmalig mit `kbau.py gen --objekte DIR` aus dem
+Die Assemblerquellen `mutos8000/kernel/asm/nat/` sind eingecheckte **Quellen** (einmalig mit `kbau.py gen --objekte DIR` aus dem
 Original-Abbild erzeugt, nicht Teil des Baus):
 
 | Datei | Inhalt |

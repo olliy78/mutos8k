@@ -31,7 +31,7 @@ die find-Ausgaben (`-name -type -size -perm -mtime -a -o ! \( \) -exec -print`, 
 Nicht getestet: `-user/-group`, `-newer`, `-ok`, `-inum`, `-links`, Fehlermeldungen (stderr).
 
 ## diff und diffh
-`diff` ruft fuer `-h` per `execv("/usr/lib/diffh", ...)` das Hilfsprogramm `diffh`; ohne `-h` wird es nicht gebraucht.  `diffh` ist ein eigenes Programm (`userspace/ergaenzung/diffh/`).
+`diff` ruft fuer `-h` per `execv("/usr/lib/diffh", ...)` das Hilfsprogramm `diffh`; ohne `-h` wird es nicht gebraucht.  `diffh` ist ein eigenes Programm (`mutos-plus/userspace/ergaenzung/diffh/`).
 **`diff -h` im Gast nicht testbar** (gemessen): die Platte `usr` ist voll; `cc -o /usr/lib/diffh` endet mit `ld:/usr/lib/libc.a(strout.o): output error`, `cat /tmp/dh >/usr/lib/diffh` schreibt nur 4096 Byte.  Ausserdem gibt es kein `chmod`.  Der Quelltext wurde nicht auf einen anderen Pfad geaendert.  Auf einem System mit Platz: `diffh` nach `/usr/lib/diffh` installieren (Modus 755).
 Nicht getestet ausserdem: Verzeichnisvergleich (`diff dir1 dir2`; kein `mkdir`/`pr` im Gast).
 

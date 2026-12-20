@@ -44,4 +44,4 @@ CP/A bringt RTC-Unterstuetzung mit: das Lesen und Stellen der Uhr laeuft auf der
 | R1 | Messung: Zeitquelle beim Start, `stime`, Zeitzone der libc, Verhalten von `date` mit Jahren >= 2000 | Befund in diesem Plan |
 | R2 | `mutos_io`: RTC lesen/stellen, Klasse 5 | Debugger-Probe: Nachricht liefert die Emulatorzeit |
 | R3 | Kernel: Zeit beim Start holen, `stime` schreibt zurueck; Schalter fuer feste Zeit | `date` nach dem Boot == RTC (Emulator), Neustart behaelt gestellte Zeit |
-| R4 | Werkzeuge/Doku: ggf. `date` fuer vierstellige Jahre (Abweichung vom V7-Text kommentiert), Eintrag in `doc/plus/abweichungen.md` | Gast-Test |
+| R4 | Werkzeuge/Doku: ggf. `date` fuer vierstellige Jahre (Abweichung vom V7-Text kommentiert), Eintrag in `mutos-plus/doc/abweichungen.md` | Gast-Test |

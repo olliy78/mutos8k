@@ -7,7 +7,7 @@ kennt 624- und 780-KB-Formate, abgeleitet).
 ## 1. Ausgangslage (gemessen, Stand `main`)
 
 * Kernel: Blocktreiber Major 4 `rk` (Postfach), Wurzel `rootdev 0x0402`.  `rkopen` lehnt Einheiten >= 4 ab; `rkstrategy` lehnt Blocknummern >= 0x260 = **608** ab
-  (`kernel/c/rk.c`); `swplo 250`/`nswap 244` auf dem Wurzellaufwerk; `NBUF 20` (`kernel/conf/conf.c`).
+  (`mutos-plus/kernel/c/rk.c`); `swplo 250`/`nswap 244` auf dem Wurzellaufwerk; `NBUF 20` (`mutos-plus/kernel/conf/conf.c`).
 * Postfach: 32-Bit-Blocknummer; `mutos_io` (UDOS) rechnet nur mit 16 Bit (abgeleitet, `doc/mutos_io/analyse.md` §12) -- fuer Disketten ausreichend.
 * Dateisystem: V7-Format, 512-B-Bloecke.  Werkzeuge mit festen Tabellen (Rueckbau Plan 44): `ncheck` BSS 25 770 B, `icheck` 5788 B, `dcheck` 5734 B, `NI` 8,
   `ncheck` `HSIZE` 1103; `mkfs`, `df` sind nicht auf grosse Datentraeger geprueft.
@@ -30,7 +30,7 @@ Alternative 624 KB (16 x 256).  Die Entscheidung faellt in B1 mit Messung der Ge
 | B5 | Datentraegerbau: Wurzel-, cmd-, usr-Disketten im neuen Format (`tools/disks`), Bootdiskette aus Plan 48 | Boot von CP/A mit zweiseitiger Wurzel |
 | B6 | Emulator/DiskTool: MUTOS-Dateisystem auf dem neuen Format (Projekt `a5120emu`, **nicht hier**; Abstimmung) | DiskTool liest/schreibt die neue Wurzel |
 
-Alle Aenderungen in `doc/plus/abweichungen.md`.
+Alle Aenderungen in `mutos-plus/doc/abweichungen.md`.
 
 ## 4. Offene Fragen
 

@@ -1,8 +1,8 @@
 # A2 (Plan 59): Schnittstelle `adb` <-> MUTOS-Kernel gemessen, Header und Funktionen angeglichen
 
 Stand 2026-12-09, Branch `us-adb-a2` (von main `e8206c8`).  Alles *gemessen* (Beleg angegeben), sonst *Annahme*.
-Quellen der Messung: Kernel `kernel/c/{sig,trap,sys1,machdep}.c`, `kernel/h/{user,param,reg,proc}.h`, `kernel/conf/sysent.c`, `kernel/asm/ref/{low,daten}.s`;
-adb-Listing `userspace/adb/adb.lst` (Adressen des Originals), Originalabbild `work/adb.raw`; `include/a.out.h` und `include/signal.h` der Diskette `usr`
+Quellen der Messung: Kernel `mutos8000/kernel/c/{sig,trap,sys1,machdep}.c`, `mutos8000/kernel/h/{user,param,reg,proc}.h`, `mutos8000/kernel/conf/sysent.c`, `mutos8000/kernel/asm/ref/{low,daten}.s`;
+adb-Listing `mutos8000/userspace/adb/adb.lst` (Adressen des Originals), Originalabbild `work/adb.raw`; `include/a.out.h` und `include/signal.h` der Diskette `usr`
 (gelesen mit `uspace.platte_holen`, d. h. `k1520disktool get`).
 
 ## 1. Ergebnis in Kuerze
@@ -21,7 +21,7 @@ adb-Listing `userspace/adb/adb.lst` (Adressen des Originals), Originalabbild `wo
 
 | Wert | Messung | Beleg |
 |---|---|---|
-| Rufnummer, Argumente | 26, **4 Argumente in der Reihenfolge Anfrage, pid, Adresse, Daten** (V7-libc tauscht sie); Rueckgabe = erster Rueckgabewert (R4) | `sysent.c` 26 = `4, 0, ptrace`; `kernel/c/sig.c ptrace`; Listing `_ptrace` 527A: `LDM R0,%0004(R14),#4 ; CLR %7894 ; SC #1A ; JP C,cerror ; LD R2,R4` (`%7894` = `errno`) |
+| Rufnummer, Argumente | 26, **4 Argumente in der Reihenfolge Anfrage, pid, Adresse, Daten** (V7-libc tauscht sie); Rueckgabe = erster Rueckgabewert (R4) | `sysent.c` 26 = `4, 0, ptrace`; `mutos8000/kernel/c/sig.c ptrace`; Listing `_ptrace` 527A: `LDM R0,%0004(R14),#4 ; CLR %7894 ; SC #1A ; JP C,cerror ; LD R2,R4` (`%7894` = `errno`) |
 | Anfragen | `SETTRC 0, RIUSER 1, RDUSER 2, RUREGS 3, WIUSER 4, WDUSER 5, WUREGS 6, CONTIN 7, EXIT 8, SINGLE 9` (alle wie V7) | `procxmt` `case 0..9` in `sig.c`; Aufrufe in `runpcs.c`/`access.c`: `PUSH #0004` (WIUSER) 41F6, `#0009` (SINGLE) 421A, `#0008` (EXIT) 40E6, `#0003` (RUREGS) 455E |
 | Adressierung I/D | **kein getrennter I-Raum**: 1 und 2 lesen dasselbe Wort (`fuword`), 4 und 5 schreiben dasselbe Wort; 4 macht zusaetzlich das Text-Segment beschreibbar (`estabur ..6`) und setzt `XWRIT` | `sig.c procxmt` (`case 1`/`case 2` laufen zusammen, Kommentar "MUTOS: no separate I and D space") |
 | Adressbreite, Wortigkeit | Adresse 16 Bit (`int`), Datum 16-Bit-Wort; Leseanfrage liefert das Wort ab der geraden Adresse; `adb` liest bei ungerader Adresse das Wort bei `adr&~01` und das naechste (`access.c`) | `sig.c ptrace`: `int addr` ("16-bit user addresses"); Listing `access` 0090: `ptrace(pmode,pid,shorten(adr&~01),value)` |
@@ -62,7 +62,7 @@ r8..r14 liegen nicht im Eingangsrahmen, sondern sind die von `csv` (`LDM @R15,R8
 | Wert | Messung | Beleg |
 |---|---|---|
 | Groesse | 0x400 Byte = `USIZE 4` Klicks zu 256 Byte; `ctob(x) = x<<8` | `sig.c core`: `u_count = 0x400`; `procxmt`: `i >= 0x400` verboten; adb `setcor` 47D4/47E6 (`#0400`), `SLL #8` bei 47F0/47FE |
-| von adb gelesene Felder | **nur** `u_tsize` (+0xA8, Listing 47EC `LD R3,%7012` = `corhdr`+0xA8), `u_dsize` (+0xAA, 47FA) und `u_ex[0]` (+0x118, 488E `CP R0,%7082`) | `kernel/h/user.h`; `corhdr` = 6F6A.  `u_ssize` (+0xAC) wird **nicht** mehr gelesen; V7 las es fuer `stksiz` |
+| von adb gelesene Felder | **nur** `u_tsize` (+0xA8, Listing 47EC `LD R3,%7012` = `corhdr`+0xA8), `u_dsize` (+0xAA, 47FA) und `u_ex[0]` (+0x118, 488E `CP R0,%7082`) | `mutos8000/kernel/h/user.h`; `corhdr` = 6F6A.  `u_ssize` (+0xAC) wird **nicht** mehr gelesen; V7 las es fuer `stksiz` |
 | `u_ar0`, `u_signal`, `u_comm` | adb liest sie nicht (Register ueber das Blockende, siehe 2.3) | kein Zugriff im Listing |
 | Kernbild-Aufbau | `core()` schreibt: 0x400 Byte `u`; dann `u_dsize<<8` Byte Datensegment ab Adresse 0; dann Stack von `(gesicherter SP & 0xFF00)` bis 0x10000 | `sig.c core` (0D56): `u_base=&u,u_count=0x400`; `u_count = u_dsize<<8` ab 0; `s = u_ar0[8]&0xFF00 ; u_count = 0-s` |
 | adb-Abbildung | Daten ab 0 (`datmap.b1 = 0`), `f1 = 0x400`; Stack `b2 = 0x10000 - stksiz`, `f2 = 0x400 + e1`; `stksiz = 0x10000 - (SP & 0xFF00)` | Listing `setcor` 4806..4880 (`LDL #00010000 ; endhdr[-5] & FF00 ; SUBL`) |
@@ -82,7 +82,7 @@ r8..r14 liegen nicht im Eingangsrahmen, sondern sind die von `csv` (`LDM @R15,R8
 
 ### 2.6 Signale und Systemrufnummern, die adb benutzt
 
-* Signalnamenstabelle `signals[]` (68F0, 16 Eintraege 0..15) stimmt in Nummer und Namen mit `kernel/h/param.h` ueberein (`SIGHUP 1 ... SIGTRM 15`, `SIGTRC 5` = "trace/BPT", `SIGSEG 11` = "memory fault").  Der Kernel kennt `NSIG 17`, also auch Signal 16; `signals[16]` waere bereits das erste Wort der Schalttabelle von `printtrace` (6910) -- *Befund:* ein Stopp mit Signal 16 druckte Muell (V7 hat dasselbe Verhalten).  `MAXSIG 20` wird nirgends benutzt.
+* Signalnamenstabelle `signals[]` (68F0, 16 Eintraege 0..15) stimmt in Nummer und Namen mit `mutos8000/kernel/h/param.h` ueberein (`SIGHUP 1 ... SIGTRM 15`, `SIGTRC 5` = "trace/BPT", `SIGSEG 11` = "memory fault").  Der Kernel kennt `NSIG 17`, also auch Signal 16; `signals[16]` waere bereits das erste Wort der Schalttabelle von `printtrace` (6910) -- *Befund:* ein Stopp mit Signal 16 druckte Muell (V7 hat dasselbe Verhalten).  `MAXSIG 20` wird nirgends benutzt.
 * Systemrufe in den libc-Gliedern von adb (Listing, `SC #n`) gegen `sysent.c`: exit 1 (`cuexit` 4CD4), fork 2, read 3, write 4, open 5, close 6, wait 7, creat 8, time 13 (0x0D), break 17 (`sbrk`), seek 19 (`lseek`), ptrace 26, sig 48 (`signal` 0x30), ioctl 54 (0x36, `stty`/`gtty`), exece 59 (0x3B, `execl`/`execv`): alle gleich `sysent.c`.
 * Namenstabelle des Disassemblers (`opset`, 64FC, 64 Paare Argumentzahl/Name, 0 = `clearsig`): gegen `sysent.c` verglichen: **61 von 64 gleich** (Nummer und Argumentzahl); Abweichungen nur 31 `stty` und 32 `gtty` (Kernel: `nosys`) und 40 (Tabelle "40" mit 0 Argumenten, Kernel `nosys` mit 1) -- die Namen stammen also aus der V7-Tabelle, nicht aus dem MUTOS-`sysent`.  Fuer A4/A5.
 

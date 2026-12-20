@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/slp.c` (AP H3, Pilot)
+# Herkunft von `mutos8000/kernel/c/slp.c` (AP H3, Pilot)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/slp.c`.  Rundlauf wie in `rundlauf.md`.  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 

@@ -7,7 +7,7 @@ Umsetzung spaeter je Arbeitspaket durch einen Sonnet-5.5-Agenten (Regeln §7).  
 ## 1. Anlass
 
 * Anstehende Kernelaenderungen: Uhr (Plan 50), Festplatte (Plan 51), Fehlerbereinigung (Plan 53 B4/B5), weitere `M8KCFG`-Typen.
-* Plan 54d hat gezeigt (gemessen, `doc/plus/gastbau.md` §16/§17): ein latenter V7-Fehler (`wakeup()`, F8) wird erst sichtbar, wenn sich nur die
+* Plan 54d hat gezeigt (gemessen, `mutos-plus/doc/gastbau.md` §16/§17): ein latenter V7-Fehler (`wakeup()`, F8) wird erst sichtbar, wenn sich nur die
   **Lage** der BSS verschiebt -- ohne jede Codeaenderung.  Gefunden hat ihn zufaellig der Swap-Lasttest.  Der Satz muss solche Fehler gezielt treffen.
 * Bestand (abgeleitet aus `tools/plus/gastbau.py` `TESTS`/`bewerten`, `tests/test_plus_*.py`): die Arbeitstests b1..b11 + `pstat -p/-i/-f`
   pruefen vor allem "Shell, `cc`, `ls`, `ps` laufen"; Prozessverwaltung, Signale, Pipes, Dateisystemgrenzen, Fehlerpfade und Einhaengen sind nicht
@@ -18,7 +18,7 @@ Umsetzung spaeter je Arbeitspaket durch einen Sonnet-5.5-Agenten (Regeln §7).  
 1. **Differenztest gegen den Originalkernel.**  Der Ist-Stand ist das Verhalten des **originalen `mutos_1216`**, gestartet ueber CP/A
    (`cpa_lauf.boot`, laeuft heute, `test_plus_cpa_lang.py`).  Jeder Test hat eine eingecheckte **Soll-Ausgabe**, aufgenommen mit dem Originalkernel.
    Ein geaenderter Kernel muss dieselbe (normalisierte) Ausgabe liefern.  Gewollte Unterschiede (Bootmeldung, `uname`, `swplo`/`nswap` bei Typ 3,
-   behobene Fehler F4/F5/F7/F8 ...) stehen als **eigene Soll-Datei je Kernelstand** mit Begruendung und Verweis auf `doc/plus/abweichungen.md`.
+   behobene Fehler F4/F5/F7/F8 ...) stehen als **eigene Soll-Datei je Kernelstand** mit Begruendung und Verweis auf `mutos-plus/doc/abweichungen.md`.
 2. **Ein Boot, viele Tests.**  Der Boot kostet Wanduhr; Tests laufen als Folge von Shellbefehlen in **einer** Gastsitzung
    (`gast_befehle`/`gastlauf.lauf`, Marken `fertigN`).  Ein Test darf den Folgenden nicht stoeren (eigenes Verzeichnis, aufraeumen).
 3. **Testprogramme vorgebaut.**  Kernelnahe Pruefungen brauchen kleine C-Programme (Systemaufrufe direkt, Rueckgabewert und `errno` ausgeben).
@@ -35,8 +35,8 @@ Umsetzung spaeter je Arbeitspaket durch einen Sonnet-5.5-Agenten (Regeln §7).  
 
 ## 3. Grundumfang (Testkatalog, Gruppen)
 
-Kernelgroessen, gegen die die Grenztests laufen (gemessen aus `kernel/h/param.h`): NPROC 30, MAXUPRC 15, NOFILE 20, NFILE 50, NINODE 50,
-NBUF 20, NMOUNT 5, NCALL 9, NSIG 17, HZ 50.  Systemaufrufe: `kernel/conf/sysent.c` (64 Eintraege, davon 15 `nosys` und 3 `nullsys`, gemessen R0; R0 prueft die Zahlen).
+Kernelgroessen, gegen die die Grenztests laufen (gemessen aus `mutos-plus/kernel/h/param.h`): NPROC 30, MAXUPRC 15, NOFILE 20, NFILE 50, NINODE 50,
+NBUF 20, NMOUNT 5, NCALL 9, NSIG 17, HZ 50.  Systemaufrufe: `mutos-plus/kernel/conf/sysent.c` (64 Eintraege, davon 15 `nosys` und 3 `nullsys`, gemessen R0; R0 prueft die Zahlen).
 
 | Gruppe | Inhalt (Grundumfang) | Stufe |
 |---|---|---|
@@ -54,7 +54,7 @@ NBUF 20, NMOUNT 5, NCALL 9, NSIG 17, HZ 50.  Systemaufrufe: `kernel/conf/sysent.
 | **KONS** | nach den schreibenden Tests: `sync`, dann `icheck`/`dcheck` (und `fsck`, Plan 45) auf jedem beschriebenen Dateisystem ohne Befund; zweiter Boot von denselben Disketten, Dateien noch da | 2 |
 | **TYPEN** | Wurzel auf Typ 1, 2, 3 (je ein Boot, Teilmenge BOOT+FS+KONS) | 2 |
 | **BAU** | Selbstbau-Fixpunkt (`gastbau.py fixpunkt`, heute `test_plus_selbstbau.py -k lang`) | 3 |
-| **LAGE** | Lagevariation: denselben Kernel mit verschobener BSS/Daten (Auffuellung in `kernel/plus/daten.c` um 2, 16, 64, 256 B) bauen und Stufe 1 + SWAP laufen lassen -- die Methode, die F8 sichtbar gemacht haette | 3 |
+| **LAGE** | Lagevariation: denselben Kernel mit verschobener BSS/Daten (Auffuellung in `mutos-plus/kernel/asm/daten.c` um 2, 16, 64, 256 B) bauen und Stufe 1 + SWAP laufen lassen -- die Methode, die F8 sichtbar gemacht haette | 3 |
 | **LAST** | Userspace als Last: die Gasttests der V7-Ergaenzungen (`erg.py`) und `xccalle`-Teilmenge mit dem Kandidatenkernel | 3 |
 
 Zeitziele (*Annahme*, R4/R5 messen): Stufe 1 hoechstens 10 Min. Wanduhr (ein Boot), Stufe 2 hoechstens 45 Min. (mehrere Boots, parallel),
@@ -70,18 +70,18 @@ Stufe 3 einige Stunden (parallel, im Hintergrund).
   `kregress.py soll --kernel original` nimmt die Soll-Ausgaben neu auf (nur bewusst, Diff wird committed und begruendet).
 * pytest-Huelle `tests/test_plus_kregress.py`: Stufe 0 immer; Stufe 1/2 mit `K1520_PLUS=1`, Kernel aus `K1520_PLUS_KERNEL` (sonst frisch gebaut).
 * Regel fuer `CLAUDE.md`/Plan 47 (nach R7): nach jeder Kerneländerung Stufe 1, vor dem Commit eines Kernelstands Stufe 2, vor Merge/Auslieferung
-  Stufe 3.  Ersetzt die heutige Aufzaehlung in `doc/plus/naechste_schritte.md` §4 (Swap-Lasttest, Rundlauf, Fixpunkt, `build.py --check`).
+  Stufe 3.  Ersetzt die heutige Aufzaehlung in `mutos-plus/doc/naechste_schritte.md` §4 (Swap-Lasttest, Rundlauf, Fixpunkt, `build.py --check`).
 
 ## 5. Ablage
 
 ```
 tools/plus/kregress.py          Laeufer: Katalog lesen, Disketten zusammenstellen, Gastlauf(e), normalisieren, vergleichen, Bericht
 tools/plus/kregress_katalog.py  Katalog als Python-Daten (Name, Gruppe, Stufe, Befehle, benoetigte Dateien, Normalisierung, seit/Plan)
-userspace/kregress/src/*.c      Testprogramme (K&R, Englisch, ASCII; eine Zeile Ausgabe je Pruefung)
-userspace/kregress/fertig/      im Gast gebaute Binaerdateien + .quelle (sha256 der Quelle)
+mutos-plus/userspace/kregress/src/*.c      Testprogramme (K&R, Englisch, ASCII; eine Zeile Ausgabe je Pruefung)
+mutos-plus/userspace/kregress/fertig/      im Gast gebaute Binaerdateien + .quelle (sha256 der Quelle)
 tests/kregress/soll/<referenz>/<test>.txt   Soll-Ausgaben (normalisiert); <referenz> = original, plus (gewollte Abweichungen)
 tests/test_plus_kregress.py     pytest-Huelle
-doc/plus/kregress.md            Beschreibung, Abdeckungsmatrix (Systemaufruf x Test), Messwerte, Aufnahme-Protokoll der Soll-Dateien
+mutos-plus/doc/kregress.md            Beschreibung, Abdeckungsmatrix (Systemaufruf x Test), Messwerte, Aufnahme-Protokoll der Soll-Dateien
 ```
 
 ## 6. Erweiterungsregel (verbindlich fuer kuenftige Plaene)
@@ -95,14 +95,14 @@ Jeder Plan, der den Kernel aendert, enthaelt ein AP "Regression": welche Tests n
 
 ## 7. Arbeitspakete
 
-Regeln fuer die Agenten wie Plan 47 §6 (Lesen vor Handeln, nicht anfassen: `kernel/asm/ref/`, `tools/kernel/gesamtbau.py`, `tools/kernel/gast_as.py`,
+Regeln fuer die Agenten wie Plan 47 §6 (Lesen vor Handeln, nicht anfassen: `mutos8000/kernel/asm/ref/`, `tools/kernel/gesamtbau.py`, `tools/kernel/gast_as.py`,
 `tools/userspace/uspace.py`, `original/`, `disks/`; Gastlaeufe im Hintergrund mit Frist = 2 x erwartete Dauer, nie mit `sleep` pollen;
 Arbeitsordner `/tmp/mplus/r<N>/`, danach nur eigene Dateien entfernen; Abnahme nicht aufweichen, nach drei Anlaeufen anhalten und melden;
 ein Commit je AP mit Betreff `Plan 60 R<N>: ...`, Schnelltests gruen; kein Push).  Ein Agent zugleich; ich pruefe vor dem naechsten AP.
 
 | AP | Inhalt | Gastlauf | Abnahme |
 |---|---|---|---|
-| **R0** | **Bestand und Matrix:** vorhandene Kerneltests (alle `tests/test_plus_*`, `gastbau.TESTS`) mit Inhalt, Dauer, Boot-Art erfassen; Systemaufrufe aus `sysent.c` und Grenzwerte aus `param.h` gemessen auflisten; Abdeckungsmatrix (Aufruf x vorhandener Test); welche Programme fuer die Tests auf den Disketten liegen (`icheck`, `dcheck`, `dd`, `fsck`, `su`). | nein | `doc/plus/kregress.md` §1-§2 |
+| **R0** | **Bestand und Matrix:** vorhandene Kerneltests (alle `tests/test_plus_*`, `gastbau.TESTS`) mit Inhalt, Dauer, Boot-Art erfassen; Systemaufrufe aus `sysent.c` und Grenzwerte aus `param.h` gemessen auflisten; Abdeckungsmatrix (Aufruf x vorhandener Test); welche Programme fuer die Tests auf den Disketten liegen (`icheck`, `dcheck`, `dd`, `fsck`, `su`). | nein | `mutos-plus/doc/kregress.md` §1-§2 |
 | **R1** | **Rahmen:** `kregress.py` + Katalog + Normalisierung + Bericht + Stufe 0; Boot ueber CP/A (`cpa_lauf`), Disketten wie `gastbau.testdateien`; Gruppe ALT (b1..pf) in den Katalog uebernehmen, `bewerten` als Uebergangsregel bis Soll-Dateien da sind. | ja, ~5 Min. | Stufe 1 (nur ALT) gruen mit Originalkernel und aktuellem Plus-Kernel; Stufe-0-Tests gruen; pytest-Huelle |
 | **R2** | **Testprogramme I:** Gruppen PROC, SIG, PIPE, MEM als C-Programme; Gastbau mit Original-`cc` nach `fertig/` (Werkzeug `kregress.py bauen`, Muster `erg.py`); Stufe-0-Pruefung Quelle == `fertig`. | ja | Programme laufen im Gast mit dem Originalkernel, jede Zeile erklaert (in `kregress.md`) |
 | **R3** | **Testprogramme II:** Gruppen FS, DEV (Stufe-1-Teil), BOOT. | ja | wie R2 |
@@ -129,6 +129,6 @@ Regel fuer den Alltag traegt; Stufe 3 ist teuer und kann danach folgen.  Nach R4
 | R2 | erledigt | 2026-12-11 | (siehe git log) |
 | R3 | erledigt | 2026-12-11 | (siehe git log) |
 | R4 | erledigt  | 2026-12-11 | (siehe git log) |
-| R5 | erledigt 2026-12-11 | Stufe 2 (48 Tests Original / 60 Plus), Soll `original` + `plus` zweimal gleich; Original 422 s, Plus-54d 474 s, 0 Abweichungen | `doc/plus/kregress.md` §9 |
-| R6 | erledigt 2026-12-12 | Stufe 3 gruen mit Plus-54d: 81 Tests, 0 Abweichungen, 2653 s (mit Bauten der Varianten ~63 Min.); BAU (Fixpunkt K1=K2=fb5e0d40), LAGE (pad2/16/64/256 je 44 Tests gleich; Kontrolle f8lage rot im neuen Job `la`), LAST (59 erg + 11 xcc ok); Frist je Befehl (Haenger statt 25-45 Min.: `kreg-link` nach 203 s) | `doc/plus/kregress.md` §11 |
-| R7 | erledigt 2026-12-12 | 9 verdorbene Kernel (`gastbau.py bauen --var`), alle gefunden: 6 in Stufe 1, 3 (F8, NOFILE, umount) erst in Stufe 2; F8 nur schwach (Swap-Last bleibt gruen, Lagevariation = R6); Regel §4 in `CLAUDE.md`, Plan 47 §2, `naechste_schritte.md` §4 eingetragen | `doc/plus/kregress.md` §10 |
+| R5 | erledigt 2026-12-11 | Stufe 2 (48 Tests Original / 60 Plus), Soll `original` + `plus` zweimal gleich; Original 422 s, Plus-54d 474 s, 0 Abweichungen | `mutos-plus/doc/kregress.md` §9 |
+| R6 | erledigt 2026-12-12 | Stufe 3 gruen mit Plus-54d: 81 Tests, 0 Abweichungen, 2653 s (mit Bauten der Varianten ~63 Min.); BAU (Fixpunkt K1=K2=fb5e0d40), LAGE (pad2/16/64/256 je 44 Tests gleich; Kontrolle f8lage rot im neuen Job `la`), LAST (59 erg + 11 xcc ok); Frist je Befehl (Haenger statt 25-45 Min.: `kreg-link` nach 203 s) | `mutos-plus/doc/kregress.md` §11 |
+| R7 | erledigt 2026-12-12 | 9 verdorbene Kernel (`gastbau.py bauen --var`), alle gefunden: 6 in Stufe 1, 3 (F8, NOFILE, umount) erst in Stufe 2; F8 nur schwach (Swap-Last bleibt gruen, Lagevariation = R6); Regel §4 in `CLAUDE.md`, Plan 47 §2, `naechste_schritte.md` §4 eingetragen | `mutos-plus/doc/kregress.md` §10 |

@@ -12,7 +12,7 @@ Werkzeug: `tools/userspace/w9c.py` (umgebaut; die Vier-Laufwerke-Teile von W9c1 
 | C | `/dev/rk2`, `/` | Original-`root` (vom Kernel festgelegt: `rootdev = swapdev = 0402`) |
 
 * Die Reihenfolge A/B/C funktioniert ohne Aenderung: der Lader steckt in A, wird ausgeworfen, dann `mount A usr`, `mount B arbeit`, `mount C root` im Debugger, im Gast `/etc/mount /dev/rk0 /usr; /etc/mount /dev/rk1 /tmp`.  Bootet mit `--laufwerke K5601,K5601,K5601` (drei Laufwerke) ohne Befund (`sitzung()` in `w9c.py`).
-* **Wie `cc` sein `/tmp` waehlt:** fest im Programm, `userspace/cc/cc.c`: `tmp0 = copy("/tmp/ctm0XXXXXX")`; kein Schalter, keine Umgebungsvariable.  Daher wird die Arbeitsdiskette **selbst auf `/tmp` eingehaengt** (die Zwischendateien `ctm0..5` liegen damit auf der Arbeitsdiskette).  Die Wurzel (40 KB frei) wird nie beschrieben.
+* **Wie `cc` sein `/tmp` waehlt:** fest im Programm, `mutos8000/userspace/cc/cc.c`: `tmp0 = copy("/tmp/ctm0XXXXXX")`; kein Schalter, keine Umgebungsvariable.  Daher wird die Arbeitsdiskette **selbst auf `/tmp` eingehaengt** (die Zwischendateien `ctm0..5` liegen damit auf der Arbeitsdiskette).  Die Wurzel (40 KB frei) wird nie beschrieben.
 * Eine frische Arbeitsdiskette (26x128 MFM, ca. 60 Inodes) hat **228 KB frei**; 152 Inodes (Vorgabe) 236 KB; je 16 Inodes ein Block.  Inodes muessen **grosszuegig** sein: `sh` hat mit zu knappen Inodes (zusaetzlich 3 Dateien je libc-Glied: `.s`, `.err`, `.o`) im Gast `Can't create temp` / `Write error on temp` geliefert (147 Dateien belegt, 66 vorgesehen + 24 + ...).  Jetzt `inodes_fuer(d, 60 + 3*Glieder)`; die Inode-Tabelle kostet 2 KB je 64 Inodes, das ist billig gegen den Fehlschlag.
 * Aufbau der Arbeitsdiskette (Wurzelverzeichnis = `/tmp` im Gast): `xcc` (0755), `c2x` (0755, **die** Variante des Programms, eine Kopie; bei mehreren Varianten `v/VAR` + Platzhalter), `ar` (Originalbinary von `cmd`, 0755), `bau` (`sh /tmp/bau NAME..`), `fertig1..8`, `fertigs` (Endmarken fuer den Debugger), `o/` (Ergebnisse), `ia/` (Quellen der A-Glieder aus `libc_alt/init`, einmal je Diskette), `NAME/` (Quellen, Header, `mk`, `mklib`, `s/` mit den G-Gliedern).  Ablauf: `sh /tmp/bau NAME` -> `mklib` (libc_alt) -> `mk` (xcc/cc je Modul, Link).
 * **Kein Binaerpatch mehr:** `xcc` wird im Gast gebaut (Abschnitt 4).
@@ -55,14 +55,14 @@ Werkzeug: `tools/userspace/w9c.py` (umgebaut; die Vier-Laufwerke-Teile von W9c1 
 `lib_dateien()`: je Glied der Datei `userspace/libc_alt/NAME.members` in Archivreihenfolge
 
 * `src=G`: `as -u NAME/s/M.s` (Luecken-Glied, Quelle `userspace/libc_alt/NAME/M.s`),
-* `src=A`: `as -u ia/M.s` (die aus `init` rueckgebaute Quelle `userspace/libc_alt/init/M.s`, **einmal je Diskette** in `ia/`; sonst waeren es 892 KB statt 26 KB ueber alle Programme),
+* `src=A`: `as -u ia/M.s` (die aus `init` rueckgebaute Quelle `mutos8000/userspace/libc_alt/init/M.s`, **einmal je Diskette** in `ia/`; sonst waeren es 892 KB statt 26 KB ueber alle Programme),
 * `src=S`: `ar x /usr/lib/libc.a M.o` (Glied der mitgelieferten libc auf `/usr`; wird nicht neu gebaut, auch `libc_alt.py bau` nimmt dieses Objekt),
 
 dann `ar r ../libc_alt0.a M1.o M2.o ...` mit dem **Original-`ar`** (aus `cmd`, 0755 auf der Arbeitsdiskette).  Gemessen:
 
 | Programm | Gastzeit (nur Bibliothek) | Glieder | Ergebnis |
 |---|---|---|---|
-| ls | 96 s | 34 (8 S, 21 A, 5 G) | alle 34 Glieder **gleich** dem Host-Archiv `userspace/libc_alt/ls/libc_alt.a`, gleiche Reihenfolge; Gesamtdatei 17730 B = 17730 B, **nur die Zeitstempelfelder der Archivkoepfe** (je Glied 5 Bytes, 170 Bytes) weichen ab (Gast-Datum statt `0x1F02A970`) |
+| ls | 96 s | 34 (8 S, 21 A, 5 G) | alle 34 Glieder **gleich** dem Host-Archiv `mutos8000/userspace/libc_alt/ls/libc_alt.a`, gleiche Reihenfolge; Gesamtdatei 17730 B = 17730 B, **nur die Zeitstempelfelder der Archivkoepfe** (je Glied 5 Bytes, 170 Bytes) weichen ab (Gast-Datum statt `0x1F02A970`) |
 | sh | 100 s | 29 (11 S, 18 A, 0 G) | ebenso, 3820 B = 3820 B, 145 Bytes Zeitstempel |
 
 * **Erster Versuch (aus den eigenen `.s` des Programms fuer *alle* Glieder, ohne `init`/`libc.a`)**: 18 von 34 Gliedern bei `ls` (13 von 29 bei `sh`) wichen ab (teils auch die Laenge): die aus dem Programmabbild gewonnenen `.s` der A- und S-Glieder uebersetzen sich nicht zum gleichen Objekt wie die Glieder von `init`/`libc.a`.  Deshalb die Dreiteilung oben.
@@ -71,8 +71,8 @@ dann `ar r ../libc_alt0.a M1.o M2.o ...` mit dem **Original-`ar`** (aus `cmd`, 0
 
 ## 4. `xcc` im Gast gebaut (gemessen)
 
-* `userspace/cc/cc.c` hat im `#ifdef XCC`-Teil jetzt `#ifdef C2XPATH  char pass2x[20] = C2XPATH;  #else  ... "/usr/lib/c2x" #endif`.  Ohne `-DXCC` ist der Quelltext **unveraendert** (`xcc.py tokcheck`: Token-MD5 `f68f27e7...` OK, mit `-DXCC` abweichend wie erwartet).  Das W9c1-`patch_xcc` ist entfernt.
-* Gastbefehl (`xccsrc/mk`): `cc -O -s -DXCC '-DC2XPATH="/tmp/c2x"' -o o/xcc /tmp/xccsrc/cc.c` mit dem **Original-`cc`/`c2`** (kein Modell).  Gastzeit **54 s**; Ergebnis **8248 B** (`w9c.py xcc`, Ablage `userspace/w9c/work/xcc_gast`).  Anders als das Modellprodukt `xcc_c2_s.bin` (6890 B) ist es das Erzeugnis des echten `c2`, daher groesser; es braucht nur zu **funktionieren**.
+* `mutos8000/userspace/cc/cc.c` hat im `#ifdef XCC`-Teil jetzt `#ifdef C2XPATH  char pass2x[20] = C2XPATH;  #else  ... "/usr/lib/c2x" #endif`.  Ohne `-DXCC` ist der Quelltext **unveraendert** (`xcc.py tokcheck`: Token-MD5 `f68f27e7...` OK, mit `-DXCC` abweichend wie erwartet).  Das W9c1-`patch_xcc` ist entfernt.
+* Gastbefehl (`xccsrc/mk`): `cc -O -s -DXCC '-DC2XPATH="/tmp/c2x"' -o o/xcc /tmp/xccsrc/cc.c` mit dem **Original-`cc`/`c2`** (kein Modell).  Gastzeit **54 s**; Ergebnis **8248 B** (`w9c.py xcc`, Ablage `mutos8000/userspace/w9c/work/xcc_gast`).  Anders als das Modellprodukt `xcc_c2_s.bin` (6890 B) ist es das Erzeugnis des echten `c2`, daher groesser; es braucht nur zu **funktionieren**.
 * Beweis: `echo` (2168 B) und `ls` (8260 B), `xcc -O -s -X..` mit `/tmp/c2x`, **beide BYTE-IDENTICAL** (zuerst mit dem mitgelieferten libc_alt0.a: 36 s bzw. 60 s; dann mit Gast-libc_alt, s. o.).  Ebenso `sh` und `c1` (Abschnitt 2), also mit mehreren `-X`-Bloecken und den Varianten `c2xc1`.
 * *Annahme / offen:* `xcc` wird fuer jede Diskette vom Host kopiert; im reinen Gast-Ablauf muss ein Lauf `xcc` zuerst bauen (54 s) und die Datei auf die weiteren Arbeitsdisketten bringen -- derselbe Host-Schritt wie bei den Objekten.
 
@@ -83,7 +83,7 @@ dann `ar r ../libc_alt0.a M1.o M2.o ...` mit dem **Original-`ar`** (aus `cmd`, 0
 * **Gruppendisketten (mehrere Programme derselben `c2x`-Variante nacheinander, jedes baut nach dem Link seine Objekte/Quellen weg): 19 Disketten** fuer 50 Programme (z. B. `ar cat chmod chown`; `clri cp date df echo hex`; ...; `sh`, `cc`, `convert`, `ed`, `ld`, `c0` je allein).  Die Packung ist grob (der Platz der Quellen nach dem Bau wird nicht wiederverwendet, die Programme duerfen nur mit gleicher Variante zusammen).
 * **Stufenprogramme (kein Einzelplatz): `c1` (3 Stufen gemessen), `c2` (Bedarf 337 KB; sein groesstes Modul hat 44 KB Quelle, ein `cc -c` dieses Moduls haette ca. 160 KB Temp-Spitze: **dort muss die Durchgangsfolge von Hand mit Abschneiden gefahren werden**, `mk_script` kennt sie nur fuer Einzeldateien), `as` (291 KB), `cpp` (240), `adb` (240)**: je 2-4 Stufen, *Annahme* zusammen **12 bis 14 Disketten**.
 * libc_alt braucht keine eigene Diskette: die G-Quellen aller 55 Programme sind 287 KB, die A-Quellen 26 KB einmal je Diskette, die S-Glieder liegen auf `/usr`; sie sind in obigen Zahlen enthalten.
-* **Summe 55 Programme: etwa 31 bis 33 Arbeitsdisketten** (W9c1 hatte 15 mit je einer Diskette fuer Quellen **und** getrenntem `/tmp`; der Preis des dritten Laufwerks ist also gut das Doppelte).  Kernel (`kernel/c` 249 KB + `kernel/h` 49 KB + `c2xk` 25 KB + Assembler-Referenz): *Annahme* 5 bis 6 weitere (je Modulgruppe eine Diskette mit Temp-Platz, Link/`as` auf der letzten); nicht gemessen.
+* **Summe 55 Programme: etwa 31 bis 33 Arbeitsdisketten** (W9c1 hatte 15 mit je einer Diskette fuer Quellen **und** getrenntem `/tmp`; der Preis des dritten Laufwerks ist also gut das Doppelte).  Kernel (`mutos8000/kernel/c` 249 KB + `mutos8000/kernel/h` 49 KB + `c2xk` 25 KB + Assembler-Referenz): *Annahme* 5 bis 6 weitere (je Modulgruppe eine Diskette mit Temp-Platz, Link/`as` auf der letzten); nicht gemessen.
 
 ## 6. Was W9c2b tun muss
 

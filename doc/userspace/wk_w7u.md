@@ -5,7 +5,7 @@ Die Gastlaeufe gingen ueber das Budget von vier Laeufen (Lauf 2 lief in das Zeit
 
 ## 1. Werkzeug
 
-* `asgegen.py lauf` neu: `--kern MOD...` (Kernel-Quellen `kernel/asm/ref/MOD.s`, Eingabe `k_MOD`), `--only MOD...` (nur diese Module der
+* `asgegen.py lauf` neu: `--kern MOD...` (Kernel-Quellen `mutos8000/kernel/asm/ref/MOD.s`, Eingabe `k_MOD`), `--only MOD...` (nur diese Module der
   `--prog`-Programme uebersetzen), `--nodiag` (ohne `d_*`), `--asx2 FILE` (zweites `as` von uns in derselben Sitzung, `X.m`; `auswerten` meldet es
   als eigene Zeile `asx2 ...`). Neue Kleinstfaelle `d_k1..d_k7` (je eine Schluesselwort-Deklaration hinter Kopf wechselnder Laenge).
 * Fehler im Werkzeug (gemessen): (a) Die Tastatur-/tty-Zeile des Gastes fasst weniger als ca. 240 Zeichen; mit drei `as`-Laeufen in einem Befehl
@@ -44,7 +44,7 @@ gegenueber dem Original wurde nicht gefunden, also auch nichts zu beheben.
   `xorb rhN,rhN`, 5x, +10 Byte = 21620 gegen 21630 Byte Text), `R42` (1x). Jede abweichende Zeile im Zusammenhang gelesen (`as_lex.s` 64/342/703 `ld _yytchar`, `as_code.s` 1686, `as_dir.s` 513/567, `as_expr.s` 473/511, `as_y.s` 2284, `as_tab.s` 3087):
   in allen Faellen steht im anderen Register eine Kopie desselben Wertes, bzw. das ueberzaehlige `xorb` loescht ein Byteregister, das nur als Wort gelesen wird. Befehlsfolgen sind also gleichwertig.
 * Untersucht und als Ursache **ausgeschlossen**: (1) Layout/Bibliothek (`neu_alt` = `neu`, s. o.); (2) die Hashtabelle `loc2[3202]` in `main` liegt auf dem Stack und wird nicht geloescht; das Original tut dasselbe
-  (`SUB R15,#0D4A`, dann sofort `hashini`), und der Kernel loescht bei `exec` das ganze 256-Click-Segment (`kernel/c/sys1.c` Zeile 304), der Stack ist also null; (3) `gcc -O2 -Wmaybe-uninitialized` auf alle
+  (`SUB R15,#0D4A`, dann sofort `hashini`), und der Kernel loescht bei `exec` das ganze 256-Click-Segment (`mutos8000/kernel/c/sys1.c` Zeile 304), der Stack ist also null; (3) `gcc -O2 -Wmaybe-uninitialized` auf alle
   `as_*.c`: nur `fa/fb` (`iniput`) und `r9/r10` (`mkpair`), jeweils im Fehlerzweig direkt vor `fatal()`/Fehlermeldung.
 * *Annahme*: Der W7s-Befund ging auf einen anderen Stand der damals gebauten `neu.bin` zurueck (die kopierten Arbeitsdateien waren dort mehrfach veraltet, vgl. `wk_w7s.md` Abschnitt 4.2); belegen laesst sich das nicht,
   die damalige Datei ist nicht mehr vorhanden. Es wurde **keine Quelle geaendert** (ohne Befund kein erfundener Eingriff).

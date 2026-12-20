@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/rk.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/rk.c` (AP H5)
 
 Stand 2026-10-31.  Quellen: UNIX V7 `usr/sys/dev/sys.c`, `mem.c`, `rk.c`.  Alle Zahlen **gemessen** (Ebene abs), sofern nicht als *angenommen* markiert.
 

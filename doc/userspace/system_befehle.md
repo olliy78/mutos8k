@@ -1,7 +1,7 @@
 # Systembefehle /bin/login, /etc/getty, /etc/mount, /etc/umount (Branch us-system)
 
 Alles *gemessen* (Pipeline `doc/userspace/pipeline.md`, `alles NAME --c2emu`), soweit nicht als *Annahme* markiert.
-Quellen: `userspace/{login,getty,mount,umount}/NAME.c`; Karte/Listing/Namen daneben.  Hippe-Sammlung (TUHS) nur als
+Quellen: `mutos8000/userspace/{login,getty,mount,umount}/NAME.c`; Karte/Listing/Namen daneben.  Hippe-Sammlung (TUHS) nur als
 Vergleichsreferenz ("grosse Uebereinstimmung"), nie als Urheber.
 
 ## Ergebnis
@@ -27,7 +27,7 @@ c2-Regeln fuer getty: R1 3x, R2 2x, R4 1x, R8 1x, R9 1x (siehe unten; Nummern na
 Strukturgleich mit V7; Abweichungen D1-D3 im Quellkopf: Loeschzeichen DEL und `^U` (V7 `#`, `@`), Deklarationsreihenfolge (Datenlage), `"password:"`
 statt `"Password:"` und keine Meldung `Login incorrect`.  Das Programm bindet `getpass`, `crypt`, `execlp`, `fopen` ... aus einer alten `libc.a`;
 die Funktion `getpass` (04FA, V7 `stdio/getpass.c`) liegt vor dem ersten starken Treffer; sie zaehlte frueher zum "Eigencode" (deshalb 406 statt 504 Befehle) und ist inzwischen als libc-Glied gefuehrt.
-Handnamen in `userspace/login/namen.txt` (*Annahme* der Namen, Adressen gemessen).  V7-`login.c` im Gast: 23 Bloecke (`'#'`/`'@'`, `Login incorrect`, Datenreihenfolge).
+Handnamen in `mutos8000/userspace/login/namen.txt` (*Annahme* der Namen, Adressen gemessen).  V7-`login.c` im Gast: 23 Bloecke (`'#'`/`'@'`, `Login incorrect`, Datenreihenfolge).
 
 ## mount / umount
 V7-Text reicht unveraendert.  Die Fehlertexte stammen aus `perror` (`sys_errlist`, 35 Eintraege, `Unknown error`) der libc.

@@ -40,7 +40,7 @@ Befehle je Programm (Bau und Beweis):
 `cmp`: `endopen`; `od`: `rdwr endopen`; `df`: keine; `rm`: `execvp sleep`; `mv`: keine; `who`: `fgets rdwr endopen atoi ctime`.  Handeingriffe:
 
 * **cmp**: `members_auto` nimmt das datenreine Glied `ctype_` (130 Byte `_ctype_`) nur fuer `atof` auf; `cmp` benutzt `isdigit()`.  Folge: die Datenfenster von `doprnt`/`data` lagen 0x48 Byte zu weit hinten
-  (`quelle`: `printf: direct address 1108 in no member`).  `userspace/libc_alt/cmp.members.zusatz`: `doprnt data=10AE:10FA`, `data data=10FA:119C`, `+ ctype_ 0CCA 0CCA data=119C:121E`
+  (`quelle`: `printf: direct address 1108 in no member`).  `mutos8000/userspace/libc_alt/cmp.members.zusatz`: `doprnt data=10AE:10FA`, `data data=10FA:119C`, `+ ctype_ 0CCA 0CCA data=119C:121E`
   (Werkzeug unveraendert; Daten des Originals: `null` bei 10F4, `_iob` ab 10FA, Typtabelle ab 119C).
 * **df, rm**: `doprnt` ist die 474-Byte-Fassung (`LD R4,R2` statt `EXTSL RQ4`, wie `dcheck`/`ncheck`/`mkfs`); die Sprungtabellen-Einstiege liegen 2 Byte spaeter als automatisch erzeugt
   (`df.members.zusatz`: `code=03E4,03EA,0400`, `rm.members.zusatz`: `code=0792,0798,07AE`), sonst `quelle`: `z8kdis left data words in the code`.

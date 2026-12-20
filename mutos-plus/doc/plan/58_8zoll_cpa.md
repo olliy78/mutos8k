@@ -1,13 +1,13 @@
 # Plan 58: 8-Zoll-Laufwerke unter CP/A (`mutos-plus`)
 
 Stand 2026-12-09.  Auftrag des Projektinhabers.  Reihenfolge: nach Plan 54 (K6.5, K8), **vor** Plan 57 F6 (Formatieren in FM).
-**Z1-Z4 erledigt im Emulator 2026-12-09** (Ergebnis, Messwerte und Grenzen: `doc/plus/cpa.md` §15, `tests/test_plus_cpa_acht.py`); **offen:** Erprobung an der echten Maschine (Lade-ROM unbekannt, nur `ul4` im Emulator), Anpassung von `bau_cpa.py` im Emulatorprojekt, Variante 3 x MF3200 (nicht gebaut).
+**Z1-Z4 erledigt im Emulator 2026-12-09** (Ergebnis, Messwerte und Grenzen: `mutos-plus/doc/cpa.md` §15, `tests/test_plus_cpa_acht.py`); **offen:** Erprobung an der echten Maschine (Lade-ROM unbekannt, nur `ul4` im Emulator), Anpassung von `bau_cpa.py` im Emulatorprojekt, Variante 3 x MF3200 (nicht gebaut).
 
 ## 1. Ausgangslage (gelesen, unter CP/A nichts erprobt)
 
 * Das ausgelieferte MUTOS lief mit 3 x MF3200 (8", FM): Format 0 = 26 x 128, 77 Spuren, Disketten `*_fm` (`doc/plan/39_mutos8000.md` Zeilen 31-38, 102).  Auch gemischt: A: MF3200, B:-D: K5601.
 * Aufzeichnung haengt am Laufwerk: MF3200 nur FM, K5601 nur MFM.  Die Variante 8 x 512 ist nur fuer K5601 belegt.
-* Unsere CP/A-Systemdiskette ist auf 4 x K5601 gebaut (`mutos_io/cpa/system/konfig.txt`); `mutoscpa` ist mit 8" nie gelaufen.
+* Unsere CP/A-Systemdiskette ist auf 4 x K5601 gebaut (`mutos-plus/mutos_io/system/konfig.txt`); `mutoscpa` ist mit 8" nie gelaufen.
 * `FORMAT.COM` und die CP/A-BIOS-Quellen kennen 8"-Typen (`k1520emu: doc/format.md` §5, §10.1 Laufwerkstyp-Codes); der Emulator bildet MF3200/MF6400 nach.
 
 ## 2. Arbeitspakete

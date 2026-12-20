@@ -1,6 +1,6 @@
 # Plan 54: `M8KCFG` -- Konfiguration von `M8KBOOT` (`mutos-plus`)
 
-Stand 2026-12-09: K1-K8 erledigt (K7 mit offenem Punkt: Emulatorprojekt, siehe unten).  Bedienung gesammelt: `doc/plus/m8kcfg_bedienung.md`.  Gilt nur im Branch `mutos-plus` (Regeln Plan 47 §2).  Setzt Plan 48 (CP/A-Lader) voraus; Stufe 2 haengt an Plan 49 B1/B3.
+Stand 2026-12-09: K1-K8 erledigt (K7 mit offenem Punkt: Emulatorprojekt, siehe unten).  Bedienung gesammelt: `mutos-plus/doc/m8kcfg_bedienung.md`.  Gilt nur im Branch `mutos-plus` (Regeln Plan 47 §2).  Setzt Plan 48 (CP/A-Lader) voraus; Stufe 2 haengt an Plan 49 B1/B3.
 Aussagen sind *gemessen*, *abgeleitet* oder *Entscheidung des Projektinhabers* (2026-12-07).
 
 ## 1. Ziel
@@ -29,7 +29,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 * `M8KCFG`: oeffnet `M8KBOOT.COM` ueber BDOS lesend/schreibend, sucht die Kennung, prueft Version und Pruefsumme, fragt jeden Wert (Return = Wert behalten),
   schreibt zurueck mit neuer Pruefsumme.  Kennung fehlt oder Pruefsumme falsch -> Abbruch ohne Schreiben.
 * `M8KBOOT` liest den Block beim Start; was `mutoscpa` braucht, kopiert er nach dem Verschieben des Abbilds an feste Adressen im Abbild.
-  Ungueltiger Block (Pruefsumme) -> Meldung und Rueckkehr nach CP/A (vor dem Ueberschreiben des BDOS, Rueckweg wie in `doc/plus/cpa.md` §1).
+  Ungueltiger Block (Pruefsumme) -> Meldung und Rueckkehr nach CP/A (vor dem Ueberschreiben des BDOS, Rueckweg wie in `mutos-plus/doc/cpa.md` §1).
 * Round-trip-Wachter: `build.py --check` prueft, dass `M8KBOOT.COM` mit Standardwerten zur Quelle passt.
 
 ## 4. Formate und Kernel (Stufe 2, Entscheidung des Projektinhabers)
@@ -45,7 +45,7 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
   (freier Bereich `D586`..`EC00` laut CLAUDE.md -- in K5 *gemessen*: der Kernel schreibt/loescht dort nichts).
   Inhalt: Kennung `M8KC`, Version, je Einheit Format-ID, CP/A-Laufwerk, Blockzahl (16 Bit).
 * Der **neue Kernel** liest die Tabelle (`rkopen`/`rkstrategy`: Grenze je Einheit statt fest `0x260`); fehlt die Kennung (UDOS, anderes `mutos_io`), gilt Format 0.
-  Der **Bestandskernel** liest sie nicht und nimmt Format 0 an.  Das ist Plan 49 B3 und eine Abweichung (`doc/plus/abweichungen.md`).
+  Der **Bestandskernel** liest sie nicht und nimmt Format 0 an.  Das ist Plan 49 B3 und eine Abweichung (`mutos-plus/doc/abweichungen.md`).
 * **Schutz gegen falsche Kernelwahl:** Der neue Kernel traegt eine feste Kennung "versteht M8KC" im Image.  Ist ein Format ausser 0 konfiguriert und fehlt die Kennung im Kernel,
   bricht `M8KBOOT` vor dem Ueberschreiben des BDOS mit Meldung ab (Rueckkehr nach `A>`).  `M8KCFG` zeigt beim Einstellen eines anderen Formats den Hinweis, dass der gewaehlte Kernel es unterstuetzen muss.
 * Wurzel: `swplo`/`nswap` stehen fest im Kernel; bis K6.5 liess `M8KCFG` fuer die Wurzeleinheit nur Format 0 zu; seit K6.5 waehlt der Kernel `swplo`/`nswap` nach der Tabelle, und `M8KBOOT` verlangt dafuer die Marke `M8KCFG2` (`doc/plan/54a_k6_detail.md` §7).
@@ -54,14 +54,14 @@ Stufe 2: **Format je Einheit** (§4), erst wenn Plan 49 B1 die Formate festlegt.
 
 | AP | Inhalt | Abnahme |
 |----|--------|---------|
-| K1 (**erledigt 2026-12-07**, `doc/plus/cpa.md` Patch-Block, `tests/test_plus_cpa_lader.py::test_patchblock_*`) | Patch-Block und Lesen in `M8KBOOT` (Parameter 1), Standardwerte = heutiges Verhalten | `build.py --check`, `kstart` OK, ungueltiger Block -> `A>` mit Meldung |
-| K2 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §5, `tests/test_plus_cpa_lader.py::test_m8kcfg_*`) | `M8KCFG.COM` (Dialog, Schreiben, Pruefsumme) | Gastlauf: Wert aendern, `M8KBOOT` bootet mit neuem Wert (z. B. anderer Dateiname) |
-| K3 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §6, `tests/test_plus_cpa_k3.py`) | Parameter 2 und 3 (Laufwerkstabelle, Autostart) in `mutoscpa` | Boot mit vertauschten Laufwerken; Autostart bis `login:` ohne Tasten |
-| K4 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §7, `tests/test_plus_cpa_k4.py`) | Parameter 4 und 5 (Drucker, tty1) | Drucker-/tty-Tests aus Plan 48 C4 mit geaenderten Werten |
-| K5 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §8, `tests/test_plus_cpa_k5.py`) | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
-| K6 (**erledigt 2026-12-08**, K6.1-K6.6, `doc/plus/cpa.md` §10-§13, `doc/plan/54a_k6_detail.md`) | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
+| K1 (**erledigt 2026-12-07**, `mutos-plus/doc/cpa.md` Patch-Block, `tests/test_plus_cpa_lader.py::test_patchblock_*`) | Patch-Block und Lesen in `M8KBOOT` (Parameter 1), Standardwerte = heutiges Verhalten | `build.py --check`, `kstart` OK, ungueltiger Block -> `A>` mit Meldung |
+| K2 (**erledigt 2026-12-07**, `mutos-plus/doc/cpa.md` §5, `tests/test_plus_cpa_lader.py::test_m8kcfg_*`) | `M8KCFG.COM` (Dialog, Schreiben, Pruefsumme) | Gastlauf: Wert aendern, `M8KBOOT` bootet mit neuem Wert (z. B. anderer Dateiname) |
+| K3 (**erledigt 2026-12-07**, `mutos-plus/doc/cpa.md` §6, `tests/test_plus_cpa_k3.py`) | Parameter 2 und 3 (Laufwerkstabelle, Autostart) in `mutoscpa` | Boot mit vertauschten Laufwerken; Autostart bis `login:` ohne Tasten |
+| K4 (**erledigt 2026-12-07**, `mutos-plus/doc/cpa.md` §7, `tests/test_plus_cpa_k4.py`) | Parameter 4 und 5 (Drucker, tty1) | Drucker-/tty-Tests aus Plan 48 C4 mit geaenderten Werten |
+| K5 (**erledigt 2026-12-07**, `mutos-plus/doc/cpa.md` §8, `tests/test_plus_cpa_k5.py`) | Konfigurationstabelle im EM, Pruefung des freien Bereichs | Kernel unveraendert: Tabelle bleibt unberuehrt (Speicherauszug nach den Arbeitstests) |
+| K6 (**erledigt 2026-12-08**, K6.1-K6.6, `mutos-plus/doc/cpa.md` §10-§13, `doc/plan/54a_k6_detail.md`) | Formate (nach Plan 49 B1): Format-ID im Block, Kernelkennung, Abbruch bei fehlender Kennung | Boot mit Format 0 ueber beide Kernel; Format 1 nur mit neuem Kernel, sonst Abbruch |
 
-| K7 (**erledigt 2026-12-07**, `doc/plus/cpa.md` §9) | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv fuer das Emulatorprojekt gebaut (Abstimmung dort *offen*, siehe unten) |
+| K7 (**erledigt 2026-12-07**, `mutos-plus/doc/cpa.md` §9) | `MUTOSIO.IMG` in `M8KBOOT.COM` einbetten (Entwurf §5a) | `kstart` OK, `cpa_lauf probe/boot` bestanden, `build.py --check` prueft das eingebettete Abbild gegen `abbild()`; Archiv fuer das Emulatorprojekt gebaut (Abstimmung dort *offen*, siehe unten) |
 
 K3 *gemessen* (2026-12-07, `tests/test_plus_cpa_k3.py` 11 bestanden; uebrige CP/A-Tests 38 + 15 bestanden): (a) Standardblock: `kstart` OK, `cpa_lauf probe` und `boot` bestanden;
 (b) Einheit 2 -> D:, Wurzeldiskette in D: -> `login:`, Maske zeigt `0 1 3 2`; dazu Eingabe in der Maske (Einheit 0 fest auf C: mit dreimal Return; Standardblock mit getippter Vertauschung `1 0`);
@@ -72,9 +72,9 @@ K4 *gemessen* (2026-12-07, `tests/test_plus_cpa_k4.py`): Block-Laenge 47, fertig
 (b) 8N1 / 4800 8N1 (getippt und direkt gesetzt) in den Registerausgaben; (c) Drucker 63 B an 5EH, tty1 44 Zeichen.
 *Nicht gemessen:* Baudrate/Rahmen auf der Leitung (echte Hardware, Bruecke W1:7), XON/XOFF, Empfang auf tty1 mit geaenderten Werten, andere Baudraten als 4800 und 75 (75 nur im Block).
 
-K6.6 (**erledigt 2026-12-08**, `doc/plus/cpa.md` §11): Formatwahl in `M8KCFG`, Kennungspruefung in `M8KBOOT`.  K6.4 (**erledigt 2026-12-08**, §12) und K6.5 (**erledigt**, Wurzel auf Format 1, §13): K6 ist abgeschlossen.
+K6.6 (**erledigt 2026-12-08**, `mutos-plus/doc/cpa.md` §11): Formatwahl in `M8KCFG`, Kennungspruefung in `M8KBOOT`.  K6.4 (**erledigt 2026-12-08**, §12) und K6.5 (**erledigt**, Wurzel auf Format 1, §13): K6 ist abgeschlossen.
 
-K8 (**erledigt 2026-12-09**, `doc/plan/54b_k8_wurzelpruefung.md`, `doc/plus/cpa.md` §14): Pruefung der Wurzeldiskette vor dem Kernelstart, zweite Sicherung im Kernel.
+K8 (**erledigt 2026-12-09**, `doc/plan/54b_k8_wurzelpruefung.md`, `mutos-plus/doc/cpa.md` §14): Pruefung der Wurzeldiskette vor dem Kernelstart, zweite Sicherung im Kernel.
 
 K7 *offen:* Emulatorprojekt (`a5120emu`) auf das neue `M8KBOOT.COM` abstimmen; `MUTOSIO.IMG` bleibt bis dahin im Archiv.  Das Abbild kann nur noch 24 B wachsen.
 
@@ -91,6 +91,6 @@ Reihenfolge K1 -> K2 -> K3 -> K4 -> K5 -> **K7** -> K6 (Detailplan: `doc/plan/54
 
 ## 6. Offene Fragen
 
-1. **Beantwortet fuer Lesen (gemessen 2026-12-07):** Das CP/A-BIOS (`gide_a5120`, Laufwerk B: des Emulators, `versuche/plus_cpa/rdtest.mac` ueber die BIOS-Sprungleiste, Abbild `p8000_wega30_root1.dmk` als `ds80_9x512`) erkennt die Diskette als 9 x 512 doppelseitig: 36 Saetze (a 128 B) je BIOS-Spur, `ERR=00`.  **BIOS-Spur t = Zylinder t/2, Kopf t mod 2**, Satz (ID-1)*4+k+1 = Viertel k von Sektor ID.  Verglichen mit dem Abbild (`k1520disktool save-as` -> IMD): Spuren 0-2 und 156-159 sektorweise gleich (Spuren 160 ff. gibt es nicht).  Damit gilt Block n = BIOS-Spur n/9, Saetze (n mod 9)*4+1..+4, **ohne Umrechnung auf ein anderes Format**; die Reihenfolge ist die lineare Sektorfolge des DiskTool-Formats `wega_ds80_9x512`.  **Schreiben (gemessen 2026-12-07, `wrtest.mac` mit eigener Zieltabelle, Kopie von `p8000_wega30_root1.dmk`, `--rw` nur auf der Kopie):** 8 Saetze auf BIOS-Spuren 3, 40, 79, 80, 81, 120, 158, 159 (beide Koepfe, Zylinder 1..79) mit `WRITE` Typ 0 geschrieben; `W=0000` (keine Fehler), `RB=0008` (alle 8 zurueckgelesen gleich), im Abbild (IMD) alle 8 Saetze gleich dem Muster, **0 fremde Aenderungen** (die 512-B-Sektoren wurden ohne Nebenwirkung auf die uebrigen Viertel zurueckgeschrieben).  *Nicht gemessen:* Schreibtypen 1/2, aufeinanderfolgende Saetze eines ganzen Sektors, alle 160 Spuren, Verhalten bei Wechsel zwischen einseitigen und doppelseitigen Disketten im selben Laufwerk (Formaterkennung beim `SELDSK`).  Der Messlauf war ein Einmalaufruf von `c1_6_lauf.lies`, nicht eingecheckt; als Wachter in K6 nachzuziehen.
+1. **Beantwortet fuer Lesen (gemessen 2026-12-07):** Das CP/A-BIOS (`gide_a5120`, Laufwerk B: des Emulators, `mutos-plus/versuche/cpa/rdtest.mac` ueber die BIOS-Sprungleiste, Abbild `p8000_wega30_root1.dmk` als `ds80_9x512`) erkennt die Diskette als 9 x 512 doppelseitig: 36 Saetze (a 128 B) je BIOS-Spur, `ERR=00`.  **BIOS-Spur t = Zylinder t/2, Kopf t mod 2**, Satz (ID-1)*4+k+1 = Viertel k von Sektor ID.  Verglichen mit dem Abbild (`k1520disktool save-as` -> IMD): Spuren 0-2 und 156-159 sektorweise gleich (Spuren 160 ff. gibt es nicht).  Damit gilt Block n = BIOS-Spur n/9, Saetze (n mod 9)*4+1..+4, **ohne Umrechnung auf ein anderes Format**; die Reihenfolge ist die lineare Sektorfolge des DiskTool-Formats `wega_ds80_9x512`.  **Schreiben (gemessen 2026-12-07, `wrtest.mac` mit eigener Zieltabelle, Kopie von `p8000_wega30_root1.dmk`, `--rw` nur auf der Kopie):** 8 Saetze auf BIOS-Spuren 3, 40, 79, 80, 81, 120, 158, 159 (beide Koepfe, Zylinder 1..79) mit `WRITE` Typ 0 geschrieben; `W=0000` (keine Fehler), `RB=0008` (alle 8 zurueckgelesen gleich), im Abbild (IMD) alle 8 Saetze gleich dem Muster, **0 fremde Aenderungen** (die 512-B-Sektoren wurden ohne Nebenwirkung auf die uebrigen Viertel zurueckgeschrieben).  *Nicht gemessen:* Schreibtypen 1/2, aufeinanderfolgende Saetze eines ganzen Sektors, alle 160 Spuren, Verhalten bei Wechsel zwischen einseitigen und doppelseitigen Disketten im selben Laufwerk (Formaterkennung beim `SELDSK`).  Der Messlauf war ein Einmalaufruf von `c1_6_lauf.lies`, nicht eingecheckt; als Wachter in K6 nachzuziehen.
 2. Soll `M8KCFG` auch den Kernel- und Abbild-Dateinamen gegen vorhandene Dateien pruefen (BDOS-Suche) oder nur Namensform (8.3)?
 3. Reicht die Tabelle in Segment 0, oder soll der Kernel die Werte zusaetzlich beim Start in eine eigene Struktur uebernehmen (unabhaengig vom Speicher an `D586`)?

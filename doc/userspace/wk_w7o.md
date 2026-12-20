@@ -12,7 +12,7 @@ Alle Namen sind *Annahme*.  Lesart aus `as.lst`, je Funktionsbereich.
 
 ## Messung (`alles as --c2emu --libc alt --ist neu_c2`, zwei Baeue)
 
-Vorher 3764 gleich von 5891 Befehlen, 618 Bloecke.  Bau 1: 4183 gleich, 729 Bloecke (gebaut 5570).  Bau 2 (symdump-Schleife umgestellt, labtyp mit Registerparameter): **4192 gleich, 728 Bloecke**, gebaut 5571 Befehle, Text 21824 gegen 22092 Byte (Original), Daten 13518 gegen 13706.  Bytegleich am gleichen Offset: 3201 von 35798.  `--check as`: OK.  pytest `-m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, kein `disks/gebaut` im Worktree, wie W7m/W7n).  Es gibt keine TEMPORARY STUBs mehr in `userspace/as`.
+Vorher 3764 gleich von 5891 Befehlen, 618 Bloecke.  Bau 1: 4183 gleich, 729 Bloecke (gebaut 5570).  Bau 2 (symdump-Schleife umgestellt, labtyp mit Registerparameter): **4192 gleich, 728 Bloecke**, gebaut 5571 Befehle, Text 21824 gegen 22092 Byte (Original), Daten 13518 gegen 13706.  Bytegleich am gleichen Offset: 3201 von 35798.  `--check as`: OK.  pytest `-m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, kein `mutos8000/disks/gebaut` im Worktree, wie W7m/W7n).  Es gibt keine TEMPORARY STUBs mehr in `mutos8000/userspace/as`.
 
 Die Blockzahl stieg, weil jetzt Code verglichen wird, der vorher fehlte.  Funktionsweise Vergleich (Hilfsskript, Befehle mit Normalisierung der Adressen): identisch (Ratio 1.0): modend, clsini, labset, textsec, mklabs, endproc, procnam, lapush, lapop, lstflush, setcon, valobj.
 

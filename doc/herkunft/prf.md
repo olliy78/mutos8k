@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/prf.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/prf.c` (AP H3)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/prf.c`; Vergleich mit `tools/herkunft/herkunft.py compare`; Rundlauf mit `tools/herkunft/rundlauf.sh` (siehe `rundlauf.md`).
 Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.

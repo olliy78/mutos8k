@@ -16,7 +16,7 @@ gemessen (`pytest -m "not gast"`, `c2gegen.py`, `hostc2.py`).  *Gemessen* = mit 
 
 ## 1. xdeny
 
-Gemessen (`userspace/c2/c20.c`, `xparse`): c2x lehnt nur `f h i j` (C2X_LD), `y` (C2X_CC), `b l` (C2X_C0), `V` (C2X_CV) ab.  `E P 1 2 B M H K D`
+Gemessen (`mutos8000/userspace/c2/c20.c`, `xparse`): c2x lehnt nur `f h i j` (C2X_LD), `y` (C2X_CC), `b l` (C2X_C0), `V` (C2X_CV) ab.  `E P 1 2 B M H K D`
 werden in jeder Variante ohne die Gruppe **stillschweigend ignoriert** (kein Treffer in `xl1`/`xl2`), der Bau wuerde ohne die Regel weiterlaufen.
 Die Host-Abwehr `pipeline.xcc_einstellung` pruefte bisher nur die Programmbuchstaben (`c2x_flags`); nicht geprueft waren die je Modul
 angehaengten Buchstaben in `xcc_je_modul` (c1 `B`, adb `b`, as `D`) und der c1-Zweig.
@@ -26,14 +26,14 @@ angehaengten Buchstaben in `xcc_je_modul` (c1 `B`, adb `b`, as `D`) und der c1-Z
 `xcc_je_modul` und im c1-Zweig.  Der Kernelweg (`gesamtbau.py --xcc`: `XCC_FLAGS=K`, fest `c2xk`) ist konsistent.  Alle 55 Programme bestehen die
 Pruefung (Skript ueber `c2x_flags`/`c2x_variante`: kein `FREMD`).  Test: `tests/test_c2x_varianten.py::test_host_deny_covers_every_group_letter`.
 
-**Vorbereitet, nicht eingebaut (K2):** `doc/userspace/wk_k1_xdeny.patch` (gegen `userspace/c2/c20.c`): `xdeny` immer definieren und je
+**Vorbereitet, nicht eingebaut (K2):** `doc/userspace/wk_k1_xdeny.patch` (gegen `mutos8000/userspace/c2/c20.c`): `xdeny` immer definieren und je
 `#ifndef C2X_ED/CPP/C1/K/AS` die Buchstaben `E`; `P`; `1 2 B M H`; `K`; `D` ablehnen.  Am Host geprueft (je `hostc2.py bauen` + `vergleich
 --variante V --gegen plain`, V = c2x c2xed c2xcpp c2xc1 c2xk c2xas): **71/71 gleich**; `c2x -xE` -> Meldung, Exit 1; `c2xed -xE` laeuft;
 `c2gegen.py tokcheck` mit dem Patch gruen.  Nicht gemessen: Bildgroesse, `as`-Symboltabelle (`c20.c` ist schon an der Grenze, W10ak/W10al2).
 
 ## 3. passwd `--libc alt` ohne xcc
 
-Gemessen an den Berichten im Hauptbaum `userspace/passwd/work/bau/`: `neu.bericht` (**ausgeliefertes c2 ohne Modell**) 635/9124, `JR Z` statt
+Gemessen an den Berichten im Hauptbaum `mutos8000/userspace/passwd/work/bau/`: `neu.bericht` (**ausgeliefertes c2 ohne Modell**) 635/9124, `JR Z` statt
 `JP Z`; `neu_c2_s.bericht` (**Modell**, wie `bau` es fuer die Gruppe G nutzt) `9124 of 9124 ... BYTE-IDENTICAL`.  Das Hostmodell setzt
 R69 in `c2_emu_s` (`uspace.py`), und es feuert auf `neu.s`: `c2gegen.modell("passwd", ...)` zaehlt `R69 = 1`, Ausgabe `jp eq L21`.  Ohne
 Modell fehlt R69 erwartungsgemaess (sie ist eine Regel des aelteren c2, kein Fehler).  Die Restlistenzeile war eine Fehlablesung der
@@ -41,7 +41,7 @@ unmodellierten Variante `neu`.  *Annahme:* kein Handlungsbedarf; wer sicher gehe
 
 ## 4. as_code ohne S
 
-`userspace/as/link.txt`: `as_code.c noopt` -- seit W7w ist `encode` unoptimierte c1-Ausgabe (`wk_w7w.md`), das Modul laeuft gar nicht mehr durch c2/c2x
+`mutos8000/userspace/as/link.txt`: `as_code.c noopt` -- seit W7w ist `encode` unoptimierte c1-Ausgabe (`wk_w7w.md`), das Modul laeuft gar nicht mehr durch c2/c2x
 (`pipeline` ueberspringt `noopt`-Module).  `SHARE_MODS`/`S` sind fuer `as` damit ohne Wirkung; das Problem (Halde bei c2x ueber `encode`) tritt
 nicht mehr auf.  Gast-Plan nur falls die Frage fuer andere Programme wieder auftaucht: `C2GEGEN_NOS=1 pipeline.py bau as --xcc --libc alt`
 (ca. 7 min, Abnahme `vergleich as --ist neu_x` = 35798/35798) -- *Annahme*, dass es jetzt durchlaeuft, da kein c2x-Lauf ueber `encode` mehr stattfindet.

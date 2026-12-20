@@ -4,7 +4,7 @@ Stand 2026-12-15, Branch `mutos-plus`.  Werkzeug: `tools/plus/basisbau.py`, Test
 
 ## 1. Verfahren
 
-* **c2 mit F1/F2/F6:** `userspace/c2` (`c20.c`, `c21.c`, Behebungen im Quelltext, B1a) wird im Gast mit dem ausgelieferten `cc -O -s` gebaut
+* **c2 mit F1/F2/F6:** `mutos-plus/userspace/c2` (`c20.c`, `c21.c`, Behebungen im Quelltext, B1a) wird im Gast mit dem ausgelieferten `cc -O -s` gebaut
   (`basisbau.py c2`, Stufe 1), danach mit dieser Stufe-1-Datei als `/usr/lib/c2` noch einmal (Stufe 2).
   **Fixpunkt: Stufe 1 == Stufe 2** (20374 B, text/data/bss 18346/2012/3376, sha1 2900cc9bcd54; Original 16976/1984/3296).
   Verwendet wird `stage2.bin` (`<arbeit>/c2/stage2.bin`).  Gebaut in 314 s (Stufe 1) bzw. 281 s (Stufe 2).
@@ -95,7 +95,7 @@ Bytegleiche Groesse mit dem Original haben nur `adb`, `sh`, `sync`.
 ## 4. Befunde
 
 * Keine Probendifferenz: weder c2-Wirkung (F1/F2/F6) noch latenter Fehler zeigt sich in den 43 Laufproben.  Das heisst nicht, dass F1/F2/F6 in diesen Programmen nichts aendern;
-  die Proben sind Rauchproben (`doc/plus/laufprobe.md`).
+  die Proben sind Rauchproben (`mutos-plus/doc/laufprobe.md`).
 * Groessen: ohne Wirkung des c2 auf kleine Programme (siehe 3).  Bei den grossen, mit dem Original noch vergleichbaren Programmen (libc-Anteil klein) sind unsere
   Abweichungen klein: `c0` +14 B, `ed` -62 B, `getty` -2 B, `echo` -18 B, `adb` und `sh` gleich.  Ob die Abweichung von F1/F2/F6 oder von den aelteren c2-Staenden des Originals
   (Plan 53 §2.1) kommt, ist nicht getrennt gemessen (Vergleich nur mit dem ausgelieferten c2 an echo/cat/wc: kein Unterschied).
@@ -106,7 +106,7 @@ Bytegleiche Groesse mit dem Original haben nur `adb`, `sh`, `sync`.
 
 Stand 2026-12-15, *gemessen*.  Arbeitsordner `.../scratchpad/libc/`.
 
-* **`libc.a`:** `basisbau.py libc`: `userspace/libc/sbrk.s` im Gast mit `as -u` (Befehlszeile wie `wk_w8.py sbau`) assembliert (39 s), in die ausgelieferte `libc.a`
+* **`libc.a`:** `basisbau.py libc`: `mutos-plus/userspace/libc/sbrk.s` im Gast mit `as -u` (Befehlszeile wie `wk_w8.py sbau`) assembliert (39 s), in die ausgelieferte `libc.a`
   an die Stelle des Glieds `sbrk.o` gesetzt (Reihenfolge, Kopfdaten, Fuellbyte nach der neuen Groesse; `libc_ersetzen`, Hosttest in `tests/test_plus_basisbau_libc.py`).
   Ergebnis 72002 B (ausgeliefert 71914 B), 140 Glieder; **einziges abweichendes Glied: `sbrk.o`** (212 -> 300 B; der Unterschied ist die Pruefung der Quelle aus Commit eb57bf8).
 * **Einbau:** `usr_mit_c2(..., libc=...)` legt `lib/libc.a` auf dieselbe Kopie der usr-Diskette wie das c2 (`bauen --libc sbrk`); `disks/` unberuehrt.
@@ -135,7 +135,7 @@ Ergebnis: **55 von 55 gebaut**.  Groessen gegen den sbrk-Lauf (Abschnitt 5):
 
 ## 6. Programme mit geprueften Speicheranforderungen (Plan 53 B2a Schritt 3)
 
-Stand 2026-12-16, *gemessen*.  `basisbau.py bauen --nur adb,dd,ed,sh --libc sbrk` (unser c2, `libc.a` mit `sbrk`-Behebung) mit den Quellen nach `doc/plus/speichermangel.md` Abschnitt 6, danach `laufprobe.py pruefen adb dd ed sh --bin ...`:
+Stand 2026-12-16, *gemessen*.  `basisbau.py bauen --nur adb,dd,ed,sh --libc sbrk` (unser c2, `libc.a` mit `sbrk`-Behebung) mit den Quellen nach `mutos-plus/doc/speichermangel.md` Abschnitt 6, danach `laufprobe.py pruefen adb dd ed sh --bin ...`:
 4 von 4 gebaut, **Proben 4 ok** (`adb`, `dd`, `ed`, `sh` wie im Original).
 
 | Programm | Text vorher (Abschnitt 5) | Text jetzt | Aenderung |

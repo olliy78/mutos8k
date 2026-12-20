@@ -16,7 +16,7 @@ Befehle je Programm: `pipeline.py holen/karte NAME --ablegen`, `libc_alt.py memb
 * Header: `/usr/include` der Diskette hat `sys/types.h`, aber kein `sys/ino.h`, `param.h`, `inode.h`, `dir.h`, `filsys.h`, `fblk.h`.  Sie stehen in `PROGRAMME` (aus `original/unix-v7/usr/include/sys`) und werden flach als `"x.h"` eingebunden;
   `<sys/types.h>` bleibt.  clri: `"ino.h"`; dcheck: `param inode ino dir filsys fblk`.  Kein V7-Header haengt von einem anderen per `#include` ab.
 * dcheck `NI 8` statt 16: der Bau mit 16 hat bss 9758 B, das Original 5734; `itab` ist im Original 4096 B (`PUSH #%1000` beim `bread`).  Mit 8 gleiche Groesse (*gemessen*; die Ursache im MUTOS-Original ist *Annahme*: kleinerer Puffer).
-* dcheck `sblock`: im Original 512 B (`PUSH #%0200` vor `&sblock`, `itab` direkt dahinter), die V7-`struct filsys` des Kernels (`kernel/h/filsys.h`, gemessen) hat 440 B.  Behelf: `char sbrest[BSIZE-sizeof(struct filsys)]` hinter `sblock` und `bread(1, &sblock, BSIZE)`
+* dcheck `sblock`: im Original 512 B (`PUSH #%0200` vor `&sblock`, `itab` direkt dahinter), die V7-`struct filsys` des Kernels (`mutos8000/kernel/h/filsys.h`, gemessen) hat 440 B.  Behelf: `char sbrest[BSIZE-sizeof(struct filsys)]` hinter `sblock` und `bread(1, &sblock, BSIZE)`
   statt `sizeof(sblock)`.  Wie das Original dies im Quelltext hatte, ist unbekannt (*Annahme*: z. B. eine Fuellung in einem eigenen `filsys.h`).  Es gibt das gleiche Abbild, belegt keine Herkunft.
 
 ## Neue c2-Regeln (`uspace.c2_emu_s`; Modell, kein Lauf des alten c2; alle schwach belegt, je eine Stelle)
@@ -32,6 +32,6 @@ sync getty cat date ls stty init login mount umount echo pwd rmdir mkdir wc size
 sh (`bau sh --c2emu --variante v7fix`, `cmp` gegen `work/sh.orig`): bytegleich, 18296 B.
 
 ## libc-Teil / Behelfe
-* `clri`: `atoi` als Lueckenglied (G, 114 B).  `mknod`: `perror` (G, 124 B), `errlst`, `strlen`, `mknod` aus der Diskettenbibliothek (S).  `dcheck`: `atol`, `l3` (G), `doprnt` aus der Diskettenbibliothek (S; ohne die Gleitkommastelle ist es das Original-`doprnt` dieses Programms, es unterscheidet sich vom `init`-`doprnt` in `EXTSL`/`LD`-Folge) mit handgesetzten `code=065C,0662,0678` in `userspace/libc_alt/dcheck.members`
+* `clri`: `atoi` als Lueckenglied (G, 114 B).  `mknod`: `perror` (G, 124 B), `errlst`, `strlen`, `mknod` aus der Diskettenbibliothek (S).  `dcheck`: `atol`, `l3` (G), `doprnt` aus der Diskettenbibliothek (S; ohne die Gleitkommastelle ist es das Original-`doprnt` dieses Programms, es unterscheidet sich vom `init`-`doprnt` in `EXTSL`/`LD`-Folge) mit handgesetzten `code=065C,0662,0678` in `mutos8000/userspace/libc_alt/dcheck.members`
   (die automatisch erzeugte Datei nannte `065A,0660,0676` und scheiterte mit "z8kdis left data words"), `sync` (S).  Alle Rundlaeufe `libc_alt.py bau`: 0 Glieder abweichend.
 * Der libc-Teil ist zum grossen Teil aus dem Abbild gewonnen und belegt keine Herkunft (README, Punkt 5).

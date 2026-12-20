@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/lp.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/lp.c` (AP H5)
 
 Stand 2026-10-31.  Vergleich gegen V7, System III PDP-11 `uts/pdp11/io/lp.c` und WEGA `dev/lp.c`.  Alle Zahlen **gemessen** (Ebene abs), sofern nicht als *angenommen* markiert.
 

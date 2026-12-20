@@ -1,7 +1,7 @@
 # W10f: breiterer c2-Funktionsvergleich (72 Module) und erster Schalter `-xpush` (Variante c2x)
 
 Fortsetzung von `wk_w10d.md`. Alles *gemessen* (Gast-Laeufe 2026-11-19), ausser wo *Annahme* steht. Werkzeug: `tools/userspace/c2gegen.py`
-(neu: Module `k_NAME` = `kernel/c/NAME.c` mit allen `kernel/h/*.h`; `--kurz`; Befehl `xpush`).
+(neu: Module `k_NAME` = `kernel/c/NAME.c` mit allen `mutos8000/kernel/h/*.h`; `--kurz`; Befehl `xpush`).
 
 ## 1. Funktionsvergleich unser c2 gegen ausgelieferten c2
 
@@ -14,7 +14,7 @@ Binaerdatei von `/mnt`; `cmp` im Gast, alle `MOD.cmp` leer.
 |---|---|---|
 | 1 | c0: c00-c05 (6); c1: c10-c13 (4); cpp: cpp, cpy (2) | 12 von 12 IDENTICAL |
 | 2 | sh: 20 Module; ls mkfs ld ps stty icheck dd ncheck od pr mv passwd login (13) | 33 von 33 IDENTICAL |
-| 3 | Kernel: alloc bio clock dev0 fio iget lp machdep main malloc nami pipe prf rdwri rk sig slp subr sys1 sys2 sys3 sys4 text trap tty2 tty ureg (27, alle `kernel/c`) | 27 von 27 IDENTICAL |
+| 3 | Kernel: alloc bio clock dev0 fio iget lp machdep main malloc nami pipe prf rdwri rk sig slp subr sys1 sys2 sys3 sys4 text trap tty2 tty ureg (27, alle `mutos8000/kernel/c`) | 27 von 27 IDENTICAL |
 
 Zusammen **72 Module, 72 bytegleich** (zusammen mit W10d: echo cat ed tar). Groesste Eingaben: `c10` 48701 B, `c11` 44695 B, `cpp` 44350 B Ausgabe.
 Kein DIFFERS, also keine Stelle zu verfolgen. Nicht gewertet: die beiden Assembler-Module von c1 (`atof.s`, `table_z8k.s`; kein C, die Zeilen
@@ -24,7 +24,7 @@ Eingaben (W10d + W10f) nicht aus. *Annahme:* Voraussetzung fuer Schritt 2 erfuel
 ## 2. W10 Schritt 2: `-xpush` (Regel R1) als Variante c2x
 
 **Mechanismus (gemessen am Original):** Der ausgelieferte c2 verschmilzt `inc SP,#k ; push @SP,x` zu `inc SP,#k-2 ; ld @SP,x` (`rmove`, `case INC`,
-`userspace/c2/c21.c`). Beim Rest 0 entfaellt das `inc` ganz (`call f ; ld @SP,x`). Die Originale (R1 aktiv, Beispiel `ls`: 3x `call ; ld @SP`, daneben unverschmolzenes
+`mutos8000/userspace/c2/c21.c`). Beim Rest 0 entfaellt das `inc` ganz (`call f ; ld @SP,x`). Die Originale (R1 aktiv, Beispiel `ls`: 3x `call ; ld @SP`, daneben unverschmolzenes
 `inc SP,#n ; push`) verschmelzen **nur im Fall Rest 0**; ein erster Versuch, das Verschmelzen ganz abzuschalten, wich vom Modell ab (Befund `c00`: Modell `ld @SP,#%1`,
 c2x `inc SP,#%2`) und wurde verworfen. Der Schalter lautet daher: nicht verschmelzen, wenn nach der Subtraktion `r1 != 0`.
 

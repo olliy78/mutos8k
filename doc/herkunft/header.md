@@ -1,6 +1,6 @@
 # Herkunft der Header und Konfiguration (AP H4)
 
-Stand 2026-10-31.  Quellen: `kernel/h/*.h`, `kernel/conf/{conf,sysent}.c`; Referenz `original/unix-v7/usr/sys/h` und `usr/sys/{sys,conf}`.
+Stand 2026-10-31.  Quellen: `mutos8000/kernel/h/*.h`, `mutos8000/kernel/conf/{conf,sysent}.c`; Referenz `original/unix-v7/usr/sys/h` und `usr/sys/{sys,conf}`.
 Zahlen **gemessen**, sofern nicht als *angenommen* markiert.  Werkzeug: `tools/herkunft/herkunft.py structs` (Verhaeltnis der Membernamen), Layoutpruefung `tests/test_header_layout.py`.
 
 ## Ergebnis
@@ -41,9 +41,9 @@ Klassen: **I** identisch, **F** Layout identisch, Form jetzt V7 (vorher flach), 
 ## Pruefungen
 
 * `tests/test_header_layout.py`: Offsets/Groessen aller Strukturen gegen die gemessenen Werte (host, ohne Emulator).
-* `tests/test_quelltext_regeln.py`: nur `/* */`, keine Verschachtelung, kein vorzeitiges `*/`, 7-Bit-ASCII ueber `kernel/{c,h,conf}` (ohne `c/varianten`).
+* `tests/test_quelltext_regeln.py`: nur `/* */`, keine Verschachtelung, kein vorzeitiges `*/`, 7-Bit-ASCII ueber `mutos8000/kernel/{c,h,conf}` (ohne `c/varianten`).
   Der Test fand ein vorzeitiges `*/` in `systm.h` (`dk_*/tk_*` im Kommentar), das den Gast-`cc` abbrechen liess.
-* Offen: Header-Kommentare in `kernel/c` ausserhalb der vier H3-Module sind noch teils deutsch (H3); `c/varianten/*` nicht angepasst (Probedateien, `kernel/c/varianten/README.md`).
+* Offen: Header-Kommentare in `mutos8000/kernel/c` ausserhalb der vier H3-Module sind noch teils deutsch (H3); `c/varianten/*` nicht angepasst (Probedateien, `mutos8000/kernel/c/varianten/README.md`).
 
 
 ## Nachzug H6d (2026-11-03): Header und Konfiguration auf die Namen der Hippe-Sammlung

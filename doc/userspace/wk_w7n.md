@@ -18,11 +18,11 @@ Neue Globale nur als `extern` in `as.h` (g90c6, gca70..gca76, gc79e; definiert i
 
 ## Messung (`alles as --c2emu --libc alt --ist neu_c2`, zwei Baeue)
 
-Vorher 3456 gleich von 5891 Befehlen, 574 Bloecke.  Bau 1: 3709 gleich, 627 Bloecke (gebaut 4951 Befehle).  Bau 2 (nach Korrekturen: Registerreihenfolge, `switch` statt `if` in mkopnd/mkpair/symdef, Rahmen von endproc 2 Worte, passini 5 Longs): **3764 gleich, 618 Bloecke** (gebaut 4961).  `--check as`: OK.  pytest `-m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, wie schon in W7m: kein `disks/gebaut` im Worktree).
+Vorher 3456 gleich von 5891 Befehlen, 574 Bloecke.  Bau 1: 3709 gleich, 627 Bloecke (gebaut 4951 Befehle).  Bau 2 (nach Korrekturen: Registerreihenfolge, `switch` statt `if` in mkopnd/mkpair/symdef, Rahmen von endproc 2 Worte, passini 5 Longs): **3764 gleich, 618 Bloecke** (gebaut 4961).  `--check as`: OK.  pytest `-m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, wie schon in W7m: kein `mutos8000/disks/gebaut` im Worktree).
 
 ## Offen
 
 * mkpair: Original `LDL; XOR R2,R2; LDL` (Null-Erweiterung des unteren Wortes); mein `& 65535L` uebersetzt zu `AND` mit Maske.  Ein `(unsigned)`-Cast geht im Gast-cc nicht.
 * passini: Original erweitert `sectab[i].se_pc` mit Null (`XOR R2,R2`), mein `long b = sectab[2].se_pc` mit Vorzeichen (`EXTS`); das deutet auf ein `unsigned` se_pc, nicht geaendert (Wirkung auf anderen Code ungeprueft).  Auch die Adressrechnung von `sectab[i].se_d` ist im Original anders geordnet.
 * Der Bau-2-Bericht wurde nicht Block fuer Block ausgewertet; die uebrigen Unterschiede in diesen Funktionen sind laut Bau 1 vor allem verschobene Datenadressen, die erst mit den restlichen Stubs verschwinden (*Annahme*).
-* Fuer yacc und `as_grammatik.py` wurden die unversionierten Dateien `userspace/ergaenzung/yacc/work/bau/yacc.bin` und `userspace/as/work/` aus dem Haupt-Checkout in den Worktree kopiert (nicht committet).
+* Fuer yacc und `as_grammatik.py` wurden die unversionierten Dateien `mutos8000/userspace/ergaenzung/yacc/work/bau/yacc.bin` und `mutos8000/userspace/as/work/` aus dem Haupt-Checkout in den Worktree kopiert (nicht committet).

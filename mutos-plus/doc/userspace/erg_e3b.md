@@ -1,8 +1,8 @@
 # Ergaenzung E3b: vmake (V7-make) (Plan 45)
 
 **Ergaenzung, V7-Quelle, keine Originalreferenz.**  Das V7-`make` (`original/unix-v7/usr/src/cmd/make`) liegt nicht auf den MUTOS-Disketten.  Es wird
-unter `userspace/ergaenzung/vmake/` gefuehrt und heisst im Gast `vmake` (Name <= 9 Zeichen; Quelle bleibt V7-Text), damit es nicht mit dem Eigenbau
-`userspace/make` (`make`) verwechselt wird.  Nichts hier ist "rekonstruiert".  Ergebnis: **B** (baut, Test gleich; gemessen 2026-11-11).  Binary 22406 B.
+unter `mutos-plus/userspace/ergaenzung/vmake/` gefuehrt und heisst im Gast `vmake` (Name <= 9 Zeichen; Quelle bleibt V7-Text), damit es nicht mit dem Eigenbau
+`mutos8000/userspace/make` (`make`) verwechselt wird.  Nichts hier ist "rekonstruiert".  Ergebnis: **B** (baut, Test gleich; gemessen 2026-11-11).  Binary 22406 B.
 
 ## Quellen und Abweichungen vom V7-Text
 
@@ -35,7 +35,7 @@ python3 -I tools/userspace/erg.py bau yacc          # einmal: work/bau/yacc.bin
 K1520EMU=... python3 -I tools/userspace/vmake_gram.py
 ```
 Das Skript legt `yacc`, `yaccpar`, `gram.y` auf die Quelldiskette und fuehrt im Gast `cat /mnt/yaccpar >/tmp/yaccpar; cat /mnt/gram.y >/tmp/gram.y; cd /tmp; yacc gram.y` aus
-(`yaccpar` muss im Arbeitsverzeichnis liegen, siehe `erg_e3a.md`).  Das zurueckgeholte `y.tab.c` steht als `userspace/ergaenzung/vmake/gram.c` im Repo, vorangestellt ein Kopfkommentar
+(`yaccpar` muss im Arbeitsverzeichnis liegen, siehe `erg_e3a.md`).  Das zurueckgeholte `y.tab.c` steht als `mutos-plus/userspace/ergaenzung/vmake/gram.c` im Repo, vorangestellt ein Kopfkommentar
 (erzeugt, nicht von Hand zu aendern).  `gram.c` ist **keine V7-Quelle**, sondern Erzeugnis aus V7-`gram.y` und V7-`yaccpar`; es hat 492 Zeilen, 9799 B.  Kein Host-yacc beteiligt.
 Der Bau (erg.py) uebersetzt `gram.c` wie die anderen Module; `gram.y` liegt nur zur Dokumentation daneben.
 
@@ -49,13 +49,13 @@ Erwartung: die `-n`-Befehlslisten von GNU Make 4.4.1 (Host, gleich mit V7); Meld
 **Nicht getestet** (Gast ohne `sleep`/`touch`, Dateizeiten mit Sekundenaufloesung): Neubau bei juengerer Quelle; ausserdem `-p -d -k`, Archivnotation, Umgebungsmakros, Wildcards in Abhaengigkeiten.
 Ergebnis: **B** (`erg.py alles vmake`: Bau 203 s, Test gleich, 59 s).  Der erste Lauf war **T** mit genau einer Abweichung: `$(SRC:.c=.o)` wurde im Gast zu nichts (`cat  >x` statt `cat a.o b.o >x`).
 Ursache ist V7-Verhalten, kein Fehler von Compiler oder yacc: `misc.c` `subst()` kennt die Form `$(X:s1=s2)` nicht, es liest `SRC:.c=.o` als ganzen Variablennamen (Zeilen 173-175), der keinen Wert hat.
-(Die Substitution fuehrt erst spaetere make-Versionen ein; unser Eigenbau `userspace/make` kann sie.)  Die Erwartung wurde deshalb nach der Quellstelle geaendert: `Mk3` erwartet `cat  >x`, `Mk2` prueft stattdessen verschachtelte Makros (GNU-bestaetigt).
+(Die Substitution fuehrt erst spaetere make-Versionen ein; unser Eigenbau `mutos8000/userspace/make` kann sie.)  Die Erwartung wurde deshalb nach der Quellstelle geaendert: `Mk3` erwartet `cat  >x`, `Mk2` prueft stattdessen verschachtelte Makros (GNU-bestaetigt).
 Alle uebrigen Abschnitte (-n, -s, Makrouebersteuerung, Suffixregeln, `.c.o`, Lauf, -q 0/255, -t, Fehlercode, -i, -, unbekanntes Ziel) stimmten beim ersten Lauf.  Die Annahme `-q` -> Exit 255 ist damit bestaetigt.
 Regression Rahmen: `erg.py alles basename tee yacc` -> B B B (nach dem Merge von main).
 
-## V7-make gegen unseren Eigenbau `userspace/make`
+## V7-make gegen unseren Eigenbau `mutos8000/userspace/make`
 
-Unser `make` (`userspace/make/make.c`, ~750 Zeilen, Eigenbau, `doc/werkzeugkette/make.md`) hat den Umfang eines V7-make, ist aber kein V7-Code.  Unterschiede (aus den Quellen/READMEs, nicht alle durch Laufvergleich belegt):
+Unser `make` (`mutos8000/userspace/make/make.c`, ~750 Zeilen, Eigenbau, `doc/werkzeugkette/make.md`) hat den Umfang eines V7-make, ist aber kein V7-Code.  Unterschiede (aus den Quellen/READMEs, nicht alle durch Laufvergleich belegt):
 
 * Grammatik: V7 parst per `yacc` (`gram.y`) und handgeschriebenem `yylex`; der Eigenbau per Handparser (der Grund seiner Entstehung: der Gast hatte kein `yacc`).
 * Gleiche Syntax: Regeln, `$(X)`, `$@ $< $* $?`, Suffixregeln, `-`/`@`.  Nur Eigenbau: `$(X:.c=.o)` (V7-make: nicht vorhanden, gemessen), `$N`, `$^`.  Nur V7: `.DEFAULT`, `-k -t -q -p -d -S`, Archivnotation `lib(x.o)`/`lib((sym))`, Wildcards `* ? [ ]` in Abhaengigkeiten (Verzeichnissuche `srchdir`), Umgebungsvariablen als Makros (Rangfolge nicht geprueft), `.SUFFIXES:` mit leerer Liste loescht die Liste, Mehrfach-Regeln `::`.

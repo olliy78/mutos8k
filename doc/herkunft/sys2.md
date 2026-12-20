@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/sys2.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/sys2.c` (AP H3)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/sys2.c`.  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 

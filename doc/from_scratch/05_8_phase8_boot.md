@@ -71,7 +71,7 @@ b11: der Drucker ist `cdevsw[5]`; der Emulator zeigt kein Papier, der Test heiss
 Emulator, mit der von MKERN beschriebenen Ladediskette:
 
 ```
-python3 -I mutos_io/mkern/pruefen.py alles KERN --boot            # schreiben, MKERN, Rueckvergleich, BOOT MUTOS + 11 Tests
+python3 -I mutos8000/mutos_io/mkern/pruefen.py alles KERN --boot            # schreiben, MKERN, Rueckvergleich, BOOT MUTOS + 11 Tests
 python3 -I tools/kernel/kbau.py boot O_KERN_DATEI ARBEITSORDNER   # nur Wirtweg: vergleichen und mit DiskTool-Ladediskette booten
 ```
 

@@ -609,6 +609,11 @@ class Kontext:
         return Quelle(self, self.ms[0]).im_bereich(a)
 
 
+# plan 66: the member sources are generated, except these (checked in): mount/data differs in one data word from the generated text,
+# pr/fread, pr/fwrite, who/getgrgid are not generated at all (measured 2026-12-20)
+FEST = {("mount", "data"), ("pr", "fread"), ("pr", "fwrite"), ("who", "getgrgid")}
+
+
 def quellen_erzeugen(name):
     c = Kontext(name)
     os.makedirs(c.dir, exist_ok=True)
@@ -620,6 +625,8 @@ def quellen_erzeugen(name):
         except Fehler as e:
             fehler.append(str(e))
             continue
+        if (name, m.name) in FEST:
+            continue        # checked in, the generator does not reproduce it
         with open(os.path.join(c.dir, m.name + ".s"), "w", newline="\n") as f:
             f.write(q)
         erg[m.name] = q

@@ -1,8 +1,8 @@
 # W10, Schritt 1: Schaltergruppen fuer den modifizierten c2 (Plan 52 §6a)
 
-Stand 2026-11-18, Branch `us-wk-w10a`, nur Host.  Werkzeug `tools/userspace/c2gruppen.py` (liest `userspace/c2/gegenprobe.tsv`; Aufruf ohne Argumente
+Stand 2026-11-18, Branch `us-wk-w10a`, nur Host.  Werkzeug `tools/userspace/c2gruppen.py` (liest `mutos8000/userspace/c2/gegenprobe.tsv`; Aufruf ohne Argumente
 druckt Regelgruppen, Programmgruppen, Zeitprobe und die Matrix).  *gemessen* = aus den TSV-Daten (51 Programme mit Modell, 94 feuernde Regeln; `mt` hat keins);
-*Annahme* = Deutung.  Zuordnung Regel -> c2-Funktion beruht auf dem Regeltext in `uspace.py` und dem Quelltext `userspace/c2/c21.c`, **nicht** auf einem Lauf.
+*Annahme* = Deutung.  Zuordnung Regel -> c2-Funktion beruht auf dem Regeltext in `uspace.py` und dem Quelltext `mutos8000/userspace/c2/c21.c`, **nicht** auf einem Lauf.
 
 Richtung: "aktiv" (A) = der ausgelieferte c2 macht es nicht, das Original hat die Form des aelteren c2.  "aus" (S) = Muster kommt vor, Original = ausgelieferter c2.
 Meist bedeutet A: der ausgelieferte c2 fuehrt eine **Optimierung** aus, die der aeltere Stand nicht kannte -- der Schalter schaltet sie im `c2x` ab (einfach zu bauen).

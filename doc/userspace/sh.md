@@ -1,7 +1,7 @@
 # /bin/sh -- Befunde und Rekonstruktion (Branch us-sh)
 
-Alles *gemessen*, soweit nicht als *Annahme* markiert.  Werkzeug: `doc/userspace/pipeline.md`; Quelle: `userspace/sh/*.c|*.h`
-(V7 `usr/src/cmd/sh`, 20 Module); Karte/Listing: `userspace/sh/{k.txt,sh.lst,sh.namen,sh.strings}`.
+Alles *gemessen*, soweit nicht als *Annahme* markiert.  Werkzeug: `doc/userspace/pipeline.md`; Quelle: `mutos8000/userspace/sh/*.c|*.h`
+(V7 `usr/src/cmd/sh`, 20 Module); Karte/Listing: `mutos8000/userspace/sh/{k.txt,sh.lst,sh.namen,sh.strings}`.
 
 ## Ergebnis (gemessen)
 **`/bin/sh` ist ganzdatei-bytegleich reproduziert**: 18296 B, `cmp` gegen das Original der Wurzeldiskette: 0 abweichende Bytes
@@ -22,7 +22,7 @@ im Vergleich Scheinbloecke, siehe Offen).  151 Funktionen (Aufrufziele), 29 libc
 libc-Reihenfolge im Abbild: `exit`, `setjmp`, `stty`(`gtty`), `alarm`, `chdir` ... `signal`, `stat`, `times`, `umask`, `unlink`, `wait`, `write`, `cerror`, `csv`.
 
 ## Mehrdatei-Bau (Erweiterung der Pipeline)
-* `PROGRAMME["sh"]` hat als Quelle das **Verzeichnis** `userspace/sh`: alle `*.c` (alphabetisch) werden einzeln mit `cc -O -c` uebersetzt, dann
+* `PROGRAMME["sh"]` hat als Quelle das **Verzeichnis** `mutos8000/userspace/sh`: alle `*.c` (alphabetisch) werden einzeln mit `cc -O -c` uebersetzt, dann
   `cc -s -o NAME *.o` (mit `--libc alt` die Archive hinter den Objekten); die `*.h` des Verzeichnisses liegen auf `/mnt`.
   V7-`sys/dir.h` und `setjmp.h` kommen aus `original/unix-v7/usr/include` (siehe Stolpersteine).
 * `--asm`: je Modul `cc -O -S`; **die `/tmp`-Diskette (ca. 250 KB) fasst nicht alle `.s` neben den Compiler-Temporaerdateien**.  Deshalb laufen die `.s`

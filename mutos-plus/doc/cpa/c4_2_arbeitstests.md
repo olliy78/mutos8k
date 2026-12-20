@@ -6,7 +6,7 @@ Stand 2026-11-18.  Nur Befund, kein Code an `mutoscpa`.  Arbeitsordner `/tmp/mpl
 ## 1. Aufruf
 * CP/A: `cpa_lauf.boot(arbeit, kernel)` (= `cpa_lauf.py boot`); UDOS: `gastbau.boot(arbeit, kernel)`.  `drv.py` ruft beide auf; beim CP/A-Weg haengt es vor dem `q` des
   Debuggerskripts `d 0xB936 0x1000` an (Stapel; E5H-Fuellung macht `mutoscpa` selbst, c3_2).
-* Kernel: Original `mutos_1216` (sha256 `5e105bc0...bb3c1`, aus der Originaldiskette) und P3.4-Kernel `/tmp/mplus/p2_3/mutos_1216` (sha256 `a0e2a9c5...e97e25`, Stand `doc/plus/gastbau.md`).
+* Kernel: Original `mutos_1216` (sha256 `5e105bc0...bb3c1`, aus der Originaldiskette) und P3.4-Kernel `/tmp/mplus/p2_3/mutos_1216` (sha256 `a0e2a9c5...e97e25`, Stand `mutos-plus/doc/gastbau.md`).
 * Vier Laeufe, je zwei parallel gestartet (5 s Abstand).
 
 ## 2. Ergebnis

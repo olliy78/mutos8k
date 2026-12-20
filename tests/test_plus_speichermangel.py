@@ -15,9 +15,9 @@ DOC = pfade.ort("doc", "plus", "speichermangel.md")
 def _doc_keys():
     keys = []
     for z in open(DOC, encoding="utf-8"):
-        m = re.match(r"\| [\w/]+ \| `(userspace/[^`]+:\d+)` \| `(\w+)` \|", z)
-        if m:
-            keys.append((m.group(1), m.group(2)))
+        m = re.match(r"\| [\w/]+ \| `((?:mutos8000/|mutos-plus/)?userspace/[^`]+):(\d+)` \| `(\w+)` \|", z)
+        if m:       # plan 66: the table names the physical place; the tool reports logical paths
+            keys.append(("%s:%s" % (pfade.logisch(m.group(1)), m.group(2)), m.group(3)))
     return keys
 
 

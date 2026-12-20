@@ -1,6 +1,6 @@
 # Nachbau der Steuerkarte 062-9005 mit lieferbaren Bauteilen
 
-Stand: 2026-12-18.  Entwurf, kein Schaltplan.  Teil der Hardwareplanung zur neuen EM1024-Platine (`doc/plus/mmu_studie.md` 4.9).
+Stand: 2026-12-18.  Entwurf, kein Schaltplan.  Teil der Hardwareplanung zur neuen EM1024-Platine (`em1024mmu/doc/mmu_studie.md` 4.9).
 
 **Ziel:** die Steuerkarte **schaltungstreu** nachbauen (gleiche Logik, gleiche Ports und Bits, damit CP/A-BIOS, MON8000, MUTOS und die `em256*`-Pruefprogramme
 unveraendert laufen und das Emulatormodell Referenz bleibt), aber nur mit heute lieferbaren Bausteinen.  Neue Leiterplatte, daher sind abweichende Pinbelegungen kein Hindernis.

@@ -8,7 +8,7 @@ Die `MOD.s0` (c1-Ausgabe) stammen aus den W5e-Laeufen eines aelteren Arbeitsbaum
 
 ## 1. Standard-c2 unveraendert
 Vorverarbeitung von `c21.c` (host `cpp -P -I.`, Tokenstrom md5) ohne Define vor/nach den W10h-Aenderungen gleich (`b23c00a0...`); Gastbau der Variante `neu` aus
-dem unveraenderten `userspace/c2`: `neu_c2.bin` 18956 B, **`cmp` gleich** zum Stand W10g; `pipeline.py --check c2` OK (Text 16976, Daten 1984, 85 Funktionen).
+dem unveraenderten `mutos8000/userspace/c2`: `neu_c2.bin` 18956 B, **`cmp` gleich** zum Stand W10g; `pipeline.py --check c2` OK (Text 16976, Daten 1984, 85 Funktionen).
 
 ## 2. W10g offene Punkte
 **(a) `-DXCMPMEM` allein** (Endstand mit X4MARK; `cm_c2.bin` 19182 B), 15 Module (echo cat wc size cmp od date kill who ln mkdir mknod pr passwd chown):

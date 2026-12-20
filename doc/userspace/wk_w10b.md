@@ -1,6 +1,6 @@
 # W10b: funktionale Gegenprobe des rekonstruierten c2 (Stand: nicht bestanden / ungeklaert)
 
-Ziel: unser c2 (`userspace/c2/c2.h, c20.c, c21.c`, 4609/4717 Befehle gleich) laeuft als Optimierer und liefert fuer dieselbe
+Ziel: unser c2 (`mutos8000/userspace/c2/c2.h, c20.c, c21.c`, 4609/4717 Befehle gleich) laeuft als Optimierer und liefert fuer dieselbe
 `.s0`-Eingabe (c1-Ausgabe) denselben Text wie das mitgelieferte `/usr/lib/c2`.
 
 ## Werkzeug

@@ -8,7 +8,7 @@ Gilt auf `main` (bytegleiche Rekonstruktion).  Vorgaenger: Plan 44 Stufe 5 (`doc
 * Diskette `bin`, Datei `adb`: 27770 B, text 21490, data 6264, bss 3116, `flag 1` (I und D nicht getrennt).
 * Karte: 1312 Einstiege, 103 `call csv`-Funktionen, 21 libc-Glieder; Ueberlappung 28, 19 Marken mitten im Befehl
   (Tabellen und Sprungtabellen im Text) -- `--check adb` FAIL, es gibt noch keine `karte_extra.txt`.
-* In `userspace/adb/` liegen nur `adb.lst`, `adb.namen`, `adb.strings`, `k.txt`.
+* In `mutos8000/userspace/adb/` liegen nur `adb.lst`, `adb.namen`, `adb.strings`, `k.txt`.
 * Zeichenketten: 149 von 381 identisch mit V7 (`message.c` vollstaendig bis auf die Versionszeile `VERSION MUTOS8000  DATE 1985 May 29 16:37:44`),
   232 neu: Z8000-Mnemonik-Tabellen (~6 KB Daten), Hex-Operandformate, `kein code %x` (deutsch), Registernamen `r10`..`r13`, Systemaufrufnamen.
 * *Annahme:* V7-nah sind `access command expr findfn input main message output pcs sym`; MUTOS-Eigenbau sind `opset.c` (Z8000-Disassembler),
@@ -29,8 +29,8 @@ Gilt auf `main` (bytegleiche Rekonstruktion).  Vorgaenger: Plan 44 Stufe 5 (`doc
 | AP | Inhalt | Abnahme | Gastlaeufe |
 |----|--------|---------|------------|
 | A0 | Karte reparieren: Tabellen/Sprungtabellen im Text als `karte_extra.txt`; Funktionsliste mit Adressen und Groesse; libc-Glieder; Modulgrenzen aus Daten- und Zeichenkettenlage (Reihenfolge der Literale je Modul); Zuordnung Funktion -> V7-Funktion (`v7zuordnung.txt` wie bei as) | `pipeline.py --check adb` gruen; `wk_a0.md` mit Modulliste | keine |
-| A1 | V7-Module als Geruest unter `userspace/adb/`, Maschinenteile als Platzhalter; einzelne V7-Module mit `cc -O` bauen und je Funktion gegen das Original vergleichen (welche sind schon befehlsgleich) | Tabelle G/A je Funktion; Geruest bindet (`link.txt`) | 1-2 |
-| A2 | Kernel-Schnittstelle messen: `ptrace`-Anfragen und Wortadressen, Registerlage im Trap-Frame, `user`-Offsets (`kernel/c`, `kernel/h`, Kernel-Listing); Ergebnis `defs.h`/`machine.h`/`mode.h` | Dokument mit Messwerten; Header erklaeren alle Konstanten im adb-Listing | 0-1 |
+| A1 | V7-Module als Geruest unter `mutos8000/userspace/adb/`, Maschinenteile als Platzhalter; einzelne V7-Module mit `cc -O` bauen und je Funktion gegen das Original vergleichen (welche sind schon befehlsgleich) | Tabelle G/A je Funktion; Geruest bindet (`link.txt`) | 1-2 |
+| A2 | Kernel-Schnittstelle messen: `ptrace`-Anfragen und Wortadressen, Registerlage im Trap-Frame, `user`-Offsets (`mutos8000/kernel/c`, `mutos8000/kernel/h`, Kernel-Listing); Ergebnis `defs.h`/`machine.h`/`mode.h` | Dokument mit Messwerten; Header erklaeren alle Konstanten im adb-Listing | 0-1 |
 | A3 | V7-nahe Module angleichen (access command expr findfn input main message output pcs sym) | je Modul befehlsgleich | 2-4 |
 | A4 | `opset.c` Daten: Mnemonik- und Operandtabellen bytegleich an Originaladresse | data an gleicher Stelle (`fdiff`) | 1-2 |
 | A5 | `opset.c` Dekoder (Z8000-Disassembler) | befehlsgleich | 2-4 |

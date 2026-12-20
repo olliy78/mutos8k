@@ -15,7 +15,7 @@ und die Objekte sind gegen `mutos_1216` (`vergleich.py`) **bytegleich: malloc 2/
 * Herkunft: Die Regeln sind Modell eines aelteren c2; Quelle-Vergleich V7/System III betrifft den Kernel-C-Text (nicht diese Regeln) und wurde hier nicht neu untersucht (*keine neue Herkunftsaussage*).
 
 ## Aenderungen
-1. `userspace/c2/c2x_k/c25.c` (neu, **eigenes Modul**, wie c22/c23/c24; nur Variante `c2xk`): `xkpass()` mit `xk1`..`xk6` knotenweise.  Bindung an die zwoelf Funktionen: der Pass erkennt die Funktion am Kommentarknoten `~~name:`.
+1. `mutos8000/userspace/c2/c2x_k/c25.c` (neu, **eigenes Modul**, wie c22/c23/c24; nur Variante `c2xk`): `xkpass()` mit `xk1`..`xk6` knotenweise.  Bindung an die zwoelf Funktionen: der Pass erkennt die Funktion am Kommentarknoten `~~name:`.
    c2 uebergibt eine Einheit am Ende des *naechsten* `E`; der Kommentar der laufenden Funktion steht am Ende der vorigen Einheit.  Deshalb merkt `xkpass` die Regelbits aus den letzten Knoten der Einheit (`xkmask`) fuer die naechste Einheit.
    Je Funktion nur die Regeln des Modells, je Regel genau die Muster des Modells (K4 einmal je Funktion, K5 einmal).
 2. `c20.c`: Buchstabe `K` in `xparse` (Bit `XRK` = 0x20 in `xfl3`, `c2.h`), Aufruf `xkpass()` vor `xedpass()`; alles unter `#ifdef C2X_K`.  Kein `xdeny` fuer `K` in den anderen Varianten (wie E/P/1).
@@ -40,7 +40,7 @@ c2x-Bau 1 (c2xk, kein Fehlschlag), Kernelgastlaeufe 2 (Referenz plain, xcc), kei
 ## Offen
 * Ganzkernelbau `gesamtbau.py --uebersetzen --xcc --stufe 1 --boot` (230/230 und Boot) -- Option vorhanden, nicht gelaufen.
 * Die 20 Module ohne Regelfunktion mit c2x ohne Regel gegen den ausgelieferten c2 pruefen (sollte gleich sein, nicht gemessen).
-* `c2xk_c2.bin` liegt (ignoriert) in `userspace/c2/work/bau/`; nach dem Merge ins Hauptverzeichnis kopieren.
+* `c2xk_c2.bin` liegt (ignoriert) in `mutos8000/userspace/c2/work/bau/`; nach dem Merge ins Hauptverzeichnis kopieren.
 
 ## Nachtrag Hauptsitzung (2026-12-02, gemessen): Ganzkernelbau mit xcc
 `timeout 7200 python3 -I tools/kernel/gesamtbau.py --arbeit <scratch>/kxcc --uebersetzen --xcc --stufe 1 --boot`: alle C-Module in sechs

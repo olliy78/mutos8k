@@ -10,7 +10,7 @@ Stand 2026-11-29.  Plan 52, W10.  Vorgaenger: `wk_w10am.md` (5 Reststellen), `wk
 ## Befund (gemessen)
 
 Messweg: statt jedes Mal cpp im Gast zu bauen (3-4 min) wurde die Befehlsfolge von `cpp.sn`/`cpy.sn` (Ausgabe von c2x, `c2gegen lauf cpp --kurz --s0 --auto`, ca. 1 min) mit der
-Befehlsfolge des Originals (`userspace/cpp/cpp.lst`, Mnemonics ueber `difflib`) verglichen -- das ist die Gegenprobe aus `wk_w10am.md` ohne Bau, und sie lieferte die Reste
+Befehlsfolge des Originals (`mutos8000/userspace/cpp/cpp.lst`, Mnemonics ueber `difflib`) verglichen -- das ist die Gegenprobe aus `wk_w10am.md` ohne Bau, und sie lieferte die Reste
 vollstaendig (vier `xorb` + eine Zeile `cp`, danach null Stellen ausser den bekannten Layout-Stellen der Schleifenlage).
 
 ### cpp: der alte c2 loescht kein `xorb` hinter einer Byteladung
@@ -33,7 +33,7 @@ vollstaendig (vier `xorb` + eine Zeile `cp`, danach null Stellen ausser den beka
    stehen (adb 50AC, tar 3250 im Original), die Stelle ist also eine Einzelregel (Evidenz 1) wie R113-R115.  Modell `uspace.c2_cpp_s` R116 mit gleicher Bedingung, `tests/test_c2x_cpp.py` bleibt gleich (Host: c23.c gegen Modell).
 3. **cpp, Quelle `cpy.y`/`cpy.c`: unaere `-`, `!`, `~` lesen `$2` (`yypvt[-0]`) wie System III** (V7 und unsere Rekonstruktion hatten `$1`, den Operator-Token -- Fehler in V7; Herkunftsbefund, korrigiert in der Hauptsitzung).  Beleg: 26AC-26C4, das Original laedt `ld r2,@r13` (Stack-Spitze), der Bau `ld r2,-2(r13)` (4 B statt 2 B): drei Cases, 3 Worte -- das war die
    "Sprungtabelle mit 3 Worten mehr" aus `wk_w10am.md`; es war **Code** (vom Disassembler als `DW` gelistet, daher von `vergleich` nicht gezaehlt), keine Tabelle.  Die Korrektur bringt die Quelle an den V7-Text zurueck (keine neue Abweichung); `$1` war in der Rekonstruktion ein Uebertragungsfehler (*Annahme*: der Wert von `'-'` bzw. `'!'` ist nie der gewollte).
-4. **c21, neue Variante `c2xhz`** (`C2X_HZ`, kein Buchstabe, eigenes Modul `userspace/c2/c2x_hz/c24.c`, `hzins()`): Spaetpass hinter `hzpass`, nur mit den vorhandenen Buchstaben `3`/`t`/`r`: `xorb rhN ; cp rN,.. ; jr cc L ; add rN | cp rN | jr M` bekommt das zweite `xorb` hinter dem `jr cc`,
+4. **c21, neue Variante `c2xhz`** (`C2X_HZ`, kein Buchstabe, eigenes Modul `mutos8000/userspace/c2/c2x_hz/c24.c`, `hzins()`): Spaetpass hinter `hzpass`, nur mit den vorhandenen Buchstaben `3`/`t`/`r`: `xorb rhN ; cp rN,.. ; jr cc L ; add rN | cp rN | jr M` bekommt das zweite `xorb` hinter dem `jr cc`,
    wenn es nicht schon da ist (Bedingungen wie `hzkeep`, nur die kurzen Formen `jr cc`/`jr M`, das Hostmodell kennt kein `jp`).  `c2gegen.py`: `VARIANTEN["c2xhz"]`, `PROGRAMM_VARIANTE["c2"]`, `var()` kopiert `c24.c`.  Der erste Versuch, `hzins` in `c21.c` zu legen,
    scheiterte mit **`symbol table overflow`** von `as` (c21.o ist ausgereizt, wie c20.o), daher das eigene Modul (wie `c22.c`/`c23.c`).
 5. Modell/Werkzeuge: `uspace.c2_cpp_hz` = R117 (drittes Kettenglied behaelt das `xorb`, nur fuer `xpush`, damit `cpy` gleich bleibt); `pipeline.XCC_GLEICH` + `cpp`; Tests (`test_c2x_varianten.py`: Marke `hzins()`, `test_userspace_pipeline.py`: 42 Programme).
@@ -56,7 +56,7 @@ Bild = Text + Daten + BSS aus dem a.out-Kopf (Byte):
   **ohne Schalter 65/65 SAME** (gleich dem ausgelieferten c2); `xpush`: **63/65** gleich; abweichend `cpp.cpp` (Zeile 259, Schleifenlage: das Modell wendet R102 hinter, c2x vor der Sprungoptimierung an, wie in `wk_w10am.md`) und `ed.ed` (nur mit `--spezial` gleich, W10al2).
   c20 und c21 EQUAL, `cpp.cpy` EQUAL (R117).
 * `c2gegen.py tokcheck`: OK (`c20.c f52f21b02fdae2ae42eddeec87e3387e`, `c21.c b23c00a08787ab9eab630537f28f479d`).
-* `pytest -q -m "not gast"`: 217 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`, Umgebung), 4 uebersprungen.
+* `pytest -q -m "not gast"`: 217 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `mutos8000/disks/gebaut`, Umgebung), 4 uebersprungen.
 * Stichprobe je Variante (`pipeline.py xccalle --nur echo,passwd,ed,ld,cc,c0,convert,tar`; c2x, c2x, c2xed, c2xld, c2xcc, c2xc0, c2xcv, c2x): **8 von 8 BYTE-IDENTICAL** (echo 2152, passwd 9124, ed 11456, ld 10710, cc 6520, c0 26810, convert 4586, tar 16984).  Voller `xccalle` (41/42) nicht wiederholt: keine Grundvariante geaendert.
 
 ## Budget

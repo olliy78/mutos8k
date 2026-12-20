@@ -29,4 +29,4 @@ Fortsetzung von `wk_w7f.md`.  *Gemessen* = Gast-Bau (`alles as --c2emu --libc al
 * W7f Lauf 2: gebaut 1600, passend 1002, 203 Bloecke.
 * W7g Lauf 1 (BSS-Fehler `gccee`): gebaut 1996, passend 1197 (1181 ohne c2-Modell), 279 Bloecke.
 * W7g Lauf 2: gebaut **1996**, passend **1198** (1182 ohne c2-Modell), **278** Bloecke; text 11034 / data 11948 / bss 17724 (Original 22092 / 13706 / 17744).  Die Blockzahl ist hoeher als in W7f, weil rund 400 neue Befehle (die sechs Funktionen) dazukamen, deren Datenadressen (Zeichenketten, Daten-Grundverschiebung) noch abweichen; die BSS-Lage selbst liegt nun an den Originaladressen.
-* `--check as`: OK.  `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag `test_bau_alle_kennt_genau_die_fertigen_disketten` (wie in W7f: `disks/gebaut` fehlt im Worktree).
+* `--check as`: OK.  `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag `test_bau_alle_kennt_genau_die_fertigen_disketten` (wie in W7f: `mutos8000/disks/gebaut` fehlt im Worktree).

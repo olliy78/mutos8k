@@ -5,7 +5,7 @@ Stand 2026-11-03.  Status: **Kernel-Herkunftsanalyse abgeschlossen (H0-H6, H8).*
 
 ## 1. Ziel
 
-1. Fuer jede Quelldatei in `kernel/c`, `kernel/h`, `kernel/conf` (spaeter `userspace/`) feststellen, ob sie
+1. Fuer jede Quelldatei in `mutos8000/kernel/c`, `mutos8000/kernel/h`, `mutos8000/kernel/conf` (spaeter `userspace/`) feststellen, ob sie
    **ganz, teilweise oder gar nicht** auf UNIX V7 bzw. UNIX System III zurueckgeht -- und auf welche Datei/Funktion.
 2. Dort, wo die Herkunft belegt ist, den **Originaltext** wiederherstellen: Funktions- und Variablennamen,
    Kommentare, Makros, Struktur der Anweisungen.  Die Pflicht aus `CLAUDE.md` bleibt: Rundlauf-Pruefung
@@ -54,7 +54,7 @@ Die MUTOS-Quellen sind *dekompiliert*: Kommentare sind eigene (deutsch, Adressen
 
 Die beiden stehen sich nahe (SysIII PDP-11 ist V7-Abkoemmling).  Merkmale, die trennen -- zuerst pruefen:
 
-* Systemaufrufe in `sysent`: SysIII fuegt u. a. `utssys`, `ustat`, `ulimit`... hinzu bzw. aendert die Nummern; V7 hat `profil`, `times`, `lock`.  (`kernel/conf/sysent.c` hat 76 Zeilen -- gegen `sys3/uts/pdp11/os/sysent.c` und `usr/sys/sys/sysent.c` auslegen.)
+* Systemaufrufe in `sysent`: SysIII fuegt u. a. `utssys`, `ustat`, `ulimit`... hinzu bzw. aendert die Nummern; V7 hat `profil`, `times`, `lock`.  (`mutos8000/kernel/conf/sysent.c` hat 76 Zeilen -- gegen `sys3/uts/pdp11/os/sysent.c` und `usr/sys/sys/sysent.c` auslegen.)
 * Kernel-Dateien: SysIII `acct.c`, `errlog.c`, `utssys.c`, `ubm.c`; Header `sysinfo.h`, `var.h`, `utsname.h`, `elog.h`.  Vorhandensein/Fehlen im MUTOS-Kern entscheidet vieles.
 * Strukturlayout `proc`, `user`, `inode`, `buf`, `filsys` (gemessen in `doc/kernel/header_belegstand.md`) gegen beide.
 * Fehlertexte und Konstanten (`NOFILE`, `NPROC`, `NCALL`, `PZERO`...), Reihenfolge der Funktionen je Modul.
@@ -77,7 +77,7 @@ Reihenfolge pro Datei: Vergleich -> Doku-Eintrag (`doc/herkunft/<modul>.md`) -> 
 | H1 | Werkzeug `tools/herkunft/`: Tokenizer/Normalisierer, Funktionsextraktion, Winnowing, Bericht je Datei | Test mit synthetischen Beispielen (V7 gegen V7 -> 100 %) |
 | H2 | Grobvergleich aller Module (Datei-Ebene, V7 und SysIII), Trennmerkmale 3.3 | `doc/herkunft/uebersicht.md` mit Matrix Modul x Quelle, Kernfrage "V7 oder SysIII?" beantwortet |
 | H3 | Kernel Modul fuer Modul: `alloc`, `iget`, `bio`, `slp`, `sig`, `pipe`, `nami`, `rdwri`, `sys1..4`, `fio`, `clock`, `text`, `malloc`, `subr`, `prf`, `main`... | je Modul Detailvergleich + wiederhergestellte Quelle + Rundlauf |
-| H4 | Header `kernel/h` und `conf`: Strukturen, Makros, Kommentare | wiederhergestellte Header, Herkunftsvermerk |
+| H4 | Header `mutos8000/kernel/h` und `conf`: Strukturen, Makros, Kommentare | wiederhergestellte Header, Herkunftsvermerk |
 | H5 | Treiber und Maschinennahes (`rk`, `tty`, `tty2`, `lp`, `dev0`, `machdep`, `trap`, `ureg`): vermutlich Eigenanteil; Vergleich mit V7-Treibern (`dev/*.c`), WEGA | Eigenanteil dokumentiert |
 | H6 | Fremdherkunft: Reste, die weder V7 noch SysIII erklaeren, gegen WEGA/ZEUS, Xenix (`~/projects/retro/xenix`), BSD (`UCB/2BSD`, `3BSD`) pruefen | Liste "andere Quellen" |
 | H7 | Userspace (`userspace/`, Best-of-Disketten): `cmd`, `libc` gegen V7/SysIII | wie H3, spaeter |

@@ -1,6 +1,6 @@
 # Inventar fest eingetragener Adressen (Plan 47 P2.1)
 
-Stand 2026-11-16, Quellen `kernel/plus/*.s` (P1.3), `kernel/conf/conf.c`, `kernel/c`, `kernel/h`.  Kein Gastlauf; Messwerte sind aus dem
+Stand 2026-11-16, Quellen `mutos-plus/kernel/asm/*.s` (P1.3), `mutos-plus/kernel/conf/conf.c`, `mutos-plus/kernel/c`, `mutos-plus/kernel/h`.  Kein Gastlauf; Messwerte sind aus dem
 gesicherten `lk` von P1.3 (`/tmp/mplus/p1_3/lk`, sha256 `9e0681c3...`, text 34 652, Daten ab 0x875C) abgelesen.
 Klassen: **F** fest, bleibt (ab D256, u/FC00, EC00..FFFF, Ports, PSA/Vektoren, 0x23C); **V** Verweis noetig (zeigt auf Text/Daten/BSS, die im
 Gastbau wandern); **K** keine Adresse (Konstante, Maske, Groesse, Offset).  Kopfkommentare mit Adressen sind keine Funde.
@@ -8,14 +8,14 @@ Zusatzklasse **F-low**: Adresse im Text von `low` (0000..0674).  `low.o` steht i
 fest (abgeleitet); Aenderung nur noetig, wenn `low.s` Code hinzubekommt oder verliert.
 
 **Nachtrag Plan 61 M0b (2026-12-15): die Adressen D266..D8A0 sind seit dem Umzug nicht mehr fest.**  Die Objekte aus `abs.s` (Postfaecher, `cfree`, Zellen von `low`, `mapq`)
-liegen jetzt bei E536..EB6F (Karte: `doc/plus/speicher_seg0.md` §1); `low.s` und `rk.c` verweisen ueber die Symbole `_nofault`, `_nofhdl`, `_fpcell`, `_absend`, `_rkmbox`
+liegen jetzt bei E536..EB6F (Karte: `mutos-plus/doc/speicher_seg0.md` §1); `low.s` und `rk.c` verweisen ueber die Symbole `_nofault`, `_nofhdl`, `_fpcell`, `_absend`, `_rkmbox`
 (Klasse **V**, keine Zahlen mehr).  Die Zeilen unten, die D532, D576..D57A, D586 nennen, beschreiben den Stand davor (und den Originalkernel).  Fest bleibt der U880-Seite nur das
 Wort 0006 (`mapaddr`: die Adresse jeder Nachricht kommt zur Laufzeit) und die Tabelle EB80.
 
 ## Ergebnis
 
 * **Drei V-Funde, alle gemessen falsch im heutigen Bau** (Tabelle 1).  Alle anderen Funde sind F, F-low oder K.
-* Im Bau aus `kernel/plus` liegen die Daten von `conf.o` bei **0x8C4C** (Original 887C): `rootdev` 8C4C, `cf_x88a` 8C5A, `cf_nlist` 8C5C, `cf_proctop` 8C94;
+* Im Bau aus `mutos-plus/kernel/asm` liegen die Daten von `conf.o` bei **0x8C4C** (Original 887C): `rootdev` 8C4C, `cf_x88a` 8C5A, `cf_nlist` 8C5C, `cf_proctop` 8C94;
   `max_proc` bei 8D9E, `proc` bei A11E (Original A11C, Text +2).  Das Wort bei 0x23C ist 0x888A (`low.s:147`), `cf_proctop` ist 0x8A8C:
   `ps`/`pstat` lesen damit Unsinn (abgeleitet aus `getnl()`/`pstat.c:103`; Gastlauf steht aus, P2.3).
 * `max_proc` wird in `dn1.s` mit **0xA154** vorbelegt; mit `proc` bei A11E waere `&proc[2]` = **A156**.  Wer `dn1.s` in P2.2 "Werte genau uebernehmen" nach `daten.c` kopiert,
@@ -27,15 +27,15 @@ Wort 0006 (`mapaddr`: die Adresse jeder Nachricht kommt zur Laufzeit) und die Ta
 
 | Stelle | Wert | Klasse | Bedeutung | Aenderung (Schritt) |
 |--------|------|--------|-----------|---------------------|
-| `kernel/plus/low.s:147` | `WV %888A` | V | Wort bei 0x23C: Adresse von `cf_x88a` (`conf.c`); `ps`/`pstat` lesen dort ein Wort `w` und ab `w+2` die 29 Worte (`ps.c:137-141`, `pstat.c:103-107`) | `WV _cf_x88a`; `G`/`X`-Deklaration `_cf_x88a L` wie die Externen am Modulanfang (P2.3 Punkt 1) |
-| `kernel/conf/conf.c:84` | `(struct proc *)0x8A8C` | V | `cf_proctop` = Adresse der Variablen `max_proc` (`ps` liest `nl[28]` als Adresse und dort den Zeiger, `ps.c:143`) | `(struct proc *)&max_proc` (`proc.h:48` deklariert `max_proc`; Name `_max_pro` stimmt mit `dn1.s`); P2.3 Punkt 2 |
-| `kernel/plus/dn1.s` (Zeile `_max_pro:`, `BV %A1;BV %54`) | 0xA154 | V | Anfangswert von `max_proc` = `&proc[2]` (`proc.h:47`; `sizeof(struct proc)` = 0x1C, 2 Eintraege = 0x38) | Assembler: `WV %38+_proc` (Form `WV %n+marke` ist belegt, `as_dialekt.md:63`; Annahme: `ld` verschiebt den Anteil auf externe Symbole richtig -- sonst in C `struct proc *max_proc = &proc[2];` in `slp.c`); P2.2 (`daten.c`: `struct proc *max_proc = &proc[2];`, `proc` ist in `proc.h` als Feld deklariert) |
+| `mutos-plus/kernel/asm/low.s:147` | `WV %888A` | V | Wort bei 0x23C: Adresse von `cf_x88a` (`conf.c`); `ps`/`pstat` lesen dort ein Wort `w` und ab `w+2` die 29 Worte (`ps.c:137-141`, `pstat.c:103-107`) | `WV _cf_x88a`; `G`/`X`-Deklaration `_cf_x88a L` wie die Externen am Modulanfang (P2.3 Punkt 1) |
+| `mutos-plus/kernel/conf/conf.c:84` | `(struct proc *)0x8A8C` | V | `cf_proctop` = Adresse der Variablen `max_proc` (`ps` liest `nl[28]` als Adresse und dort den Zeiger, `ps.c:143`) | `(struct proc *)&max_proc` (`proc.h:48` deklariert `max_proc`; Name `_max_pro` stimmt mit `dn1.s`); P2.3 Punkt 2 |
+| `mutos-plus/kernel/asm/dn1.s` (Zeile `_max_pro:`, `BV %A1;BV %54`) | 0xA154 | V | Anfangswert von `max_proc` = `&proc[2]` (`proc.h:47`; `sizeof(struct proc)` = 0x1C, 2 Eintraege = 0x38) | Assembler: `WV %38+_proc` (Form `WV %n+marke` ist belegt, `as_dialekt.md:63`; Annahme: `ld` verschiebt den Anteil auf externe Symbole richtig -- sonst in C `struct proc *max_proc = &proc[2];` in `slp.c`); P2.2 (`daten.c`: `struct proc *max_proc = &proc[2];`, `proc` ist in `proc.h` als Feld deklariert) |
 
 Die dritte Zeile ist ein Fund gegenueber dem Plan: P2.2 spricht von "Anfangswert aus `dn1.s`", der Zahlenwert ist aber genau der Wert fuer proc bei A11C.
 
-## 2. Muster 1: `rg -n '%[0-9A-F]{4}' kernel/plus/*.s`
+## 2. Muster 1: `rg -n '%[0-9A-F]{4}' mutos-plus/kernel/asm/*.s`
 
-Befehl: `rg -n '%[0-9A-Fa-f]{3,4}' kernel/plus/*.s` (270 Zeilen in `low.s`, 8 in `bss.s`, die `BV`-Datenbytes der `dn*.s`).  Zeilen gleicher Art sind gruppiert.
+Befehl: `rg -n '%[0-9A-Fa-f]{3,4}' mutos-plus/kernel/asm/*.s` (270 Zeilen in `low.s`, 8 in `bss.s`, die `BV`-Datenbytes der `dn*.s`).  Zeilen gleicher Art sind gruppiert.
 
 | Datei:Zeile | Wert | Klasse | Bedeutung | Aenderung |
 |-------------|------|--------|-----------|-----------|
@@ -73,39 +73,39 @@ Befehl: `rg -n '%[0-9A-Fa-f]{3,4}' kernel/plus/*.s` (270 Zeilen in `low.s`, 8 in
 | `dn3.s` | `_cf_8c94: BV %00;BV %04`, `_nlp: BV %00;BV %01`, `WV _conlog` | K / Name | `cf_8c94` = 4 (Zahl der Terminals), `nlp` = 1 (Zahl der Drucker); `conptr` zeigt per **Name** in den Konsolenring | keine |
 | `shim.s` | `jp _savu`, `jp _ttyinit` | -- (Namen) | keine Zahlen | keine |
 
-## 3. Muster 2: `rg -n '0x[0-9A-Fa-f]{3,4}' kernel/c kernel/conf kernel/h` (ohne Kommentare, 53 Treffer in Code)
+## 3. Muster 2: `rg -n '0x[0-9A-Fa-f]{3,4}' mutos-plus/kernel/c mutos-plus/kernel/conf mutos-plus/kernel/h` (ohne Kommentare, 53 Treffer in Code)
 
-Befehl: Kommentare herausgefiltert (`/* ... */` durch Leerzeichen ersetzt), dann das Muster auf `kernel/c/*.c`, `kernel/conf/*.c`, `kernel/h/*.h`.
+Befehl: Kommentare herausgefiltert (`/* ... */` durch Leerzeichen ersetzt), dann das Muster auf `mutos-plus/kernel/c/*.c`, `mutos-plus/kernel/conf/*.c`, `mutos-plus/kernel/h/*.h`.
 
 | Datei:Zeile | Wert | Klasse | Bedeutung | Aenderung |
 |-------------|------|--------|-----------|-----------|
-| `kernel/conf/conf.c:84` | `0x8A8C` | **V** | `cf_proctop` | Tabelle 1 |
-| `kernel/conf/conf.c:71-73` | `0x0402` | K | Geraetenummern `rootdev`, `swapdev`, `pipedev` | keine |
-| `kernel/c/rk.c:47` | `0xD532` | F | Postfach `rkmbx` (Vertrag mit `mutos_io`) | keine |
-| `kernel/c/slp.c:364`, `text.c:54` | `0xEC00` | F | Basis der Benutzerbereiche | keine |
-| `kernel/c/slp.c:575,592` | `0xECFF` | F | dito (Endadresse) | keine |
-| `kernel/c/machdep.c:47` | `0xFCFF` | F | `startup()`: oberes Ende der Speicherpruefung, Segment FC (`u`) | keine |
-| `kernel/c/slp.c:365`, `text.c:67`, `bio.c:547,556`, `slp.c`/`text.c` `0x104`, `0x100`, `0x400` | | K | Groessen (Benutzerbereich 0x104 Worte, 1 KB-Schritte) | keine |
-| `kernel/c/sys1.c:227,235` | `0xE807`, `0xE707` | K | a.out-Kennungen | keine |
-| `kernel/c/sys1.c` (`0x100`) | | K | Merkerbit | keine |
-| `kernel/c/trap.c:94,100-104,112,176`, `clock.c:99`, `trap.c:60` | `0xF009`, `0x7C04..06`, `0x0800`, `0xF600`, `0x4000` | K | Opcode/FCW-Masken, Trapkennungen | keine |
-| `kernel/c/sig.c:245-254,354,399-412` | `0x400`, `0xFF00`, `0x4800`, `0x1000`, `0x800` | K | Groessen, Masken | keine |
-| `kernel/c/dev0.c:67,70,398,411,445` | `0x400`, `0x7FFF`, `0x6D01`, `0x6D02` | K | Merker, ioctl-Kommandos | keine |
-| `kernel/c/machdep.c:51-52`, `tty.c:56` | `0x400`, `0x7F00`, `0x518` | K | Segmentgrenze, Maske, Flags | keine |
-| `kernel/h/user.h:103` | `0x3FC - 0x15C` | K | Fuellfeldgroesse in `struct user` | keine |
+| `mutos-plus/kernel/conf/conf.c:84` | `0x8A8C` | **V** | `cf_proctop` | Tabelle 1 |
+| `mutos-plus/kernel/conf/conf.c:71-73` | `0x0402` | K | Geraetenummern `rootdev`, `swapdev`, `pipedev` | keine |
+| `mutos-plus/kernel/c/rk.c:47` | `0xD532` | F | Postfach `rkmbx` (Vertrag mit `mutos_io`) | keine |
+| `mutos-plus/kernel/c/slp.c:364`, `text.c:54` | `0xEC00` | F | Basis der Benutzerbereiche | keine |
+| `mutos-plus/kernel/c/slp.c:575,592` | `0xECFF` | F | dito (Endadresse) | keine |
+| `mutos-plus/kernel/c/machdep.c:47` | `0xFCFF` | F | `startup()`: oberes Ende der Speicherpruefung, Segment FC (`u`) | keine |
+| `mutos-plus/kernel/c/slp.c:365`, `text.c:67`, `bio.c:547,556`, `slp.c`/`text.c` `0x104`, `0x100`, `0x400` | | K | Groessen (Benutzerbereich 0x104 Worte, 1 KB-Schritte) | keine |
+| `mutos-plus/kernel/c/sys1.c:227,235` | `0xE807`, `0xE707` | K | a.out-Kennungen | keine |
+| `mutos-plus/kernel/c/sys1.c` (`0x100`) | | K | Merkerbit | keine |
+| `mutos-plus/kernel/c/trap.c:94,100-104,112,176`, `clock.c:99`, `trap.c:60` | `0xF009`, `0x7C04..06`, `0x0800`, `0xF600`, `0x4000` | K | Opcode/FCW-Masken, Trapkennungen | keine |
+| `mutos-plus/kernel/c/sig.c:245-254,354,399-412` | `0x400`, `0xFF00`, `0x4800`, `0x1000`, `0x800` | K | Groessen, Masken | keine |
+| `mutos-plus/kernel/c/dev0.c:67,70,398,411,445` | `0x400`, `0x7FFF`, `0x6D01`, `0x6D02` | K | Merker, ioctl-Kommandos | keine |
+| `mutos-plus/kernel/c/machdep.c:51-52`, `tty.c:56` | `0x400`, `0x7F00`, `0x518` | K | Segmentgrenze, Maske, Flags | keine |
+| `mutos-plus/kernel/h/user.h:103` | `0x3FC - 0x15C` | K | Fuellfeldgroesse in `struct user` | keine |
 
-Gegenprobe: `rg '\*\)\s*\(?(0[xX]...|[0-9]{4,})'` auf `kernel/c kernel/conf kernel/h` findet nur die Zeilen oben (`MBX`, `up`, `cf_proctop`); kein Zeiger wird aus einer Dezimalzahl gebildet.
+Gegenprobe: `rg '\*\)\s*\(?(0[xX]...|[0-9]{4,})'` auf `mutos-plus/kernel/c mutos-plus/kernel/conf mutos-plus/kernel/h` findet nur die Zeilen oben (`MBX`, `up`, `cf_proctop`); kein Zeiger wird aus einer Dezimalzahl gebildet.
 `rg 'D5[0-9A-F]{2}|E000|0xFC00'` ausserhalb von Kommentaren findet nur `rk.c:47`.
 
 ## 4. Muster 3: Marken `L[0-9A-F]{4}` ohne Definition im selben Modul
 
-Befehl: Skript ueber `kernel/plus/*.s` (Definition = `name:` oder `G name A[...]`).  Ergebnis: alle Marken `L0000..L059A`, `L875A`, `L875E` sind in `low.s` definiert;
+Befehl: Skript ueber `mutos-plus/kernel/asm/*.s` (Definition = `name:` oder `G name A[...]`).  Ergebnis: alle Marken `L0000..L059A`, `L875A`, `L875E` sind in `low.s` definiert;
 einzige fremde Marke ist `L8DC2` (`low.s`, aus `bss.s`): **Name**, kein Zahlenwert, verschiebbar.  `dn*.s`, `shim.s` benutzen nur `_name`; Marken in `bss.s` (`LA120` ...) sind
 dort definierte Namen.  Keine V-Funde.
 
-## 5. Absolute Symbole in `kernel/plus/abs.o` (alle F)
+## 5. Absolute Symbole in `mutos-plus/kernel/asm/abs.o` (alle F)
 
-`python3 -I tools/kernel/objformat.py nm kernel/plus/abs.o`: `_cfreeli` D266, `_ttyhw` D26A, `_ttyobuf` D2A2, `_lpt` D3E2, `_lpbuf` D416, `_lpmbx` D516,
+`python3 -I tools/kernel/objformat.py nm mutos-plus/kernel/asm/abs.o`: `_cfreeli` D266, `_ttyhw` D26A, `_ttyobuf` D2A2, `_lpt` D3E2, `_lpbuf` D416, `_lpmbx` D516,
 `_fdbuf` D540, `_fdmbx` D558, `_fdu` D566, `_mapq` D57C, `_mapbusy` D584, `_u` FC00.  Alle ab D256 bzw. in FC00: Klasse F (Vertrag mit `mutos_io`, Postfachbereich).
 Die BSS (8DC2..D25A) muss unter `_cfreeli` (D266) enden (`basis.grenze_pruefen`, `gastbau.md` §1.1).
 
@@ -142,7 +142,7 @@ Alle `cf_nlist`-Eintraege sind **Namen** (vom Linker aufgeloest), die Spalte *We
 Folgerung: ausser dem Wort bei 0x23C (`low.s:147`) und `cf_proctop` zeigt jeder Eintrag richtig, weil `cf_nlist` nur Namen enthaelt.  Zusaetzlich muss `max_proc` selbst
 richtig vorbelegt sein (`&proc[2]`, Tabelle 1 Zeile 3), sonst zeigt `nproc` in `ps` daneben.  Voraussetzung (Annahme, vom Linker fuer ein Modul in Deklarationsreihenfolge): `cf_x88a`,
 `cf_nlist`, `cf_x8b8`, `cf_proctop` bleiben in `conf.c` in dieser Reihenfolge und ohne Zwischenobjekte; gemessen im `lk` von P1.3 (Abstand 2, 44, 12).
-Der Kommentar `conf.c:77ff` und `userspace/ps` bleiben unveraendert.
+Der Kommentar `conf.c:77ff` und `mutos8000/userspace/ps` bleiben unveraendert.
 
 ## 7. Aufgaben fuer P2.2/P2.3
 

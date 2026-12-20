@@ -1,7 +1,7 @@
 # Auftrag W5, Teil e (Plan 52): Gegenprobe des c2-Modells gegen den ausgelieferten `/usr/lib/c2`
 
-Stand 2026-11-18, Branch `us-wk-w5e`.  Alles *gemessen* (Werkzeug `tools/userspace/c2gegen.py`, Rohdaten `userspace/c2/gegenprobe.tsv`,
-`userspace/c2/gegenprobe_regeln.tsv`), soweit nicht *Annahme*.
+Stand 2026-11-18, Branch `us-wk-w5e`.  Alles *gemessen* (Werkzeug `tools/userspace/c2gegen.py`, Rohdaten `mutos8000/userspace/c2/gegenprobe.tsv`,
+`mutos8000/userspace/c2/gegenprobe_regeln.tsv`), soweit nicht *Annahme*.
 
 ## a) Woher die Pipeline den Eingabetext des Modells holt
 `pipeline.py bau --c2emu` holt den Text mit `cc -O -S` im Gast (`uspace.gast_bauen`, Stufen `cpp`, `c0`, `c1`, **`/usr/lib/c2`**).

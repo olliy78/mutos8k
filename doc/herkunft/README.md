@@ -140,7 +140,7 @@ Die Funktionen, deren Abweichung sich als Quellform erwies, sind bytegleich; die
 | Speicherverwaltung ohne MMU | `speicher.md` |
 | Z8001-Prozessorkontext, WEGA-`libc` | `z8001_kontext.md` |
 | Mailbox-Treiber, U880-Seite, `fd*` als Bandtreiber | `mailbox_treiber.md` |
-| Gastversuche H9: Einzelschritt, Mailbox-Fehlerpfad, Vektoren, Floppy-Kette | `gastversuche.md`, `versuche/gast_h9/` |
+| Gastversuche H9: Einzelschritt, Mailbox-Fehlerpfad, Vektoren, Floppy-Kette | `gastversuche.md`, `mutos8000/versuche/gast_h9/` |
 | Zeilendisziplin | `tty2.md` |
 | Header, `conf.c`, `sysent.c` | `header.md` |
 | Rundlaufverfahren, Sollwerte | `rundlauf.md`, `daten/rundlauf_soll.txt` |

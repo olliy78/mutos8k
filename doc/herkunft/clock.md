@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/clock.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/clock.c` (AP H3)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/clock.c` (`clock`; `timeout` steht in `subr.c`).  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 
@@ -26,4 +26,4 @@ Rundlauf (Gast `cc -O -c`, je Funktion gegen `mutos_1216`) nach der Änderung: `
 
 ## Nachtrag 2026-11-04 (Plan 43 Gruppe C)
 
-`clock` ist bytegleich, mit zwei Aenderungen: (1) `display();` als erster Aufruf (V7 `clock.c`; in MUTOS ist `040C` in `low` ein bares `RET`; `_display 040C` in `kernel/karte/adressen.txt`), (2) `if ((lbolt = lbolt + t) >= HZ)` statt `lbolt += t; if (lbolt >= HZ)`: nur diese Form vergleicht `cp r2,#50` wie der Kernel (gemessen an 9 Formen; `(lbolt += t) >= HZ` gibt `cp lbolt,#50`).
+`clock` ist bytegleich, mit zwei Aenderungen: (1) `display();` als erster Aufruf (V7 `clock.c`; in MUTOS ist `040C` in `low` ein bares `RET`; `_display 040C` in `mutos8000/kernel/karte/adressen.txt`), (2) `if ((lbolt = lbolt + t) >= HZ)` statt `lbolt += t; if (lbolt >= HZ)`: nur diese Form vergleicht `cp r2,#50` wie der Kernel (gemessen an 9 Formen; `(lbolt += t) >= HZ` gibt `cp lbolt,#50`).

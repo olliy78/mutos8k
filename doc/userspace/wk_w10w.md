@@ -10,7 +10,7 @@ Plan 52 W10, Schritt 8. *Gemessen* (Gastlaeufe 2026-11-23), ausser wo *Annahme* 
 
 ## 2. Ursache
 ### a) Speichergrenze (gemessen)
-* `sbreak()` des Kerns (`kernel/c/sys1.c`) prueft nichts: das Segment hat 64 KB, Heap und Stack stossen ohne Meldung aneinander. Folge: Absturz oder Haenger, keine Fehlermeldung (`C Optimizer: out of space` kommt nie).
+* `sbreak()` des Kerns (`mutos8000/kernel/c/sys1.c`) prueft nichts: das Segment hat 64 KB, Heap und Stack stossen ohne Meldung aneinander. Folge: Absturz oder Haenger, keine Fehlermeldung (`C Optimizer: out of space` kommt nie).
 * c2 gibt die Heapspitze mit der Option `-` aus (`%dK core`). Gemessen mit `neu_c2.bin`: **as_code 61K**, c21 50K, cpp 42K, ed 32K. Alle anderen der 65 Module liegen darunter; `encode` ist die groesste Funktion des Bestands (c2 gibt den Heap je Funktion frei, `lasta = firstr` hinter `output()`).
 * c2x ist groesser als c2 (Text+Daten+BSS): 24028 B Datei (W10v) gegen 18956 B, *Annahme* rund 5 KB mehr Speicher, mit den neuen Regeln (25636 B) rund 6,7 KB. as_code braucht nur wenige KB mehr als c2 hat -> die Grenze wird gerissen. Ed, c21, cpp bleiben darunter.
 ### b) `x4keep` (Nebenbefund, Annahme)
@@ -34,7 +34,7 @@ Plan 52 W10, Schritt 8. *Gemessen* (Gastlaeufe 2026-11-23), ausser wo *Annahme* 
 `ready` zusaetzlich: **ar, cp, date, strip**. Offen (Regel(Stellen)): c0 R130-133, c1 R48 R62, cc R93-96, cmp R61 R62, convert R72-76, dcheck R35-37, dd R66 R67, ed R80-91, getty R8 R9, icheck R46-48, ld R97-100 (R45 ist da), mkfs R46-58, od R60, passwd R68 R69, pr R70, ps R77, sh R11-16, tar R92. Naechste Einzelregeln: od (R60), pr (R70), ps (R77), tar (R92).
 
 ## 6. Offen / naechster Schritt
-1. `python3 -I tools/userspace/c2gegen.py var c2x C2X`, dann `pipeline.py bau c2 --c2emu --libc alt --quelle c2x=userspace/c2/work/var/c2x` (c2x mit exaktem Vergleich in `copy()`).
+1. `python3 -I tools/userspace/c2gegen.py var c2x C2X`, dann `pipeline.py bau c2 --c2emu --libc alt --quelle c2x=mutos8000/userspace/c2/work/var/c2x` (c2x mit exaktem Vergleich in `copy()`).
 2. Regression (`lauf ... --kurz --s0 --auto --null --regeln R1,R4,R38,R2,R30,R63,R43,R7,R3,R10,R32,R5,R42,R64,R45,R71,R34,R6,R65 --extra R3,R33,R39`): erwartet no-flag 65/65 SAME, per Programm nicht schlechter als 57/65, dazu `lauf as --s0 ...` (as_code muss durchlaufen).
 3. ls und hex neu bauen; danach `bau as --xcc --libc alt` mit grossem Zeitlimit (mehrere Stunden; ein Gast baut alle Module nacheinander).
 Fallback, falls die gemeinsamen Zeichenketten nicht reichen: c2x schlanker machen (Speicherbedarf gegen as_code) oder die `-X`-Regeln fuer as_code ueber ein eigenes, kleineres c2x-Binary legen.

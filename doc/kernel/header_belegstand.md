@@ -50,7 +50,7 @@ Neue Felder: erst im Kernel messen, dann hier das Fuellfeld ersetzen und diese T
 * `conf.h` unveraendert (bdevsw 8 Byte, cdevsw 14 Byte durch conf.c bestaetigt: Datenbytes 8766..88C5 gleich).
 
 ## AP H4 (2026-10-31): V7-Form der Header
-Die Header in `kernel/h` tragen jetzt die V7-Form (Unions `b_un`, `i_un`, `f_un`; Kommentare und Namen aus `original/unix-v7/usr/sys/h`, Englisch) bei **unveraendertem Layout**.
+Die Header in `mutos8000/kernel/h` tragen jetzt die V7-Form (Unions `b_un`, `i_un`, `f_un`; Kommentare und Namen aus `original/unix-v7/usr/sys/h`, Englisch) bei **unveraendertem Layout**.
 Geaendert gegenueber dem Stand oben: `buf.h` (+`b_un` mit `b_addr/b_words/b_filsys/b_dino/b_daddr`), `inode.h` (+`i_un` mit `i_addr/i_lastr` bzw. `i_rdev`),
 `file.h` (`f_un.f_offset` statt `#define f_offset`), `systm.h` (`sy_nrarg`, am Kernel gemessen 0), `user.h` (`u_ttyp`/`u_ttyd` statt Makros aus `user_ext.h`; `user_ext.h` entfaellt),
 `proc.h` (`struct xproc`), `param.h` (V7-Reihenfolge und -Kommentare, V7-Namen `SIGKIL`/`SIGCLK`).

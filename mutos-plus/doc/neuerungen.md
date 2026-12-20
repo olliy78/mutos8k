@@ -1,7 +1,7 @@
 # MUTOS-plus: funktionale Neuerungen gegenueber MUTOS 8000
 
 Stand 2026-12-18.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
-Die technische Einzelliste aller Abweichungen mit Grund, Stelle und Pruefung steht in `doc/plus/abweichungen.md`; die Plaene in `doc/plan/`.
+Die technische Einzelliste aller Abweichungen mit Grund, Stelle und Pruefung steht in `mutos-plus/doc/abweichungen.md`; die Plaene in `doc/plan/`.
 
 Status: **fertig** = umgesetzt und durch Tests belegt (Emulator; an der echten Maschine nur, wo vermerkt); **in Arbeit**; **geplant**.
 

@@ -13,7 +13,7 @@ c1 steht in `XCC_GLEICH` (53 von 55 Programmen; offen as, adb).  Die neun c2xc1-
   `bitnum` (positive Bedingung, `return(-1)` am Ende), `bitop` (case-Reihenfolge AND ASAND OR ASOR), `getree` `case PROG` (`if (yf0==0) {...; break;} fptail(); break;`),
   `cbranch` (`if (type==CHAR && k>7) ; else {...}` -- der leere Zweig laesst den Rohtext `jle L1 ; jbr L2 ; L1:` entstehen, den `codemove` vor der Sprungumkehr verschiebt),
   `sort` (`register intch, t;`), `outfp` (vier Einzelwoerter `p->fvalue.intx[0..3]` statt EPA-Form).  `isn` startet mit 6000 (nicht 10000).
-* **c1 hat sein eigenes `atof`** (57CE-5A3F, 626 B), nicht das Glied des ausgelieferten `libc.a`; `userspace/c1/atof.s` ist der Originaltext als Datenworte (*kein* Quelltext mit diesen Befehlen bekannt).
+* **c1 hat sein eigenes `atof`** (57CE-5A3F, 626 B), nicht das Glied des ausgelieferten `libc.a`; `mutos8000/userspace/c1/atof.s` ist der Originaltext als Datenworte (*kein* Quelltext mit diesen Befehlen bekannt).
   Dazu 8 B BSS in einer eigenen `$SECTION BSS_B` im Modul (als Common `X ... A[%8 B]` landete es vor den anderen Commons -- gemessen, falsche Lage).
 * **Zwei c2x-Stellen** (Gruppe c2xc1, Buchstabe `B`, `c26.c`): (1) `unoptim` (4970): der aeltere c1 erzeugt `ld r3,@r2 ; and r3,#%100` statt `bit @r2,#8` (nur c12 mit `-XB`);
   (2) `ftol` (2064): `xor r10,r10` steht hinter `ld r2,%4(FP)` (nur c10 mit `-XB`; vier Quellformen im Gast ergaben die Reihenfolge nicht -- *Ursache offen*, daher als c2x-Regel).

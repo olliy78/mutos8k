@@ -5,7 +5,7 @@ Programm: `/usr/bin/as` (Diskette `usr`, 35814 B; text 22092, data 13706, bss 17
 
 ## 1. Karte sauber (gemessen)
 
-`python3 -I tools/userspace/pipeline.py --check as` -> `as: text 22092 data 13706, 103 functions, 22 libc names; OK` (vorher 66 Ueberlappungen).  Neu: `userspace/as/karte_extra.txt`
+`python3 -I tools/userspace/pipeline.py --check as` -> `as: text 22092 data 13706, 103 functions, 22 libc names; OK` (vorher 66 Ueberlappungen).  Neu: `mutos8000/userspace/as/karte_extra.txt`
 (`k.txt`, `as.lst` neu erzeugt; `z8kdis --pruefen`: 35798 Bytes, 0 abweichend; `v7zuordnung.txt` bewusst nicht neu erzeugt, bleibt der W0-Stand mit 70 Funktionen).
 
 * **66 `ohne`** (Vorschlaege, die Konstanten oder Datenadressen als Codeziele lesen und in die Mitte eines echten Befehls fallen, z. B. `01B6`, `2E20` = Datenadresse `90D0` als Konstante hinter `OR R2,%90D0`).

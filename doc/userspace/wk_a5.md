@@ -5,7 +5,7 @@ Stand 2026-12-09, Branch `us-adb-a5` (von main bd9ec46).  Vorgaenger `wk_a4.md` 
 ## 1. Ergebnis
 
 * **Alle 8 `opset`-Funktionen sind befehlsgleich, und der gebaute `adb` ist byteidentisch mit dem Original**: `pipeline.py vergleich adb --ist neu_x` meldet
-  `bytes 27754 of 27754 equal at the same offset => BYTE-IDENTICAL` (text 21490, data 6264, bss 3116), `cmp userspace/adb/work/bau/neu_x.bin userspace/adb/work/adb.orig` ohne Ausgabe (27770 B inkl. Kopf).
+  `bytes 27754 of 27754 equal at the same offset => BYTE-IDENTICAL` (text 21490, data 6264, bss 3116), `cmp mutos8000/userspace/adb/work/bau/neu_x.bin mutos8000/userspace/adb/work/adb.orig` ohne Ausgabe (27770 B inkl. Kopf).
   Bau: `bau adb --xcc --libc alt` (532 s).  *(A4: 18536 B Text, 27754 - 3358 = Luecke; jetzt 21490.)*
 * `fnvergleich.py tabelle adb -` (neuer Schalter `-`: alle 93 Funktionen gepaart, kein Platzhaltermodul mehr): 92 von 93 `G`, **5989 von 5992 Befehlen**; die einzige `A`-Funktion ist `printins`
   (185/188) -- ein **Listing-Artefakt**: der Code hinter `JR L207E` (Zweige `case 3` des FPU-Schalters, nur ueber die Schalttabelle erreicht) steht im Bau-Listing als `DW`, weil die Karte des Baus ihn nicht als Code kennt
@@ -17,7 +17,7 @@ Stand 2026-12-09, Branch `us-adb-a5` (von main bd9ec46).  Vorgaenger `wk_a4.md` 
 
 ## 2. Die acht Funktionen
 
-Alle Namen sind Rollennamen (Originalnamen unbekannt, *Annahme*), 8-Zeichen-Grenze eingehalten.  Quellen: `userspace/adb/opset.c` (Tabellen und `printins`), `userspace/adb/opset2.c` (Operandtabelle, Systemrufnamen, Hilfsfunktionen).
+Alle Namen sind Rollennamen (Originalnamen unbekannt, *Annahme*), 8-Zeichen-Grenze eingehalten.  Quellen: `mutos8000/userspace/adb/opset.c` (Tabellen und `printins`), `mutos8000/userspace/adb/opset2.c` (Operandtabelle, Systemrufnamen, Hilfsfunktionen).
 
 | Adresse | Byte | Befehle | Funktion | Stand | Aufgabe |
 |---|---|---|---|---|---|
@@ -101,5 +101,5 @@ Unbekannter Befehl: `kein code %x\n` (deutscher Text im Original), Rueckgabe 0.
 ## 7. Befehle
 * Bau und Vergleich: `K1520EMU=/home/olliy/projects/a5120emu python3 -I tools/userspace/pipeline.py bau adb --xcc --libc alt`, dann `... pipeline.py vergleich adb --ist neu_x`.
 * Tabelle: `FNV_VAR=neu_x python3 -I tools/userspace/fnvergleich.py tabelle adb -`; Befehle je Adresse: `... fnvergleich.py fdiff adb`.
-* Quellformsuche: c1-Ausgabe im Gast (`cc -s`), dann am Host `userspace/c2/work/host/c2 IN.s OUT.s` und `c2fnvgl.py OUT.s NAME --adr HEX --prog adb --grenze 53F2` (Abschnittsnamen auf 8 Zeichen: `opoperan`).
-  Der Gastlauf braucht fuer `adb` die flachen Kopfdateien (`kernel/h/{types,param,dir,reg,user}.h`, V7 `setjmp.h`): `fnvergleich.py snip adb` kennt sie nicht, Hilfsskript im Scratchpad (nicht im Repository).
+* Quellformsuche: c1-Ausgabe im Gast (`cc -s`), dann am Host `mutos8000/userspace/c2/work/host/c2 IN.s OUT.s` und `c2fnvgl.py OUT.s NAME --adr HEX --prog adb --grenze 53F2` (Abschnittsnamen auf 8 Zeichen: `opoperan`).
+  Der Gastlauf braucht fuer `adb` die flachen Kopfdateien (`mutos8000/kernel/h/{types,param,dir,reg,user}.h`, V7 `setjmp.h`): `fnvergleich.py snip adb` kennt sie nicht, Hilfsskript im Scratchpad (nicht im Repository).

@@ -12,7 +12,7 @@ Quellen der Programme: Diskette `usr` (`bin/cc bin/ld bin/as lib/cpp lib/c0 lib/
     python3 -I tools/userspace/wk_w0.py tabellen                                     # opdope, c1-/c2-Tabellen (Abschnitt 3b, 3c)
     python3 -I tools/userspace/wk_w0.py libc                                         # Gliederliste libc.a (Abschnitt 3d)
 
-`PROGRAMME` bekommt sieben Zeilen (`"cc": ("usr", "bin/cc", "userspace/cc", [])` usw., Pfade `bin/cc bin/ld bin/as lib/cpp lib/c0 lib/c1 lib/c2`); die Quelle ist wie bei `adb` ein Verzeichnis,
+`PROGRAMME` bekommt sieben Zeilen (`"cc": ("usr", "bin/cc", "mutos8000/userspace/cc", [])` usw., Pfade `bin/cc bin/ld bin/as lib/cpp lib/c0 lib/c1 lib/c2`); die Quelle ist wie bei `adb` ein Verzeichnis,
 das noch keine Quelle enthaelt -- `holen`/`karte`/`--check` brauchen die Quelle nicht (gemessen: alle sieben laufen).  Neben die Karten kommt je Programm `v7zuordnung.txt`
 (Funktionsliste mit V7-Zuordnung, erzeugt von `tools/userspace/wk_w0.py`).  `karte_extra.txt` (`ohne ADDR`) wurde nur dort angelegt, wo es eindeutig begruendet ist (Abschnitt 1).
 
@@ -110,12 +110,12 @@ Zuordnung im c2 unsicher (die Zeichenkettenmerkmale tragen kaum: V7-Befehle sind
 ### as (70, nicht V7)
 Erster "Funktionsblock" ist `yyparse` (0x0030-0x09D4, 2468 B, mit Aktionen), danach Scanner/Parser-Hilfen, Ausdrucksauswertung (`illegal expression`, `unimplemented operation in exprdo`), Datei-/Objektausgabe (`fatal output error`,
 `asm.out`), Symboltabelle (`symbol table overflow`).  Zeichenketten: PLZ/ASM-Dialekt (`plzlex`, `$SECTION`, `$NONSEGMENTED`, `BVAL WVAL LVAL`, Hunderte von Mnemonik- und Direktivennamen im Datenteil: 360 Zeichenketten).
-Funktionsliste mit Adressen, Groessen, libc-Aufrufen und Meldungen: `userspace/as/v7zuordnung.txt`.  Die V7-`as`-Quellen (`original/unix-v7/usr/src/cmd/as/as*.s`) sind PDP-11-Assembler und haben keine Entsprechung.
+Funktionsliste mit Adressen, Groessen, libc-Aufrufen und Meldungen: `mutos8000/userspace/as/v7zuordnung.txt`.  Die V7-`as`-Quellen (`original/unix-v7/usr/src/cmd/as/as*.s`) sind PDP-11-Assembler und haben keine Entsprechung.
 
 ## 3a. yacc-Frage (cpp, as)
 
 * **Skelett gleich.**  Beide Binaries enthalten die Literale des V7-`yaccpar` in dessen Reihenfolge: `state %d, char 0%o` (yydebug), `yacc stack overflow`, `syntax error`, `error recovery pops state %d, uncovers %d`,
-  `error recovery discards char %d`, `reduce %d` (`strings -n 5 NAME.orig`; cpp Zeilen 63-68, as 13-18).  `userspace/ergaenzung/yacc/yaccpar` ist wortgleich mit `original/unix-v7/usr/lib/yaccpar` (`cmp`).
+  `error recovery discards char %d`, `reduce %d` (`strings -n 5 NAME.orig`; cpp Zeilen 63-68, as 13-18).  `mutos8000/userspace/ergaenzung/yacc/yaccpar` ist wortgleich mit `original/unix-v7/usr/lib/yaccpar` (`cmp`).
   Beide `yyparse` haben denselben Rahmen `SUB R15,#0130` = `short yys[150]` (YYMAXDEPTH 150) + 4 B, `YYFLAG` -1000 (`CP R10,#FC18`), dieselbe Registerbelegung (R12 yystate, R11 yyps, R9 yypv).
   Normalisiert (Adressen, JR/JP) stimmen 206 von 314 Befehlszeilen des cpp-`yyparse` mit dem `as`-`yyparse` ueberein (`difflib`, Skript im Gespraech); der Rest sind die Aktionen und der (bei `as` wegen der Funktionsgroesse
   hinter den Rumpf verlegte) Prolog `JP L09CC ... SUB R15`.  Diese Prologform hat der Gast-`cc` auch bei bereits bytegleichen Programmen (`sh`, `tar`: `CALL csv` gefolgt von `JP`), ist also kein Hinweis auf einen anderen Compiler.
@@ -149,7 +149,7 @@ cp:14 add:15 sub:16 or:17 and:18 set:29 res:2A bit:2B mult:1A mul:26 ldil:09 cpf
 ## 3d. libc.a (140 Glieder, 71914 B)
 
 `python3 -I tools/userspace/wk_w0.py libc`; Archiv `0177545` big endian (Magic 0xFF65), 140 Glieder, Summe Text 17996 B, Daten 2534 B, bss 2746 B.  Reihenfolge im Archiv (`index name text/data/bss`; `a` = es gibt eine
-Quelle in `userspace/libc_alt` (`.s` aus dem Programmabbild oder C), `T` = von einem der sieben Toolchain-Programme gebunden):
+Quelle in `mutos8000/userspace/libc_alt` (`.s` aus dem Programmabbild oder C), `T` = von einem der sieben Toolchain-Programme gebunden):
 
 ```
   0 getgrgid    40/  0/   0 a-     1 getgrnam    46/  0/   0 --     2 getgrent   298/ 18/ 722 --
@@ -201,7 +201,7 @@ Quelle in `userspace/libc_alt` (`.s` aus dem Programmabbild oder C), `T` = von e
 138 mcount      36/  0/   2 --   139 csv         28/  0/   0 aT
 ```
 
-* **Schon abgedeckt:** 103 von 140 Gliedern haben in `userspace/libc_alt/*/*.s` oder `userspace/libc_alt/c/*.c` eine Quelle (Zaehlung: Dateinamen).  Das sagt **nicht**, dass die Quelle das Glied der mitgelieferten `libc.a`
+* **Schon abgedeckt:** 103 von 140 Gliedern haben in `userspace/libc_alt/*/*.s` oder `mutos8000/userspace/libc_alt/c/*.c` eine Quelle (Zaehlung: Dateinamen).  Das sagt **nicht**, dass die Quelle das Glied der mitgelieferten `libc.a`
   bytegleich erzeugt: die `.s` sind aus den Abbildern der *Programme* gewonnen (alter Bibliotheksstand, `libc_alt.md`, Herkunftsnachweis), der Rundlauf prueft nur die Zerlegung.  Fuer die Diskettenbibliothek ist noch nichts
   Glied fuer Glied gegen `libc.a` geprueft (W8).  Ohne Quelle: `getgrnam getgrent fputc getchar putchar popen getpw fdopen gets getw putw fltpr gcvt ecvt clrerr ttyslot abort abs atof calloc modf frexp ldexp mon nlist rand swab tell acct chroot execle execve lock profil ptrace times mcount` (37).
 * **Von der Werkzeugkette gebunden:** 42 Glieder (Signaturtreffer in den sieben `NAME.namen`, stark oder schwach), davon 39 mit Quelle in `libc_alt`; ohne Quelle `gcvt` (c0), `abort` (c1, c2), `modf` (c0); dazu unbenannt `atof` (c1, EPU-Code, nicht per Signatur

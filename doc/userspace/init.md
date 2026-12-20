@@ -1,7 +1,7 @@
 # /etc/init -- Befunde und Rekonstruktion (Branch userspace-herkunft)
 
 Alles *gemessen*, soweit nicht als *Annahme* markiert.  Werkzeug: `doc/userspace/pipeline.md`; Quelle:
-`userspace/init/init.c`; Karte/Listing: `userspace/init/{k.txt,init.lst,init.namen,init.strings,namen.txt}`.
+`mutos8000/userspace/init/init.c`; Karte/Listing: `mutos8000/userspace/init/{k.txt,init.lst,init.namen,init.strings,namen.txt}`.
 
 ## Ergebnis in einem Satz
 `init.c` = V7-`init.c` mit fuenf belegten Abweichungen.  Im Gast mit dem MUTOS-`cc -O` uebersetzt stimmt der **eigene Code**

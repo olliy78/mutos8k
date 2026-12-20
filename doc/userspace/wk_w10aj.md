@@ -4,13 +4,13 @@ Stand 2026-11-26.  Plan 52, W10.  Vorgaenger: `wk_w10ai.md`.  Ziel: schlanke Gru
 **Ergebnis (gemessen): Grundvariante 25342 B Bild (W10ai: 26712, -1370 B).  as bindet und laeuft mit der Grundvariante weiter nur MIT Schalter S (ohne S: Bau haengt/Zeitgrenze 1500 s).
 ld, cc, od, pr, ps, tar, c0 bytegleich mit `--xcc`; Regression 65/65 (ohne Schalter) und `xpush` 60/65, mit der Vollvariante wie mit den Einzelvarianten.**
 
-## Aenderungen (eine Quelle `userspace/c2/c20.c`, `c21.c`; Standard-c2 tokengleich, `tokcheck` OK)
+## Aenderungen (eine Quelle `mutos8000/userspace/c2/c20.c`, `c21.c`; Standard-c2 tokengleich, `tokcheck` OK)
 1. Compilerschalter (zusaetzlich zu `C2X`): `C2X_LD` (R97-R100, Buchstaben f h i j: Tabelleneintraege in `xlt`, Faelle in `xldrules`), `C2X_CC` (R93-R96, `y`: `xr93`, `xld2m`, `xccpass`, `xhdeq`, `xccvar`, Aufruf in `main`), `C2X_C0` (R130 in `c21.c`; R131-R133, `l`: vier Eintraege in `xst`).
    R45 (`e`) bleibt allgemein (nur die Fallnummer in `xldrules` haengt davon ab: `XCASE45` 5 mit LD, sonst 1); R92 in `xsite` ebenso (`XSI92` 6 bzw. 2).  `xfl3` bleibt in jeder Variante (Datenlage).
 2. Schutz: `xparse` ruft fuer einen Buchstaben einer fehlenden Gruppe `xdeny()` (Meldung `c2x: switch -x<c> needs a c2x variant with its rule group`, exit 1).  Gast nicht gemessen (nur Quelltext-/Host-Test).
 3. `c2gegen.py`: `VARIANTEN` (c2x, c2xld, c2xcc, c2xc0, c2xall), `c2x_variante(programm)`, `c2x_bin()`, `variante_erlaubt()`; `var NAME` ohne Defines nimmt die der Variante.
    `pipeline.py xcc_einstellung` waehlt die Variante je Programm (ld -> c2xld, cc -> c2xcc, c0 -> c2xc0, sonst c2x) und bricht ab, wenn ein Buchstabe der Programmflags der Variante fehlt.  Es liegt immer nur eine c2x auf der usr-Platte.
-4. Bau: `c2gegen.py var <variante>`, dann `pipeline.py bau c2 --c2emu --libc alt --quelle <variante>=userspace/c2/work/var/<variante>` -> `userspace/c2/work/bau/<variante>_c2.bin`.
+4. Bau: `c2gegen.py var <variante>`, dann `pipeline.py bau c2 --c2emu --libc alt --quelle <variante>=mutos8000/userspace/c2/work/var/<variante>` -> `mutos8000/userspace/c2/work/bau/<variante>_c2.bin`.
 5. Host-Test `tests/test_c2x_varianten.py` (Variantenwahl gegen alle Programmflags, Gruppencode nur in der gewaehlten Variante, `xdeny`-Buchstaben = fehlende Gruppen; per `cpp`).
 
 ## Messung (gemessen, Kopf der `.bin`; Bytes)
@@ -40,4 +40,4 @@ c2x-Baeue 5 (Grund, all, ld, cc, c0; ein Fehlstart wurde abgebrochen und nicht g
 ## Offen
 * Abbruch von c2x bei fremdem Gruppenbuchstaben im Gast nicht gemessen.
 * Warum as_code ohne S selbst mit der Grundvariante nicht laeuft (Heap, nicht Bildgroesse?) -- Bildgroesse 25342 B ist nur 1,3 KB kleiner als W10ai.
-* Die c2x-Binaries liegen in `userspace/c2/work/bau/` (nicht im Repo); die Hauptsitzung muss sie kopieren.
+* Die c2x-Binaries liegen in `mutos8000/userspace/c2/work/bau/` (nicht im Repo); die Hauptsitzung muss sie kopieren.

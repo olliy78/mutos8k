@@ -17,7 +17,7 @@ Standardmodell, ohne Modell mehr).
 
 ## 1. cc (G)
 
-Quelle `userspace/cc/cc.c`, V7-Text von `original/unix-v7/usr/src/cmd/cc.c`.  Alle Funktionen ausser `main` und `error`/`copy` (nur libc-Makros/Aufrufe, Text unveraendert) sind V7 unveraendert
+Quelle `mutos8000/userspace/cc/cc.c`, V7-Text von `original/unix-v7/usr/src/cmd/cc.c`.  Alle Funktionen ausser `main` und `error`/`copy` (nur libc-Makros/Aufrufe, Text unveraendert) sind V7 unveraendert
 (`idexit dexit getsuf setsuf callsys nodup cunlink`, ausserdem `error`, `copy`, `setsuf`).  `main` hat folgende Abweichungen (gemessen am Listing, je mit Kommentar im Quelltext):
 
 1. Pfade: `/usr/lib/c0 c1 c2 cpp crt0.o mcrt0.o`, `/usr/bin/as`, `/usr/bin/ld` statt `/lib/..`, `/bin/..`.
@@ -30,7 +30,7 @@ Quelle `userspace/cc/cc.c`, V7-Text von `original/unix-v7/usr/src/cmd/cc.c`.  Al
 
 Der `ptemp`-Grenztest `pv >= ptemp+MAXOPT` ist V7 unveraendert (der Gast-`cc` uebersetzt `ptemp+MAXOPT` anders als der Leser denkt, Listing 0164: Vergleich mit `ptemp`; Verhalten damit "immer Fehler" -- *gemessen* im Listing, nicht im Lauf).
 
-**libc-Teil** (`userspace/libc_alt/cc.members`, 28 Glieder, `cc.members.zusatz`: `doprnt code=0D2A,0D30,0D46` wie bei tar): `mktemp` und `setbuf` gehen aus `G`-Schnitten, `malloc`, `signal`, `flsbuf` u. a. aus dem Abbild.
+**libc-Teil** (`mutos8000/userspace/libc_alt/cc.members`, 28 Glieder, `cc.members.zusatz`: `doprnt code=0D2A,0D30,0D46` wie bei tar): `mktemp` und `setbuf` gehen aus `G`-Schnitten, `malloc`, `signal`, `flsbuf` u. a. aus dem Abbild.
 Rundlauf `libc_alt.py bau cc`: 0 Glieder abweichend.  `karte_extra.txt`: `ohne 0102` (aus W0).  `--check cc`: OK.
 
 **c2-Regeln R93-R96** (`uspace.c2_cc_s`, aufgerufen mit `c2_emu_s(..., cc=True)`; dann wirken **nur** diese, nicht R1-R91).  Der `cc`-Text stimmt mit der Ausgabe des ausgelieferten c2 bis auf folgende Formen ueberein
@@ -45,7 +45,7 @@ beschraenkt sich auf die oben genannte Messung der Differenzbloecke; weitere Var
 
 ## 2. ld (G)
 
-Quelle `userspace/ld/ld.c`, V7-Text von `original/unix-v7/usr/src/cmd/ld.c`; Header `<sys/types.h>`, `<sys/stat.h>` (auf der Diskette vorhanden).  Funktionsliste und Reihenfolge wie V7 (34 von 37 Funktionen; `W0` fuehrte `eq` und `cp8c`
+Quelle `mutos8000/userspace/ld/ld.c`, V7-Text von `original/unix-v7/usr/src/cmd/ld.c`; Header `<sys/types.h>`, `<sys/stat.h>` (auf der Diskette vorhanden).  Funktionsliste und Reihenfolge wie V7 (34 von 37 Funktionen; `W0` fuehrte `eq` und `cp8c`
 irrtuemlich: `cp8c` bei 18FC **ist** im Binary, nur `record`, `restore`, `eq` entfallen).  Abweichungen (je mit `/* Differs from V7 */` bzw. `/* Not V7 */`):
 
 1. **Overlay entfernt:** `struct overlay`, `vnodes`, `vindex`, `vflag`, `record`, `restore`, `eq`, Option `-v` in `main` (in `endload` bleibt `case 'v'` mit `++c; ++p` -- gemessen: `CP R2,#0x76`).  Die Locals `found` und `vscan` in `main` bleiben deklariert und unbenutzt (nur so passt der Frame, `DEC R15,#8`).

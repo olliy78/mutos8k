@@ -22,12 +22,12 @@ sind **ganzdatei bytegleich (G)**.  Befehl je Programm (nach `libc_alt.py member
   `uspace.py` ist unveraendert, daher keine Regressionsgefahr fuer die elf Wurzelprogramme (nicht neu gebaut; *Annahme* aus der unveraenderten Regeldatei).
 
 ## Aussagekraft (wie in README, Punkt 5)
-* Der libc-Teil stammt aus `userspace/libc_alt/*` (init-Archiv `A`, ausgelieferte `libc.a` `S`, Luecken `G`).  Er belegt keine Herkunft.
+* Der libc-Teil stammt aus `mutos8000/userspace/libc_alt/*` (init-Archiv `A`, ausgelieferte `libc.a` `S`, Luecken `G`).  Er belegt keine Herkunft.
   Ohne `--libc alt` (ausgelieferte libc.a) ist keines der vier Programme bytegleich: Kopf weicht ab (echo 1968 statt 1986 Byte Text; pwd 4486/3134; rmdir 4976/3630;
   mkdir 4908/3562), weil die Originale mit der alten libc (stdio `doprnt`, `flsbuf`, `malloc`) gelinkt sind.
 * **echo**: `fputs` (80 B, V7 `stdio/fputs.c`) liegt vor dem ersten starken libc-Treffer (`flsbuf` 015C) und zaehlte zuerst als Eigencode
   (408 statt 376 Befehle; Bericht: ein Differenzblock "delete ... JP cret; CALL csv ..."). Es ist ein G-Glied aus dem Original-Abbild
-  (`userspace/libc_alt/echo.members.zusatz`, wie `getpass` bei `login`); `libc_alt.py bau echo` meldet `structure equals shipped member: no`,
+  (`mutos8000/userspace/libc_alt/echo.members.zusatz`, wie `getpass` bei `login`); `libc_alt.py bau echo` meldet `structure equals shipped member: no`,
   d. h. das Original-`fputs` ist nicht das der ausgelieferten `libc.a`.  Das Glied ist *aus dem Abbild gewonnen*; sein Text beweist keine Herkunft.
   Der Eigencode von echo (0x30..0x10C) ist V7-Text.
 * Die Regeln R1/R2/R4 sind je an wenigen Stellen belegt (siehe README: Modell, kein Lauf des alten c2).

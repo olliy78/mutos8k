@@ -11,7 +11,7 @@ Stand 2026-12-17.  Gilt nur im Branch `mutos-plus` (Plan 47 §2: Codeaenderung e
   `tty2` bekommen zunaechst beide einen `getty`**; `kermit`/`uucp` kommen spaeter hinter den `getty` (Anmeldung eines Kopplungskontos).  **Beide Leitungen
   werden ueber `M8KCFG` eingestellt.**  Der Projektinhaber hat ein Terminal, das IFSS und V.24 kann (Test an beiden Leitungen moeglich).
 * Der Treiber **`dev0`** (Major 0 / cdev 10, Bandgeraet-Muster ueber Postfach, ohne Hardware) wird ebenfalls **per `#ifdef` abgeschaltet**
-  (Grundlage: `doc/plus/seg0_studie.md`, Teil A).
+  (Grundlage: `mutos-plus/doc/seg0_studie.md`, Teil A).
 
 ## 2. Ausgangslage
 
@@ -26,8 +26,8 @@ Stand 2026-12-17.  Gilt nur im Branch `mutos-plus` (Plan 47 §2: Codeaenderung e
 
 Mehr als drei Leitungen neben der Tastatur gibt es nur mit einer zweiten Schnittstellenkarte; ein zweiter Drucker hat keinen freien Kanal.
 
-**Software** (*gemessen* bzw. *abgeleitet*, `doc/mutos_io/analyse.md` §7, `doc/plus/cpa.md` §7):
-* Kernel: 4 Leitungen (Konsole + `tty1..tty3`, `ttyhw[4]`, `ttyobuf` 4 x 80 B in `kernel/plus/abs.s`); Drucker `lpt[2]`, `nlp = 1` (Drucker 2 wird schon abgewiesen).
+**Software** (*gemessen* bzw. *abgeleitet*, `doc/mutos_io/analyse.md` §7, `mutos-plus/doc/cpa.md` §7):
+* Kernel: 4 Leitungen (Konsole + `tty1..tty3`, `ttyhw[4]`, `ttyobuf` 4 x 80 B in `mutos-plus/kernel/asm/abs.s`); Drucker `lpt[2]`, `nlp = 1` (Drucker 2 wird schon abgewiesen).
 * `mutos_io` und `mutoscpa` senden `tty1..tty3` alle ueber **Kanal A** (50H); Kanal B (52H) wird nie beschrieben.  Empfang auf beiden Kanaelen ist im Code
   angelegt (`EING_TTY2`/`EING_TTY3`), im Lauf nie erreicht.  Kanal B steht fest auf 7O1.
 * `/dev` kennt nur `console` und `tty1`.  `uucp`/`cu` stehen in Plan 56 als "entfaellt (vorerst)"; `kermit` gibt es nicht.
@@ -42,7 +42,7 @@ Mehr als drei Leitungen neben der Tastatur gibt es nur mit einer zweiten Schnitt
    `M8KCFG`-Felder (Bytes 44..46) behalten ihre Bedeutung; neu ist Kanal B.
 1a. **`M8KCFG`:** Drucker (vorhanden), `tty1` (vorhanden) und **`tty2` neu** (Baudrate, Datenbits, Paritaet, Stoppbits; Patch-Block hinten erweitern, Version 1,
    belegte Laenge erhoehen, alte Bloecke bleiben gueltig).  Der Drucker bleibt in jedem Fall; abgeschaltet wird nur der zweite, nie nutzbare Druckerplatz.
-2. **Schalter** (Kernel, `kernel/h/param.h` bzw. Makefile; im Plus-Bau **aus**, ohne `-DPLUSCFG` unveraendert wie das Original):
+2. **Schalter** (Kernel, `mutos-plus/kernel/h/param.h` bzw. Makefile; im Plus-Bau **aus**, ohne `-DPLUSCFG` unveraendert wie das Original):
    `FDDRV` (Treiber `dev0`), `NLP` (Zahl der Druckerplaetze, Plus 1), `NTTY` (Zahl der Leitungen einschliesslich Konsole, Plus 3).  Mit Schalter "an" muss
    der Plus-Kernel wieder den heutigen Umfang haben (Test: Bau mit an und aus).
 3. **Feste Adressen:** `ttyhw`, `ttyobuf`, `lpt`/`lpbuf`/`lpmbx`, `fdbuf`/`fdmbx`/`fdu` liegen im festen Block (`abs.s`, E536..).  Vor dem Verkleinern messen, welche
@@ -53,7 +53,7 @@ Mehr als drei Leitungen neben der Tastatur gibt es nur mit einer zweiten Schnitt
 
 | AP | Inhalt | Gastlauf | Abnahme |
 |---|---|---|---|
-| **L0** | **Bestand:** wer kennt die festen Adressen von `ttyhw`/`ttyobuf`/`lp*`/`fd*` (Quelle `mutoscpa`, `mutos_io`, Tests); was `mutoscpa` fuer tty1..3 heute tut (Kanal, Puffer, Init, Empfang); 8-Bit- und Rohbetrieb des tty-Treibers (V7 `RAW`, `ANYP`, `stty`), Handshake-Moeglichkeiten der SIO-Initialisierung; Emulator: Kanal B erreichbar, Takt (X8-X9). | kurz | Bestand in `doc/plus/seriell.md` §1, gemessen/abgeleitet/Annahme getrennt |
+| **L0** | **Bestand:** wer kennt die festen Adressen von `ttyhw`/`ttyobuf`/`lp*`/`fd*` (Quelle `mutoscpa`, `mutos_io`, Tests); was `mutoscpa` fuer tty1..3 heute tut (Kanal, Puffer, Init, Empfang); 8-Bit- und Rohbetrieb des tty-Treibers (V7 `RAW`, `ANYP`, `stty`), Handshake-Moeglichkeiten der SIO-Initialisierung; Emulator: Kanal B erreichbar, Takt (X8-X9). | kurz | Bestand in `mutos-plus/doc/seriell.md` §1, gemessen/abgeleitet/Annahme getrennt |
 | **L1** | **Kernel-Schalter:** `FDDRV`, `NLP`, `NTTY` wie §3.2; `conf.c` traegt `nodev` fuer abgeschaltete Eintraege; Groesse messen; `ps`/`pstat` pruefen. | ja | Bau mit Schaltern aus und an; Stufe 1+2 (vor Commit), Stufe 3 zum Abschluss; offenes `/dev/rfd0` bzw. Drucker 2 bzw. tty3 gibt sofort einen Fehler (Test); Original-Rundlauf ohne `-DPLUSCFG` bytegleich |
 | **L2** | **`mutoscpa`: tty2 auf Kanal B:** Senden ueber 52H, Empfang, Interrupt; Einstellung in `M8KCFG` (Baudrate/Format fuer Kanal B, Patch-Block hinten erweitern); Platz in `mutoscpa` messen. | ja | Zeichen in beide Richtungen ueber die Emulator-Leitung X5; tty1 unveraendert; `test_plus_cpa*` gruen |
 | **L3** | **`getty` an tty1 und tty2:** Geraeteknoten `/dev/tty2` auf der Wurzeldiskette, beide Leitungen in `/etc/ttys`, Login ueber die Telnet-Leitungen des Emulators, Arbeit an Konsole und zwei Terminals zugleich; Einstellung beider Leitungen ueber `M8KCFG` (V.24 und IFSS, je 2 Baudraten). | ja | Login und ein Arbeitstest je Leitung, gleichzeitig; Konsole und Drucker unbeeinflusst; spaeter Pruefung am echten Terminal (Hardware-Pruefliste) |
@@ -74,7 +74,7 @@ Reihenfolge: L0 -> L1 (unabhaengig von L2 und spart Platz in Segment 0 fuer Plan
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| L0 | erledigt: `doc/plus/seriell.md` §1 | 2026-12-17 | c05d8cf |
+| L0 | erledigt: `mutos-plus/doc/seriell.md` §1 | 2026-12-17 | c05d8cf |
 | L1 | erledigt: Schalter FDDRV/NLP/NTTY, Plus-Bau 35 780 B, Reserve 5 214 B | 2026-12-17 | in mutos-plus |
 | L2 | erledigt: tty2 auf Kanal B, `M8KCFG` Bytes 47..50 (belegte Laenge 51), Beweis ueber X5/X6 mit Telnet; Befunde `seriell.md` §2.3 (Eingabering 40 Zeichen, Ausgabe "stockt" nach ~1000 Byte = Seitenanhalt `length` 24 des Treibers, kein Fehler (seriell.md §2.3)) | 2026-12-18 | `02e1919`, `a297b95`; CP/A-Suite 216/1 uebersprungen (`test_plus_cpa*`, 2:25 h) |
 | L3 | erledigt: `/dev/tty2` und getty-Zeile (`tools/disks/wurzel_tty2.py`), gleichzeitige Anmeldung und Arbeitstest auf Konsole, tty1, tty2, Drucker druckt | 2026-12-18 | `8f8d2a9` |

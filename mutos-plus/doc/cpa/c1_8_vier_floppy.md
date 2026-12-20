@@ -83,14 +83,14 @@ k1520dbg --em em256 --laderom ul4 --gide=0xD0 --gide-image platte.img.gz --laufw
 
 ## 6. Vorschlag zu O3/E9 (Ablage der Konfiguration)
 
-*Empfehlung:* Konfiguration **in diesem Repo** (`mutos_io/cpa/system/`), Bau ueber eine Kopie der Workbench; die Workbench bleibt unveraendert.
+*Empfehlung:* Konfiguration **in diesem Repo** (`mutos-plus/mutos_io/system/`), Bau ueber eine Kopie der Workbench; die Workbench bleibt unveraendert.
 * Im Repo liegen nur: eine kleine Textdatei mit den Abweichungen von der Workbench-Vorgabe (`crt = k7024`, `anzdisk = 4`, sonst Vorgabe der Variante `gide_a5120`),
   das Bauskript (Entwurf §2 als `tools/plus/cpa_system.py`, Exit 77 ohne Workbench/Emulator) und die **Pruefsumme** der erwarteten `@OS.COM`
   (hier `97bbdca9...`, voller SHA-1 `97bbdca995953cc928e5b09cc0d3ae32d9a2ef45`).
 * Das Skript legt jedes Mal frisch eine Kopie (`src config prebuilt tools additions diskdefs cpaFormates.cfg`) unter `/tmp/mplus/` an, baut und prueft den SHA-1;
   Workbench-Stand (`git rev-parse HEAD` = `0045dc6`) wird im Skript fest eingetragen und beim Lauf verglichen; bei anderem Stand Warnung statt stiller Abweichung.
 * Wuerde der Projektinhaber eine fertige 4-Floppy-Variante in der Workbench pflegen (E9 b), entfiele die Kopie, aber C5 haengte an einem fremden Stand.
-* Die fertige Systemdiskette (`sys4.hfe`) wird gebaut, nicht eingecheckt (`disks/gebaut/`).
+* Die fertige Systemdiskette (`sys4.hfe`) wird gebaut, nicht eingecheckt (`mutos-plus/disks/gebaut/`).
 
 ## 7. Auffaelligkeiten
 

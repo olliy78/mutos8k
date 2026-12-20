@@ -10,7 +10,7 @@ Boot bis `A>` nach 25,0 Mio. Takten, ganzer Lauf 1,7 s Wanduhr; Schirm zeigt `GI
 
 ## 2. Ergebnis der Abnahme (`python3 -I tools/plus/cpa.py probe --arbeit /tmp/mplus/c1_1`, 9 s Wanduhr, Exit 0)
 
-* **HALLO**: `HALLO.COM` (128 B, aus `versuche/plus_cpa/hallo.mac`, M80 + LINKMT) auf der Systemdiskette, am Prompt gestartet -> `HALLO MUTOS` auf dem Schirm.
+* **HALLO**: `HALLO.COM` (128 B, aus `mutos-plus/versuche/cpa/hallo.mac`, M80 + LINKMT) auf der Systemdiskette, am Prompt gestartet -> `HALLO MUTOS` auf dem Schirm.
 * **EM256ADR** unter GIDE-CP/A: `=> Basis A8H: Attributspeicher erkannt, 16 Seiten geprueft`; **EM16ABL**: Zeilen A-G je `OK`, `ERGEBNIS: alle Ablaeufe OK`.
   Dieselben Zeilen (wortgleich) unter dem normalen CP/A (`a5120_cpa_k5601_system.hfe`, ohne GIDE, ohne `--laderom ul4`).  Das gleiche Ergebnis heisst:
   GIDE-Modul und RTC stoeren die EM256-Ansteuerung (Ports A8H-AFH/B0H-B7H, PIO, Interruptwege) nicht.

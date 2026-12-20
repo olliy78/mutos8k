@@ -13,10 +13,11 @@ A5120.16 (A5120 with the EM064/EM256 extension board carrying a U8001 = Z8001). 
    into working binaries -- **self-hosting**: MUTOS builds its own kernel.  Byte-identity with the originals is the
    standard of proof wherever it is reachable.
 3. **Adapt** where useful (e.g. more buffers, the EM1024 1-MB board), always as a documented, tested variant.
-   Changes that give up byte-identity (fixed addresses, CP/A port of `mutos_io`, larger media, RTC, hard disk; plans 47-51) live on the branch **`mutos-plus`**,
-   not on `main`; `main` stays the byte-identical reconstruction and is merged into `mutos-plus`, never the other way.
-   Programs MUTOS 8000 did not ship (e.g. the V7 additions of plan 45: grep, sed, lex, V7 make ...) also live only on `mutos-plus`;
-   `main` keeps only tools the reconstruction itself needs (V7 `yacc` for `cpy.c`/`as_y.c`, `userspace/ergaenzung/yacc`).
+   Changes that give up byte-identity (fixed addresses, CP/A port of `mutos_io`, larger media, RTC, hard disk; plans 47-51) live in the
+   tree **`mutos-plus/`**; **`mutos8000/`** stays the byte-identical reconstruction.  Both live side by side on `main` (plan 66, 2026-12-20);
+   branches exist only for single pieces of work and go back to `main`.
+   Programs MUTOS 8000 did not ship (e.g. the V7 additions of plan 45: grep, sed, lex, V7 make ...) live only in `mutos-plus/`;
+   `mutos8000/` keeps only tools the reconstruction itself needs (V7 `yacc` for `cpy.c`/`as_y.c`, `mutos8000/userspace/ergaenzung/yacc`).
 4. **Compare with UNIX V7** (`original/unix-v7/`, to be loaded later) and, where possible, move the decompiled code
    back towards the original V7 source text.
 
@@ -40,26 +41,49 @@ Z8000/Z80 disassemblers (`z8kdis`, `z80_disasm2.py`).  **Never copy those tools 
   struct members share the name space with variables (prefix members: `p_stat`, `i_mode`, ...), macro names
   significant to 8 characters.
 
-## Layout
+## Layout (plan 66)
+
+Two systems side by side, shared tools/tests/docs:
 
 ```
-doc/            documentation (system, kernel, mutos_io, toolchain, disks, user space, plans, references)
+mutos8000/      the byte-identical reconstruction (kernel/ mutos_io/ userspace/ disks/ versuche/, see below)
+mutos-plus/     MUTOS-plus: ONLY what it changes or adds (whole components), mutos-plus/README.md
+em1024mmu/      sub-project EM1024 with MMU (study, circuit, guest experiments)
+tools/          ALL Python helpers of both systems (tools/emu.py, tools/pfade.py, tools/kernel/*, tools/disks/*, tools/plus/*)
+tests/          ALL pytest files; test_plus_* (and conftest.NUR_PLUS) run only for plus, conftest.NUR_MUTOS8000 only for mutos8000
+doc/            shared documentation (system, kernel, mutos_io, toolchain, disks, user space, plans, references)
+original/       ORIGINAL third-party sources for comparison (unix-v7/, sys3/, hippe-v7/, wega/) -- read-only references
+```
+
+* **Logical paths.**  Tools name files as they were before plan 66 (`kernel/c/slp.c`, `userspace/dd/dd.c`, `kernel/plus/low.s`,
+  `mutos_io/cpa/...`, `doc/plus/...`) and resolve them with `pfade.ort()`/`pfade.pfad()` (never `os.path.join(ROOT, "kernel", ...)`).
+  `MUTOS_SYSTEM=mutos8000|plus` chooses the system; without it, scripts under `tools/plus/`, `mutos-plus/`, `em1024mmu/` get plus,
+  everything else mutos8000.  For plus a component of `mutos-plus/` overlays the one of `mutos8000/`; list overlay roots
+  (`userspace`, `userspace/ergaenzung`) with `pfade.eintraege()`.  Work directories of unchanged components go to `mutos-plus/arbeit/` under plus.
+* **No copies.**  Unchanged programs live only in `mutos8000/`.  When plus changes one, copy the whole component to `mutos-plus/` and change it;
+  an identical copy fails `tests/test_pfade.py`.  Nothing in `mutos8000/` refers to `mutos-plus/` (same test).
+* **Generated files are not committed** (listings `NAME.lst/.namen/.strings` -> `pipeline.py karte NAME`, `mutos8000/kernel/asm/ref` ->
+  `linkbau.py --nur-quelle --schreibe-s`, `libc_alt/*/*.s` -> made on demand by `libc_alt.quellen_sicherstellen`).
+* `./mk test` runs the host tests for both systems.
+
+Inside `mutos8000/` (and, where changed, the same names inside `mutos-plus/`):
+
+```
 kernel/c        reconstructed kernel C sources (one file per original module, functions in kernel order,
                 marker /* KERNEL xxxx */ = address in the original mutos_1216)
 kernel/h        kernel headers with measured struct layouts (doc/kernel/header_belegstand.md)
 kernel/conf     conf.c, sysent.c (configuration tables)
-kernel/asm/ref  reference disassembly of the original kernel, one .s per module (assembles byte-identical)
+kernel/asm/ref  reference disassembly of the original kernel, one .s per module (generated, not committed)
 kernel/karte    disassembler maps (karte.txt, linkkarte.txt, adressen.txt)
 kernel/abdeckung  execution coverage of the original kernel (U8001 cover runs)
 mutos_io/       U880 side: reconstructed source (src/mutosio.mac), map, build, loader-disk pipeline
 userspace/      user-space programs (our make, toolchain probes; later the MUTOS commands)
-original/       ORIGINAL third-party sources for comparison (unix-v7/, sys3/, hippe-v7/, wega/) -- read-only references
 disks/original  images of the original MUTOS disks and the source archives the disk builds start from
 disks/gebaut    built disks (NOT committed, see .gitignore)
-tools/          Python helpers (tools/emu.py, tools/kernel/*, tools/disks/*)
 versuche/       experiments and debugger scripts (k1520dbg -x)
-tests/          pytest; guest tests are marked `gast` and skip (exit 77 / pytest skip) without the emulator
 ```
+
+Guest tests are marked `gast` and skip (exit 77 / pytest skip) without the emulator.
 
 ## Working in the guest (MUTOS inside the emulator)
 
@@ -81,7 +105,7 @@ tests/          pytest; guest tests are marked `gast` and skip (exit 77 / pytest
   otherwise `make` always rebuilds.  End every guest session with `sync`.
 * Keystrokes: wait for the prompt after every `keys` (use unique markers + `gscreen`), otherwise characters get lost.
 * Fixed addresses the U880 side knows: the word at 0006 (the kernel hands it the address of every message, so the disk mailbox may lie anywhere), the table of `M8KBOOT` at EB80, `u` at FC00.
-  Fixed objects of the plus kernel (`kernel/plus/abs.s`, map `doc/plus/speicher_seg0.md`): E672..EB6F in the plus build (block start follows the switches FDDRV/NLP/NTTY of plan 65 L1, `kernel/h/param.h`; E536 with all switches on), disk mailbox E838 (E802 with all on; until plan 61 M0b D266..D8A0, mailbox D532); the original kernel keeps D532.  Reserve for text+data+BSS: up to the block start (`basis.BSS_GRENZE`).
+  Fixed objects of the plus kernel (`mutos-plus/kernel/asm/abs.s`, map `mutos-plus/doc/speicher_seg0.md`): E672..EB6F in the plus build (block start follows the switches FDDRV/NLP/NTTY of plan 65 L1, `kernel/h/param.h`; E536 with all switches on), disk mailbox E838 (E802 with all on; until plan 61 M0b D266..D8A0, mailbox D532); the original kernel keeps D532.  Reserve for text+data+BSS: up to the block start (`basis.BSS_GRENZE`).
 
 ## Proof standards
 
@@ -91,10 +115,10 @@ tests/          pytest; guest tests are marked `gast` and skip (exit 77 / pytest
 * Byte-identical where possible; where the old kernel `c2` cannot be reproduced, "functionally equal" plus a boot +
   work test (`tools/kernel/gesamtbau.py`) is the fallback, and the deviation is listed in `doc/kernel/c_rueckbau.md`.
 
-## Branch `mutos-plus` (this branch)
+## MUTOS-plus (`mutos-plus/`)
 
-**Fundamental rule: code changes are allowed on `mutos-plus`, but every change must be backed by tests.**  This is what separates the branch from
-`main`, where the reconstruction must stay byte-identical to the original MUTOS 8000.  Here only the function counts, and the regression set
+**Fundamental rule: code changes are allowed in `mutos-plus/`, but every change must be backed by tests.**  This is what separates it from
+`mutos8000/`, where the reconstruction must stay byte-identical to the original MUTOS 8000.  Here only the function counts, and the regression set
 (plan 60, stages 0-3) and the guest tests prove it: no change without a test that shows it (a fix: a test that is red without it) and without a green run of the stages below.
 Test depth (owner, 2026-12-12): unchanged, presumably correct code that is merely rebuilt needs only a smoke test that the build is a working
 program (a few typical calls, compared with the original binary); **high coverage is required for new or heavily changed programs**, to show the code is right.
@@ -102,12 +126,14 @@ program (a few typical calls, compared with the original binary); **high coverag
 Goal here is a **working, changeable system**, not byte-identity: the kernel is built entirely in the guest from checked-in sources,
 without host steps and without the c2 model, and must match the original *functionally* (boot, work tests, `ps`/`pstat`/`lp`, fixpoint
 of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
-* Merge `main` into this branch regularly; never merge this branch into `main`.  Work that concerns the original belongs on `main`.
-* Every deviation from the original is listed in `doc/plus/abweichungen.md`.
-* Additional programs (not on the MUTOS disks) belong here only: the V7 additions (plan 45, `userspace/ergaenzung/`, `erg_e*.md`,
-  disks `v7erg1`/`v7erg2`) were removed from `main` on 2026-12-07 (only `yacc` stays there as a tool).  When merging `main`, keep them.
-* `kernel/asm/ref/` stays the untouched reference; editable assembler/data sources for the guest build go elsewhere (plan 47 P1).
-* **Kernel regression set (plan 60, `doc/plus/kregress.md`):** after every kernel change run stage 1
+* A fix of the reconstruction itself belongs in `mutos8000/` (byte-identity guard); plus gets it through the overlay, or, for a component plus
+  has its own copy of, by applying it there too.
+* Every deviation from the original is listed in `mutos-plus/doc/abweichungen.md`.
+* Additional programs (not on the MUTOS disks) belong in `mutos-plus/` only: the V7 additions (plan 45, `userspace/ergaenzung/`, `erg_e*.md`,
+  disks `v7erg1`/`v7erg2`); only `yacc` lives in `mutos8000/` as a tool.
+* The reference disassembly `mutos8000/kernel/asm/ref/` is generated from the original kernel; the editable assembler/data sources of the
+  plus guest build are `mutos-plus/kernel/asm/` (logical `kernel/plus`, plan 47 P1).
+* **Kernel regression set (plan 60, `mutos-plus/doc/kregress.md`):** after every kernel change run stage 1
   (`timeout 900 python3 -I tools/plus/kregress.py lauf --stufe 1 --kernel FILE --referenz plus --arbeit DIR`, ~3 min); before committing a kernel state stage 2
   (`--stufe 2`, timeout 3000, ~8 min); before a merge or delivery stage 3 (`timeout 14400 python3 -I tools/plus/kregress.py lauf --stufe 3 --kernel FILE --referenz plus --lage-kontrolle --arbeit DIR`, ~1 h; builds the LAGE variants in the guest, `--lage-kernel DIR` reuses built ones; a hang ends the job at the first missing marker).  Stage 0 (host: `pytest -m "not gast"`, `build.py --check`, round trip
   without `-DPLUSCFG`) always.  A kernel change brings at least one new test (plan 60 section 6).  Effectiveness shown with spoiled kernels (`gastbau.py bauen --var`, kregress.md section 10).

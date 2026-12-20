@@ -19,15 +19,15 @@ Frage des Projektinhabers: Gibt es fuer die speicherverwaltungsbezogenen Teile e
 * **Schutz:** Prozess gegen Prozess **ja, gemessen** (Versuch 2026-10-28, `doc/system/befund.md`).  Prozess gegen Kernel **nicht gemessen** (nur aus dem Mechanismus erwartet).  Innerhalb eines Prozesses **kein** Schutz (kein Text-Schreibschutz, keine Stapelgrenze, kein Segmentfehler).
 * **Eigenanteil (Abschnitt 8):** Spanne von "(ii) einfache Hilfsrechnung ueber ein vorgegebenes Hardwaremodell" bis "unteres (iii) eigenstaendige Konstruktion"; ob der Entwurf des Hardwaremodells selbst (Segmentweiche, EM-Karte, nicht im Kernel) dazugehoert, entscheidet die Spanne.
 * **Funde nebenbei:** (1) `backup` (trap, Fall 9) ist ein 6-Byte-Stumpf `ld r2,#-1; ret`, `grow` wird nie erreicht -- jede Segmentverletzung wird zu `SIGSEG` (Abschnitt 5.9).
-  (2) `kernel/karte/adressen.txt` fuehrt `_backup 3630`; 3630 ist `sigret`, der Aufruf in `trap` geht nach 040E (Abschnitt 5.9).  (3) Die offene Frage aus `slp.md` Punkt 5 (wo wird der Swap-Platz beim Einlagern freigegeben) ist beantwortet: in `swap()` selbst.
+  (2) `mutos8000/kernel/karte/adressen.txt` fuehrt `_backup 3630`; 3630 ist `sigret`, der Aufruf in `trap` geht nach 040E (Abschnitt 5.9).  (3) Die offene Frage aus `slp.md` Punkt 5 (wo wird der Swap-Platz beim Einlagern freigegeben) ist beantwortet: in `swap()` selbst.
 
 ## 2. Methode und Werkzeuge
 
 * Funktionsaehnlichkeit: `tools/herkunft/herkunft.py` (Winnowing, Ebene `abs`, k = 5, w = 4), Aufruf ueber das neue `tools/herkunft/speicher.py cmp`.
 * Token-Diff je Funktion (V7 gegen MUTOS, Ebene `abs`, `difflib`): `speicher.py inv`.  **Gleich** = in beiden Folgen gematcht; **gestrichen** = nur V7; **neu** = nur MUTOS.
 * Neue speicherbezogene Zeilenbereiche (von Hand ausgewaehlt, `SNIPS` in `speicher.py`): `speicher.py snip`.  Gesamtgroessen: `speicher.py total`.
-* Zeilen des Disassemblats: `kernel/asm/ref/low.s`; Befehlsabdeckung: `kernel/abdeckung/funktionen.txt`; Aufbau und Versuche: `doc/system/befund.md`, `doc/kernel/kernel_struktur.md`.
-* **Grenze:** Die Tokenzahlen betreffen den **rekonstruierten** Quelltext in `kernel/c`.  Er uebersetzt (fast ueberall) zu denselben Bytes wie das Original, ist aber nicht der Originaltext (Schreibweise, Makros, Hilfsvariablen koennen anders gewesen sein).
+* Zeilen des Disassemblats: `mutos8000/kernel/asm/ref/low.s`; Befehlsabdeckung: `mutos8000/kernel/abdeckung/funktionen.txt`; Aufbau und Versuche: `doc/system/befund.md`, `doc/kernel/kernel_struktur.md`.
+* **Grenze:** Die Tokenzahlen betreffen den **rekonstruierten** Quelltext in `mutos8000/kernel/c`.  Er uebersetzt (fast ueberall) zu denselben Bytes wie das Original, ist aber nicht der Originaltext (Schreibweise, Makros, Hilfsvariablen koennen anders gewesen sein).
   Die Zahl der Tokens ist also eine Schaetzung der Menge, kein Abdruck des Originals.
 
 ## 3. Inventar V7 -> MUTOS
@@ -38,7 +38,7 @@ der Speicheranteil steht in Abschnitt 4 (`snip`).
 
 ### 3.1 Funktionen in C
 
-| V7 (Datei) | MUTOS (`kernel/c`, Adresse) | Kl. | V7 / gleich / gestr. / neu | Was fehlt oder ist neu |
+| V7 (Datei) | MUTOS (`mutos8000/kernel/c`, Adresse) | Kl. | V7 / gleich / gestr. / neu | Was fehlt oder ist neu |
 |---|---|---|---|---|
 | `sureg` (ureg.c) | `sureg` (ureg.c, 3D40) | b | 131 / 2 / 129 / 0 | leer (2 Byte `ret`); V7 laedt `UISA`/`UISD` aus `u_uisa`/`u_uisd`.  Rufer bleiben: `swtch`, `newproc` |
 | `estabur` (ureg.c) | `estabur` (ureg.c, 3D42) | b | 539 / 25 / 514 / 6 | nur `nt+nd+ns > 256` -> `ENOMEM`; keine Prototyp-Register, `sep` und `xrw` werden ignoriert (Signatur 5 Argumente wie V7).  6 Rufer bleiben |
@@ -68,7 +68,7 @@ der Speicheranteil steht in Abschnitt 4 (`snip`).
 | -- | `mapalloc` (bio.c, 5CAE), `mapstart` (5CF6) | d | -- | Warteschlange von 4 Eintraegen zur Mailbox (D532 / Wort 6, `mapaddr` 065E); gleicher Name wie V7-`mapalloc` (UNIBUS), kein Textbezug (0,00 .. 0,19) |
 | -- | `sigret` (machdep.c, 3630) | d | -- | Rueckkehr aus dem Signal; kein Speicherbezug im engeren Sinn |
 
-### 3.2 Hand-Assembler (`mch.s`, nicht in `kernel/c`; Disassemblat `kernel/asm/ref/low.s`, Adressen `kernel/karte/karte.txt`)
+### 3.2 Hand-Assembler (`mch.s`, nicht in `mutos8000/kernel/c`; Disassemblat `mutos8000/kernel/asm/ref/low.s`, Adressen `mutos8000/kernel/karte/karte.txt`)
 
 | Routine | Adresse, Laenge | Kl. | Inhalt (gemessen am Disassemblat) |
 |---|---|---|---|
@@ -85,7 +85,7 @@ Header: `user.h` hat statt `u_uisa[16]`/`u_uisd[16]` (V7: 64 Byte) nur 14 Byte F
 
 ## 4. Quantifizierung
 
-Gesamtgroessen (abs-Tokens, `speicher.py total`): MUTOS `kernel/c` 227 Funktionen / **28 933** Tokens (davon `tty2.c` 3 909); V7 `usr/sys/sys` 165 Funktionen / **21 485**; V7 `usr/sys/dev` 234 / 28 476.  Abbild des Kernels 36 352 Byte.
+Gesamtgroessen (abs-Tokens, `speicher.py total`): MUTOS `mutos8000/kernel/c` 227 Funktionen / **28 933** Tokens (davon `tty2.c` 3 909); V7 `usr/sys/sys` 165 Funktionen / **21 485**; V7 `usr/sys/dev` 234 / 28 476.  Abbild des Kernels 36 352 Byte.
 
 | Klasse | Funktionen | V7-Tokens | davon gleich | nur V7 (gestrichen) | nur MUTOS (neu) |
 |---|---|---|---|---|---|
@@ -169,7 +169,7 @@ Folge: **hoechstens 3 Benutzerprozesse gleichzeitig im Speicher** (EM256); jeder
 ### 5.9 Auffaelligkeiten im Code
 
 * **`backup` liefert immer -1** (`040E`: `2102 FFFF 9E08` = `ld r2,#-1; ret`; nicht gelaufen: `040E`/`0E38` stehen nicht in `abdeckung_gesamt.txt`).  In `trap` Fall 9 gilt `if (backup(...) == 0) if (grow(a)) goto out; i = SIGSEG;` -- die Bedingung ist nie wahr, `grow` wird nie gerufen.
-  Das Disassemblat (`trap.s`: `call L040E`) und der Quelltext stimmen; **`kernel/karte/adressen.txt` hat `_backup 3630`**, das ist `sigret` (die Karte nennt 040E nicht).  Ob das die 37 abweichenden Woerter von `trap` im Rundlauf (`trap.md`) erklaert, ist *ungeprueft* (Nachlauf `gesamtbau.py` mit 040E).
+  Das Disassemblat (`trap.s`: `call L040E`) und der Quelltext stimmen; **`mutos8000/kernel/karte/adressen.txt` hat `_backup 3630`**, das ist `sigret` (die Karte nennt 040E nicht).  Ob das die 37 abweichenden Woerter von `trap` im Rundlauf (`trap.md`) erklaert, ist *ungeprueft* (Nachlauf `gesamtbau.py` mit 040E).
 * Die Namen im Kernelquelltext (`sureg`, `estabur`, `expand`, `grow`, `xalloc`, `backup`) sind V7-Namen: die Funktionen wurden *geleert*, nicht entfernt und umbenannt; das spricht (*angenommen*) dafuer, dass das Original aus V7-Text entstand und nicht aus einer MMU-losen Vorlage.
 * `u_ssize` ist praktisch tot, `p_size` ist konstant 256, `maxmem` wird nur in `startup` benutzt.
 * `sbreak` kann die Daten bis `FFFF` ausdehnen (Kollision mit dem Stapel ungeprueft); die Auslagerrechnung (`xswap`) bleibt dabei konsistent, weil sie nur Daten und Stapel getrennt zaehlt.
@@ -229,7 +229,7 @@ Die Stumpfe (`sureg`, `expand`, 8 in `text.c`) liefern 1,00 gegen irgendeine lee
 
 ### 6.3 Gezielte Suchen
 
-* `^estabur(` in allen geladenen `.c`/`.s`: 47 Dateien; ohne jeden Bezug auf `uisa`/`UISA`/`u_segmts`/`sg_base`/`KDSA`/`mmu`/`pcb`: **nur die MUTOS-Kopien** (`kernel/c/ureg.c` und Arbeitsstaende im Scratchpad).  Kommando: Abschnitt 9.
+* `^estabur(` in allen geladenen `.c`/`.s`: 47 Dateien; ohne jeden Bezug auf `uisa`/`UISA`/`u_segmts`/`sg_base`/`KDSA`/`mmu`/`pcb`: **nur die MUTOS-Kopien** (`mutos8000/kernel/c/ureg.c` und Arbeitsstaende im Scratchpad).  Kommando: Abschnitt 9.
 * Bezeichner `usegm`, `usrseg` in 27 durchsuchten Baeumen: 0 Treffer ausser MUTOS.  `b_xmem` kommt in der V7-Linie vor (PDP-11-Erweiterungsbits), in WEGA, LSX und Mini-UNIX nicht.
 * WEGA-eigene Bezeichner (`setscr`, `invsdrs`, `shufflecore`, `segureg`, `loadsd`, `u_segmts`, `u_segmented`, `sg_base`, `mmut`, `CPAS`, `ENOSEG`): **0 Treffer in `kernel/`**.
 * `estabur` hat in V7, Hippe, Nijmegen, V7M, 32V, System III **5 Argumente** (`nt, nd, ns, sep, xrw`); WEGA hat **4**; MUTOS hat 5 und die Aufrufe `estabur(..., 2)`/`(..., 6)` (V7: `RO`/`RW`).  Das Geruest ist V7, nicht WEGA.
@@ -298,13 +298,13 @@ python3 -I tools/herkunft/speicher.py cmp \
 rg -l --glob '*.c' '^estabur\s*\(' $SCR | while read f; do rg -q 'uisa|UISA|u_segmts|sg_base|KDSA|mmu|MMU|pcb' "$f" || echo "ohne MMU-Bezug: $f"; done
 # backup-Stumpf: Bytes bei 040C..0413 im Kernelabbild (mutos_1216 aus der Ladediskette), Aufruf in trap
 xxd -s 0x40C -l 8 $SCR/mutos_1216          # 9e08 2102 ffff 9e08
-rg -n 'call\s+L040E' kernel/asm/ref/trap.s
-rg -n '^(040E|0E38)' kernel/abdeckung/funktionen.txt   # 0E38: 0/3 Befehle gelaufen; 040E steht nicht in abdeckung_gesamt.txt
+rg -n 'call\s+L040E' mutos8000/kernel/asm/ref/trap.s
+rg -n '^(040E|0E38)' mutos8000/kernel/abdeckung/funktionen.txt   # 0E38: 0/3 Befehle gelaufen; 040E steht nicht in abdeckung_gesamt.txt
 ```
 
 ## 10. Offene Punkte und naechste Messungen
 
-1. **Schutz des Kernels gegen Benutzerprozesse** (Teile (a)-(d) per Debugger gemessen, AP H10, `gastversuche.md` V1-V3; hier der urspruengliche Entwurf): Versuchsprogramm im Gast, das (a) eine Schleife ueber `0000..FFFF` liest, (b) `ldctl`/`out` ausfuehrt (erwartet `SIGILL`), (c) den Stapel bis in die Daten laufen laesst, (d) `brk` bis `FFFF` ausdehnt und danach ausgelagert wird.  Ablauf wie `versuche/schutz/`; nicht begonnen (Gastlauf, Minuten).
+1. **Schutz des Kernels gegen Benutzerprozesse** (Teile (a)-(d) per Debugger gemessen, AP H10, `gastversuche.md` V1-V3; hier der urspruengliche Entwurf): Versuchsprogramm im Gast, das (a) eine Schleife ueber `0000..FFFF` liest, (b) `ldctl`/`out` ausfuehrt (erwartet `SIGILL`), (c) den Stapel bis in die Daten laufen laesst, (d) `brk` bis `FFFF` ausdehnt und danach ausgelagert wird.  Ablauf wie `mutos8000/versuche/schutz/`; nicht begonnen (Gastlauf, Minuten).
 2. **Reale Z8001-Eigenschaft "nichtsegmentierte Zugriffe tragen die Segmentnummer des PC"**: hier nur ueber das Emulatormodell (`dataSeg()`) und `befund.md` gestuetzt; am Handbuch zu belegen.
 3. **Stapelueberlauf**: ob der Z8001-Stapelzeiger bei 0 auf `FFFE` umbricht (Folge: unauffaelliges Ueberschreiben) -- Messung im Emulator.
 4. **`adressen.txt` `_backup`**: auf 040E setzen und `gesamtbau.py` laufen lassen (aendert `kernel/`, nicht in diesem AP); pruefen, ob die 37 abweichenden Woerter von `trap` verschwinden.

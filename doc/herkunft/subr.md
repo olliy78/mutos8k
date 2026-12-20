@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/subr.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/subr.c` (AP H3)
 
 Stand 2026-10-31.  Quellen: UNIX V7 `usr/sys/sys/subr.c` (`bmap`, `passc`, `cpass`, `nodev`, `nulldev`, `bcopy`) und `usr/sys/sys/clock.c` (`timeout`, im Kernel hinter dem Taktgeber bei 2A4C).
 Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.

@@ -1,4 +1,4 @@
-# Header der Systemdisketten (`userspace/include/`)
+# Header der Systemdisketten (`mutos8000/userspace/include/`)
 
 Quelle der 14 Header von `usr:/include` und der 11 von `cc1:/include` (W9d, Stand 2026-12-12).  `w9d.py` legt sie auf die Quelldiskette `S0`;
 von dort kommen sie mit `cp` auf die neuen Disketten `usr` und `cc1`.  Alles *gemessen*: Vergleich Byte fuer Byte mit den Dateien der
@@ -15,7 +15,7 @@ Originaldisketten (`w9d.py --check`, wenn die Originaldisketten da sind); die Ab
 | `sys/stat.h`, `sys/types.h` | MUTOS-Fassungen (Text von der Originaldiskette) | abweichend (nur Kommentare/Leerraum) |
 
 `cc1:/include` hat dieselben Dateien ausser `grp.h` und `sys/` (11 Stueck); die Kopien sind byteweise gleich denen auf `usr`.
-Zwei Dateien (`sgtty.h`, `sys/*`, `grp.h`) tragen auf den Originalen noch Zeitstempel und gid 1 von 1986, die uebrigen gid 0 (Satztabelle `userspace/systemsatz/satz.txt`).
+Zwei Dateien (`sgtty.h`, `sys/*`, `grp.h`) tragen auf den Originalen noch Zeitstempel und gid 1 von 1986, die uebrigen gid 0 (Satztabelle `mutos8000/userspace/systemsatz/satz.txt`).
 
 ## Unterschiede zu V7, je Datei
 

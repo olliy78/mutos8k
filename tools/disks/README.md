@@ -9,7 +9,7 @@ Nur Python-Standardbibliothek, lauffähig mit `python3 -I`; das DiskTool wird nu
 | `m8kroot_lesen.py` | Befund der beschädigten `M8KROOT` (Superblock, Inodes, Baum, lesbare Bytes; `--inodes`, `--vergleich ORDNER`) |
 | `wurzel_quellbaum.py` | Quellbaum (Dateien, `.fileinfo`, `wega-dateiangaben.txt`) aus `M8KROOT` + Auszug von DISK-ROOT; Handangaben (Namen, `.profile`, Geräte) stehen als Daten im Skript |
 | `wurzel_pruefen.py` | unabhängiger Leser: Baum einer Wurzel (`.td0`/`.imd`) byteweise gegen einen Quellbaum |
-| `bau_alle.py` | **alle zwanzig fertigen Disketten** (6 Ladedisketten, 2 Wurzeln, 10 Datendisketten, 2 Disketten des DISK-Satzes) aus den Archiven bzw. TD0-Originalen nach `disks/gebaut/` (s. u.) |
+| `bau_alle.py` | **alle zwanzig fertigen Disketten** (6 Ladedisketten, 2 Wurzeln, 10 Datendisketten, 2 Disketten des DISK-Satzes) aus den Archiven bzw. TD0-Originalen nach `mutos8000/disks/gebaut/` (s. u.) |
 | `bau_8x512.py` | baut für den DISK-Satz (8 × 512, Ladediskette `k5601_8x512`) `…_root_8x512.hfe` (DISK-ROOT mit der lauffähigen `pwd` von 1986 — die von 1987 hängt, und mit ihr `tar`) und `…_cmd_8x512.hfe` (DISK-CMD auf sauberem 77-Zylinder-Medium; die TD0 hat 83 Spuren, ein K5601 erreicht 80) aus den TD0-Originalen (Entwurf 39 A5c) |
 | `bau_wurzel.py` | ganzer Nachbau: DISK-ROOT holen, Quellbaum, `create --fs mutos8k_26x128_fm --inodes 104 --blocks 250` (Swap-Bereich ab Block 250, §4.8), Zylinder 0 per `boot-get` von M8KCMD + `boot-put`, `put`, `check --full`, Prüfung |
 | `bau_aus_archiv.py` | baut die Wurzeldiskette aus einem **Archiv** (`.zip` oder ausgepackter Ordner): `bauangaben.yaml`, `zylinder0.bin`, `dateien/`; `check --full` und unabhängige Prüfung (Fehler bei Block >= `s_fsize`) |
@@ -20,8 +20,8 @@ Nur Python-Standardbibliothek, lauffähig mit `python3 -I`; das DiskTool wird nu
 | `bauangaben_{cmd,usr,bin}.yaml` | Vorlagen der Bauangaben der Datendisketten (Inodes, `bloecke: 494`) |
 | `bauangaben_ladediskette.yaml` | Vorlage der Bauangaben der Ladediskette (Profile, Muster der Laufwerkstyp-Konstante, Varianten); `archiv_erzeugen.py --art ladediskette` legt sie ins Archiv |
 | `mutos_patch.py` | (auch als Bibliothek: `anwenden(art, daten, optionen)`, vom Bau der Ladedisketten benutzt) Patchliste fuer `mutos_io` (8 x 512, Entwurf 39 §11.2), `ZDOS` (UDOS meldet nur Laufwerk A: an, §11.6) und `mutos_1216` (Wurzel-/Swap-/Pipe-Geraet, Swap-Lage, Grenzen, §11.4/§11.5); prueft jedes Altbyte, schreibt nur nach `-o` |
-| `mutos_io/` | Quelle, Bau und Ladedisketten-Pipeline von `mutos_io` (U880-Seite): `mutos_io/README.md`, Entwurf 40 |
-| `versuche/*.dbg` | `k1520dbg`-Skripte der Messungen aus §11 (Wurzel in A: ueber die Maske, Kernelpatch `rootdev` 4,0, DISK-Satz 8 x 512); Aufruf in der Kopfzeile |
+| `mutos_io/` | Quelle, Bau und Ladedisketten-Pipeline von `mutos_io` (U880-Seite): `mutos8000/mutos_io/README.md`, Entwurf 40 |
+| `mutos8000/versuche/*.dbg` | `k1520dbg`-Skripte der Messungen aus §11 (Wurzel in A: ueber die Maske, Kernelpatch `rootdev` 4,0, DISK-Satz 8 x 512); Aufruf in der Kopfzeile |
 
 ```sh
 python3 -I tools/disks/m8kroot_lesen.py                  # Befund nach §4.7.6
@@ -29,7 +29,7 @@ python3 -I tools/disks/bau_wurzel.py --vergleich         # Nachbau nach out/muto
 ```
 
 `bau_wurzel.py` arbeitet an Kopien in einem Temp-Ordner und überschreibt die eingecheckte Diskette nie ohne `--ueberschreiben`.
-Die Programme aus DISK-ROOT werden nicht eingecheckt; sie entstehen beim Bau aus `disks/original/…_root.td0`.
+Die Programme aus DISK-ROOT werden nicht eingecheckt; sie entstehen beim Bau aus `mutos8000/disks/original/…_root.td0`.
 
 **Gemessen** (aus `M8KROOT`, rückgeschoben): Baum, Modi, uid/gid, Gerätenummern, voll lesbare Dateien, Zeiten der Inodes am Sektoranfang.
 **Abgeleitet**: Namen, die letzten 28 Byte von `.profile`, Bit 0200 der Modi, Zeiten der Inodes am Sektorende (Zeit des Nachbarn), `etc/mount`/`umount` (Ersatz aus DISK-ROOT).
@@ -37,10 +37,10 @@ Einzelheiten: Entwurf 39 §4.7.6 und §4.8.
 
 ## Alle fertigen Disketten bauen
 
-Quellen (Originale, Archive) liegen in `disks/original/`, die **fertigen Disketten in `disks/gebaut/`**:
+Quellen (Originale, Archive) liegen in `mutos8000/disks/original/`, die **fertigen Disketten in `mutos8000/disks/gebaut/`**:
 
 ```sh
-python3 -I tools/disks/bau_alle.py --ueberschreiben            # baut alle zwanzig neu nach disks/gebaut/
+python3 -I tools/disks/bau_alle.py --ueberschreiben            # baut alle zwanzig neu nach mutos8000/disks/gebaut/
 python3 -I tools/disks/bau_alle.py --nur-daten --ueberschreiben  # nur die zehn Datendisketten
 python3 -I tools/disks/bau_alle.py --ziel-ordner aus/ --wurzel-quelle meine_wurzel --lade-quelle meine_lade
 ```
@@ -56,7 +56,7 @@ Die Ladedisketten werden bitgleich, die Wurzeln bis auf die Anlagezeit (`s_time`
 Ordner und Skript nennen dieselben Disketten.
 
 **Datendisketten** (Entwurf 39 §10): je Rolle FM (`…_<rolle>_fm.hfe`, MF3200) und MFM (`…_<rolle>_mfm.hfe`, K5601), gebaut aus
-`disks/original/a5120_mutos8000_best_<rolle>.zip` mit `bau_aus_archiv.py [--laufwerke k5601]`:
+`mutos8000/disks/original/a5120_mutos8000_best_<rolle>.zip` mit `bau_aus_archiv.py [--laufwerke k5601]`:
 
 | Rolle | Mountpunkt | Inhalt |
 |---|---|---|
@@ -73,7 +73,7 @@ Wächter: `k1520emu: tests/python/test_mutos8000_werkzeuge.py` (Befund-Leser, Ar
 ## Diskettensätze als .zip und GitHub-Release (`release.py`, mutos-plus)
 
 Die Disketten einer Laufwerksbestückung funktionieren nur zusammen, deshalb ist der **Satz** die Einheit: je Satz ein
-`disks/release/mutos8k_<satz>.zip` mit den `.hfe`, `LIESMICH.txt` (Laufwerke, welche Diskette wohin, Bau-Commit) und `SHA256SUMS`.
+`mutos8000/disks/release/mutos8k_<satz>.zip` mit den `.hfe`, `LIESMICH.txt` (Laufwerke, welche Diskette wohin, Bau-Commit) und `SHA256SUMS`.
 
 | Satz | Inhalt |
 |---|---|
@@ -95,10 +95,10 @@ CP/A-Systemdiskette des Emulatorprojekts auf.
 
 ## Ablauf: Datei ändern → neue Wurzel (Ticket #22)
 
-Die Wurzel wird aus dem eingecheckten Archiv `disks/original/a5120_mutos8000_m8k_root.zip` gebaut.
+Die Wurzel wird aus dem eingecheckten Archiv `mutos8000/disks/original/a5120_mutos8000_m8k_root.zip` gebaut.
 Es trägt **kein Abbild** (`--ohne-abbild`): ein angepasstes Archiv soll nie neben einer veralteten Diskette stehen; die Diskette entsteht stets neu.
 
-1. Auspacken: `unzip disks/original/a5120_mutos8000_m8k_root.zip -d meine_wurzel`
+1. Auspacken: `unzip mutos8000/disks/original/a5120_mutos8000_m8k_root.zip -d meine_wurzel`
    (`bauangaben.yaml`, `zylinder0.bin`, `dateien/` samt `.fileinfo` je Datei und `dateien/wega-dateiangaben.txt` für Geräteknoten, FIFOs und die Wurzel).
 2. Datei unter `meine_wurzel/dateien/` tauschen (z. B. `etc/passwd`, `etc/ttys`, `.profile`). Rechte, Eigentümer und Zeit stehen im danebenliegenden `.fileinfo`; eine neue Datei braucht ein eigenes `.fileinfo` (sonst Modus 0644/0755, Besitzer 0/0, Zeit jetzt).
 3. Bauen: `python3 -I tools/disks/bau_aus_archiv.py meine_wurzel meine_wurzel.hfe` (statt des Ordners geht auch ein `.zip`). Die eingecheckte Diskette ist nur mit `--ueberschreiben` als Ziel erlaubt, ebenso ein vorhandenes Ziel.
@@ -115,12 +115,12 @@ Das Archiv entsteht aus der eingecheckten Diskette mit `python3 -I tools/disks/a
 `python3 -I tools/disks/bau_aus_archiv.py --laufwerke k5601 <archiv> <ziel.hfe>` baut dieselbe Wurzel in **MFM** statt FM
 (Profil `mutos8k_26x128_mfm` aus `fs_mfm` der Bauangaben; Vorgabe `--laufwerke mf3200` = FM, `mutos8k_26x128_fm`). Blockabbildung (Verschränkung 2,
 Spurversatz 6) und Inhalt sind gleich, nur das Aufzeichnungsverfahren der 77 × 26 × 128 Sektoren ist ein anderes (Entwurf 39 §4.6.3).
-Eingecheckt in `disks/gebaut/`: `…_root_mfm.hfe`. Die Anlagezeit (`s_time`) ist das Einzige, was zwei Bauten unterscheidet.
+Eingecheckt in `mutos8000/disks/gebaut/`: `…_root_mfm.hfe`. Die Anlagezeit (`s_time`) ist das Einzige, was zwei Bauten unterscheidet.
 
 ## Ladedisketten aus dem Archiv bauen (Ticket #22)
 
 Die UDOS-Ladediskette (Lade-Menü, `BOOT MUTOS`, `FORM.*`, `COPY.*`, Kernel `mutos_1216`, Treiber `mutos_io`) wird wie die Wurzel
-**aus Dateien und Metaangaben** gebaut, nicht sektorweise kopiert. Quelle ist `disks/original/a5120_mutos8000_boot_udos.zip`
+**aus Dateien und Metaangaben** gebaut, nicht sektorweise kopiert. Quelle ist `mutos8000/disks/original/a5120_mutos8000_boot_udos.zip`
 (`archive --ohne-abbild` der Original-Ladediskette `…_boot_udos.dmk`):
 
 * `dateien/`: 18 UDOS-Dateien mit `.fileinfo` je Datei und dem Beiblatt `udos-dateiangaben.txt` (Typ, Eigenschaften, Einsprung, Satzlänge,
@@ -140,7 +140,7 @@ Offset 120 (`3EH`) / 121 (Wert). 2 Bit je Laufwerk: 2 = 77 Spuren FM, 3 = 77 Spu
 | `mf3200_k5601` | FM | `udos_ss77_fm` | `FEH` | A: MF3200 (Diskette liegt in A:), B:–D: K5601 (Wurzel dort MFM) |
 
 ```sh
-python3 -I tools/disks/bau_ladediskette.py disks/original/a5120_mutos8000_boot_udos.zip meine_lade.hfe --laufwerke k5601
+python3 -I tools/disks/bau_ladediskette.py mutos8000/disks/original/a5120_mutos8000_boot_udos.zip meine_lade.hfe --laufwerke k5601
 ```
 
 Ablauf: `create` im Profil, `boot-put` (gepatchte Systemspuren), `put dateien/`, `check --full` (ohne Befund), Gegenprobe (Aufzeichnung laut `info`,
@@ -153,7 +153,7 @@ Disketten an anderen Sektoren als auf dem Original (der Urlader findet sie über
 stehen im `.fileinfo` daneben), `bau_ladediskette.py meine_lade neu.hfe --laufwerke …`. Danach im Emulator in A: einlegen, Laufwerke passend
 (`k1520dbg --em em256 --laufwerke K5601,K5601,K5601 neu.hfe`), `BOOT MUTOS`, Wurzel erst NACH der Aufforderung in C: einlegen (`eject A`, `mount C … udos_ss77`, `r`).
 Das Archiv entsteht aus der Original-Ladediskette mit `python3 -I tools/disks/archiv_erzeugen.py --art ladediskette --force`.
-Eingecheckt in `disks/gebaut/` sind die drei Varianten `…_boot_udos_mf3200.hfe`, `…_boot_udos_k5601.hfe`, `…_boot_udos_mf3200_k5601.hfe`.
+Eingecheckt in `mutos8000/disks/gebaut/` sind die drei Varianten `…_boot_udos_mf3200.hfe`, `…_boot_udos_k5601.hfe`, `…_boot_udos_mf3200_k5601.hfe`.
 
 ### Ladedisketten-Varianten mit Patches (Ticket #22, Entwurf 39 §11.2/§11.5/§11.6)
 
@@ -161,7 +161,7 @@ Drei weitere Varianten, ebenfalls aus **demselben Archiv**.  Das Archiv enthält
 `patch_<variante>_<n>: <Datei> <Art> [opt=zahl ...]` in den Bauangaben (`bauangaben_ladediskette.yaml`, im Archiv als `bauangaben.yaml`) und werden **beim Bau**
 auf eine Kopie von `dateien/` angewandt (Funktionen aus `mutos_patch.py`, jedes Altbyte geprüft; die Gegenprobe vergleicht die gepatchten Dateien byteweise).
 
-| `--laufwerke` | Aufzeichnung / Konstante | Patches | Diskette in `disks/gebaut/` |
+| `--laufwerke` | Aufzeichnung / Konstante | Patches | Diskette in `mutos8000/disks/gebaut/` |
 |---|---|---|---|
 | `k5601_nur_a` | MFM, `FFH` | `ZDOS` `zdos-einheit0` | `…_boot_udos_k5601_nur_a.hfe` |
 | `mf3200_k5601_nur_a` | FM, `FEH` | `ZDOS` `zdos-einheit0` | `…_boot_udos_mf3200_k5601_nur_a.hfe` |

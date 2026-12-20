@@ -3,7 +3,7 @@
 Stand 2026-11-25.  Plan 52, W10.  Vorgaenger: `wk_w10ag.md`.
 
 ## Aenderungen (alles unter `C2X`, Standard-c2 tokengleich)
-* `userspace/c2/c2.h`: dritte Flagwort `xfl3` (`xfl2` ist mit 16 Bits voll), `XR93` (0x1); `c20.c`: `int xfl3 = 0;` (initialisierte Daten wie `xfl2`), in `main` zurueckgesetzt, `xparse`: Buchstabe `y`
+* `mutos8000/userspace/c2/c2.h`: dritte Flagwort `xfl3` (`xfl2` ist mit 16 Bits voll), `XR93` (0x1); `c20.c`: `int xfl3 = 0;` (initialisierte Daten wie `xfl2`), in `main` zurueckgesetzt, `xparse`: Buchstabe `y`
   (nicht in `A`: R93-R96 sind reine cc-Regeln).
 * `c20.c` `xccpass()` (neu, Aufruf in `main` vor `output()`, nur mit `y`): die Knotenform von `uspace.c2_cc_s` (R93 `ld MEM,r3 ; push @SP,r3` -> `push @SP,MEM`; R94 `cp VAR,#k` -> `ld r2,VAR ; cp r2,#k`;
   R95 dasselbe, wenn r2 schon VAR spiegelt; R96 `test r2` -> `test MEM`).  Zustand (`mir`, `stale`) wie im Modell; Hilfen `xhdeq`, `xccvar`, `xld2m` ebenfalls in `c20.c` (c21.o bleibt unberuehrt).

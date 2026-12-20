@@ -2,7 +2,7 @@
 
 Stand 2026-12-18.  Reine Messung auf dem Host (nur a.out-Koepfe gelesen), nichts an `kernel/`, `userspace/`, `tools/` oder am Emulator geaendert,
 kein Gastlauf.  Kennzeichnung: **gemessen** (mit Befehl/Quelle), **abgeleitet** (Rechnung aus Messwerten), **Annahme** (nicht belegt).
-Anlass: `doc/plus/mmu_studie.md` Abschnitt 5.6 Punkt (4): bei getrennten Code-/Datenraeumen (64 KB + 64 KB wie PDP-11 `cc -i`) haengt es vom Faktor
+Anlass: `em1024mmu/doc/mmu_studie.md` Abschnitt 5.6 Punkt (4): bei getrennten Code-/Datenraeumen (64 KB + 64 KB wie PDP-11 `cc -i`) haengt es vom Faktor
 "Z8000-Text / PDP-11-Text" ab, ob grosse PDP-11-Programme (ex/vi 2.13) in 64 KB Text passen.
 
 ## 1. Ergebnis in Kuerze
@@ -37,7 +37,7 @@ MUTOS-Seite (a.out-Kopf big-endian, Magic `E807`, 16-Byte-Kopf):
 
 * **Ergaenzungen** (Gruppe B): `userspace/ergaenzung/NAME/work/bau/NAME.bin` (59 vorhanden, gebaut mit `cc -O -s` im Gast, ausgelieferte `libc.a`;
   Quelle laut `userspace/ergaenzung/NAME/erg.json` `quelle`; Herkunft je Programm in `doc/userspace/erg_e*.md`).
-* **Originalprogramme** (Gruppen A, A*): aus den Disketten-Abbildern in `disks/original/` mit dem DiskTool (`tools/emu.py`/`dev.sh tool k1520disktool get`), Abbilder:
+* **Originalprogramme** (Gruppen A, A*): aus den Disketten-Abbildern in `mutos8000/disks/original/` mit dem DiskTool (`tools/emu.py`/`dev.sh tool k1520disktool get`), Abbilder:
 
 | Abbild | sha256 |
 |--------|--------|
@@ -179,7 +179,7 @@ Kennzahlen (gemessen/abgeleitet aus der Tabelle):
   ausgelieferten `libc.a` gegen 3134/3630/3562 B mit der Original-libc (`libc_alt`), also **+1346 bis +1352 B**; `echo` dagegen -18 B.  Die Original-Programme (A) sind mit der Original-libc gelinkt, die
   Ergaenzungen (B) mit der ausgelieferten.  Das erklaert, warum B im Median um etwa 0,2 bis 0,3 hoeher liegt, besonders bei kleinen Programmen (`yes` 1,74, `tty` 1,64, `sleep` 1,59 -- alle fast nur libc);
   Programme ohne stdio/`exit`-Aufraeumen (`tee`, `tail`, `test`, `update`) zeigen keinen Zuschlag (Faktor 0,84 bis 1,01).  Was in der ausgelieferten libc die 1,3 bis 1,7 KB ausmacht, ist hier
-  **nicht untersucht** (offen).  Ob die ausgelieferte oder die Original-libc fuer neue Programme massgeblich ist, haengt vom Bau ab (Plan 47: eigene `userspace/libc/`).
+  **nicht untersucht** (offen).  Ob die ausgelieferte oder die Original-libc fuer neue Programme massgeblich ist, haengt vom Bau ab (Plan 47: eigene `mutos-plus/userspace/libc/`).
 * **Kleine Programme sind libc-dominiert**: minimale Vergleichsprogramme sind `echo` (PDP-11 1600 B, Z8000 1986 B: 1,24) und `basename` (1600 / 1972: 1,23) -- beide fast nur libc (stdio-Kern, `exit`, `fputs`); der feste
   Anteil ist auf dem Z8000 um etwa 400 B (Faktor 1,24) groesser.  `true`/`false` sind auf der PDP-11 leere Dateien (Shell-Skripte), nicht vergleichbar.
 * **Eigencode**: die grossen Programme zeigen den Eigencode-Faktor: `ed` 1,04, `sh` 1,07, `ls` 1,03, `ar` 1,04, `date` 1,02, `login` 1,11 (alle Gruppe A), `make` 1,13, `yacc` 1,22, `m4` 1,19 (Gruppe B, enthalten noch den Zuschlag).

@@ -15,7 +15,7 @@ Fortsetzung von `wk_w10b.md`. Alles *gemessen*, ausser wo *Annahme* steht. Werkz
 c2 benutzt die statischen stdio-Puffer `_sibuf` (stdin) und `_sobuf` (stdout). Im Original liegen sie bei **513A** und **533A** (512 Byte auseinander;
 Beleg: `LD R2,#%513A` / `#%533A` in `_filbuf`/`_flsbuf`, `LD %553A,R7` = `_environ` in `crt0`, danach eigene c2-Variablen ab 553C).
 
-`userspace/libc_alt/c2.members` nannte die Commons dagegen **52CC / 54CC / 56CC** (die Voreinstellung von `members_auto`: `bstart - 2 - 0x400`). Daraus erzeugte
+`mutos8000/userspace/libc_alt/c2.members` nannte die Commons dagegen **52CC / 54CC / 56CC** (die Voreinstellung von `members_auto`: `bstart - 2 - 0x400`). Daraus erzeugte
 `libc_alt.py` fuer `flsbuf` zwei verschiedene Operandenformen: `ld r2,#%513A` (absolutes Literal, weil 513A *vor* dem angenommenen Anker liegt) und
 `ld r2,#%6E+__sibuf` (Anker + Abstand). Im Originallayout rechnen beide richtig. In **unserem** Bau steht das Datensegment 20 Byte tiefer (Text 16956 statt 16976 B,
 `wk_w10b`): `__sibuf` landet bei 5126, das Literal zeigt weiter auf 513A, und `%6E+__sibuf` ergibt 5194. Gemessen im Listing `neu_c2.lst` vor der Behebung:
@@ -28,7 +28,7 @@ nach Abzug der 20 Byte Textversatz mit dem Original ueberein (Skript-Vergleich d
 
 ## 3. Behebung
 
-`userspace/libc_alt/c2.members.zusatz` ersetzt die drei Zeilen (Mechanismus wie `ps.members.zusatz`):
+`mutos8000/userspace/libc_alt/c2.members.zusatz` ersetzt die drei Zeilen (Mechanismus wie `ps.members.zusatz`):
 
     common __sibuf 513A 200 data
     common __sobuf 533A 200 data
@@ -53,7 +53,7 @@ Wiederholungen werden im Gast mit `cmp` verglichen und bei Gleichheit geloescht 
 
 1. **Gegenprobe mit dem behobenen Bau ist nicht gelaufen**: die vier erlaubten Gastlaeufe sind verbraucht (Lauf `echo cat` -- Hang; Einzelschritt-Sonde -- Hang mit `no space`;
    Sonde mit `dd` -- `dd: not found`; Sonde mit Endlosausgabe -- Ergebnis aus Abschnitt 1). Naechster Schritt:
-   `python3 -I tools/userspace/c2gegen.py lauf echo cat ed tar --c2x userspace/c2/work/bau/neu_c2.bin --c2o userspace/c2/work/c2.orig`.
+   `python3 -I tools/userspace/c2gegen.py lauf echo cat ed tar --c2x mutos8000/userspace/c2/work/bau/neu_c2.bin --c2o mutos8000/userspace/c2/work/c2.orig`.
    Erwartung (*Annahme*): `echo`/`cat` laufen durch; ob die Ausgabe byteweise gleich ist, haengt von den 28 Differenzbloecken der c2-Logik ab (nicht untersucht).
 2. Die Eigencode-Abweichungen in `retopt` (`p == 0`, wenn der erste Block kein `call csv` hat) und `iterate` (`p->op <= JSW` schliesst `op 0` ein, `p->ref == 0`)
    lesen Adresse 0 (dort liegt der Text von `crt0`); das Original tut dasselbe (gleiche Befehlsfolge), ein Host-Lauf des c2-Quelltexts ist deshalb ohne Nachbildung

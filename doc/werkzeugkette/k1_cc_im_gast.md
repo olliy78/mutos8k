@@ -1,7 +1,7 @@
 # K1: Werkzeugkette im MUTOS-Gast (gemessen 2026-10-27)
 
 Aufbau: Ladediskette K5601 (A:), `usr_mfm` in B: (`/usr`, `cc as ld`, `lib/c0 c1 c2 cpp`, `libc.a`, Header), Wurzel in C:, Quelldiskette (26x128 MFM, `mutos8k_26x128_mfm`) in D: (`/mnt`).
-Skript: `userspace/probe/cc_probe.dbg`.  `/etc/mount /dev/rk1 /usr`, `/etc/mount /dev/rk3 /mnt`, `PATH=/bin:/usr/bin:.`.
+Skript: `mutos8000/userspace/probe/cc_probe.dbg`.  `/etc/mount /dev/rk1 /usr`, `/etc/mount /dev/rk3 /mnt`, `PATH=/bin:/usr/bin:.`.
 
 | Schritt | Maschinentakte | bei 2,4576 MHz |
 |---------|----------------|----------------|

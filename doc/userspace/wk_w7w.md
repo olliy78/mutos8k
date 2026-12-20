@@ -22,7 +22,7 @@ Datenlage verraet Modulgrenzen.  Ein `return`/`goto` vor einer Marke entscheidet
 * Original 1C0C..2DAC: ein einziges `JR` -- und das liegt schon in `setcon` (2DBC).  `encode` beginnt mit `JP L2DA4` (Prolog am Funktionsende),
   hat Sprung-auf-Sprung (`JP L1F22` / `L1F22: JP L29DA`), keine zusammengelegten Schwaenze: das ist reine c1-Ausgabe.  `setcon` dahinter ist optimiert.
 * *Annahme* zur Ursache: der ausgelieferte c2 lief an `encode` aus dem Speicher ("C Optimizer: out of space", exit 1; schon unsere Rekonstruktion braucht
-  mit c2 61K, `userspace/c2/c20.c`), und `cc` nahm dann die unoptimierte Ausgabe (`userspace/cc/cc.c`: `callsys(pass2)` fehlgeschlagen -> `assource = tmp5`).
+  mit c2 61K, `mutos8000/userspace/c2/c20.c`), und `cc` nahm dann die unoptimierte Ausgabe (`mutos8000/userspace/cc/cc.c`: `callsys(pass2)` fehlgeschlagen -> `assource = tmp5`).
   Da das fuer ein ganzes Modul gilt, steht `encode` allein in seinem Modul.
 * Umsetzung: `as_code.c` enthaelt nur noch `cwp/rwp/cws/rws` und `encode` und traegt in `link.txt` die Marke `noopt`; `setcon` .. `fatal` stehen in
   der neuen Datei `as_emit.c` (normal mit `-O`/xcc).  Der c2x-Schalter `S` (W10z, nur fuer `as_code`) wird damit fuer `as` nicht mehr gebraucht; er bleibt drin.
@@ -151,7 +151,7 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
 
 ## Zehnter Schritt: c2x-Variante `c2xas` (Buchstabe `D`), Hypothese "Marke spaeter loeschen"
 * **Aenderung:** neue Gruppe `C2X_AS`, Variante `c2xas` (`c2gegen.py var c2xas`), Laufzeitbuchstabe `D` (`XRAS` = 0x400 in `xfl3`; `D` war frei).  Alles unter `#ifdef C2X_AS`;
-  `tokcheck` gruen (Standard-c2 tokengleich).  `userspace/c2/c2x_as/c27.c` (eigenes Modul, `c20.c`/`c21.c` haben keinen Platz in der `as`-Symboltabelle): `xadecr()` (Loeschen in
+  `tokcheck` gruen (Standard-c2 tokengleich).  `mutos8000/userspace/c2/c2x_as/c27.c` (eigenes Modul, `c20.c`/`c21.c` haben keinen Platz in der `as`-Symboltabelle): `xadecr()` (Loeschen in
   `refcount()`) und `xaslate()`.  In `c21.c` `decref()`: unter `-xD` senkt eine Marke mit `refc <= 1`, hinter der ein `JMP`/`JBR` steht (zweite Form; die erste Form
   hielt JEDE Marke), nur `refc` und bleibt stehen.  `refcount()` loescht unreferenzierte Marken am Anfang des naechsten Durchlaufs (`xadecr`), und `xaslate()` loescht sie nach `rmove()` vor dem
   Schleifentest `while (nchange)` (sonst bleibt der tote Code hinter der Marke im Ergebnis stehen: gemessen als `jr L2` hinter `jp cret`, erster Bau).  `nrlab` zaehlt weiter beim Loeschen.
@@ -171,11 +171,11 @@ Schnipsel im Gast (normalisierte Befehlsfolge gegen das Original), dann Gesamtba
 
 ## Elfter Schritt: Host-Versuche an `codemove()`/ivloop; `inlist` ist eine Quellform, `mkpair`-Regel (D)
 Alles auf dem Host (`hostc2.py`), ein Gastlauf nur fuer die c1-Ausgaben.
-* **c1-Ausgaben:** `fnvergleich.py snip as DIR --noopt` mit `as_dir.c` und `as_misc.c` (90 s Wanduhr fuer `as_dir`, 61 s fuer `as_misc`) -> `userspace/c2/work/gegen/as/as_dir.s0`, `as_misc.s0` (`work/` ist nicht eingecheckt).
+* **c1-Ausgaben:** `fnvergleich.py snip as DIR --noopt` mit `as_dir.c` und `as_misc.c` (90 s Wanduhr fuer `as_dir`, 61 s fuer `as_misc`) -> `mutos8000/userspace/c2/work/gegen/as/as_dir.s0`, `as_misc.s0` (`work/` ist nicht eingecheckt).
   Gemessen: der Host-Standard-c2 auf `as_lex/as_dir/as_misc.s0` liefert fuer ALLE Funktionen (11 + 24 + 14) dieselbe normalisierte Befehlsfolge wie `neu_x.keep.as_*.s`.
-* **Werkzeug:** `tools/userspace/c2fnvgl.py X.s FUNC|all [--show]` (normalisiert wie `fnvergleich.py`, Original aus `userspace/as/work/as.lst`; Zahl = Zeilen nur im Original + Zeilen nur im Bau,
+* **Werkzeug:** `tools/userspace/c2fnvgl.py X.s FUNC|all [--show]` (normalisiert wie `fnvergleich.py`, Original aus `mutos8000/userspace/as/work/as.lst`; Zahl = Zeilen nur im Original + Zeilen nur im Bau,
   difflib).  Ausgangswerte Host-Standard-c2 / `c2xas -x<as-Buchstaben>`: `inlist` 16, `cpool` 20, `iniput` 16, `mkpair` 1, `yylex` 62 (die 60/14 aus dem Zehnten Schritt zaehlten anders; hier einheitlich).
-* **Protokoll der c2-Hypothesen** (Zahlen `inlist/cpool/iniput/yylex`, Grund 16/20/16/62; mkpair blieb 1 ausser wo vermerkt; der Versuchsstand ist als `userspace/c2/c2x_as/versuch_codemove.patch` aufgehoben,
+* **Protokoll der c2-Hypothesen** (Zahlen `inlist/cpool/iniput/yylex`, Grund 16/20/16/62; mkpair blieb 1 ausser wo vermerkt; der Versuchsstand ist als `mutos8000/userspace/c2/c2x_as/versuch_codemove.patch` aufgehoben,
   Hypothesen waehlbar ueber Zusatzbuchstaben, nicht tokcheck-gruen und nicht eingecheckt als Quelle):
   1. Marke spaeter loeschen (Zehnter Schritt, zweite Form): 9/20/16/92.
   2. 1 + kein Blockverschieben in `codemove()` (nur ivloop): 4/23/31/66, mkpair 48 -- das Blockverschieben wird gebraucht; `inlist` 4 ist die gedrehte Form, aber der Block `xor r2,r2 ; jr ret` liegt hinten statt vorn.
@@ -199,7 +199,7 @@ Alles auf dem Host (`hostc2.py`), ein Gastlauf nur fuer die c1-Ausgaben.
   ist in Sekunden messbar), erst dann wieder am c2.
 
 ## Zwoelfter Schritt: `inlist` und `iniput` sind Quellformen (gemessen mit echter c1-Ausgabe)
-Zwei Gastlaeufe `snip --noopt` (c1-Ausgabe, je ca. 2-3 min), dann Host-c2 (`userspace/c2/work/host/c2`) + `c2fnvgl.py`; ein Gesamtbau.
+Zwei Gastlaeufe `snip --noopt` (c1-Ausgabe, je ca. 2-3 min), dann Host-c2 (`mutos8000/userspace/c2/work/host/c2`) + `c2fnvgl.py`; ein Gesamtbau.
 * **`inlist` 16 -> 0:** `if (p == 0) return (0); while (*p) if (*p++ == v) return (1); return (0);` mit ECHTER c1-Ausgabe (der Vorschlag aus dem Elften Schritt war nur mit handgeschriebener c1-Ausgabe gemessen).
   Auch `if (!p)` gibt 0; die `for (; *p; p++)`-Form 11.  Uebernommen in `as_lex.c`.  Das `inlist`-Problem war also KEIN c2-Verhalten.
 * **`iniput` 16 -> 0:** die Blocklage des Originals (Test von `gccba` HINTER `cret`, die Meldung "longer then long" VOR dem Hauptteil, `jr gt` rueckwaerts darauf) ist eine goto-Form:
@@ -220,7 +220,7 @@ Zwei Gastlaeufe `snip --noopt` (c1-Ausgabe, je ca. 2-3 min), dann Host-c2 (`user
 
 Host-Entwicklung mit `hostc2.py` + `c2fnvgl.py`, dann 3 Gastbaeue von `c2xas` (Bau 1 scheiterte: die Namen `xascpool`/`xascpool2`/`xascpool3` sind auf 8 Zeichen
 gleich, `xascpool multiply defined`; Fehlertext aus `work/bau/c2xas_s2/tmp.hfe` mit `k1520disktool get`; umbenannt in `xapool1..3`), 1 Gesamtbau von `as` ohne Rest (s. u.) und
-einer mit; `c2xas_c2.bin` jetzt 26022 B (vorher 23426).  Alles in `userspace/c2/c2x_as/c27.c`, Aufrufe in `c20.c` unter `#ifdef C2X_AS` und `-xD`; `tokcheck` gruen.
+einer mit; `c2xas_c2.bin` jetzt 26022 B (vorher 23426).  Alles in `mutos8000/userspace/c2/c2x_as/c27.c`, Aufrufe in `c20.c` unter `#ifdef C2X_AS` und `-xD`; `tokcheck` gruen.
 * **Befund yylex (gemessen):** das Original legt das innere `switch` von case 65 in Quellordnung aus (Verteilung vorn, `default`-Block hinter dem `Q`-Block, die Schleifenkopie
   `ch = *s++` hinter dem `default`/`H`-Block), der c2 verschiebt in `codemove()` den `default`-Block hinter den ersten Sprung und dreht die Schleife.  Regel `xasmove()` (aus `codemove()`
   vor dem Verschieben aufgerufen): KEIN Verschieben, wenn das Ziel hinter `ld _g904a,#%1|4 ; jp L` steht und nicht mit `test r2` beginnt (die Verteilung bleibt beweglich).  yylex 62 -> 0.

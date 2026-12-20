@@ -20,7 +20,7 @@ Keine `PROGRAMME`-Besonderheiten (keine Zusatz-Header), keine Eintraege in `C2_A
 
 ## Abweichungen vom V7-Text (durch Bytes belegt)
 
-* **chown**: keine (`diff original/unix-v7/usr/src/cmd/chown.c userspace/chown/chown.c` leer).
+* **chown**: keine (`diff original/unix-v7/usr/src/cmd/chown.c mutos8000/userspace/chown/chown.c` leer).
 * **strip**: `a_magic[] = {A_MAGIC1, A_MAGIC3, A_MAGIC4, 0}`; das `a.out.h` der Diskette kennt kein `A_MAGIC2` (nur E807 E811 E805; mit V7-Text
   `illegal initialization`, gemessen).  Das Original hat die Werte `e807 e811 e805 0000` direkt vor `/tmp/sXXXXX` (0x0E12).  Gleiche Beobachtung wie bei `size` (cmd_a3.md).
 * **nm**:
@@ -36,9 +36,9 @@ Keine `PROGRAMME`-Besonderheiten (keine Zusatz-Header), keine Eintraege in `C2_A
 `libc_alt.py bau NAME`: 0 Glieder abweichend.  G-Glieder (aus dem Original-Abbild, keine Herkunftsaussage): `nm`: `ftell rdwr endopen qsort`; `strip`: `mktemp`; `chown`: `fgets endopen perror atoi`.
 
 * **nm**: `members_auto` setzt die Eigencode-Grenze an das erste starke Glied (`fopen` 0x079C); davor liegen `ftell` (0x05FE..0x06BC) und `rdwr` (0x06BC..0x079C, `_fread@06BC`, `_fwrite@0724` wie bei `size`).
-  Ohne Zusatz zog `ld` `fread`/`ftell` aus der ausgelieferten `libc.a` (Text 62 Byte kuerzer).  `userspace/libc_alt/nm.members.zusatz`: `+ ftell`, `+ rdwr`.
+  Ohne Zusatz zog `ld` `fread`/`ftell` aus der ausgelieferten `libc.a` (Text 62 Byte kuerzer).  `mutos8000/userspace/libc_alt/nm.members.zusatz`: `+ ftell`, `+ rdwr`.
 * **chown**: `chown` benutzt `isdigit()` (Datenglied `ctype_`, 130 Byte bei 0x14FE..0x1580), `members_auto` nimmt es nur fuer `atof` auf; alle Datenfenster hinter `getpwent` lagen 0x82 zu weit hinten
-  (`quelle`: `printf: direct address 11C0 in no member`).  `userspace/libc_alt/chown.members.zusatz` (wie `cmp.members.zusatz`): `getpwent data=1160:1168`, `doprnt 1168:11B2`, `data 11B2:1254`,
+  (`quelle`: `printf: direct address 11C0 in no member`).  `mutos8000/userspace/libc_alt/chown.members.zusatz` (wie `cmp.members.zusatz`): `getpwent data=1160:1168`, `doprnt 1168:11B2`, `data 11B2:1254`,
   `perror 1254:1268`, `errlst 1268:14FE (_sys_ner@12AE)`, `+ ctype_ 14FE:1580`, `sbrk 1580:1582`.  `quelle` danach ohne Fehlermeldung.
 
 ## Neue c2-Regel R65 (`uspace.c2_emu_s`; Modell des alten c2, kein Lauf desselben)

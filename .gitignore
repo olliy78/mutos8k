@@ -22,3 +22,7 @@ mutos8000/kernel/asm/ref/
 mutos8000/mutos_io/*/build/
 # plan 66: member sources of libc_alt, made by tools/userspace/libc_alt.py quelle NAME (or on demand by its users)
 mutos8000/userspace/libc_alt/*/*.s
+!mutos8000/userspace/libc_alt/mount/data.s
+!mutos8000/userspace/libc_alt/pr/fread.s
+!mutos8000/userspace/libc_alt/pr/fwrite.s
+!mutos8000/userspace/libc_alt/who/getgrgid.s

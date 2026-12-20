@@ -87,3 +87,15 @@ def test_ueberlagerung_braucht_eintraege():
     assert "yacc" in namen and "sed" in namen and "chgrp" in namen
     assert pfade.eintraege("userspace", "ergaenzung", system="mutos8000") == ["chgrp", "yacc"]
     assert "cat" in pfade.eintraege("userspace", system="plus") and "kregress" in pfade.eintraege("userspace", system="plus")
+
+
+@pytest.mark.parametrize("skript,erwartet", [("tools/plus/kregress.py", "plus"), ("mutos-plus/versuche/seg0/seg0_analyse.py", "plus"),
+                                             ("em1024mmu/x.py", "plus"), ("tools/userspace/pipeline.py", "mutos8000"),
+                                             ("mutos8000/mutos_io/build.py", "mutos8000")])
+def test_vorgabe_nach_skript(monkeypatch, skript, erwartet):
+    """Without MUTOS_SYSTEM a plus script works on plus, everything else on the original; the variable always wins."""
+    monkeypatch.delenv("MUTOS_SYSTEM", raising=False)
+    monkeypatch.setattr("sys.argv", [os.path.join(REPO, skript)])
+    assert pfade.system() == erwartet
+    monkeypatch.setenv("MUTOS_SYSTEM", "mutos8000")
+    assert pfade.system() == "mutos8000"

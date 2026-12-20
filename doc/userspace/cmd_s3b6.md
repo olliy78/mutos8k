@@ -9,7 +9,7 @@ Ausgangslage (`doc/userspace/cmd_s3b3.md`, nachgemessen): libc-Teil 522/522 glei
 
 Befehl: `python3 -I tools/userspace/pipeline.py alles ed --c2emu --libc alt --ist neu_c2_s` (Stufenbau, da Quelle > 20000 B).
 
-## 1. Quellabweichungen gegen V7 (`userspace/ed/ed.c`, je mit `/* Differs from V7: ... */`)
+## 1. Quellabweichungen gegen V7 (`mutos8000/userspace/ed/ed.c`, je mit `/* Differs from V7: ... */`)
 
 1. **`move()`**, Zweig ohne `cflag`: vor `ad2 = addr2` steht `if (adt==addr1 || adt==addr1-1) return;`.
    Beleg: Original 193E-194C `CP R13,addr1 ; JR Z,cret ; LD R2,addr1 ; DEC R2,#2 ; CP R2,R13 ; JR Z,cret` (14 B); nach der Aenderung baut der Block gleich.

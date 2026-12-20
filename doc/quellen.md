@@ -1,6 +1,6 @@
 # Quellen und Herkunft
 
-## Originalabbilder in `disks/original/`
+## Originalabbilder in `mutos8000/disks/original/`
 
 Alle Dateien heissen `a5120_mutos8000_<name>` (Pfade der Ursprungsrechner nach Entwurf 39, Abschnitt 1, `plan/39_mutos8000.md`).
 
@@ -19,7 +19,7 @@ und seines Userspace.  Einen offiziellen, vollständigen Diskettensatz kennen wi
 ist eine Auswahl, wie sie an der Maschine benutzt wurde.  Der Userspace dieses Projekts entsteht deshalb als
 Vereinigung aller Sätze (Best-of, je Datei mit Herkunft und Grund in `tools/disks/best_of.py`).
 
-Die **fertigen** Disketten (`disks/gebaut/`) werden nicht eingecheckt; Referenzstand liegt im Emulator
+Die **fertigen** Disketten (`mutos8000/disks/gebaut/`) werden nicht eingecheckt; Referenzstand liegt im Emulator
 (`k1520emu: disks/a5120_16_MUTOS/`).
 
 ## Handbuecher

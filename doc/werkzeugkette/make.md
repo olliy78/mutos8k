@@ -31,7 +31,7 @@ ein Makefile die eingebaute `.c.o`-Regel).  Ein fehlschlagender Befehl beendet m
 cc-Zwischendateien zu klein (`no space on dev 4/2`, dann `syntax error` im Assembler).
 `bau_make.dbg` haengt deshalb eine leere Diskette in Laufwerk A (`/etc/mount /dev/rk0 /tmp`).
 
-    userspace/make/vorbereiten.sh /pfad/arbeit        # Kopien + Skripte
+    mutos8000/userspace/make/vorbereiten.sh /pfad/arbeit        # Kopien + Skripte
     k1520emu: tools/dev.sh tool k1520dbg --rw --em em256 --laufwerke K5601,K5601,K5601,K5601 \
         /pfad/arbeit/cp/a5120_mutos8000_boot_udos_k5601.hfe -x /pfad/arbeit/test_make.dbg > test.log
     k1520emu: build/k1520disktool get /pfad/arbeit/quelle.hfe make --to /pfad/arbeit/out --fileinfo

@@ -10,26 +10,26 @@ Ein negatives Ergebnis ist hier belastbar nur fuer die getesteten Stellen (Spalt
 
 ## Ausgangslage (gemessen)
 
-* **Die Regelstellen stehen im V7-Text.**  `diff original/unix-v7/usr/src/cmd/ed.c userspace/ed/ed.c`: 4 Abweichungsstellen (`join`-Adresse Zeile 234, `move`
+* **Die Regelstellen stehen im V7-Text.**  `diff original/unix-v7/usr/src/cmd/ed.c mutos8000/userspace/ed/ed.c`: 4 Abweichungsstellen (`join`-Adresse Zeile 234, `move`
   Zeile 1199, zwei `(int)`-Casts in `crinit` 1732/1738), alle schon dokumentiert; `cpp.c` 5 Stellen (`unix`/`U8000`, `symsiz`, escaped lf, `enterf==1`, `U8000`)
   plus `cpy.y` `$2`.  Keine der Abweichungen liegt an einer Regelstelle ausser den zwei Casts in `crinit` (R80/R87 dort; die Casts sind fuer die
   vorzeichenbehaftete Division noetig und nicht verhandelbar).  Das heisst: der Originalcompiler hat denselben Quelltext uebersetzt, der Unterschied
   liegt im **c2** (aelterer c2 gegen den ausgelieferten), nicht in einer anderen Quellform.
 * c1 ist derselbe wie damals; die c1-Ausgabe einer Form steht fest.  Eine Quellform kaeme nur in Frage, wenn sie einen c1-Text liefert, den der ausgelieferte c2
   **ohne** Regel zum Originalcode verarbeitet.
-* Stellen je Regel am Host bestimmt: `userspace/c2/work/host/c2_c2xed` auf `ed.s0` (Korpus) mit `-xpcmzkwWs73tr56andgoquv` gegen dasselbe mit `E`: 29
-  Unterschiedsbloecke = die Stellen von R80-R89/R91 (Liste: `versuche/k3/ergebnis/ed_stellen_R80_R91.txt`, mit `versuche/k3/sites.py`).  cpp: `c2_c2xcpp` mit/ohne
+* Stellen je Regel am Host bestimmt: `mutos8000/userspace/c2/work/host/c2_c2xed` auf `ed.s0` (Korpus) mit `-xpcmzkwWs73tr56andgoquv` gegen dasselbe mit `E`: 29
+  Unterschiedsbloecke = die Stellen von R80-R89/R91 (Liste: `mutos8000/versuche/k3/ergebnis/ed_stellen_R80_R91.txt`, mit `mutos8000/versuche/k3/sites.py`).  cpp: `c2_c2xcpp` mit/ohne
   `P` auf `cpp.s0`/`cpy.s0`; die Stellen von R113-R116 (je 1) herausgesucht.  R90 liegt nicht in diesem Vergleich: die Schleife in `main` wird seit W10ak2 von
   `x4cnt` (Buchstabe `c`) richtig gesetzt; ohne `c` (`-xpmzkw...`) ist die Schleife wieder gedreht (am Host gemessen).
 
 ## Messverfahren
 
-1. Je Kandidat eine Funktion in `ed.c`/`cpp.c`/`cpy.c` als umbenannte Kopie (`xa1`, `ys2`, ...) am Dateiende angehaengt (`versuche/k3/gen.py`, `gen2.py`).
+1. Je Kandidat eine Funktion in `ed.c`/`cpp.c`/`cpy.c` als umbenannte Kopie (`xa1`, `ys2`, ...) am Dateiende angehaengt (`mutos8000/versuche/k3/gen.py`, `gen2.py`).
 2. Gast: `fnvergleich.py snip ed DIR --noopt` (c1-Ausgabe, mehrere Kandidaten je Lauf; die `as`-Meldung "symbol table overflow" am Schluss ist bei diesen
    Dateien erwartet, die `.s`-Dateien liegen vollstaendig vor).
 3. Host: `c2_c2xed`/`c2_c2xcpp` ohne die Regelbuchstaben (`E` bzw. `P`) und mit; Punktzahl = abweichende Zeilen (difflib, Labelnummern normalisiert) gegen die
-   Funktion aus dem Lauf **mit** Regel auf dem Originaltext (= Originalcode, da `ed`/`cpp` mit `xcc` bytegleich sind) (`versuche/k3/eval.py`).
-   Eine Form zaehlt als Erfolg, wenn "ohne Regel" Punktzahl 0 hat.  Zusaetzlich `versuche/k3/ident.py`: ist die c1-Ausgabe der Form gleich der Grundform?
+   Funktion aus dem Lauf **mit** Regel auf dem Originaltext (= Originalcode, da `ed`/`cpp` mit `xcc` bytegleich sind) (`mutos8000/versuche/k3/eval.py`).
+   Eine Form zaehlt als Erfolg, wenn "ohne Regel" Punktzahl 0 hat.  Zusaetzlich `mutos8000/versuche/k3/ident.py`: ist die c1-Ausgabe der Form gleich der Grundform?
 
 ## Tabelle
 
@@ -55,7 +55,7 @@ Ein negatives Ergebnis ist hier belastbar nur fuer die getesteten Stellen (Spalt
 
 * **Die meisten gleichbedeutenden K&R-Formen ergeben denselben c1-Text** (`ident.py`: 19 von 34 Kandidaten c1-identisch zur Grundform).  Von den 15 mit anderem
   c1-Text geben xa2 (`n = n*10; n += ..`) und yp3 (`pbuf=(pbeg=buffer+8)+BUFSIZ`) nach c2 dasselbe Ergebnis wie die Grundform (Punktzahl ohne und mit Regel gleich),
-  die anderen 13 aendern Sprungstruktur/Operanden und treffen den Originalcode auch mit eingeschalteter Regel nicht.  Der Unterschied zum alten c2 liegt hinter c1.  Die Regelmuster sind Kopiepropagation (`repladdr` in `userspace/c2/c21.c` ersetzt einen Operanden
+  die anderen 13 aendern Sprungstruktur/Operanden und treffen den Originalcode auch mit eingeschalteter Regel nicht.  Der Unterschied zum alten c2 liegt hinter c1.  Die Regelmuster sind Kopiepropagation (`repladdr` in `mutos8000/userspace/c2/c21.c` ersetzt einen Operanden
   durch das Register, das denselben Inhalt haelt) und Flag-Buchfuehrung (`setcc`): der aelterer c2 hat sie an diesen Stellen nicht ausgefuehrt
   (*Annahme* ueber den alten c2; der ausgelieferte c2 tut es nachweislich, die Regeln machen es an den Einzelstellen rueckgaengig).
 * Damit der ausgelieferte c2 die Stelle in Ruhe laesst, muesste der c1-Text sie anders aufbauen (Marke dazwischen, anderer Operand).  Das geht nur ueber
@@ -71,6 +71,6 @@ Programmbauten: keine (keine Quellaenderung).  `as` meldet bei den grossen Schni
 
 ## Dateien
 
-`doc/userspace/wk_k3.md` (dieser Bericht); `versuche/k3/gen.py`, `gen2.py` (Kandidaten erzeugen), `eval.py` (Host-c2 + Punktzahl), `ident.py` (c1 gleich?),
-`sites.py` (Stellen einer Regel), `versuche/k3/ergebnis/ed_stellen_R80_R91.txt` (die 29 Bloecke).  Die Skripte erwarten ihre Arbeitsdateien unter
+`doc/userspace/wk_k3.md` (dieser Bericht); `mutos8000/versuche/k3/gen.py`, `gen2.py` (Kandidaten erzeugen), `eval.py` (Host-c2 + Punktzahl), `ident.py` (c1 gleich?),
+`sites.py` (Stellen einer Regel), `mutos8000/versuche/k3/ergebnis/ed_stellen_R80_R91.txt` (die 29 Bloecke).  Die Skripte erwarten ihre Arbeitsdateien unter
 `/tmp/claude-1000/k3/` (Korpus-Auszug `korpus/`, Gast-Ausgabe `snipN/`); nicht eingecheckt.  `plan/52` und README unveraendert.

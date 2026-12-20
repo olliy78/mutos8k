@@ -4,7 +4,7 @@ Referenz fuer spaetere Arbeitspakete.  Entstanden in W7w (Plan 52, `as` byteglei
 Erstbericht `doc/userspace/wk_w7w_hostc2.md`).  Stand 2026-12-09.  Alles *gemessen*, soweit nicht als *Annahme* markiert.
 
 ## Wozu
-Der rekonstruierte MUTOS-Optimierer c2 (`userspace/c2/c20.c`, `c21.c`, `c2.h`, die c2x-Module `c2x_*/c2N.c`) laeuft als natives
+Der rekonstruierte MUTOS-Optimierer c2 (`mutos8000/userspace/c2/c20.c`, `c21.c`, `c2.h`, die c2x-Module `c2x_*/c2N.c`) laeuft als natives
 Linux-Programm.  Ein c2-Lauf dauert Millisekunden statt eines Gastlaufs (c2-Variante im Gast bauen ca. 6 min, `c2gegen.py lauf` bis 25 min
 je Modul).  Damit lassen sich
 * Quellformen suchen (welche C-Form gibt nach c2 die Befehlsfolge des Originals?) -- zusammen mit der c1-Ausgabe aus EINEM Gastlauf,
@@ -20,19 +20,19 @@ Der Gast bleibt der Massstab: jede Aenderung, die am Host stimmt, wird mit einem
 | `tools/userspace/hostc2/shim.c` | freistehende Laufzeit: Systemaufrufe ueber `int 0x80`, stdio-Teilmenge, `sbrk` auf nullgefuellter Halde, `str*` |
 | `tools/userspace/hostc2/include/stdio.h` | ersetzt `<stdio.h>` (auf dem Rechner gibt es kein 32-bit-libc) |
 | `tests/data/hostc2/korpus.tar.gz` | Pruefkorpus: 71 Paare `PROG/MOD.s0` (c1-Ausgabe) + `PROG/MOD.s` (Ausgabe des ausgelieferten c2 im Gast), dazu `as/as_lex.sn` (c2x mit den as-Buchstaben, Gast), `as/as_dir.s0`, `as/as_misc.s0`; 307 KB |
-| `tests/data/hostc2/kernel_plus.tar.gz` | Kernelkorpus (Plan 62 O0): c1-Ausgabe aller C-Module des Plus-Kernels, `tools/plus/kopt_korpus.py`; Auswertung `tools/plus/kopt_zaehlen.py` (`doc/plus/kopt.md`) |
+| `tests/data/hostc2/kernel_plus.tar.gz` | Kernelkorpus (Plan 62 O0): c1-Ausgabe aller C-Module des Plus-Kernels, `tools/plus/kopt_korpus.py`; Auswertung `tools/plus/kopt_zaehlen.py` (`mutos-plus/doc/kopt.md`) |
 | `tests/test_hostc2.py` | Host-Test: Stichprobe gleich Gast-c2, c2x-Varianten ohne Buchstaben gleich Standard, as-Regeln `D`, ganzer Korpus nur mit den bekannten Abweichungen |
 | `tools/userspace/c2fnvgl.py` | eine Funktion einer c2-Ausgabe gegen das Originallisting (Zahl abweichender Zeilen, `--show`) |
 | `tools/userspace/fnvergleich.py` | `snip --noopt` (c1-Ausgabe im Gast), `fdiff` (Befehle je Adresse im Gesamtbau), `sizes`, `diff`, `relist` |
 
-Erzeugt, nicht eingecheckt: `userspace/c2/work/host/` (Binaries `c2`, `c2_NAME`; Quellkopien `src*`; ausgepackter Korpus `korpus/`).
-Die Quellen in `userspace/c2/` werden NICHT veraendert (`python3 -I tools/userspace/c2gegen.py tokcheck` bleibt gruen).
+Erzeugt, nicht eingecheckt: `mutos8000/userspace/c2/work/host/` (Binaries `c2`, `c2_NAME`; Quellkopien `src*`; ausgepackter Korpus `korpus/`).
+Die Quellen in `mutos8000/userspace/c2/` werden NICHT veraendert (`python3 -I tools/userspace/c2gegen.py tokcheck` bleibt gruen).
 
 ## Aufrufe
 ```
-python3 -I tools/userspace/hostc2.py bauen [--variante NAME]           # -> userspace/c2/work/host/c2[_NAME]; NAME aus c2gegen.VARIANTEN
+python3 -I tools/userspace/hostc2.py bauen [--variante NAME]           # -> mutos8000/userspace/c2/work/host/c2[_NAME]; NAME aus c2gegen.VARIANTEN
 python3 -I tools/userspace/hostc2.py lauf [--variante NAME] [-xBUCHST] IN.s OUT.s
-userspace/c2/work/host/c2_NAME [-xBUCHST] IN.s OUT.s                    # dasselbe direkt (Aufruf wie das Gast-c2)
+mutos8000/userspace/c2/work/host/c2_NAME [-xBUCHST] IN.s OUT.s                    # dasselbe direkt (Aufruf wie das Gast-c2)
 python3 -I tools/userspace/hostc2.py vergleich [--variante NAME] [--flags=-xD] [--gegen plain|NAME] [--ext .sn] [--quelle korpus|gegen]
 python3 -I tools/userspace/hostc2.py korpus [--sichern]
 ```
@@ -40,7 +40,7 @@ python3 -I tools/userspace/hostc2.py korpus [--sichern]
   Binary direkt aufruft, baut nach Quellaenderungen selbst (`bauen`).
 * `vergleich` ohne `--gegen`: Host gegen die Gast-Ausgabe `MOD.s` jedes Paars; Exitcode 1 nur bei einer Abweichung ausserhalb der bekannten
   (`BEKANNT` in `hostc2.py`).  `--gegen plain`: Variante gegen den Host-Standard-c2 (Regressionspruefung einer c2x-Aenderung).
-* `--quelle gegen`: statt des Korpus die aktuellen Gastmessungen unter `userspace/c2/work/gegen` (`c2gegen.py lauf`).
+* `--quelle gegen`: statt des Korpus die aktuellen Gastmessungen unter `mutos8000/userspace/c2/work/gegen` (`c2gegen.py lauf`).
 * `korpus --sichern`: packt den Korpus neu aus `work/gegen` (nach neuen `c2gegen.py lauf`-Messungen; Commit nicht vergessen).
 
 ## Nachweis (gemessen 2026-12-09, Korpus)
@@ -51,7 +51,7 @@ python3 -I tools/userspace/hostc2.py korpus [--sichern]
 * `c2xas -x...D`: aendert in den as-Modulen genau `yylex`, `cpool`, `mkpair`; alle drei gleich dem Original (Gesamtbau `as` bytegleich).
 
 ## Bekannte Abweichungen und Annahmen
-(Stand B1a, 2026-12-12: F1, F2, F6 sind im Quelltext behoben (`doc/plus/abweichungen.md`).  Die NULL-Schutz-Ersetzungen in `bauen()` entfallen, `sh/fault` (Abw. 1) ist gleich dem Gast, Korpus 70/71; die Punkte 1 und 3 unten sind Vorgeschichte.)
+(Stand B1a, 2026-12-12: F1, F2, F6 sind im Quelltext behoben (`mutos-plus/doc/abweichungen.md`).  Die NULL-Schutz-Ersetzungen in `bauen()` entfallen, `sh/fault` (Abw. 1) ist gleich dem Gast, Korpus 70/71; die Punkte 1 und 3 unten sind Vorgeschichte.)
 
 1. `sh/fault`, eine Stelle: Gast `djnz`, Host `dec ; jr ne`.  Ursache gemessen: der Fehler F6 (`addsob()` liest `refc` eines nie
    initialisierten DEC-Knotens; im Gast Restinhalt der Halde, am Host 0).  Nicht nachbildbar ohne 16-bit-Halde (Knoten 24 statt 14 Byte).
@@ -73,7 +73,7 @@ python3 -I tools/userspace/hostc2.py korpus [--sichern]
 1. Varianten als Schnipsel schreiben: je Datei `#include "PROG.h"` (bzw. die Kopfdateien des Programms) + noetige `extern`/`#define` + die Funktion.
 2. EIN Gastlauf fuer alle: `timeout -k 30 1800 python3 -I tools/userspace/fnvergleich.py snip PROG DIR --noopt` -> `DIR/*.s` = c1-Ausgabe (1-3 min,
    unabhaengig von der Zahl der Dateien).
-3. Am Host fuer alle: `userspace/c2/work/host/c2 DIR/x.s DIR/x.o.s` (oder `c2_c2xNAME -x<Buchstaben des Programms>` fuer Module, die mit c2x
+3. Am Host fuer alle: `mutos8000/userspace/c2/work/host/c2 DIR/x.s DIR/x.o.s` (oder `c2_c2xNAME -x<Buchstaben des Programms>` fuer Module, die mit c2x
    gebaut werden; Buchstaben: `pipeline.xcc_einstellung`/`xcc_je_modul`), dann `c2fnvgl.py DIR/x.o.s FUNC [--adr HEX --prog PROG --grenze HEX] --show`.
 4. Die c1-Ausgabe lesen: sie zeigt die Blockfolge, aus der c2 arbeitet; oft entscheidet ein `return`/`goto` vor einer Marke, welchen Block
    `codemove()` verschiebt.

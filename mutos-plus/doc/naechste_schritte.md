@@ -1,14 +1,14 @@
 # `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-19)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
-hier nur Ueberblick, Reihenfolge und offene Entscheidungen.  Was MUTOS-plus fuer den Anwender anders macht: `doc/plus/neuerungen.md`.
+hier nur Ueberblick, Reihenfolge und offene Entscheidungen.  Was MUTOS-plus fuer den Anwender anders macht: `mutos-plus/doc/neuerungen.md`.
 
 ## 1. Stand
 
 **Push:** `origin/mutos-plus` steht auf `936b377`; danach gut 20 lokale Commits (u. a. Plan 65 L4, Plan 62 O8-Waechter, Reihenfolge RTC -> GIDE -> EM1024).
 Push nur auf Auftrag.
 
-**Standardkernel:** `disks/gebaut/mutos_1216.plus-l4kopt` (nicht eingecheckt; `gastbau.py bauen --arbeit DIR` erzeugt ihn neu, sha256 `6e38118d...`,
+**Standardkernel:** `mutos-plus/disks/gebaut/mutos_1216.plus-l4kopt` (nicht eingecheckt; `gastbau.py bauen --arbeit DIR` erzeugt ihn neu, sha256 `6e38118d...`,
 35 328 B).  Text + Daten 35 016 B, BSS-Ende CAB4, fester Block ab E672, Plattenpostfach E838, **Reserve 7 102 B** (`speicher_seg0.md` §10b).
 Kennung `MUTOS-PLUS 1.0 3` (Faehigkeit 3 = Empfang blockweise).  Der vorige Kernel `plus-l1kopt` (Faehigkeit 2) bleibt fuer die Gegenproben mit
 altem `mutoscpa` (`K1520_PLUS_KERNEL_ALT`).

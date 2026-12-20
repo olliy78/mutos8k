@@ -27,9 +27,9 @@ Befehl (gemessen, 2026-11-16):
 * `gast_as.gast_befehle` -> `k1520disktool put quelle.hfe ...` bricht ab: `Fehler: Kein Platz mehr auf dem Datentraeger`
   (Abbruch bei `sys1.c`; Log `/tmp/mplus/p1_1.log`, `RuntimeError: put:` in `gast_as.py:203`).
 * Kapazitaet einer leeren `mutos8k_26x128_mfm`-Diskette: **239 KB frei** (`k1520disktool ls <leer.hfe> -l`, gemessen).  Bedarf: 291 861 B Nutzdaten
-  (ohne Blockrundung; `kernel/c`+`kernel/conf` allein 228 239 B, `kernel/h` 48 682 B).
+  (ohne Blockrundung; `mutos-plus/kernel/c`+`mutos-plus/kernel/conf` allein 228 239 B, `mutos-plus/kernel/h` 48 682 B).
 * Ursache (abgeleitet): `doc/kernel/gesamtbau.md` nennt fuer den Lauf vom 2026-10-28 "Quellen+Header 172 KB".  Seitdem sind die C-Quellen und Header
-  durch Plan 43 (Kommentare, bytegleiche Umformungen) und die Hippe-Angleichung gewachsen (`git diff --stat 01e126b..HEAD -- kernel/c kernel/h kernel/conf`:
+  durch Plan 43 (Kommentare, bytegleiche Umformungen) und die Hippe-Angleichung gewachsen (`git diff --stat 01e126b..HEAD -- mutos-plus/kernel/c mutos-plus/kernel/h mutos-plus/kernel/conf`:
   53 Dateien, +5475/-2370 Zeilen; z. B. `tty2.c` 16 076 -> 23 239 B).
 * Folge: Messwerte (Text/Daten/BSS, b1..b11, sha256 von `lk`/`mutos_1216.nat`) liegen **nicht** vor.
 
@@ -54,17 +54,17 @@ Aufruf: `python3 -I tools/plus/basis.py --boot` (Objekte aus `/tmp/mplus/p1_1/ob
 **Ursachen (abgeleitet aus Objekten und Karte, 2026-11-16):**
 1. Text 34 652 statt 34 650: der Fehler des Original-`c2` in `ttyinput` kostet das Original ein Wort, unser `cc` erzeugt es (Abweichung #1, `doc/herkunft/tty2.md`).
    Seit Plan 43 ist der uebrige Text bytegleich lang; am 2026-10-28 war der natuerliche Text noch 266 B kuerzer und liess Platz.
-2. `bss 2`: `int nested;` in `kernel/c/trap.c` ist ein Common (2 B), das in `bss.s` keinen Namen hat (Original: 88E0); `ld` legt es hinter die BSS.
+2. `bss 2`: `int nested;` in `mutos-plus/kernel/c/trap.c` ist ein Common (2 B), das in `bss.s` keinen Namen hat (Original: 88E0); `ld` legt es hinter die BSS.
    (`_cfreeli` ist ebenfalls ein Common, wird aber von `abs.o` definiert.)
-3. Die Grenze **D256 ist zu eng gezogen, die echte Grenze ist D266**: `cfree` (50 x 16 = 800 B, `kernel/c/ureg.c`) liegt im Original bei CF46..D266,
+3. Die Grenze **D256 ist zu eng gezogen, die echte Grenze ist D266**: `cfree` (50 x 16 = 800 B, `mutos-plus/kernel/c/ureg.c`) liegt im Original bei CF46..D266,
    unmittelbar danach `cfreelist` (D266, erstes absolutes Symbol in `abs.o`).  `bss.s` (z8kdis bis `BSS_BIS` = D256) deklariert `_cfree` nur mit 784 B (`%310`);
    der letzte Block von `cfree` liegt auch im Original jenseits D256.  Massgeblich: Ende von `cfree` (Anfang + 800) <= D266.
 4. Mit 1.-2. liegt `cfree` 4 B zu hoch und ueberschriebe `cfreelist`.  Im Original ist zwischen BSS und D266 kein Byte frei.
 Folge fuer P1: die extrahierten Quellen brauchen 4 B Platz in der BSS.  Weg: Plan 47 §7 P1.3 (Nachtrag 2026-11-16).
 
-## 1.2 Bau aus `kernel/plus/` (P1.3, Vorgriff auf P1.5; gemessen 2026-11-16)
+## 1.2 Bau aus `mutos-plus/kernel/asm/` (P1.3, Vorgriff auf P1.5; gemessen 2026-11-16)
 
-Aufruf: `python3 -I tools/plus/basis.py --plus --arbeit /tmp/mplus/p1_3` (Quellen aus `kernel/plus`, `kernel/c`, `kernel/conf`, `kernel/h`; `NCLIST` 49, `_nested` benannt,
+Aufruf: `python3 -I tools/plus/basis.py --plus --arbeit /tmp/mplus/p1_3` (Quellen aus `mutos-plus/kernel/asm`, `mutos-plus/kernel/c`, `mutos-plus/kernel/conf`, `mutos-plus/kernel/h`; `NCLIST` 49, `_nested` benannt,
 `/bss.o` auf der Wurzel; Log `/tmp/mplus/p1_3/lauf.log`, 897 s Wanduhr, zwei Quelldisketten mit 184 852 B und 197 161 B).
 * `make1.log`/`make2.log` ohne Fehler, `lk` entsteht.  `lk`: text 34 652, data 19 198, **bss 0**; sha256 `9e0681c3b0d18b39938bb4166361cd60132ef3ec53346b4ee893b4beaff0486e`.
 * Text+Daten des Kernels = 34 652 + 19 198 - 17 560 (BSS-Nullen, Summe der Groessen in `bss.s` = 0x4498) = **8DC2** (36 290 B; Original 36 288 = 8DC0, +2 durch `ttyinput`).
@@ -74,7 +74,7 @@ Aufruf: `python3 -I tools/plus/basis.py --plus --arbeit /tmp/mplus/p1_3` (Quelle
 ## 2. Gastbau ohne Host-Schritt (`tools/plus/gastbau.py`, P1.4/P1.5)
 
 Aufruf: `python3 -I tools/plus/gastbau.py alles --arbeit /tmp/mplus/p1_5b >/tmp/mplus/p1_5b.log 2>&1` (`bauen`: nur Bau + Pruefung; `boot --kernel F`: nur Boot und b1..b11).
-Quellen: `kernel/plus` (mk1, Makefile, `abs.s`, `bss.s`, `low.s`, `shim.s`, `dn0..3.s`), `kernel/c`, `kernel/conf`, `kernel/h`, `make`, dazu `dd`/`cmp` von der cmd-Diskette auf Diskette 2.
+Quellen: `mutos-plus/kernel/asm` (mk1, Makefile, `abs.s`, `bss.s`, `low.s`, `shim.s`, `dn0..3.s`), `mutos-plus/kernel/c`, `mutos-plus/kernel/conf`, `mutos-plus/kernel/h`, `make`, dazu `dd`/`cmp` von der cmd-Diskette auf Diskette 2.
 Der Host prueft nur (lk-Kopf, Ende der BSS, Laenge der Kernel-Datei) und vergleicht `mutos_1216` aus dem Gast mit dem Schnitt desselben `lk`; er veraendert kein Byte.
 
 Aenderungen gegenueber P1.3 (gemessen im selben Lauf):
@@ -101,7 +101,7 @@ Messwerte (2026-11-16, Arbeitsordner `/tmp/mplus/p1_5b/`, Log `/tmp/mplus/p1_5b.
 ## 3. P2.2/P2.3: `daten.c` und Verweise (gemessen 2026-11-16, `/tmp/mplus/p2_3/`, Log `/tmp/mplus/p2_3.log`)
 
 Aufruf: `python3 -I tools/plus/gastbau.py alles --arbeit /tmp/mplus/p2_3 >/tmp/mplus/p2_3.log 2>&1` (Gastbau 823 s, Boot + Tests 81 s).
-* `dn0.s`..`dn3.s` entfallen, `kernel/plus/daten.c` (Regel `daten.o`, im Link an der Stelle von `dn0..dn3`).  Keine `-D`-Namensabgleiche fuer `daten.c`; die sieben Namen
+* `dn0.s`..`dn3.s` entfallen, `mutos-plus/kernel/asm/daten.c` (Regel `daten.o`, im Link an der Stelle von `dn0..dn3`).  Keine `-D`-Namensabgleiche fuer `daten.c`; die sieben Namen
   (`regloc max_proc icode szicode cf_8c94 conptr nlp`) kollidieren mit keinem der Abgleiche (`usrseg/backup/cf_a620/cf_a628/cf_ceac`).  `icode` ist `char icode[26]` (Maschinencode als Bytewerte, Zeichenkette als Zeichen).
 * `low.s`: `WV _cf_x88a` (keine Deklaration noetig: `low.s` benutzt undefinierte Namen wie `_trapent` unmittelbar, `as` macht sie extern).  `conf.c`: `cf_proctop = (struct proc *)&max_proc` (`proc.h` ist eingebunden).
 * Platz: Diskette 2 209 919 B (vorher 197 161 + Aenderungen), Diskette 1 unveraendert 184 852 B; beide passen, Aufteilung unveraendert.
@@ -138,7 +138,7 @@ Aufruf: `python3 -I tools/plus/gastbau.py boot --arbeit DIR --kernel F` (Exit 1 
 * Kernel P2.3 (`/tmp/mplus/p2_3/mutos_1216`, Arbeitsordner `/tmp/mplus/p3_1/neu2`, 98 s): `bewerten: no failure`.  `pstat -p`: 4 Prozesse, `proc` ab **A11E** (A11E, A13A, A156, A172), `pstat -i`: 8 Inodes, `pstat -f`: 3 offene Dateien.
 * Gegenprobe Original-Kernel (`mutos_1216` aus `a5120_mutos8000_boot_udos_k5601.hfe` per `k1520disktool get`, `/tmp/mplus/p3_1/alt2`, 96 s): ebenfalls `no failure`; `proc` ab **A11C** (A11C, A138, A154, A170).  Die Bewertung ist also nicht zu streng.
 * Erster Lauf beider Kernel: b9 scheiterte (`Can't find include file param.h`), weil `testdateien` die Header vergessen hatte (Fehler der Testliste, nicht des Kernels; der Lauf zeigt, dass `bewerten` das erkennt).
-* `ttyinput` (Abweichung #1): *nicht ausgeloest*, *abgeleitet*: der Unterschied liegt auf dem Zweig `(c == CPAGE) && tp->t_length` (`kernel/c/tty2.c:444`, Taste ^P im Nicht-RAW-Betrieb).  `t_length` ist 0, solange kein Programm
+* `ttyinput` (Abweichung #1): *nicht ausgeloest*, *abgeleitet*: der Unterschied liegt auf dem Zweig `(c == CPAGE) && tp->t_length` (`mutos-plus/kernel/c/tty2.c:444`, Taste ^P im Nicht-RAW-Betrieb).  `t_length` ist 0, solange kein Programm
   per `TIOCSETA` (`tty2.c:283-290`) eine Seitenlaenge setzt; die Gast-Befehle bringen kein `stty` mit, es braeuchte ein eigenes C-Programm mit `ioctl`.  Der Unterschied ist zudem nur indirekt sichtbar (`t_xstate` wird von keinem
   Werkzeug angezeigt; `pstat -t` wurde nicht versucht, und der Original-Kernel rechnet mit dem alten Inhalt von `r2`).  Nicht billig, deshalb nicht gemessen.
 
@@ -164,15 +164,15 @@ Messung (zwei Teilmessungen, **ein Gesamtlauf wurde nicht in einem Aufruf gemess
 ## 7. P3.3: Waechter und Aufrufe (2026-11-17)
 
 * Schnell, immer: `python3 -m pytest -q tests/test_plus_selbstbau.py` (7 Tests: Makefile-Quellen vorhanden, jede C-Datei gebaut und gelinkt, keine `dn*.s`/`abs.o`, `WV _cf_x88a`, `&max_proc` im Code von `conf.c`,
-  ASCII in `kernel/plus` ohne README, V-Funde als erledigt, `bewerten` trennt gut/schlecht).  Der Test importiert `tools/plus/gastbau.py` (und damit das als historisch gekennzeichnete `basis.py`) nur fuer `bewerten`; `basis.py` selbst ist von veralteten Bezuegen nur durch Kennzeichnung bereinigt.
+  ASCII in `mutos-plus/kernel/asm` ohne README, V-Funde als erledigt, `bewerten` trennt gut/schlecht).  Der Test importiert `tools/plus/gastbau.py` (und damit das als historisch gekennzeichnete `basis.py`) nur fuer `bewerten`; `basis.py` selbst ist von veralteten Bezuegen nur durch Kennzeichnung bereinigt.
 * Lang: `K1520_PLUS=1 python3 -m pytest -q tests/test_plus_selbstbau.py -k lang` (Marke `gast`, ~30 Min.; im Hintergrund starten).  Als Test gelaufen mit P3.4 (§8: gruen, 1690 s); davor war die Referenz die Messung in §6
   (Lauf 1 815 s + Lauf 2 831 s Gast; Boot + Tests je ~90 s).
 * Aufrufe: `gastbau.py bauen|boot|alles|fixpunkt --arbeit DIR`.  Laufzeiten: Gastbau ~14 Min., Boot + Arbeitstests ~1,5 Min., Fixpunkt ~30 Min.
 
 ## 8. P3.4: Kernelbau mit dem V7-`make` (`vmake`) (gemessen 2026-11-17)
 
-`tools/plus/gastbau.py` baut jetzt Standard mit `vmake` (V7-`make`, `userspace/ergaenzung/vmake`, `doc/userspace/erg_e3b.md`); `--make make` waehlt den Eigenbau `userspace/make` weiter.
-`kernel/plus/Makefile` und `mk1` blieben **unveraendert** (nur der Kopfkommentar "Call in the guest"): sie nutzen nur Regeln, Makros `$(SRC)` und Befehle, keine `$(X:.c=.o)`-Ersetzung; die Pipe in der Befehlszeile von `mutos_1216`
+`tools/plus/gastbau.py` baut jetzt Standard mit `vmake` (V7-`make`, `mutos-plus/userspace/ergaenzung/vmake`, `doc/userspace/erg_e3b.md`); `--make make` waehlt den Eigenbau `mutos8000/userspace/make` weiter.
+`mutos-plus/kernel/asm/Makefile` und `mk1` blieben **unveraendert** (nur der Kopfkommentar "Call in the guest"): sie nutzen nur Regeln, Makros `$(SRC)` und Befehle, keine `$(X:.c=.o)`-Ersetzung; die Pipe in der Befehlszeile von `mutos_1216`
 laeuft ueber `/bin/sh -ce` (V7-`make` bei Metazeichen) ohne Befund.
 * **Bereitstellung: gebaut, nicht eingecheckt.**  `vmake.bin` (22 406 B, `work/bau/`) ist Bauergebnis von `tools/userspace/erg.py bau vmake` (~200 s Gast) und liegt unter `userspace/`, das zu `main` gehoert und in `work/` nicht eingecheckt wird.
   `gastbau.make_programm()` nimmt ein vorhandenes `work/bau/vmake.bin` und ruft sonst `erg.py bau vmake` auf.  Eingecheckt wuerde 22 KB Binaerdatei doppeln, die `main` ohnehin reproduzierbar baut; Zeitbedarf nur beim ersten Mal.
@@ -186,7 +186,7 @@ laeuft ueber `/bin/sh -ce` (V7-`make` bei Metazeichen) ohne Befund.
 
 ## 9. Plan 54a K6.1: Blockgrenze je Einheit (gemessen 2026-12-07)
 
-`kernel/plus/mk1` baut `rk.o` mit `-DPLUSCFG` und haengt von `m8kc.h` ab; die Quelldisketten nehmen ohnehin alle `kernel/h/*.h` mit.
+`mutos-plus/kernel/asm/mk1` baut `rk.o` mit `-DPLUSCFG` und haengt von `m8kc.h` ab; die Quelldisketten nehmen ohnehin alle `mutos-plus/kernel/h/*.h` mit.
 **Platz:** Vor K6.1 endete die BSS 14 B unter D266; der neue Code (+160 B Text, +8 B Daten) passte nicht.  `cfree` liegt deshalb jetzt absolut bei D590
 (`abs.s`, Eintrag `_cfree` in `bss.s` entfernt); `lk_pruefen` prueft BSS-Ende <= D266 und `cfree` innerhalb D586..EB80.
 
@@ -222,7 +222,7 @@ Mit Block 607, dem Diskettenende oder dem Kernel hat das nur mittelbar zu tun:
   Antwortbyte der K7637 auf ein Lampenkommando.  Jede Floppy-Fehlermeldung (`RT;T,Si,Se=...`) endet mit BEL, BEL schaltet die Fehlerlampe (`crtclk`).
 * Waehrend `lampen` sperrt das BIOS seine eigene 5-ms-Abfrage (`intkbd`: `CALL Z` -> `LD HL`, Opcode 21H).  `ISR_TAKT` von `mutoscpa` rief
   BIOS-`CONST` trotzdem (50 Hz) und nahm dem BIOS in seltenen Faellen das Antwortbyte weg.  Die Seltenheit erklaert die Reihenfolgeabhaengigkeit.
-* Ohne `mutoscpa` nachgestellt (`versuche/plus_cpa/endtest.mac`, `ENDTEST C [I] t s ...`): Spur 94 wiederholt lesen liefert immer A=1.  200 x BEL ohne
+* Ohne `mutoscpa` nachgestellt (`mutos-plus/versuche/cpa/endtest.mac`, `ENDTEST C [I] t s ...`): Spur 94 wiederholt lesen liefert immer A=1.  200 x BEL ohne
   Interrupt laeuft durch; mit einem 1-ms-Interrupt, der `CONST`/`CONIN` ruft (`I`), haengt das BIOS in `lmpow`/`kbdst1` (dieselben PCs).
 * Mit dem `mutoscpa` vor der Behebung haengt auch 60 x BEL aus einem MUTOS-Programm (Originalkernel): ein `^G` auf der Konsole genuegte.
 
@@ -240,7 +240,7 @@ lief durch, im BEL-Teil blieb die Sperre stehen (ZVE1 D34BH, `bel done` fehlt, 3
 
 ## 10. Plan 54a K6.2c: Puffer beim `mount` verwerfen (gemessen 2026-12-08)
 
-`bio.o` und `sys3.o` mit `-DPLUSCFG` (`binval`, `doc/plus/cpa.md` §10.6).  `python3 -I tools/plus/gastbau.py alles` (Gastbau 712 s, Boot + Tests 88 s ueber UDOS, `bewerten: no failure`):
+`bio.o` und `sys3.o` mit `-DPLUSCFG` (`binval`, `mutos-plus/doc/cpa.md` §10.6).  `python3 -I tools/plus/gastbau.py alles` (Gastbau 712 s, Boot + Tests 88 s ueber UDOS, `bewerten: no failure`):
 
 | | K6.1 | K6.2c |
 |---|---|---|
@@ -258,7 +258,7 @@ Lauf 2 (Boot mit K1, 858 s): `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`27aa2
 
 ## 11. Plan 54a K6.5: Swap nach dem Format der Wurzel (gemessen 2026-12-08)
 
-`machdep.o` mit `-DPLUSCFG` (`mk1`), `swapcfg()` in `rk.c` (`doc/plus/cpa.md` §13).  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR` **in einem Aufruf** (beide Laeufe): Lauf 1 712 s, Lauf 2 916 s Gast.
+`machdep.o` mit `-DPLUSCFG` (`mk1`), `swapcfg()` in `rk.c` (`mutos-plus/doc/cpa.md` §13).  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR` **in einem Aufruf** (beide Laeufe): Lauf 1 712 s, Lauf 2 916 s Gast.
 
 | | K6.2c | K6.5 |
 |---|---|---|
@@ -272,7 +272,7 @@ Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR machdep rk` 4 von 4 und 13 von
 
 ## 12. Plan 54b K8: Pruefung der Wurzel in `iinit` (gemessen 2026-12-09)
 
-`main.o` mit `-DPLUSCFG` (`mk1`), `doc/plus/cpa.md` §14.  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR`: Lauf 1 762 s, Lauf 2 726 s Gast.
+`main.o` mit `-DPLUSCFG` (`mk1`), `mutos-plus/doc/cpa.md` §14.  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR`: Lauf 1 762 s, Lauf 2 726 s Gast.
 
 | | K6.5 | K8 |
 |---|---|---|
@@ -283,11 +283,11 @@ Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR machdep rk` 4 von 4 und 13 von
 `lk` sha256 `48a1170ecfdab9797181bdaa63a08f55d770319be88abfe4e420b6915494b0da`; Quelldisketten 198 084 / 206 130 B (dritte 109 013 B).
 **Fixpunkt:** `cmp.log` 0 B, `gleich` vorhanden, K1 == K2 (`68ce2816c1f6f23214478a44ef38d056ccedb93d574269620efb9ab24d893579`), `bewerten: no failure`, `FIXPUNKT: ja`.
 Ohne `-DPLUSCFG`: `tools/herkunft/rundlauf.sh DIR main` 3 von 3 bytegleich (`main`, `iinit`, `binit`).
-Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k8` (nicht eingecheckt).
+Kopie des Kernels: `mutos-plus/disks/gebaut/mutos_1216.plus-k8` (nicht eingecheckt).
 
 ## 13. Plan 54c K9.2: Typ 2 an der Wurzel (`swapcfg`) (gemessen 2026-12-09)
 
-`rk.o` mit `-DPLUSCFG` (`mk1`), `doc/plus/cpa.md` §16.  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR`.
+`rk.o` mit `-DPLUSCFG` (`mk1`), `mutos-plus/doc/cpa.md` §16.  `python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR`.
 
 | | K8 | K9.2, erster Bau (`rkfmt` + `swapcfg`) | K9.2, endgueltig (`swapcfg` allein) |
 |---|---|---|---|
@@ -298,24 +298,24 @@ Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k8` (nicht eingecheckt).
 
 **Befund (gemessen, nicht erklaert): Text + Daten ueber 9000H lassen den Swap-Lasttest haengen.**  Der erste Bau (`lk` 35 186 B, BSS ab 9002H, Datei 37 376 B) bestand Fixpunkt (K1 == K2) und Arbeitstests, aber `tests/test_plus_cpa_k65.py::test_wurzel_format0[*]` und `test_wurzel_format1` (acht bzw. vier Kinder zu je 12 KB mit Swap) scheiterten reproduzierbar (je Einzellauf wiederholt): `swl` kam nie zum Ende, `pstat -p` (zweiter Aufruf von `swl`) lieferte nichts; im Haltezustand (Registerauszug nach `cpu u8000`) stand der U8001 im Leerlauf (`idle`, Takt-Interrupt wird bedient), die Kinder 81..83 waren `SRUN`+`SLOAD` und untereinander verkettet, wurden aber nie ausgewaehlt (*abgeleitet*: nicht in der Laufschlange `runq`).  Der K8-Kernel (BSS ab 8F6EH) mit derselben Quelle des Tests besteht (392 s), ebenso der endgueltige Bau (BSS ab 8FC8H, 343 s).
 Ursache nicht geklaert; *Vermutung* (ungeprueft): irgendeine Stelle haengt an 9000H (Dateilaenge 36 864 B, Seitengrenze des Laders, Anfang der BSS).  **Folge (K9.2): Text + Daten des Kernels bleiben unter 9000H; Spielraum jetzt 56 B.**  *Korrigiert in K9.3 (§14): auch Kernel unter 9000H haengen, es kommt auf die Lage der BSS-Objekte an.*  *Erklaert und behoben in §17 (Plan 54d): Fehler in `wakeup`; die Grenze 9000H entfaellt.*
-Der endgueltige Bau liest den Typ direkt in `swapcfg` (keine Hilfsfunktion `rkfmt`): -58 B Text gegenueber dem ersten Bau.  Kopien: `disks/gebaut/mutos_1216.plus-k9-2` (erster Bau), `.plus-k9-2b` (endgueltig; nicht eingecheckt).
+Der endgueltige Bau liest den Typ direkt in `swapcfg` (keine Hilfsfunktion `rkfmt`): -58 B Text gegenueber dem ersten Bau.  Kopien: `mutos-plus/disks/gebaut/mutos_1216.plus-k9-2` (erster Bau), `.plus-k9-2b` (endgueltig; nicht eingecheckt).
 **Fixpunkt (endgueltiger Bau):** K1 (`bauen`) wurde als Ausgangspunkt von `fixpunkt --k1` benutzt, Lauf 2 (Boot K1, Bau, `cmp` mit K1, Arbeitstests): `FIXPUNKT: ja`.  Rundlauf `rk` ohne `-DPLUSCFG`: 13 von 13 gleich.
 
 ## 14. Plan 54c K9.3: Kennzeichenkette in `low.s`, Lage der BSS (gemessen 2026-12-09)
 
-`python3 -I tools/plus/gastbau.py bauen|fixpunkt --arbeit DIR`; Technik `doc/plus/cpa.md` §17.1.
+`python3 -I tools/plus/gastbau.py bauen|fixpunkt --arbeit DIR`; Technik `mutos-plus/doc/cpa.md` §17.1.
 
-* **Aenderungen:** `kernel/plus/low.s` (24 B Kennzeichenkette bei `023EH`, fuenf bisher als Zahlen geschriebene Codeadressen werden Marken: der erste Bau bootete bis `mem = ...` und sprang dann in Nullspeicher), `rk.c` (ohne `m8kcid`/`m8kcid2`), `machdep.c` (Kette in der `mem`-Zeile), `bss.s` (sieben Variablen ans Ende).  `gastbau.pruefen` prueft jetzt die Kette bei `023EH`, bricht bei Text + Daten >= 9000H ab und warnt bei BSS-Beginn != 8FD8H.
+* **Aenderungen:** `mutos-plus/kernel/asm/low.s` (24 B Kennzeichenkette bei `023EH`, fuenf bisher als Zahlen geschriebene Codeadressen werden Marken: der erste Bau bootete bis `mem = ...` und sprang dann in Nullspeicher), `rk.c` (ohne `m8kcid`/`m8kcid2`), `machdep.c` (Kette in der `mem`-Zeile), `bss.s` (sieben Variablen ans Ende).  `gastbau.pruefen` prueft jetzt die Kette bei `023EH`, bricht bei Text + Daten >= 9000H ab und warnt bei BSS-Beginn != 8FD8H.
 * **Groessen:** `lk` text 35 156 / data 1668 / bss 16 776, Text + Daten = BSS-Beginn **8FD8H** (K9.2: 8FC8H; Spielraum bis 9000H 40 B), BSS-Ende D160H (Grenze D266H); `mutos_1216` 36 864 B.
 * **Swap-Lasttest und BSS-Lage (Korrektur zu §13):** Text + Daten unter 9000H genuegen nicht.  Mit BSS-Beginn 8FD8H haengten `test_wurzel_format1` und `test_wurzel_format0[format0|ohne]`, ebenso eine **Kontrolle** (Quellen von K9.2 + 16 B initialisierte Daten in `daten.c`, also ohne jeden Codeunterschied); der K9.2-Kernel (8FC8H) besteht auch mit dem neuen Lader.  Nach dem Verschieben von `L8DC2`, `_runrun`, `_rootdir`, `_runq`, `_lbolt`, `_time`, `_nblkdev` (16 B) hinter `_nested` bestehen alle drei Tests (277 s und 378 s Wanduhr): alle BSS-Objekte ab `_nchrdev` liegen dann wieder an den Adressen des K9.2-Kernels.  Ursache nicht ermittelt (Tabelle in `cpa.md` §17.1); *ermittelt in §17 (Plan 54d), die Umstellung ist dort zurueckgenommen*.
 * **Selbstbau-Fixpunkt** (`fixpunkt --k1 <bauen-Ergebnis>`: K1 mit dem Original-Kernel als Betriebssystem gebaut, Lauf 2: Boot K1, Bau K2, `cmp` K1 mit K2, Arbeitstests): `FIXPUNKT: ja`, `bewerten: no failure` (auch fuer die Kernel ohne die BSS-Umstellung).
 * **Rundlauf ohne `-DPLUSCFG`** (`tools/herkunft/rundlauf.sh`, `rk machdep main bio sys3`): 13 von 13, 4 von 4, 3 von 3, 19 von 19, 8 von 8 bytegleich.
-* Kopie des Kernels: `disks/gebaut/mutos_1216.plus-k9-5b` (nicht eingecheckt; `-k9-5` ist der erste Bau mit BSS ab 8FD8H ohne Umstellung, haengt).
+* Kopie des Kernels: `mutos-plus/disks/gebaut/mutos_1216.plus-k9-5b` (nicht eingecheckt; `-k9-5` ist der erste Bau mit BSS ab 8FD8H ohne Umstellung, haengt).
 
 ## 15. Plan 57 F4: `rkioctl`, `fdioctl` entfaellt, `fdpad` (2026-12-10)
 
 Neuer Kernelcode (`rkioctl`, `rkfmt`, Zaehler `rkmnt` in `rkopen`/`rkclose`, Sonderfall in `rkstrategy`/`rkstart`; alles `-DPLUSCFG`) kostet **266 B Text** (erster Bau: text 35 422, BSS ab `90E2H`, Ende `D26EH` -- ueber `D266H`, `gastbau.py` bricht ab: "BSS reaches over cfreelist").
-Platz und BSS-Lage (§13/§14, Swap-Lasttest) zugleich: `fdioctl` (426 B) entfaellt unter `-DPLUSCFG` (`dev0.c`, `conf.c`: `cdevsw[10].d_ioctl = nodev`, `dev0.o` mit `-DPLUSCFG`); text 34 996, data 1 648, BSS ab `8F24H` (nicht `8FD8H`); die Fuelldatei `char fdpad[180] = {1}` (`kernel/plus/daten.c`) bringt Text + Daten wieder auf `8FD8H`.
+Platz und BSS-Lage (§13/§14, Swap-Lasttest) zugleich: `fdioctl` (426 B) entfaellt unter `-DPLUSCFG` (`dev0.c`, `conf.c`: `cdevsw[10].d_ioctl = nodev`, `dev0.o` mit `-DPLUSCFG`); text 34 996, data 1 648, BSS ab `8F24H` (nicht `8FD8H`); die Fuelldatei `char fdpad[180] = {1}` (`mutos-plus/kernel/asm/daten.c`) bringt Text + Daten wieder auf `8FD8H`.
 Gemessen (`gastbau.py bauen`, 2026-12-10): `lk: text 34996 data 1828 bss 16780`, BSS `8FD8H..D164H` (Grenze `D266H`), Kerneldatei 36 864 B, Kennung `MUTOS-PLUS 1.0 2` bei `023EH`.  Swap-Lasttest (`test_plus_cpa_k65.py -k wurzel_format`, 3 Tests): bestanden (688 s).
 Rundlauf ohne `-DPLUSCFG`: `rk` 13/13, `machdep` 4/4, `main` 3/3, `bio` 19/19, `sys3` 8/8, `dev0` 11/11 (`OHNE_O=1`, enthaelt `fdioctl` 426 B gleich).
 
@@ -364,7 +364,7 @@ Analyse und Behebung: Plan `doc/plan/54d_bss_problem.md`.
 
 Kein Speicherfehler: niemand schreibt an eine falsche Adresse.  Die Lage der BSS entscheidet nur, **welche Schlafkanaele in dieselbe Hash-Kette fallen** (`slp.c`: `HASH(x) = (x >> 5) & 077`, 64 Ketten `slpque[]`, verkettet ueber `p_link`, dasselbe Feld wie `runq`).
 
-* **Fehler in `wakeup(chan)`** (`kernel/c/slp.c`, Original `19A8`, gleich UNIX V7): die Schleife merkt sich den Vorgaenger `q` und ruft fuer jeden Treffer `setrun(p)`.  Ist `p` ausgelagert und `runout` gesetzt, ruft `setrun` seinerseits `wakeup(&runout)`.  Liegt `&runout` in **derselben Kette**, nimmt dieses innere `wakeup` den Swapper (Prozess 0) aus der Kette und haengt ihn in `runq`.  War der Swapper das `q` der aeusseren Schleife, schreibt deren naechster Treffer `q->p_link = p->p_link` in den `runq`-Zeiger des Swappers: alles, was in `runq` hinter ihm stand, ist abgehaengt.  Diese Prozesse sind `SRUN` + `SLOAD`, `swtch` findet sie nie wieder, `sched` (nur nicht geladene) auch nicht -- Leerlauf.
+* **Fehler in `wakeup(chan)`** (`mutos-plus/kernel/c/slp.c`, Original `19A8`, gleich UNIX V7): die Schleife merkt sich den Vorgaenger `q` und ruft fuer jeden Treffer `setrun(p)`.  Ist `p` ausgelagert und `runout` gesetzt, ruft `setrun` seinerseits `wakeup(&runout)`.  Liegt `&runout` in **derselben Kette**, nimmt dieses innere `wakeup` den Swapper (Prozess 0) aus der Kette und haengt ihn in `runq`.  War der Swapper das `q` der aeusseren Schleife, schreibt deren naechster Treffer `q->p_link = p->p_link` in den `runq`-Zeiger des Swappers: alles, was in `runq` hinter ihm stand, ist abgehaengt.  Diese Prozesse sind `SRUN` + `SLOAD`, `swtch` findet sie nie wieder, `sched` (nur nicht geladene) auch nicht -- Leerlauf.
 * **Ausloesung im Swap-Lasttest:** die Kinder von `swl` warten auf der Pipe (Kanal `ip+2`), der Swapper schlaeft auf `runout`.  Im Kernel `-k9-5` (BSS ab 8FD8H) liegt `runout` bei 8FF0H (Kette 63) und der Pipe-Kanal der Kinder ebenfalls in Kette 63 (*abgeleitet*: Inode-Eintrag 46 bei 9FDEH, `ip+2` = 9FE0H).
 * **Messung** (Kernel `-k9-5`, Ablauf wie `test_wurzel_format0[format0]`, Debugger-Schreibueberwachung ab `swl` auf `runq` 8FE0H, `usegm`, die `p_link`-Felder von `proc[0..8]` und `slpque` D0DEH..D15DH; deterministisch, zweimal gleich): bei Takt 4 214 335 405 schlaeft der Swapper (`A334`) als Kopf von Kette 63 vor den Kindern `A3F8`, `A3DC`, `A3C0` und `A3A4`.  Das Schreiben der Pipe weckt die Kinder: `A334.p_link := A3DC`, `A3C0`, `A3A4` (Entfernen hinter `q` = Swapper, PC 4C7EH), `setrq` je Kind (`runq` = `A3F8`, `A3DC`, `A3C0`); dann das innere `wakeup(&runout)`: `slpque[63] := A3A4` (PC 4C74H), `setrq(A334)` (`A334.p_link := A3C0`, `runq := A334`); danach schreibt die aeussere Schleife fuer `A3A4` **`A334.p_link := 0`** (PC 4C7EH, `q` ist noch der Swapper).  Ab hier enthaelt `runq` nur noch Swapper -> `A3A4` -> ...; die Kinder 81..83 (`A3C0` -> `A3DC` -> `A3F8`, `SRUN` + `SLOAD`) haengen ausserhalb.  Haltebild nach 2*10^9 Takten: `runq` = 0, `runout` = 1, Swapper schlaeft auf `runout`, U8001 in `idle`.
 * **Kein anderer Schreiber:** `runq` schreiben im ganzen Lauf nur `setrq` (PC 4CF2H) und `swtch` (50E4H).  Mailbox, EM-Tabelle, `cfree`, 16-KB-Grenzen spielen keine Rolle (Verdacht aus §16.2 widerlegt).
@@ -373,7 +373,7 @@ Kein Speicherfehler: niemand schreibt an eine falsche Adresse.  Die Lage der BSS
 
 ### 17.2 Behebung
 
-* `kernel/c/slp.c`, `wakeup`, nur `-DPLUSCFG`: nach `setrun(p)` beginnt die Suche wieder am Kopf der Kette (`p = slpque[i]; q = NULL;`) statt bei `sp`.  So macht es 4BSD (`goto restart`).  Jeder Neubeginn folgt auf ein Entfernen, die Schleife endet also.  `slp.o` wird mit `-DPLUSCFG` uebersetzt (`kernel/plus/Makefile`); Text -4 B (34 992).
+* `mutos-plus/kernel/c/slp.c`, `wakeup`, nur `-DPLUSCFG`: nach `setrun(p)` beginnt die Suche wieder am Kopf der Kette (`p = slpque[i]; q = NULL;`) statt bei `sp`.  So macht es 4BSD (`goto restart`).  Jeder Neubeginn folgt auf ein Entfernen, die Schleife endet also.  `slp.o` wird mit `-DPLUSCFG` uebersetzt (`mutos-plus/kernel/asm/Makefile`); Text -4 B (34 992).
 * Die Umstellung der sieben BSS-Variablen aus K9.3 (§14) ist zurueckgenommen: `bss.s` hat wieder die Reihenfolge des Originals (`_rkmnt` am Ende).  `fdpad` 180 -> **184 B**, damit die BSS wie im haengenden `-k9-5` bei 8FD8H beginnt: der Kernel selbst liegt damit in der Kollisionslage und ist sein eigener Waechter.
 * `tools/plus/gastbau.py`: Warnung "BSS-Beginn != 8FD8H" und Abbruch "Text + Daten >= 9000H" entfallen (beides war Symptom dieses Fehlers); geprueft wird weiter das BSS-Ende gegen `cfreelist` (D266H).  Schneller Waechter `tests/test_plus_selbstbau.py::test_54d_wakeup_neu_von_vorn`.
 
@@ -393,8 +393,8 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * **Suite** mit dem eingecheckten Stand (`K1520_PLUS_KERNEL` = Kernel `fb5e0d40...`, `tests/test_plus_cpa*.py` in fuenf parallelen Gruppen): k9 + k8 + k61 **48 bestanden** (1693 s); k65 + k66 + acht **32 bestanden** (2015 s); k62 + k62b + k62c + k63 + k64 **19 bestanden** (3617 s); k3 + k4 + k5 + lader + io + f1 + f5 **79 bestanden** (2666 s); cpa + quelle + lampe + lang + lauf + disk + export + system **24 bestanden, 1 uebersprungen** (`test_plus_cpa_lang`, braucht `K1520_PLUS=1`; 639 s).
 * **Selbstbau-Fixpunkt** (`gastbau.py fixpunkt`, beide Laeufe, 1326 s + 1144 s Gast): K1 = K2 = `lk` `efb1d890...`, `mutos_1216` `fb5e0d40...` (gleich dem Variantenbau mit `fdpad` 184), `bewerten: no failure`, `FIXPUNKT: ja`.
 * **Rundlauf ohne `-DPLUSCFG`** (`tools/herkunft/rundlauf.sh DIR slp`): 11 von 11 Funktionen bytegleich (`wakeup` 136 B).  Die anderen Kernelquellen sind unveraendert.
-* `K1520_PLUS_KERNEL=<Kernel> python3 -I mutos_io/cpa/build.py --check`: gruen.  Schnelle Tests `tests/test_plus_selbstbau.py`: 11 bestanden.
-* Kopie des Kernels: `disks/gebaut/mutos_1216.plus-54d` (nicht eingecheckt).
+* `K1520_PLUS_KERNEL=<Kernel> python3 -I mutos-plus/mutos_io/build.py --check`: gruen.  Schnelle Tests `tests/test_plus_selbstbau.py`: 11 bestanden.
+* Kopie des Kernels: `mutos-plus/disks/gebaut/mutos_1216.plus-54d` (nicht eingecheckt).
 * *Nicht gemessen:* echte Hardware; der Fehler im ausgelieferten `mutos_1216` (nur abgeleitet, §17.1).
 
 ## 18. Plan 64 U5: Fixpunkt-Lauf 2 und Kollisionslage (2026-12-17)
@@ -403,4 +403,4 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
   `fpemu.s`) liess der Block- und Inodeverbrauch von 36 Markern das Kopieren scheitern ("Kein Platz mehr auf dem Datentraeger", `work/u5/s3/bau/job.log`).  Marker je Diskette jetzt 1 / 3 / 17.
 * **Kollisionslage F8 (§17) mit dem Emulator im Kernel:** die Lage haengt von Text+Daten und `bss.s` ab (`gastbau.lage_kollision`, Kette von `runout` und `inode[46]+2`).  Mit Text+Daten 9720 trifft die Kontrolle `f8lage`
   (Original-`wakeup`, +4 B, `KREG_PAD=0`) die Lage BSS 9724: beide in Kette 57; `plus-u3` selbst (BSS 9720) liegt ebenfalls in 57/57 -- und besteht nur wegen der Behebung in `wakeup`.  Gemessen: ohne Behebung `la_swap` Haenger (`work/u5/f8la`).
-  Der Bau der Kontrolle prueft die Kollision (`FAILURE ... F8 cannot show`), damit eine tote Kontrolle auffaellt.  Einzelheiten `doc/plus/kregress.md` §14.
+  Der Bau der Kontrolle prueft die Kollision (`FAILURE ... F8 cannot show`), damit eine tote Kontrolle auffaellt.  Einzelheiten `mutos-plus/doc/kregress.md` §14.

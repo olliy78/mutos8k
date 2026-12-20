@@ -17,7 +17,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 
 ### F1 `c2`: Ueberlauf hinter `ophash` in `opsetup()`
 
-* **Ort:** `userspace/c2/c20.c`, `opsetup()` (Zeile ~543); V7-Vorlage `original/unix-v7/usr/src/cmd/c/c20.c:381`.
+* **Ort:** `mutos8000/userspace/c2/c20.c`, `opsetup()` (Zeile ~543); V7-Vorlage `original/unix-v7/usr/src/cmd/c/c20.c:381`.
 * **Fehler:** Die Grenzpruefung beim linearen Sondieren lautet `if (ophp > &ophash[OPHS])` statt `>=`.  Bei einer Kollision
   im letzten Eintrag (`ophash[78]`) wird `ophash[79]` -- ein Wort **hinter** dem Feld -- gelesen und, wenn es 0 ist, mit
   einem `optab`-Zeiger beschrieben.  Die Suchfunktion `oplook()` derselben Datei (V7 Zeile 415) prueft richtig mit `>=`.
@@ -29,7 +29,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 
 ### F2 `c2`: Lesen ueber Nullzeiger in `retopt()` und `iterate()`
 
-* **Ort:** `userspace/c2/c21.c`, `retopt()` (`p == 0`, wenn der erste Block kein `call csv` hat) und `iterate()`
+* **Ort:** `mutos8000/userspace/c2/c21.c`, `retopt()` (`p == 0`, wenn der erste Block kein `call csv` hat) und `iterate()`
   (`p->op <= JSW` schliesst `op 0` ein, `p->ref == 0`); gemessen in W10c (`doc/userspace/wk_w10c.md`, Punkt 2).
 * **Im Original verdeckt:** unter MUTOS ist Adresse 0 des Datensegments lesbar; der gelesene Wert fuehrt zu keiner falschen
   Entscheidung (*Annahme*, durch 76 bytegleiche Funktionsvergleiche gestuetzt).
@@ -38,16 +38,16 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 
 ### F3 `as`: uninitialisiertes lokales Feld `loc2[3202]` in `main`
 
-* **Ort:** `userspace/as/as_main.c`, `main`; W7u (`doc/userspace/wk_w7u.md`).
+* **Ort:** `mutos8000/userspace/as/as_main.c`, `main`; W7u (`doc/userspace/wk_w7u.md`).
 * **Fehler:** Die Hashtabelle liegt auf dem Stack und wird nicht geloescht; der Code setzt voraus, dass sie mit Nullen beginnt.
-* **Im Original verdeckt:** der Kernel loescht beim `exec` das ganze Segment (`kernel/c/sys1.c:304`), der Stack ist beim ersten
+* **Im Original verdeckt:** der Kernel loescht beim `exec` das ganze Segment (`mutos8000/kernel/c/sys1.c:304`), der Stack ist beim ersten
   Aufruf von `main` also leer.
 * **Wirkt bei:** jedem anderen Laufzeitsystem (Host-Bau, anderer Kernel, Aufruf aus einer tieferen Stackposition).
 * **Behebung (`mutos-plus`):** Feld ausdruecklich loeschen (oder `static`).
 
 ### F4 Kernel `ttyinput`: Fehlcode des alten `c2` (Regel K6)
 
-* **Ort:** `kernel/c/tty2.c`, `ttyinput`, `tp->t_xstate ^= XPAGE`; `doc/herkunft/tty2.md` (Nachtrag 2026-11-05),
+* **Ort:** `mutos8000/kernel/c/tty2.c`, `ttyinput`, `tp->t_xstate ^= XPAGE`; `doc/herkunft/tty2.md` (Nachtrag 2026-11-05),
   `tools/kernel/c2_modell.py` K6.
 * **Fehler:** Kein Fehler im C-Text, sondern im **Compiler**: der alte `c2` laesst das Laden `ld r2,t_xstate` weg und rechnet
   mit einem fremden Inhalt von `r2`.  Der Original-Kernel kippt `XPAGE` deshalb nicht zuverlaessig.
@@ -57,7 +57,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 
 ### F5 Kernel `sbreak()`: keine Pruefung Halde gegen Stapel
 
-* **Ort:** Kernel `sbreak()` (`kernel/c/sys1.c` bzw. Speicherverwaltung); gemessen in W10w (`doc/userspace/wk_w10w.md`).
+* **Ort:** Kernel `sbreak()` (`mutos8000/kernel/c/sys1.c` bzw. Speicherverwaltung); gemessen in W10w (`doc/userspace/wk_w10w.md`).
 * **Fehler:** `sbreak()` prueft nicht, ob die wachsende Halde in den Stapel laeuft; im 64-KB-Prozess kollidieren beide stillschweigend.
 * **Im Original verdeckt:** die ausgelieferten Programme bleiben knapp darunter -- `c2` braucht bei `as_code` 61K Halde (gemessen mit `c2 -`).
 * **Sichtbar geworden:** `c2x` (6-7 KB groesser) liefert bei `as_code` 0 Byte oder haengt, ohne Fehlermeldung.
@@ -65,7 +65,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 
 ### F6 `c2`: `addsob()` liest `refc` eines `dec`-Knotens, den nichts setzt (djnz-Entscheidung haengt vom Heap-Inhalt ab)
 
-* **Ort:** `addsob()` (`userspace/c2/c21.c`, Zeile `if (p->refc < p1->ref->refc) continue;`); V7 hat dieselbe Zeile (`original/unix-v7/usr/src/cmd/c/c21.c`, ~255).
+* **Ort:** `addsob()` (`mutos8000/userspace/c2/c21.c`, Zeile `if (p->refc < p1->ref->refc) continue;`); V7 hat dieselbe Zeile (`original/unix-v7/usr/src/cmd/c/c21.c`, ~255).
 * **Befund (Quelltext gelesen, *nicht im Gast gemessen*):** Instruktionsknoten bekommen `refc` in `input()` nie gesetzt (c20.c, Zweige `default`/`CBR`/`JBR`: `op`, `subop`, `labno`, `code`); `refcount()` setzt nur `refc` der Marken (`LABEL`). In V7 nummeriert `jumpsw()` vorher alle Knoten (`p->refc = ++t`); im MUTOS-c2 wird `jumpsw()` nie aufgerufen (c20.c "no jumpsw()"; Kommentar c21.c "nothing calls it"). Folge: `p->refc` des `dec`-Knotens ist der **Rest des Heaps** aus der vorigen Funktion (`alloc()` nullt nicht, `lasta = firstr` je Funktion), verglichen mit dem Referenzzaehler der Zielmarke. Nur Knoten, die nach einer Nummerierung angelegt werden (`insertl`, R34), setzen `refc = 0` selbst.
 * **Folge (*Annahme*, passt zu W10x):** jede Aenderung der Heap-Belegung (z.B. gemeinsame Zeichenketten in `copy()`) kippt die djnz-Entscheidung; dd/ed/tar verloren so je eine `djnz`-Zeile (W10w/W10x), obwohl die Bedingungen von `addsob` sonst nichts vergleichen. Die Ausgabe des ausgelieferten c2 ist hier eine Funktion der Heap-Lage.
 * **Behandlung:** auf `main` muss es **bleiben** (Bytegleichheit; der Heap-Inhalt ist Teil des Originalverhaltens). Auf `mutos-plus`: `p->refc = 0` bzw. echte Knotennummerierung (V7 `jumpsw`-Schritt) in `input()` setzen -- das aendert dann die djnz-Entscheidung gegenueber dem Original und ist dort bewusst zu pruefen.
@@ -73,19 +73,19 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 
 ### F7 Kernel `smount`/`sumount`: Puffer ueberleben `umount` (Diskettenwechsel liefert alten Superblock)
 
-* **Ort:** `kernel/c/sys3.c`, `smount()` liest den Superblock mit `bread`; `sumount()` schreibt aus (`update()`), entwertet aber keine Puffer des Geraets.  UNIX V7 (`original/unix-v7/usr/sys/sys/sys3.c`) macht es ebenso.
+* **Ort:** `mutos8000/kernel/c/sys3.c`, `smount()` liest den Superblock mit `bread`; `sumount()` schreibt aus (`update()`), entwertet aber keine Puffer des Geraets.  UNIX V7 (`original/unix-v7/usr/sys/sys/sys3.c`) macht es ebenso.
 * **Fehler:** Nach `umount`, Diskettenwechsel und `mount` kommen Superblock und weitere Bloecke aus dem Puffercache, solange sie nicht verdraengt sind (`NBUF` = 20).  Freiliste und Inodes der alten Diskette koennen dann auf die neue geschrieben werden.
 * **Im Original verdeckt:** wenige andere Blockzugriffe zwischen `umount` und `mount` verdraengen die Puffer (*Annahme*).
-* **Gemessen (2026-12-08, Branch `mutos-plus`, ueber CP/A):** mit einem Kernel, dessen `bio.c`/`sys3.c` unveraendert sind (K6.1, sha256 `537b2648...`), sah `mount` nach zwei Wechseln dreimal die erste Diskette; eine falsche Diskette liess sich einhaengen und wurde beschrieben (`tests/test_plus_cpa_k62c.py` und `doc/plus/cpa.md` auf `mutos-plus`, Commit `cdf44c7`).  *Nicht gemessen:* der ausgelieferte `mutos_1216` und der UDOS-Weg (*abgeleitet* aus dem gleichen Quelltext).
+* **Gemessen (2026-12-08, Branch `mutos-plus`, ueber CP/A):** mit einem Kernel, dessen `bio.c`/`sys3.c` unveraendert sind (K6.1, sha256 `537b2648...`), sah `mount` nach zwei Wechseln dreimal die erste Diskette; eine falsche Diskette liess sich einhaengen und wurde beschrieben (`tests/test_plus_cpa_k62c.py` und `mutos-plus/doc/cpa.md` auf `mutos-plus`, Commit `cdf44c7`).  *Nicht gemessen:* der ausgelieferte `mutos_1216` und der UDOS-Weg (*abgeleitet* aus dem gleichen Quelltext).
 * **Auf `main`:** bleibt (gehoert zum Original).  **Bedienung:** nach einem Diskettenwechsel vor `mount` neu starten oder viel anderes lesen.
 * **Behoben auf `mutos-plus`:** `binval(dev)` (`bio.c`) in `smount` vor dem `bread`, nur mit `-DPLUSCFG`.
 
 ### F8 Kernel `wakeup()`: verschachteltes `wakeup(&runout)` zerschneidet `runq` (lauffaehige Prozesse gehen verloren)
 
-* **Ort:** `kernel/c/slp.c`, `wakeup()` (Kernel `19A8`) mit `setrun()` (`1A7C`); UNIX V7 (`original/unix-v7/usr/sys/sys/slp.c`, `wakeup`/`setrun`) ist gleich.
+* **Ort:** `mutos8000/kernel/c/slp.c`, `wakeup()` (Kernel `19A8`) mit `setrun()` (`1A7C`); UNIX V7 (`original/unix-v7/usr/sys/sys/slp.c`, `wakeup`/`setrun`) ist gleich.
 * **Fehler:** `wakeup(chan)` laeuft die Hash-Kette `slpque[HASH(chan)]` mit Vorgaenger `q` ab und ruft fuer jeden Treffer `setrun(p)`.  Ist `p` ausgelagert und schlaeft der Swapper auf `runout`, ruft `setrun` selbst `wakeup(&runout)`.  Liegt `&runout` in **derselben** Kette, nimmt dieses innere `wakeup` den Swapper heraus und haengt ihn in `runq` -- ist der Swapper gerade `q`, schreibt das aeussere `wakeup` beim naechsten Treffer `q->p_link = p->p_link` in den `runq`-Zeiger des Swappers: alle in `runq` hinter ihm stehenden Prozesse (`SRUN`, im Speicher) sind abgehaengt und werden nie mehr ausgewaehlt.  Das System steht im Leerlauf.
 * **Im Original verdeckt:** es braucht eine Hash-Kollision (`HASH(x) = (x >> 5) & 077`) zwischen `&runout` und dem Kanal, auf dem ein ausgelagerter Prozess schlaeft, und einen schlafenden Swapper davor in der Kette.  Im ausgelieferten `mutos_1216` liegt `runout` bei `8DD8` (Kette 46); dieselbe Kette hat der Pipe-Kanal `ip+2` des Inode-Eintrags 46 (`9DC8`) -- *abgeleitet* aus den Adressen, im Original nicht ausgeloest.
-* **Gemessen (2026-12-10, Branch `mutos-plus`, ueber CP/A):** der Swap-Lasttest (`tests/test_plus_cpa_k65.py::test_wurzel_format*`) haengt reproduzierbar, sobald die BSS so liegt, dass `runout` und der Pipe-Kanal der wartenden Kinder kollidieren (dort Kette 63); Schreibueberwachung auf `runq`, `slpque` und `p_link` zeigt genau die beschriebene Folge (`doc/plus/gastbau.md` §17 auf `mutos-plus`).
+* **Gemessen (2026-12-10, Branch `mutos-plus`, ueber CP/A):** der Swap-Lasttest (`tests/test_plus_cpa_k65.py::test_wurzel_format*`) haengt reproduzierbar, sobald die BSS so liegt, dass `runout` und der Pipe-Kanal der wartenden Kinder kollidieren (dort Kette 63); Schreibueberwachung auf `runq`, `slpque` und `p_link` zeigt genau die beschriebene Folge (`mutos-plus/doc/gastbau.md` §17 auf `mutos-plus`).
 * **Auf `main`:** bleibt (gehoert zum Original).
 * **Behoben auf `mutos-plus`:** `wakeup` beginnt nach jedem `setrun` wieder am Kopf der Kette (wie 4BSD, `goto restart`), nur mit `-DPLUSCFG` (`slp.o`).
 

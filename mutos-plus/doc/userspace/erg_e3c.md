@@ -23,7 +23,7 @@ Die Reihenfolge der Arbeit war tsort, ranlib, dc, expr, egrep, bc; je Programm e
   und speichert `y.tab.c` als `userspace/ergaenzung/NAME/NAME.c` hinter einem Kopfkommentar (erzeugt, nicht von Hand zu aendern).  Voraussetzung: `erg.py bau yacc`.  Gleiches
   Verfahren wie `vmake_gram.py` (E3b).  `erg.py` selbst kennt `.y` nicht: es baut `NAME.c` wie jedes Einzeldatei-Programm.  Kein Host-yacc beteiligt.
 * Pruefung: `python3 -m pytest -q -m "not gast"` -> 203 bestanden, 2 Fehlschlaege, **beide nicht von E3c**: `test_ergaenzung_ordner_vollstaendig` (Ordner `mesg` hat kein `test/`, schon im Ausgangsstand)
-  und `test_bau_alle_kennt_genau_die_fertigen_disketten` (`disks/gebaut` fehlt im Worktree).  `erg.py alles tty` nach den Aenderungen: B.
+  und `test_bau_alle_kennt_genau_die_fertigen_disketten` (`mutos-plus/disks/gebaut` fehlt im Worktree).  `erg.py alles tty` nach den Aenderungen: B.
 
 ## Befunde je Programm
 

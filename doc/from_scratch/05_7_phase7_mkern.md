@@ -8,7 +8,7 @@ Ladediskette (`gesamtbau.ladediskette`).  `MKERN` macht das **ohne Wirt**:
 
 1. **MUTOS-Seite**: `dd` schreibt einen Kopfblock und den Kernel **roh** (ohne Dateisystem) auf eine leere Diskette im
    Laufwerk B, die **Transferdiskette** T (Format v1).
-2. **UDOS-Seite**: `MKERN` (ein 2048 Byte grosses UDOS-Programm, Quelle `mutos_io/mkern/src/mkern.mac`) liest T, loescht das alte
+2. **UDOS-Seite**: `MKERN` (ein 2048 Byte grosses UDOS-Programm, Quelle `mutos8000/mutos_io/mkern/src/mkern.mac`) liest T, loescht das alte
    `mutos_1216`, legt ueber die **normalen UDOS-Dateiaufrufe** ein neues an (UDOS verkettet und fuehrt die Belegungskarte
    selbst), liest die neue Datei zurueck, **vergleicht** sie mit T und meldet Laenge und 16-Bit-Pruefsumme.
 
@@ -29,18 +29,18 @@ Laenge 0, mehr als 65535 oder Muell: Abbruch **vor** jeder Aenderung der Ladedis
 
 ## 5.7.0 MKERN einmal installieren (einziger Wirt-Schritt)
 
-`MKERN` muss einmal als UDOS-Datei auf die Ladediskette (Kopie!).  `mutos_io/mkern/mkern.bin` ist **eingecheckt**; neu bauen
+`MKERN` muss einmal als UDOS-Datei auf die Ladediskette (Kopie!).  `mutos8000/mutos_io/mkern/mkern.bin` ist **eingecheckt**; neu bauen
 muss man nur bei geaenderter Quelle:
 
 ```
-python3 -I mutos_io/mkern/build.py            # M80 + LINKMT -> mutos_io/mkern/mkern.bin (2048 B); CPA_TOOLS=<Pfad>
-python3 -I mutos_io/mkern/build.py --check    # 0 gleich, 1 verschieden, 77 ohne Werkzeugkette (gemessen: "passt zur Quelle (2048 Bytes)")
+python3 -I mutos8000/mutos_io/mkern/build.py            # M80 + LINKMT -> mutos8000/mutos_io/mkern/mkern.bin (2048 B); CPA_TOOLS=<Pfad>
+python3 -I mutos8000/mutos_io/mkern/build.py --check    # 0 gleich, 1 verschieden, 77 ohne Werkzeugkette (gemessen: "passt zur Quelle (2048 Bytes)")
 ```
 
 Auf die Ladediskette (die Datei muss `MKERN` heissen: erst als `MKERN` anlegen):
 
 ```
-cp mutos_io/mkern/mkern.bin ORDNER/MKERN
+cp mutos8000/mutos_io/mkern/mkern.bin ORDNER/MKERN
 k1520disktool put BOOT_KOPIE.hfe ORDNER/MKERN --type P --entry 0x4000 --segment 4000+0800 --mem 4000:5FFF:0080
 ```
 
@@ -198,9 +198,9 @@ k1520disktool put UDOS.hfe ORDNER/mutos_1216
 ## Emulator-Abkuerzung
 
 ```
-python3 -I mutos_io/mkern/pruefen.py alles KERN [--roh] [--pad N] [--boot]     # schreiben + MKERN + Pruefung (+ Boot-Test)
-python3 -I mutos_io/mkern/pruefen.py schreiben KERN [--out DIR] [--pad N]       # nur 5.7.1; KERN = o/kern mit Kopf, mit --roh ohne
-python3 -I mutos_io/mkern/pruefen.py --check                                    # nur Bauwaechter, kein Emulatorlauf
+python3 -I mutos8000/mutos_io/mkern/pruefen.py alles KERN [--roh] [--pad N] [--boot]     # schreiben + MKERN + Pruefung (+ Boot-Test)
+python3 -I mutos8000/mutos_io/mkern/pruefen.py schreiben KERN [--out DIR] [--pad N]       # nur 5.7.1; KERN = o/kern mit Kopf, mit --roh ohne
+python3 -I mutos8000/mutos_io/mkern/pruefen.py --check                                    # nur Bauwaechter, kein Emulatorlauf
 ```
 
 `pruefen.py installieren TRANSFER.hfe KERN` macht die UDOS-Seite allein (seit 2026-12-12; KERN, `--roh`, `--pad` wie bei

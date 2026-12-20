@@ -10,7 +10,7 @@ genauen Befehle, die erwartete Ausgabe, die gemessene Dauer und die Pruefung.
 
 Kennzeichnung wie im ganzen Projekt: *gemessen* (Lauf oder Befehl genannt, Bericht angegeben), *abgeleitet* (aus dem
 Code gelesen, so nicht gelaufen) und *Annahme*.  Befehle in Codebloecken sind die Zeilen, die die Werkzeuge
-(`tools/userspace/w9c.py`, `tools/kernel/kbau.py`, `mutos_io/mkern/pruefen.py`) selbst erzeugen oder tippen.
+(`tools/userspace/w9c.py`, `tools/kernel/kbau.py`, `mutos8000/mutos_io/mkern/pruefen.py`) selbst erzeugen oder tippen.
 Weicht ein Bericht vom Code ab, gilt der Code; die Abweichung steht in Kapitel 8.5.
 
 Das Buch wurde ausschliesslich aus den Berichten und dem Code geschrieben; beim Schreiben wurde **kein** Gast- oder
@@ -45,4 +45,4 @@ liefern die Startwerkzeugkette (`cc cpp c0 c1 c2 as ld`, `libc.a`) und die Masch
 * `doc/userspace/wk_w9a.md`, `wk_w9b.md` -- Selbsthosting-Beweis mit vom Wirt getauschten Disketten (Vorgeschichte)
 * `doc/userspace/wk_w9c1.md` .. `wk_w9c2e.md` -- Diskettensatz, drei Laufwerke, Stufen, Gruppen, `alles`, Kernel
 * `doc/mutos_io/mkern.md` -- MKERN und Transferformat v1
-* Code: `tools/userspace/w9c.py`, `tools/kernel/kbau.py`, `mutos_io/mkern/pruefen.py`, `tools/kernel/gesamtbau.py`
+* Code: `tools/userspace/w9c.py`, `tools/kernel/kbau.py`, `mutos8000/mutos_io/mkern/pruefen.py`, `tools/kernel/gesamtbau.py`

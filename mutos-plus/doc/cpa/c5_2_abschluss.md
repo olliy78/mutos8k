@@ -8,7 +8,7 @@
 * Der Lauf ist der Arbeitstest von C4.2 mit Original-Kernel, jetzt als Waechter; der Plan (15-30 Min.) war zu hoch geschaetzt.
 
 ## 2. Dokumentation
-* `doc/plus/cpa.md` (neu), `mutos_io/cpa/README.md` (Verweise, Bytegleichheit ab C3.2 entfaellt), `doc/plus/abweichungen.md` (Zeile C5.2; alle Zeilen C2.4a, C2.4b, C3.4, C4.1 haben Test/Befund in der Spalte *Pruefung*),
+* `mutos-plus/doc/cpa.md` (neu), `mutos-plus/mutos_io/README.md` (Verweise, Bytegleichheit ab C3.2 entfaellt), `mutos-plus/doc/abweichungen.md` (Zeile C5.2; alle Zeilen C2.4a, C2.4b, C3.4, C4.1 haben Test/Befund in der Spalte *Pruefung*),
   `doc/plan/51_festplatte.md` (GIDE-Laufwerksbuchstaben E: bis L: bei vier Floppys, C: bis J: nur bei 2 Floppys; erstes GIDE-Laufwerk E: traegt `@OS.COM`).
 * Drucker-Konfigurierbarkeit (heute fest 7O2): nur als offener Punkt in `cpa.md` §5.  Plan 48 selbst nicht geaendert (Stand-Zeile §10 setzt die leitende Sitzung).
 

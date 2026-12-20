@@ -7,8 +7,8 @@ Fortsetzung von `wk_w7q.md`. Werkzeug `tools/userspace/asgegen.py`. Alles *gemes
 * Ursache der Meldung `I can not creat` bei den letzten 9 libc-Eingaben: die Gast-Diskette `/tmp` (`tmp.hfe`) hatte nur **200 Inodes** (`gast_befehle`, fest);
   jede Eingabe legt `.o`/`.n`/`.e` an (plus Compilerausgaben) -> nach ca. 50 Eingaben keine freien Inodes. *Gemessen* indirekt: mit 500 Inodes laufen alle 75 Eingaben durch.
   (Blockplatz nicht als Ursache nachgewiesen, die Dateien sind klein.)
-* Behebung: `gast_befehle(..., tmp_inodes=200)` (neuer Parameter), `asgegen lauf` ruft mit 500. `lauf` loescht ausserdem `userspace/as/work/gegen` vor dem Lauf (alte `.n`).
-* Der Pipeline-/Lauf-Aufruf im Worktree braucht `K1520EMU=/home/olliy/projects/a5120emu` (Standard `../a5120emu` gibt es dort nicht) und eine Kopie von `userspace/as/work` (nicht eingecheckt).
+* Behebung: `gast_befehle(..., tmp_inodes=200)` (neuer Parameter), `asgegen lauf` ruft mit 500. `lauf` loescht ausserdem `mutos8000/userspace/as/work/gegen` vor dem Lauf (alte `.n`).
+* Der Pipeline-/Lauf-Aufruf im Worktree braucht `K1520EMU=/home/olliy/projects/a5120emu` (Standard `../a5120emu` gibt es dort nicht) und eine Kopie von `mutos8000/userspace/as/work` (nicht eingecheckt).
 
 ## 2. Pass-0-Laenge: Abgleich mit dem Original (`as_code.c`, `encode`)
 
@@ -38,7 +38,7 @@ Original 1C0C..1E24: nach `g9046 += 2` springt Schalter 2 (Tabelle 69B4, Index `
 * `ILLEGAL VALUE` (`c_cc`, `doprnt`) tritt nicht mehr auf (Folge der richtigen Sprungweiten); `doprnt` meldet jetzt `illegal number or type of operands` (Zeile 245, vorher 197..240+) wie die drei anderen, **nicht untersucht**.
 * Bilanz des Neubaus (`alles as`, Befehle des eigenen Codes): W7q 4189 -> 4145 gleich (von 5891; das Original-Muster weicht an anderen Stellen ab, *Annahme*: c2-Modell des Baus), Bloecke 732 -> 721; `neu_c2.bin` 35364 B.
   Dass die Zahl sinkt, obwohl die Funktion dem Original-Verhalten folgt, ist ein Zeichen, dass der Bau der Quelle (`cc -O` der Gegenseite) an dieser Stelle anders uebersetzt; Byte-Identitaet von `as` ist noch nicht erreicht.
-* `pipeline --check as` OK (text 22092, data 13706). `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, `disks/gebaut` fehlt im Worktree; wie W7q).
+* `pipeline --check as` OK (text 22092, data 13706). `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, `mutos8000/disks/gebaut` fehlt im Worktree; wie W7q).
 
 ## 5. Offen
 

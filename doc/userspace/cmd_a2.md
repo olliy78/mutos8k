@@ -19,9 +19,9 @@ Alle vier Programme der Diskette `cmd` (`bin/NAME`) sind **ganzdatei bytegleich 
 ## Ablauf und Befunde
 * Ohne Modell, ausgelieferte libc: Kopf weicht ab (libc-Teil 845-960 Befehle im Original, 1281-1440 gebaut: alte libc mit `doprnt` ohne Gleitkomma).
 * Mit `libc_alt` und Modell: chmod 1 Differenzblock (`TEST R2` im Original, `TEST R13` gebaut), kill 2 Byte kuerzer (fehlendes `XORB RH4,RH4`), cp 1 Differenzblock (`TEST R2` im Original fehlt im Bau), ln gleich.
-* **kill**: `sys_errlist` wird direkt benutzt, nicht ueber `perror`; `libc_alt.py members` fuegt `errlst` nur zusammen mit `perror` ein und hatte die Datenfenster falsch (`printf`: "direct address 0BA4 in no member").  Von Hand in `userspace/libc_alt/kill.members`:
+* **kill**: `sys_errlist` wird direkt benutzt, nicht ueber `perror`; `libc_alt.py members` fuegt `errlst` nur zusammen mit `perror` ein und hatte die Datenfenster falsch (`printf`: "direct address 0BA4 in no member").  Von Hand in `mutos8000/userspace/libc_alt/kill.members`:
   `doprnt data=0B4C:0B96`, `data data=0B96:0C38`, `errlst 09F6 09F6 data=0C38:0ECE exp=_sys_err@0C38,_sys_ner@0C7E src=S` (Gliedgroesse 0x296 wie bei `ln`); `atoi` ist Lueckenglied (G, 114 B).  Werkzeug unveraendert.
-* **ln**: die Karte lieferte einen falschen `code`-Einstieg bei 0B00 (mitten in `realloc`, "nicht kanonisch"), `libc_alt quelle` meldete `malloc: z8kdis left data words`.  `userspace/ln/karte_extra.txt` = `ohne 0B00` behebt das (0 nicht kanonisch).  G-Glied `perror` (124 B, ln.members).
+* **ln**: die Karte lieferte einen falschen `code`-Einstieg bei 0B00 (mitten in `realloc`, "nicht kanonisch"), `libc_alt quelle` meldete `malloc: z8kdis left data words`.  `mutos8000/userspace/ln/karte_extra.txt` = `ohne 0B00` behebt das (0 nicht kanonisch).  G-Glied `perror` (124 B, ln.members).
 * Header: alle in `/usr/include` der Diskette (`stdio.h`, `signal.h`, `sys/types.h`, `sys/stat.h`); `PROGRAMME`-Zeilen mit leerer Header-Liste.  Kein Quelltext geaendert; die Quellen sind V7 byteweise (Abweichung 0).
 
 ## Neue c2-Regeln (`uspace.c2_emu_s`), je **eine Stelle**, schwach belegt (Modell, kein Lauf des alten c2)

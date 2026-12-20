@@ -24,7 +24,7 @@ Befehle je Programm (Bau und Beweis):
 
 ## hex (`bin/hex`, Eigencode 0030-02A2, `main` und `hex`)
 
-Woran die Struktur erkannt wurde (Listing `userspace/hex/hex.lst`):
+Woran die Struktur erkannt wurde (Listing `mutos8000/userspace/hex/hex.lst`):
 * Daten: `"%06X %-40s  %s\n"` (vor allen Funktionsstrings, also globales `char fmt[]`, das von `printf` per Adresse benutzt wird), `-`, `/dev/tty`, `r`, `r`,
   `hex: cannot open %s\n`, `" %02x"`, `"%02x"`, `"*\n"` (2x), `"%06X\n"`.  Die Reihenfolge im Datenteil folgt der Quelle (V7-`cc`: Funktionsstrings in Quellreihenfolge,
   globale Zeichenfeld-Initialisierer davor).  Die Sprungtabelle `d o x f e g c s l L u r D O X U` bei 0FE8 gehoert zu `doprnt` (libc), nicht zum Programm.
@@ -42,7 +42,7 @@ Woran die Struktur erkannt wurde (Listing `userspace/hex/hex.lst`):
   `(unsigned)c > '~'` (ohne Cast `JR GT` statt `JR UGT`); `if ((c = getc(stdin)) == EOF)` (sonst `LD R12,R3` statt `LD R12,R2`).
 * *Annahmen* (aus dem Code nicht unterscheidbar): Namen aller Variablen; `if (i > 0 || addr > 0 && addr != paddr) if (i > 0) ascii[i] = 0;` ist die einfachste Quelle mit
   diesem Sprungmuster (die aeussere Bedingung ist semantisch ohne Wirkung); `return 0;` am Ende von `hex()` (`XOR R2,R2 ; JP cret`).
-* Eigencode 0000-02A6 mit libc_alt wortgleich (227 Befehle).  libc-Teil: `userspace/libc_alt/hex.members` (26 Glieder, G-Glied nur `endopen`), `doprnt` ist die 474-Byte-Fassung,
+* Eigencode 0000-02A6 mit libc_alt wortgleich (227 Befehle).  libc-Teil: `mutos8000/userspace/libc_alt/hex.members` (26 Glieder, G-Glied nur `endopen`), `doprnt` ist die 474-Byte-Fassung,
   Einsprungstellen 2 Byte spaeter als `members_auto` annimmt (`hex.members.zusatz`: `code=05B4,05BA,05D0`, wie bei `df`/`rm`); Rundlauf `libc_alt.py bau hex`: 0 Glieder abweichend.
 
 ## convert (`bin/convert`, Eigencode 0030-0646)
@@ -52,7 +52,7 @@ oder zurueck (`from`): Superblock-Felder, Freilistbloecke, Inodes, einfach- und 
 bytevertauscht, die 3-Byte-Blockadressen im Inode (`di_addr`) in ihrem Tiefwort.  *Annahme:* `to` heisst "in das PDP-11-Format" (gemessen ist nur: bei `to` (mode 0) wird nach der Benutzung
 vertauscht, bei `from` (mode 1) davor).  Das Programm schreibt in das Geraet (`open(.., 2)`).
 
-Woran die Struktur erkannt wurde (`userspace/convert/convert.lst`):
+Woran die Struktur erkannt wurde (`mutos8000/userspace/convert/convert.lst`):
 * Zeichenketten: `seek error %s  0x%06X\n`, `read error %s  0x%04x\n`, `write error %s 0x%04x\n`, `block :`, `inode :`, `to`, `from`, `usage : convert block_special_file 'to'/'from'\n`,
   `can't open %s\n`.  `block :`/`inode :` und die drei Fehlertexte stehen *vor* den Strings von `main` und werden in `blk`/`rdino` direkt als Adresse gepusht: also globale
   `char[]` (nicht Zeiger).  Erstes Datenwort 1058 ist eine **initialisierte** `long` (Wert 1 = Superblock): `long blkno = 1`.

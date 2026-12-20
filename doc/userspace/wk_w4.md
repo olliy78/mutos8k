@@ -8,9 +8,9 @@ Stand 2026-11-17, Branch `us-wk-w4` (von `main` nach Merge `us-wk-w13`).  Alles 
 
 Befehle (je Programm vorher `libc_alt.py members c0`, `quelle c0`, `bau c0`; Rundlauf: 0 Glieder abweichend):
 
-    python3 -I tools/userspace/pipeline.py alles c0 --c2emu --libc alt --ist neu_c2    # danach cmp userspace/c0/work/bau/neu_c2.bin userspace/c0/work/c0.orig
+    python3 -I tools/userspace/pipeline.py alles c0 --c2emu --libc alt --ist neu_c2    # danach cmp mutos8000/userspace/c0/work/bau/neu_c2.bin mutos8000/userspace/c0/work/c0.orig
 
-`PROGRAMME["c0"]` zeigt auf das Verzeichnis `userspace/c0` (alle `*.c` alphabetisch = Linkreihenfolge `c00 c01 c02 c03 c04 c05`, `c0.h` reist mit; Mehrdateien-Weg wie `sh`: je `.c` ein `cc -O -c`,
+`PROGRAMME["c0"]` zeigt auf das Verzeichnis `mutos8000/userspace/c0` (alle `*.c` alphabetisch = Linkreihenfolge `c00 c01 c02 c03 c04 c05`, `c0.h` reist mit; Mehrdateien-Weg wie `sh`: je `.c` ein `cc -O -c`,
 dann `cc -s -o`).  Ohne `--c2emu` ist die Datei nicht ganzdatei gleich (text 23616 statt 23614 B, 24 Differenzbloecke; die Differenz sind genau die c2-Formen unten).
 
 ## 1. Vorgehen und Stand je Quelldatei
@@ -20,13 +20,13 @@ Zeilen, die vom V7-Text abweichen (`diff`): `c00.c` 24, `c01.c` 20, `c02.c` 49, 
 
 Schrittfolge (jede Messung ein Gastlauf, Block-/Bytevergleich gegen `work/c0.orig`):
 1. Karte: `--check c0` meldete 16 Ueberlappungen.  Ursache: 13 Sprungtabellen (`LD R1,Lxxxx(Rn) ; JP @R1`) in den Daten, die nicht als `dwc` eingetragen waren; die Vorschlaege verfolgten Tabelleneintraege als Code
-   mitten in Befehle.  `userspace/c0/karte_extra.txt`: 13 `dwc`-Zeilen (Hash-Schalter `DIV RR2,#n` haben n Eintraege, Bereichsschalter `CP R2,#k ; JR UGT` k+1) und drei `ohne`-Zeilen (4DE8 und 4E4E in `doprnt`,
+   mitten in Befehle.  `mutos8000/userspace/c0/karte_extra.txt`: 13 `dwc`-Zeilen (Hash-Schalter `DIV RR2,#n` haben n Eintraege, Bereichsschalter `CP R2,#k ; JR UGT` k+1) und drei `ohne`-Zeilen (4DE8 und 4E4E in `doprnt`,
    4F04 in `gcvt`: Marke mitten im Befehl).  Danach Ueberlappung 0, `--check c0` OK.
 2. V7-Quelle unveraendert uebersetzt (Gast `cc -O -c`): 27300 B, 915 Differenzbloecke; die Haupt-Abweichungen sind Registervariablen (unten), `HSHSIZ`, die drei neuen Meldungen.
 3. Je Funktion: Vergleich der Befehlsfolge (Adressen normalisiert) und Zuordnung Stapelplatz (Original-Register) -> Deklaration; Frame-Groesse und `DEC R15,#n` im Prolog bestaetigen.
 4. c2: nach den Quelltextaenderungen bleiben 4 Formen (Abschnitt 3), die nur ein anderer c2 erklaert.
 
-## 2. Abweichungen vom V7-Text (Quelltext in `userspace/c0/`)
+## 2. Abweichungen vom V7-Text (Quelltext in `mutos8000/userspace/c0/`)
 
 **Allgemeine Beobachtung (gemessen):** MUTOS hat sechs Registervariablen (R8..R13, die PDP-11 drei).  Das Original deklariert in vielen Funktionen mehr Variablen `register` als V7; die Reihenfolge der
 `register`-Deklarationen bestimmt die Register (erste = R13).  Stapelvariablen liegen in Deklarationsreihenfolge von hoch nach niedrig ab FP-14 (csv rettet R8..R13 = 12 B), die erste zuerst.
@@ -65,7 +65,7 @@ Aufruf `c2_emu_s(..., c0=True)`: dann wirken **nur** diese, nicht R1-R91.  Model
 Die `jp`->`jr`-Faelle sind Entscheidungen der Sprungweiten-Schaetzung des alten c2 (gemessen: im Original bleiben `JP`-Spruenge mit kleinerer Weite, z. B. 10FC mit 230 B, und andere mit 228 B werden `JR`);
 die Regeln benennen die Stelle nach ihrer Form.  Schwach belegt (Einzelstellen), wie README Punkt 2.  Ob eine Quelltextvariante diese Formen erklaert, wurde nicht durchprobiert.
 
-## 4. libc-Teil (`userspace/libc_alt/c0.members`, 30 Glieder)
+## 4. libc-Teil (`mutos8000/userspace/libc_alt/c0.members`, 30 Glieder)
 
 Zerlegung `libc_alt.py members c0` mit `c0.members.zusatz`:
 * `doprnt code=4CEC,4CF2,4D08` (474-B-Fassung wie `cc`, Sprungeinsprunge 2 B spaeter als automatisch angenommen);
@@ -84,10 +84,10 @@ Werkzeugfehler behoben: `ecvt` adressiert `&buf[80]` (= Ende des eigenen BSS, zu
 * `tools/userspace/uspace.py`: `c2_c0_s` (R130-R133), `c2_emu_s(..., c0=False)`.
 * `tools/userspace/pipeline.py`: `PROGRAMME["c0"]`, Aufruf mit `c0=(name=="c0")`.
 * `tools/userspace/libc_alt.py`: EPA-Befehle als `WV`, BSS-Ende-Adresse eines Gliedes.
-* `userspace/c0/`: Quellen `c00.c..c05.c c0.h`, `karte_extra.txt`.
+* `mutos8000/userspace/c0/`: Quellen `c00.c..c05.c c0.h`, `karte_extra.txt`.
 
 ## 6. Regression
 
 Gemessen 2026-11-17 (Gast, sequentiell, nach den Aenderungen an `uspace.py`/`pipeline.py`/`libc_alt.py`): `sh` (`bau sh --c2emu --variante v7fix`), `ed`, `tar` (`alles NAME --c2emu --libc alt --ist neu_c2_s`),
 `cc` und `ld` ganzdatei bytegleich zum Original (`cmp` ohne Ausgabe).  `--check c0`: OK.  `pytest -m "not gast"`: 205 bestanden, 1 Fehler `test_bau_alle_kennt_genau_die_fertigen_disketten`
-(erwartet `disks/gebaut/*.hfe`, die im Worktree fehlen -- nicht committet, unabhaengig von W4).
+(erwartet `mutos8000/disks/gebaut/*.hfe`, die im Worktree fehlen -- nicht committet, unabhaengig von W4).

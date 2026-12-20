@@ -9,7 +9,7 @@ Stand 2026-11-24.  Plan 52, W10.  Vorgaenger: `wk_w10z.md`.  Ziel: das Programmb
 * stdin/stdout nutzen die statischen Puffer `_sibuf/_sobuf` (nicht `malloc`): der Wegfall aendert die Heaplage von c2 nicht.
 * Stapeltiefe: nicht gemessen (kein billiger Weg).
 
-## Aenderungen (`userspace/c2/c20.c`, `c2.h`, `c21.c`, alles `#ifdef C2X`)
+## Aenderungen (`mutos8000/userspace/c2/c20.c`, `c2.h`, `c21.c`, alles `#ifdef C2X`)
 1. Eigene Ausgabe `xfm` (`%d %s %x %%`, **ein** Argument) ersetzt `printf/fprintf/sprintf` (Makros in `c2.h`).  `%x` gibt wie die libc
    **Grossbuchstaben** aus (`inc SP,#%E`); die erste Fassung mit Kleinbuchstaben wurde vom 65-Module-Lauf (c01, no-flag) gefunden.
 2. Eigene Ein-/Ausgabe: zwei 256-Byte-Puffer (initialisierte Daten, F1) auf fd 0/1, stderr ungepuffert, `freopen`/`exit` durch `xfro`/`xexit`

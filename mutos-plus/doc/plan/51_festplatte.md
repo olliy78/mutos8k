@@ -4,7 +4,7 @@ Stand 2026-11-15, Branch `mutos-plus` (Plan 47).  **Grobplan.**  Hervorgegangen 
 
 ## 1. Ausgangslage
 
-* **GIDE im CP/A** (`k1520emu: doc/merkposten/gide_cpa.md`): Treiber fest im BIOS, Plattenformat nach Heiko Poppe, **8 Laufwerke zu je 8 MB** (bei der fertigen Emulator-Diskette mit 2 Floppys C: bis J:; bei der **4-Floppy-Variante von Plan 48 E: bis L:**, *gemessen* `doc/plus/cpa/c1_8_vier_floppy.md` §4; 256 MB Abbild,
+* **GIDE im CP/A** (`k1520emu: doc/merkposten/gide_cpa.md`): Treiber fest im BIOS, Plattenformat nach Heiko Poppe, **8 Laufwerke zu je 8 MB** (bei der fertigen Emulator-Diskette mit 2 Floppys C: bis J:; bei der **4-Floppy-Variante von Plan 48 E: bis L:**, *gemessen* `mutos-plus/doc/cpa/c1_8_vier_floppy.md` §4; 256 MB Abbild,
   500 Spuren x 16 x 63 Sektoren); bootet mit Lade-ROM UL4 auch ohne Diskette von der Platte.  Unvertraeglich mit dem Kingstener-Format (`gidn`).
 * **Emulator:** GIDE-Karte, ATA-Platte und RTC umgesetzt (`k1520emu: doc/design/50_gun_gide.md`, G2-G6); fertige formatierte Platte `k1520emu: disks/a5120_cpa_gide/`.
 * Der fruehere Ansatz aus Plan 46 (Raw-Modus in `mutos_io` am Controller vorbei, weil UDOS keine Platte kennt) **entfaellt**: ueber das CP/A-BIOS ist jedes
@@ -25,7 +25,7 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 3. **Belegung:** welche der 8 Laufwerke bekommt MUTOS, welche bleiben CP/A (das erste GIDE-Laufwerk -- **E:** bei der 4-Floppy-Variante, C: bei 2 Floppys -- traegt `@OS.COM` und die Werkzeuge, fuer den Plattenstart unverzichtbar).
    Ein von MUTOS belegtes Laufwerk ist fuer CP/A unbrauchbar (und umgekehrt).
 4. **Swap:** eigene Einheit auf der Platte (`swapdev`, `swplo`, `nswap`), entlastet die Wurzel.
-5. **Werkzeuge:** `icheck`, `ncheck`, `dcheck` sind fuer 16 384 Bloecke zu klein (gemessen fuer Disketten, Plan 49 §1); `fsck` stammt aus dem V7-Addendaband, ist zulaessig und vorhanden (Plan 56 A1, `userspace/ergaenzung/fsck`; Entscheidung 2026-12-07, Text berichtigt 2026-12-18).
+5. **Werkzeuge:** `icheck`, `ncheck`, `dcheck` sind fuer 16 384 Bloecke zu klein (gemessen fuer Disketten, Plan 49 §1); `fsck` stammt aus dem V7-Addendaband, ist zulaessig und vorhanden (Plan 56 A1, `mutos-plus/userspace/ergaenzung/fsck`; Entscheidung 2026-12-07, Text berichtigt 2026-12-18).
 6. **Pufferzahl** `NBUF` und Speicher: messen, ob 20 Puffer bei Plattenbetrieb genuegen.
 
 ## 3a. Vorgaben des Projektinhabers (2026-12-17)
@@ -39,7 +39,7 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 
 ## 3b. Entscheidungen des Projektinhabers (2026-12-18)
 
-* **Geraet (§3.2):** derselbe `rk` mit mehr Einheiten (Disketten 0..3, Plattenpartitionen ab 4); die Tabelle von `M8KBOOT` bei EB80 (`kernel/h/m8kc.h`) waechst von 4 auf 8 Eintraege (Platz in P1 pruefen).
+* **Geraet (§3.2):** derselbe `rk` mit mehr Einheiten (Disketten 0..3, Plattenpartitionen ab 4); die Tabelle von `M8KBOOT` bei EB80 (`mutos-plus/kernel/h/m8kc.h`) waechst von 4 auf 8 Eintraege (Platz in P1 pruefen).
 * **Laufwerkstyp:** eine GIDE-Partition bekommt einen eigenen Typ wie die Disketten (`mu_fmt` 4 = GIDE 8 MB, 16 384 Bloecke); `M8KBOOT` traegt Typ und Blockzahl (`mu_blks`) ein, `mutoscpa` rechnet
   Bloecke in Sektoren des CP/A-Laufwerks um, der Kernel sieht nur die Blockzahl (`rkblks`).  Ein spaeterer GIDE-Treiber mit groesseren Partitionen bekommt einen neuen Typ, ohne Kernelaenderung,
   solange die Einheit <= 65 535 Bloecke hat (`mu_blks` 16 Bit, knapp 32 MB).
@@ -69,4 +69,4 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 | P5 | Wurzel und Swap auf der Platte, Bau einer Plattenwurzel (`tools/disks`) | Boot mit Plattenwurzel, Arbeitstests, Swap unter Last |
 | P6 | Start ohne Diskette (Ziel, Emulator-ROM): CP/A von der Platte, Lader und Kernel auf C: | Kaltstart nur mit Platte bis `login:` |
 
-Alle Aenderungen in `doc/plus/abweichungen.md`.  Emulatorarbeiten (z. B. DiskTool fuer MUTOS-Dateisysteme in GIDE-Laufwerken) gehoeren nach `a5120emu`.
+Alle Aenderungen in `mutos-plus/doc/abweichungen.md`.  Emulatorarbeiten (z. B. DiskTool fuer MUTOS-Dateisysteme in GIDE-Laufwerken) gehoeren nach `a5120emu`.

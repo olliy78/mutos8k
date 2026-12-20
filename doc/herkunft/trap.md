@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/trap.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/trap.c` (AP H5)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/trap.c`.  Alle Zahlen **gemessen** (`tools/herkunft/herkunft.py`, Ebene abs), sofern nicht als *angenommen* markiert.
 

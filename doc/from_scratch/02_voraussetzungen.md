@@ -29,7 +29,7 @@ Warum diese Rollen:
 
 * **C ist fest.** Der Kernel hat `rootdev = swapdev = 0402` einkompiliert: die Wurzel (und der Swap) liegt auf `rk2`.
   Mit drei Laufwerken ist das also Laufwerk C.
-* **B ist `/tmp`.** `cc` hat den Pfad seiner Zwischendateien fest einkompiliert (`userspace/cc/cc.c`:
+* **B ist `/tmp`.** `cc` hat den Pfad seiner Zwischendateien fest einkompiliert (`mutos8000/userspace/cc/cc.c`:
   `tmp0 = copy("/tmp/ctm0XXXXXX")`), ohne Schalter oder Umgebungsvariable.  Die Wurzel hat nur **40 KB frei**
   und waere sofort voll.  Also haengt die Arbeitsdiskette selbst auf `/tmp`.
 * **A ist `/usr`** und wird getauscht: `usr` hat nur 4 KB frei und wird nie beschrieben; die Quellen kommen auf
@@ -51,7 +51,7 @@ Programm `mutos_io`.  Sie steckt nur **beim Laden** in A und wird dort entnommen
 
 ## 2.4 Weitere Originaldisketten
 
-| Datei (`disks/gebaut` bzw. `k1520emu: disks/a5120_16_MUTOS`) | Rolle im Buch |
+| Datei (`mutos8000/disks/gebaut` bzw. `k1520emu: disks/a5120_16_MUTOS`) | Rolle im Buch |
 |---|---|
 | `a5120_mutos8000_boot_udos_k5601.hfe` | Ladediskette (UDOS + Kernel) |
 | `a5120_mutos8000_root_mfm.hfe` | `root`, Laufwerk C |

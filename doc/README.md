@@ -29,7 +29,7 @@ Verweise auf `k1520emu: <pfad>` zeigen in das Emulatorprojekt (`~/projects/a5120
 | `referenz/` | Kopien aus dem Emulatorprojekt: `a5120_16.md` (EM256/U8001), `em1024.md` (1-MB-Modul), `udos_diskettenformat.md`. Original und Pflege bleiben im Emulator (`k1520emu: doc/design/17_a5120_16.md`, `k1520emu: doc/design/42_*`, `k1520emu: doc/udos_diskettenformat.md`) |
 | `userspace/` | `README.md` (Stand, Herkunftstabellen, Stolpersteine, c2-Gegenprobe), `pipeline.md` (Rueckbau-Pipeline), je Arbeitspaket ein Dokument: `cmd_*` (Originalprogramme, Plan 44), `erg_*` (V7-Ergaenzungen, Plan 45), `wk_*` (Werkzeugkette, Plan 52), dazu `sh.md`, `init.md`, `libc_alt.md` u. a. |
 | `from_scratch/` | **MUTOS 8000 from Scratch** (Deutsch): Baubuch, Schritt fuer Schritt vom Diskettensatz zum selbstgebauten System; `README.md` = Inhaltsverzeichnis, je Kapitel/Phase eine Datei (Voraussetzungen, Diskettensatz, Grundtechniken, Phasen 1-8, Pruefen, `w9c.py alles`, Anhang) |
-| `disketten/` | noch leer (Diskettenbau steht in `../tools/disks/README.md`, Ergaenzungsdisketten in `userspace/erg_e6.md`) |
+| `disketten/` | noch leer (Diskettenbau steht in `../tools/disks/README.md`, Ergaenzungsdisketten in `mutos8000/userspace/erg_e6.md`) |
 
 ## Werkzeuge
 

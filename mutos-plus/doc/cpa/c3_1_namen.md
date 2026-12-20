@@ -3,7 +3,7 @@
 Stand: erledigt, 2026-11-18.  Arbeitsordner `/tmp/mplus/c3_1/` (`ers.py`, einmalige Ersetzung, nicht eingecheckt).
 
 **Ergebnis (gemessen):** 23 Zahlen ersetzt (4 `.PHASE`-Basen, 5 Nachrichtenkopie, 1 Stapel, 13 Pufferzeiger); Werte unveraendert.
-`python3 -I mutos_io/cpa/build.py --check` -> 0, `mutoscpa.bin` == `mutos_io/mutosio.bin` (`cmp`, 5376 Bytes).  Schnelltest `tests/test_plus_cpa_io.py`
+`python3 -I mutos-plus/mutos_io/build.py --check` -> 0, `mutoscpa.bin` == `mutos8000/mutos_io/mutosio.bin` (`cmp`, 5376 Bytes).  Schnelltest `tests/test_plus_cpa_io.py`
 (keine der A-Zahlen ausserhalb von `EQU`-Zeilen) gruen; gegen den Stand vor C3.1 rot (23 Zeilen), d. h. er greift.
 
 | Zahl | Name | Stellen |

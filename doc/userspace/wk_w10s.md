@@ -7,8 +7,8 @@ Plan 52 W10, Schritt 4. *Gemessen* (Gastlaeufe 2026-11-22), ausser wo *Annahme* 
   Kein `--c2emu`, kein Host-Umschreiben des `.s`: der Gast uebersetzt jedes Modul mit `xcc -O -s -X<Buchstaben>`, `xcc` ruft `/usr/lib/c2x -x<Buchstaben>`.
 * Buchstaben: `xcc_einstellung()` ruft `c2gegen.c2x_flags(name, xcc.REGELN, ("R3",))` -- dieselbe Funktion wie `c2gegen lauf --auto` (Gruppen von c2x
   minus `C2_AUS` des Programms), nur ein Buchstabensatz je Programm. Module mit `noopt` in `link.txt` bleiben ohne `-O` und damit ohne `-X`.
-* Installation (`uspace.xcc_usr`, auf der Kopie der `usr`-Platte der Sitzung, die Originalplatten bleiben): `bin/xcc` (`userspace/cc/work/bau/xcc_c2_s.bin`) und `lib/c2x`
-  (`userspace/c2/work/bau/c2x_c2.bin`), Modus 0755, mtime 1987. Platz (nur 4 KB frei): `lib/libc.a` (72 KB) wird durch ein Archiv mit ihrem kleinsten Glied ersetzt;
+* Installation (`uspace.xcc_usr`, auf der Kopie der `usr`-Platte der Sitzung, die Originalplatten bleiben): `bin/xcc` (`mutos8000/userspace/cc/work/bau/xcc_c2_s.bin`) und `lib/c2x`
+  (`mutos8000/userspace/c2/work/bau/c2x_c2.bin`), Modus 0755, mtime 1987. Platz (nur 4 KB frei): `lib/libc.a` (72 KB) wird durch ein Archiv mit ihrem kleinsten Glied ersetzt;
   gebunden wird gegen das `libc_alt`-Archiv des Programms (`--libc alt` ist Pflicht, ohne `libc_alt` geht `--xcc` nicht).
 * Stufenbau (Quellen ab 20000 B) ruft statt `/usr/lib/c2` dann `/usr/lib/c2x -x...` (`stufen_befehl(..., c2=)`), *nicht gemessen*.
 * `pipeline.py bau` meldet vorab die Regeln des Hostmodells, fuer die c2x keinen Buchstaben hat (`xcc_luecken`: `c2_emu_s`-Zaehler auf `work/bau/neu.s`).

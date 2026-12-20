@@ -18,9 +18,9 @@ Wichtigster Ansatz: nicht neue Regeln suchen, sondern den c1-Eingabetext so aend
    Quelle: `if (j > i && rsz[j] == rsz[i]) return(j); return(-1);` statt zweier `if ... return(-1)` (Kleinmodul `f4`).
 
 ## Aenderungen
-* `userspace/c2/c21.c`: toofar, equop, addsob, findrand wie oben (Kommentare im Quelltext).
+* `mutos8000/userspace/c2/c21.c`: toofar, equop, addsob, findrand wie oben (Kommentare im Quelltext).
 * `tools/userspace/pipeline.py`: `c2` in `XCC_GLEICH`; `tests/test_userspace_pipeline.py`: 43 statt 42.
-* `tools/userspace/c2gegen.py` `C2_BASE_REV` = `516e7b1`, `userspace/c2/tokens.md5` neu (Standard-Tokenstrom von `c21.c` aendert sich; `c20.c` unveraendert `f52f21b0...`, `c21.c` jetzt `db0f37eb...`).
+* `tools/userspace/c2gegen.py` `C2_BASE_REV` = `516e7b1`, `mutos8000/userspace/c2/tokens.md5` neu (Standard-Tokenstrom von `c21.c` aendert sich; `c20.c` unveraendert `f52f21b0...`, `c21.c` jetzt `db0f37eb...`).
   Begruendung: der Normalbau (`bau c2` ohne c2x) und alle c2x-Varianten benutzen `c21.c`; der einfache Bau wird dadurch dem Original gleich, die Aenderungen sind verhaltensgleiche Umformungen (zweite Pruefung ist redundant, `goto` = Durchfallen, `&&` = zwei `if`).
 
 ## Abnahme

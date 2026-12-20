@@ -47,11 +47,11 @@ Bild = Text + Daten + BSS aus dem a.out-Kopf, Byte (W10ak in Klammern).
 * 65-Module-Lauf (c2xall, convert getrennt mit c2xcv): ohne Schalter **65/65 SAME**; `xpush --extra R3,R33,R39` (R69 jetzt fest fuer passwd)
   **62/65**: c21, cpp, ed.  Das Ziel "63/65" war nicht erreichbar: es standen schon in W10ak genau diese drei aus, passwd war dort nur mit
   `--extra R69` gleich.  Die drei sind jetzt: c21 (spaete `xorb`-Einfuegung), cpp und ed (Schleifenlage im *Modell*, s. u.).
-* `tokcheck` OK; `pytest -q -m "not gast"`: 214 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`, Umgebung: Worktree ohne `disks/gebaut`).
+* `tokcheck` OK; `pytest -q -m "not gast"`: 214 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`, Umgebung: Worktree ohne `mutos8000/disks/gebaut`).
 
 ## ed (Befund, nicht behoben)
 `bau ed --xcc --libc alt` (W10ak-c2x und c2x mit der Korrektur: identisch): Text 11178 statt 11222 B, 3167 von 3212 Befehlen gleich,
-**35 Differenzbloecke** (`vergleich ed --ist neu_x`, `userspace/ed/work/bau/neu_x.bericht`).  Die Korrektur aendert an ed nichts:
+**35 Differenzbloecke** (`vergleich ed --ist neu_x`, `mutos8000/userspace/ed/work/bau/neu_x.bericht`).  Die Korrektur aendert an ed nichts:
 Es ist **nicht** das passwd-Muster.  Die Schleifenlage (`jr L8`) stimmt im Bau mit dem Original (kein Block betrifft Sprung-/Labellage);
 die `xpush`-Abweichung ed Zeile 141 liegt daher am Modell (`c2_ed_s`/R4-Fenster stimmt dort nicht), nicht an c2x.  Die 35 Bloecke sind:
 * ca. 13x Registerkopie: Original `ld r2,r12 ; ld r3,r2`, c2x `ld r3,r12` (auch `ADD R2,R3` gegen `ADD R2,R5`, 01A8, 0674, 15B2, 18C2, 1D7A, 22F6),

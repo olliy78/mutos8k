@@ -2,10 +2,10 @@
 
 Stand 2026-11-17, Branch `mutos-plus`.  Zusammenfuehrung von C1.1-C1.8 und Vorlage fuer die Entscheidungen E1-E9 (`doc/plan/48_mutos_io_cpa.md` §8).
 **Entschieden 2026-11-17: alle Empfehlungen E1-E9 uebernommen** (Plan 48 §8 Ergebnis, Umsetzung §9).  Die Vorlagen unten bleiben als Begruendung stehen.  Jede Aussage ist *gemessen* (Befund/Lauf), *abgeleitet* (Quelle) oder
-*Annahme*; die Verweise nennen Befunddatei und Abschnitt (`c1_4` = `doc/plus/cpa/c1_4_inventar.md` usw.).
+*Annahme*; die Verweise nennen Befunddatei und Abschnitt (`c1_4` = `mutos-plus/doc/cpa/c1_4_inventar.md` usw.).
 
 Befunde zu den UDOS-Programmen (C1.2 `LOAD16`, C1.3 `IFSSPR`/`PIOPR`) stehen in `doc/mutos_io/udos_lader.md` §1/§2 (Pfad nach dem Merge; Zweig `plan48-udos`,
-Merge nach `main` ausstehend).  Sie wurden direkt im Worktree `mutos8k-udos` gelesen, dort nichts veraendert; `udos_lader` = diese Datei, `udos_readme` = `mutos_io/udos/README.md`.
+Merge nach `main` ausstehend).  Sie wurden direkt im Worktree `mutos8k-udos` gelesen, dort nichts veraendert; `udos_lader` = diese Datei, `udos_readme` = `mutos8000/mutos_io/udos/README.md`.
 
 ## 1. Kurzfassung der Befunde
 
@@ -89,7 +89,7 @@ Aus `c1_4` §3/§4 (alle 62 U-Zeilen); der Ersatz ist ein *Vorschlag* (Annahme),
 `l = 4*bn + k; q = l div 26; pos = l mod 26; v = 6*q mod 26; x = 2*pos (+1 wenn >= 26); ID = (x+v) mod 26 + 1; SETTRK = q+1;`
 `SETSEC = ID` fuer Spuren unter `OFF`, sonst `INV[ID]` (Umkehrung der CP/A-Tabelle `biosdpb.mac:374`).
 **8 x 512 (632 Bloecke):** `SETTRK = bn div 8 + 1; SETSEC = (bn mod 8)*4 + k + 1`.  **GIDE:** `L = 4*bn + k; SETTRK = L div 128 + Anfangsspur; SETSEC = L mod 128` (0-basiert).
-Schreiben je Block `C = 0,0,0,1`.  Vorlage fuer C3.3: `versuche/plus_cpa/blktest.mac`.
+Schreiben je Block `C = 0,0,0,1`.  Vorlage fuer C3.3: `mutos-plus/versuche/cpa/blktest.mac`.
 
 ## 5. Messwerte
 
@@ -176,7 +176,7 @@ Die gleichen Vorlagen stehen kurz in Plan 48 §8.  Eine Spalte "gilt nur wenn" n
 * **Folge:** Gastlauf-Werkzeug (C5.1) `eject A`/`mount A` nach der Bedienmaske; im Plan genannte "GIDE C:" in Plan 51 auf E: berichtigen.
 
 ### E9 Ablage der CP/A-Variante
-* **Optionen:** (a) Konfiguration in diesem Repo (`mutos_io/cpa/system/`), Bau ueber frische Workbench-Kopie; (b) eigene Variante in der Workbench.
+* **Optionen:** (a) Konfiguration in diesem Repo (`mutos-plus/mutos_io/system/`), Bau ueber frische Workbench-Kopie; (b) eigene Variante in der Workbench.
 * **Messwerte:** Bau ohne Oberflaeche ~10 s, `@OS.COM` reproduzierbar, Workbench unberuehrt (`c1_8` §2, §6, §7); Stand `0045dc6`, SHA-1 der 4-Floppy-`@OS.COM` `97bbdca995953cc928e5b09cc0d3ae32d9a2ef45`.
 * **Empfehlung: (a)**; **entschieden bereits mit O3 am 2026-11-17** (Plan 48 §11), diese Vorlage nur zur Bestaetigung.  (b) hinge C5 an einen fremden Stand.
 

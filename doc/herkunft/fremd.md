@@ -81,7 +81,7 @@ in V7, System III und den anderen Baeumen (Abschnitt 4.2).
 
 | # | Fremdzug (MUTOS) | Befund | Beleg in Hippe (`usr/sys/...`) | V7 / Hippe | Anmerkung |
 |---|------------------|--------|--------------------------------|-----------|-----------|
-| 1 | `malloc.c`: Karte hoechstens 15 Eintraege, `panic("map overflow\n")` | **sicher** Hippe | `sys/malloc.c:21` (`(bp-mp) < MAPSIZ`), `:71-72` (`> MAPSIZ` -> `panic("map overflow")`); `h/param.h:14` `MAPSIZ (NPROC/2)`, `NPROC 30` -> 15 | malloc 95/82, mfree 94/94 | Textform in MUTOS anders (`break` im Rumpf statt Schleifenbedingung), Grenze und Text gleich; das `\n` ist MUTOS (Text 8AE4).  Folge: `CMAPSIZ`/`SMAPSIZ 50 (guessed)` in `kernel/h/param.h` sind falsch; die Karten haben `MAPSIZ+1 = 16` Eintraege (Hippe `conf/c.c:73-74`, MUTOS coremap A09C / swapmap A0DC: je 64 Byte) |
+| 1 | `malloc.c`: Karte hoechstens 15 Eintraege, `panic("map overflow\n")` | **sicher** Hippe | `sys/malloc.c:21` (`(bp-mp) < MAPSIZ`), `:71-72` (`> MAPSIZ` -> `panic("map overflow")`); `h/param.h:14` `MAPSIZ (NPROC/2)`, `NPROC 30` -> 15 | malloc 95/82, mfree 94/94 | Textform in MUTOS anders (`break` im Rumpf statt Schleifenbedingung), Grenze und Text gleich; das `\n` ist MUTOS (Text 8AE4).  Folge: `CMAPSIZ`/`SMAPSIZ 50 (guessed)` in `mutos8000/kernel/h/param.h` sind falsch; die Karten haben `MAPSIZ+1 = 16` Eintraege (Hippe `conf/c.c:73-74`, MUTOS coremap A09C / swapmap A0DC: je 64 Byte) |
 | 2 | `sys2.c` `seek`: `off < 0` -> `EINVAL`, `off = 0` | **sicher** Hippe | `sys/sys2.c:202-205` genau dieser Text | 85/100 | System III: gleiche Pruefung, aber `return` ohne `off = 0` |
 | 3 | `sys3.c` `sumount`: Busytest `i_count`, sonst `i_number = 0` | **sicher** Hippe (`LRUI`) | `sys/sys3.c:243-252` (`#ifdef LRUI`) | 91/97 | auch in Nijmegen |
 | 4 | `sys4.c` `stime`: `i_lastr` aller Inodes loeschen | **sicher** Hippe (`LRUI`) | `sys/sys4.c:63-72` (`ip->i_lrt = 0`); `h/inode.h:48` `#define i_lrt i_un.i_lastr` | 34/78 | `i_lrt` ist in Hippe ein Alias fuer `i_un.i_lastr`; MUTOS nennt das Feld `i_lastr` (eigenes Feld +46) |
@@ -163,13 +163,13 @@ stime     sys4.c      34%   38%   78%   78%   31%   26% (16%) (16%)   16%   23% 
 
 ### 5.1 Belege
 
-1. **Tabellen:** `ttylcmap`, `ttyctl`, `ttyword` in `kernel/c/tty2.c` sind **Byte fuer Byte gleich** `maptab[128]`, `cchars[16]`, `wchars[16]` in Hippe `usr/sys/dev/tty.c`.
-   `python3 -I h6_tools/tables.py kernel/c/tty2.c <tty.c>`: Hippe maptab/cchars/wchars `IDENTICAL`; Nijmegen cchars/wchars identisch, `maptab` weicht an 26 von 128 Stellen ab;
+1. **Tabellen:** `ttylcmap`, `ttyctl`, `ttyword` in `mutos8000/kernel/c/tty2.c` sind **Byte fuer Byte gleich** `maptab[128]`, `cchars[16]`, `wchars[16]` in Hippe `usr/sys/dev/tty.c`.
+   `python3 -I h6_tools/tables.py mutos8000/kernel/c/tty2.c <tty.c>`: Hippe maptab/cchars/wchars `IDENTICAL`; Nijmegen cchars/wchars identisch, `maptab` weicht an 26 von 128 Stellen ab;
    V7, 2.8BSD, 2.9BSD, 4.1BSD: `maptab` weicht an 65 Stellen ab, `cchars`/`wchars` fehlen.  (V7-`maptab` kennt das Paritaetsbit-Schema `P = 0200` nicht: 65 Abweichungen ueber alle 16 Zeilen; `cchars`/`wchars` existieren nur in Hippe und Nijmegen, `rg -w wchars` ueber alle Baeume.  Hippe und Nijmegen unterscheiden sich in `maptab` in den Zeilen 0x40..0x5F, MUTOS folgt Hippe.)
 2. **Ablauf:** `ttyinput` (Seitenschalter ^P, ^R `CRETYPE`, ^W `CWORD`, `XLITRL`, `SCOPE`-Loeschen, `out0..out3`), `ttyoutput` (`Whoa there Trigger`-Seitengrenze, `LCASE`-Paare `"({)}!|^~'`"`, `t_htdly`
    bei `XTABS`), `ttread`, `ttwrite` (`XPAGE2`), `ttioccomm` (`TIOCSETA`/`TIOCGETA` 0x740B/0x740C, `TIOCNRD` 0x740F, `TIOCFLUSH` 0x7410, `TIOCSETC`/`TIOCGETC` 0x7411/0x7412) stimmen mit MUTOS ueberein.
    Alle Flag-Werte stimmen: `SCOPE 0400` = 0x100, `INDCTL 01000` = 0x200, `XTABS 02000`, `TTSTOP 0400`, `HUPCLS 01000`, `TBLOCK 02000`, `XPAGE..XERASE` 1/2/4/8/0x10, `TTYHOG 256` (0x33 = TTYHOG/5).
-   Damit ist auch der in `kernel/h/tty.h` als "unattributed" gefuehrte Wert `XTABS 02000` geklaert.
+   Damit ist auch der in `mutos8000/kernel/h/tty.h` als "unattributed" gefuehrte Wert `XTABS 02000` geklaert.
 3. **Strukturlayout:** `struct tty` Hippe (PDP-11, 16-Bit-Zeiger) und MUTOS stimmen bis `t_line` +34 ueberein: `t_iproc` +0E, `t_addr` +12, `t_ispeed/t_ospeed` +16/+17, `t_erase` +18, `t_kill` +19, `t_flags` +1A,
    `t_nldly..t_vtdly` +1C..+1F, `t_width` +20, `t_length` +21, `union{tc, t_ctlq}` +22..+27, `t_state` +28, `t_xstate` +2A, `t_lnum` +2C, `t_col` +2D, `t_delct` +2E, `t_char` +2F, `t_chan`/`t_linep` +30..+33, `t_line` +34;
    MUTOS haengt `t_ocnt`, `t_hwp`, `t_hwf` an (+36..).  Die Kopierlaengen 6 und 12 Byte in `ttioctl` entsprechen `sizeof(sttiocb)` und `sizeof(ttiocb)`.
@@ -216,9 +216,9 @@ Namenslaenge: signifikant 8 Zeichen -- `ttyretype`, `wflushtty`, `ttioccomm` wer
   4. `ttwrite`: Hippe `caddr_t ttwrite` mit Schleife `while(u.u_count)`; MUTOS `goto cnt/slp/put`, Rueckgabe 0.
   5. `ttinit` (= `ttychars`): Hippe mit Makros `CINTR..CKILL`; MUTOS mit Zahlen (`03, 034, 021, 023, 032, 0377, 0177, 025`) -- Werte gleich.
   6. `ioctl`: gleich bis auf die Literale (`FIOCLEX` 0x6601, `IFMPC` 0x3000).
-  7. `struct tty` in `kernel/h/tty.h`: Membernamen auf Hippe umstellen (`t_rawq` statt `t_inq`, `t_xstate`, `t_lnum`, `t_length`, `t_nldly`.., `t_iproc`, `t_addr`, `t_ispeed/t_ospeed`, `t_char`, `t_chan`, `t_linep`, `union tc/t_ctlq`);
+  7. `struct tty` in `mutos8000/kernel/h/tty.h`: Membernamen auf Hippe umstellen (`t_rawq` statt `t_inq`, `t_xstate`, `t_lnum`, `t_length`, `t_nldly`.., `t_iproc`, `t_addr`, `t_ispeed/t_ospeed`, `t_char`, `t_chan`, `t_linep`, `union tc/t_ctlq`);
      `t_ocnt`, `t_hwp`, `t_hwf` bleiben MUTOS-Zusatz hinter `t_line`; `struct linesw` auf V7-Namen (`l_rint`, `l_rend`, `l_meta`, `l_start`, `l_modem`; V7 `l_write` liefert `char *`) -- die SysIII-Namen in `conf.h` waren am Binaerabbild nicht messbar.
-  8. Die Aufrufer in `kernel/c/tty.c` benutzen `ttinit`, `ttkick`, `ttioctl(cmd, tp, addr, dev)`: nach der Umbenennung dort ebenfalls anpassen (`ttychars`, `ttstart`, `ttioccomm`); `kernel/conf/conf.c` nennt `ttyopen, ttread, ttwrite, ttyinput, ttkick`.
+  8. Die Aufrufer in `mutos8000/kernel/c/tty.c` benutzen `ttinit`, `ttkick`, `ttioctl(cmd, tp, addr, dev)`: nach der Umbenennung dort ebenfalls anpassen (`ttychars`, `ttstart`, `ttioccomm`); `mutos8000/kernel/conf/conf.c` nennt `ttyopen, ttread, ttwrite, ttyinput, ttkick`.
 * **Auch ausserhalb von `tty2.c`** lohnt sich der Hippe-Text: `exece` (Zugriffstest zuerst, `getxfile(ip, nc, ns)`: `sys1.md` fand "V7-Code nicht einsetzbar"), `malloc`/`mfree` (`MAPSIZ`-Form), `breada`, `exit`,
   `seek`, `sumount`, `stime`, `iget`/`iput` -- statt der `/* MUTOS: */`-Marken die Hippe-Form einsetzen und im Dateikopf `Source: Torsten-Hippe-V7 usr/sys/...` nennen.  `CMAPSIZ/SMAPSIZ 50 (guessed)` durch `MAPSIZ (NPROC/2)` ersetzen.
 
@@ -341,7 +341,7 @@ python3 -I tools/herkunft/v7dump.py --tap v7.tap SCR/h6_bostic/t           # -> 
 python3 -I tools/herkunft/v7fs_read.py Boot_v7_rl02.img SCR/h6_v7_rl02     # V7-Dateisystem lesen
 # Schalter aufloesen (Hippe-Standardkonfiguration aus conf/m.h; MUTOS-Seite ohne Schalter)
 python3 -I tools/herkunft/ifdef_resolve.py SCR/h6_hippe/usr/sys SCR/h6_hippe_eff PROC_MAX EXIT LRUI _1140 TUDUMP DELTAB
-python3 -I tools/herkunft/ifdef_resolve.py kernel/c SCR/h6_mutos_eff
+python3 -I tools/herkunft/ifdef_resolve.py mutos8000/kernel/c SCR/h6_mutos_eff
 # Merkmale ueber alle Baeume (8.5) und Kernel-Binaerdateien (8.6)
 python3 -I tools/herkunft/traits.py hippe=SCR/h6_hippe/usr/sys nij=SCR/h6_nijmegen u92=SCR/h6_unsw92/sys ...
 python3 -I tools/herkunft/traits.py --aout SCR/h6_hippe/rkunix SCR/h6_y2k_chk/rkunix
@@ -361,7 +361,7 @@ Funktionen mit Anweisungsverhaeltnis < 0,6 gelten als **Kompilatorform** (Z8001-
 
 ### 8.4 Abweichungsanalyse MUTOS <-> Hippe (wirksam)
 
-**Funktionen** (`kernel/c/*.c` ohne `tty2.c` und `varianten/`, MUTOS-Seite schalteraufgeloest, d. h. ohne toten `DISKMON`-Text):
+**Funktionen** (`mutos8000/kernel/c/*.c` ohne `tty2.c` und `varianten/`, MUTOS-Seite schalteraufgeloest, d. h. ohne toten `DISKMON`-Text):
 
 | Gruppe | Anzahl |
 |---|---|
@@ -389,7 +389,7 @@ Funktionen mit Anweisungsverhaeltnis < 0,6 gelten als **Kompilatorform** (Z8001-
 | **MUTOS hat Zusatz, den es ausser in Hippe nirgends gibt (als Hunk)** | | | 0 | siehe Merkmalsliste unten |
 | **MUTOS = anderer Baum als Hippe, mit Inhalt** | | | 0 | spraeche fuer andere Variante/gemeinsame Vorlage |
 
-Ohne Schalteraufloesung der MUTOS-Seite stuenden 5 weitere Hunks (`io_info` in `bread`, `breada`, `bwrite`, `getblk`) als "MUTOS = V7/UNSW 81, Hippe hat es nicht" da; `kernel/c/bio.c` Zeile 29 zeigt, dass es toter Text ist
+Ohne Schalteraufloesung der MUTOS-Seite stuenden 5 weitere Hunks (`io_info` in `bread`, `breada`, `bwrite`, `getblk`) als "MUTOS = V7/UNSW 81, Hippe hat es nicht" da; `mutos8000/kernel/c/bio.c` Zeile 29 zeigt, dass es toter Text ist
 (`#define DISKMON` entfernt), das Binaerabbild hat keine `io_info`-Zaehler.  Das ist die einzige Stelle, an der MUTOS "V7-naeher" als Hippe aussieht, und sie ist Textstand, nicht Kernstand.
 
 **Anweisungen statt Hunks** (`--base v7`): Hippe hat in den 146 Textform-Funktionen 64 Anweisungen, die Spencer-V7 nicht hat; 35 stehen woertlich in MUTOS (33 auch in anderen Baeumen: System III 23, Nijmegen 22, UNSW 92 20,
@@ -410,8 +410,8 @@ einem anderen Baum (Ultrix-11/Nijmegen/UNSW: `clock`-`do`/`while`, `runout`, `go
 
 ### 8.5 Merkmale ueber alle Baeume (Dateien mit Treffer)
 
-Befehl: `traits.py` (Muster: `traits.py --list`).  Spalten MUTOS: `1` = Treffer in `kernel/c`, `(name)` = Merkmal vorhanden, aber unter MUTOS-Namen.  Nicht aufgefuehrt (Nullspalten): Bostic-Band und UNSW 83 (= Spencer / UNSW 81), UNSW 93 (kein Kernel).
-T13-T15 gelten fuer `h/param.h` (MUTOS: `kernel/h/param.h` hat andere Namen, Werte siehe Abschnitt 4.1 Zeile 13).
+Befehl: `traits.py` (Muster: `traits.py --list`).  Spalten MUTOS: `1` = Treffer in `mutos8000/kernel/c`, `(name)` = Merkmal vorhanden, aber unter MUTOS-Namen.  Nicht aufgefuehrt (Nullspalten): Bostic-Band und UNSW 83 (= Spencer / UNSW 81), UNSW 93 (kein Kernel).
+T13-T15 gelten fuer `h/param.h` (MUTOS: `mutos8000/kernel/h/param.h` hat andere Namen, Werte siehe Abschnitt 4.1 Zeile 13).
 
 | Merkmal (Dateien mit Treffer) | MUTOS | Spencer/Bostic | UNSW 81/83 | UNSW 92 | V7M | Nijmegen | Hippe | Ultrix-11 | UNSW 1 (V6) | UNSW 4 (V6) | UNSW 106 (V6) | UNSW 87 (PWB) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|

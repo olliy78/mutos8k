@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/sig.c` (AP H3, Pilot)
+# Herkunft von `mutos8000/kernel/c/sig.c` (AP H3, Pilot)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/sig.c`.  Rundlauf wie in `rundlauf.md`.  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 
@@ -7,7 +7,7 @@ Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/sig.c`.  Rundlauf wie in `rundla
 * **Origin: complete** (V7).  9 von 10 Funktionen tragen V7-Text (mit markierten MUTOS-Zeilen), `grow` ist ein leerer Stumpf (*eigen*).
   File-Aehnlichkeit (abs) V7 77 % -> 82 %, System III PDP-11 70 %.  Die Struktur `ipc`, `IPCPRI`, die Signalnamen und `core`-Logik sind V7.
 * **Alle 10 Funktionen bytegleich** (Basis: 8 von 10).  `core` (2 Woerter) und `procxmt` (67 von 257) waren vorher "nahe".
-* Die Namen `SIGILL`/`SIGTRAP`/`SIGFPE` in `kernel/h/param.h` sind BSD-/SysIII-Namen; der Text benutzt jetzt die V7-Namen `SIGINS`/`SIGTRC`/`SIGFPT`
+* Die Namen `SIGILL`/`SIGTRAP`/`SIGFPE` in `mutos8000/kernel/h/param.h` sind BSD-/SysIII-Namen; der Text benutzt jetzt die V7-Namen `SIGINS`/`SIGTRC`/`SIGFPT`
   (gleiche Werte 4/5/8, als Alias in `param.h` ergaenzt).  Welche Namen das Original benutzte, ist am Binaerabbild **nicht messbar** (Makros) -- die V7-Namen sind die
   einfachere Annahme, weil der Rest V7 ist.  `trap.c`/`sys1.c` benutzen weiter `SIGILL`/`SIGTRAP`.
 * **Eigene MUTOS-Aenderungen gegenueber V7:**

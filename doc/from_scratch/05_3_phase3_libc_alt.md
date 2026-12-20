@@ -63,7 +63,7 @@ also eingehaengt sein**, wenn `mklib` laeuft).
 ## Erwartet und gemessen
 
 Keine Ausgabe.  Nur fuer die Bibliothek (`w9c.py lib ls sh`, Gastzeit): `ls` 96 s, 34 Glieder (8 S, 21 A, 5 G); `sh` 100 s,
-29 Glieder (11 S, 18 A, 0 G).  `ls`: alle 34 Glieder **gleich** dem Hostarchiv `userspace/libc_alt/ls/libc_alt.a`, gleiche
+29 Glieder (11 S, 18 A, 0 G).  `ls`: alle 34 Glieder **gleich** dem Hostarchiv `mutos8000/userspace/libc_alt/ls/libc_alt.a`, gleiche
 Reihenfolge, 17730 B = 17730 B; **nur die Zeitstempelfelder der Archivkoepfe** (je Glied 5 Bytes, 170 Bytes) weichen ab, weil
 der Gast sein Datum statt `0x1F02A970` einsetzt.  `sh`: 3820 B = 3820 B, 145 Bytes Zeitstempel.  **Der Linker liest den
 Archivkopf nicht**: die Zeitstempel sind ohne Wirkung auf das Programm (gemessen: `ls` und `sh` bytegleich).

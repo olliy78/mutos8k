@@ -1,7 +1,7 @@
 # mutos_io neu aus den Quellen bauen - Anleitung
 
-Stand 2026-10-27 (Entwurf 40).  Diese Anleitung führt von der Quelle `mutos_io/src/mutosio.mac` bis zu einer
-bootfähigen MUTOS-Ladediskette und zum Test im Emulator.  Hintergrund: `mutos_io/README.md` (Kurzfassung),
+Stand 2026-10-27 (Entwurf 40).  Diese Anleitung führt von der Quelle `mutos8000/mutos_io/src/mutosio.mac` bis zu einer
+bootfähigen MUTOS-Ladediskette und zum Test im Emulator.  Hintergrund: `mutos8000/mutos_io/README.md` (Kurzfassung),
 `doc/mutos_io/merkposten.md` (Festlegungen), `doc/mutos_io/analyse.md` (was das Programm tut).
 
 ## 1. Voraussetzungen
@@ -12,7 +12,7 @@ bootfähigen MUTOS-Ladediskette und zum Test im Emulator.  Hintergrund: `mutos_i
 | CP/M-Werkzeugkette `cparun`, `m80.com`, `linkmt.com` | Assemblieren und Binden | liegt im Schwesterprojekt `CPA_Workbench` unter `tools/`; Vorgabe `~/projects/CPA_Workbench/tools`, sonst `export CPA_TOOLS=<pfad>` |
 | `k1520emu: build/k1520disktool` | Diskette anlegen und befüllen | `k1520emu: tools/dev.sh build` (nie ein Binary aus `build*/` von Hand bauen oder ändern); alternativ `K1520_DISKTOOL=<pfad>` |
 | `k1520emu: build/k1520dbg` | Test im Emulator | `k1520emu: tools/dev.sh build` |
-| Archiv `disks/original/a5120_mutos8000_boot_udos.zip` | Vorlage: alle anderen Dateien der Ladediskette, Systemspuren, `bauangaben.yaml` | liegt im Repository |
+| Archiv `mutos8000/disks/original/a5120_mutos8000_boot_udos.zip` | Vorlage: alle anderen Dateien der Ladediskette, Systemspuren, `bauangaben.yaml` | liegt im Repository |
 
 Ohne Werkzeugkette laufen die Prüfungen mit Exit-Code 77 („übersprungen“) - die CI hat sie nicht, deshalb sind die Bauergebnisse eingecheckt.
 
@@ -23,7 +23,7 @@ src/mutosio.mac            Quelle (Master, M80-Syntax)
    |  build.py             M80 + LINKMT            -> mutosio.bin   (= die UDOS-Datei mutos_io, 5376 Byte, eingecheckt)
    |  ladediskette.py      Datei + .fileinfo       -> Ladediskette  (.hfe)
    v
-disks/gebaut/...   fertige Disketten (nur mit bau_alle.py neu bauen, wenn ausgeliefert werden soll)
+mutos8000/disks/gebaut/...   fertige Disketten (nur mit bau_alle.py neu bauen, wenn ausgeliefert werden soll)
 ```
 
 Die Datei besteht aus vier Segmenten (Ladeadressen `9000`, `9400`, `A400`, `C8B6`), jedes auf 256 Byte mit `FFH` aufgefüllt.
@@ -33,20 +33,20 @@ Marken `SEGnnnn`/`SEGnnnnE` der Quelle.
 ## 3. Schritt für Schritt
 
 ### 3.1 Quelle ändern
-`mutos_io/src/mutosio.mac` mit einem Texteditor.  Regeln: M80-Syntax, `.Z80`, `CSEG`, vier `.PHASE`-Blöcke; Marken dürfen lang sein; keine Umlaute in
+`mutos8000/mutos_io/src/mutosio.mac` mit einem Texteditor.  Regeln: M80-Syntax, `.Z80`, `CSEG`, vier `.PHASE`-Blöcke; Marken dürfen lang sein; keine Umlaute in
 Kommentaren; die `SEGnnnn`-/`SEGnnnnE`-Marken und die `REPT`-Auffüllung am Segmentende nicht entfernen.  Variantenschalter `K8X512` (Kopf der Datei): `0` = 26 x 128 B (Auslieferungszustand),
 `1` = 8 x 512 B; wird beim Bau gesetzt, nicht von Hand.
 
 ### 3.2 Nur die Datei bauen und prüfen
 ```sh
-python3 -I mutos_io/build.py            # schreibt mutos_io/mutosio.bin
-python3 -I mutos_io/build.py --check    # 0 = eingechecktes .bin passt zur Quelle, 1 = nicht, 77 = keine Werkzeugkette
+python3 -I mutos8000/mutos_io/build.py            # schreibt mutos8000/mutos_io/mutosio.bin
+python3 -I mutos8000/mutos_io/build.py --check    # 0 = eingechecktes .bin passt zur Quelle, 1 = nicht, 77 = keine Werkzeugkette
 ```
 Erwartete Ausgabe bei Erfolg: `M80 ... No Fatal error(s)`, `LINKMT ... Undefined Symbols:` (leere Liste) und `FERTIG: ... (NNNN Bytes)`.
 
 ### 3.3 Datei und Dateiangabe für die Diskette erzeugen
 ```sh
-python3 -I mutos_io/ladediskette.py datei /tmp/mutos_io_neu
+python3 -I mutos8000/mutos_io/ladediskette.py datei /tmp/mutos_io_neu
 # Ausgabe: mutos_io: 5376 Bytes, Segmente 9000+022D, 9400+0EB0, A400+01A8, C8B6+00B2
 ```
 Im Ordner liegen `mutos_io` und `mutos_io.fileinfo` (Typ, Eigenschaften und Datum aus der Vorlage im Archiv; `start=`, `segment=`, `zusatz=`, `segs=`, `mem=` neu berechnet).
@@ -54,7 +54,7 @@ Die Ausgabe der Segmentlängen ist die schnellste Kontrolle, ob ein Eingriff die
 
 ### 3.4 Ladediskette bauen
 ```sh
-python3 -I mutos_io/ladediskette.py diskette /tmp/lade_neu.hfe --laufwerke k5601
+python3 -I mutos8000/mutos_io/ladediskette.py diskette /tmp/lade_neu.hfe --laufwerke k5601
 ```
 `--laufwerke` wählt die Variante (Aufzeichnung und Laufwerkstyp-Konstante, Entwurf 39 §9.13): `mf3200` (8″ FM), `k5601` (5,25″ MFM), `mf3200_k5601`,
 `k5601_nur_a`, `mf3200_k5601_nur_a`, `k5601_8x512` (baut `mutos_io` mit `K8X512 = 1`).  Ein vorhandenes Ziel wird nur mit `--ueberschreiben` ersetzt.
@@ -73,11 +73,11 @@ k1520emu: tools/dev.sh tool k1520dbg --em em256 --laufwerke K5601,K5601,K5601 /t
 #   g 100000000
 #   screen                      Maske ("floppy - drive 0 1 2 3 ..." / "change / ready (r)")
 #   eject A
-#   mount C disks/gebaut/a5120_mutos8000_root_mfm.hfe udos_ss77
+#   mount C mutos8000/disks/gebaut/a5120_mutos8000_root_mfm.hfe udos_ss77
 #   keys r                      weiter  -> g 100000000 -> keys root\r -> g 100000000 -> screen
 ```
-Erfolg: `single user login: root` und nach der Anmeldung `ls -l /` mit der Wurzel.  Hilfsmittel bei der Fehlersuche: `k1520dbg -l mutos_io/src/mutosio.mac` (Namen
-und Kommentare der Quelle in `u`/`bt`), `cover` (welche Adressen liefen), `em msg` (Nachricht wie der Z8000 einspeisen), Messskripte `versuche/dbg/mutos_io_*.dbg`.
+Erfolg: `single user login: root` und nach der Anmeldung `ls -l /` mit der Wurzel.  Hilfsmittel bei der Fehlersuche: `k1520dbg -l mutos8000/mutos_io/src/mutosio.mac` (Namen
+und Kommentare der Quelle in `u`/`bt`), `cover` (welche Adressen liefen), `em msg` (Nachricht wie der Z8000 einspeisen), Messskripte `mutos8000/versuche/dbg/mutos_io_*.dbg`.
 
 ### 3.6 Automatisch prüfen
 ```sh
@@ -91,7 +91,7 @@ k1520emu: tools/dev.sh test -R mutos8000               # Boot-Waechter der ferti
 1. `build.py` ausführen und das neue `mutosio.bin` einchecken (`build.py --check` bleibt sonst rot - gewollt).
 2. `ladediskette.py pruefen` schlägt nach einer inhaltlichen Änderung bewusst an (Erstbau == Archivoriginal): das Archiv bleibt das Original.  Wer die Änderung dauerhaft will,
    legt die neue Datei als neue Vorlage ins Archiv (`tools/disks/archiv_erzeugen.py --art ladediskette`) und passt den Wächter an.
-3. Ausgelieferte Disketten (`disks/gebaut/`, Paket) neu bauen: `python3 -I tools/disks/bau_alle.py --lade-quelle <Archiv/Ordner mit der neuen Datei> --ueberschreiben`
+3. Ausgelieferte Disketten (`mutos8000/disks/gebaut/`, Paket) neu bauen: `python3 -I tools/disks/bau_alle.py --lade-quelle <Archiv/Ordner mit der neuen Datei> --ueberschreiben`
    (baut alle Disketten; `--lade-quelle` zeigt auf das Archiv bzw. den ausgepackten Ordner mit dem neuen `dateien/mutos_io`; siehe `tools/disks/README.md`).
    Hinweis: `bau_alle.py` benutzt `bau_ladediskette.py` und nicht `ladediskette.py`; die neue Datei muss also im Archiv/Ordner liegen.
 4. Vor dem Merge `k1520emu: tools/dev.sh test-merge`.

@@ -34,7 +34,7 @@ Alle Dateien: Datum 1987-01-01, `bin/*` und `lib/diffh` 0755, sonst 0644, Besitz
 *Annahme*: ein Anwender schreibt `cc x.c /v7/lib/libl.a` (so macht es der Test).  Die libl-Quelle `once.h`/`ncform` ist sonst unveraendert.  Binary `bc` jetzt 16526 B (vorher 17358 B mit `execvp`).
 
 `lib.b`: **nicht in `original/unix-v7`** (dort fehlt `usr/lib/lib.b`); die Datei ist V7-Text und liegt in `original/hippe-v7/usr/lib/lib.b` (Sammlung, nicht Urheber -- siehe Projektregeln); Kopie unveraendert nach
-`userspace/ergaenzung/bc/lib.b`.  `bc -l` mit ihr: `scale=10; e(1)` ergibt `2.7182818284` (= GNU bc, neuer Test "bc -l").  Nicht getestet: `s c a l j` ausser `e`.
+`mutos-plus/userspace/ergaenzung/bc/lib.b`.  `bc -l` mit ihr: `scale=10; e(1)` ergibt `2.7182818284` (= GNU bc, neuer Test "bc -l").  Nicht getestet: `s c a l j` ausser `e`.
 
 ## Rahmen (Aenderungen, fuer alle anderen Programme rueckwaertskompatibel)
 
@@ -43,10 +43,10 @@ Alle Dateien: Datum 1987-01-01, `bin/*` und `lib/diffh` 0755, sonst 0644, Besitz
   Schluessel von `quellen` duerfen `/` enthalten (`bin/NAME`, `lib/NAME`): dann wird der ganze Staging-Ordner mit **einem** `put` aufgespielt (`put` nimmt einen Ordner nur allein; sein Inhalt landet in `/`).
 * `tools/userspace/erg.py`: Testplatte jetzt **`/v7`** statt `/mnt`: `bin/NAME` + Hilfswerkzeuge (`werkzeuge`) in `/v7/bin`, Lib-Dateien in `/v7/lib`, Skript und Eingaben (`e_*`) in `/v7`; `PATH=/v7/bin:/bin:/usr/bin`.
   Neuer Schluessel `"lib": [...]` in `erg.json` (Namen aus `erg.LIBDATEIEN`: yaccpar ncform lib.b diffh libl.a), gesetzt fuer yacc (yaccpar), lex (ncform, libl.a), bc (lib.b), diff (diffh).  Neu `libl_bauen()`: `libl.a` im Gast
-  aus den V7-Quellen `lex/lib/{main,yywrap,yyless,reject}.c` (`cc -c -O`, `ar r`, `ranlib`; `ar` von der Diskette `cmd`, `ranlib` die Ergaenzung), Ergebnis `userspace/ergaenzung/lex/work/libl/libl.a` (1804 B).
+  aus den V7-Quellen `lex/lib/{main,yywrap,yyless,reject}.c` (`cc -c -O`, `ar r`, `ranlib`; `ar` von der Diskette `cmd`, `ranlib` die Ergaenzung), Ergebnis `mutos-plus/userspace/ergaenzung/lex/work/libl/libl.a` (1804 B).
   `allprint.c` nur mit `LEXDEBUG` (nicht im Archiv).  Der Gast-`ar` meldet `ar: creating libl.a` (V7-Verhalten).
 * `tools/userspace/erg_yacc.py`, `vmake_gram.py` (erzeugen `*.c` mit dem Gast-yacc) arbeiten ebenfalls unter `/v7` (`yaccpar` aus `/v7/lib`).
-* Testdateien: `ncform` aus `lex/test/eingabe/` nach `userspace/ergaenzung/lex/ncform`; die vier libl-Quellen und `yacc/test/eingabe/yaccpar` entfallen als Eingaben (kommen aus Archiv bzw. `lib/`).
+* Testdateien: `ncform` aus `lex/test/eingabe/` nach `mutos-plus/userspace/ergaenzung/lex/ncform`; die vier libl-Quellen und `yacc/test/eingabe/yaccpar` entfallen als Eingaben (kommen aus Archiv bzw. `lib/`).
   `lex/test/befehle.sh`: `cc -s -o scan lex.yy.c /v7/lib/libl.a` (statt vier Quellen).  Neue Faelle: `bc -l` (`bc/test/eingabe/mathlib`), `diff -h` (`diff/test/eingabe/g.txt`, gleiche Erwartung wie `diffh`).
 * `tools/disks/bau_alle.py --v7erg` baut die vier Abbilder (nicht in der Standardliste: `test_bau_alle_kennt_genau_die_fertigen_disketten` bleibt unveraendert, weil die Ergaenzungen erst per `erg.py bau` entstehen).
 
@@ -58,8 +58,8 @@ Laeufe sequentiell: basename, yacc, bc, lex, diff+diffh, dc+ranlib einzeln, die 
 
 ## Abnahme der Disketten (Gast, gemessen)
 
-`python3 -I tools/userspace/erg_abnahme.py [1|2] [--hfe IMAGE] [--neu]` haengt `disks/gebaut/a5120_mutos8000_v7erg<N>_mfm.hfe` (Kopie) als Laufwerk D unter `/v7` ein und fuehrt
-`userspace/ergaenzung_abnahme/v7erg<N>/befehle.sh` aus (cwd `/tmp`, `PATH=/v7/bin:/bin:/usr/bin`).  Inhalt: `ls /v7/bin /v7/lib` (Namen), je Programm ein kurzer Aufruf,
+`python3 -I tools/userspace/erg_abnahme.py [1|2] [--hfe IMAGE] [--neu]` haengt `mutos-plus/disks/gebaut/a5120_mutos8000_v7erg<N>_mfm.hfe` (Kopie) als Laufwerk D unter `/v7` ein und fuehrt
+`mutos-plus/userspace/ergaenzung_abnahme/v7erg<N>/befehle.sh` aus (cwd `/tmp`, `PATH=/v7/bin:/bin:/usr/bin`).  Inhalt: `ls /v7/bin /v7/lib` (Namen), je Programm ein kurzer Aufruf,
 fuer `v7erg2` die Kette `yacc calc.y; cc y.tab.c; ./calc` (yaccpar aus `/v7/lib`) und `lex w.l; cc lex.yy.c /v7/lib/libl.a; ./scan` (ncform aus `/v7/lib`).  Erwartung `erwartet.txt`; Werte gegen den Host
 geprueft, wo es dort ein Werkzeug gibt (sum, rev, uniq, diff, bc: GNU), sonst von Hand.  `ls -l` liegt in `work/ls_l.txt` (nicht verglichen: Groessen aendern sich bei jedem Neubau).
 Ergebnis: **v7erg1 gleich (73 s), v7erg2 gleich (124 s)**; `ls -l` zeigt alle Dateien mit Datum `Jan 1 1987`.  Pytest-Wacht: `tests/test_erg.py::test_v7erg_abnahme` (Marke `gast`; ueberspringt ohne Emulator/Abbilder).
@@ -76,7 +76,7 @@ Befunde der Abnahme:
 ```
 export K1520EMU=/home/olliy/projects/a5120emu
 for n in $(ls userspace/ergaenzung); do python3 -I tools/userspace/erg.py bau $n; done   # oder erg.py alles ...
-python3 -I tools/disks/bau_alle.py --v7erg [--ueberschreiben]     # disks/gebaut/a5120_mutos8000_v7erg{1,2}_{fm,mfm}.hfe
+python3 -I tools/disks/bau_alle.py --v7erg [--ueberschreiben]     # mutos-plus/disks/gebaut/a5120_mutos8000_v7erg{1,2}_{fm,mfm}.hfe
 python3 -I tools/userspace/erg_abnahme.py                          # Abnahme beider Disketten im Gast
 ```
 `bau_v7erg.py` liest `tools/disks/bauangaben_v7erg{1,2}.yaml` (Schluessel `bin:` und `lib:`), nimmt nur `userspace/ergaenzung/NAME/work/bau/NAME.bin` und die Lib-Dateien aus `erg.LIBDATEIEN`

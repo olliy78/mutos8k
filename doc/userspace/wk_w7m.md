@@ -1,6 +1,6 @@
 # W7m: as: Aktionen 61..165 des Parsers
 
-Ergebnis: in `userspace/as/as.y` sind alle Faelle des Schalters 65CE (yyparse) eingetragen; die Regeln 166..171 haben im Original keinen Fall (nur `$$ = $1`).  Aktionen 1..60 stammen aus W7l.  Regeln ohne Fall (Standardsprung 09C4) bleiben leer.  `as_y.c` neu mit dem Gast-yacc; `as_grammatik.py --check`: alle 8 Tabellen EQUAL (gemessen).
+Ergebnis: in `mutos8000/userspace/as/as.y` sind alle Faelle des Schalters 65CE (yyparse) eingetragen; die Regeln 166..171 haben im Original keinen Fall (nur `$$ = $1`).  Aktionen 1..60 stammen aus W7l.  Regeln ohne Fall (Standardsprung 09C4) bleiben leer.  `as_y.c` neu mit dem Gast-yacc; `as_grammatik.py --check`: alle 8 Tabellen EQUAL (gemessen).
 
 ## Lesart (gemessen aus as.lst)
 
@@ -20,4 +20,4 @@ Vorher 3031 gleiche von 5891 Befehlen, 539 Differenzbloecke (gebaut 4129 Befehle
 
 ## Offen
 
-Stubs, die der Parser aufruft: f2dac, f2dcc, f2e38, f3844, f404a, f3fd6, f40a4, f4372, f43ae, f3e9e, f167a, f19da, f1a1e, f1938, f1ab6.  Test `test_bau_alle_kennt_genau_die_fertigen_disketten` schlaegt im Worktree fehl (kein `disks/gebaut`), unabhaengig von dieser Aenderung (nicht gegen main geprueft).
+Stubs, die der Parser aufruft: f2dac, f2dcc, f2e38, f3844, f404a, f3fd6, f40a4, f4372, f43ae, f3e9e, f167a, f19da, f1a1e, f1938, f1ab6.  Test `test_bau_alle_kennt_genau_die_fertigen_disketten` schlaegt im Worktree fehl (kein `mutos8000/disks/gebaut`), unabhaengig von dieser Aenderung (nicht gegen main geprueft).

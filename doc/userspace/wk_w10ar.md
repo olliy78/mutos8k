@@ -7,7 +7,7 @@ Stand 2026-12-07.  Vorgaenger: `wk_w10aq.md`.  Branch `us-wk-w10ar`.
 mt war ohne c2x-Arbeit schon gleich (4326/4326, nur nie in die Liste eingetragen).
 
 ## Aenderungen
-1. **Variante `c2xc1` (Gruppe 1/M/H, eigenes Modul `userspace/c2/c2x_c1/c26.c`)**: die Gruppe 1 aus W10ao (R62, R48) ist aus `c20.c` ausgelagert (`c20.o` sprengte
+1. **Variante `c2xc1` (Gruppe 1/M/H, eigenes Modul `mutos8000/userspace/c2/c2x_c1/c26.c`)**: die Gruppe 1 aus W10ao (R62, R48) ist aus `c20.c` ausgelagert (`c20.o` sprengte
    mit den neuen Regeln die Symboltabelle von `as`, *symbol table overflow*; wie `c22.c`-`c25.c`), `c2gegen.py var` kopiert sie als `c26.c`.
    * Buchstabe `1` (`xc1pass`): R61 (cmp), R35-R37 (dcheck), R46 samt langem Teil, R47, R48 in der allgemeinen Form (icheck), R67, R8, R9 (getty).
      R66 (dd: kein `djnz` hinter `ldb @r2,rl3`) ist eine Bedingung in `addsob` (`c21.c`, nur unter `C2X_C1`).  Ein Gruppenschalter gilt fuer alle Regeln;

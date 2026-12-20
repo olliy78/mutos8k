@@ -1,6 +1,6 @@
 # W7l: Aktionen 1..60 des `as`-Parsers
 
-Ergebnis: in `userspace/as/as.y` sind die Aktionen der Regeln 1..60 aus dem Schalter 65CE (yyparse 0030) eingetragen; 61..171 bleiben Platzhalter.  `as_y.c` neu mit dem Gast-yacc erzeugt; `as_grammatik.py --check`: alle 8 Tabellen EQUAL (gemessen).
+Ergebnis: in `mutos8000/userspace/as/as.y` sind die Aktionen der Regeln 1..60 aus dem Schalter 65CE (yyparse 0030) eingetragen; 61..171 bleiben Platzhalter.  `as_y.c` neu mit dem Gast-yacc erzeugt; `as_grammatik.py --check`: alle 8 Tabellen EQUAL (gemessen).
 
 ## Lesart (gemessen aus as.lst)
 

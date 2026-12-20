@@ -7,7 +7,7 @@ Unsicherheitenliste dahinter ist mit dem Stand je Punkt versehen.
 
 ## Was der `as` ist (belegt)
 
-Aus den Zeichenketten von `bin/as` (35 814 B, `disks/original/a5120_mutos8000_best_usr.zip`, `dateien/bin/as`):
+Aus den Zeichenketten von `bin/as` (35 814 B, `mutos8000/disks/original/a5120_mutos8000_best_usr.zip`, `dateien/bin/as`):
 **Zilog `PLZ/ASM - ASSEMBLER V 1.0`**, ein yacc/lex-Assembler (`yacc stack overflow`, `plzlex`, `wrong end of module`,
 `wrong END of procedure`).  Es ist also **nicht** die Zilog-Assembler-Syntax von `z8kasm`, sondern die PLZ/ASM-Modulsprache
 mit `module` / `constant` / `global` / `internal` / `external` / `procedure` / `entry` / `end`.
@@ -27,7 +27,7 @@ Direktiven `$N $NONSEG $NONSEGMENTED $E $EVEN $ABS $R $REL $S $SECTION $F $SDEFA
 
 ## Aus `cc -S` belegt (Probe K1/K3)
 
-Belegmaterial: `userspace/probe/p1.s` (3166 B, aus `p1.c`: Zuweisungen, Schleifen, `switch`, Strukturen, `long`, `char`, Zeiger auf Funktion)
+Belegmaterial: `mutos8000/userspace/probe/p1.s` (3166 B, aus `p1.c`: Zuweisungen, Schleifen, `switch`, Strukturen, `long`, `char`, Zeiger auf Funktion)
 und `t1.s` (Probe K1, `doc/werkzeugkette/k1_cc_im_gast.md`).  `p2.s` ist **abgeschnitten** (1090 B, endet mitten in `main` bei `sub SP,#%2C`,
 `cc` meldet keinen Fehler; `printf`/`fopen`/`static`-Variable) -- gebrauchbar als Beleg fuer `$DATA`/`$SECTION`/`$CODE` und die Kopfzeilen, nicht fuer Vollstaendigkeit.
 
@@ -142,5 +142,5 @@ Belegt (Bytes gegen Erwartung):
 ## So wird der Dialekt gemessen (K4, erledigt)
 
 `z8kdis --format as ... > kernel.s`, Quelldiskette mit dem DiskTool (`create`/`put`) bauen, im Gast `as kernel.s` und `ld`
-(Rezept `userspace/probe/cc_probe.dbg`; ~1 Min. Maschinenzeit je Kleinstdatei, ein 36-KB-Kernel deutlich laenger).
+(Rezept `mutos8000/userspace/probe/cc_probe.dbg`; ~1 Min. Maschinenzeit je Kleinstdatei, ein 36-KB-Kernel deutlich laenger).
 Jede Ablehnung des `as` wird hier unter "belegt" nachgetragen und `asQuelle()` angepasst; bytegleich zum Abbild heisst: Dialekt stimmt.

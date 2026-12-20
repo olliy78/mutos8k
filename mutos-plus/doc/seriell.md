@@ -14,7 +14,7 @@ Dieser Abschnitt 1 ist AP **L0 (Bestand)**; keine Aenderung, kein Gastlauf (die 
 * **Empfang:** ein Zeichen von der seriellen Leitung geht **nicht** ueber den Speicher: `EING_ZEICHEN` gibt es mit `OUT (0ACH),A` und den Vektor mit `OUT (0ADH),B` an den Z8000 (`mutoscpa.mac:1442`), `tcrint` im Kernel
   bekommt das Zeichen im Argument (`ch >> 8`).  Kein fester Speicherort.
 * **Suche** (*gemessen* mit `rg`, 2026-12-17): die Adressen aller Objekte (D26A, D2A2, D3E2, D416, D516, D540, D558, D566 im Original und im Plus-Kernel vor Plan 61 M0b; E53A .. E836 seit M0b) und die Namen `ttyhw|ttyobuf|lpbuf|lpmbx|fdmbx|fdbuf|fdu`
-  kommen in `mutos_io/` (beide Fassungen `mutosio.mac`, `mutoscpa.mac`), `mutos_io/cpa/src/m8kboot.mac`, `tests/`, `tools/`, `userspace/` **nicht** vor -- ausser in den Werkzeugen, die die Adressen aus `abs.s`
+  kommen in `mutos_io/` (beide Fassungen `mutosio.mac`, `mutoscpa.mac`), `mutos-plus/mutos_io/src/m8kboot.mac`, `tests/`, `tools/`, `userspace/` **nicht** vor -- ausser in den Werkzeugen, die die Adressen aus `abs.s`
   lesen (`tools/plus/seg0karte.py`, `tests/test_plus_seg0.py`).  Die Messung von Plan 61 M0b (Boot, Stufe 1-3 und `test_plus_cpa*` gruen mit dem verlegten Block) bestaetigt es im Lauf.
 * **Folge fuer L1:** der feste Block darf schrumpfen und wandern; es gibt nichts, das auf einer Adresse bleiben muesste.  Fest bleiben nur das Wort 0006, die Tabelle EB80 (`M8KBOOT`) und `u` bei FC00.
 
@@ -51,9 +51,9 @@ Quelle: `../a5120emu/doc/design/06_k8025_ass.md` (§1, §9, §10) und `19_seriel
 Folgerung fuer L2: Senden ueber **52H/53H** fuer Einheit 2 mit eigenem Auftragsblock, eigener Tx-Interruptbehandlung (`ISR_SIO_B_TX` setzt Tx-Reset auf **53H**), eigene Fertigmeldung `TTY2_FERTIG`;
 `QUEUE_TTY3`/`EING_TTY3`/`TTY3_AUS`/`DCB6` werden mit `tty3 aus` im Kernel nie angesprochen und koennen bleiben.
 
-### 1.4 Rohbetrieb und 8 Bit im tty-Treiber (*abgeleitet*, `kernel/c/tty.c`, `tty2.c`, `h/tty.h`)
+### 1.4 Rohbetrieb und 8 Bit im tty-Treiber (*abgeleitet*, `mutos-plus/kernel/c/tty.c`, `tty2.c`, `h/tty.h`)
 
-* **Modi des V7-Treibers vorhanden:** `RAW` (040), `CBREAK` (02), `TANDEM` (01), `ODDP` (0100), `EVENP` (0200), `ECHO`, `CRMOD`, `XTABS` ... (`kernel/h/tty.h:145-155`), gesetzt ueber `stty`/`TIOCSETP`
+* **Modi des V7-Treibers vorhanden:** `RAW` (040), `CBREAK` (02), `TANDEM` (01), `ODDP` (0100), `EVENP` (0200), `ECHO`, `CRMOD`, `XTABS` ... (`mutos-plus/kernel/h/tty.h:145-155`), gesetzt ueber `stty`/`TIOCSETP`
   (`ttioccomm` im `tcioctl`); Vorgabe beim ersten Oeffnen `t_flags = 0x518`, `t_state = 0x14` (`tcopen`).
 * **Eingang** (`ttyinput`, `tty2.c:404`): `c &= 0377; if ((t_flags & RAW) == 0) c &= 0177;` -- im Rohbetrieb bleiben **alle 8 Bit** erhalten, ausserhalb wird das Paritaetsbit abgeschnitten.  Im Rohbetrieb gibt es
   keine Zeilenbearbeitung, kein `^S/^Q` (die Zeichen gehen als Daten durch), `ttread` liefert, was da ist (`t_rawq`).
@@ -109,14 +109,14 @@ Leitungen werden ueber `M8KCFG` eingestellt.  *Abgeleitet* aus `m8kboot.mac` (Pa
   fuer CTC 59H (`INIT_SIO` programmiert heute nur 5AH); dazu die Kanal-B-Sende- und -Tx-Interruptbehandlung aus 1.3 (Auftrag ueber 52H/53H, Tx-Reset `28H` nach 53H) -- das alles in Segment 9000H/9400H, dessen Platz
   zu messen ist (`plan 61 §4`: "45 B in 9000H" frei; *Annahme*, reicht fuer die Registerwerte, fuer eine zweite Sendeschleife kaum -- sonst Verlagerung in ein anderes Segment).
 * **`M8KCFG`** (`m8kcfg.mac`): Dialog je Leitung (Baudrate, Datenbits, Paritaet, Handshake; tty1: RTS/CTS aus/ein, tty2: XON/XOFF), Kodierung in die Registerwerte (`CFG_SERIAL` kopiert sie nur), `Version` unveraendert (`CFGVER` 1,
-  Laenge steuert die Faehigkeit), `doc/plus/m8kcfg_bedienung.md` erweitern; Test `tests/test_plus_cpa_lader.py` (19 Tests Patchblock/Dialog) um die neuen Felder erweitern.
+  Laenge steuert die Faehigkeit), `mutos-plus/doc/m8kcfg_bedienung.md` erweitern; Test `tests/test_plus_cpa_lader.py` (19 Tests Patchblock/Dialog) um die neuen Felder erweitern.
 * **getty/`/etc/ttys`** (L3): `tty1` und `tty2` je eine Zeile mit `getty`, Knoten `/dev/tty2` (Major 0, Minor 2) auf der Wurzel; der Drucker braucht nichts davon.
 
 ## 2. Umsetzung L2 und L3 (2026-12-18)
 
 ### 2.1 L2: tty2 in `mutoscpa` (SIO A33 Kanal B)
 
-* **Was geaendert ist** (`mutos_io/cpa/src/mutoscpa.mac`, `m8kboot.mac`, `m8kcfg.mac`, `build.py`): `TTY2_AUS` sendet ueber Kanal B (`SIOB_SENDEN`/`SIOB_BYTE`, Ports 52H/53H, eigener Auftragszustand `V_SIOB_*`,
+* **Was geaendert ist** (`mutos-plus/mutos_io/src/mutoscpa.mac`, `m8kboot.mac`, `m8kcfg.mac`, `build.py`): `TTY2_AUS` sendet ueber Kanal B (`SIOB_SENDEN`/`SIOB_BYTE`, Ports 52H/53H, eigener Auftragszustand `V_SIOB_*`,
   `ISR_SIO_B_TX` mit eigenem Rueckruf), `INIT_SIO` programmiert CTC A34 Kanal 1 (Port 59H, Zeitkonstante `SIO_TC2`); `CFG_SERIAL` setzt `TAB_SIO_B` (WR3/WR4/WR5) und `SIO_TC2`; `M8KBOOT` kopiert die
   Block-Bytes 47..50 nach `CFGTAB+18..21` (nicht nach +16/+17: das sind Zellen von `M8KBOOT`); `M8KCFG` fragt drei neue Werte (tty2 Baudrate, Datenbits, Paritaet) und schreibt die belegte Laenge 51; aeltere
   Bloecke (31, 40, 47) werden beim Lesen mit den Standardwerten (9600 7O1) aufgefuellt.  tty1 und der Drucker sind unveraendert (Bytes 40..46).  Die Abweichung von der Plan-Annahme "47..50" gibt es nicht: die Bytes
@@ -197,8 +197,8 @@ inkompatibel aendern (Entscheidung des Eigentuemers 2026-12-18); mutoscpa unters
   Rueckdruck ohne neuen Nachrichtentyp; der Ring (511) und bei tty1 RTS nehmen den Rest.
 * **Befunde auf dem Weg:**
   (a) Mit dem EM-Bus im Besitz der U880 liest `LD A,(8000H)` den EM-Speicher (00H): die Puffer `BUF_RX` duerfen nicht unter 9000H liegen (gemessen mit Marken in `MEL_DATEN`);
-  (b) `tty2.c` wird ohne `-DPLUSCFG` uebersetzt (`kernel/plus/Makefile`): Haken dort bleiben wirkungslos, deshalb liegen alle in `tty.c`;
-  (c) der Kernel braucht fuer neue BSS-Objekte einen Eintrag in `kernel/plus/bss.s` (`lk` prueft die Summe) und die Summe muss unter 17 000 B bleiben (`tests/test_plus_kopt.py`): `ttyrx` 28 B und `ttyibuf` 128 B (2 Leitungen zu 64 B);
+  (b) `tty2.c` wird ohne `-DPLUSCFG` uebersetzt (`mutos-plus/kernel/asm/Makefile`): Haken dort bleiben wirkungslos, deshalb liegen alle in `tty.c`;
+  (c) der Kernel braucht fuer neue BSS-Objekte einen Eintrag in `mutos-plus/kernel/asm/bss.s` (`lk` prueft die Summe) und die Summe muss unter 17 000 B bleiben (`tests/test_plus_kopt.py`): `ttyrx` 28 B und `ttyibuf` 128 B (2 Leitungen zu 64 B);
   (d) `getty` schreibt mit gerader Paritaet (Bit 7 gesetzt): auf einer 8-Bit-Leitung sieht der Host `login:` mit gesetztem Bit 7.
 * Die Schleife `RZ_SCHL` oeffnet die Interrupts zwischen zwei Zeichen (`DI`/`EI` je Zeichen): 64 Zeichen mit DI am Stueck sperren die SIO 4 ms und liefern Ueberlaeufe.
 * Zaehler `V_CPUSH` / `V_CPOP` (Zeichen in die Ringe / als Block an den Kernel) als Diagnose in Segment BF40H.

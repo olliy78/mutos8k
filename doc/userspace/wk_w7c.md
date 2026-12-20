@@ -2,7 +2,7 @@
 
 Alles *gemessen*, ausser wo *Annahme* steht.  **Der Bau ist nicht gelinkt**: `pipeline.py alles as ...` lief ueber 2 Stunden und wurde abgebrochen (Ursache siehe 4).
 
-## 1. Quellen (`userspace/as/`)
+## 1. Quellen (`mutos8000/userspace/as/`)
 `link.txt` (Reihenfolge = Adressfolge im Original): `as_y.c as_lex.c as_misc.c as_code.c as_main.c as_expr.c as_dir.c as_tab.c`; `as.h` (Strukturen, externe Variablen), `as_tabd.h` (erzeugt, 2).
 `as_y.c` ist die eingecheckte Gast-yacc-Ausgabe von `as.y` (W7b), unveraendert.  Funktionsreihenfolge aus `v7zuordnung.txt` (plus `35EC`); die Modulgrenzen sind *Annahme* (gemessen nur die Reihenfolge; Daten-Layout und `csv`-Funktionen erlauben keine Grenze):
 `as_lex` 09D4-1626, `as_misc` 167A-1BDA, `as_code` 1C0C-31BA, `as_main` 322C-35FE, `as_expr` 3620-3AC8, `as_dir` 3B78-43AE, `as_tab` 43C6-48A4 (Tabellen und Daten stehen im Original vor `43C6`, daher dort).
@@ -25,7 +25,7 @@ Sonde (`uspace.gast_bauen`, drei Sitzungen parallel, Frist 5e9): `as_lex.c + as_
 *Annahme* zur Ursache, ungeprueft: die 171 gleichlautenden leeren `case`-Zweige (`{ /* action N */ } break;`) im `yyparse` fuehren in `c1`/`c2` zu einer Endlosschleife oder extrem langsamer Zweigoptimierung; `cpy.c` (cpp) hat nichtleere Aktionen.
 
 ## 5. Naechste Schritte
-1. `as_y.c` bisektieren (Sonde wie oben, je Variante eine Sitzung, Frist 5e9): (a) `cc -S` statt `-c` (welcher Durchlauf), (b) `yyparse` ohne die Aktionen/mit nichtleeren Aktionen, (c) ohne `# line`-Zeilen.  Falls die leeren Zweige schuld sind: Aktionen mit je einem Dummy-Ausdruck fuellen (Regenerierung ueber `erg_yacc.py userspace/as/as`, Tabellen muessen wortgleich bleiben: `as_grammatik.py --check`).
+1. `as_y.c` bisektieren (Sonde wie oben, je Variante eine Sitzung, Frist 5e9): (a) `cc -S` statt `-c` (welcher Durchlauf), (b) `yyparse` ohne die Aktionen/mit nichtleeren Aktionen, (c) ohne `# line`-Zeilen.  Falls die leeren Zweige schuld sind: Aktionen mit je einem Dummy-Ausdruck fuellen (Regenerierung ueber `erg_yacc.py mutos8000/userspace/as/as`, Tabellen muessen wortgleich bleiben: `as_grammatik.py --check`).
 2. Danach ein Gesamtbau, Befehlsvergleich der Rahmenfunktionen, Datensegment (`706E..8A52`) gegen das Abbild (Zeigerworte nach Namen normalisiert, da die Stubs Zeichenketten der uebrigen Funktionen weglassen).
 3. `yyparse` des Originals ruft `fprintf(stderr, ..)` statt `printf` und `3AB6`/`0AA8`: `as_y.c` ist also nicht der Original-Text von `yaccpar` (Debug-Zeilen) -- bei der Textgleichheit beachten.
 

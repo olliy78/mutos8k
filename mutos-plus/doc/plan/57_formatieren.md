@@ -1,6 +1,6 @@
 # Plan 57: Disketten unter MUTOS formatieren (`mutos-plus`)
 
-Stand 2026-12-10 (Umsetzung F0-F6, Technik und Messwerte: `doc/plus/formatieren.md`).  Wunsch des Projektinhabers: Formatieren im laufenden System statt Neustart mit dem UDOS-Programm.  Nach Plan 54 (K6.5, K8, K9) und Plan 58.
+Stand 2026-12-10 (Umsetzung F0-F6, Technik und Messwerte: `mutos-plus/doc/formatieren.md`).  Wunsch des Projektinhabers: Formatieren im laufenden System statt Neustart mit dem UDOS-Programm.  Nach Plan 54 (K6.5, K8, K9) und Plan 58.
 **Nummerierung nach Plan 54c (K9):** "Format 0" und "Format 1" des Grobplans heissen jetzt **Typ 1/2** (MUTOS einseitig 77 Spuren: Typ 1 = Spur 0..76 je 26x128, Typ 2 = Spur 0 26x128 mit Etikett, Spur 1..76 8x512) und **Typ 3** (WEGA 9x512, 80 Zylinder doppelseitig).
 Aussagen: *gelesen* aus den Dokumenten des Emulatorprojekts bzw. den Quellen, nichts davon hier erprobt.
 
@@ -38,10 +38,10 @@ Aussagen: *gelesen* aus den Dokumenten des Emulatorprojekts bzw. den Quellen, ni
 
 | AP | Stand | Ort |
 |----|-------|-----|
-| F0 | erledigt | `doc/plus/formatieren.md` F0 |
-| F1 | erledigt (MFM 9x512, 26x128 im Emulator) | `versuche/plus_cpa/fmtrk.inc`, `tests/test_plus_cpa_f1.py` |
-| F2 | erledigt: Segment `B936H` im Stackbereich (Stack 2,4 KB), 9400H +8 B ausgeglichen | `doc/plus/formatieren.md` F2 |
+| F0 | erledigt | `mutos-plus/doc/formatieren.md` F0 |
+| F1 | erledigt (MFM 9x512, 26x128 im Emulator) | `mutos-plus/versuche/cpa/fmtrk.inc`, `tests/test_plus_cpa_f1.py` |
+| F2 | erledigt: Segment `B936H` im Stackbereich (Stack 2,4 KB), 9400H +8 B ausgeglichen | `mutos-plus/doc/formatieren.md` F2 |
 | F3 | erledigt | `mutoscpa.mac` (`FMT_CMD`), Richtungsbyte 2 |
-| F4 | erledigt: `rkioctl` (Plus-Kernel), Sperre ueber `rkmnt` | `kernel/c/rk.c` |
-| F5 | erledigt | `userspace/ergaenzung/format` |
+| F4 | erledigt: `rkioctl` (Plus-Kernel), Sperre ueber `rkmnt` | `mutos-plus/kernel/c/rk.c` |
+| F5 | erledigt | `mutos-plus/userspace/ergaenzung/format` |
 | F6 | erledigt: Typ 1/2/3, FM und MFM | `tests/test_plus_cpa_f5.py` |

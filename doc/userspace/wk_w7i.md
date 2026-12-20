@@ -14,7 +14,7 @@ Fortsetzung von `wk_w7h.md`.  *Gemessen* = Bau (`pipeline.py alles as --c2emu --
 
 ## 2. Messung
 
-* Bau 2 (mit allen Korrekturen): text 13972 / data 12412 / bss 17724; `--check as`: OK; `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, `disks/gebaut` fehlt im Worktree; wie W7g/W7h).
+* Bau 2 (mit allen Korrekturen): text 13972 / data 12412 / bss 17724; `--check as`: OK; `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, `mutos8000/disks/gebaut` fehlt im Worktree; wie W7g/W7h).
 * Befehlszahlen der Pipeline: W7h gebaut 2421, passend 1248 (1232 ohne c2-Modell), 288 Bloecke.  W7i Bau 1: gebaut 2830, passend 1130 (1125), 265 Bloecke; **Bau 2: gebaut 2866, passend 1207 (1229 ohne Modell), 279 Bloecke**.
 * **Die Kennzahl ist hier nicht aussagekraeftig:** die Karte des gebauten Abbilds (`neu_c2.k`) entsteht aus `--vorschlaege` und erreicht Funktionen ohne Aufrufer nicht; `yyparse` ist noch ein Stub, also sind `opmatch`, `opclass`, `oppush`, `opreg`, `opmask` (und teilweise `symout`) im gebauten Listing nur `DW`-Zeilen und werden nicht gezaehlt (Karte enthaelt ausserdem falsche Einstiege wie `code 00CA`).  Pruefung von Hand: Karte aus den Bytes `5F00 366E` (`CALL csv`) als Funktionsanfaenge + `z8kdis`; danach sind `swabw`, `oflush`, `oflall` (Bau 2) Befehl fuer Befehl gleich (Verhaeltnis 1.00), `owrite` und `symout` bis auf die unten genannten Stellen gleich.  Die Handpruefung fuer die uebrigen Funktionen scheiterte an der Karte (Sprungtabellen fehlen), bleibt *Annahme*.
 

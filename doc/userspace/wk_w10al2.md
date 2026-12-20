@@ -7,7 +7,7 @@ Alle 35 Bloecke sind erklaert und behoben: 29 durch die ed-Regeln R80-R89/R91 de
 44 B Textdifferenz (Adressen) und verschwinden mit ihr.  Die 40 bisher gleichen Programme: siehe Abschnitt Abnahme.**
 
 ## Analyse (Host, vor dem Bau)
-Eingabe: `userspace/c2/work/gegen/ed/ed.s` (Ausgabe des ausgelieferten c2 auf dem c1-Text von ed), Modell `c2_emu_s(..., ed=True)` gegen `ed=False` (nur allgemeine Regeln = das,
+Eingabe: `mutos8000/userspace/c2/work/gegen/ed/ed.s` (Ausgabe des ausgelieferten c2 auf dem c1-Text von ed), Modell `c2_emu_s(..., ed=True)` gegen `ed=False` (nur allgemeine Regeln = das,
 was c2x ohne die neue Gruppe liefert).  Der Unterschied sind genau die Hunks von R80-R91; jeder der 35 Bloecke des Berichts (`vergleich ed --ist neu_x`, vor der Aenderung) gehoert dazu:
 
 | Block (Adresse im Original) | Muster | Regel | Status |
@@ -25,11 +25,11 @@ was c2x ohne die neue Gruppe liefert).  Der Unterschied sind genau die Hunks von
 | 123A, 124E, 12E0, 12E6 (je `PUSH @R15,#addr`), 15EA, 1EE4 (`OUT`-Fehldeutung der Karte) | Adressen, Folge der 44 B Textdifferenz | -- | verschwinden mit R80-R91 |
 | main(), Schleife `while (..) switch` | Test oben statt gedreht (R90) | x4cnt (W10ak2) | im Bau schon richtig (kein Block in den 35) |
 
-Quellform (V7-Text in `userspace/ed/`): nicht untersucht ueber das hinaus, was `doc/userspace/cmd_s3b6.md` festhielt (3 Quellabweichungen, schon in der Quelle).  Annahme: R80-R91 sind Modell
+Quellform (V7-Text in `mutos8000/userspace/ed/`): nicht untersucht ueber das hinaus, was `doc/userspace/cmd_s3b6.md` festhielt (3 Quellabweichungen, schon in der Quelle).  Annahme: R80-R91 sind Modell
 des alten c2 mit schwachen Belegen (1-2 Stellen je Regel), keine Quellform erklaert sie; ein Quelltest haette je einen 8-Minuten-Gastbau gekostet.  Offen, falls man die Regeln loswerden will.
 
 ## Aenderungen
-1. `userspace/c2/c2x_ed/c22.c` (neu, **eigenes Modul**, nur in der Variante `c2xed`): `xedpass()` = knotenweise Fassung von `c2_ed_s` (R80-R89, R91; gleiche Bedingungen, gleiche Reihenfolge).
+1. `mutos8000/userspace/c2/c2x_ed/c22.c` (neu, **eigenes Modul**, nur in der Variante `c2xed`): `xedpass()` = knotenweise Fassung von `c2_ed_s` (R80-R89, R91; gleiche Bedingungen, gleiche Reihenfolge).
    Zustand des Modells (`mir`) = `xemm[32]`/`xemo[32]`: Slot 0-15 Wort-Register, 16-31 Long-Paare, Text des Speicheroperanden und Herkunft (Laden/Speichern/Bytespeichern).  Je Regel eine kurze
    Funktion (`xe82`, `xe84`, `xe85`, `xecp` = R86+R81, `xe88`, `xe89`, `xe87`, `xeld` = R80 samt Buchfuehrung, `xewrt`); keine neue Allokation ausser `copy()` des neuen Operandentexts und `xins()`
    (Knoten) an den Regelstellen.
@@ -70,7 +70,7 @@ Die Grundvariante und die fuenf anderen Binaries sind **nicht neu gebaut** (Quel
   `xpush ed --spezial` (Modell mit R80-R91): **EQUAL**; der Text von c2xed und das Modell unterscheiden sich nur in den Schleifenlabelnummern (L12 gegen L9003 im Modell-R90, gemessen: gleiche
   Befehlsfolge nach Umnummerierung); `xpush --spezial` vergleicht ed deshalb jetzt nach `relabel()`.  (mkfs hat mit `--spezial` weiter seine Luecke, wie in W10ag.)
 * `xccalle` (alle 41: die 40 aus W10al plus ed, dann `as`): **41 von 41 BYTE-IDENTICAL**, `as` (mit `S`) 4140 von 5891 Befehlen, 725 Bloecke -- unveraendert.  Einzelwerte: ed 11456/11456.
-* `c2gegen.py tokcheck` OK (c20.c f52f21b0..., c21.c b23c00a0...).  `pytest -q -m "not gast"`: 216 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `disks/gebaut`, Umgebung),
+* `c2gegen.py tokcheck` OK (c20.c f52f21b0..., c21.c b23c00a0...).  `pytest -q -m "not gast"`: 216 gruen, 1 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten`: Worktree ohne `mutos8000/disks/gebaut`, Umgebung),
   4 uebersprungen.
 
 ## Budget

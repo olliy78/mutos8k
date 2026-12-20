@@ -9,8 +9,8 @@ Aussagen sind *gemessen* (mit Befehl), *abgeleitet* (mit Fundstelle) oder *Annah
 ### 1.1 Vorhandene Kerneltests
 
 Zaehlung *gemessen* (`rg -c '^def test_' tests/test_plus_*.py`): 27 Dateien `tests/test_plus_*.py` mit zusammen 157 Testfunktionen.
-Alle Gasttests tragen die Marke `gast` (Emulator noetig, sonst Skip/Exit 77).  Dauerangaben stammen aus Docstrings und `doc/plus/cpa.md`,
-`doc/plus/gastbau.md` (dort jeweils mit Datum); "nicht vermerkt" heisst: in Tests und Doku steht keine Einzelmessung.
+Alle Gasttests tragen die Marke `gast` (Emulator noetig, sonst Skip/Exit 77).  Dauerangaben stammen aus Docstrings und `mutos-plus/doc/cpa.md`,
+`mutos-plus/doc/gastbau.md` (dort jeweils mit Datum); "nicht vermerkt" heisst: in Tests und Doku steht keine Einzelmessung.
 
 Boot-Arten (*abgeleitet* aus den Docstrings und den Aufrufen `gast_as.gast_befehle` / `cpa_lauf` / `cpa.lauf_dbg`):
 
@@ -46,7 +46,7 @@ Boot-Arten (*abgeleitet* aus den Docstrings und den Aufrufen `gast_as.gast_befeh
 | `test_plus_cpa_acht.py` | 3-Laufwerks-Variante (8"-FM): Systemdiskette, `M8KBOOT`, FM-Diskette als Einheit 3 (jede Datei gleich der MFM-Zwilling), **Wurzel im 8"-Laufwerk mit Arbeitstests b1..b11, pp, pi, pf**, Typ 3 im 8"-Laufwerk abgelehnt | C | nicht vermerkt (Gruppe k65+k66+acht: 1498 s) | Original + Plus |
 | `test_plus_cpa_f5.py` | **Formatieren aus MUTOS** (`format /dev/rrkN` -> `ioctl` -> Mailbox Richtung 2): MFM Typ 1/2/3, FM Typ 1/2; `mkfs`, `cp`, `cmp`, Ablehnungen (eingehaengt, Wurzel) | C | nicht vermerkt | Plus (`rkioctl`) |
 | `test_plus_cpa_lang.py` | **Langtest ueber CP/A**: Originalkernel, Arbeitstests b1..b11, pp, pi, pf, `bewerten` | C | 156,9 s (gemessen 2026-11-18, `cpa.md` 42); Docstring ~3 Min.; Marke `K1520_PLUS=1` | Original |
-| `test_plus_selbstbau.py` | **Selbstbau-Waechter**: 11 Hosttests (Makefile gegen `kernel/plus`, ASCII, feste Adressen, `bewerten` trennt gut/schlecht, `wakeup` neu) + **Fixpunkt** (`-k lang`: Lauf 1 baut K1, Lauf 2 bootet K1 und baut K2, `cmp` K1 = K2, Arbeitstests) | Host / U | Fixpunkt 1690 s (gemessen, `gastbau.md` 7), Marke `K1520_PLUS=1` | Original -> Plus |
+| `test_plus_selbstbau.py` | **Selbstbau-Waechter**: 11 Hosttests (Makefile gegen `mutos-plus/kernel/asm`, ASCII, feste Adressen, `bewerten` trennt gut/schlecht, `wakeup` neu) + **Fixpunkt** (`-k lang`: Lauf 1 baut K1, Lauf 2 bootet K1 und baut K2, `cmp` K1 = K2, Arbeitstests) | Host / U | Fixpunkt 1690 s (gemessen, `gastbau.md` 7), Marke `K1520_PLUS=1` | Original -> Plus |
 
 Ganze Suite `tests/test_plus_cpa*.py` in einem Durchgang: 143 bestanden, 1 uebersprungen, 91:09 Min. (gemessen 2026-12-09, `cpa.md` 483).
 Fuenf Gruppen parallel: 1216 s / 1498 s / 2961 s (`cpa.md` 632).
@@ -108,15 +108,15 @@ Fuer die Tests des Plans 60 (*gemessen* gegen die Listen oben):
 
 * **Vorhanden auf den Originaldisketten:** `icheck`, `dcheck`, `ncheck`, `clri`, `mkfs`, `mknod` (alle `cmd:etc/`), `dd`, `df`, `cp`, `cmp`, `ps`, `pstat`, `kill`, `chmod`, `chown`, `ln`, `mv`, `rm`, `mkdir`, `pwd`, `od`, `wc` (`cmd:bin/`), `stty`, `sync`, `date`, `mount`, `umount`, `login`, `getty`, `init`, `sh` (`root`), `cc`, `as`, `ld` (`usr`).
 * **Nicht auf den Originaldisketten:**
-  * `su`: nicht vorhanden; nur als V7-Ergaenzung `userspace/ergaenzung/su/fertig/su.bin` (Quelle `original/unix-v7/usr/src/cmd/su.c`).  Ein zweiter Benutzer existiert ohnehin nicht: `etc/passwd` der Wurzeldiskette enthaelt nur `root::0:1::/:` (gemessen, Rest sind Leerzeilen).  Plan 60 §8.2 (zweiter Benutzer ueber `setuid()` im Testprogramm) bleibt damit der einzige Weg.
-  * `fsck`: nur `userspace/ergaenzung/fsck/fertig/fsck.bin` (Plan 45/56); wird in `test_plus_cpa_k64.py` bereits eingespielt.  Auch nicht auf `v7erg1`/`v7erg2` (Liste in `doc/userspace/erg_e6.md`).
+  * `su`: nicht vorhanden; nur als V7-Ergaenzung `mutos-plus/userspace/ergaenzung/su/fertig/su.bin` (Quelle `original/unix-v7/usr/src/cmd/su.c`).  Ein zweiter Benutzer existiert ohnehin nicht: `etc/passwd` der Wurzeldiskette enthaelt nur `root::0:1::/:` (gemessen, Rest sind Leerzeilen).  Plan 60 §8.2 (zweiter Benutzer ueber `setuid()` im Testprogramm) bleibt damit der einzige Weg.
+  * `fsck`: nur `mutos-plus/userspace/ergaenzung/fsck/fertig/fsck.bin` (Plan 45/56); wird in `test_plus_cpa_k64.py` bereits eingespielt.  Auch nicht auf `v7erg1`/`v7erg2` (Liste in `doc/userspace/erg_e6.md`).
   * `sleep`, `nice` (Befehl), `touch`, `tee`, `grep`, `sed`, `find`, `sort`, `tail`, `uname`, `test`, `time`, `tty`: nur als V7-Ergaenzung (`userspace/ergaenzung/*`; `v7erg1`/`v7erg2` tragen laut `erg_e6.md` einen Teil davon); auf den Originaldisketten fehlen sie.
 * Kernelnahe Testprogramme in C (Plan 60 §2.3) sind **neu zu bauen**: die vorhandenen C-Programme in den Tests (`K65_C`, `K64_C`, `K63_C`, `PROBE_C`, `SWL_C`, `SWV_C`) stehen als Python-Zeichenketten in den Testdateien und werden je Lauf im Gast mit `cc` uebersetzt (nicht vorgebaut).
 * Bereitstellung im Gast: `gastbau.testdateien` legt `t.c`, `t2.c`, `prf.c`, die Kernelheader sowie `ps`, `pstat` (aus `cmd:bin/`) auf `/mnt` (`_cmd_programme` per `disktool get`); weitere Programme (`cmp`, `fsck`, `mkfs`, `icheck` ...) holen `k63`/`k64`/`acht` je selbst.
 
 ## 2. Abdeckung
 
-### 2.1 Systemaufruftabelle (`kernel/conf/sysent.c`)
+### 2.1 Systemaufruftabelle (`mutos-plus/kernel/conf/sysent.c`)
 
 *Gemessen* 2026-12-11 (Python-Zaehlung der Zeilen von `struct sysent sysent[64]`):
 
@@ -125,7 +125,7 @@ Fuer die Tests des Plans 60 (*gemessen* gegen die Listen oben):
 * Der Plan nennt "18 `nosys`": das trifft nur zu, wenn man `nullsys` mitzaehlt (15 + 3 = 18, beide ohne Wirkung).  Strenggenommen sind es 15 `nosys`; siehe §3.
 * Die Spalte "Argumente" ist die Zahl aus der Tabelle; `nrarg` ist ueberall 0.  Der Kopfkommentar der Datei sagt, 6 Zeilen (31, 32, 51, 52, 53, 56) seien gegenueber V7 (58 von 64) `nosys`.  Der Vergleich mit der V7-Tabelle ist hier nicht Gegenstand.
 
-### 2.2 Grenzwerte (`kernel/h/param.h`)
+### 2.2 Grenzwerte (`mutos-plus/kernel/h/param.h`)
 
 *Gemessen* (Quelle gelesen, 2026-12-11); die `param.h`-Kopfzeilen nennen als im Kernel *gemessen* NOFILE, BSIZE, NINODE, NFILE, NBUF, NMOUNT, NPROC, MAXUPRC, NCALL, NSIG, HZ, PZERO.
 
@@ -272,13 +272,13 @@ Abnahme R1, Gruppe ALT (14 Tests, 0 Abweichungen), *gemessen* 2026-12-11 (Arbeit
 | Kernel | Gastlauf (Wanduhr) | Gesamt |
 |---|---|---|
 | Original (`mutos_1216` aus der Original-Bootdiskette, sha256 5e105bc0...) | 78 s | -- (nicht einzeln gestoppt) |
-| Plus `disks/gebaut/mutos_1216.plus-54d` (sha256 fb5e0d40...) ueber `pytest` mit `K1520_PLUS_KERNEL` | 81 s | 124 s (6 Tests, inkl. Stufe 0 und Aufbau der Disketten) |
+| Plus `mutos-plus/disks/gebaut/mutos_1216.plus-54d` (sha256 fb5e0d40...) ueber `pytest` mit `K1520_PLUS_KERNEL` | 81 s | 124 s (6 Tests, inkl. Stufe 0 und Aufbau der Disketten) |
 
 Der Gastlauf ist damit deutlich kuerzer als die ~5 Min. der Planannahme; die Dauer wird mit R2/R3 (mehr Tests) wachsen.
 
 ## 6. Testprogramme I: PROC, SIG, PIPE, MEM (AP R2)
 
-Stand 2026-12-11.  Quellen `userspace/kregress/src/*.c` (K&R-C fuer das MUTOS-`cc`, ASCII, Englisch), gebaute Binaerdateien `userspace/kregress/fertig/NAME.bin` +
+Stand 2026-12-11.  Quellen `mutos-plus/userspace/kregress/src/*.c` (K&R-C fuer das MUTOS-`cc`, ASCII, Englisch), gebaute Binaerdateien `userspace/kregress/fertig/NAME.bin` +
 `NAME.quelle` (Zeile 1: sha256 der Quelle, bei `kproc` zusaetzlich `kgetppid.s`; Zeile 2: `werkzeug <sha256>` der Gast-Werkzeugkette, wie `erg.py`).
 Bau: `python3 -I tools/plus/kregress.py bauen [NAME ...] [--neu] [--arbeit DIR]` (Gastbau mit `cc -O -s`, ein Gastlauf je Programm, parallel; aktuelle
 Binaerdateien werden uebersprungen; benutzt `erg.werkzeug_hash`/`erg._quelle_text` und `uspace.gast_bauen`, ohne diese Dateien zu aendern).  Bauzeit *gemessen*
@@ -294,7 +294,7 @@ Katalog (alle Stufe 1): `proc`, `fork` (Gruppe PROC), `sig` (SIG), `pipe` (PIPE)
 ueber `setuid(1000)` im Kind (Plan 60 §8.2).  Dateien in `/tmp` nur `core` (wird entfernt); die Programme brauchen kein eigenes Verzeichnis, weil sie
 ausser `core` nichts anlegen (Abweichung vom Plan: kein Verzeichnis, da die Wurzeldiskette weder `mkdir` noch `rm` hat und nichts zu raeumen bleibt).
 
-Hilfsmittel: das Gast-`libc` hat kein `getppid` (nur `getpid`, der Wert in `r5` geht verloren); `src/kgetppid.s` (3 Befehle, gleiche Form wie `userspace/libc/getpid.s`)
+Hilfsmittel: das Gast-`libc` hat kein `getppid` (nur `getpid`, der Wert in `r5` geht verloren); `src/kgetppid.s` (3 Befehle, gleiche Form wie `mutos-plus/userspace/libc/getpid.s`)
 liefert ihn aus dem zweiten Ergebnis von Systemaufruf 20 (`sys4.c`: `r_val2 = p_ppid`).
 
 ### 6.1 `kproc` (PROC)
@@ -406,7 +406,7 @@ an der Click-Grenze.  Nicht getestet (Plan 60 §3): F5 (Halde gegen Stapel; `sbr
 
 ## 7. Testprogramme II: FS, DEV, BOOT (AP R3)
 
-Stand 2026-12-11.  Quellen `userspace/kregress/src/{kfs,kfb,kfa,kdev,kboot}.c`, Binaerdateien `userspace/kregress/fertig/` (Bau wie §6, *gemessen* 73-176 s je
+Stand 2026-12-11.  Quellen `mutos-plus/userspace/kregress/src/{kfs,kfb,kfa,kdev,kboot}.c`, Binaerdateien `mutos-plus/userspace/kregress/fertig/` (Bau wie §6, *gemessen* 73-176 s je
 Programm, parallel).  Ausgabeform und Uebergangsregel `zeilen` wie §6; `lauf` legt die Infodateien (stderr) neben die Ergebnisse (`<arbeit>/ergebnis/`).
 Katalog (Stufe 1): `fs` (kfs), `fsb` (kfb), `fsa` (kfa) -- Gruppe FS; `dev` (kdev) -- DEV; `boot` (kboot), `bootmsg`, `uname` -- BOOT.
 
@@ -492,7 +492,7 @@ Drucker, gemessen); er schreibt 8 Byte "kdev lp" und schickt beim `close` einen 
 | `null_ioctl`, `null_type`, `null_rdev` | `ioctl` auf `/dev/null`: `ENODEV` (19; `cdevsw[2]` hat kein `ioctl`); Typ Zeichengeraet, `rdev` 0x0202 (`mm`, Nebennummer 2) |
 | `tty_open`, `tty_write_zero`, `tty_isatty`, `tty_stdin_isatty`, `tty_stdout_not_tty`, `tty_type`, `tty_group_rw` | `/dev/tty` (`cdevsw[1]`, `sy`) ist das Steuerterminal; `isatty` auf fd 0 wahr, auf fd 1 falsch (der Laufer lenkt um) |
 | `tty_geta`, `tty_getp`, `tty_speeds_equal`, `tty_erase_kill_set`, `tty_flags_echo_crmod`, `tty_flags_not_raw`, `tty_getp_stdin` | Terminalparameter: `TIOCGETA` (alle 12 Byte `sgttyb`) und `TIOCGETP` (die ersten 6 Byte) stimmen ueberein; Geschwindigkeiten gleich; Erase und Kill gesetzt und verschieden; `ECHO` und `CRMOD` an, `RAW`/`CBREAK` aus; fd 0 und `/dev/tty` liefern dasselbe |
-| `tty_getc`, `tty_intr_quit`, `tty_start_stop`, `tty_eof_brk` | `TIOCGETC`: ^C, ^\, ^Q, ^S, **^Z als Dateiende** (so beendet der Laufer Eingaben, `kernel/h/tty.h`), Trennzeichen 0xFF |
+| `tty_getc`, `tty_intr_quit`, `tty_start_stop`, `tty_eof_brk` | `TIOCGETC`: ^C, ^\, ^Q, ^S, **^Z als Dateiende** (so beendet der Laufer Eingaben, `mutos-plus/kernel/h/tty.h`), Trennzeichen 0xFF |
 | `tty_setn`, `tty_setn_back`, `tty_setn_rest_same`, `tty_seta_unchanged`, `tty_restore`, `tty_restored` | `TIOCSETN` setzt Erase `#`/Kill `@`, `TIOCGETP` zeigt sie; Rest unveraendert; `TIOCSETN`/`SETP` betreffen nur die ersten 6 Byte (Seitenlaenge und Breite bleiben); zurueckgesetzt |
 | `tty_seta`, `tty_seta_back`, `tty_seta_restore`, `tty_seta_restored` | `TIOCSETA` setzt die Breite 80, `TIOCGETA` zeigt sie; Seitenlaenge bleibt (ein Wert > 0 haelt die Ausgabe am Seitenende an: nicht angefasst); zurueckgesetzt, Struktur bytegleich |
 | `file_ioctl`, `file_not_tty`, `ioctl_ebadf` | `ioctl` auf gewoehnliche Datei: `ENOTTY` (25); `isatty` falsch; ungueltiger Deskriptor `EBADF` |
@@ -510,11 +510,11 @@ samt Meldung des Kernels.  **Normalisierung nach Plan §2.4:** nur die Uhrzeit (
 | Test / Zeile | Pruefung |
 |---|---|
 | `bootmsg` (Regel `bootmsg`) | auf dem Schirm: `remove mutos8000 boot - disk`, `insert mutos8000 root - disk on rk2` (Wurzel = Einheit 2), Zeilen `floppy - drive......: 0 1 2 3` und `mutos  - rk.........: 0 1 2 3` (die `M8KCFG`-Zuordnung Einheit -> Laufwerk), die Kernelzeile `mem = N`, der Prompt `single user login:`, und `login_in_time: ok` (der Debugger fand den Prompt innerhalb seiner Frist von 600 Mio. Zyklen; gemessen gebraucht: rund 30 Mio.) |
-| `uname` (Regel `uname`) | `/mnt/uname -a` (V7-Ergaenzung, `userspace/ergaenzung/uname/fertig/uname.bin`, per Katalogfeld `extern` auf die Quelldiskette gelegt): Originalkernel `uname: not a mutos-plus kernel`, Plus-Kernel `MUTOS-PLUS 1.0 2`; die Regel nimmt beides, die Soll-Dateien (R4) unterscheiden |
-| `cfg_read`, `cfg_magic`, `cfg_version`, `cfg_units`, `cfg_unit0..3` | Tabelle bei 0xEB80 (`kernel/h/m8kc.h`): "M8KC", Version 1, 4 Einheiten, je Einheit Format 1..3 und Blockzahl 0..0x3FFF (Laufwerksfeld nur Information) |
+| `uname` (Regel `uname`) | `/mnt/uname -a` (V7-Ergaenzung, `mutos-plus/userspace/ergaenzung/uname/fertig/uname.bin`, per Katalogfeld `extern` auf die Quelldiskette gelegt): Originalkernel `uname: not a mutos-plus kernel`, Plus-Kernel `MUTOS-PLUS 1.0 2`; die Regel nimmt beides, die Soll-Dateien (R4) unterscheiden |
+| `cfg_read`, `cfg_magic`, `cfg_version`, `cfg_units`, `cfg_unit0..3` | Tabelle bei 0xEB80 (`mutos-plus/kernel/h/m8kc.h`): "M8KC", Version 1, 4 Einheiten, je Einheit Format 1..3 und Blockzahl 0..0x3FFF (Laufwerksfeld nur Information) |
 | `unit0_super` .. `unit3_super` | Block 1 von `/dev/rk0..3` (Blockgeraet, nur Superblock) ist ein Dateisystem: `s_isize` > 2, `s_fsize` > `s_isize` und <= Blockzahl der Tabelle (Einheiten wirken: jede Einheit liest ihre eigene Diskette).  Das ist nicht der `dd`-Rohtest (Stufe 2) |
 | `root_dev`, `usr_dev`, `tmp_dev`, `mnt_dev` | `st_dev` von `/`, `/usr`, `/tmp`, `/mnt` = 0x0402, 0x0401, 0x0400, 0x0403: die Wurzel liegt auf Einheit 2, die vom Laufer eingehaengten Disketten auf 1, 0, 3 |
-| `kvars_rootdev`, `kvars_swapdev`, `kvars_pipedev`, `kvars_swplo`, `kvars_nswap`, `kvars_swap_behind_fs` | **nur wenn** bei 0x887C `rootdev` = 0x0402 liest (Adressen des Originalkernels, `kernel/karte/karte.txt`): Wurzel/Swap/Pipe-Geraet = 0x0402; `swplo`/`nswap` nach dem Format der Wurzeleinheit aus der Tabelle (1: 249/244 -- `startup` zaehlt `swplo` um 1 herunter --, 2: 351/256, 3: 1025/414); Swap beginnt direkt hinter dem Dateisystem der Wurzel (`swplo + 1` = `s_fsize`, 250) |
+| `kvars_rootdev`, `kvars_swapdev`, `kvars_pipedev`, `kvars_swplo`, `kvars_nswap`, `kvars_swap_behind_fs` | **nur wenn** bei 0x887C `rootdev` = 0x0402 liest (Adressen des Originalkernels, `mutos8000/kernel/karte/karte.txt`): Wurzel/Swap/Pipe-Geraet = 0x0402; `swplo`/`nswap` nach dem Format der Wurzeleinheit aus der Tabelle (1: 249/244 -- `startup` zaehlt `swplo` um 1 herunter --, 2: 351/256, 3: 1025/414); Swap beginnt direkt hinter dem Dateisystem der Wurzel (`swplo + 1` = `s_fsize`, 250) |
 | `ident_plus` | nur im Plus-Kernel: 24 Byte bei 0x023E beginnen mit "MUTOS-PLUS " |
 | `clock_runs`, `init_alive` | die Uhr laeuft (2 s Wartezeit = 1..3 s Differenz), `kill(1, 0)` = 0 |
 
@@ -531,7 +531,7 @@ samt Meldung des Kernels.  **Normalisierung nach Plan §2.4:** nur die Uhrzeit (
 | Ergebnis | Original | Plus (`plus-54d`) | Grund |
 |---|---|---|---|
 | `uname` | `uname: not a mutos-plus kernel` | `MUTOS-PLUS 1.0 2` | Kennzeichenkette bei 0x023E (K9.3), nur im Plus-Kernel |
-| `bootmsg`, Zeile `mem = ...` | `mem = 196608` | `mem = 196608 MUTOS-PLUS 1.0 2` | `startup` gibt die Kette aus (`kernel/plus/README.md`) |
+| `bootmsg`, Zeile `mem = ...` | `mem = 196608` | `mem = 196608 MUTOS-PLUS 1.0 2` | `startup` gibt die Kette aus (`mutos-plus/kernel/asm/README.md`) |
 | `boot`: `ident_plus` | fehlt | `ident_plus: ok` | dieselbe Kette |
 | `boot`: `kvars_*` (6 Zeilen) | vorhanden | fehlen | bei 0x887C liest `rootdev` im Plus-Kernel nicht 0x0402 (gemessen EEFC): die BSS/Daten liegen anders (Plan 54d); die Zeilen gelten nur fuer das Layout des Originals.  Die Swap-Pruefung des Plus-Kernels (Typ 1/2/3) ist damit **nicht** abgedeckt -- offen fuer R4/R5 (Adressen aus der Linkkarte des jeweiligen Kernels holen oder `ps`-aehnlich ueber das Symbolfeld) |
 
@@ -560,7 +560,7 @@ Schreiben nach `/dev/mem`/`/dev/kmem`, `M8KCFG` mit anderen Typen (Gruppe TYPEN,
 *Gemessen* 2026-12-11, Arbeitsordner `/tmp/mplus/r4/`.
 
 **Befehle:** `kregress.py soll --kernel original --referenz original --arbeit DIR` (zweimal, getrennte Gastlaeufe, zweiter Lauf 80 s spaeter gestartet, Ausgabe mit `--soll-dir` in einen Vergleichsordner);
-`kregress.py soll --kernel disks/gebaut/mutos_1216.plus-54d --referenz plus --test bootmsg,boot,uname --arbeit DIR`; Pruefung `kregress.py lauf --stufe 1 --kernel ... --referenz original|plus`.
+`kregress.py soll --kernel mutos-plus/disks/gebaut/mutos_1216.plus-54d --referenz plus --test bootmsg,boot,uname --arbeit DIR`; Pruefung `kregress.py lauf --stufe 1 --kernel ... --referenz original|plus`.
 
 **Ergebnis:** 26 Soll-Dateien `tests/kregress/soll/original/`, beide Aufnahmen **bytegleich** (`diff -r`).  Nach dem ersten Versuch (ohne Normalisierung) unterschieden sich Plus- und Originalrohdaten in `b1`, `b7`, `b10`, `pp`, `pi`, `pf`;
 dafuer wurden die Normalisierungen praezisiert (Plan §2.4, nur das, was legitim abweicht; Katalogfeld `normal`):
@@ -581,7 +581,7 @@ Grenze: das Soll von `b1` haengt von der Zahl der Dateien auf `/mnt` ab (Verzeic
 (dort liegt `rootdev` bei 0x8DAA, Dateioffset gleich Adresse, gemessen am Kernelabbild; Original 0x887C).  Die Luecke aus §7.6 ist geschlossen; `fertig/kboot.bin` neu gebaut (7550 B, 50 s).
 
 **Gewollte Abweichungen Original <-> Plus (`tests/kregress/soll/plus/`, nur diese drei Dateien; fuer alle anderen Tests gilt Rueckfall auf `original`):**
-`uname` (`MUTOS-PLUS 1.0 2` statt `uname: not a mutos-plus kernel`), `bootmsg` (`mem = 196608 MUTOS-PLUS 1.0 2`), `boot` (Zeile `ident_plus: ok`); Grund K9.3/K9.5, `doc/plus/abweichungen.md` (Zeile Plan 60 R4).
+`uname` (`MUTOS-PLUS 1.0 2` statt `uname: not a mutos-plus kernel`), `bootmsg` (`mem = 196608 MUTOS-PLUS 1.0 2`), `boot` (Zeile `ident_plus: ok`); Grund K9.3/K9.5, `mutos-plus/doc/abweichungen.md` (Zeile Plan 60 R4).
 Die `fork`-Grenze (ENOMEM/EAGAIN) ist auf beiden Kerneln gleich (Test `fork` gleich).  Die `kvars_*`-Zeilen sind in beiden Soll-Mengen vorhanden.
 
 **Laeufe (Wanduhr, ein Boot, Stufe 1 = 26 Tests):** Original 194 s / 180 s / 189 s / Verifikationslauf gegen Soll: 0 Abweichungen; Plus-54d (sha256 fb5e0d40...) gegen Soll `plus`: **160 s**, 0 Abweichungen, `kvars`: rootdev bei 8DAA, swplo 249, nswap 244 (wie Original).  Ziel <= 10 Min. erreicht.
@@ -666,10 +666,10 @@ Schirm, Plus-54d); `test_plus_cpa_k65.py` benutzt dort ebenfalls nur 4.  Der Swa
 *Gemessen* 2026-12-11/12, Arbeitsordner `/tmp/mplus/r7/`.  Frage: findet der Satz Kernelfehler?  Nachweis mit neun verdorbenen Plus-Kerneln.
 
 **Bau.**  `python3 -I tools/plus/gastbau.py bauen --arbeit DIR --var NAME` (Gastbau der Plus-Kette, Plan 47, Original-Kernel als Bauplattform).  `--var` haengt `-D<Schalter>` an die
-`cc`-Zeile des betroffenen Moduls in der **Speicherkopie** von `mk1`/`Makefile` (`gastbau.VARIANTEN`; die eingecheckten Makefiles bleiben unveraendert).  Die Quelländerung steht in `kernel/c/<modul>.c`
+`cc`-Zeile des betroffenen Moduls in der **Speicherkopie** von `mk1`/`Makefile` (`gastbau.VARIANTEN`; die eingecheckten Makefiles bleiben unveraendert).  Die Quelländerung steht in `mutos-plus/kernel/c/<modul>.c`
 unter `#ifdef`/`#ifndef KREGV_xx`; die Schalternamen unterscheiden sich in den ersten 8 Zeichen (Gast-`cpp`).  Stufe-0-Waechter: `test_stufe0_verdorbene_varianten_stimmig`.
-**Ohne Schalter bleibt der Kernel gleich:** `--var none` ergibt `mutos_1216` mit sha256 `fb5e0d40...` = `disks/gebaut/mutos_1216.plus-54d` (bytegleich, gemessen mit dem Quellstand vor der letzten Umstellung der Variante `ssig`;
-danach wurden nur Zeilen unter dem Schalter geaendert).  Ergebnisse liegen als `disks/gebaut/mutos_1216.kreg-<name>` (nicht eingecheckt).
+**Ohne Schalter bleibt der Kernel gleich:** `--var none` ergibt `mutos_1216` mit sha256 `fb5e0d40...` = `mutos-plus/disks/gebaut/mutos_1216.plus-54d` (bytegleich, gemessen mit dem Quellstand vor der letzten Umstellung der Variante `ssig`;
+danach wurden nur Zeilen unter dem Schalter geaendert).  Ergebnisse liegen als `mutos-plus/disks/gebaut/mutos_1216.kreg-<name>` (nicht eingecheckt).
 **Bauzeit:** zehn Bauten parallel 1535-1854 s Wanduhr je Bau (Maschine zusaetzlich durch andere Sitzungen belastet), ein einzelner Bau 880 s.
 
 **Lauf:** `kregress.py lauf --stufe 1 --kernel kreg-<name> --referenz plus`; nur was Stufe 1 nicht fand, lief in Stufe 2.  Stufe 1 gleichzeitig mit 8 Laeufen: 414-570 s (allein 160 s), Stufe 2: 1252-1265 s (g2 laengster Job).
@@ -694,7 +694,7 @@ Alle neun Varianten sind gefunden: sechs in Stufe 1 (`pipew`, `iput`, `kill`, `s
   also von der Vorgeschichte (welche Inodes vorher belegt waren); die Swap-Jobs des Satzes laufen mit anderem Vorlauf.  Gefunden wird F8 hier nur durch eine geaenderte Reihenfolge im `nfile`-Teil von `gr`.  Die Methode, die F8 zuverlaessig zeigt, ist die
   Lagevariation (Gruppe LAGE, Stufe 3, AP R6): nicht Teil dieser Messung.
 * **Haenger statt Meldung:** `iput`, `link`, `umount`, `ssig` zeigen sich als Haenger (Frist `gscreen`/Wanduhr).  Das ist rot, kostet aber 25-45 Min. je Lauf und lokalisiert nur auf den Test, an dem es steht.  Ein kuerzerer Abbruch je Test (Frist je Befehl) waere eine Verbesserung des Rahmens.
-* **Eine erste Fassung von `ssig` blieb unentdeckt (aequivalenter Mutant):** `signal()` mit falschem Rueckgabewert (`r_val1 = 0`) wirkt im Benutzerprogramm nicht, denn `libc` (`userspace/libc/signal.s`) liefert die alte Aktion aus eigener Tabelle `dvect`
+* **Eine erste Fassung von `ssig` blieb unentdeckt (aequivalenter Mutant):** `signal()` mit falschem Rueckgabewert (`r_val1 = 0`) wirkt im Benutzerprogramm nicht, denn `libc` (`mutos-plus/userspace/libc/signal.s`) liefert die alte Aktion aus eigener Tabelle `dvect`
   und benutzt das Kernelergebnis nur in einem Sonderfall.  Ein zusaetzlicher Test (`signal` gibt alte Aktion zurueck) bestand deshalb auf dem verdorbenen Kernel und wurde wieder entfernt (`ksig.c`, `sig`-Soll unveraendert).  Die jetzige Variante (SIGKILL annehmen) ist am Benutzerprogramm sichtbar.
 * **Rahmenfehler gefunden und behoben:** der Auszug `kregress.bootschirm` (Zeile `login_in_time`) scheiterte, wenn der Debugger bei belastetem Rechner eine Fortschrittszeile (`... N cyc (Maschine) ...`) zwischen Befehl und Ergebnis ausgab: Regel `bootmsg` rot, obwohl der Kernel
   gleich war (Zyklenzahl 30503368 in allen Laeufen).  Das Muster `gscreen "login:" ...` toleriert jetzt Fortschrittszeilen.  Betroffen waren bei diesen Messungen `nofile`, `umount`, `ssig`, `bmap` in Stufe 1 (ohne die Behebung gerechnet; in der Tabelle nicht als Fund gezaehlt).
@@ -721,14 +721,14 @@ Alle neun Varianten sind gefunden: sechs in Stufe 1 (`pipew`, `iput`, `kill`, `s
 ### 11.2 BAU
 
 Job `bau` = `gastbau.py fixpunkt --arbeit DIR/bau/fix` (aufgerufen, nicht kopiert; Wanduhrfrist 7200 s).  Regel `bau`: `FIXPUNKT: ja` **und** K1 (aus den eingecheckten Quellen gebaut) == Kandidat (sha256).
-Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  **Das ist zugleich der Nachweis, dass `kernel/plus/daten.c` mit `fdpad[184 + KREG_PAD]` den Kernel ohne Schalter bytegleich laesst** (sha256 `fb5e0d402c64d7c5...`; ebenso `gastbau.py bauen --var pad0` = `fb5e0d40...`).
+Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  **Das ist zugleich der Nachweis, dass `mutos-plus/kernel/asm/daten.c` mit `fdpad[184 + KREG_PAD]` den Kernel ohne Schalter bytegleich laesst** (sha256 `fb5e0d402c64d7c5...`; ebenso `gastbau.py bauen --var pad0` = `fb5e0d40...`).
 
 ### 11.3 LAGE
 
 **Nachtrag Plan 61 M0b (2026-12-15):** `fdpad` ist entfernt (die BSS beginnt ohne Schalter bei 8F50 statt 8FD8, Grenze E536 statt D266); der Schalter `KREG_PAD=n` wirkt auf einen Fueller `lagepad[4 + n]` (`daten.c`).  `f8lage` verwendet jetzt `KREG_PAD=132` (8F50 + 4 B des Original-`wakeup` + 132 = 8FD8, die alte Kollisionslage; vorher -4).  Die Gastlagen unten sind der Stand davor.  Das Postfach liegt bei E802 (`tools/plus/seg0karte.py`, erkannt am Kernelabbild; Originalkernel D532).
 
-* **Schalter.**  `kernel/plus/daten.c`: `char fdpad[184 + KREG_PAD]`, `KREG_PAD` ist ohne `-D` 0.  `gastbau.VARIANTEN`: `pad0`, `pad2`, `pad16`, `pad64`, `pad256` (`-DKREG_PAD=n`), `f8lage` (= `f8`, also `slp.c` ohne `-DPLUSCFG`, plus `KREG_PAD=-4`).
-  Gemessene Lage (Bauprotokoll): pad0 BSS 8FD8..D164, pad2 8FDA..D166, pad16 8FE8..D174, pad64 9018..D1A4, pad256 90D8..D264 (Grenze D266 eingehalten), f8lage 8FD8..D164.  Kernel `disks/gebaut/mutos_1216.kreg-pad*`, `kreg-f8lage` (nicht eingecheckt).
+* **Schalter.**  `mutos-plus/kernel/asm/daten.c`: `char fdpad[184 + KREG_PAD]`, `KREG_PAD` ist ohne `-D` 0.  `gastbau.VARIANTEN`: `pad0`, `pad2`, `pad16`, `pad64`, `pad256` (`-DKREG_PAD=n`), `f8lage` (= `f8`, also `slp.c` ohne `-DPLUSCFG`, plus `KREG_PAD=-4`).
+  Gemessene Lage (Bauprotokoll): pad0 BSS 8FD8..D164, pad2 8FDA..D166, pad16 8FE8..D174, pad64 9018..D1A4, pad256 90D8..D264 (Grenze D266 eingehalten), f8lage 8FD8..D164.  Kernel `mutos-plus/disks/gebaut/mutos_1216.kreg-pad*`, `kreg-f8lage` (nicht eingecheckt).
 * **Ablauf.**  Je Variante ein Gastbau (`bau_<v>`, 890-940 s, vier parallel), dann die Jobs `s1` (Stufe 1 gegen Soll `plus`, 26 Tests + `kh_s1`) und **`la`**.  `la` (neu, Gruppe LAGE, 17 Tests) ist die Folge der Arbeitstests b1..pf
   (nur nach Regel beurteilt: auf /mnt liegen hier mehr Dateien, `b1` wuerde vom Soll abweichen) **und danach** der Swap-Last in **einer** Sitzung -- die Reihenfolge von `test_plus_cpa_k65.py`.  Der getrennte Job `sw` (R5/R7) hat eine andere Vorgeschichte und
   fand F8 nicht (§10.1); die Vorgeschichte (welche Inode-Eintraege belegt sind, also welcher Pipe-Kanal in welcher Hash-Kette liegt) ist das, worauf F8 anspricht.  Soll fuer `la_swap`/`la_swapreq` = das von `swap`/`swapreq` (`soll_von`).
@@ -747,7 +747,7 @@ Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  
 alle in `XCC_GLEICH`, bytegleich zum ausgelieferten).  Beide Werkzeuge duerfen nicht geaendert werden und booten sonst den Originalkernel von der ausgelieferten Ladediskette: der Wrapper ersetzt **im eigenen Prozess** `gast_as.gast_befehle` durch eine Fassung, die
 standardmaessig die Ladediskette mit dem Kandidatenkernel (`gesamtbau.ladediskette`, UDOS-Boot) nimmt.  Regel `last`: jede Zeile `RESULT ... ok`, Zeile `LAST ...: n ok, 0 FAIL`, Zahl der Ergebnisse = Zahl der erwarteten Programme.
 * **Bekannte Abweichung:** `uname` (Erwartung `erwartet.txt` stammt vom Originalkernel) liefert auf Plus `MUTOS-PLUS 1.0` / `MUTOS-PLUS 1.0 2`; `BEKANNT_PLUS` im Wrapper verlangt genau diese Ausgabe (gemeldet als `ok (known difference ...)`).
-* **Voraussetzung `xcc`:** die Bauartefakte `userspace/cc/work/bau/xcc_c2_s.bin`, `userspace/c2/work/bau/*_c2.bin` und `userspace/<programm>/work` (nicht im Git, entstehen im Hauptbaum `mutos8k`) muessen im Arbeitsbaum liegen; fehlen sie, endet der Befehl mit 77 und die Regel `last` meldet es.
+* **Voraussetzung `xcc`:** die Bauartefakte `mutos-plus/userspace/cc/work/bau/xcc_c2_s.bin`, `mutos-plus/userspace/c2/work/bau/*_c2.bin` und `userspace/<programm>/work` (nicht im Git, entstehen im Hauptbaum `mutos8k`) muessen im Arbeitsbaum liegen; fehlen sie, endet der Befehl mit 77 und die Regel `last` meldet es.
   Hier wurden sie aus `/home/olliy/projects/mutos8k/userspace/` kopiert (c2: nur `*_c2.bin`, cc: `xcc*.bin`, die elf Programme ganz).
 * **Messwerte:** ergA 30 Programme 1438 s, ergB 29 Programme 1370 s (je ~46 s; zwei bei laufenden 4 Emulatoren), alle ok; xcc 11 Programme 780 s (je ~30 s, `ed` laenger), alle bytegleich (z. B. echo 2152/2152, ls 8244/8244).
 
@@ -759,14 +759,14 @@ Stufe 2 allein mit dem neuen Rahmen (vor der Frist je Befehl gemessen): 60 Tests
 
 ### 11.6 Bestaetigungslauf
 
-`/tmp/mplus/r6/s3b`, nach der Maske `_pstat_p_lage`, mit den vorgebauten Varianten (`--lage-kernel disks/gebaut`, also ohne die vier Bauten): **Stufe 3 gruen, Exit 0, Wanduhr 2653 s (44 Min.)**; Kandidat 81 Tests 0 Abweichungen (bau 2028 s, ergA 1450 s, ergB 1382 s, g2 450 s, s1 296 s, t3 278 s, t2 264 s, la 264 s, sw3 182 s, sw 166 s);
+`/tmp/mplus/r6/s3b`, nach der Maske `_pstat_p_lage`, mit den vorgebauten Varianten (`--lage-kernel mutos-plus/disks/gebaut`, also ohne die vier Bauten): **Stufe 3 gruen, Exit 0, Wanduhr 2653 s (44 Min.)**; Kandidat 81 Tests 0 Abweichungen (bau 2028 s, ergA 1450 s, ergB 1382 s, g2 450 s, s1 296 s, t3 278 s, t2 264 s, la 264 s, sw3 182 s, sw 166 s);
 pad2/pad16/pad64/pad256: je 44 Tests, 0 Abweichungen (284-296 s); Kontrolle `f8lage`: rot (`la_swap` Haenger; 3 Abweichungen), `s1` gleich.  **Mit Bauten im Lauf rund 63 Min., mit vorgebauten Varianten rund 44 Min.**
 Stufe 0 danach: `pytest -m "not gast"` fuer `tests/test_plus_kregress.py` 27 bestanden; alle `tests/test_plus_*.py -m "not gast"` ohne Fehler (die Aenderung an `cpa_lauf.py` ist rein additiv: neuer Parameter `haenger=False`, Standardverhalten `subprocess.run(..., timeout=wanduhr)` unveraendert; `ausgabe["haenger"]` ist ein zusaetzlicher Schluessel).
 **Funde:** (1) `la` findet F8 (Stufe 1 und `sw` nicht).  (2) `pstat -p` TI/LINK sind adressabhaengig (Normalisierung nur LAGE).  (3) Der Test `uname` der V7-Ergaenzungen erwartet den Originalkernel (BEKANNT_PLUS).  (4) xcc braucht Bauartefakte aus dem Hauptbaum.
 
 ## 12. Test `brk` (Plan 53 B1b, Fehler F5)
 
-`userspace/kregress/src/kbrk.c`, eigener Job `mem` (mit `kh_mem`), Gruppe MEM, Stufe 2.  Jeder Fall in einem Kind (Frist `alarm(20)`); gemeldet wird `accepted`, `ENOMEM` oder `destroyed`
+`mutos-plus/userspace/kregress/src/kbrk.c`, eigener Job `mem` (mit `kh_mem`), Gruppe MEM, Stufe 2.  Jeder Fall in einem Kind (Frist `alarm(20)`); gemeldet wird `accepted`, `ENOMEM` oder `destroyed`
 (Kind kommt nicht heil zurueck; die Kinder melden mit ungewoehnlichen Exit-Codes, weil ein auf geloeschtem Stapel weiterlaufendes Kind sonst zufaellig "Erfolg" liefert).
 
 | Zeile | Fall | Original | Plus |
@@ -789,7 +789,7 @@ Seit B1b ist die Fuellung `fdpad[140 + KREG_PAD]` (vorher 184; die Angaben in §
 
 ## 13. Test `fp` (Plan 64 U2): Gleitkomma-Emulation
 
-Eigener Job `fp` (Gruppe FP, Stufe 2, nur `plus`-Kernel), Programm `userspace/kregress/src/kfq.c` + `kfq1.s` (der Name enthaelt bewusst kein `fp`), Soll `tests/kregress/soll/plus/fp.txt`, **vom Modell erzeugt**
+Eigener Job `fp` (Gruppe FP, Stufe 2, nur `plus`-Kernel), Programm `mutos-plus/userspace/kregress/src/kfq.c` + `kfq1.s` (der Name enthaelt bewusst kein `fp`), Soll `tests/kregress/soll/plus/fp.txt`, **vom Modell erzeugt**
 (`python3 -I tools/plus/fptest.py soll [--stufe 2|3]`; `tests/test_plus_fptest.py` haelt Soll und Generator gleich).  Die Befehlsworte werden als Daten in einen Codeblock gepatcht (unabhaengig vom `c1`); je Fall zufaelliger
 FP-Zustand, `user`, Register r1..r14, Flags und Operandenspeicher; eine Zeile `name index signal hash` (Hash ueber FP-Zustand, Register, Flags, Speicher).  1500 Faelle der Befehlsarten + 300 rohe Befehlsworte
 (8E 8F 0E 4E), dazu `odd` (Bit 0 einer Wortadresse wird ignoriert), `fork_child/parent`, `exec`, `switch_child/parent` (Prozesswechsel ueber Pipes).  Signale werden gefangen (Zeile mit Signalnummer, der
@@ -817,7 +817,7 @@ Erster Lauf `work/u5/s3` (nicht geloescht).  Drei Ergebnisse waren rot oder unwi
 1. **`bau` (Fixpunkt), "Kein Platz mehr auf dem Datentraeger" beim Kopieren der Quellen von Lauf 2.**  *Ursache (gemessen/abgeleitet):* `gastlauf.lauf` legte die Markerdateien `fertig1..fertigN` auf **jede** Quelldiskette; Lauf 2 hat 36 Schritte,
    also 36 Dateien mit je einem Block und einem Inode auf Diskette 2 (Makefile, 220 440 B, mit `fpemu.s` (10 KB) am Rand der 239 KB).  Behebung (`tools/plus/gastlauf.py`): `markierungen()` legt je Diskette nur die Marker der Schritte an, die bei
    ihr eingehaengt laufen (`skript` liest `cat fertigN` immer von der gerade eingehaengten Diskette); Diskette 1: 1, 2: 3, 3: 17 Marker statt je 36.  Der Quelltext des Emulators bleibt unveraendert (Kommentare).  Nachweis: siehe unten (Fixpunkt).
-2. **`xcc`: dd 7279/7280 und ed 812/11456 Byte gleich.**  *Ursache:* `userspace/dd/dd.c` (`exit(1)` bei Speichermangel) und `userspace/ed/ed.c` (`?MEM?`-Pruefung) sind seit Plan 53 B2a Schritt 3 absichtlich geaendert; der xcc-Vergleich geht gegen die
+2. **`xcc`: dd 7279/7280 und ed 812/11456 Byte gleich.**  *Ursache:* `mutos-plus/userspace/dd/dd.c` (`exit(1)` bei Speichermangel) und `mutos-plus/userspace/ed/ed.c` (`?MEM?`-Pruefung) sind seit Plan 53 B2a Schritt 3 absichtlich geaendert; der xcc-Vergleich geht gegen die
    ausgelieferten Binaerdateien.  Behebung (`tools/plus/kregress_last.py`): `XCC_ORIGINAL` bildet `dd` und `ed` auf die unveraenderten Quellen `tests/data/xcc_original/{dd,ed}.c` (Stand von `main`) ab, `cmd_xcc` baut sie als Variante `neu_x`
    (`pipeline.py bau --quelle neu_x=DATEI`); die Pruefung bleibt der Byte-Vergleich mit dem Original.  Host-Test `test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden`: die Kopien duerfen sich von den Plus-Quellen nur in den mit
    `mutos-plus` markierten Aenderungen unterscheiden.  Die anderen neun Programme des xcc-Satzes (echo wc cat df size ls cmp date ar) sind gegen `main` unveraendert (`git diff main`).  *Gemessen* (`work/u5/xcc.log`): dd 7280/7280, ed 11456/11456 gleich.
@@ -836,7 +836,7 @@ liest (auch bei `wechsel`-Schritten); ein einzelner Job `s1` auf `plus-u3` mit d
 Folge: Stufe 3 nur auf einem sonst leeren Rechner starten (Absprache mit dem Auftraggeber).
 
 **`bau_fix` im Stufe-3-Lauf `work/u5/s3c` (2026-12-17, allein auf dem Rechner, 3 369 s) -- keine Abweichung des Kernels:** die Regel `bau` vergleicht das Ergebnis des Selbstbaus mit dem Kandidaten (`plus-u3`, `54d3dfc0...`).  Der Selbstbau baut aber aus den **heutigen Quellen**, und der Baum enthaelt inzwischen Plan 62 O2
-(`55387e6`, Quelleinsparungen in Segment 0): K1 = K2 = `978b421c...` (37 888 B, Text+Daten 9260), das ist `disks/gebaut/mutos_1216.plus-o2`.  Die Zeile `FIXPUNKT: ja` (K1 == K2, `cmp` im Gast, Arbeitstests) belegt, dass der Selbstbau den heutigen Stand Bit fuer Bit reproduziert; dass er
+(`55387e6`, Quelleinsparungen in Segment 0): K1 = K2 = `978b421c...` (37 888 B, Text+Daten 9260), das ist `mutos-plus/disks/gebaut/mutos_1216.plus-o2`.  Die Zeile `FIXPUNKT: ja` (K1 == K2, `cmp` im Gast, Arbeitstests) belegt, dass der Selbstbau den heutigen Stand Bit fuer Bit reproduziert; dass er
 nicht den aelteren Kandidaten trifft, ist die erwartete Folge des Quellstands.  Den Fixpunkt fuer genau `plus-u3` zu zeigen, haette einen Lauf mit den Quellen von `17a266c` (`git worktree`) gebraucht; er wurde begonnen und auf Weisung des Auftraggebers nicht zu Ende gefuehrt (*nicht gemessen*).
 Regel fuer kuenftige Laeufe: bei Stufe 3 den Kandidaten aus demselben Quellstand bauen wie der Baum, in dem der Fixpunkt laeuft.
 Ergebnis Stufe 3 (`work/u5/s3c.log`): Kandidat 100 Tests, 1 Abweichung (`bau_fix`, wie beschrieben); `pad2 pad16 pad64 pad256` je 44 Tests, 0 Abweichungen; `f8lage` 44 Tests, 3 Abweichungen (`la_swap`, `la_swapps`, `la_swapreq`: Haenger) = Kontrolle gefunden.

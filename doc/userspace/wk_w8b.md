@@ -1,7 +1,7 @@
 # W8b: `libc.a`, `crt0.o`, `mcrt0.o` bytegleich im Gast (Plan 52 Abschnitt 5c Punkt 5)
 
 Stand 2026-12-12, Branch `us-wk-w8b` (aus `us-wk-w9d`/`main` 4275fe5, nicht gemergt).  Alles *gemessen* (`K1520EMU=/home/olliy/projects/a5120emu`), sonst als *Annahme* markiert.
-Werkzeug: `tools/userspace/w9d.py libc` (Gastbau), `tools/userspace/w9c.py instage asx` (Job `instage_asx`), Quellen `userspace/libc/`, `userspace/as/as_ini.c`.
+Werkzeug: `tools/userspace/w9d.py libc` (Gastbau), `tools/userspace/w9c.py instage asx` (Job `instage_asx`), Quellen `mutos8000/userspace/libc/`, `mutos8000/userspace/as/as_ini.c`.
 **Nachtrag 2026-12-15: `crt0.o`/`mcrt0.o` sind seit W8c bytegleich (ANNAHME-Regel in `asx`, `wk_w8c.md`); die Abschnitte 5 und 7 unten beschreiben den Stand davor.**
 Vorgaenger: `wk_w8.md` (Klassen G/E/A), `wk_w9d.md`.
 
@@ -19,7 +19,7 @@ Vorgaenger: `wk_w8.md` (Klassen G/E/A), `wk_w9d.md`.
   (Zaehler des Textabschnitts); der ausgelieferte `as` gibt ihm den Zaehler des **aktuellen** Abschnitts -- nach `end` ist das der Datenabschnitt (`endproc` ruft `secsel(3)`), also die Groesse der bis dahin
   gesehenen Daten.  Messung am Original (`/tmp`-Skript, nicht eingecheckt): **alle 118** `~f`-Symbole der ausgelieferten `libc.a` haben den Wert des Symbols `_f` (Typ Text).
   Mit dieser Regel (auf dem Host an unseren Objekten nachgerechnet) sind alle 24 E-Glieder bytegleich; es bleiben nur die 5 A-Glieder.
-* **Umsetzung**: Bauvariante `asx` des `as` -- `userspace/as/as_ini.c`, Funktion `nodeset`, Fall 0: unter `#ifdef ASX` `a->s_v = sectab[2].se_pc` (Textzaehler) statt `g9046`.  Der Standard-`as`
+* **Umsetzung**: Bauvariante `asx` des `as` -- `mutos8000/userspace/as/as_ini.c`, Funktion `nodeset`, Fall 0: unter `#ifdef ASX` `a->s_v = sectab[2].se_pc` (Textzaehler) statt `g9046`.  Der Standard-`as`
   bleibt unveraendert (Rundlaufwaechter: `w9c.py instage as` bleibt BYTE-IDENTICAL, siehe 6).  Gebaut wird `asx` wie `as` (w9c, Quellform `plan_von("asx")`: `#define ASX 1` vor `as_ini.c`; gleiche Stufen, gleiche
   Variante c2xas): **`asx` unterscheidet sich vom ausgelieferten `as` in genau 2 Byte** (Dateioffset 17437/17438 = ein Adresswort im Text von `nodeset`); Job `instage_asx` in `w9c.py alles` (kein Byte-Vergleich).
 * **Einsatz**: kein Schalter in `cc` noetig.  Der Bau ruft `cc -O -S` (cpp, c0, c1, c2 -- derselbe Text, den `cc -c` dem `as` gibt) und danach `/tmp/asx -u -o NAME.o NAME.s`
@@ -45,8 +45,8 @@ Vorgaenger: `wk_w8.md` (Klassen G/E/A), `wk_w9d.md`.
 ## 4. Archiv
 
 * `ar q` uebernimmt Datum, uid, gid und Modus des Glieds aus der Objektdatei (`stat`).  uid 0, gid 1 und Modus 0100664 ergeben sich im Gast wie bisher (`root` mit gid 1, `umask 02`, `wk_w9d.md`).
-* **Datum**: je Glied ein eigenes Datum (1986-06-27 bis 1986-07-23, gemessen am Kopf der ausgelieferten `libc.a`; `userspace/libc/libc.dates`, 140 Zeilen `NAME.o SEKUNDEN`, Wachter in `tests/test_w9d.py`).
-  Das Merge-Boot baut zuerst `settime` (`userspace/libc/settime.c`, `utime(2)`), setzt je Glied die Zeit und ruft dann `ar q libc.a NAME.o` in der Reihenfolge von `libc.order`.
+* **Datum**: je Glied ein eigenes Datum (1986-06-27 bis 1986-07-23, gemessen am Kopf der ausgelieferten `libc.a`; `mutos8000/userspace/libc/libc.dates`, 140 Zeilen `NAME.o SEKUNDEN`, Wachter in `tests/test_w9d.py`).
+  Das Merge-Boot baut zuerst `settime` (`mutos8000/userspace/libc/settime.c`, `utime(2)`), setzt je Glied die Zeit und ruft dann `ar q libc.a NAME.o` in der Reihenfolge von `libc.order`.
 * `ar` ist das im Gast gebaute (w9c-Ergebnis), unveraendert.
 
 ## 5. `crt0.o`, `mcrt0.o`
@@ -65,7 +65,7 @@ Auf den Systemdisketten: erklaerter Unterschied (`ERWARTET` in `w9d.py`), kein F
 * `w9d.py libc` (Rundlauf): `o/libc.a` == Original (71914 B, `cmp`); `crt0.o`/`mcrt0.o` je 2 Byte verschieden (Offset 188/200 bzw. 536/548).  Pytest: `tests/test_userspace_wk_w8b.py` (`~f`-Regel an der ausgelieferten `libc.a`: 118 von 118; Quellform der fuenf A-Glieder; `asx` = `as` + ein Define;
   `plan_von("asx")` unterscheidet sich von `as` nur in `as_ini.c`), `tests/test_w9d.py` (`libc.dates` = Gliedkoepfe der ausgelieferten Bibliothek, uid/gid/Modus).  `w9d.py --check` prueft `libc.dates` und `settime.c`.
 * Der Standard-`as` bleibt bytegleich: `w9c.py instage as` mit dem Stand dieser Aenderung: **BYTE-IDENTICAL** (35814 B); `asx` unterscheidet sich vom ausgelieferten `as` in 2 Byte.
-* Neu: `userspace/libc/libc.dates`, `userspace/libc/settime.c` (Bauhilfe), w9c-Job `instage_asx`, `w9d.py libc --asx DISK`.
+* Neu: `mutos8000/userspace/libc/libc.dates`, `mutos8000/userspace/libc/settime.c` (Bauhilfe), w9c-Job `instage_asx`, `w9d.py libc --asx DISK`.
 
 ## 7. Abweichungen und Offenes
 

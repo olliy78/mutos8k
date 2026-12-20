@@ -1,14 +1,14 @@
 # libc_alt -- Rueckbau-libc der Originalprogramme
 
-Alles *gemessen*, soweit nicht als *Annahme* markiert.  Werkzeug: `tools/userspace/libc_alt.py`; Quellen/Bibliothek: `userspace/libc_alt/`;
+Alles *gemessen*, soweit nicht als *Annahme* markiert.  Werkzeug: `tools/userspace/libc_alt.py`; Quellen/Bibliothek: `mutos8000/userspace/libc_alt/`;
 Test: `tests/test_userspace_libc_alt.py` (`gast`, Gastlauf nur mit `USERSPACE_GAST=1`).
 
 ## Ergebnis
 * **`/etc/init` ganzdatei bytegleich** (4978 B, Kopf und alle 4962 Byte Abbild); ebenso umount, cat, stty, ls, date (Tabelle unten) mit
   `python3 -I tools/userspace/pipeline.py alles init --c2emu --libc alt --ist neu_c2_s` (Eigencode mit c2-Modell R1-R3, libc-Teil aus `libc_alt`).
-* 32 Glieder des libc-Teils von init (`userspace/libc_alt/init.members`) als as-Quellen `userspace/libc_alt/init/*.s`; Rundlauf
+* 32 Glieder des libc-Teils von init (`mutos8000/userspace/libc_alt/init.members`) als as-Quellen `mutos8000/userspace/libc_alt/init/*.s`; Rundlauf
   `.s -> Gast-as -u -> Objekt -> wie ld relokiert -> Bytes == Original-Glied` fuer **alle 32 Glieder gleich** (Text, Daten, BSS, Commons, Exporte).
-  Bibliothek `userspace/libc_alt/init/libc_alt.a` (10710 B, Reihenfolge wie im Programm, ohne Gleitkomma-Teil: `doprnt` 472 B, `ffltpr`-Stub 10 B).
+  Bibliothek `mutos8000/userspace/libc_alt/init/libc_alt.a` (10710 B, Reihenfolge wie im Programm, ohne Gleitkomma-Teil: `doprnt` 472 B, `ffltpr`-Stub 10 B).
 
 ## Aufruf
     python3 -I tools/userspace/pipeline.py holen init
@@ -17,7 +17,7 @@ Test: `tests/test_userspace_libc_alt.py` (`gast`, Gastlauf nur mit `USERSPACE_GA
     python3 -I tools/userspace/libc_alt.py bau init       # Gast-as, Waechter, libc_alt.a
     python3 -I tools/userspace/libc_alt.py pruefen init   # Waechter auf den Objekten des letzten Baus (Host)
     python3 -I tools/userspace/libc_alt.py tabelle init   # Glied x Programm (Host, ~10 s)
-    python3 -I tools/userspace/libc_alt.py cbau init [GLIED...]   # C-Quellen userspace/libc_alt/c/*.c
+    python3 -I tools/userspace/libc_alt.py cbau init [GLIED...]   # C-Quellen mutos8000/userspace/libc_alt/c/*.c
     python3 -I tools/userspace/pipeline.py bau NAME --c2emu --libc alt ...   # NAME zuerst, dann init-Archiv vor -lc
 
 ## Dialekt-Befunde (as, gemessen)
@@ -30,7 +30,7 @@ Test: `tests/test_userspace_libc_alt.py` (`gast`, Gastlauf nur mit `USERSPACE_GA
 ## Glieder des libc-Teils von init (Text-Stand: Gast-as-Rundlauf)
 | Glied | Quelle | Ergebnis |
 |-------|--------|----------|
-| printf, strout, isatty, stty, data | C (V7-Text unveraendert, `userspace/libc_alt/c/`) | **bytegleich** (Gast `cc -O -S`, c2-Modell, `as`); strout nutzt R4 1x |
+| printf, strout, isatty, stty, data | C (V7-Text unveraendert, `mutos8000/userspace/libc_alt/c/`) | **bytegleich** (Gast `cc -O -S`, c2-Modell, `as`); strout nutzt R4 1x |
 | flsbuf (`_flsbuf fflush _cleanup fclose fseek`) | C (V7 flsbuf.c + fseek.c, Abweichungen unten) | Text noch **nicht** gleich: 4 Differenzbloecke |
 | malloc (`malloc free realloc`) | C (V7 malloc.c, `GRANULE 256` statt 0, `register` in realloc) | **Text bytegleich** (R24-R26, R31; Namensunterschiede der statischen Variablen im Befehlsvergleich sind Auswertungsartefakt) |
 | doprnt | nur .s -- **handgeschriebener Assembler**, kein cc-Erzeugnis (lokale `calr`-Unterprogramme mit Werteuebergabe in r1-r9, rekursiv; Sprungtabelle `jp @r4`; `cpirb`; gemeinsame Schwaenze `jp L069E`).  Eine C-Fassung ist daher nicht moeglich | .s bytegleich |
@@ -42,7 +42,7 @@ Abweichungen der C-Fassungen vom V7-Text (belegt durch das Listing des Originals
 ### Herkunftsnachweis: .s-Glieder gegen C-Glieder
 * **.s-Glieder** (Quellen `userspace/libc_alt/NAME/*.s`) sind *aus dem Original-Abbild gewonnen* (z8kdis -> as).  Der Rundlauf `.s -> as -> Objekt -> ld-Relokation -> Bytes`
   beweist nur, dass die Zerlegung stimmt, **nicht** die Herkunft des Textes.
-* **C-Glieder** (`userspace/libc_alt/c/*.c`: printf, strout, isatty, stty, data, flsbuf, malloc) sind *aus C gebaut* (Gast `cc -O -S` -> c2-Modell -> `as`); bytegleich ist
+* **C-Glieder** (`mutos8000/userspace/libc_alt/c/*.c`: printf, strout, isatty, stty, data, flsbuf, malloc) sind *aus C gebaut* (Gast `cc -O -S` -> c2-Modell -> `as`); bytegleich ist
   ein unabhaengiger Nachweis fuer den C-Text.  Stand: printf, strout, isatty, stty, data bytegleich; flsbuf **Text bytegleich** (824 B); **malloc Text bytegleich** (522 B, 201 Befehle; Gast `cc -O -S`, Modell, `as`).
   Das Neuladen `ld r2,_alloct` nach `ld _alloct,r2` ist **Modellregel R31**: Quelltextvarianten brachten es nicht hervor (leere `ASSERT`-Anweisung, `(alloct = q->ptr = ..)->ptr = ..`,
   getrennte Zuweisungen `q->ptr = ..; alloct = q->ptr;` -- jeweils 200 Befehle, gemessen).
@@ -83,7 +83,7 @@ Vollstaendige Tabelle: `python3 -I tools/userspace/libc_alt.py tabelle init`.
 | init | **bytegleich** (4962 B) | |
 | umount | **bytegleich** (4096 B) | `perror` als Luecken-Glied (G) |
 | cat | **bytegleich** (4072 B) | `setbuf`, `endopen` als G |
-| stty | **bytegleich** (5814 B) | `atoi` als G; falschen Eintrag `code 0960` aus `userspace/stty/k.txt` entfernt |
+| stty | **bytegleich** (5814 B) | `atoi` als G; falschen Eintrag `code 0960` aus `mutos8000/userspace/stty/k.txt` entfernt |
 | ls | **bytegleich** (8244 B) | `rdwr setbuf endopen ctime qsort` als G; `jr` mit Ziel -254 B bleibt als `WV %E881` (z8kdis und as kennen den Randfall nicht) |
 | date | **bytegleich** (5758 B) | `timezone` als G mit `_zonetab` (ctime liest dessen Daten; `date.members.zusatz`) |
 | mount | **bytegleich** (4272 B) | Eigencode: Original behaelt `xorb rh4,rh4` nach `ldb rl4,@r3` bei `(*np++ = *argv[n]++) == 0` (0x16E, 0x19E); c2-Regel **R30** (unten).  `cc -S` liefert das `xorb` schon, erst das R2-Modell nahm es weg; Quelltextvarianten wurden **nicht** durchprobiert (der Ausdruck ist V7-Text, R30 reichte).  libc-Teil bytegleich; die Zaehlung 947/949 Befehle kam vom fehlenden `xorb` (Folgeverschiebung), nicht von `perror` |

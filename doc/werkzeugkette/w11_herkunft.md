@@ -27,10 +27,10 @@ Kurzurteil: **keine direkte Abstammung von lcc.**  Es gibt aber zwei klare Verwa
 ## Belege je Pass
 
 **`c2` (Hauptbefund).**
-* Funktionsliste: `funcs userspace/c2/c20.c,userspace/c2/c21.c <lcc>/cmd/c2/c20.c,<lcc>/cmd/c2/c21.c` -> 42 gemeinsame Namen, Reihenfolge gleich.
+* Funktionsliste: `funcs mutos8000/userspace/c2/c20.c,mutos8000/userspace/c2/c21.c <lcc>/cmd/c2/c20.c,<lcc>/cmd/c2/c21.c` -> 42 gemeinsame Namen, Reihenfolge gleich.
   Allein beweist das nichts: beide stammen vom V7-`c2`, dessen Funktionen es ebenfalls alle gibt (V7 `c20.c/c21.c` -> dieselben 42).
   Beide haben `reducelit`/`movedat` (PDP-11-Gleitkomma/Daten) gestrichen -- erwartbar bei jeder Z8000-Portierung.
-* **Mnemonikfolge** der `optab` (Bedingungssprungzeilen und `$`-Direktiven ausgenommen): `w11_vergleich.py optab userspace/c2/c20.c <lcc>/cmd/c2/c20.c original/unix-v7/usr/src/cmd/c/c20.c`
+* **Mnemonikfolge** der `optab` (Bedingungssprungzeilen und `$`-Direktiven ausgenommen): `w11_vergleich.py optab mutos8000/userspace/c2/c20.c <lcc>/cmd/c2/c20.c original/unix-v7/usr/src/cmd/c/c20.c`
   -> laengste gemeinsame Teilfolge MUTOS/lcc **32** (von 45/53), MUTOS/V7 und lcc/V7 je nur **10**.  Gemeinsam ist die Folge
   `djnz  E|{  ld ldk ldir lddr  clr com inc dec neg test sra sla exts cp add sub or and set res bit mult  [MUTOS: mul ldil cpfx cpzx setmode resmode ldctl]  div ex pop push srl sll sdl sda xor`.
   V7 hat dort `bit bic bis mul ash xor ...` in anderer Ordnung.  Die gleiche Einfuegestelle von `ldk ldir lddr` hinter `ld` und die Reihe `set res bit mult div ex pop push` sprechen gegen Zufall.
@@ -46,7 +46,7 @@ Kurzurteil: **keine direkte Abstammung von lcc.**  Es gibt aber zwei klare Verwa
   *Annahme* (Plan 52 6b): Zilog-ZEUS-V7-Werkzeugkette -- stuetzt sich nur auf die Einordnung des Projektinhabers (2026-11-18); ein ZEUS-Quelltext liegt nicht vor.
 
 **`cpp`.**
-* `funcs userspace/cpp/cpp.c,userspace/cpp/yylex.c <V7>/cpp.c,<V7>/yylex.c`: 25/25, gleiche Reihenfolge; ebenso gegen `sys3/cmd/cc/pdp11` und `sys3/cmd/cc/vax/cpp`.
+* `funcs mutos8000/userspace/cpp/cpp.c,mutos8000/userspace/cpp/yylex.c <V7>/cpp.c,<V7>/yylex.c`: 25/25, gleiche Reihenfolge; ebenso gegen `sys3/cmd/cc/pdp11` und `sys3/cmd/cc/vax/cpp`.
 * Abweichungen MUTOS gegen V7 (`diff -w` 22 Zeilen in `cpp.c`, 3 in `cpy.y`): `cpy.y` `-$2 !$2 ~$2` (V7: `$1`); `dodef` `putc('\n',fout)` bei `\`+Zeilenende; `enterf==1` statt `enterf>0`;
   `symsiz 500` (V7: 400 fuer pdp11); `stsym("U8000")` statt `pdp11`.  **Diese drei Stellen stehen so im System-III-`cpp`** (`sys3/cmd/cc/pdp11/cpp.c` Zeilen 674, 842; `cpy.y` `$2`; `diff -w` MUTOS/Sys3 122 Zeilen, davon `ERRFORM`/`LINEFORM`/`#line`-Behandlung und `PWB` nicht in MUTOS).
   MUTOS-`cpp` ist also V7-`cpp` plus System-III-Fehlerkorrekturen (aelterer Zwischenstand, *Annahme*: vor Rel. 2.2, da `#line`-Zusatz fehlt).
@@ -60,17 +60,17 @@ lcc-`u8k` hat kein `csv`/`cret` (0 Treffer), Rahmen mit `ldm @SP,r8,#6`, `FP := 
 Das Z8000-Backend entstand damit in MUTOS und lcc **getrennt**.
 
 **`as` / Dialekt.**  MUTOS-`as` = Zilog `PLZ/ASM` (`doc/werkzeugkette/as_dialekt.md`).  Der lcc-Compiler schreibt dagegen einen anderen Dialekt (`.seg`, `fp := r13`, `.psec data`, `.code`, `~L1`-Ausdruecke, `jpr`), der
-einen eigenen Assembler voraussetzt, und ruft ihn als `as -u -o` (dieselben Schalter wie `userspace/cc/cc.c` Zeile 286).  Im uebrigen WEGA-Baum (`src/lib/libc/**/*.s`, Stand "09/12/83", `87wega3.2`) steht
+einen eigenen Assembler voraussetzt, und ruft ihn als `as -u -o` (dieselben Schalter wie `mutos8000/userspace/cc/cc.c` Zeile 286).  Im uebrigen WEGA-Baum (`src/lib/libc/**/*.s`, Stand "09/12/83", `87wega3.2`) steht
 **PLZ/ASM** (`crt0 module`, `procedure`/`entry`/`end`, `$SECTION signal_b`, `$SDEFAULT`, `$NONSEGMENTED`, `%hex`-Zahlen) -- dieselbe Sprache und dieselbe Abschnittsbenennung `<modul>_b`/`_d` wie in MUTOS-`libc`.
 Das ist eine gemeinsame **Assemblersprache** (Zilog), keine gemeinsame Assemblerquelle (der WEGA-`as` liegt nicht im Klon).  Bedingungsnamen: MUTOS-Quellen `z/nz`, WEGA-libc `eq/ult`; der `as` kennt beide.
-libc: 127 der 143 Dateinamen von `userspace/libc` stehen auch in `WEGA/src/lib/libc` -- aber 139 auch in V7-libc; ohne Aussage.
+libc: 127 der 143 Dateinamen von `mutos8000/userspace/libc` stehen auch in `WEGA/src/lib/libc` -- aber 139 auch in V7-libc; ohne Aussage.
 
 **`ld`/`ar`/Objektformat.**  MUTOS: PDP-11-artiges a.out (Magic `E807`, Relokationswort je Wort, `doc/werkzeugkette/objformat.md`).  lcc-`lld`: COFF (`S_MAGIC`, `scnhdr`, Adressraum 0/2000_0000/4000_0000 segmentiert).  Verschieden.
 MUTOS-`ld` = V7-`ld` + Z8000-Relokationsart `CALLR` (Prueftexte `CALLR : illegal destination/out of range`), `diff -w` gegen V7 186 Zeilen.
 
 ## Nachmessung der Opcode-Nummern (2026-12-17)
 
-Gemessen: `#define NAME ZAHL` aus `userspace/c2/c2.h` (MUTOS), lcc `cmd/c2/c2.h` (WEGA) und `original/unix-v7/usr/src/cmd/c/c2.h` (V7) ausgezogen und je Namen verglichen
+Gemessen: `#define NAME ZAHL` aus `mutos8000/userspace/c2/c2.h` (MUTOS), lcc `cmd/c2/c2.h` (WEGA) und `original/unix-v7/usr/src/cmd/c/c2.h` (V7) ausgezogen und je Namen verglichen
 (129 / 71 / 64 Namen; MUTOS hat viele Schalter-Namen `XR*` der c2x-Gruppen, die ausser Betracht bleiben).
 
 | Name | V7 | MUTOS | WEGA |

@@ -11,12 +11,12 @@ Werkzeug `tools/plus/cpa_disk.py`, Waechter `tests/test_plus_cpa_disk.py` (schne
 ## 2. Inhalt der Bootdiskette
 
 4-Floppy-Systemdiskette aus `cpa_system.systemdiskette()` (Kopie von `cpa.GIDE_SYS` mit der 4-Floppy-`@OS.COM`) plus drei Dateien:
-`M8KBOOT.COM` (= `mutos_io/cpa/m8kboot.com`), `MUTOS.SYS` (`kernel` oder Original `mutos_1216`), `MUTOSIO.IMG` (`build.abbild()` der aktuellen `mutoscpa.mac`).
+`M8KBOOT.COM` (= `mutos-plus/mutos_io/m8kboot.com`), `MUTOS.SYS` (`kernel` oder Original `mutos_1216`), `MUTOSIO.IMG` (`build.abbild()` der aktuellen `mutoscpa.mac`).
 Kein Autostart: `M8KBOOT` bzw. `M8KBOOT K` wird am Prompt getippt.  Die Diskette wird gebaut, nicht eingecheckt.
 
 ## 3. Abnahme C2 (`python3 -I tools/plus/cpa_disk.py kstart --arbeit /tmp/mplus/c2_4` -> Exit 0)
 
-Zwei Laeufe auf der 4-Floppy-Diskette (B:-D: = Kopien der GIDE-Diskette, nur angeschlossen; `--laufwerke K5601 x4`, `--em em256`), die Skripte sind die von C2.3 (`versuche/dbg/cpa_c2_3_*.dbg`):
+Zwei Laeufe auf der 4-Floppy-Diskette (B:-D: = Kopien der GIDE-Diskette, nur angeschlossen; `--laufwerke K5601 x4`, `--em em256`), die Skripte sind die von C2.3 (`mutos-plus/versuche/dbg/cpa_c2_3_*.dbg`):
 * `M8KBOOT K`: EM-Segment 0 == `mutos_1216` (alle 36 352 B); Meldung `KERNEL LOADED`; letzte `RESET16` 1 -> 0; U8001 trifft `<<0>>%027E`; Zaehl-ISR `ICOUNT` = 1;
   EM 0006H = `D26A` (strenges Kriterium aus C2.3: weder 0 noch `027E`).
 * `M8KBOOT` (Vollbetrieb): `(0001H)` = `CA03` -> **BIOS-Anfang CA00H** (4 Floppy; 2 Floppy: CB00H); Lage-Pruefung des Laders positiv (keine Fehlermeldung, Haltepunkt **9000H erreicht**);

@@ -8,7 +8,7 @@
 > `bcopy` (`subr.md`, subr 6/7); `iomove` (`rdwri.md`); `iupdat` (`iget.md`); `swtch`, `newproc`, `swapin` (`slp.md`); `core`, `procxmt` (`sig.md`; ein Quelltextfehler der Dekompilierung, kein `c2`-Effekt);
 > `rdwr` (`sys2.md`); `chdirec` (`sys4.md`); `binit` (`uebersicht.md` Abschnitt 21: die Zeile loescht `b_xmem` +14, nicht `b_error` +15); `trap` samt Fall 15 und Marke `sigbus:` (`trap.md`, `z8001_kontext.md`);
 > `ttyecho`, `ttywipe` (=`ttyrub`), `ttyoutput`, `ttyspcl` (=`ttyspec`) und alle uebrigen `tty2`-Funktionen ausser den vier unten (`tty2.md`: 16 von 20).
-> Die in diesem Protokoll genannten Versuchsdateien (`djnz.c`, `varianten.c`, `k7bvar.c`, `var7c.c`, `var7d*.c`, `pilot.c`) liegen in `kernel/c/varianten/` und uebersetzen nicht mehr (`kernel/c/varianten/README.md`).
+> Die in diesem Protokoll genannten Versuchsdateien (`djnz.c`, `varianten.c`, `k7bvar.c`, `var7c.c`, `var7d*.c`, `pilot.c`) liegen in `mutos8000/kernel/c/varianten/` und uebersetzen nicht mehr (`mutos8000/kernel/c/varianten/README.md`).
 > Folge: Muster (A) und (F) aus K7b sind keine `c2`-Eigenheiten; die "Plan B"-Empfehlungen (Handassembler, gepatchte `.s`) fuer diese Funktionen entfallen.
 >
 > **Verbleibende "nahe" Funktionen (25; `doc/herkunft/daten/rundlauf_soll.txt`, Wortzahl = abweichende Woerter):** `alloc` 84/158, `ialloc` 169/220, `update` 85/119, `itrunc` 61/93, `tloop` 42/79 (Muster B/C),
@@ -21,7 +21,7 @@
 der Kernel wurde mit `-O` gebaut.  Von 25 Pilotfunktionen sind **22 bytegleich**, 3 weichen nur in einem erklaerten Detail ab.
 Ein C-Rueckbau des ganzen Kernels ist damit erreichbar; der Aufwand liegt im Erraten der Quellform, nicht im Werkzeug.
 
-Dateien: `kernel/c/pilot.c` (Quellen), `gast_lauf.sh` (Gastlauf), `vergleich.py` (Vergleich).
+Dateien: `mutos8000/kernel/c/pilot.c` (Quellen), `gast_lauf.sh` (Gastlauf), `vergleich.py` (Vergleich).
 
 ## Verfahren
 * `gast_lauf.sh ARBEIT pilot.c`: legt die Quelle auf eine Quelldiskette, bootet MUTOS im Emulator (wie `make/vorbereiten.sh`),
@@ -89,7 +89,7 @@ Nahe (3, je ein erklaerter Unterschied):
 
 # AP K7a (2026-10-28): Header, DJNZ-Frage, erste Module
 
-Dateien: `kernel/h/*.h` (gemeinsame Header, Stand je Feld in `h/README.md`), `prf.c`, `slp.c`, `subr.c`, `rdwri.c`, `fio.c`,
+Dateien: `mutos8000/kernel/h/*.h` (gemeinsame Header, Stand je Feld in `h/README.md`), `prf.c`, `slp.c`, `subr.c`, `rdwri.c`, `fio.c`,
 `djnz.c`/`djnz3.c`/`varianten.c` (Versuche), `vergleich.py -m` (Modulvergleich), `gast_lauf.sh` (`NUR_O=1` nur `-O`, `KEIN_S=1` ohne `-S`, Header flach beigelegt).
 Korrektur an K6b: `p_sig` ist EIN Wort (+06), `p_uid` +08, `p_pgrp` +0A; `NSIG` 17; `NCALL` 9 (callout CE58..CE8E); `nodev` setzt `ENODEV` (19);
 `236C passc`/`23CA cpass` benutzen `subyte`/`fubyte`.
@@ -121,8 +121,8 @@ Fuer `bcopy` (243A) fand keine der acht Formen (`do..while(--i)`, `while(--i>=0)
 
 # AP K7b (2026-10-28): Dateisystem und Puffer -- iget, alloc, nami, pipe, bio, Reste von subr/rdwri
 
-Dateien: `kernel/c/{iget,alloc,nami,pipe,bio}.c`, `subr.c`/`rdwri.c` (bmap, readi, iomove nachgefuehrt), Versuche `k7bvar.c`, `k7bv2.c`;
-Header `h/{buf,inode}.h` ergaenzt, neu `h/user_ext.h` (Felder von `u`, die `user.h` noch nicht benennt).  Quelle der Funktionskoerper: Disassemblat `kernel/s/*.s` plus V7/WEGA-Form.
+Dateien: `mutos8000/kernel/c/{iget,alloc,nami,pipe,bio}.c`, `subr.c`/`rdwri.c` (bmap, readi, iomove nachgefuehrt), Versuche `k7bvar.c`, `k7bv2.c`;
+Header `h/{buf,inode}.h` ergaenzt, neu `h/user_ext.h` (Felder von `u`, die `user.h` noch nicht benennt).  Quelle der Funktionskoerper: Disassemblat `mutos8000/kernel/s/*.s` plus V7/WEGA-Form.
 **35 von 47 Funktionen bytegleich**, die uebrigen 12 sind "nahe" (ein bis wenige erklaerte Befehle, kein einziger Fall mit anderer Struktur).
 
 ## Trefferliste (cc -O, gegen mutos_1216)
@@ -158,7 +158,7 @@ Folgerung fuer den Neubau (K5): die C-Quellen sind funktional und bis auf diese 
 
 # AP K7c (2026-10-28): main, trap, sig, sys1-4, text, machdep, malloc, ureg, slp-Rest
 
-Dateien: `kernel/c/{main,malloc,machdep,text,ureg,sig,trap,sys1,sys2,sys3,sys4}.c`, `slp.c` ergaenzt, `var7c.c` (Varianten),
+Dateien: `mutos8000/kernel/c/{main,malloc,machdep,text,ureg,sig,trap,sys1,sys2,sys3,sys4}.c`, `slp.c` ergaenzt, `var7c.c` (Varianten),
 Header `h/user.h` (ab 104h aufgeloest), `h/param.h` (NPROC 30, MAXUPRC 15).  Stand: **82 von 97 Funktionen bytegleich** (cc -O, `vergleich.py`).
 
 ## Trefferliste (Funktion: Status)
@@ -197,7 +197,7 @@ Trap-Eintritt 030E, start 027E, 6432 (Geraeteinit, dev1).
 
 # AP K7d (2026-10-28): Treiber und Konfiguration -- rk, mem, /dev/tty, tty, lp, Major 0 (fd), conf
 
-Dateien: `kernel/c/{rk,tty,tty2,lp,dev0,conf}.c`, Varianten `var7d.c`, `var7d2.c`, Header `h/mbx.h` (neu), `h/tty.h` (jetzt gemessen), `h/user_ext.h` (U_TTYP/U_TTYD),
+Dateien: `mutos8000/kernel/c/{rk,tty,tty2,lp,dev0,conf}.c`, Varianten `var7d.c`, `var7d2.c`, Header `h/mbx.h` (neu), `h/tty.h` (jetzt gemessen), `h/user_ext.h` (U_TTYP/U_TTYD),
 neues Werkzeug `werkzeug/datenvergleich.py` (Datenteil eines `.o` gegen den Kernel, Relokationen als Wildcard) und `werkzeug/uebersicht.py` (Gesamtuebersicht unten).
 Der Kernel-Quellcode steckt hier wieder in einer Tabelle der Daten: **conf.c ist als C-Datei mit initialisierten Tabellen bytegleich** (`datenvergleich.py KERNEL conf.o 8766`: 352 Byte, 0 abweichende Woerter, 130 Adressfelder als Wildcard).
 
@@ -257,7 +257,7 @@ Header `h/tty.h` (Glieder 1C..21, 26, 2D, 34 benannt, Flag-Makros), `h/conf.h` (
 
 > **[UEBERHOLT, Stand 2026-11-03]** Die Tabelle (167 gleich / 14 nahe / 28 offen) ist der Stand vom 2026-10-28.  Aktuell: 191 von 227 Funktionen bytegleich aus C (Rundlauf 191 von 216 gepruefte; `dev0` nur im Gesamtbau), 25 nahe (die Spalten "offen"/"kein C" der Tabelle sind damit ueberholt); Liste der nahen Funktionen oben, Tabelle je Modul in `doc/herkunft/README.md` Abschnitt 5.
 
-Quelle: `werkzeug/uebersicht.py KERNEL <Objektverzeichnisse> --md` (Universum `kernel/lauf/funktionen.txt`, Modulgrenzen `linkkarte.txt`, Status je Funktion; Schwelle "nahe" = hoechstens 30 abweichende Woerter, ein verschobenes Wort
+Quelle: `werkzeug/uebersicht.py KERNEL <Objektverzeichnisse> --md` (Universum `mutos8000/kernel/lauf/funktionen.txt`, Modulgrenzen `linkkarte.txt`, Status je Funktion; Schwelle "nahe" = hoechstens 30 abweichende Woerter, ein verschobenes Wort
 zaehlt alle folgenden mit).  Status: **gleich** = alle Woerter wie im Kernel; **nahe** = Eigenheit des aelteren Kernel-`c2`/`c1` (siehe K7b "A..F", K7d); **offen** = in C vorhanden, aber weiter entfernt; **kein C** = noch nicht zurueckgebaut;
 **Assembler** = Funktion ohne `call csv` (mch.s-Art), bleibt Assembler.
 

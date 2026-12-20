@@ -1,17 +1,17 @@
 # MUTOS unter CP/A (Plan 48): Uebersicht
 
-Stand 2026-11-18, Branch `mutos-plus`.  Kennzeichnung wie sonst: *gemessen* (Befund in `doc/plus/cpa/`), *abgeleitet*, *Annahme*.
+Stand 2026-11-18, Branch `mutos-plus`.  Kennzeichnung wie sonst: *gemessen* (Befund in `mutos-plus/doc/cpa/`), *abgeleitet*, *Annahme*.
 MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS statt UDOS-Nukleus); der Kernel ist unveraendert (Original `mutos_1216` und P3.4-Kernel laufen beide).
 
 ## 1. Startkette
 
-1. Lade-ROM UL4 bootet die **4-Floppy-CP/A-Systemdiskette** (`@OS.COM` aus der Workbench-Variante `gide_a5120` mit `anzdisk = 4`, Konfiguration `mutos_io/cpa/system/konfig.txt`): Laufwerke A:-D:, GIDE E: bis L:, RTC D5H, `A>`.
-2. Am Prompt `M8KBOOT` tippen (**kein Autostart**).  `M8KBOOT.COM` (`mutos_io/cpa/src/m8kboot.mac`) liest `MUTOS.SYS` per BDOS in 4-KB-Stuecken ueber das Fenster 4000H-7FFFH in EM-Segment 0,
+1. Lade-ROM UL4 bootet die **4-Floppy-CP/A-Systemdiskette** (`@OS.COM` aus der Workbench-Variante `gide_a5120` mit `anzdisk = 4`, Konfiguration `mutos-plus/mutos_io/system/konfig.txt`): Laufwerke A:-D:, GIDE E: bis L:, RTC D5H, `A>`.
+2. Am Prompt `M8KBOOT` tippen (**kein Autostart**).  `M8KBOOT.COM` (`mutos-plus/mutos_io/src/m8kboot.mac`) liest `MUTOS.SYS` per BDOS in 4-KB-Stuecken ueber das Fenster 4000H-7FFFH in EM-Segment 0,
    schreibt die Konfigurationstabelle nach EM `EB80H` (§8),
    prueft die Lage des **eingebetteten** `mutoscpa`-Abbilds gegen den BIOS-Anfang, schiebt es mit `LDIR` nach 9000H und springt dorthin (§9, seit Plan 54 K7; keine Datei `MUTOSIO.IMG` mehr); der U8001 bleibt im Reset.  `M8KBOOT K` laedt nur den Kernel und startet den U8001 (Abnahmebetrieb).
-3. `mutoscpa` (`mutos_io/cpa/src/mutoscpa.mac`): Bedienmaske ueber BIOS `CONOUT` (Disketten waehlen, `r`), dann Start des U8001; Platte ueber die BIOS-Einspruenge `SELDSK`/`SETTRK`/`SETSEC`/`SETDMA`/`READ`/`WRITE` (synchron),
+3. `mutoscpa` (`mutos-plus/mutos_io/src/mutoscpa.mac`): Bedienmaske ueber BIOS `CONOUT` (Disketten waehlen, `r`), dann Start des U8001; Platte ueber die BIOS-Einspruenge `SELDSK`/`SETTRK`/`SETSEC`/`SETDMA`/`READ`/`WRITE` (synchron),
    Tastatur ueber `CONST`/`CONIN` im 50-Hz-ISR, Drucker als Treiberkern `PRN_*` (aus `IFSSPR`, E7 (b), Standard 7 Bit / ungerade Paritaet / 2 Stoppbits, einstellbar §7), Vektoren in der CP/A-Tabelle F700H.
-4. Kernel bootet bis `login:` bzw. `#`.  **Rueckweg nach CP/A:** nur bei Ladefehlern, solange das BDOS noch steht (Entscheidung des Projektinhabers 2026-12-07): `M8KBOOT` meldet den Fehler (`NOEM`, `NOSYS`, `BIGSYS`, `OVERBI`, `RERR`, `BADI`, `BADCFG`, `BADFMT`, seit K6.6 `NOMARK`) und kehrt mit Warmstart nach `A>` zurueck.  Auch die Pruefung `I = F7H` liegt im Lader vor dem Ueberschreiben des BDOS (gemessen 2026-12-07: `I` auf 0 gesetzt -> Meldung `M8KBOOT: I REGISTER IS NOT F7H`, `A>`, kein Sprung nach 9000H; `versuche/dbg/cpa_cpa_badi_voll.dbg`).  Nach dem Start von `mutoscpa` gibt es keinen Rueckweg (BDOS ueberschrieben); Fehler dort (`FEHLERHALT`) und das Herunterfahren von MUTOS enden in `HALT`, der Rechner wird ausgeschaltet -- kein Rueckweg gewollt.
+4. Kernel bootet bis `login:` bzw. `#`.  **Rueckweg nach CP/A:** nur bei Ladefehlern, solange das BDOS noch steht (Entscheidung des Projektinhabers 2026-12-07): `M8KBOOT` meldet den Fehler (`NOEM`, `NOSYS`, `BIGSYS`, `OVERBI`, `RERR`, `BADI`, `BADCFG`, `BADFMT`, seit K6.6 `NOMARK`) und kehrt mit Warmstart nach `A>` zurueck.  Auch die Pruefung `I = F7H` liegt im Lader vor dem Ueberschreiben des BDOS (gemessen 2026-12-07: `I` auf 0 gesetzt -> Meldung `M8KBOOT: I REGISTER IS NOT F7H`, `A>`, kein Sprung nach 9000H; `mutos-plus/versuche/dbg/cpa_cpa_badi_voll.dbg`).  Nach dem Start von `mutoscpa` gibt es keinen Rueckweg (BDOS ueberschrieben); Fehler dort (`FEHLERHALT`) und das Herunterfahren von MUTOS enden in `HALT`, der Rechner wird ausgeschaltet -- kein Rueckweg gewollt.
 
 ## 2. Aufrufe (alle ohne Argument-Kenntnis des Emulators; Exit 77 ohne Emulator/Workbench/Werkzeugkette)
 
@@ -19,7 +19,7 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 * `python3 -I tools/plus/cpa_disk.py diskette --arbeit DIR [--kernel DATEI]` -- Bootdiskette `boot4.hfe` (Systemdiskette + `M8KBOOT.COM`, `M8KCFG.COM`, `MUTOS.SYS`); `kstart --arbeit DIR` -- Abnahmelauf `M8KBOOT K`.
 * `python3 -I tools/plus/cpa_export.py archiv --arbeit DIR --out a5120_mutos8000_boot_cpa.zip` -- baut `@OS.COM`, `M8KBOOT.COM`, `M8KCFG.COM`, `MUTOSIO.IMG` frisch und schreibt sie samt Bauangaben/Herkunft als Archiv fuer das Emulatorprojekt (`MUTOSIO.IMG` liest seit K7 niemand mehr, es bleibt nur wegen des Archivformats; dort `tools/mutos8000/bau_cpa.py` baut die Diskette; `MUTOS.SYS` = `mutos_1216` aus dessen `boot_udos.zip`, nicht im Archiv).  Waechter `tests/test_plus_cpa_export.py`.
 * `python3 -I tools/plus/cpa_lauf.py probe|boot --arbeit DIR [--kernel DATEI]` -- Gastlauf-Werkzeug (wie `gastlauf`/`gastbau.boot` ueber UDOS): `probe` zwei Disketten mit Wechsel, `boot` die Arbeitstests b1..b11, pp, pi, pf mit `bewerten`.
-* `python3 -I mutos_io/cpa/build.py [--check | abbild]` -- `mutoscpa.bin`, `m8kboot.com` bauen/pruefen (Bau ueber `tools/emu.py` -> M80/LINKMT im Emulator).
+* `python3 -I mutos-plus/mutos_io/build.py [--check | abbild]` -- `mutoscpa.bin`, `m8kboot.com` bauen/pruefen (Bau ueber `tools/emu.py` -> M80/LINKMT im Emulator).
 * Langtest: `K1520_PLUS=1 python3 -m pytest -q tests/test_plus_cpa_lang.py` (Hintergrund).
 
 ## 3. Speicherkarte des U880 (gemessen: `c2_3`, `c2_4`, `c3_2`, `c3_4`, `c1_8`)
@@ -29,7 +29,7 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 | 0100H-3FFFH, 8000H-91FFH | nur `M8KBOOT` (Code, eingebettetes Abbild, Arbeitsbereich, Puffer; Aufteilung §9) |
 | 4000H-7FFFH | EM-Fenster (nur waehrend des Ladens, `OUT 38H`..`3CH`) |
 | 9000H-C967H | Abbild `mutoscpa` (14 696 B; Segmente 9000H, 9400H, A400H, C8B6H); Postfach/Tabellen A5A8H.. wie unter UDOS |
-| B936H-BED2H | Formatcode (Plan 57, Segment `B936H`, `doc/plus/formatieren.md` F2) |
+| B936H-BED2H | Formatcode (Plan 57, Segment `B936H`, `mutos-plus/doc/formatieren.md` F2) |
 | BF00H-C8B5H | Stapel (2486 B, mit E5H gefuellt, `STKBOT` = BF00H); `SP` = C8B6H; tiefste benutzte Stelle C87CH nach allen Arbeitstests (vor Plan 57: 3910 B frei) |
 | BC06H-C9FFH | CP/A-BDOS bis BIOS-Anfang **CA00H** (4 Floppys; 2 Floppys: CB00H); TPA 100H-BC05H |
 | F700H-F7FFH | Interrupttabelle (`I` = F7H): `F7EAH` Anforderung, `F7ECH` Paritaet, `F7FAH` 50-Hz-Takt, `F7F0H`-`F7F6H` Drucker |
@@ -44,14 +44,14 @@ MUTOS 8000 laeuft hier mit der U880-Seite `mutoscpa` auf einem CP/A-System (BIOS
 ## 5. Grenzen und offene Punkte
 
 * **Patch-Block (Plan 54 K1, `M8KBOOT.COM` ab Dateioffset 128 = Adresse 0180H, genau ein 128-B-Record):** Kennung `M8KCFG`, Version 1, belegte Laenge 31 (K1), 40 (K3) bzw. 47 (seit K4, Tabelle in §6), Kernelname (11 B, FCB-Form), 11 B reserviert (bis K6 Abbildname), Ladelaufwerk (0 = aktuelles, 1 = A: ...), ab K3 Einheitenlaufwerke, Autostart, Format-IDs, Rest 0, letztes Byte = Pruefsumme (Summe aller 128 B mod 256 = 0).  Standard = bisheriges Verhalten (`MUTOS   SYS`, `MUTOSIO IMG`, 0).  Die Ausrichtung folgt aus dem Quelltext (`JP INIT` + 125 B `DEFS` vor dem Block), die Pruefsumme rechnet M80 selbst (Makro `CB` mit `DEFL`; in `.Z80`-Modus ist `SET` der Bitbefehl) -- robuster als Nachpatchen der `.COM`, weil `build.py --check` das reine M80/LINKMT-Ergebnis vergleicht.  `build.py --check` prueft zusaetzlich: Kennung genau einmal (die Vergleichskennung im Code ist invertiert abgelegt), Offset mod 128 = 0, Summe 0, Standardwerte.  `M8KBOOT` prueft den Block vor `EMINIT` und dem ersten Dateizugriff (Kennung, Version = 1, Laenge 31..127, Summe; ein K1-Block mit Laenge 31 bleibt gueltig); ungueltig -> `M8KBOOT: PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)` und Warmstart nach `A>`.  *Gemessen* (2026-12-07): `kstart` OK mit Standardblock; Summe um 1 verfaelscht -> Meldung und `A>`; Kernelname im Block `KERN2   SYS` und nur `KERN2.SYS` auf der Diskette -> EM-Segment 0 gleich Kernel, `KERNEL LOADED` (`tests/test_plus_cpa_lader.py::test_patchblock_*`).  Das Ladelaufwerk ist mit `M8KCFG` gemessen (K2, unten).
-* **`M8KCFG.COM` (Plan 54 K2, `mutos_io/cpa/src/m8kcfg.mac`; bei K2 1536 B, heute 2944 B):** aendert den Patch-Block von `M8KBOOT.COM` im Dialog.  Aufruf `M8KCFG` (`M8KBOOT.COM` im aktuellen Laufwerk) oder `M8KCFG B:` (Laufwerk der Kommandozeile).  Er oeffnet die Datei ueber BDOS (15), liest **nur Record 1** (Random Read 33) und prueft Kennung, Version = 1, Laenge 31..127 und Summe 0; sonst Meldung `PATCH BLOCK INVALID, NOTHING WRITTEN`, nichts geschrieben, Warmstart.  Dann fragt er je Wert (`Kernel file name [MUTOS.SYS]: `, `Load drive (A-P, * = current) [*]: `); **Return allein behaelt den Wert** (auch beim Ladelaufwerk -- `*` setzt ausdruecklich das aktuelle Laufwerk).  Namen: `NAME.EXT` (8.3, Kleinbuchstaben werden gross, `*`, `?` und die CP/M-Trennzeichen `<>,;:=[]|/\` sowie leerer Name, zwei Punkte, zu lange Teile sind ungueltig -> `Invalid name`, es wird erneut gefragt); Ladelaufwerk `A`..`P` (optional mit `:`) oder `*`.  Es folgt die Zusammenfassung und `Save? (Y/N)`; nur `Y` (oder `y`) schreibt: Pruefsumme neu, Random Write 34 auf Record 1, Close 16, Meldung `M8KCFG: SAVED`; sonst `M8KCFG: NOT SAVED`.  Seit Plan 54a K6.6 fragt er nach den Einheitenlaufwerken auch das Format je Einheit (§11).  Die Namen werden nicht gegen vorhandene Dateien geprueft (Plan 54 §6 Nr. 2: nur Namensform).  `M8KCFG.COM` liegt auf der Bootdiskette (`cpa_disk.py diskette`) und im Archiv fuer das Emulatorprojekt (`cpa_export.py`).
-* *Gemessen* (2026-12-07, Gastlaeufe `tests/test_plus_cpa_lader.py::test_m8kcfg_*`, Debugger-Skript `versuche/dbg/cpa_k2_cfg.dbg`): (a) Kernelname `kern2.sys` eingegeben, Diskette nur mit `KERN2.SYS` -> danach `M8KBOOT K`: EM-Segment 0 == Kernel, `KERNEL LOADED`; (b) alle Antworten leer + `Y` -> `M8KBOOT.COM` auf dem Abbild Byte fuer Byte unveraendert; (c) `A*B` -> `Invalid name`, erneut gefragt, danach Werte uebernommen und mit `N` beendet -> `M8KBOOT.COM` unveraendert; (d) Block mit um 1 verfaelschter Summe -> `PATCH BLOCK INVALID, NOTHING WRITTEN`, `A>`, Datei unveraendert; (e) Ladelaufwerk `b`, `MUTOS.SYS` nur auf B: -> `M8KBOOT K` laedt von B:, EM-Segment 0 == Kernel (schliesst die bei K1 offene Messung).  `build.py --check` prueft `m8kcfg.com` wie `m8kboot.com`; `m8kboot.com` und `mutoscpa.bin` blieben unveraendert.  *Nicht gemessen:* `M8KCFG B:` mit `M8KBOOT.COM` auf einem anderen Laufwerk als dem aktuellen; Eingabe von Kleinbuchstaben ueber die Namenspruefung hinaus (nur `kern2.sys`, `b`, `x.img`, `neu.sys` getestet); Verhalten bei schreibgeschuetzter Datei oder Diskette.
+* **`M8KCFG.COM` (Plan 54 K2, `mutos-plus/mutos_io/src/m8kcfg.mac`; bei K2 1536 B, heute 2944 B):** aendert den Patch-Block von `M8KBOOT.COM` im Dialog.  Aufruf `M8KCFG` (`M8KBOOT.COM` im aktuellen Laufwerk) oder `M8KCFG B:` (Laufwerk der Kommandozeile).  Er oeffnet die Datei ueber BDOS (15), liest **nur Record 1** (Random Read 33) und prueft Kennung, Version = 1, Laenge 31..127 und Summe 0; sonst Meldung `PATCH BLOCK INVALID, NOTHING WRITTEN`, nichts geschrieben, Warmstart.  Dann fragt er je Wert (`Kernel file name [MUTOS.SYS]: `, `Load drive (A-P, * = current) [*]: `); **Return allein behaelt den Wert** (auch beim Ladelaufwerk -- `*` setzt ausdruecklich das aktuelle Laufwerk).  Namen: `NAME.EXT` (8.3, Kleinbuchstaben werden gross, `*`, `?` und die CP/M-Trennzeichen `<>,;:=[]|/\` sowie leerer Name, zwei Punkte, zu lange Teile sind ungueltig -> `Invalid name`, es wird erneut gefragt); Ladelaufwerk `A`..`P` (optional mit `:`) oder `*`.  Es folgt die Zusammenfassung und `Save? (Y/N)`; nur `Y` (oder `y`) schreibt: Pruefsumme neu, Random Write 34 auf Record 1, Close 16, Meldung `M8KCFG: SAVED`; sonst `M8KCFG: NOT SAVED`.  Seit Plan 54a K6.6 fragt er nach den Einheitenlaufwerken auch das Format je Einheit (§11).  Die Namen werden nicht gegen vorhandene Dateien geprueft (Plan 54 §6 Nr. 2: nur Namensform).  `M8KCFG.COM` liegt auf der Bootdiskette (`cpa_disk.py diskette`) und im Archiv fuer das Emulatorprojekt (`cpa_export.py`).
+* *Gemessen* (2026-12-07, Gastlaeufe `tests/test_plus_cpa_lader.py::test_m8kcfg_*`, Debugger-Skript `mutos-plus/versuche/dbg/cpa_k2_cfg.dbg`): (a) Kernelname `kern2.sys` eingegeben, Diskette nur mit `KERN2.SYS` -> danach `M8KBOOT K`: EM-Segment 0 == Kernel, `KERNEL LOADED`; (b) alle Antworten leer + `Y` -> `M8KBOOT.COM` auf dem Abbild Byte fuer Byte unveraendert; (c) `A*B` -> `Invalid name`, erneut gefragt, danach Werte uebernommen und mit `N` beendet -> `M8KBOOT.COM` unveraendert; (d) Block mit um 1 verfaelschter Summe -> `PATCH BLOCK INVALID, NOTHING WRITTEN`, `A>`, Datei unveraendert; (e) Ladelaufwerk `b`, `MUTOS.SYS` nur auf B: -> `M8KBOOT K` laedt von B:, EM-Segment 0 == Kernel (schliesst die bei K1 offene Messung).  `build.py --check` prueft `m8kcfg.com` wie `m8kboot.com`; `m8kboot.com` und `mutoscpa.bin` blieben unveraendert.  *Nicht gemessen:* `M8KCFG B:` mit `M8KBOOT.COM` auf einem anderen Laufwerk als dem aktuellen; Eingabe von Kleinbuchstaben ueber die Namenspruefung hinaus (nur `kern2.sys`, `b`, `x.img`, `neu.sys` getestet); Verhalten bei schreibgeschuetzter Datei oder Diskette.
 * Autostart nur ueber den Patch-Block (§6, Standard aus); `M8KBOOT` selbst muss von Hand getippt werden.  Rueckweg nach CP/A nur bei Ladefehlern (siehe §1); der Start verlangt die Diskette mit `M8KBOOT` in A: (Start von der Platte: Plan 51 P6).
 * Unter Plattenlast liegt die Tastenlatenz bis zu einem Tick (20 ms) ueber dem UDOS-Weg; Tastenpuffer verwirft bei Ueberlauf (`V_VERLUST`, gemessen 0).  DEL-Eingabe ungeprueft (Emulator-`keys` kann 7FH nicht senden).
 * Selbstbau-Fixpunkt ueber CP/A: **nicht ausgefuehrt** (O6 optional), siehe `c5_2_abschluss.md` §3.
 * Drucker und tty1 sind seit Plan 54 K4 einstellbar (§7); Standard wie `IFSSPR` (7O2).
 * Die 4-Floppy-Variante braucht die Workbench `CPA_Workbench` (fremdes Projekt, nur als Kopie gelesen); GIDE-Laufwerke heissen E: bis L: (Plan 51).
-* Abweichungen vom Original: `doc/plus/abweichungen.md` (Zeilen C2.4a, C2.4b, C3.4, C4.1, C5.2).  Befunde: `doc/plus/cpa/c*.md`, Analyse `doc/plus/cpa_analyse.md`.
+* Abweichungen vom Original: `mutos-plus/doc/abweichungen.md` (Zeilen C2.4a, C2.4b, C3.4, C4.1, C5.2).  Befunde: `mutos-plus/doc/cpa/c*.md`, Analyse `mutos-plus/doc/cpa_analyse.md`.
 
 ## 6. Patch-Block und Konfigurationsflaeche (Plan 54 K1, K3)
 
@@ -138,7 +138,7 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 * **Unbekannter Typ (0 oder >= 4): Abbruch** `M8KBOOT: UNKNOWN DISK TYPE IN PATCH BLOCK` (bis K9.2 `... FORMAT ...`), Warmstart nach `A>`, vor dem ersten Dateizugriff.  Grund: ein stilles Ersetzen durch Typ 1 liesse `CFGTAB` (`mutoscpa`) und die EM-Tabelle (Kernel) auseinanderlaufen.
 * **Kernelgrenze:** `MUTOS.SYS` darf hoechstens 471 Records (60 288 B, Ende `EB80H`) haben, sonst `MUTOS.SYS EMPTY OR OVER 58 KB` (vorher 64 KB).  (M80 rechnet `0EB80H/128` vorzeichenbehaftet, daher steht 428 als Zahl in der Quelle.)
 * **Lage seit 2026-12-07:** `EB80H` (Entscheidung des Projektinhabers), vorher `D600H` (K5).  Grund: unter der Tabelle bleibt der freie Bereich `D586H`..`EB7FH` (5626 B) am Stueck fuer groessere Kerneltabellen (`doc/system/befund.md`).  Die Messungen unten wurden an der neuen Adresse mit dem Original-Kernel wiederholt (`tests/test_plus_cpa_k5.py`); mit dem `mutos-plus`-Kernel an der neuen Adresse mit K6.1 nachgeholt (unten).
-* **Seit K6.1** liest der neu gebaute `mutos-plus`-Kernel die Tabelle (Blockgrenze je Einheit, `doc/plus/gastbau.md` §9); `mutoscpa` wertet die Format-ID seit K6.2 aus (§10).  Der Original-Kernel liest die Tabelle nicht.
+* **Seit K6.1** liest der neu gebaute `mutos-plus`-Kernel die Tabelle (Blockgrenze je Einheit, `mutos-plus/doc/gastbau.md` §9); `mutoscpa` wertet die Format-ID seit K6.2 aus (§10).  Der Original-Kernel liest die Tabelle nicht.
 
 **Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k5.py`):
 * EM-Segment 0 vorher mit einem Muster gefuellt; `M8KBOOT K` (Halt vor der Freigabe des U8001) und `M8KBOOT` (Halt bei 9000H), je mit Standardblock, mit Block `Format 0 0 0 1, Laufwerke FF 2 0 3` und mit Block der Laenge 31: Kernel `0000H..8DFFH` == Datei, `EB80H..D67FH` == Soll, **alle uebrigen Byte des Segments unveraendert**.
@@ -167,7 +167,7 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 * **Vor dem Ueberschreiben, unveraendert:** `OVERBI` (`9000H+3968H` > BIOS-Anfang; Meldung jetzt `M8KBOOT: IMAGE REACHES INTO THE BIOS`) und `I = F7H`.  Die EM-Tabelle bei `EB80H` (§8) ist unveraendert.
 * **Grenze:** das Abbild darf hoechstens um **24 B** wachsen (3FE8H -> 4000H); der Code hat nach K6.6 56 B Luft (dazu 25 B vor dem Patch-Block).  `IMGSRC` kann nicht weiter nach oben: die naechste 128-B-Grenze 0700H liesse das Abbild bei 4068H enden.  Waechst das letzte Segment von `mutoscpa` (C8B6H) darueber hinaus, muss der Plan geaendert werden (`build.py` bricht ab).
 
-**Bau** (`mutos_io/cpa/build.py`): M80/LINKMT bauen nur den Code; `build.py` fuellt ihn mit 00H bis `IMGSRC` auf, haengt `abbild()` an und fuellt auf 128 B.  `IMGSRC`, `IMGLEN`, `IMGDST` stehen nur als `EQU` in `m8kboot.mac`; `build.py` liest sie dort.  Abbruch: Code laenger als `IMGSRC`-100H, `len(abbild()) != IMGLEN`, Abbild ueber 4000H.  Der Schritt haengt an `cpm_bau.baue` und gilt damit fuer Bau, `--out` und `--check`.  `--check` prueft zusaetzlich (`pruefe_einbettung`): Abbild an Offset 0580H byteweise == `abbild()`, nur 00H dahinter, die Befehlsfolge `LD HL / LD DE / LD BC / LDIR` mit genau diesen drei Werten und `LD HL,C968H` der BIOS-Pruefung.  `cpa_disk.bootdiskette` ersetzt das Abbild in der `.COM` durch ein frisches `abbild()` (wie frueher die frisch gebaute `MUTOSIO.IMG`).
+**Bau** (`mutos-plus/mutos_io/build.py`): M80/LINKMT bauen nur den Code; `build.py` fuellt ihn mit 00H bis `IMGSRC` auf, haengt `abbild()` an und fuellt auf 128 B.  `IMGSRC`, `IMGLEN`, `IMGDST` stehen nur als `EQU` in `m8kboot.mac`; `build.py` liest sie dort.  Abbruch: Code laenger als `IMGSRC`-100H, `len(abbild()) != IMGLEN`, Abbild ueber 4000H.  Der Schritt haengt an `cpm_bau.baue` und gilt damit fuer Bau, `--out` und `--check`.  `--check` prueft zusaetzlich (`pruefe_einbettung`): Abbild an Offset 0580H byteweise == `abbild()`, nur 00H dahinter, die Befehlsfolge `LD HL / LD DE / LD BC / LDIR` mit genau diesen drei Werten und `LD HL,C968H` der BIOS-Pruefung.  `cpa_disk.bootdiskette` ersetzt das Abbild in der `.COM` durch ein frisches `abbild()` (wie frueher die frisch gebaute `MUTOSIO.IMG`).
 
 **Messwerte** (*gemessen* 2026-12-07, 4-Floppy-Bootdiskette, `mark` vor dem Tippen von `M8KBOOT`+Return bis Haltepunkt 9000H, Maschinentakte, Tippen in beiden Laeufen gleich enthalten):
 vorher (8079b56, `MUTOSIO.IMG` als Datei) **28 033 221**, nachher **26 212 360** (-1 820 861, -6,5 %).  Die Zeit haengt an der Plattenlage; andere Disketten wurden nicht gemessen.
@@ -199,7 +199,7 @@ Abbild gleich gross (14 696 B); `mutoscpa.bin` 5376 -> 5632 B (Segment 9000H bra
 
 ### 10.1 DPB-Pruefung und Abmeldung nach Fehlern
 
-SPT 36 meldet das BIOS fuer jede Diskette mit 512-B-Sektoren.  DPB nach `SELDSK` mit E Bit 0 = 0 (*gemessen*, `versuche/plus_cpa/dpbtest.mac` auf dem 4-Floppy-CP/A, Laufwerk B:; `+15` Flags, `+20` logische Spuren):
+SPT 36 meldet das BIOS fuer jede Diskette mit 512-B-Sektoren.  DPB nach `SELDSK` mit E Bit 0 = 0 (*gemessen*, `mutos-plus/versuche/cpa/dpbtest.mac` auf dem 4-Floppy-CP/A, Laufwerk B:; `+15` Flags, `+20` logische Spuren):
 
 | Diskette | SPT | DSM (`+5`) | `+15` | `+18` Schritte | `+20` | Format 1 |
 |---|---|---|---|---|---|---|
@@ -263,7 +263,7 @@ Wurzel und Swap lesen nach der Neuerkennung richtig (`boot` ohne Fehlschlag).
 3. Im Gast: `/etc/mount /dev/rk3 /mnt` ... `/etc/umount /dev/rk3`; `sync`.  Pruefen nur ausgehaengt auf dem Rohgeraet: `icheck`/`dcheck`/`ncheck`/`df /dev/rrk3`.
    Wechsel der Diskette: §10.2, Grenzen §10.3.
 
-**Passung DiskTool <-> Kernel** (*gelesen* `kernel/h/filsys.h`, `core/filesystem/wega/wega_fs.cpp` im Emulatorprojekt; *gemessen* durch die Laeufe unten): Superblock in Block 1, gleiche Feldlagen
+**Passung DiskTool <-> Kernel** (*gelesen* `mutos-plus/kernel/h/filsys.h`, `core/filesystem/wega/wega_fs.cpp` im Emulatorprojekt; *gemessen* durch die Laeufe unten): Superblock in Block 1, gleiche Feldlagen
 (`s_isize` 0, `s_fsize` 2, `s_free` 8, `s_inode` 210, `s_time` 414, `s_tfree` 418, `s_tinode` 422, `s_m` 424, `s_n` 426), big-endian, 3-Byte-Adressen in 64-B-Inodes, Freiliste mit 50er-Ketten.
 Unterschiede zu `mkfs` ohne Wirkung auf den Kernel: `s_m`/`s_n` = 1/72 statt 3/500 (also andere Reihenfolge der Freiliste; gelesen wird beides nur von `icheck -s`), `s_ninode` = 0 (der Kernel sucht die Inode-Liste beim ersten `ialloc` ab).
 
@@ -282,12 +282,12 @@ Unterschiede zu `mkfs` ohne Wirkung auf den Kernel: `s_m`/`s_n` = 1/72 statt 3/5
 | danach alles geloescht | `icheck` `files 2`, `used 1`, `free 1380`, `missing 0`; `df` 1380 |
 | `mkfs /dev/rrk3 1440` auf mit E5H beschriebenem Abbild | `isize = 456`, `m/n = 3 500`; `free 1380`; gefuellt bis `ENOSPC` (3 Dateien, 698 556 B, Host gleich, Block 1439 = Block 1062 von `fill`); `used 1381 (i=4,ii=10,iii=0,d=1367)`, `free 0`, `missing 0`; `check --full` ohne Befund |
 
-`bad free count, b=1` bei **voller** Diskette ist kein Datenfehler: `alloc` laesst `s_nfree` = 0 zurueck (`kernel/c/alloc.c`, `nospace`), `df` zieht davon 1 ab und meldet das vor der 0 (`userspace/df/df.c`, `alloc`; V7-Verhalten, formatunabhaengig nach Quelle).
+`bad free count, b=1` bei **voller** Diskette ist kein Datenfehler: `alloc` laesst `s_nfree` = 0 zurueck (`mutos-plus/kernel/c/alloc.c`, `nospace`), `df` zieht davon 1 ab und meldet das vor der 0 (`mutos8000/userspace/df/df.c`, `alloc`; V7-Verhalten, formatunabhaengig nach Quelle).
 Nicht gemessen: `.hfe`-Abbild und echte Hardware (`icheck -s`: §12).
 
 ### 10.6 Puffer beim `mount` verwerfen (K6.2c, Entscheidung 2026-12-08)
 
-`binval(dev)` (`kernel/c/bio.c`, nur mit `-DPLUSCFG`), aufgerufen von `smount` (`kernel/c/sys3.c`):
+`binval(dev)` (`mutos-plus/kernel/c/bio.c`, nur mit `-DPLUSCFG`), aufgerufen von `smount` (`mutos-plus/kernel/c/sys3.c`):
 
 1. `bflush(dev)` schreibt die verzoegerten Bloecke (`B_DELWRI`) des Geraets aus.  `bflush` **startet** die Schreibzugriffe nur (`B_ASYNC`) und sieht nur die freie Liste (*gelesen*).
 2. Danach Durchlauf der Geraetekette (`d_tab->b_forw`) unter `spl6`: ist ein Puffer von `dev` belegt (laufende E/A), `B_WANTED`, `sleep` wie in `getblk`, von vorn bei 1.
@@ -340,7 +340,7 @@ Die zwei waren `test_plus_cpa_k5.py::test_tabelle_im_em[format1-*]`: sie stellte
 
 ## 12. Dateisystemwerkzeuge auf Format 1 (Plan 54a K6.4)
 
-`icheck`, `dcheck`, `ncheck`, `df`, `mkfs`, `clri` sind die Originalprogramme der CMD-Diskette (`etc/`, `bin/df`), `fsck` ist `userspace/ergaenzung/fsck/fertig/fsck.bin` (V7-Addenda, Plan 56, abgenommen).
+`icheck`, `dcheck`, `ncheck`, `df`, `mkfs`, `clri` sind die Originalprogramme der CMD-Diskette (`etc/`, `bin/df`), `fsck` ist `mutos-plus/userspace/ergaenzung/fsck/fertig/fsck.bin` (V7-Addenda, Plan 56, abgenommen).
 **Kein Werkzeug wurde geaendert.**  *Gemessen* 2026-12-08 mit `tests/test_plus_cpa_k64.py` (Kernel `27aa2838...`, Einheit 3, 1440 Bloecke; Host-Gegenprobe mit eigenem Parser und `k1520disktool check --full`).
 
 ### 12.1 Bedienung
@@ -404,7 +404,7 @@ Nach dem UDOS-Start gilt weiter nur Format 0; steht dann noch eine alte Tabelle 
 
 ### 13.2 Kernel und Lader
 
-* `startup()` (`kernel/c/machdep.c`) ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`kernel/c/rk.c`, beides nur mit `-DPLUSCFG`): `swapdev == rootdev`, `rkblks(minor(rootdev)) == 1440` (nur bei gueltiger Tabelle) und Format-ID 1 -> `swplo` 1026, `nswap` 414.
+* `startup()` (`mutos-plus/kernel/c/machdep.c`) ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`mutos-plus/kernel/c/rk.c`, beides nur mit `-DPLUSCFG`): `swapdev == rootdev`, `rkblks(minor(rootdev)) == 1440` (nur bei gueltiger Tabelle) und Format-ID 1 -> `swplo` 1026, `nswap` 414.
 * Rechenwege (*gelesen*): `swplo` ist `daddr_t` (32 Bit); `swap()` und `exec` (`sys1.c`) addieren darauf.  Die Eintraege der `swapmap` sind 16 Bit (Adressen 1..414).  `ps` liest `swplo` aus dem Kernel und rechnet in `long`; `pstat` benutzt weder `swplo` noch `nswap`.
   Hoechster erreichbarer Block 1025 + 414 = 1439 = letzter Block unter der Grenze von `rkblks`.
 * Marke `M8KCFG2`: `M8KBOOT` (`CHKFMT`, +11 B) sucht sie statt `M8KCFG1`, wenn das Format der **Einheit 2** nicht 0 ist (`rootdev` 0402 ist im Lader fest angenommen).  Ein K6.2c-Kernel (nur `M8KCFG1`) und der Original-Kernel werden dann abgewiesen.
@@ -426,7 +426,7 @@ Last: ein Programm mit 8 (Format 0: 4) Kindern zu je 12 KB Daten, die alle gleic
 | (d) 26x128-Wurzel, mit Tabelle und mit vor dem Start geloeschter Kennung | beide: `swplo` 249, `nswap` 244; 197 Schreib- und 197 Leseauftraege auf Bloecke 250..492 (Ende 493), `bewerten: no failure`, `check --full` ohne Befund |
 
 (e) Ganze Suite in einem Durchgang, `K1520_PLUS_KERNEL=<81b9619f...> python3 -m pytest tests/test_plus_cpa*.py`: **133 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 89:34 min.
-(f) Fixpunkt des Selbstbaus: `doc/plus/gastbau.md` §11.
+(f) Fixpunkt des Selbstbaus: `mutos-plus/doc/gastbau.md` §11.
 
 *Nicht gemessen:* echte Hardware, `.hfe`-Abbild der WEGA-Wurzel, `out of swap space` an der Grenze von 414 Bloecken.
 Die Pruefung, ob die eingelegte Wurzel zur Aufteilung passt, folgte mit K8 (§14).
@@ -438,7 +438,7 @@ Die Pruefung, ob die eingelegte Wurzel zur Aufteilung passt, folgte mit K8 (§14
 Nach `r` (bzw. beim Autostart sofort) liest `mutoscpa` Block 1 der Wurzeleinheit 2, solange der U8001 im Reset ist.  Gueltig ist die Diskette, wenn
 
 * der Block im Format der Einheit (`CFGTAB`+7) lesbar ist,
-* `2 <= s_isize < s_fsize` und `s_nfree <= 50` (Feldlagen 0, 2, 6, grossendig; `kernel/h/filsys.h`),
+* `2 <= s_isize < s_fsize` und `s_nfree <= 50` (Feldlagen 0, 2, 6, grossendig; `mutos-plus/kernel/h/filsys.h`),
 * `s_fsize <= swplo`: Typ 1 **250**, Typ 2 **352**, Typ 3 **1026** (die Grenze selbst ist erlaubt; seit K9.2, §16; vorher Format 0 = 250, Format 1 = 1026).
 
 Sonst erscheint der Grund (`root disk: cannot be read` / `no file system` / `file system reaches into the swap area`), danach `Insert the MUTOS root disk in drive C:, then press a key.` (Laufwerk der Einheit 2) mit Signalton; nach der Taste wird neu geprueft.
@@ -455,7 +455,7 @@ Die Wurzeldiskette darf ins Laufwerk der Bootdiskette: mit Maske wechselt man vo
 |---|---|---|
 | `root_mfm`, `root_fm`, `m8k2_root.td0`, Archiv `m8k_root.zip` (`bloecke: 250`) | 250 | besteht |
 | WEGA-Wurzel (`bau_wurzel_wega.py`) | 1026 | besteht (Format 1) |
-| DISK-ROOT: `disks/original/a5120_mutos8000_root.td0`, `..._root_8x512.hfe` | **352** | **abgewiesen** |
+| DISK-ROOT: `mutos8000/disks/original/a5120_mutos8000_root.td0`, `..._root_8x512.hfe` | **352** | **abgewiesen** |
 
 **Seit K9.2 (Typ 2, §16) wird DISK-ROOT mit Typ 2 an Einheit 2 und einem `mutos-plus`-Kernel angenommen; die Tabelle gilt fuer Typ 1.**  DISK-ROOT gehoert zu einem Kernel mit `swplo` 352 / `nswap` 256 (UDOS-Ladediskette `k5601_8x512`, `mutos_patch.py`).  Ueber CP/A laeuft der Kernel mit 250: der Swap haette die Bloecke 250..351 ueberschrieben.  Ein auf 352 gepatchter Kernel wird von der Pruefung nicht erkannt (Plan 54b §5 Nr. 3).
 `disk_root_26x128.td0` wurde nicht ausgelesen (Daten hinter dem Format).
@@ -465,7 +465,7 @@ Die Wurzeldiskette darf ins Laufwerk der Bootdiskette: mit Maske wechselt man vo
 * `WURZEL_PRUEFEN` (Segment 9000H) baut in `DCB0` einen Auftrag wie der Kernel (Einheit 2, Block 1, 512 B) und ruft `PLATTE`; deren Ende `PL_ENDE` ist solange ein `RET`.  `PL_SUPER` erzwingt jedes Mal die Formaterkennung; nach bestandener Pruefung meldet `PL_ABMELDEN` die Einheit wieder ab.
 * Die Taste kommt ueber `GETC` (BIOS `CONST`/`CONIN`) wie in der Maske; vorher `KBD_FLUSH`.  Vor `INIT` laeuft keine eigene Interruptroutine, die Tastatursperre (`V_KBLOCK`, nur im 50-Hz-ISR noetig) spielt hier keine Rolle.
 * Platz (*gemessen*, M80-Listing): Segment 9000H endet vor 93BCH (**68 B** frei); der Hinweistext (105 B) liegt im frueheren Fueller (139 B) vor `PLATTE`.  `CFGTAB` A286H und Abbild (14 696 B) unveraendert, `mutoscpa.bin` 5632 -> 5888 B.  Der Umbau des Speicherplans (Plan 57 F2) war nicht noetig.
-* Zweite Sicherung im Kernel: `iinit` (`kernel/c/main.c`, `-DPLUSCFG`), siehe `kernel/plus/README.md`; sie greift auch ueber UDOS.
+* Zweite Sicherung im Kernel: `iinit` (`mutos-plus/kernel/c/main.c`, `-DPLUSCFG`), siehe `mutos-plus/kernel/asm/README.md`; sie greift auch ueber UDOS.
 
 ### 14.4 Messwerte
 
@@ -483,7 +483,7 @@ Die Wurzeldiskette darf ins Laufwerk der Bootdiskette: mit Maske wechselt man vo
 
 Angepasste Tests, weil sie bisher ohne gueltige Wurzel den Kernel starteten: `test_plus_cpa_io.py::test_start_maske_kernel` und `test_plus_cpa_k4.py::test_init_outs` (in C: lag eine CP/A-Diskette), `test_plus_cpa_io.py::test_boot_bis_login_c3_3[8x512]` (DISK-ROOT; jetzt der Baum der 26x128-Wurzel in 250 Bloecken auf 8 x 512).
 
-Ganze Suite in einem Durchgang, `K1520_PLUS_KERNEL=<mutos_1216, 68ce2816...> python3 -m pytest tests/test_plus_cpa*.py` (2026-12-09): **143 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 91:09 min.  Fixpunkt des Selbstbaus: `doc/plus/gastbau.md` §12.
+Ganze Suite in einem Durchgang, `K1520_PLUS_KERNEL=<mutos_1216, 68ce2816...> python3 -m pytest tests/test_plus_cpa*.py` (2026-12-09): **143 bestanden, 1 uebersprungen** (Langtest ohne `K1520_PLUS=1`), 91:09 min.  Fixpunkt des Selbstbaus: `mutos-plus/doc/gastbau.md` §12.
 `build.py --check` gruen.  *Nicht gemessen:* echte Hardware; ein auf `swplo` 352 gepatchter Kernel (die Pruefung nimmt 250 / 1026 fest an).
 
 ## 15. 8-Zoll-Variante: A: MF3200, B:/C: K5601 (Plan 58)
@@ -494,7 +494,7 @@ Tests: `tests/test_plus_cpa_acht.py` (10 Tests, 3 schnell, 7 im Gast), Werkzeuge
 
 ### 15.1 Die System- und Bootdiskette (Z1)
 
-* **BIOS:** gleiche Workbench-Variante `gide_a5120` (`0045dc6`), `anzdisk = 3` (`mutos_io/cpa/system/konfig_8z.txt`), Laufwerkstyp A: `diskA equ 877` (= `00877`: SD, einseitig, 8", 77 Spuren, Typcodes `k1520emu: doc/format.md` §10.1).
+* **BIOS:** gleiche Workbench-Variante `gide_a5120` (`0045dc6`), `anzdisk = 3` (`mutos-plus/mutos_io/system/konfig_8z.txt`), Laufwerkstyp A: `diskA equ 877` (= `00877`: SD, einseitig, 8", 77 Spuren, Typcodes `k1520emu: doc/format.md` §10.1).
   Die Typen sind **Literale in `bios.mac`**, keine Workbench-Optionen: `cpa_system._typen` ersetzt in der frischen Kopie `diskA equ 11580` (CRLF bleibt, genau eine Aenderung je Buchstabe, sonst Abbruch).  B:/C: bleiben 11580 (K5601).
   `@OS.COM` **16 896 B**, SHA-1 `30f29b0ecfecd9a79a21d9914b3c01805ddaf0ec` (zwei Bauten gleich; 4 Floppys: 16 768 B).
 * **Kopfzeile (gemessen):** `Disketten: A:8"(77,SD,SS)/B:5"(80,DD,DS)/C:5"(80,DD,DS)`, `GIDE-Laufwerke D: bis K:` (nicht E: bis L:), `RTC 72421 auf Adresse 0D5H`, `TPA 100H - 0BD05H`.
@@ -507,7 +507,7 @@ Tests: `tests/test_plus_cpa_acht.py` (10 Tests, 3 schnell, 7 im Gast), Werkzeuge
   Die 9984 B der Systemspuren stehen als `SYSTEMSPUREN.BIN` im Archiv (§15.5), damit das Emulatorprojekt die Diskette ohne diesen Lauf bauen kann.
 * **Boot:** `M8KBOOT` bis `ready (r)` nach 24,65 Mio. Takten (4 Floppys: 24 Mio.); `DIR A:`/`B:`/`C:` zeigen die Dateien, `D:` ist die erste GIDE-Platte (`tests/test_plus_cpa_acht.py::test_system_acht`, `test_m8kboot_acht`).
 
-### 15.2 BIOS-Angaben der FM-Disketten (Z2, *gemessen* mit `versuche/plus_cpa/dpbtest.mac` im Laufwerk A:)
+### 15.2 BIOS-Angaben der FM-Disketten (Z2, *gemessen* mit `mutos-plus/versuche/cpa/dpbtest.mac` im Laufwerk A:)
 
 | Diskette in A: (MF3200) | SPT | BSH | DSM (`+5`) | OFF (`+13`) | `+15` | Satzlaenge (`+16`) | log. Spuren (`+20`) |
 |---|---|---|---|---|---|---|---|
@@ -526,7 +526,7 @@ Die Annahmen in `mutoscpa` (`PL_*`, Skew-Regel, DPB-Pruefungen, Superblock-Neuer
 ### 15.3 MUTOS mit Wurzel im 8"-Laufwerk (Z3)
 
 Wurzel `root_fm` (FM, `s_fsize` 250) in A: als Einheit 2, `/tmp` in B:, `/usr` in C:, Einheit 3 ohne Laufwerk (D: gibt es nicht): Boot bis `login:`, dann Arbeitstests b1..b11, `pstat -p/-i/-f` mit `/tmp` als Arbeitsordner (`test_wurzel_8zoll`).
-*Gemessen* mit dem Original-Kernel **und** dem `mutos-plus`-Kernel (K8-Stand, `disks/gebaut/mutos_1216.plus-k8`): `gastbau.auswerten` ohne Fehlschlag; die Wurzeldiskette ist danach `check --full` ohne Befund.  Dauer des Tests 118 s Wanduhr (Plus-Kernel, einschliesslich Bau der Bootdiskette); 5,25"-Wurzel unveraendert (Rest der Suite).
+*Gemessen* mit dem Original-Kernel **und** dem `mutos-plus`-Kernel (K8-Stand, `mutos-plus/disks/gebaut/mutos_1216.plus-k8`): `gastbau.auswerten` ohne Fehlschlag; die Wurzeldiskette ist danach `check --full` ohne Befund.  Dauer des Tests 118 s Wanduhr (Plus-Kernel, einschliesslich Bau der Bootdiskette); 5,25"-Wurzel unveraendert (Rest der Suite).
 Die Pruefung der Wurzeldiskette (§14) gilt auch hier (Laufwerk A: in der Aufforderung); die Wurzeldiskette darf in A: bleiben oder in B:/C: liegen (A: wird nach dem Laden frei, K8).
 
 **Format 1 nur in B:/C:** `PL_FMT1` (§10.1) verlangt SPT 36, doppelseitig (`+15` AND BFH = 20H) und 160 logische Spuren; das 8"-Laufwerk meldet einseitig/77 Spuren, die Diskette wird abgewiesen -- **ohne Aenderung am Code**.
@@ -577,7 +577,7 @@ Stand 2026-12-09.  Ab K9.2 heisst die "Format-ID" des Patch-Blocks **Diskettenty
 * **`M8KCFG`:** Frage `Unit n type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) [1]:`, Meldung `Invalid type (use 1, 2 or 3)`, Zusammenfassung `Unit n drive  : X  type: t`.  Hinweise: Typ 3 irgendwo -> Marke `M8KCFG1` und "nur 5,25-Zoll-Laufwerk"; Einheit 2 Typ 2 -> Marke `M8KCFG2`, Dateisystem hoechstens 352 Bloecke; Einheit 2 Typ 3 -> `M8KCFG2`, 1026.  Alte Bloecke bekommen Typ 1 (`DEFK3`); ein Block der Laenge 47 mit Typ 0 wird beim Behalten abgewiesen und neu gefragt.  `m8kcfg.com` 3456 -> 3584 B.
 * **`mutoscpa`** (`PL_FMTID`, Segment 9000H, nach `SELDSK`): Typ 1 nur SPT 26; Typ 2 nur nicht-26 und einseitig (`+15` Bit 5 = 0); Typ 3 wie bisher (`PL_FMT1`).  Verletzung -> `PL_FEHLER` (EIO, Abmeldung), wie bisher: die Einheit bleibt benutzbar, eine falsche Diskette bricht nichts ab.  Einheiten 4..7 haben keinen Typ (keine Pruefung).  Vor K9.2 nahm "Format 0" jede 26x128- **und** 8x512-Diskette an (K6.2b).
 * **K8-Pruefung der Wurzel** (`WURZEL_PRUEFEN`): Grenze je Typ aus `CFGTAB+7`: 250 / 352 / 1026 (`SWPLO1`..`SWPLO3`).  Bei falscher Diskette weiter die Wechselschleife (§14.1), kein Abbruch.
-* **Kernel** (`kernel/c/rk.c`, nur `-DPLUSCFG`): `swapcfg` liest den Typ der Wurzeleinheit selbst aus der Tabelle (Kennung `M`, Version 1, Einheit < `mc_n`) und setzt bei `swapdev == rootdev` Typ 3 + 1440 Bloecke -> 1026/414, **Typ 2 + 608 Bloecke -> 352/256**, sonst bleibt `conf.c` (250/244).  `rkblks` prueft die ganze Tabelle (1440 gibt es nur bei gueltiger Tabelle; 608 ist auch der Ersatzwert: bei Typ 2 schuetzt nur Kennung `M` + Version 1 vor einer ungueltigen Tabelle).  `iinit` (K8) vergleicht mit dem so gesetzten `swplo` und folgt damit den Typen (Typ 2: 352; `s_fsize` 353 -> `panic`).  Marken `M8KCFG1`/`M8KCFG2` in K9.2 unveraendert; **ab K9.3 durch die Kennzeichenkette ersetzt (§17)**.  **Grenze der Kerngroesse: siehe `doc/plus/gastbau.md` §13 (Text + Daten muessen unter 9000H bleiben) -- seit Plan 54d (§17 dort) entfallen.**
+* **Kernel** (`mutos-plus/kernel/c/rk.c`, nur `-DPLUSCFG`): `swapcfg` liest den Typ der Wurzeleinheit selbst aus der Tabelle (Kennung `M`, Version 1, Einheit < `mc_n`) und setzt bei `swapdev == rootdev` Typ 3 + 1440 Bloecke -> 1026/414, **Typ 2 + 608 Bloecke -> 352/256**, sonst bleibt `conf.c` (250/244).  `rkblks` prueft die ganze Tabelle (1440 gibt es nur bei gueltiger Tabelle; 608 ist auch der Ersatzwert: bei Typ 2 schuetzt nur Kennung `M` + Version 1 vor einer ungueltigen Tabelle).  `iinit` (K8) vergleicht mit dem so gesetzten `swplo` und folgt damit den Typen (Typ 2: 352; `s_fsize` 353 -> `panic`).  Marken `M8KCFG1`/`M8KCFG2` in K9.2 unveraendert; **ab K9.3 durch die Kennzeichenkette ersetzt (§17)**.  **Grenze der Kerngroesse: siehe `mutos-plus/doc/gastbau.md` §13 (Text + Daten muessen unter 9000H bleiben) -- seit Plan 54d (§17 dort) entfallen.**
 * **Typ 2 an der Wurzel mit dem Original-Kernel** (swap bleibt bei 250): in K9.2 vom Lader abgewiesen (er traegt keine Marke `M8KCFG2`); **ab K9.4 patcht der Lader `swplo`/`nswap` (§17.2)**, `DISK-ROOT` (352 Bloecke, 8x512) startet auch mit dem Original-Kernel.  Typ 2 an einer **Datendiskette** geht mit beiden Kerneln.
 
 ### 16.1 Messwerte (K9.2, *gemessen* 2026-12-09, Kernel `aade376b...`, 36 864 B)
@@ -586,7 +586,7 @@ Stand 2026-12-09.  Ab K9.2 heisst die "Format-ID" des Patch-Blocks **Diskettenty
 * Suite `tests/test_plus_cpa*.py` und `test_header_layout.py` in vier Gruppen (alle gruen, mit `K1520_PLUS_KERNEL`): k8 + k9 + k61 **28**, k62 + k62b + k62c + k63 + k64 **19**, k65 + k66 + acht **32**, Rest **46**; Original-Kernel-Gruppe (k5, k9, k66, k3, k4, lader, io) **91 bestanden, 4 uebersprungen** (Plus-Kernel-Tests).
 * Neu: `tests/test_plus_cpa_k9.py` (Adresse = Dateioffset, Marke je Typ), `test_plus_cpa_k8.py::test_falsche_disketten_typ2` (Wurzel `DISK-ROOT` Typ 2 bootet mit Plus-Kernel bis `login:`; 26x128-Wurzel, WEGA-Wurzel und 353 Bloecke werden abgewiesen), `test_kernel_grenze` mit 352/353 (Typ 2: Start / `panic` in `iinit`), `test_plus_cpa_k5.py::test_unbekannter_typ` (Typ 0, 4, 255), `test_plus_cpa_k62.py::test_typ1_nur_26x128`.
 * Umgestellte Aussagen: Typ 1 nimmt 8x512 nicht mehr an (`test_typ1_26x128_gegen_8x512`, `test_sofortiger_wechsel_typ1`: gescheiterter `mount` meldet `EIO`, die Diskette bleibt unveraendert; die SELDSK-Zaehlung steht dort bei 6 statt 3); 8x512-Tests laufen mit Typ 2 (`test_typ2_*`).
-* Selbstbau-Fixpunkt: `doc/plus/gastbau.md` §13 (K1 == K2); Rundlauf ohne `-DPLUSCFG`: `rk` 13 von 13 bytegleich.
+* Selbstbau-Fixpunkt: `mutos-plus/doc/gastbau.md` §13 (K1 == K2); Rundlauf ohne `-DPLUSCFG`: `rk` 13 von 13 bytegleich.
 * *Nicht gemessen:* echte Hardware; Typ 2 im 8-Zoll-Laufwerk; die Suite wurde in Teilen (parallel) gefahren, nicht in einem Durchgang.
 
 
@@ -596,14 +596,14 @@ Stand 2026-12-09.  *Gemessen* = Lauf angegeben (Ergebnisse in §17.4), *abgeleit
 
 ### 17.1 Kennzeichenkette (K9.3)
 
-* **Form und Stelle:** 24 Bytes `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt, an der **festen Dateiadresse `023EH`** (Adresse = Dateioffset = EM-Adresse, K9.1), im Text von `kernel/plus/low.s` hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`); `L023E` und der Rest von `low` ruecken um 24 B.  Heute `MUTOS-PLUS 1.0 2`.  Sie ersetzt die Marken `M8KCFG1`/`M8KCFG2` (aus `rk.c` entfernt, -16 B).
+* **Form und Stelle:** 24 Bytes `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt, an der **festen Dateiadresse `023EH`** (Adresse = Dateioffset = EM-Adresse, K9.1), im Text von `mutos-plus/kernel/asm/low.s` hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`); `L023E` und der Rest von `low` ruecken um 24 B.  Heute `MUTOS-PLUS 1.0 2`.  Sie ersetzt die Marken `M8KCFG1`/`M8KCFG2` (aus `rk.c` entfernt, -16 B).
 * **Korrektur zu K9.1 (§6 a im Plan): `low.s` enthielt fuenf Codeadressen als Zahlen** (*gemessen*: der erste Bau mit der Kette bootete bis `mem = ...` und blieb dann bei einem Sprung in Nullspeicher stehen, `PC` = 5530H): `ld r0,#%03F2` (NMI-Vektor in `start`), `WV %03F6` im Datenblock `L875A` (Rueckkehr-PSW, Ziel `iret`) und die Fehlerziele `0462H`, `0548H` (zweimal), `0594H` von `fubyte`/`fuword`/`subyte`/`suword`/`copyin`/`copyout`, die in `nofault` (`D578H`) eingetragen werden.  Sie wandern mit der Kette um 24 B und sind jetzt Marken (`L03F2`, `L03F6`, `L0462`, `L0548`, `L0594`; die Bytes des Kernels bleiben sonst unveraendert).  Wachposten: `tests/test_plus_selbstbau.py::test_low_s_keine_codeadressen_als_zahlen` (keine Zahl 0240H..8FFFH hinter der Kette ausser den FCW-Werten 4000H/8800H).
 * **Faehigkeit** (eine Ziffer, *entschieden*: minimal, wie das Verhalten der beiden alten Marken): **1** = Typ 3 an einer Datendiskette (frueher `M8KCFG1`); **2** = dazu Wurzel (Einheit 2) auf Typ 2 oder 3, d. h. `swapcfg` stellt `swplo`/`nswap` nach dem Typ ein (frueher `M8KCFG2`).  Faehigkeit *n* schliesst *n*-1 ein; der heutige Kernel hat beide Verhalten, also **2**.  Weitere Ziffern sind fuer spaetere Plus-Kernel frei (der Lader nimmt jede Ziffer >= der geforderten).
 * **Lader (`M8KBOOT`):** `GETID` liest die Kette aus dem **ersten** 4-KB-Stueck im Puffer (Praefix `MUTOS-PLUS ` + ein NUL in den folgenden 13 Bytes, Ziffer vor dem NUL = Faehigkeit; sonst 0 = keine Kette); die Suche `SCAN` ueber die ganze Datei und die Marke `MARK` entfallen.  Geforderte Faehigkeit `NEEDM`: 1, wenn eine Einheit Typ 3 hat; 2, wenn die Wurzel Typ 3 hat; Kette fehlt oder Ziffer kleiner: `M8KBOOT: KERNEL CANNOT USE THIS FORMAT`.  Typ 2 an der Wurzel braucht keine Faehigkeit (Original-Kernel: Patch, §17.2), aber ein Kernel mit **Faehigkeit 1** wird dafuer abgewiesen (er stellt den Swap nicht um).
 * **Flags fuer `mutoscpa`:** `CFGTAB+16` = Faehigkeit (0 = Original-Kernel), `CFGTAB+17` = 1, wenn der Swap-Bereich dem Typ der Wurzel folgt (Plus-Kernel oder gepatchter Original-Kernel), sonst 0.  Der Lader setzt beide nach dem Kopieren der Konfiguration unmittelbar vor dem Sprung nach 9000H.  `WURZEL_PRUEFEN` (K8) rechnet bei `CFGTAB+17` = 0 mit **250**, sonst nach dem Typ (250/352/1026).  `+16` wertet heute niemand aus (Auskunft, Plan 57).
 * **Nicht in der Datei der Plus-Kernel vor K9.3:** Kernel mit nur den alten Marken zaehlen als Original-Kernel (neu bauen, der Anwender hat sie nie ausgeliefert).
-* **Pruefung:** `python3 -I mutos_io/cpa/build.py --check` vergleicht `KENNAD` (m8kboot.mac), `M8KID` (`kernel/h/m8kc.h`) und die Lage in `low.s` (zwei Bytes je `WV` bis zur Kette), das Format der 24 Bytes und -- mit `K1520_PLUS_KERNEL=<Datei>` -- die Bytes der Kerneldatei; `tools/plus/gastbau.py` prueft jeden Bau (Kette bei `023EH`, Text + Daten unter `9000H`).  Neu: `--check` prueft auch, dass der Code vor dem Patch-Block nicht ueber `0180H` reicht (M80 nimmt `DEFS` mit negativer Anzahl als Schritt zurueck, der Block ueberschriebe den Code ohne Fehlermeldung; beim ersten Entwurf passiert).
-* **Kerngroesse und Lage der BSS (Befund aus K9.2, hier erweitert; *gemessen*; Ursache gefunden und behoben in Plan 54d, `doc/plus/gastbau.md` §17: Fehler in `wakeup`, Hash-Kollision von `runout` mit dem Pipe-Kanal):** Text + Daten des Kernels enden bei **8FD8H** (`lk` text 35 156 / data 1668; K9.2: 8FC8H), 40 B unter 9000H.  Der Swap-Lasttest (`test_plus_cpa_k65.py::test_wurzel_format0[*]`, `test_wurzel_format1`: acht Kinder mit Swap) haengt aber **nicht erst ueber 9000H**, sondern haengt von der Lage der BSS-Objekte ab:
+* **Pruefung:** `python3 -I mutos-plus/mutos_io/build.py --check` vergleicht `KENNAD` (m8kboot.mac), `M8KID` (`mutos-plus/kernel/h/m8kc.h`) und die Lage in `low.s` (zwei Bytes je `WV` bis zur Kette), das Format der 24 Bytes und -- mit `K1520_PLUS_KERNEL=<Datei>` -- die Bytes der Kerneldatei; `tools/plus/gastbau.py` prueft jeden Bau (Kette bei `023EH`, Text + Daten unter `9000H`).  Neu: `--check` prueft auch, dass der Code vor dem Patch-Block nicht ueber `0180H` reicht (M80 nimmt `DEFS` mit negativer Anzahl als Schritt zurueck, der Block ueberschriebe den Code ohne Fehlermeldung; beim ersten Entwurf passiert).
+* **Kerngroesse und Lage der BSS (Befund aus K9.2, hier erweitert; *gemessen*; Ursache gefunden und behoben in Plan 54d, `mutos-plus/doc/gastbau.md` §17: Fehler in `wakeup`, Hash-Kollision von `runout` mit dem Pipe-Kanal):** Text + Daten des Kernels enden bei **8FD8H** (`lk` text 35 156 / data 1668; K9.2: 8FC8H), 40 B unter 9000H.  Der Swap-Lasttest (`test_plus_cpa_k65.py::test_wurzel_format0[*]`, `test_wurzel_format1`: acht Kinder mit Swap) haengt aber **nicht erst ueber 9000H**, sondern haengt von der Lage der BSS-Objekte ab:
 
   | Kernel | BSS-Beginn | Swap-Lasttest |
   |---|---|---|
@@ -612,7 +612,7 @@ Stand 2026-12-09.  *Gemessen* = Lauf angegeben (Ergebnisse in §17.4), *abgeleit
   | K9.2 erster Bau | 9002H | haengt |
   | K9.3 erster Bau (Kette, BSS +16 B) | 8FD8H | **haengt** |
   | Kontrolle: Quellen von K9.2 + `char pad[16] = {1}` in `daten.c` (kein Codeunterschied, nur BSS +16 B) | 8FD8H | **haengt** |
-  | K9.3 mit den sieben Variablen `L8DC2`, `_runrun`, `_rootdir`, `_runq`, `_lbolt`, `_time`, `_nblkdev` (16 B) hinter `_nested` am BSS-Ende (`kernel/plus/bss.s`) | 8FD8H | **besteht** (alle drei Tests) |
+  | K9.3 mit den sieben Variablen `L8DC2`, `_runrun`, `_rootdir`, `_runq`, `_lbolt`, `_time`, `_nblkdev` (16 B) hinter `_nested` am BSS-Ende (`mutos-plus/kernel/asm/bss.s`) | 8FD8H | **besteht** (alle drei Tests) |
 
   Schluss (*abgeleitet*): entscheidend ist die Adresse von BSS-Objekten (nicht Zeitverhalten des Codes, nicht Text > 9000H, nicht der Lader: der K9.2-Kernel besteht mit dem neuen Lader).  Mit den 16 B am Ende liegen alle BSS-Objekte ab `_nchrdev` an denselben Adressen wie im K9.2-Kernel.  Welches Objekt (Verdacht: etwas im Zusammenhang mit der 4-KB-Seite 9000H oder dem Puffercache `A840H` gegenueber `A830H`: ein Block des Puffercache liegt immer ueber der 16-KB-Grenze C000H) ist **nicht ermittelt**; der Lasttest ist bis dahin ein Wachposten fuer jede Aenderung, die die BSS verschiebt.  `tools/plus/gastbau.py` meldet beim Bau eine Warnung, wenn der BSS-Beginn nicht 8FD8H ist, und bricht bei Text + Daten >= 9000H ab.
 
@@ -623,12 +623,12 @@ Stand 2026-12-09.  *Gemessen* = Lauf angegeben (Ergebnisse in §17.4), *abgeleit
 
 ### 17.3 Bootmeldung und `uname` (K9.5)
 
-* `startup` (`kernel/c/machdep.c`, nur `-DPLUSCFG`) gibt die Kette **in der Zeile von `mem = ...`** aus: `mem = 196608 MUTOS-PLUS 1.0 2`.  *Gemessen:* als zweite Zeile (eigenes `printf`) bricht `mutoscpa` den Boot unter CP/A mit `fatal error B` (zweite Anforderung trifft ein belegtes DCB) ab: `putchar` (`kernel/c/tty.c`) wartet je Zeichen hoechstens 10 000 Runden auf das vorige (*Annahme*: das BIOS scrollt den vollen Bildschirm laenger); eine Zeile mit einem einzigen `\n` verhaelt sich wie das Original.
-* `uname` (`userspace/ergaenzung/uname/uname.c`, Eigenentwurf, K&R-C, **keine** Kernel-Schnittstelle, nur `mutos-plus`; aus System III nichts uebernommen, nur der Name angelehnt): liest 24 Bytes ab `023EH` aus `/dev/kmem` (`cdevsw` 2, Minor 1; nur root hat Leserecht); `uname` -> `MUTOS-PLUS 1.0` (ohne Faehigkeit), `uname -a` -> `MUTOS-PLUS 1.0 2`, falscher Schalter: Hinweis, Exit 2; Kernel ohne Praefix `MUTOS-PLUS ` (Original-Kernel): `uname: not a mutos-plus kernel`, Exit 1.  Auf der Diskette `v7erg3` (`tools/disks/bauangaben_v7erg3.yaml`); eingecheckter Bau `userspace/ergaenzung/uname/fertig/` (842 B).  Rahmentest `tests/test_erg.py` (Original-Kernel: Exit 1 / 1 / 2), Plus-Test `tests/test_plus_cpa_k9.py::test_uname`.
+* `startup` (`mutos-plus/kernel/c/machdep.c`, nur `-DPLUSCFG`) gibt die Kette **in der Zeile von `mem = ...`** aus: `mem = 196608 MUTOS-PLUS 1.0 2`.  *Gemessen:* als zweite Zeile (eigenes `printf`) bricht `mutoscpa` den Boot unter CP/A mit `fatal error B` (zweite Anforderung trifft ein belegtes DCB) ab: `putchar` (`mutos-plus/kernel/c/tty.c`) wartet je Zeichen hoechstens 10 000 Runden auf das vorige (*Annahme*: das BIOS scrollt den vollen Bildschirm laenger); eine Zeile mit einem einzigen `\n` verhaelt sich wie das Original.
+* `uname` (`mutos-plus/userspace/ergaenzung/uname/uname.c`, Eigenentwurf, K&R-C, **keine** Kernel-Schnittstelle, nur `mutos-plus`; aus System III nichts uebernommen, nur der Name angelehnt): liest 24 Bytes ab `023EH` aus `/dev/kmem` (`cdevsw` 2, Minor 1; nur root hat Leserecht); `uname` -> `MUTOS-PLUS 1.0` (ohne Faehigkeit), `uname -a` -> `MUTOS-PLUS 1.0 2`, falscher Schalter: Hinweis, Exit 2; Kernel ohne Praefix `MUTOS-PLUS ` (Original-Kernel): `uname: not a mutos-plus kernel`, Exit 1.  Auf der Diskette `v7erg3` (`tools/disks/bauangaben_v7erg3.yaml`); eingecheckter Bau `mutos-plus/userspace/ergaenzung/uname/fertig/` (842 B).  Rahmentest `tests/test_erg.py` (Original-Kernel: Exit 1 / 1 / 2), Plus-Test `tests/test_plus_cpa_k9.py::test_uname`.
 
 ### 17.4 Messwerte und Tests (K9.3-K9.5, *gemessen* 2026-12-09)
 
-* Kernel `disks/gebaut/mutos_1216.plus-k9-5b` (36 864 B, BSS ab 8FD8H, Kette `MUTOS-PLUS 1.0 2` bei `023EH`); `build.py --check` gruen (mit `K1520_PLUS_KERNEL` auch gegen die Datei); `m8kboot.com` 16 128 B, `m8kcfg.com` 3584 B, `mutoscpa.bin` 5888 B (Laenge unveraendert).
+* Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-k9-5b` (36 864 B, BSS ab 8FD8H, Kette `MUTOS-PLUS 1.0 2` bei `023EH`); `build.py --check` gruen (mit `K1520_PLUS_KERNEL` auch gegen die Datei); `m8kboot.com` 16 128 B, `m8kcfg.com` 3584 B, `mutoscpa.bin` 5888 B (Laenge unveraendert).
 * Platz: Segment 9000H 45 B, 9400H 63 B, `M8KBOOT`-Code 14 B frei.
 * Neu: `tests/test_plus_cpa_k9.py` (31 Tests: Adresse = Dateioffset, Faehigkeit je Typ (15 Faelle), `CFGTAB+16/+17` und Patch (8 Faelle: EM == Kerneldatei bis auf die sechs Bytes), Patch-Tabellen im Lader, `DISK-ROOT` mit dem Original-Kernel: Swap ab 352 / `swplo` 351 / `nswap` 256 und alle Swap-Zugriffe in 352..607, `uname`), `tests/test_plus_selbstbau.py::test_low_s_keine_codeadressen_als_zahlen`, `tests/test_erg.py` (Programm `uname`, Original-Kernel); umgestellt: `test_plus_cpa_k5`, `_k61`, `_k65`, `_k66` (Teil (d): Kette statt Marken, 14 Faelle), `_k8` (`test_falsche_disketten_typ2[plus|original]`), `_io` (`DISK-ROOT` mit dem unveraenderten Original-Kernel), `_acht`.
 * **`uname` / Bootmeldung:** Plus-Kernel: Bootbild `mem = 196608 MUTOS-PLUS 1.0 2`; `uname` -> `MUTOS-PLUS 1.0`, `uname -a` -> `MUTOS-PLUS 1.0 2`, gleich der Kette in der Kerneldatei; falscher Schalter: `usage: uname [-a]`.  Original-Kernel (Rahmentest `erg.py alles uname`, 25 s): Exit 1 / 1 / 2.
@@ -639,5 +639,5 @@ Stand 2026-12-09.  *Gemessen* = Lauf angegeben (Ergebnisse in §17.4), *abgeleit
 ## 18. Formatieren unter MUTOS (Plan 57)
 
 Neues Ladesegment `B936H` (Spurschreiber, Auftrag "formatieren", Etikett) im oberen Teil des bisherigen Stackbereichs; `STKBOT` = `BF00H`; Mailbox-Richtungsbyte 2; Kernel `rkioctl` (`ioctl(fd, 0x6D10, buf)` am Rohgeraet) mit Sperre fuer eingehaengte Einheiten und die Wurzel; Programm `format`.
-Technik, Messwerte, Tests und die beiden Abweichungen von `FORMAT.COM` (keine `delsps`, `tim1of`): `doc/plus/formatieren.md`; Bedienung: `doc/plus/m8kcfg_bedienung.md` §6; Abweichungen F1-F5 in `doc/plus/abweichungen.md`.
+Technik, Messwerte, Tests und die beiden Abweichungen von `FORMAT.COM` (keine `delsps`, `tim1of`): `mutos-plus/doc/formatieren.md`; Bedienung: `mutos-plus/doc/m8kcfg_bedienung.md` §6; Abweichungen F1-F5 in `mutos-plus/doc/abweichungen.md`.
 Der Plus-Kernel hat dafuer `fdioctl` (Rohfloppy, ohne Gegenstelle in `mutoscpa`) verloren und eine Fuelldatei `fdpad` (180 B) bekommen, damit Text + Daten `8FD8H` bleiben (§17.1).  Seit Plan 54d (`gastbau.md` §17) haengt nichts mehr an dieser Lage; `fdpad` hat 184 B und haelt die BSS bei `8FD8H`.

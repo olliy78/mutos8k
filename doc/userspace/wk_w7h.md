@@ -20,4 +20,4 @@ Fortsetzung von `wk_w7g.md`.  *Gemessen* = Bau (`alles as --c2emu --libc alt --i
 * W7g: gebaut 1996, passend 1198, 278 Bloecke.  W7h: gebaut **2421**, passend **1248** (1232 ohne c2-Modell), **288** Bloecke; text 12800 / data 12216 / bss 17724.
 * Gast-`cc` kennt `(unsigned)` und `(unsigned char *)` als Cast nicht (`Misplaced 'unsigned'`): `& 0377` bzw. Vergleich ueber `(char *)`.
 * Abweichungen (*Annahme*): `secdir` hat im Original `JP 3C98` auf die Fehlermeldung des zweiten Schalters (c2-Schwanzverschmelzung), hier zwei Aufrufe; `secdir` `default` im zweiten Schalter steht zuerst im Quelltext.  Das Grundlinien-Offen aus W7g (Datenadressen) bleibt.
-* `--check as`: OK.  `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, `disks/gebaut` fehlt im Worktree; wie W7g).
+* `--check as`: OK.  `pytest -m "not gast"`: 212 bestanden, 1 Fehlschlag (`test_bau_alle_kennt_genau_die_fertigen_disketten`, `mutos8000/disks/gebaut` fehlt im Worktree; wie W7g).

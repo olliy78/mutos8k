@@ -1,11 +1,11 @@
 # C3.2 `mutoscpa`: Start, Lage, Interrupts, Konsolausgabe, Bedienmaske (Plan 48)
 
 **Stand: erledigt** (Abnahme erreicht), 2026-11-18.  Arbeitsordner `/tmp/mplus/c3_2/`.  Kennzeichnung: *gemessen* (Lauf genannt), *abgeleitet*, *Annahme*.
-Quelle `mutos_io/cpa/src/mutoscpa.mac`, Bauergebnis `mutos_io/cpa/mutoscpa.bin` (**4608 B**, vorher 5376 B), Waechter `tests/test_plus_cpa_io.py`
-(schnell: keine UDOS-Abhaengigkeit mehr; `gast`: Gesamtlauf und Fehlerweg), Debuggerskripte `versuche/dbg/cpa_c3_2_start.dbg`, `cpa_c3_2_fatal.dbg`.
-Ab diesem Schritt ist `mutoscpa.bin` **absichtlich nicht mehr bytegleich** zu `mutos_io/mutosio.bin`; der Waechter `build.py --check` vergleicht (wie immer) gegen das
+Quelle `mutos-plus/mutos_io/src/mutoscpa.mac`, Bauergebnis `mutos-plus/mutos_io/mutoscpa.bin` (**4608 B**, vorher 5376 B), Waechter `tests/test_plus_cpa_io.py`
+(schnell: keine UDOS-Abhaengigkeit mehr; `gast`: Gesamtlauf und Fehlerweg), Debuggerskripte `mutos-plus/versuche/dbg/cpa_c3_2_start.dbg`, `cpa_c3_2_fatal.dbg`.
+Ab diesem Schritt ist `mutoscpa.bin` **absichtlich nicht mehr bytegleich** zu `mutos8000/mutos_io/mutosio.bin`; der Waechter `build.py --check` vergleicht (wie immer) gegen das
 eingecheckte `mutoscpa.bin`, `tests/test_plus_cpa_quelle.py` ist darauf umgestellt (kein Vergleich mehr mit `mutosio.bin`; der Vergleich Quelle == `mutosio.bin` bleibt bei der UDOS-Quelle:
-`tests/test_waechter.py`, `mutos_io/build.py --check`).
+`tests/test_waechter.py`, `mutos8000/mutos_io/build.py --check`).
 
 ## 1. Erste Sonde (Maske ueber `CONOUT`, Stapeltiefe)
 
@@ -54,7 +54,7 @@ Boot ueber `cpa_disk.bootdiskette` (4-Floppy-Diskette, Original-Kernel `mutos_12
 * BIOS-Uhr (`0050H..0052H`, BCD): vor dem Kernelstart `01:22:15`, 120,2 Mio. Takte (48,9 s) spaeter `01:23:04` -- laeuft weiter.
 * Stapel: tiefste benutzte Adresse **C888H** (46 Byte), der Bereich B936H.. unberuehrt (E5H).
 * Fehlerweg (`cpa_c3_2_fatal.dbg`, Register `I` am Haltepunkt 9000H auf 00H gesetzt): Bildschirm `mutoscpa: fatal error I.` (der Punkt ist das Cursorzeichen), danach `DI`/`HALT`.
-* `python3 -I mutos_io/cpa/build.py --check` -> 0 (`mutoscpa.bin` 4608 B == Bau der Quelle); `abbild` 14 696 B, Segmentgrenzen ohne Ueberlappung (`tests/test_plus_cpa_quelle.py`, `gast`).
+* `python3 -I mutos-plus/mutos_io/build.py --check` -> 0 (`mutoscpa.bin` 4608 B == Bau der Quelle); `abbild` 14 696 B, Segmentgrenzen ohne Ueberlappung (`tests/test_plus_cpa_quelle.py`, `gast`).
 * Schnelltests: neuer Test "keine UDOS-Abhaengigkeit mehr" ist gegen den Stand C3.1 rot (60 Zeilen) und gegen den neuen Stand gruen (*gemessen* mit der Vorversion der Quelle).
 
 ## 4. Auffaelligkeiten und Grenzen

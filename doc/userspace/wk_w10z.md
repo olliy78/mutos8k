@@ -5,7 +5,7 @@ Stand 2026-11-23.  Plan 52, W10.  Vorgaenger: `wk_w10y.md`.  Nachfolger: W10aa (
 ## Speichermodell (gemessen)
 
 * MUTOS laedt nur einfache Programme (Magic E807/E707): Text, Daten und BSS liegen **zusammen** in einem 64-KB-Segment ab Adresse 0
-  (`kernel/c/sys1.c`, `getxfile`: `u_ex[2] = text + data`); keine getrennten I/D-Raeume.  `sbreak()` prueft nicht gegen den Stapel (F5).
+  (`mutos8000/kernel/c/sys1.c`, `getxfile`: `u_ex[2] = text + data`); keine getrennten I/D-Raeume.  `sbreak()` prueft nicht gegen den Stapel (F5).
 * Die Option `-` von c2 meldet die absolute Haldenobergrenze (einschliesslich Programmbild).
 * Programmbild (Text+Daten+BSS): `neu_c2` 22236 B, c2x (25636 B, W10w) 28944 B -- **+6,7 KB, fast nur Text** (0x423C -> 0x5BC4).
   Daten/BSS zu verkleinern hilft daher nicht; der Hebel ist die Halde oder die Textgroesse.

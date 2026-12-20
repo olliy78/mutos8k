@@ -52,7 +52,7 @@ Superblock, Inode-Liste, Freiliste und das Wurzelverzeichnis.
 
 Die Zahl nach `s_fsize` im Prototyp-Aufruf ist die Inode-Wunschzahl; `mkfs` macht daraus `isize = Zahl/8 + 3` Bloecke, die
 Diskette hat dann `(isize - 2) * 8` Inodes (die Zahl der letzten Spalte).  Die Wurzel hat nur **250** Bloecke: `swplo` im Kernel
-ist 250, `nswap` 244 -- der Rest der Diskette ist der Auslagerungsbereich (`/dev/swap` = `rk2`).  *Abgeleitet* aus `kernel/conf/conf.c`.
+ist 250, `nswap` 244 -- der Rest der Diskette ist der Auslagerungsbereich (`/dev/swap` = `rk2`).  *Abgeleitet* aus `mutos8000/kernel/conf/conf.c`.
 Freiliste: Abstand 3 (`m/n` = Vorgabe 3/500).
 
 Der Prototyp ist eine kleine Textdatei (`mkfs` liest sie, `/mnt/proto_NAME` auf `S0`); fuer `usr`:
@@ -74,7 +74,7 @@ Zeile 3: Modus, Eigentuemer und Gruppe der Wurzel, `$` beendet das Verzeichnis.
 
 ## 9.4 Konfigurationsdateien (Kopiervorlagen)
 
-Die Vorlagen liegen im Repo unter `userspace/systemsatz/vorlagen/` -- **eine Quelle**: `w9d.py` schreibt genau diese Dateien auf `S0`,
+Die Vorlagen liegen im Repo unter `mutos8000/userspace/systemsatz/vorlagen/` -- **eine Quelle**: `w9d.py` schreibt genau diese Dateien auf `S0`,
 dieses Kapitel zitiert sie wortgleich (`w9d.py --check` prueft das).  Von Hand (Bordweg): `cat >DATEI`, Text tippen, Strg-D.
 
 **`/.profile`** (root, 0664) -- von der Shell beim Anmelden gelesen.  Setzt den Suchpfad auf die Orte, an denen die
@@ -125,12 +125,12 @@ Name des Geraets in `/dev`:
 
 **`/etc/mtab`** und **`/etc/utmp`** -- werden **leer** angelegt (`>DATEI`).  `mount`/`umount` fuehren `mtab` (feste Tabelle
 8 x 32 Byte, wird beim ersten Schreiben aufgefuellt) und `init` legt `utmp` bei jedem Start neu an (`creat(utmp, 0644)`, *gemessen* im
-Quelltext `userspace/init/init.c`).  Die Originale tragen Reste eines laufenden Systems (`mtab` 256 Byte mit alten Eintraegen, `utmp` mit einer Anmeldung);
+Quelltext `mutos8000/userspace/init/init.c`).  Die Originale tragen Reste eines laufenden Systems (`mtab` 256 Byte mit alten Eintraegen, `utmp` mit einer Anmeldung);
 diese Reste sind **kein** Inhalt, der nachgebaut werden muss (daher leer angelegt; byte-gleich waere moeglich, wuerde aber einen alten Sitzungszustand kopieren).
 
 ## 9.5 Geraetedateien (`mknod`)
 
-`mknod NAME b|c HAUPT NEBEN` (`/etc/mknod`).  Die Hauptnummern sind die Zeilen von `bdevsw`/`cdevsw` in `kernel/conf/conf.c`
+`mknod NAME b|c HAUPT NEBEN` (`/etc/mknod`).  Die Hauptnummern sind die Zeilen von `bdevsw`/`cdevsw` in `mutos8000/kernel/conf/conf.c`
 (*gemessen* am Original und an der Kernelquelle):
 
 | Datei | Typ | Nummer | Warum |
@@ -162,7 +162,7 @@ Wurzeldiskette und den meisten Verzeichnissen.  Viele Programme der Disketten `u
 (sie wurden 1987 aus einer Umgebung mit gid 0 kopiert), ebenso `dev/tty1` (`login` hat sie umgesetzt) und `etc/utmp` (`init`).
 
 Es gibt **kein `chgrp`** auf den MUTOS-8000-Disketten (V7 hat es in `/bin`; `chown` behaelt die gid der Datei).  Wir bauen es deshalb als
-**Bauhilfe** (V7-Quelle `original/unix-v7/usr/src/cmd/chgrp.c`, unveraendert, unter `userspace/ergaenzung/chgrp/`; Gastbau
+**Bauhilfe** (V7-Quelle `original/unix-v7/usr/src/cmd/chgrp.c`, unveraendert, unter `mutos8000/userspace/ergaenzung/chgrp/`; Gastbau
 `w9c.py chgrp`, Teil von `alles`) und setzen damit die Gruppe: `chgrp 0 DATEI..` fuer jede Datei mit gid 0 (Liste in `satz.txt`).
 `chgrp` kommt **nicht** auf den neuen Satz (der Satz soll dem Original entsprechen); wer es moechte, kopiert es auf den neuen Satz
 (z. B. `cp /mnt/o/chgrp /tmp/bin` mit `cmd` in B) -- es ist ein V7-Programm, MUTOS bleibt V7.
@@ -187,13 +187,13 @@ Programme **vom neuen `usr` bzw. `cmd`** (die neuen Disketten kommen als Quelle 
 ## 9.9 Header, `libc.a`, `crt0.o`, `mcrt0.o`
 
 *Header*: `usr/include` (14 Dateien, mit `sys/`) und `cc1/include` (11 Dateien) kommen als **Quellen** von der Quelldiskette `S0` (`include/...`),
-gespeist aus `userspace/include/`.  *Offen*: vier dieser Header (`a.out.h`, `stdio.h`, `sys/stat.h`, `sys/types.h`) haben im Repo keine
+gespeist aus `mutos8000/userspace/include/`.  *Offen*: vier dieser Header (`a.out.h`, `stdio.h`, `sys/stat.h`, `sys/types.h`) haben im Repo keine
 Quelle ausser den Originaldisketten (MUTOS-Fassungen der V7-Header); sie werden nicht stillschweigend von dort kopiert
-(`userspace/include/README.md`).
+(`mutos8000/userspace/include/README.md`).
 
 *Bibliothek*: kein Robotron-Objekt auf dem neuen Satz.  `w9d.py libc --asx DISK` baut im Gast alle 140 Glieder aus den Quellen
-(`userspace/libc/*.c|.s`, V7-Text fuer `gen`/`stdio`; `cc -O -c` bzw. `as -u`), haengt sie mit `ar q` in der Reihenfolge der ausgelieferten
-`libc.a` an (`userspace/libc/libc.order`) und baut `crt0.o`, `mcrt0.o` mit `asx -u`.  Seit W8b (`wk_w8b.md`): `cc -O -S` und danach die `as`-Variante `asx` (Job `instage_asx` von `w9c.py alles`; `as` mit `-DASX`: `~f`-Regel, seit W8c zusaetzlich der Wert der Abschnittssymbole, siehe 6.6), Gliedtermine aus `libc.dates` mit `settime` vor `ar q`; Ergebnis: **`libc.a`, `crt0.o`, `mcrt0.o` bytegleich**.  Aufbau (gemessen): **vier parallele Teilboots** (je 35 Glieder; eine Arbeitsdiskette
+(`mutos8000/userspace/libc/*.c|.s`, V7-Text fuer `gen`/`stdio`; `cc -O -c` bzw. `as -u`), haengt sie mit `ar q` in der Reihenfolge der ausgelieferten
+`libc.a` an (`mutos8000/userspace/libc/libc.order`) und baut `crt0.o`, `mcrt0.o` mit `asx -u`.  Seit W8b (`wk_w8b.md`): `cc -O -S` und danach die `as`-Variante `asx` (Job `instage_asx` von `w9c.py alles`; `as` mit `-DASX`: `~f`-Regel, seit W8c zusaetzlich der Wert der Abschnittssymbole, siehe 6.6), Gliedtermine aus `libc.dates` mit `settime` vor `ar q`; Ergebnis: **`libc.a`, `crt0.o`, `mcrt0.o` bytegleich**.  Aufbau (gemessen): **vier parallele Teilboots** (je 35 Glieder; eine Arbeitsdiskette
 fasst nicht alle Quellen und die Uebersetzungstemporaeren zugleich), **ein Boot fuer `popen` und `system`** (diese beiden braucht das Original mit der c2-Regel R130, `inc SP,#%A ; push` ->
 `inc SP,#%8 ; ld`: `xcc -O -Xb -c` mit der im Gast gebauten Variante `c2xc0`; ohne R130 haengt das Ergebnis von `tar` um 2 Byte ab, siehe 9.13) und **ein Merge-Boot**
 (`cat` der Objekte von den Teildisketten nach der Arbeitsdiskette, `ar q` in der Reihenfolge des Originals; `ar` kommt aus dem w9c-Lauf).

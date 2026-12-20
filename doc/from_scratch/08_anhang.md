@@ -116,7 +116,7 @@ Diese Zahlen sind unter Last gemessen (1,0-1,3 x die Einzelzeit) und dienen nur 
 
 Berichte: `doc/userspace/wk_w9a.md`, `wk_w9b.md`, `wk_w9c1.md`, `wk_w9c2a.md`, `wk_w9c2b.md`, `wk_w9c2c.md`, `wk_w9c2d.md`,
 `wk_w9c2e.md`; `doc/mutos_io/mkern.md`; `doc/plan/39_mutos8000.md` (Boot).  Werkzeuge: `tools/userspace/w9c.py`, `tools/kernel/kbau.py`,
-`mutos_io/mkern/pruefen.py`, `mutos_io/mkern/build.py`, `tools/userspace/w9.py`, `tools/kernel/gesamtbau.py`.
+`mutos8000/mutos_io/mkern/pruefen.py`, `mutos8000/mutos_io/mkern/build.py`, `tools/userspace/w9.py`, `tools/kernel/gesamtbau.py`.
 
 Ausgefuehrt beim Schreiben (nur Wirt, keine Gast- oder Emulatorlaeufe): `w9c.py --help`, `w9c.py --check` (`w9c check: ohne Befund`,
 `kbau check: 9 stages, 29 C modules, 8 asm parts`), `w9c.py alles --liste`, `w9c.py plan`, `pruefen.py --help`, `pruefen.py --check`

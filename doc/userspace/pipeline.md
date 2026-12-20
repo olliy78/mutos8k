@@ -68,7 +68,7 @@ Originals.  So bleibt der Bericht lesbar, auch wenn ein Groessenunterschied alle
 
 Gemessen eingefuehrt in den genannten Arbeitspaketen; Einzelheiten dort.
 
-* **`--libc alt`** -- bindet gegen das aus den Originalabbildern zurueckgewonnene Archiv `userspace/libc_alt` statt gegen die mitgelieferte `libc.a`
+* **`--libc alt`** -- bindet gegen das aus den Originalabbildern zurueckgewonnene Archiv `mutos8000/userspace/libc_alt` statt gegen die mitgelieferte `libc.a`
   (Stolperstein 1).  Je Programm `userspace/libc_alt/NAME.members`, Hand-Nachtraege in `NAME.members.zusatz` (z. B. `doprnt code=...`, Exportadressen,
   `common`-Adressen).  Ohne libc-Glieder (`getty`, `sync`) bleibt `--libc disk`.  Werkzeug: `libc_alt.py bau NAME` (Rundlauf: 0 Glieder abweichend).
 * **Varianten:** `--ist neu` (ohne c2-Modell), `neu_c2` (c2-Modell je Modul, Mehrdatei-Programme: `c0`, `c1`, `c2`, `cpp`), `neu_c2_s` (c2-Modell auf das ganze `.s`).
@@ -87,6 +87,6 @@ Gemessen eingefuehrt in den genannten Arbeitspaketen; Einzelheiten dort.
 
 ## `--xcc`: Bau im Gast mit `xcc` + `c2x` (W10s, `wk_w10s.md`)
 `python3 -I tools/userspace/pipeline.py bau NAME --xcc --libc alt` und `vergleich NAME --ist neu_x`.
-Voraussetzung: `userspace/cc/work/bau/xcc_c2_s.bin` (`xcc.py var` + `bau cc --c2emu`, `wk_w10r.md`) und `userspace/c2/work/bau/c2x_c2.bin` (`bau c2 --c2emu` mit `c2x`).
+Voraussetzung: `mutos8000/userspace/cc/work/bau/xcc_c2_s.bin` (`xcc.py var` + `bau cc --c2emu`, `wk_w10r.md`) und `mutos8000/userspace/c2/work/bau/c2x_c2.bin` (`bau c2 --c2emu` mit `c2x`).
 Der Gast uebersetzt mit `xcc -O -X<Buchstaben des Programms>` (c2gegen.c2x_flags, Gruppen von c2x minus `C2_AUS`), kein Host-Patch des `.s`; `noopt`-Module ohne `-O`.
 `xcc` und `c2x` liegen auf der `usr`-Kopie der Sitzung (dort ersetzt ein Ein-Glied-Archiv `libc.a`). Bei Programmen, deren Hostmodell Regeln ohne c2x-Buchstaben braucht, meldet `bau` diese vorab.

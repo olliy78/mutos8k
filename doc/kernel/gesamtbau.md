@@ -60,7 +60,7 @@ Ziel: ohne Host-Umbau der Objekte.  Alle 29 C-Dateien (+`conf.c`, `sysent.c`) un
 * `shim.s` (zwei Sprünge: `_save` -> `savu`, `_mchinit` -> `ttyinit`; die Namen im C weichen vom Kernel ab),
 * `abs.o` (absolute Symbole `u`, `cfreelist`, Postfach-Puffer ab D256; auf dem Wirt mit `objformat.py` erzeugt),
 * ein **Namensabgleich über `-D`** im Makefile (`machdep.c`: `-Dusegm=usrseg`, `conf.c`: `-Dcf_a628=buffers` ...), kein Quelltext geändert.
-`Makefile` (erzeugt, im Gast mit `userspace/make/make.bin`): `cd /tmp; /mnt/make -f /mnt/Makefile`.  Datenträger: Quellen+Header (172 KB)
+`Makefile` (erzeugt, im Gast mit `mutos8000/userspace/make/make.bin`): `cd /tmp; /mnt/make -f /mnt/Makefile`.  Datenträger: Quellen+Header (172 KB)
 auf D (/mnt), Objekte, `lk` und `cc`-Zwischendateien auf A (/tmp); die Wurzel ist zu klein.
 
 **Stand (gemessen):** `make` im Gast uebersetzt alle 31 C-Dateien und bindet; Bauzeit im Gast **736 s Wanduhr** bei sechs parallelen Laeufen

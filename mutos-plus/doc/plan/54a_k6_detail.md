@@ -5,19 +5,19 @@ Stand 2026-12-07.  Ergaenzt Plan 54 (§4, §5 K6).  Ziel dieses Dokuments: K6 so
 
 ## 1. Befund aus dem Quelltext (gelesen)
 
-1. **Der Kernel kennt keine Geometrie.**  `rkstart` (`kernel/c/rk.c`) gibt nur Einheit (`mb_unit`), Richtung, Puffer, Byteanzahl und die 32-Bit-Blocknummer (`mb_blk`) ins Postfach.
+1. **Der Kernel kennt keine Geometrie.**  `rkstart` (`mutos-plus/kernel/c/rk.c`) gibt nur Einheit (`mb_unit`), Richtung, Puffer, Byteanzahl und die 32-Bit-Blocknummer (`mb_blk`) ins Postfach.
    Die einzige Groessenangabe ist **eine** globale Grenze in `rkstrategy`: `b_blkno >= 0x260L` (608 = 76 x 8, Kernel `6B16`), nicht je Einheit.  `rkopen` lehnt Einheiten >= 4 ab (`6AF1`).
 2. **Die Rechnung Block -> Spur/Satz steckt allein in `mutoscpa`** (`PLATTE`, `PL_RECORD`, `mutoscpa.mac` ab Zeile 760).  Das Format wird heute **aus dem BIOS-DPB** (Saetze je Spur, `SPT`) geraten:
    26 -> 26 x 128 (Spur = Zylinder+1, Verschraenkung 2, Spurversatz 6); 32 oder 36 -> "8 x 512": `PERTRK` 32, Spur = `l div 32 + 1`, Satz = `l mod 32 + 1` (`l = 4*bn`).
-3. **Format 1 ist am DPB nicht vom heutigen 8 x 512 zu unterscheiden:** die einseitige 8x512-Diskette meldet das BIOS ebenfalls als `SPT 36` (`doc/plus/cpa/c1_6_formate.md` Zeile 17, 47).
+3. **Format 1 ist am DPB nicht vom heutigen 8 x 512 zu unterscheiden:** die einseitige 8x512-Diskette meldet das BIOS ebenfalls als `SPT 36` (`mutos-plus/doc/cpa/c1_6_formate.md` Zeile 17, 47).
    Folge: Das Format muss **konfiguriert** werden (Format-ID je Einheit), nicht erkannt.  Das ist der Grund fuer die Formatliste in Plan 54.
 4. **Format 1 (`wega_ds80_9x512`), gemessen (Plan 54 §4):** BIOS-Spur t = Zylinder t/2, Kopf t mod 2, 36 Saetze je Spur; Block n = BIOS-Spur `n div 9`, Saetze `(n mod 9)*4 + 1 .. +4`
    = linear `l = 4*n`, Spur `l div 36`, Satz `l mod 36 + 1`, **ohne Spurversatz, ohne Verschraenkung, Spurbasis 0**.  1440 Bloecke -> `l` bis 5759 (passt in 16 Bit; die Pruefung `bn >= 4000H` der Quelle bleibt).
 5. **Speicher:** EM `D586..EC00` ist unbenutzt und wird beim Start nicht geloescht (`doc/system/befund.md` Zeile 98 *gemessen*: Speicherabzug nach Boot und Arbeitslast byteweise gleich; `low.s:207` loescht nur bis D586).
 6. **Der Kernel ist ueber Konstanten patchbar:** `tools/disks/mutos_patch.py` kennt `rootdev/swapdev/pipedev`, `nblocks` (= die 0x260), `swplo`, `nswap` fuer `mutos_1216`; `bau_ladediskette.py` prueft `s_fsize` der Wurzel <= `swplo`.
-   Im natuerlich gebauten Kernel (`mutos-plus`) stehen die Konstanten im Quelltext (`kernel/conf/conf.c`, `rk.c`).
+   Im natuerlich gebauten Kernel (`mutos-plus`) stehen die Konstanten im Quelltext (`mutos-plus/kernel/conf/conf.c`, `rk.c`).
 7. **DiskTool legt das Format an:** `k1520disktool create <abbild> --fs wega_ds80_9x512 [--blocks N] [--inodes N]` (`--blocks N` = `s_fsize`, der Rest bleibt frei, z. B. fuer Swap).
-8. **Nicht geprueft (in K6.4 zu messen):** ob `icheck`/`dcheck`/`ncheck`/`df` mit 1440 Bloecken richtig rechnen (feste Tabellen: `icheck` `MAXFN 500`, `NB`, `ncheck` `HSIZE`; Plan 49 §1) -- Annahme: Bitmap von `icheck` haengt an `s_fsize`, nicht an festen Feldern.  Mit 456 Inodes in K6.3 *gemessen*: alle vier rechnen richtig (`doc/plus/cpa.md` §10.5); Grenzen seit K6.4: §12.3.
+8. **Nicht geprueft (in K6.4 zu messen):** ob `icheck`/`dcheck`/`ncheck`/`df` mit 1440 Bloecken richtig rechnen (feste Tabellen: `icheck` `MAXFN 500`, `NB`, `ncheck` `HSIZE`; Plan 49 §1) -- Annahme: Bitmap von `icheck` haengt an `s_fsize`, nicht an festen Feldern.  Mit 456 Inodes in K6.3 *gemessen*: alle vier rechnen richtig (`mutos-plus/doc/cpa.md` §10.5); Grenzen seit K6.4: §12.3.
 
 ## 2. Entwurf (Festlegungen, damit K3/K5/K6 zusammenpassen)
 
@@ -38,15 +38,15 @@ nicht von `mutoscpa` (aendert die Festlegung in Plan 54 §4).  Geradzahlig ausge
 
 Blockzahl 16 Bit genuegt (`mutoscpa` begrenzt `bn < 4000H`); fuer Formate ab 16384 Bloecken (GIDE, Plan 51) wird Version 2 mit 32 Bit noetig -- dann ist die Version das Merkmal.
 Format 0 schreibt `M8KBOOT` **immer** mit Blockzahl 608 (nicht weglassen): ein veralteter Inhalt von frueheren Laeufen darf nie wirken.
-**Umgesetzt in K5** (2026-12-07, `doc/plus/cpa.md` §8) im Layout oben, mit diesen Festlegungen: geschrieben wird der ganze Record `EB80..EBFF` (Rest 0); Laufwerk roh aus dem Patch-Block (`FF` = nicht festgelegt);
+**Umgesetzt in K5** (2026-12-07, `mutos-plus/doc/cpa.md` §8) im Layout oben, mit diesen Festlegungen: geschrieben wird der ganze Record `EB80..EBFF` (Rest 0); Laufwerk roh aus dem Patch-Block (`FF` = nicht festgelegt);
 Format-ID >= 2 -> `M8KBOOT` bricht ab (kein Ersatz durch 0); `MUTOS.SYS` hoechstens 471 Records.  *Gemessen:* der Kernel schreibt dort nicht; `newproc` von Prozess 0 liest ganz Segment 0 einmal (`copyseg`).
 
 *Restrisiko (angenommen):* Wird der Kernel ohne `M8KBOOT` (UDOS-Weg) geladen und der EM-Speicher blieb seit einem CP/A-Lauf erhalten, gilt die alte Tabelle; die UDOS-`mutos_io` kann Format 1 nicht -- unter UDOS ist Format 1 nicht vorgesehen.
 
-### 2.2 Kernel (K6.1, `rk.c`, `kernel/h/m8kc.h` neu)
+### 2.2 Kernel (K6.1, `rk.c`, `mutos-plus/kernel/h/m8kc.h` neu)
 
 ```c
-/* kernel/h/m8kc.h -- configuration table of M8KBOOT (plan 54a 2.1) */
+/* mutos-plus/kernel/h/m8kc.h -- configuration table of M8KBOOT (plan 54a 2.1) */
 struct m8kcu { char mu_fmt; char mu_drv; unsigned mu_blks; };
 struct m8kc  { char mc_mag[4]; char mc_ver; char mc_n; int mc_res; struct m8kcu mc_u[4]; };
 #define M8KC	((struct m8kc *)0xEB80)
@@ -71,10 +71,10 @@ int u;
 **Kennung "versteht M8KC":** im Kernel eine initialisierte globale Zeichenkette `char m8kcid[] = "M8KCFG1";` (Datenbereich; bei 8 Zeichen Namensgrenze unkritisch, das Symbol heisst `m8kcid`).
 Pruefung ohne feste Adresse: `M8KBOOT` sucht die 8 Bytes `M8KCFG1\0` im geladenen Image (§2.4).
 Beachten (K&R, `CLAUDE.md`): Strukturelemente mit Praefix, keine Prototypen, kein `void`; `rkblks` nur in `rk.c` gebraucht -> `static` nicht noetig.
-Abweichung eintragen in `doc/plus/abweichungen.md`.
+Abweichung eintragen in `mutos-plus/doc/abweichungen.md`.
 
-**K6.1 erledigt** (2026-12-07; `doc/plus/gastbau.md` §9, `doc/plus/abweichungen.md` K6.1/K6.1b, `tests/test_plus_cpa_k61.py`, `tests/test_plus_cpa_k5.py`).  Abweichungen vom Text oben:
-* Der Code steht in `kernel/c/rk.c` unter `#ifdef PLUSCFG` (`-DPLUSCFG` in `kernel/plus/mk1`), damit der Rundlauf gegen das Original bleibt; `rkstrategy` benutzt das Makro `RKLIMIT`.  Der Schalter darf nicht `M8KC` heissen (Makro des Headers).
+**K6.1 erledigt** (2026-12-07; `mutos-plus/doc/gastbau.md` §9, `mutos-plus/doc/abweichungen.md` K6.1/K6.1b, `tests/test_plus_cpa_k61.py`, `tests/test_plus_cpa_k5.py`).  Abweichungen vom Text oben:
+* Der Code steht in `mutos-plus/kernel/c/rk.c` unter `#ifdef PLUSCFG` (`-DPLUSCFG` in `mutos-plus/kernel/asm/mk1`), damit der Rundlauf gegen das Original bleibt; `rkstrategy` benutzt das Makro `RKLIMIT`.  Der Schalter darf nicht `M8KC` heissen (Makro des Headers).
 * Der Parameter von `rkblks` heisst `unit`, nicht `u` (`u` ist der globale `struct user`).
 * Nicht vorgesehen, aber noetig: `cfree` aus der BSS nach `D590H..D89FH` verlegt (BSS hatte 14 B Reserve).  Frei bleiben `D8A0H..EB7FH`.
 
@@ -88,7 +88,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
 * Schreibtyp (`C=1` am Blockende, sonst 0) unveraendert; gemessen ist Typ 0 (Plan 54 §4).
 * **Segmentgrenzen:** Aenderung in Segment 2 (`9400..`, Plattenweg) -- die Segmentlaenge darf nur innerhalb der `100H`-Auffuellung wachsen; sonst Segment 3 verschieben (Waechter `tests/test_plus_cpa_quelle.py` meldet es).
 
-**K6.2 erledigt** (2026-12-07; `doc/plus/cpa.md` §10, `doc/plus/abweichungen.md` K6.2, `mutos_io/cpa/src/mutoscpa.mac` `PL_FORMAT`..`PL_START`, `tests/test_plus_cpa_k62.py`).  Abweichungen vom Text oben:
+**K6.2 erledigt** (2026-12-07; `mutos-plus/doc/cpa.md` §10, `mutos-plus/doc/abweichungen.md` K6.2, `mutos-plus/mutos_io/src/mutoscpa.mac` `PL_FORMAT`..`PL_START`, `tests/test_plus_cpa_k62.py`).  Abweichungen vom Text oben:
 * Kein eigenes `V_FMT`: die Formatbytes sind `CFGTAB`+5..8 (seit K3).  Kein `V_LIN`: `PERTRK` = 36 kommt nur bei Format 1 vor; `V_SKEW` wird weitergezaehlt, aber nur im 26x128-Zweig gelesen.
 * Zusaetzlich `EIO` fuer Auftraege, die ueber Block 1439 hinausreichen.
 * Zusaetzlich (nach der ersten Abnahme): SPT 36 genuegt nicht; DPB-Pruefung `+15`/`+20` (`PL_FMT1`, Segment 9000H) und Abmeldung der Einheit nach jedem Plattenfehler (`PL_ABMELDEN`).  Segment 9400H: 57 B frei, 9000H: 457 B.
@@ -102,7 +102,7 @@ Abweichung eintragen in `doc/plus/abweichungen.md`.
   Prueft beim Laden des Kernels (Zustandsautomat ueber den Lesestrom in `KPIECE`, jedes Zeichen gegen `M8KCFG1\0`): Marke gefunden -> Merker.  Ist eine Einheit nicht Format 0 und fehlt der Merker -> Meldung und `JP 0` (vor dem Ueberschreiben des BDOS).
 * `M8KCFG`: Format-Menue je Einheit (0, 1); bei Format != 0 der Hinweis, dass der Kernel `M8KCFG1` unterstuetzen muss.  Die Wurzeleinheit (aus `rootdev`) darf nur Formate waehlen, zu denen `swplo`/`nswap` des Kernels passen (§3 K6.4).
 
-**K6.6 erledigt** (2026-12-08; `doc/plus/cpa.md` §11, `doc/plus/abweichungen.md` K6.6, `tests/test_plus_cpa_k66.py`).  Abweichungen vom Text oben: der Patch-Block bleibt Version 1 (Format-IDs seit K3 in 36..39, Blockzahl folgt aus der ID);
+**K6.6 erledigt** (2026-12-08; `mutos-plus/doc/cpa.md` §11, `mutos-plus/doc/abweichungen.md` K6.6, `tests/test_plus_cpa_k66.py`).  Abweichungen vom Text oben: der Patch-Block bleibt Version 1 (Format-IDs seit K3 in 36..39, Blockzahl folgt aus der ID);
 Einheit 2 laesst `M8KCFG` nur mit Format 0 zu (K6.5 muss das lockern); `IMGSRC` unveraendert, die Suche liegt vor dem Patch-Block.
 
 ## 3. Schritte, Abnahme, Risiko
@@ -117,9 +117,9 @@ Einheit 2 laesst `M8KCFG` nur mit Format 0 zu (K6.5 muss das lockern); `IMGSRC` 
 | K6.5 **erledigt** (§7) | Wurzel auf Format 1: Wurzel mit `create --blocks 1200`, Swap `swplo 1200`, `nswap 240`, Kernelgrenze 1440; Bootdiskette | K6.1..K6.4 | Boot ueber CP/A bis `login:`, Arbeitstests ohne Fehlschlag, `ps`/`pstat`/`lp` | hoch: Swap ueber Format-Grenze; Gegenmittel: erst Datenplatte (K6.3) vollstaendig, Wurzel zuletzt |
 | K6.6 **erledigt** (§2.4) | `M8KBOOT`/`M8KCFG`: Formatwahl, Schutz durch `M8KCFG1` | K1, K2, K6.1 | Format 1 mit Bestandskernel -> Meldung, `A>`; mit neuem Kernel -> bootet; Format 0 mit beiden Kerneln bootet | gering (Muster aus K1/K2) |
 
-**K6.3 erledigt** (2026-12-08; `doc/plus/cpa.md` §10.5, `tests/test_plus_cpa_k63.py`).  Kein Datenfehler, keine Aenderung an Kernel oder `mutoscpa`.  `df` meldet bei voller Diskette `bad free count, b=1` vor der 0 (V7-Verhalten).
+**K6.3 erledigt** (2026-12-08; `mutos-plus/doc/cpa.md` §10.5, `tests/test_plus_cpa_k63.py`).  Kein Datenfehler, keine Aenderung an Kernel oder `mutoscpa`.  `df` meldet bei voller Diskette `bad free count, b=1` vor der 0 (V7-Verhalten).
 Schon mitgemessen fuer K6.4: `mkfs /dev/rrk3 1440`, `icheck`, `dcheck`, `ncheck`, `df` ohne Tabellenaenderung.  
-**K6.4 erledigt** (2026-12-08; `doc/plus/cpa.md` §12, `tests/test_plus_cpa_k64.py`): `icheck -s`, alle Inodes, `mkfs` mit Protodatei, `clri`, `fsck` auf Format 1 abgenommen; **keine Werkzeugaenderung** (keine Grenze wird auf 1440 Bloecken mit 456 Inodes gebraucht).
+**K6.4 erledigt** (2026-12-08; `mutos-plus/doc/cpa.md` §12, `tests/test_plus_cpa_k64.py`): `icheck -s`, alle Inodes, `mkfs` mit Protodatei, `clri`, `fsck` auf Format 1 abgenommen; **keine Werkzeugaenderung** (keine Grenze wird auf 1440 Bloecken mit 456 Inodes gebraucht).
 Grenzen (§12.3): `ncheck` 1102 Verzeichnisse, `dcheck` Linkzahl 255, `mkfs`-Protodatei 127 Bloecke je Datei.  Vorschlag, falls je gebraucht: `HSIZE` bzw. den Zaehlertyp auf `mutos-plus` vergroessern (nicht auf `main`).
 
 ## 4. Reihenfolge und Arbeitsteilung
@@ -138,10 +138,10 @@ Je ein Sonnet-Agent, ein Schritt, danach Abnahme.  **Opus nur, wenn K6.2 oder K6
 **Fuer Arbeiten an und mit Kernel und Userspace-Programmen immer auch die Quellen auf `main` ansehen** (`git diff HEAD...main`, `git show main:<pfad>`): dort laeuft die Rekonstruktion weiter.
 
 Stand 2026-12-07 (*gemessen* mit `git diff <merge-base 93dd02a> main`): `main` ist 112 Commits voraus.  Geaendert sind unter `userspace/` nur `as`, `c1`, `c2`, `cc`, `cpp`, `libc_alt`
-(dazu `tools/kernel/{gast_lauf.sh,gesamtbau.py,xcc_installieren.py}`).  `kernel/c`, `kernel/h`, `kernel/conf`, `mkfs`, `icheck`, `dcheck`, `ncheck`, `df` sind seit dem letzten Merge unveraendert.
+(dazu `tools/kernel/{gast_lauf.sh,gesamtbau.py,xcc_installieren.py}`).  `mutos-plus/kernel/c`, `mutos-plus/kernel/h`, `mutos-plus/kernel/conf`, `mkfs`, `icheck`, `dcheck`, `ncheck`, `df` sind seit dem letzten Merge unveraendert.
 Vor K5/K6 `main` nach `mutos-plus` mergen und diesen Vergleich wiederholen.
 
-Fuer K6.1 beachten (*gelesen*): Der `mutos-plus`-Kernel wird aus `kernel/plus` (`Makefile`, `mk1`) zusammen mit `kernel/c`, `kernel/conf`, `kernel/h` gebaut (`doc/plus/gastbau.md`).
+Fuer K6.1 beachten (*gelesen*): Der `mutos-plus`-Kernel wird aus `mutos-plus/kernel/asm` (`Makefile`, `mk1`) zusammen mit `mutos-plus/kernel/c`, `mutos-plus/kernel/conf`, `mutos-plus/kernel/h` gebaut (`mutos-plus/doc/gastbau.md`).
 `rk.o` entsteht mit `-Dusrseg=usegm`; die Regeln nennen nur `param.h` als Abhaengigkeit -- `m8kc.h` muss dort und in der Dateiliste des Gastbaus ergaenzt werden.
 
 ## 7. K6.5: Aufteilung der Format-1-Wurzel (Entscheidung des Projektinhabers 2026-12-08)
@@ -151,7 +151,7 @@ Fuer K6.1 beachten (*gelesen*): Der `mutos-plus`-Kernel wird aus `kernel/plus` (
 * **Zu beachten:** Die Kennung `M8KCFG1` traegt auch der Kernel K6.2c, der den Swap fest bei 250 fuehrt -- mit einer Format-1-Wurzel ueberschriebe er das Dateisystem.  `M8KBOOT` braucht deshalb fuer eine Wurzel != Format 0 ein
   eigenes Merkmal, das nur der K6.5-Kernel traegt.
 
-**K6.5 erledigt** (`doc/plus/cpa.md` §13, `doc/plus/abweichungen.md` K6.5, `tests/test_plus_cpa_k65.py`).  Umsetzung: `swapcfg()` in `kernel/c/rk.c`, gerufen aus `startup()` (`machdep.c`) vor `mfree(swapmap, nswap, 1)`;
+**K6.5 erledigt** (`mutos-plus/doc/cpa.md` §13, `mutos-plus/doc/abweichungen.md` K6.5, `tests/test_plus_cpa_k65.py`).  Umsetzung: `swapcfg()` in `mutos-plus/kernel/c/rk.c`, gerufen aus `startup()` (`machdep.c`) vor `mfree(swapmap, nswap, 1)`;
 Marke `M8KCFG2`; `M8KBOOT` ersetzt die Ziffer der gesuchten Marke, wenn Einheit 2 nicht Format 0 hat; Wurzeldiskette mit `tools/disks/bau_wurzel_wega.py`.
 Offener Punkt 2 aus §5 ist damit entschieden: Swap bleibt hinter der Wurzel auf derselben Einheit.
 

@@ -4,7 +4,7 @@ Branch `us-wk-w6`.  Alles *gemessen* (`K1520EMU=/home/olliy/projects/a5120emu`),
 
 ## Teil 1: Karte und libc-Teil
 
-**Karte** (`userspace/c1/karte_extra.txt`, `--check c1` OK, Ueberlappung 0, ungueltig 0).  W0 meldete 119 Ueberlappungen.  Ursache (gemessen): die Vorschlaege von `z8kdis` lesen Konstanten (`0x0200`, `0x0702` ...)
+**Karte** (`mutos8000/userspace/c1/karte_extra.txt`, `--check c1` OK, Ueberlappung 0, ungueltig 0).  W0 meldete 119 Ueberlappungen.  Ursache (gemessen): die Vorschlaege von `z8kdis` lesen Konstanten (`0x0200`, `0x0702` ...)
 als Zeiger auf Code; ohne die Schalttabellen erreicht der Ablauf von `code 0` nur 9,7 % des Textes.  Danach:
 * `db 5A40 6987`: die Codetabellen im Text (Mustertexte 5A40-631B, `optab`-Saetze 631C-6987).
 * 18 `dwc`-Zeilen: Schalttabellen der Daten (Hash-Schalter `DIV RR2,#n` haben n Eintraege, Bereichsschalter `SUB/CP #k ; JR UGT` k+1): 7624 (4), 762C (0x5B), 76E2 76E6 (je 2), 76EA (8), 7B4C (11), 7B62 7B84 (17), 7BA6 (8), 7C6E (4),
@@ -13,7 +13,7 @@ als Zeiger auf Code; ohne die Schalttabellen erreicht der Ablauf von `code 0` nu
 * 15 `code` in `doprnt` (Tabelle Formatbuchstabe/Ziel bei 8A3E, wie bei `c0`) und 5 `ohne` (7400 7408 740A 7472 7474: Zeigerkonstanten, die mitten in Befehle fallen).
 * Atof: 57CE-5A40 wird als Code erkannt (EPA-Befehle dekodiert der Disassembler); Datenmitte 75A6 ist ein Operand, keine Marke.
 
-**libc-Teil** (`userspace/libc_alt/c1.members` + `.zusatz`): 30 Glieder, davon 3 G (`flsbuf`, `endopen`, `malloc`: `bau c1` 0 Glieder abweichend).  Handkorrekturen (`zusatz`):
+**libc-Teil** (`mutos8000/userspace/libc_alt/c1.members` + `.zusatz`): 30 Glieder, davon 3 G (`flsbuf`, `endopen`, `malloc`: `bau c1` 0 Glieder abweichend).  Handkorrekturen (`zusatz`):
 * `doprnt code=6C2C,6C32,6C48 data=8A3E:8A88` (Tabelle Formatbuchstabe/Ziel und `null` an 8A3E, 74 B; Sprungziele wie `c0` 2 B spaeter als automatisch).
 * `data` (`__iob@8A88`, `__lastbu@8B28`; `printf`/`flsbuf` greifen auf iob+14 = 8A96 zu) und neues datenloses Glied `ctype` (`__ctype_@8B2A`, 130 B bis 8BAC; *Annahme*: von `atof` gebraucht, dessen Text nicht in den Gliedern steht).
 
@@ -22,8 +22,8 @@ als Zeiger auf Code; ohne die Schalttabellen erreicht der Ablauf von `code 0` nu
 **Entscheidung (Annahme: so entstand die Tabelle im Original; belegt ist nur das Ergebnis):** weder die Z8000-`table.s` noch das MUTOS-`cvopt` sind vorhanden.  Das c1-Abbild hat aber genau das V7-Muster (Mustertexte, 6-Byte-`optab`-Saetze, `struct table`
 in den Daten).  Deshalb:
 * `tools/userspace/cvopt_z8k.py` ist eine Portierung von `original/unix-v7/usr/src/cmd/c/cvopt.c` (gleiche Zustandsmaschine) und schreibt statt PDP-11-`as` das Modul im Dialekt des MUTOS-`as` (`BV`/`WV`/Marken); es laeuft auf dem Host
-  (`uebersetzen`), weil `cvopt` im Gast nicht gebraucht wird; das Ergebnis `userspace/c1/table_z8k.s` ist eingecheckt (Test `tests/test_userspace_wk_w6.py` prueft, dass es die Uebersetzung von `table.s` ist).
-* `userspace/c1/table.s` (1122 Zeilen) ist die **ruecklesene** Quelle im V7-Format (`quelle`: Umkehrung von cvopt auf dem Abbild; Kommentare, Gruppen- und Vorlagennamen `crNN`/`efNN`/`ccNN`/`spNN`/`tNNNN` erfunden; jede Vorlage steht dort, wo ihre
+  (`uebersetzen`), weil `cvopt` im Gast nicht gebraucht wird; das Ergebnis `mutos8000/userspace/c1/table_z8k.s` ist eingecheckt (Test `tests/test_userspace_wk_w6.py` prueft, dass es die Uebersetzung von `table.s` ist).
+* `mutos8000/userspace/c1/table.s` (1122 Zeilen) ist die **ruecklesene** Quelle im V7-Format (`quelle`: Umkehrung von cvopt auf dem Abbild; Kommentare, Gruppen- und Vorlagennamen `crNN`/`efNN`/`ccNN`/`spNN`/`tNNNN` erfunden; jede Vorlage steht dort, wo ihre
   Zeichenkette im Abbild beginnt; spaetere Verwender nutzen die V7-Klammerform `%[tNNNN:]` / `% [tNNNN]`).
 * Beleg (gemessen): `cvopt_z8k.py pruefen` -- Modell-Text 3912 B (5A40-6988) und Modell-Daten 400 B (88AE-8A3E, `regtab` 47, `efftab` 20, `cctab` 27, `sptab` 4 Eintraege) **gleich dem Abbild**; zusaetzlich Gastlauf: `as -u` uebersetzt
   `table_z8k.s` ohne Meldung zu Text 3912 B, Daten 400 B, und alle Worte gleich dem Abbild ausser den Relokationsworten (Wert = Abbildwert - 5A40; 0 Abweichungen).
@@ -36,14 +36,14 @@ Abweichungen des Z8000-Formats von V7-`cvopt` (alle gemessen am Abbild; im Kopf 
 5. Literale `S`/`R`/`%`/`\` brauchen den Fluchtstrich `\x` (das Abbild enthaelt Bytes `S`; V7 behandelt `S` immer als Teilbaum-Makro) -- *Annahme*: das Original-cvopt hat `S` anders buchstabiert.
 6. Datenzeilen der Tabelle: `wv op,gruppe` (PLZ/ASM) statt `106.;\tcr106`.
 Die Makrobuchstaben der Mustertexte entsprechen V7 (`A1 A2 B1 B2 BE BF C1 C2 F H R R1 S I`; Bytes `A B C D L P E F G H I J K M`; Bit 7 = vorangestelltes Tabulatorzeichen).  Der tote Zweig `M -> N` des V7-Kommentars ist falsch (V7 hat kein `case 'M'`).
-Verbleibend fuer den Gesamtbau: `table_z8k.s` als Quelle zwischen `c13` und den libc-Gliedern in `userspace/c1/` einbinden (Teil 3).
+Verbleibend fuer den Gesamtbau: `table_z8k.s` als Quelle zwischen `c13` und den libc-Gliedern in `mutos8000/userspace/c1/` einbinden (Teil 3).
 
 ## Teil 3: Gesamtbau (Stand: erster Durchlauf, **nicht abgeschlossen**)
 
-* `userspace/c1/`: `c10.c c11.c c12.c c13.c c1.h` sind **unveraenderter V7-Text** (Platzhalter fuer die Rekonstruktion), dazu `atof.s` (Kopie von `userspace/libc/atof.s`, EPA-Code, vom Gast-`cc` nicht uebersetzbar) und `table_z8k.s`;
+* `mutos8000/userspace/c1/`: `c10.c c11.c c12.c c13.c c1.h` sind **unveraenderter V7-Text** (Platzhalter fuer die Rekonstruktion), dazu `atof.s` (Kopie von `mutos8000/userspace/libc/atof.s`, EPA-Code, vom Gast-`cc` nicht uebersetzbar) und `table_z8k.s`;
   `link.txt` legt die Linkreihenfolge fest (`c10 c11 c12 c13 atof table_z8k`, danach `libc_alt`); `pipeline.py quelle_lesen` liest `link.txt` (neu, auch `.s`).
 * `alles c1 --c2emu --libc alt --ist neu_c2` (13 min): V7-Text uebersetzt und bindet.  Gemessen: text 25036 (Original 30176), data 4250 (5582), bss 54 (1832); Befehle original 7970, gebaut 6747, davon 4022 uebereinstimmend,
-  853 Differenzbloecke (Bericht `userspace/c1/work/bau/neu_c2.bericht`).  Der Unterschied ist erwartungsgemaess gross: die V7-Codeausgabe schreibt PDP-11-Mnemonik, nicht Z8000.
+  853 Differenzbloecke (Bericht `mutos8000/userspace/c1/work/bau/neu_c2.bericht`).  Der Unterschied ist erwartungsgemaess gross: die V7-Codeausgabe schreibt PDP-11-Mnemonik, nicht Z8000.
 * **Bindefehler behoben (gemessen):** die Ursache lag nicht an Symboltyp oder Abschnitt von `table_z8k.s` (identisch mit `libc_alt/c1/data.s`: `I` / `G` / `name L` / `name:`), sondern in `pipeline.py cmd_bau`: die zweite Runde (`--c2emu`) baute
   ihre Modulliste nur aus den `.s` der `.c`-Module (`cc -S`); `atof.s` und `table_z8k.s` fehlten dort, daher `Undefined: _regtab _efftab _cctab _sptab _end` (`_end` kommt aus `sbrk`, das nur ueber die Tabellen-Module hereingezogen wurde).  Jetzt werden `.s`-Module aus `link.txt` unveraendert (ohne c2-Modell) an ihrer Stelle der Linkreihenfolge in die zweite Runde uebernommen; ohne `.s` in der Quelle bleibt der Pfad unveraendert.
   Ergebnis: bindet, 33614 B (text 28948, data 4650, bss 1126; Original 30176/5582/1832), 6746 Befehle gegen 7970, 4027 gleich, 853 Bloecke, 383+193 s.
@@ -63,7 +63,7 @@ Verbleibend fuer den Gesamtbau: `table_z8k.s` als Quelle zwischen `c13` und den 
 
 ## Teil 5: c10.c, Fortsetzung (W6c)
 
-Alles *gemessen* am Listing `userspace/c1/c1.lst` und am Bericht `userspace/c1/work/bau/neu_c2.bericht`; Namen mit *Annahme* sind erfunden.
+Alles *gemessen* am Listing `mutos8000/userspace/c1/c1.lst` und am Bericht `mutos8000/userspace/c1/work/bau/neu_c2.bericht`; Namen mit *Annahme* sind erfunden.
 
 **Daten/BSS von c10 (Ziel 1).**  Das Original-Datenlayout 75E0..: Fuellwort, `maprel` (75E2), `notrel` (75EC), `czero` (75F6), `cone` (75FC), `sfuncr` (7602, 10 Byte, Feld `nloc` = 760A),
 danach Null-initialisierte Int-Flags **in den Daten** (`int x 0;`, nicht BSS): 760C 760E 7610, `nreg` (7612, Wert **5**, V7: 3), 7614 7616, `isn` (7618, 10000), 761A 761C 761E 7620 7622; erst danach die Schalttabellen (7624..).  In `c11.c` stehen hinter `modname` (7B3E) fuenf weitere Flags 7B42..7B4A (vor der Schalttabelle 7B4C).
@@ -96,7 +96,7 @@ Jede V7-Zeile von `cexpr` muss gegen diese Neufassung neu gelesen werden; das is
 **Verbleibend (c10):** `cexpr`, `doinit` (Z8000-Ausgabe, 648 Byte), Reihenfolge der c10-Funktionen im Binary (Nicht-V7-Funktionen stehen schon an der richtigen Stelle).
 **Fuer c11-c13:** die obigen Funktionen `bitnum`, `bitop`, `regnode`, `fphead`, `fptail` stehen als Platzhalter am Ende von `c11.c`/`c12.c` (Binary: 2DAE, 2EE4, 577A, 3C58, 3CAA) und sind an die richtige Stelle zu verschieben; Flags `yf0..yf4` (7B42..7B4A) werden in 3C58..3CAA, 3A50.. (c12) benutzt; `isfloat` (28EE) liefert im Original `'f'`, `'l'` oder 0 (V7: nur `'f'`).
 
-**Stand nach dem Bau (gemessen, `alles c1 --c2emu --libc alt --ist neu_c2`, 4 Durchlaeufe, `--check c1` OK, `pytest -m "not gast"`: 213 bestanden, 1 Fehler `test_bau_alle_kennt_genau_die_fertigen_disketten` -- vergleicht das Skript mit dem Ordner `disks/gebaut`, der in diesem Worktree leer ist, nicht von W6c beruehrt).**
+**Stand nach dem Bau (gemessen, `alles c1 --c2emu --libc alt --ist neu_c2`, 4 Durchlaeufe, `--check c1` OK, `pytest -m "not gast"`: 213 bestanden, 1 Fehler `test_bau_alle_kennt_genau_die_fertigen_disketten` -- vergleicht das Skript mit dem Ordner `mutos8000/disks/gebaut`, der in diesem Worktree leer ist, nicht von W6c beruehrt).**
 Gebaut 30820 B Text (Original 30176; `cexpr`/`doinit` sind noch V7-Text), Daten 5102 (5582), BSS 1826 (1832); Befehle 7239 gegen 7970, **4790 gleich** (vorher 4080), 786 Bloecke (vorher 844).
 * Befehlsgleich bis auf Datenadressen (die erst mit `cexpr` verschwinden, weil dessen Schalttabellen 762C.. und Zeichenketten vor den Zeichenketten der ersten Funktionen liegen; Zeichenketten stehen im Original um 0x86 weiter hinten): `main`, `movreg` (1EFC), `ltod` (1F66), `fcopy`, `outfp`, `zreg`, `preg` (2104; 1 Befund siehe unten), `bitnum`/`bitop`/`regnode` (nicht verglichen: am Dateiende).
 * `rcexpr` (039E): bis auf Datenadressen und **zwei Stellen, die das c2-Modell erzeugt**: (a) `if (r = delay(...))` bleibt im Original `ld r13,r2 ; test r2` (`TEST R13` gebaut; ebenso `match` 2 Stellen, `sdelay` 1 Stelle: 4 Stellen), (b) der Hash-Schalter am Anfang hat im Original `xor r2,r2`, das Modell setzt `exts rr2` (R45).  Beides sind bereits bekannte Regeln, die fuer andere Programme abgeschaltet werden (`C2_AUS` in `tools/userspace/pipeline.py`: `pr` `R5T`, `ed` `R45`);
@@ -113,7 +113,7 @@ Deshalb stehen jetzt auch alle BSS-Zugriffe in `main` und `rcexpr` an den Origin
 
 ## Teil 6: `cexpr` und `doinit` (W6d)
 
-Alles *gemessen* am Listing `userspace/c1/c1.lst` (Original), soweit nicht *Annahme*; Namen erfunden = *Annahme*.  Die Ausgabe ist im Dialekt des MUTOS-`as` (`BV`/`WV`/`LV`, Register `r%d`/`rr%d`/`rq%d`/`rh%d`/`f%d`).
+Alles *gemessen* am Listing `mutos8000/userspace/c1/c1.lst` (Original), soweit nicht *Annahme*; Namen erfunden = *Annahme*.  Die Ausgabe ist im Dialekt des MUTOS-`as` (`BV`/`WV`/`LV`, Register `r%d`/`rr%d`/`rq%d`/`rh%d`/`f%d`).
 
 **`cexpr` (0B9E).**  Rahmen 22 Byte (11 Stack-Slots FFF2..FFDE, absteigend in der Deklarationsreihenfolge; FFF2 = `fl` nur in `M`, FFEE ungenutzt), Registervariablen r13 `p`, r12 `p1`, r11 `tree`, r10 `r`, r9 `k`, r8 `ctable`.
 `p` und `tree` zeigen bis zur Schleife auf denselben Knoten (`p = tree` am Anfang, `tree = p` danach); wer von beiden im Original steht, ist an den Registern abzulesen und so nachgebildet.
@@ -151,7 +151,7 @@ Offen: c11-c13 sind weiter V7-Text (nur die Nicht-V7-Funktionen `fpfind`, `bitnu
 
 ## Teil 7: c11 (W6e)
 
-Alles *gemessen* am Listing `userspace/c1/c1.lst` und am Bericht `userspace/c1/work/bau/neu_c2.bericht`; Namen mit *Annahme* sind erfunden.  Schalttabellen-Adressen und Datenreihenfolge folgen der Quellreihenfolge (Zeichenketten in Reihenfolge der Verwendung).
+Alles *gemessen* am Listing `mutos8000/userspace/c1/c1.lst` und am Bericht `mutos8000/userspace/c1/work/bau/neu_c2.bericht`; Namen mit *Annahme* sind erfunden.  Schalttabellen-Adressen und Datenreihenfolge folgen der Quellreihenfolge (Zeichenketten in Reihenfolge der Verwendung).
 
 **Rekonstruiert (c11.c, Z8000-Fassung statt V7-Text):** `pname` (23AE; kein `AUTOI/AUTOD/SFCON`, `#` fuer `AMPER`, `@` fuer `STAR` ausser `zf8`/`OFFS`, Register-Paar-Zweitwort ueber `flag`, `FP`-Sonderfall, Flag 7B48 = `yf3` "Offset gedruckt"), `isfloat` (28EE; liefert auch `'l'`; **setzt `nstack`, nicht `nfloat`**: Adresse 8BB4, `nfloat` = 8E94 wird nur in `getree` geloescht), `oddreg` (293C, Operatorliste `PTOI TIMES DIVIDE MOD ASTIMES ASDIV ASMOD`, Fehler "Register overflow..." bei Long ab Register 3), `pswitch`/`breq` (2A1E/2C70; `dirsw`/`hashsw` in `$DATA/$SECTION %s_d`-Form mit `modname`, Tabellenende ueber `fptail()`; Frame: `ncase tabs worst best range` auf dem Stack, `swp fp lp i j poctab` Register), `cbranch` (2F6C; Konstantenbedingungen, Bit-Test `op=85` mit Bitnummer aus `bitnum`, Blattoperand wird mit 0 verglichen, vorzeichenlose Zeichenvergleiche `op+=4`, kein `longrel`), `branch` (31E8; 3 Argumente, `zf4` waehlt die `jp pl/mi/eq`-Folgen, `yf4` unterdrueckt das Sprungziel, `prins(op,0,c,branchtab)`), `psoct` (33C6; `-` und `%%%x`), `getree` (3416; Hash-Schalter `op%9`, kein `SETREG`, `FCON` immer `DOUBLE` mit `atof(numbuf,&fp->fvalue)`, `NAME` ausser `EXTERN` ueber `regnode`, zweiter statischer Namenpuffer `s1` (92A2) fuer `RLABEL`, lokale Flags `endf`/`globf` (FEDA/FED8, *Annahme*), Ausgaben `testl rr2` / `fcpzx f0` / `jp gt|lt`), `strasg` (3DAE; `secbss`/`fptail` um den Ergebnispuffer, `ld r2,#L%d`, ein `ldir`).  Die Zeichenkette `"ld\tr2,#L%d\n,call\tmcount\n"` (PROFIL) enthaelt im Original ein Komma -- uebernommen.
 **Korrektur zu Teil 6:** `popstk` (3326) und `label` (3310) **gibt es** im Binary; es fehlen nur `collcon`, `longrel`, `xlongrel` (und `lrtab`).  `v7zuordnung.txt` ist hier falsch (3310 ist `label`, 31E8 `branch`).  `hardlongs` fehlt im Binary weiterhin (noch in `c12.c`, Aufrufer dort offen).
@@ -162,7 +162,7 @@ Alles *gemessen* am Listing `userspace/c1/c1.lst` und am Bericht `userspace/c1/w
 
 ## Teil 8: c11, Rest (W6f)
 
-Alles *gemessen* am Listing `userspace/c1/c1.lst` und am Bericht `neu_c2.bericht`; Zuordnung der Adressen: `regerr` 264E, `pbase` 2660, `xdcalc` 269C, `dcalc` 26D8, `notcompat` 279C, `prins` 2826 (in `v7zuordnung.txt` nicht verlaesslich).
+Alles *gemessen* am Listing `mutos8000/userspace/c1/c1.lst` und am Bericht `neu_c2.bericht`; Zuordnung der Adressen: `regerr` 264E, `pbase` 2660, `xdcalc` 269C, `dcalc` 26D8, `notcompat` 279C, `prins` 2826 (in `v7zuordnung.txt` nicht verlaesslich).
 
 **Neu geschrieben (c11.c):**
 * `dcalc` (26D8): dichter Schalter `NAME..STAR` (Tabelle 7B84, Standardziel `nrleft`-Rechnung); `NAME` ausser `REG` sowie `FCON`/`AMPER` -> 12, `LCON` -> 11 (kein `AUTOI/AUTOD/SFCON`); `CON`: 0 -> 4, positiv `<16` 5, `==16` 6, `<33` 7, sonst 8, nicht positiv 12; `STAR`: Operand `NAME`/`REG` -> 9, `NAME`/`OFFS` -> 12.
@@ -240,7 +240,7 @@ Alles *gemessen* an `c1.lst` und `neu_c2.bericht`.
 * Die Original-Frame ist 2 Byte groesser (`SUB SP,#11C` statt `11A`): zwischen `numbuf` (FEEC) und `fp` (FEE8) liegt ein ungenutztes Wort bei FEEA.  Ergaenzt als `int unused1;` (*Annahme*, Name erfunden); damit stimmen alle Frame-Offsets (`globf` FED8, `endf` FEDA, `lbl3` FEDC, `lbl2` FEDE, `cond` FEE0, `lbl` FEE2, `sap` FEE4, `lp` FEE6, `fp` FEE8).  Das waren rund 30 der 50 Bloecke.
 * `BDATA`: das Original gibt **pro Wert** `BV ` aus; der Text `;` steht *vor* dem `BV `-Block, der Eintritt springt darueber (`JR L34B0`).  Das ist ein `while`, dessen Bedingung die Ausgaben enthaelt: `while (printf("BV "), printf("%%%x", geti()), geti() == 1) printf(";");`.  Die Form ist aus der Codelage erschlossen (Original-Quelltext unbekannt); der Bau gibt dieselbe Befehlsfolge wie das Original (Eintritts-`JR`, `;`-Block, Bedingungssprung `JR Z` rueckwaerts).
 * Binaerer `default`-Zweig: `*sp = tnode(op, geti(), *--sp, t); sp++;` (Original: `LD @R13,R2` dann `INC R13,#2`, nicht `INC` vor dem Aufruf).
-* Rest in `getree` (18 Bloecke): 11 Bloecke sind BSS-Adressen (`B+6EA` gegen `B+6EE`, `B+6F4` gegen `B+6F8`: die statischen Puffer `s`/`s1` liegen im Bau 4 Byte weiter hinten, Ursache unter "Offen"), `PROG` (Original `JP NZ` auf den `fptail`-Block bei 3604 im `PROFIL`-Zweig, der Bau legt den gemeinsamen Block im `PROG`-Zweig an und springt aus `PROFIL` hin; Frage der c2-Querverkettung, Mastervariante), die `CSPACE`-Tabelle (3544/355E) und `CALL _atof` gegen `CALL L57CE` (nur Namensdarstellung; `userspace/c1/namen.txt` aendert das nicht).
+* Rest in `getree` (18 Bloecke): 11 Bloecke sind BSS-Adressen (`B+6EA` gegen `B+6EE`, `B+6F4` gegen `B+6F8`: die statischen Puffer `s`/`s1` liegen im Bau 4 Byte weiter hinten, Ursache unter "Offen"), `PROG` (Original `JP NZ` auf den `fptail`-Block bei 3604 im `PROFIL`-Zweig, der Bau legt den gemeinsamen Block im `PROG`-Zweig an und springt aus `PROFIL` hin; Frage der c2-Querverkettung, Mastervariante), die `CSPACE`-Tabelle (3544/355E) und `CALL _atof` gegen `CALL L57CE` (nur Namensdarstellung; `mutos8000/userspace/c1/namen.txt` aendert das nicht).
 
 **libc-Teil, `_ctype_`:** `c1.members(.zusatz)` fuehrten `ctype ... src=A`; das Glied heisst im Archiv `ctype_` (so bei chown/cmp, `src=S`).  Unter dem Namen `ctype` fand `libc_alt.py bau c1` kein Objekt (`altobj.get`), `ctype_` fehlte im c1-Archiv; `ld` zog es erst am Ende aus der ausgelieferten libc, hinter `sbrk`.  Folge: `sbrk`-Datenwort (`92D6`) lag vor der Zeichentabelle.  Nach der Umbenennung (`ctype_ ... exp=__ctype@8B2A src=S`) steht `ctype_` in Archivreihenfolge hinter `data`: vor `_ctype` steht jetzt `8A64` (= `__lastbu`, Selbstadresse im verschobenen Abbild) wie `8B28` im Original, das Wort `920A` ist weg und `sbrk` steht nach der Tabelle.  `libc_alt.py bau c1`: 0 Glieder verschieden (Archiv 11618 B).
 
@@ -263,7 +263,7 @@ Alles *gemessen* an `neu_c2.bericht` und am Vergleich des Daten-Abschnitts von `
 **Offen:**
 * BSS -8: im Original liegen zwischen `s1` (92A2, belegt bis 92AC) und dem BSS von `filbuf` (92B4) 8 Byte, auf die kein Befehl im Original zugreift; Herkunft nicht gefunden (c12/c13-Statik oder ein Glied der libc; *Annahme*, nicht gemessen).
 * `cexpr` (0B9E, 10 Bloecke) und `cbranch` (2F6C, 9 Bloecke) in dieser Runde nicht angefasst.
-* `pytest -m "not gast"`: `test_bau_alle_kennt_genau_die_fertigen_disketten` schlaegt fehl, weil im Worktree `disks/gebaut` fehlt (nicht von dieser Aenderung).
+* `pytest -m "not gast"`: `test_bau_alle_kennt_genau_die_fertigen_disketten` schlaegt fehl, weil im Worktree `mutos8000/disks/gebaut` fehlt (nicht von dieser Aenderung).
 
 ## Teil 14: Restbloecke cexpr, cbranch, unoptim, pow2, getree (W6l)
 
@@ -280,7 +280,7 @@ Reine Analyse, **keine Quelländerung**; Bau unveraendert gegenueber Teil 13 (*g
 
 ## Teil 15: `ispow2` (long) und `pow2` umgeschrieben (W6m)
 
-Quelle: `userspace/c1/c11.c`.  Erste Form traf; die zweite Probe war nicht noetig (*gemessen*: ein Bau).
+Quelle: `mutos8000/userspace/c1/c11.c`.  Erste Form traf; die zweite Probe war nicht noetig (*gemessen*: ein Bau).
 
 **`ispow2`** (2D12): `long ispow2(atree)`, `register struct tnode *p; long d;`.  `p = tr2` bei `op` CON/LCON, `p = tr2->tr1` bei ITOL mit CON darunter, sonst `return(0L)`; `d = p->lvalue` bei LCON, sonst `d = p->value`; `if (d>1 && (d&(d-1))==0) return(d); return(0L);`.  Wichtig: der Test ist `d>1` (Original `CPL RR2,RR0` mit RR0=1), nicht `d>0` wie in der ersten Analyse (Teil 14) angenommen.  Andere Aufrufer (c10.c, c12.c) bleiben ohne Deklaration (int), wie im Original (`TEST R2` nach dem Aufruf).  Bis auf die BSS-Adresse bei 2DA4 (Folge der 8 fehlenden BSS-Bytes) deckungsgleich.
 

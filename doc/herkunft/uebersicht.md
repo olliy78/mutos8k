@@ -20,7 +20,7 @@ gekennzeichnet.  Die Einstufung sicher / wahrscheinlich / vermutet ist ein Urtei
   Kern (alloc, iget, fio, bio, slp, sig, pipe, nami, rdwri, sys2-4, subr, prf, malloc, main).
 * **[UEBERHOLT in Teilen, s. Abschnitte 10, 13, 14 und `README.md` 4.1]**  Der Befund "System III nicht beteiligt" gilt weiter; die unten genannten "System-III-Zuege" sind durch die Hippe-Sammlung erklaert.
 * **System III ist im Kern nicht belegt.**  Kein Merkmal, das nur SysIII hat (`utssys`, `fcntl`, `ulimit`, `setpgrp`, `acct`/`errlog`,
-  `sysinfo`, `var.h`, `utsname`, `NSIG 20`, `p_swaddr`, `m_flags`, ...) steht in `kernel/c`, `kernel/h` oder `kernel/conf`.  Mehrere
+  `sysinfo`, `var.h`, `utsname`, `NSIG 20`, `p_swaddr`, `m_flags`, ...) steht in `mutos8000/kernel/c`, `mutos8000/kernel/h` oder `mutos8000/kernel/conf`.  Mehrere
   Merkmale, die nur V7 hat, stehen darin (Abschnitt 4).  PDP-11 und VAX von SysIII sind gegenueber V7 gleich schlecht (47 % / 46 %
   gegen 66 % V7); eine Entscheidung zwischen beiden SysIII-Fassungen eruebrigt sich.
 * **Einschraenkung (gemessen, AP H3):** `alloc.c` fuehrt die Zaehler `s_tfree`/`s_tinode` mit (`alloc`, `free`, `ialloc`, `ifree`).  Der V7-Kernel
@@ -46,9 +46,9 @@ gesucht (`rg -F` ueber `original/sys3/uts`+`head`, `original/unix-v7/usr/sys`, `
 
 | Merkmal | System III (Beleg) | V7 | MUTOS | Bewertung |
 |---------|--------------------|----|-------|-----------|
-| **Named Pipes / FIFOs** (`IFIFO`, `S_IFIFO`, `mknod ... p`) | ja: `head/sys/stat.h:25`, `os/pipe.c:43` (Pipe ist `IFIFO`-Inode), `os/rdwri.c`, `fio.c`, `iget.c` (12 Dateien) | nein (Pipe = Inode mit `FPIPE`) | **nein**: kein `IFIFO`; `kernel/c/pipe.c` ist V7 (`FPIPE`, `PIPSIZ 4096`, Schlafkanaele `ip+1`/`ip+2`) | nicht vorhanden (sicher) |
+| **Named Pipes / FIFOs** (`IFIFO`, `S_IFIFO`, `mknod ... p`) | ja: `head/sys/stat.h:25`, `os/pipe.c:43` (Pipe ist `IFIFO`-Inode), `os/rdwri.c`, `fio.c`, `iget.c` (12 Dateien) | nein (Pipe = Inode mit `FPIPE`) | **nein**: kein `IFIFO`; `mutos8000/kernel/c/pipe.c` ist V7 (`FPIPE`, `PIPSIZ 4096`, Schlafkanaele `ip+1`/`ip+2`) | nicht vorhanden (sicher) |
 | **IPC** (`msgbuf`, `msqid_ds`, Semaphoren, Shared Memory) | **auch nicht in System III**: 0 Treffer fuer `msqid_ds`, `msgbuf`, `semid`, `shmid`; IPC (`msgget`/`semget`/`shmget`) kam erst mit **System V** (1983) | nein | nein | nicht vorhanden; Praezisierung: gehoert zu System V, nicht zu III (sicher) |
-| **Verbesserter Scheduler** | ja, `os/clock.c`: `p_cpu` bei 80 gedeckelt, Zerfall `p_cpu >>= 1`, `p_pri = (p_cpu>>1)+PUSER+...`, `runrun` aus dem Takt, `sysinfo`-Zaehler | nein: `SCHMAG 8/10`, `p_cpu = p_cpu*8/10 + p_nice - NZERO`, `setpri` mit `p_cpu/16` | **V7**: `kernel/c/clock.c` (`(p_cpu&0377)*8/10 + p_nice - NZERO`, `p_cpu` bis Ueberlauf), `kernel/c/slp.c` `setpri` mit `/16` | V7-Scheduler (sicher); System-III-Neuerung nicht enthalten |
+| **Verbesserter Scheduler** | ja, `os/clock.c`: `p_cpu` bei 80 gedeckelt, Zerfall `p_cpu >>= 1`, `p_pri = (p_cpu>>1)+PUSER+...`, `runrun` aus dem Takt, `sysinfo`-Zaehler | nein: `SCHMAG 8/10`, `p_cpu = p_cpu*8/10 + p_nice - NZERO`, `setpri` mit `p_cpu/16` | **V7**: `mutos8000/kernel/c/clock.c` (`(p_cpu&0377)*8/10 + p_nice - NZERO`, `p_cpu` bis Ueberlauf), `mutos8000/kernel/c/slp.c` `setpri` mit `/16` | V7-Scheduler (sicher); System-III-Neuerung nicht enthalten |
 | **File-Locking** | nein: `fcntl.h` kennt nur `O_NDELAY`; kein `F_SETLK`, `lockf`; `locking()` ist **Xenix**, `lockf`/`F_SETLK` kommt mit System V | nein | nein (Treffer "locking" nur im `iget`-Kommentar, V7-Text) | nicht vorhanden; auch System III hat es nicht (sicher) |
 | **`sgttyb` -> `termio`** (`struct termio`, `TCGETA`/`TCSETA`, Basis `'T'<<8`) | ja: `head/sys/tty.h:220`, `ioctl.h:3-5`; `sgttyb` bleibt als Kompatibilitaet | nur `sgttyb`, ioctl `'t'<<8` | **nur V7-`sgttyb`**: `ttioctl` (`tty2.c:138`) hat 14 Kommandos `0x74xx` (dazu `0x6408`/`0x6409`) (`'t'<<8`: `TIOCGETP 0x7408`, `TIOCSETP 0x7409`, ...), keinen `'T'<<8`-Fall; `t_flags` mit V7-Werten (`ECHO 8`, `CRMOD 10H`, `RAW 20H`) | V7-Terminalschnittstelle (sicher); kein `termio` |
 | `fcntl` (`O_NDELAY`, `F_DUPFD`) | ja, `sysent`-Eintrag, `head/fcntl.h` | nein | nein (nicht in `sysent.c`) | nicht vorhanden (sicher) |
@@ -63,7 +63,7 @@ exakt dem Original entspraeche: er stuetzt sich auf das *Fehlen* von Merkmalen, 
 **Zwei Praezisierungen zur Ausgangsfrage:** (1) IPC mit `msgbuf`/`msqid_ds` gibt es erst in System V, nicht in III.  (2) Ein
 Dateisperr-Mechanismus kam weder in III noch in V7; er ist Xenix- bzw. System-V-Gut.  Beides ist hier nur Negativbefund fuer MUTOS.
 
-**Nebenbefund [UEBERHOLT: Ursprung geklaert, `tty2.c` ist die Zeilendisziplin der Hippe-Sammlung, Abschnitte 13 und 20; "Origin: none" gilt nicht mehr]** (gemessen, Deutung angenommen): `kernel/c/tty2.c` (Zeilendisziplin) benutzt Funktionen, die weder V7 noch System III
+**Nebenbefund [UEBERHOLT: Ursprung geklaert, `tty2.c` ist die Zeilendisziplin der Hippe-Sammlung, Abschnitte 13 und 20; "Origin: none" gilt nicht mehr]** (gemessen, Deutung angenommen): `mutos8000/kernel/c/tty2.c` (Zeilendisziplin) benutzt Funktionen, die weder V7 noch System III
 haben (`ttyrub`, `ttyecho`, `ttycol`, `unputc`, `bitset`, `ttyspec`, `ttkick`).  Gegen das Berkeley-Neutreiber `ttynew.c` aus
 2.8BSD (`https://www.tuhs.org/Archive/Distributions/UCB/2BSD/2.8bsd.tar.gz`, nur zu diesem Test geladen, nicht abgelegt) liegt
 `tty2.c` bei nur 20 %; dort heissen die Funktionen `ntyrub`/`ntyecho`.  Ursprung offen; moegliche Quellen: 2.9BSD/4.1BSD-`tty.c`,
@@ -78,9 +78,9 @@ python3 -I tools/herkunft/herkunft.py report \
         s3pdp=$S/uts/pdp11/os:$S/uts/pdp11/io:$S/uts/pdp11/cf:$S/head/sys \
         s3vax=$S/uts/vax/os:$S/uts/vax/io:$S/uts/vax/cf:$S/head/sys \
   --json doc/herkunft/daten/vergleich_abs.json --md doc/herkunft/daten/vergleich_abs.md
-python3 -I tools/herkunft/herkunft.py sysent kernel/conf/sysent.c \
+python3 -I tools/herkunft/herkunft.py sysent mutos8000/kernel/conf/sysent.c \
   --ref v7=$V/sys/sysent.c s3pdp=$S/uts/pdp11/os/sysent.c s3vax=$S/uts/vax/os/sysent.c
-python3 -I tools/herkunft/herkunft.py structs --mutos kernel/h --ref v7=$V/h s3pdp=$S/head/sys s3vax=$S/head/sys
+python3 -I tools/herkunft/herkunft.py structs --mutos mutos8000/kernel/h --ref v7=$V/h s3pdp=$S/head/sys s3vax=$S/head/sys
 ```
 
 * MOSS-Winnowing, k=5, w=4, Stufe `abs`: lokale Namen -> `ID`, Zahlen -> `NUM`, Skalartypen -> `T`; Casts, `register` und lokale
@@ -98,7 +98,7 @@ python3 -I tools/herkunft/herkunft.py structs --mutos kernel/h --ref v7=$V/h s3p
 
 ## 3. Matrix Modul x Quelle
 
-### 3.1 Funktionsdateien (`kernel/c`)
+### 3.1 Funktionsdateien (`mutos8000/kernel/c`)
 
 **[Stand H2, Einstufung teils UEBERHOLT]** Die Spalte "Einstufung" (z. B. `tty2` partial/unklar, `dev0` none) ist der Stand vor H3-H6; aktuell gelten die `Origin`-Werte der Dateikoepfe, siehe Tabelle in `README.md` Abschnitt 5.
 
@@ -191,7 +191,7 @@ kein gemeinsamer Fingerabdruck (die Registerlayouts der CPUs sind verschieden). 
   38 `nullsys`, 39 `nullsys` (SysIII `setpgrp`), 41 `dup` mit 2 Argumenten (SysIII 1).
 * In SysIII belegt, in MUTOS leer (`nosys`): 57 `utssys`, 62 `fcntl`, 63 `ulimit`; 39 `setpgrp`.  Es gibt keinen Slot, den MUTOS wie SysIII und
   anders als V7 belegt (alle 6 Abweichungen zu V7 sind Streichungen).
-* Der Kommentar in `kernel/conf/sysent.c` ("Nummern nach der WEGA-/System-III-Tabelle") ist *angenommen* und durch die Messung nicht gedeckt:
+* Der Kommentar in `mutos8000/kernel/conf/sysent.c` ("Nummern nach der WEGA-/System-III-Tabelle") ist *angenommen* und durch die Messung nicht gedeckt:
   die Nummern sind die V7-Nummern.  Korrektur in H4.
 * Der Token-Vergleich der Datei `sysent.c` (1-2 %) ist wertlos: MUTOS schreibt `{ 1, rexit }`, die Referenzen `1, 1, rexit`.
 
@@ -217,12 +217,12 @@ kein gemeinsamer Fingerabdruck (die Registerlayouts der CPUs sind verschieden). 
 
 ### 4.3 Bausteine, die nur SysIII hat (gemessen)
 
-`rg -il <Begriff> kernel/c kernel/h kernel/conf` ergibt fuer `acct`, `errlog`, `elog`, `utssys`, `sysinfo`, `utsname`, `var\.h`, `ubm`, `setpgrp`,
+`rg -il <Begriff> mutos8000/kernel/c mutos8000/kernel/h mutos8000/kernel/conf` ergibt fuer `acct`, `errlog`, `elog`, `utssys`, `sysinfo`, `utsname`, `var\.h`, `ubm`, `setpgrp`,
 `ulimit`, `fcntl`, `ustat`, `p_swaddr`, `sysacct`, `sysphys`, `syslock`, `mpxchan`: **0 Treffer**.  Im SysIII-Baum
 (`original/sys3/uts/pdp11/os`, `original/sys3/head/sys`) treffen `sysinfo` 9 Dateien, `utsname` 6, `var\.h` 18, `errlog` 1; im V7-Baum jeweils 0.
 (`acct` steht in beiden Baeumen, `sysacct` nur in MUTOS nicht -- Slot 51 ist leer.)
 
-### 4.4 Konstanten (`kernel/h/param.h`)
+### 4.4 Konstanten (`mutos8000/kernel/h/param.h`)
 
 `NSIG`: MUTOS 17 (Kopfkommentar `param.h`: am Kernel gemessen, `psignal`: `sig < 17`), V7 17, SysIII **20**.  Nicht trennend: `PZERO 25`,
 `NZERO 20`, `PINOD 10`, `PUSER 50`, `NICINOD 100`, `NICFREE 50`, `DIRSIZ 14`, `NOFILE 20`.  Konfigurationswerte (`NPROC`, `NBUF`, `NINODE`, `NFILE`,
@@ -230,11 +230,11 @@ kein gemeinsamer Fingerabdruck (die Registerlayouts der CPUs sind verschieden). 
 
 ### 4.5 Code-Einzelheiten (gemessen)
 
-* Flag-Reihenfolge `ICHG|IUPD` / `IUPD|ICHG` (`rg -c`, summiert): `kernel/c` 1 / 9; V7 `usr/sys/sys` **1 / 9**; SysIII-PDP `uts/pdp11/os` 0 / 16.
+* Flag-Reihenfolge `ICHG|IUPD` / `IUPD|ICHG` (`rg -c`, summiert): `mutos8000/kernel/c` 1 / 9; V7 `usr/sys/sys` **1 / 9**; SysIII-PDP `uts/pdp11/os` 0 / 16.
 * Namen: `iexpand` (SysIII `iread`), `deverror` (SysIII `deverr`) wie V7.  `copen(ip, mode, trf)` in `sys2.c` hat die Signatur und Aufrufe von V7
   `open1`; SysIII `copen(mode, arg)` ist anders.  *Vorsicht:* Der Name `copen` ist in `doc/kernel/kernel_namen.md` vergeben (wahrscheinlich); die
   Signatur ist gemessen, daher wird hier nicht der Name als Beleg gezaehlt.
-* Stringliterale in `kernel/c` und `kernel/conf` (43 verschiedene, > 1 Zeichen): 26 in V7 **und** SysIII, 5 nur in V7 (`Running a dead proc`,
+* Stringliterale in `mutos8000/kernel/c` und `mutos8000/kernel/conf` (43 verschiedene, > 1 Zeichen): 26 in V7 **und** SysIII, 5 nur in V7 (`Running a dead proc`,
   `zero wchan`, `mem = %D`, `err`, Zeichentabelle in `tty`), 1 nur in SysIII (`trap type %x`: die VAX-Fassung schreibt `%x`, V7/SysIII-PDP `%o`;
   MUTOS' `%x` ist als Z8001-Eigenheit zu lesen, nicht als SysIII-Beleg), 11 in keinem (Paritaets-/Treibertexte, `map overflow`,
   `Random interrupt`).  Rohdaten `daten/strings_reihenfolge.json`.
@@ -250,7 +250,7 @@ kein gemeinsamer Fingerabdruck (die Registerlayouts der CPUs sind verschieden). 
 | Frage | Befund | Sicherheit |
 |---|---|---|
 | V7 Hauptquelle des Kerns? | Funktionstext (82 % im Kern, 68 textgleiche Funktionen), `sysent` 58/64 Slots, `proc`/`mount`/`filsys`/`cdevsw`, `NSIG 17`, `ICHG\|IUPD`-Zaehlung, Signaturen | **sicher** |
-| Stammt Code aus System III? | Kein SysIII-Alleinmerkmal in `kernel/c`, `kernel/h`, `kernel/conf` (4.1-4.4) | **sicher** (negativ) |
+| Stammt Code aus System III? | Kein SysIII-Alleinmerkmal in `mutos8000/kernel/c`, `mutos8000/kernel/h`, `mutos8000/kernel/conf` (4.1-4.4) | **sicher** (negativ) |
 | Einzelne Funktionen aus SysIII? | nicht erkennbar; wo SysIII gleich nah ist, ist V7 = SysIII textgleich oder Hardware erklaert den Vorsprung | wahrscheinlich nein |
 | SysIII-PDP oder -VAX? | nicht entscheidbar und gegenstandslos | -- |
 | Exakt Spencer-V7 ohne Patches? | **nicht geprueft** (V7-Addenda fehlen, Plan 2); Abweichungen sind Z8001-Portierung und Dekompilierung | vermutet |
@@ -276,7 +276,7 @@ WEGA/ZEUS (Z8001, SysIII-Abkoemmling) bleibt als moegliche Vorlage fuer Z8001-Te
 
 1. H3 nimmt als Referenz **V7** (`usr/sys/sys`, `dev`), Herkunftsvermerk `Source: UNIX V7 usr/sys/sys/<datei>`; SysIII nur bei Textgleichheit ("= SysIII").
 2. Der Z8001-Nahtstelleneffekt (`i_addr`/`i_un`, `b_addr`/`b_un`, Skalartypen) ist je Datei zu pruefen; Rundlaufpruefung nach Plan 3.4.
-3. `kernel/conf/sysent.c`-Kommentar in H4 auf V7-Nummern korrigieren (Dateikopf nennt WEGA/SysIII).
+3. `mutos8000/kernel/conf/sysent.c`-Kommentar in H4 auf V7-Nummern korrigieren (Dateikopf nennt WEGA/SysIII).
 4. Offen (damals; **[UEBERHOLT]**, `tty2.c` in H6 geklaert): `tty2.c` (H6, WEGA/ZEUS), `rk.c`-Mischung (H5), V7-Addenda laden (Plan 2).
 
 ## 7. Dateien
@@ -346,7 +346,7 @@ Offen: ob `rdwri.c`-Probekopie (196 B, 9/98 Woerter) und echte Datei (194 B, byt
 
 ## 12. H5: trap, machdep, ureg, rk, dev0, lp, tty (2026-10-31)
 
-Einzelheiten in `trap.md`, `machdep.md`, `ureg.md`, `rk.md`, `dev0.md`, `lp.md`, `tty.md`.  `tty2.c` und `kernel/c/varianten/` sind nicht Teil dieses Pakets (H6).  (`kernel/c/varianten/` ist inzwischen als historisch beschrieben und uebersetzt nicht mehr: `kernel/c/varianten/README.md`.)  Headern und `kernel/conf` aus H4 geprueft: alle 25 Dateien tragen den Herkunftskopf, kein Nicht-ASCII-Zeichen.
+Einzelheiten in `trap.md`, `machdep.md`, `ureg.md`, `rk.md`, `dev0.md`, `lp.md`, `tty.md`.  `tty2.c` und `mutos8000/kernel/c/varianten/` sind nicht Teil dieses Pakets (H6).  (`mutos8000/kernel/c/varianten/` ist inzwischen als historisch beschrieben und uebersetzt nicht mehr: `mutos8000/kernel/c/varianten/README.md`.)  Headern und `mutos8000/kernel/conf` aus H4 geprueft: alle 25 Dateien tragen den Herkunftskopf, kein Nicht-ASCII-Zeichen.
 
 Rundlauf (`tools/herkunft/rundlauf.sh`, 6 Module, **vorher = nachher**, gemessen; `dev0` wird im Original ohne `-O` uebersetzt und ist nur vom Gesamtbau abgedeckt):
 
@@ -425,7 +425,7 @@ Ausfuehrlich in `speicher.md` (Inventar je Funktion mit Adresse, Funktionsweise,
   (1 KB) zwischen `FC00` und dem Slot `EC00 + (usegm << 2)`, die Trap-Rueckkehr schreibt `usegm` in das PC-Segment des Rahmens.  Kernelzugriff auf Benutzerspeicher: kurze FCW-Umschaltung (`C000`), `nofault`; keine Adresspruefung.
   Swap: Dreiteil-Abbild (u-Bereich, Text+Daten, Stapel ab SP), Freigabe des Swapplatzes in `swap` (klaert `slp.md` Punkt 5); Uebertragung ueber die Mailbox mit `mb_seg = b_xmem`.  Hoechstens 3 Prozesse gleichzeitig im Speicher.
 * **Schutz:** Prozess gegen Prozess **gemessen** (`doc/system/befund.md`); Prozess gegen Kernel **unbekannt** (nicht versucht); Text-Schreibschutz und Stapelgrenze **nicht vorhanden** (Code).  `backup` (trap, Fall 9) ist `ld r2,#-1; ret` bei 040E,
-  `grow` wird nie erreicht; `kernel/karte/adressen.txt` fuehrt `_backup` irrtuemlich bei 3630 (= `sigret`).
+  `grow` wird nie erreicht; `mutos8000/kernel/karte/adressen.txt` fuehrt `_backup` irrtuemlich bei 3630 (= `sigret`).
 * **Vorlage:** keine gefunden.  In 27 durchsuchten Baeumen (47 Dateien mit `estabur`) hat nur MUTOS ein `estabur` ohne Segmentregister.  Neu geladen: LSX, Mini-UNIX (V6 ohne MMU; ein Prozess im Speicher, Wechsel durch Auslagern; Funktionsaehnlichkeit 0,07 bis 0,38),
   V6-auf-286; WEGA (Z8001 mit Z8010) ist bei allen Speicherfunktionen weiter von MUTOS entfernt als V7/Hippe, `estabur` hat dort 4 statt 5 Argumente (MUTOS 5 wie V7), keine WEGA-Bezeichner im Kernel.  V7 und Hippe-Sammlung sind bei diesen Funktionen nicht zu trennen.
   Nicht geladen/nicht gefunden: Zilog-ZEUS, Onyx, Plexus, Coherent fuer Z8000, MUTOS1600.
@@ -435,7 +435,7 @@ Ausfuehrlich in `speicher.md` (Inventar je Funktion mit Adresse, Funktionsweise,
 
 ## 16. H8a: Z8001-Prozessorkontext (2026-11-01)
 
-Ausfuehrlich in `z8001_kontext.md` (Werkzeug `tools/herkunft/kontext.py`, Gastversuch `versuche/kontext/`).
+Ausfuehrlich in `z8001_kontext.md` (Werkzeug `tools/herkunft/kontext.py`, Gastversuch `mutos8000/versuche/kontext/`).
 
 * `trapent` (030E) ist die Z8001-Umschrift von V7 `mch.s` `trap`/`call` (`nofault`, Benutzer-SP, `runrun` -> Trap 12, `iret`); `trap()`, `sig.c`, `sys1.c` sind V7-Gerippe.  Von 21 Funktionen
   6 unveraendert, 11 angepasst, 2 ersetzt, 2 neu (79 % V7-gleich; 986 von 4701 Token neu).  Assembler `low` (1652 B): 31 % angepasst, 24 % ersetzt, 45 % neu (davon 574 B Tabellen); nur Code 48/37/15 %.
@@ -445,7 +445,7 @@ Ausfuehrlich in `z8001_kontext.md` (Werkzeug `tools/herkunft/kontext.py`, Gastve
 * Eigenanteil: Anpassung mit kleinen eigenen Konstruktionen; Z8001-C 1,0 % (297 Token), alle Abweichungen 3,4 % des C-Kerns.  Eigen: Paritaetsdiagnose, `7C04..06` als `bpt/iot/emt`,
   NVIE-Einzelschritt, `regloc[16]`, 4-Wort-Signalrahmen.
 * Korrektur: Fall 15 von `trap` kehrt mit `return` zurueck (V7), nicht `goto out`; das erklaert zusammen mit der Marke `sigbus:` die 37 abweichenden Woerter (nicht `backup`).
-  Mit `versuche/kontext/trap_bytegleich.diff` ist `trap` im Gast bytegleich (Nachtrag 2026-11-01: `trap.c` entsprechend geaendert, Rundlauf 3/3; Gesamtbau `--uebersetzen --stufe 1 --boot`: BYTEGLEICH 36 352 Byte, Arbeitstests ok, **186 von 227** Funktionen aus C, vorher 185).
+  Mit `mutos8000/versuche/kontext/trap_bytegleich.diff` ist `trap` im Gast bytegleich (Nachtrag 2026-11-01: `trap.c` entsprechend geaendert, Rundlauf 3/3; Gesamtbau `--uebersetzen --stufe 1 --boot`: BYTEGLEICH 36 352 Byte, Arbeitstests ok, **186 von 227** Funktionen aus C, vorher 185).
 * Signalzustellung erstmals im Gast gemessen (`sigtest`: zweimal SIGTERM gefangen, `sendsig`/`sigret` laufen).  Offen: NVI-Einzelschritt, Paritaets-Bits, Port 0x80.
 
 ## 17. H8b: Mailbox-Treiber (2026-11-01)

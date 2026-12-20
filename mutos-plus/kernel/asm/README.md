@@ -1,7 +1,7 @@
-# kernel/plus -- Quellen des Selbstbaus (Branch `mutos-plus`)
+# mutos-plus/kernel/asm -- Quellen des Selbstbaus (Branch `mutos-plus`)
 
 Plan 47 P1.3.  Diese Dateien sind die **nicht-C-Teile** des natuerlichen Kernelbaus (`tools/kernel/gesamtbau.py`, `nat_quellen`);
-die C-Quellen und Header liegen weiter in `kernel/c`, `kernel/conf`, `kernel/h`.  Erzeugt am 2026-11-16 **einmalig** aus dem
+die C-Quellen und Header liegen weiter in `mutos-plus/kernel/c`, `mutos-plus/kernel/conf`, `mutos-plus/kernel/h`.  Erzeugt am 2026-11-16 **einmalig** aus dem
 Original-Abbild `mutos_1216` und den Objekten von P1.1 (`/tmp/mplus/p1_1/obj/`) durch `tools/plus/extrahieren.py` (Aufteilung auf zwei
 Quelldisketten durch `tools/plus/basis.py`).  **Ab jetzt von Hand gepflegt**; `extrahieren.py` bleibt nur als Herkunftsbeleg
 (`extrahieren.py --force --ziel <Wegwerfordner>` erzeugte am 2026-11-16 dieselben Bytes; seit P1.4 nicht mehr: `abs.o` -> `abs.s`, `bss.s`, `Makefile` sind von Hand geaendert).
@@ -22,40 +22,40 @@ tragen aber (bis auf die Zeile zu `_nested`) keine; die Erklaerungen stehen hier
 
 ## Aufteilung auf zwei Quelldisketten
 
-Die Quellen (292 KB) passen nicht auf eine Diskette (239 KB, `doc/plus/gastbau.md` §1).  Diskette 1 = Header + `make` + `mk1` + C-Dateien
+Die Quellen (292 KB) passen nicht auf eine Diskette (239 KB, `mutos-plus/doc/gastbau.md` §1).  Diskette 1 = Header + `make` + `mk1` + C-Dateien
 `alloc bio clock dev0 fio iget lp machdep main malloc nami pipe prf rdwri rk sig sys3`; Diskette 2 = Header + `make` + `Makefile` + `slp subr sys1 sys2
 sys4 text trap tty tty2 ureg conf sysent` + `low.s bss.s shim.s dn*.s abs.o`.  Im Gast: `(cd /tmp; /mnt/make -f /mnt/mk1)`, Diskettenwechsel,
 `(cd /tmp; /mnt/make -f /mnt/Makefile)`.  Die Objekte von Diskette 1 liegen dann schon in `/tmp` und haben im `Makefile` keine Regel.
 
 ## Plan 54a K6.1: `-DPLUSCFG` und `cfree` hinter dem Postfach
 
-* `rk.o` (`mk1`) wird mit `-DPLUSCFG` gebaut: Blockgrenze je Einheit aus der Tabelle des Laders (`rkblks`, `kernel/h/m8kc.h`); die Marke `M8KCFG1` ersetzt seit K9.3 die Kennzeichenkette in `low.s` (unten).
-  Ohne den Schalter ist `kernel/c/rk.c` die Originalfassung.  (`M8KC` selbst ist der Zeiger-Makroname im Header, daher heisst der Schalter anders.)
+* `rk.o` (`mk1`) wird mit `-DPLUSCFG` gebaut: Blockgrenze je Einheit aus der Tabelle des Laders (`rkblks`, `mutos-plus/kernel/h/m8kc.h`); die Marke `M8KCFG1` ersetzt seit K9.3 die Kennzeichenkette in `low.s` (unten).
+  Ohne den Schalter ist `mutos-plus/kernel/c/rk.c` die Originalfassung.  (`M8KC` selbst ist der Zeiger-Makroname im Header, daher heisst der Schalter anders.)
 * Die Zeichenbloecke `cfree` (49 x 16 B) liegen seit K6.1 nicht mehr in der BSS, sondern absolut bei **E860..EB70** (`abs.s`; bis Plan 61 M0b D590..D8A0) im freien Bereich
   unter der Tabelle von `M8KBOOT` (EB80).  `start` loescht diesen Bereich nicht; `cinit` setzt nur `c_next`, die Zeichen werden vor dem Lesen geschrieben.
   Pruefung: `tools/plus/gastbau.py` (`cfree_lage`, `lk_pruefen`: BSS-Ende <= E536 = `basis.BSS_GRENZE`); die fruehere Grenze "Ende von `_cfree` <= D266" entfaellt; die Karte pruefen `tools/plus/seg0karte.py` und `tests/test_plus_seg0.py`.
 
 ## Plan 54a K6.2c: Puffer beim `mount` verwerfen
 
-* `bio.o` und `sys3.o` (beide `mk1`) werden mit `-DPLUSCFG` gebaut: `binval(dev)` (`kernel/c/bio.c`) schreibt die verzoegerten Bloecke von `dev` aus, wartet auf alle laufende E/A des Geraets
+* `bio.o` und `sys3.o` (beide `mk1`) werden mit `-DPLUSCFG` gebaut: `binval(dev)` (`mutos-plus/kernel/c/bio.c`) schreibt die verzoegerten Bloecke von `dev` aus, wartet auf alle laufende E/A des Geraets
   und loest dann seine Puffer (`b_dev = NODEV`); `smount` ruft es nach der Pruefung "schon eingehaengt" und nach `d_open`, vor dem Lesen des Superblocks.  Ohne den Schalter sind beide Dateien die
   Originalfassung (Rundlauf `tools/herkunft/rundlauf.sh ... bio sys3`: 19/19 und 8/8 gleich).  Beide Regeln muessen den Schalter haben (sonst `binval` unbenutzt oder beim `ld` undefiniert).
 * `sys3.o` wird seit K6.2c in `mk1` gebaut (`sys3.c` auf Diskette 1): Diskette 2 war im Fixpunktlauf (drei Disketten, mehr Markerdateien) um wenige hundert Byte zu voll.  Die Linkreihenfolge (`OBJS`) ist unveraendert.
 
 ## Plan 54a K6.5: Swap nach dem Format der Wurzel
 
-* `machdep.o` (`mk1`) wird seit K6.5 mit `-DPLUSCFG` gebaut: `startup()` ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`kernel/c/rk.c`).
+* `machdep.o` (`mk1`) wird seit K6.5 mit `-DPLUSCFG` gebaut: `startup()` ruft vor `mfree(swapmap, nswap, 1)` / `swplo--` die Routine `swapcfg()` (`mutos-plus/kernel/c/rk.c`).
 * `swapcfg` (seit Plan 54c K9.2 nach Diskettentypen; der Typ kommt aus der Tabelle, Kennung und Version werden geprueft): hat die Wurzeleinheit (minor von `rootdev`, `swapdev` gleich) Typ 3 und 1440 Bloecke, wird `swplo` = 1026 und `nswap` = 414; Typ 2 und 608 Bloecke: 352/256; sonst bleiben 250/244 aus `conf.c`.
 * Marken `M8KCFG1`/`M8KCFG2` (K6.1/K9.2) sind seit K9.3 durch die Kennzeichenkette ersetzt (Faehigkeit 1 bzw. 2).  Ohne den Schalter sind `rk.c` und `machdep.c` die Originalfassung (Rundlauf 13/13 und 4/4).
 
 ## Plan 54b K8: Pruefung der Wurzel in `iinit`
 
 * `main.o` (`mk1`) wird seit K8 mit `-DPLUSCFG` gebaut: `iinit` ruft `panic("root fs reaches into swap")`, wenn `swapdev == rootdev` und `s_fsize > swplo + 1` (`startup` hat `swplo--` schon ausgefuehrt; `s_fsize` = erster Swap-Block ist erlaubt).
-* Die Pruefung steht vor `mount[0].m_bufp = cp`: das `update()` in `panic` findet nichts zu schreiben.  Ohne den Schalter ist `kernel/c/main.c` die Originalfassung.
+* Die Pruefung steht vor `mount[0].m_bufp = cp`: das `update()` in `panic` findet nichts zu schreiben.  Ohne den Schalter ist `mutos-plus/kernel/c/main.c` die Originalfassung.
 
 ## Plan 54d: `wakeup` (`slp.o` mit `-DPLUSCFG`)
 
-* `slp.o` (`Makefile`) wird mit `-DPLUSCFG` gebaut: `wakeup` sucht nach jedem `setrun` wieder vom Kopf der Hash-Kette, weil `setrun` ein inneres `wakeup(&runout)` auf derselben Kette ausloesen kann, das den gemerkten Vorgaenger aus der Kette nimmt (sonst wird `runq` zerschnitten, `doc/plus/gastbau.md` §17).  Ohne den Schalter ist `slp.c` die Originalfassung (Rundlauf 11 von 11).
+* `slp.o` (`Makefile`) wird mit `-DPLUSCFG` gebaut: `wakeup` sucht nach jedem `setrun` wieder vom Kopf der Hash-Kette, weil `setrun` ein inneres `wakeup(&runout)` auf derselben Kette ausloesen kann, das den gemerkten Vorgaenger aus der Kette nimmt (sonst wird `runq` zerschnitten, `mutos-plus/doc/gastbau.md` §17).  Ohne den Schalter ist `slp.c` die Originalfassung (Rundlauf 11 von 11).
 * `bss.s` hat wieder die Reihenfolge des Originals (die Umstellung aus K9.3 war nur eine Umgehung); `fdpad` (`daten.c`, 140 B) hielt die BSS bis Plan 61 M0b bei `8FD8H`, also in der Lage, in der der Fehler vorher ausgeloest wurde; er ist entfernt (die Lagevariation der Gruppe LAGE uebernimmt die Rolle, Rest: `lagepad` 4 B).
 
 ## Plan 53 B1b: Halde gegen Stapel (`sys1.o` mit `-DPLUSCFG`)
@@ -75,12 +75,12 @@ ihr bekannten Namen, das Makefile gleicht per `-D` ab (aus den undefinierten Sym
 
 Die Spalte *Grund* ist **Annahme**; belegt ist nur: das Objekt der Datei verweist auf den ersten Namen, das Original definiert den zweiten.
 
-## Unterschied zu `nat_quellen` (Nachtrag 2026-11-16, Punkte 4-6; Abweichung #2 in `doc/plus/abweichungen.md`)
+## Unterschied zu `nat_quellen` (Nachtrag 2026-11-16, Punkte 4-6; Abweichung #2 in `mutos-plus/doc/abweichungen.md`)
 
-Diff gegenueber der Ausgabe von `nat_quellen` (gemessen 2026-11-16, `diff` der Arbeitsordner `/tmp/mplus/p1_3/ref/` und `kernel/plus/`):
+Diff gegenueber der Ausgabe von `nat_quellen` (gemessen 2026-11-16, `diff` der Arbeitsordner `/tmp/mplus/p1_3/ref/` und `mutos-plus/kernel/asm/`):
 * `bss.s`: zwei Zeilen mehr (Kommentar und `G _nested A[%2 B]`).  `int nested;` in `trap.c` war im Original bei 88E0 benannt; hier war es ein Common, das `ld`
   hinter die BSS legte (`lk` meldete bss 2).  Mit dem Namen meldet `lk` bss 0.  `_cfree` bleibt `%310` = 784 B = 49 Bloecke (siehe `NCLIST`).
-* `kernel/c/ureg.c`: `NCLIST` 50 -> 49 (nur diese Zeile und Kommentare).  Grund: der Kernel ist 4 B zu gross (Text +2 durch `ttyinput` ohne c2-Fehler,
+* `mutos-plus/kernel/c/ureg.c`: `NCLIST` 50 -> 49 (nur diese Zeile und Kommentare).  Grund: der Kernel ist 4 B zu gross (Text +2 durch `ttyinput` ohne c2-Fehler,
   `nested` +2); die BSS darf nicht ueber D266 (`cfreelist`) reichen.  Mit 49 Bloecken endet `cfree` 12 B unter D266.
   `cfree[]` ist eine Common-Variable, `bss.s` gibt ihr nur Platz und Namen; die Laenge in `bss.s` entspricht `NCLIST*16` (784), nicht dem
   Originalwert 800 (`%320`) -- ein Block weniger fuer tty und Drucker.
@@ -95,7 +95,7 @@ Die BSS-Grenzpruefung bis K6.1 (Ende von `_cfree` <= D266, nicht D256) stand in 
 
 ## Plan 54c K9.3/K9.5: Kennzeichenkette an fester Adresse
 
-* `low.s` traegt hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`) bei **`023EH`** 24 Bytes: `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt (heute `MUTOS-PLUS 1.0 2`).  Die Stelle liegt im Text des ersten Moduls und ist daher unabhaengig von Aenderungen im Rest des Kernels fest (Adresse = Dateioffset, gemessen in K9.1); `L023E` und alles dahinter ruecken um 24 Bytes; Verweise in `low.s` sind symbolisch -- auch die fuenf Codeadressen, die vorher als Zahlen im Text standen (`L03F2`, `L03F6`, `L0462`, `L0548`, `L0594`, `doc/plus/cpa.md` §17.1); `tests/test_plus_selbstbau.py` wacht darueber.
-* Faehigkeit: 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2/3 (`swapcfg`).  Beim Aendern der Kette Adresse in `kernel/h/m8kc.h` (`M8KID`), `m8kboot.mac` (`KENNAD`) und `low.s` zusammen halten: `python3 -I mutos_io/cpa/build.py --check` prueft sie gegeneinander (mit `K1520_PLUS_KERNEL=<Datei>` auch gegen die Kerneldatei), `tools/plus/gastbau.py` prueft jeden Bau.
-* `startup` (`machdep.c`, `-DPLUSCFG`) gibt die Kette beim Start in der Zeile `mem = ...` aus (eine zweite Zeile bricht den Boot unter CP/A ab, `doc/plus/cpa.md` §17.3), `uname` (`userspace/ergaenzung/uname`) liest sie ueber `/dev/kmem`.
-* Die fruehere Grenze "Text + Daten unter `9000H`" entfaellt mit Plan 54d (die Haenger waren der `wakeup`-Fehler, `doc/plus/gastbau.md` §17); es gilt nur noch BSS-Ende <= `E536H` (bis Plan 61 M0b `D266H`).
+* `low.s` traegt hinter der Vektortabelle (letztes Wort `WV _cf_x88a` bei `023CH`) bei **`023EH`** 24 Bytes: `MUTOS-PLUS <Version> <Faehigkeit>`, NUL-aufgefuellt (heute `MUTOS-PLUS 1.0 2`).  Die Stelle liegt im Text des ersten Moduls und ist daher unabhaengig von Aenderungen im Rest des Kernels fest (Adresse = Dateioffset, gemessen in K9.1); `L023E` und alles dahinter ruecken um 24 Bytes; Verweise in `low.s` sind symbolisch -- auch die fuenf Codeadressen, die vorher als Zahlen im Text standen (`L03F2`, `L03F6`, `L0462`, `L0548`, `L0594`, `mutos-plus/doc/cpa.md` §17.1); `tests/test_plus_selbstbau.py` wacht darueber.
+* Faehigkeit: 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2/3 (`swapcfg`).  Beim Aendern der Kette Adresse in `mutos-plus/kernel/h/m8kc.h` (`M8KID`), `m8kboot.mac` (`KENNAD`) und `low.s` zusammen halten: `python3 -I mutos-plus/mutos_io/build.py --check` prueft sie gegeneinander (mit `K1520_PLUS_KERNEL=<Datei>` auch gegen die Kerneldatei), `tools/plus/gastbau.py` prueft jeden Bau.
+* `startup` (`machdep.c`, `-DPLUSCFG`) gibt die Kette beim Start in der Zeile `mem = ...` aus (eine zweite Zeile bricht den Boot unter CP/A ab, `mutos-plus/doc/cpa.md` §17.3), `uname` (`mutos-plus/userspace/ergaenzung/uname`) liest sie ueber `/dev/kmem`.
+* Die fruehere Grenze "Text + Daten unter `9000H`" entfaellt mit Plan 54d (die Haenger waren der `wakeup`-Fehler, `mutos-plus/doc/gastbau.md` §17); es gilt nur noch BSS-Ende <= `E536H` (bis Plan 61 M0b `D266H`).

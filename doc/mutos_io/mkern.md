@@ -1,8 +1,8 @@
 # MKERN - einen im Gast gebauten Kernel ohne Wirt auf die UDOS-Bootdiskette bringen (W9c2f, Plan 52)
 
 Stand 2026-12-11, Branch `us-wk-w9c2f` (aus `main` 87293e7).  Kennzeichnung: *gemessen* (Lauf/Befehl genannt), *abgeleitet* (aus Code gelesen), *Annahme*.
-Emulator: `K1520EMU=/home/olliy/projects/a5120emu`.  Quelle `mutos_io/mkern/src/mkern.mac`, Bau `mutos_io/mkern/build.py` (M80 + LINKMT wie `mutos_io`),
-Ergebnis `mutos_io/mkern/mkern.bin` (2048 Byte, die UDOS-Datei `MKERN`, Typ P, Ladeadresse 4000H), Beweislauf `mutos_io/mkern/pruefen.py`, Test `tests/test_mkern.py`.
+Emulator: `K1520EMU=/home/olliy/projects/a5120emu`.  Quelle `mutos8000/mutos_io/mkern/src/mkern.mac`, Bau `mutos8000/mutos_io/mkern/build.py` (M80 + LINKMT wie `mutos_io`),
+Ergebnis `mutos8000/mutos_io/mkern/mkern.bin` (2048 Byte, die UDOS-Datei `MKERN`, Typ P, Ladeadresse 4000H), Beweislauf `mutos8000/mutos_io/mkern/pruefen.py`, Test `tests/test_mkern.py`.
 
 ## 1. Zweck und Ablauf im Ueberblick
 
@@ -54,7 +54,7 @@ MKERN erneut starten, die Transferdiskette bleibt unveraendert).
 
 ## 3. Blockabbildung der Transferdiskette (gemessen / aus `mutosio.mac` abgeleitet)
 
-Quelle: `mutos_io/src/mutosio.mac` `BLOCK_START` / `SEKTOR_BERECHNEN` / `SEKTOR_WEITER` (Variante `K8X512 = 0`, 26 x 128 B je Spur).  Ein MUTOS-Block `b` (512 B) sind 4 Sektoren zu 128 B,
+Quelle: `mutos8000/mutos_io/src/mutosio.mac` `BLOCK_START` / `SEKTOR_BERECHNEN` / `SEKTOR_WEITER` (Variante `K8X512 = 0`, 26 x 128 B je Spur).  Ein MUTOS-Block `b` (512 B) sind 4 Sektoren zu 128 B,
 logischer Sektor `l = 4*b + k`:
 
 ```
@@ -69,7 +69,7 @@ MKERN ruft den UDOS-Diskettentreiber (`CALL 0BFDH`, Anforderung `0AH` = lesen mi
 
 ## 4. Benutzte UDOS-Aufrufe (aus Spur und Code gelesen)
 
-UDOS-Dienst `CALL 1003H` (springt nach `1608H`), `IY` = Anforderungsblock (Felder wie `mutos_io/udos/src/load16.mac`): `+0` Kanal (Klasse 2 = Konsole), `+1` Anforderung,
+UDOS-Dienst `CALL 1003H` (springt nach `1608H`), `IY` = Anforderungsblock (Felder wie `mutos8000/mutos_io/udos/src/load16.mac`): `+0` Kanal (Klasse 2 = Konsole), `+1` Anforderung,
 `+2/3` Puffer, `+4/5` Laenge, `+10` Status (`80H` fertig, Bit 6 = Bedingung/Fehler, `C9H` = Dateiende, `C7H` = Datei nicht da), `+11/12` Optionszeiger.  Die Anforderungscodes wurden mit
 Logpoints auf `2653H` (ZDOS-Eintritt) beim Lauf der Originalprogramme `DELETE` und `COPY` (UDOS-4.3-Entwicklerdiskette) beobachtet und gegen die Sprungtabelle `2743H` von `ZDOS` gelesen:
 
@@ -101,7 +101,7 @@ Mit `COPY` gemessen: `04` beim Zielkanal mit Laenge 7 und `06` mit Laenge 128 (`
 | Segmente, Kopf 44..47 | 0 | wie das Original |
 | Zeiger, Verkettung, Belegungskarte | -- | macht UDOS |
 
-## 5. Messungen (alle *gemessen* mit `python3 -I mutos_io/mkern/pruefen.py alles KERN [...]`)
+## 5. Messungen (alle *gemessen* mit `python3 -I mutos8000/mutos_io/mkern/pruefen.py alles KERN [...]`)
 
 Ablauf je Lauf: Gast schreibt die Transferdiskette (`dd`, §2) -> Kopie der Bootdiskette `a5120_mutos8000_boot_udos_k5601.hfe`, `MKERN` per DiskTool einmalig daraufgelegt
 (`put --type P --entry 0x4000 --segment 4000+0800 --mem 4000:5FFF:0080`; **`--entry` ist dezimal, ausser mit `0x`**, `--segment`/`--mem` hex) -> UDOS bootet, `MKERN`, `CAT` ->
@@ -124,10 +124,10 @@ Pruefung auf dem Wirt: `get mutos_1216` == Kernel, `check --full` -> `BOOT MUTOS
 ## 6. Einrichtung (einmaliger Wirt-Schritt) und Bau
 
 ```sh
-python3 -I mutos_io/mkern/build.py            # M80+LINKMT -> mutos_io/mkern/mkern.bin (eingecheckt, 2048 B); --check: 0 gleich, 77 ohne Werkzeugkette
-k1520disktool put BOOT.hfe mutos_io/mkern/mkern.bin ...   # Datei muss MKERN heissen: Kopie als MKERN anlegen, dann
+python3 -I mutos8000/mutos_io/mkern/build.py            # M80+LINKMT -> mutos8000/mutos_io/mkern/mkern.bin (eingecheckt, 2048 B); --check: 0 gleich, 77 ohne Werkzeugkette
+k1520disktool put BOOT.hfe mutos8000/mutos_io/mkern/mkern.bin ...   # Datei muss MKERN heissen: Kopie als MKERN anlegen, dann
    put BOOT.hfe MKERN --type P --entry 0x4000 --segment 4000+0800 --mem 4000:5FFF:0080
-python3 -I mutos_io/mkern/pruefen.py alles KERN [--roh] [--pad N] [--boot]     # kompletter Emulatorbeweis
+python3 -I mutos8000/mutos_io/mkern/pruefen.py alles KERN [--roh] [--pad N] [--boot]     # kompletter Emulatorbeweis
 pytest tests/test_mkern.py                    # Bau-Wachter + Modell der Blockabbildung; MKERN_GUEST=1 fuer den Gastlauf
 ```
 Danach liegt `MKERN` als UDOS-Datei auf der Bootdiskette; ab jetzt braucht ein neuer Kernel keinen Wirt mehr.

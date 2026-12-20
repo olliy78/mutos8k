@@ -8,7 +8,7 @@ Fortsetzung von `wk_w10f.md`. Alles *gemessen* (Gastlaeufe 2026-11-19/20), ausse
 
 ## 2. Mechanismus R4
 Der ausgelieferte c2 laesst `cp MEM,#k` stehen (c1 liefert diese Form, gemessen an `MOD.s0` von echo/cat/wc/size: 5/9/15/2 Stellen, c2 aendert sie nicht).
-Die Originale haben `ld r0,MEM ; cp r0,#k`. Umsetzung (`userspace/c2/c21.c`, `rmove`, `case CMP`, `#ifdef XCMPMEM`): bei Wort-`cp` (nicht BYTE/LONG/FLTF) mit
+Die Originale haben `ld r0,MEM ; cp r0,#k`. Umsetzung (`mutos8000/userspace/c2/c21.c`, `rmove`, `case CMP`, `#ifdef XCMPMEM`): bei Wort-`cp` (nicht BYTE/LONG/FLTF) mit
 Speicheroperand (nicht Register, nicht `@`) und Direktwert wird vor dem `cp` ein `MOV r0,MEM`-Knoten eingefuegt und `cp` auf `r0,#k` umgestellt; der neue Knoten
 laeuft selbst durch die Registerverfolgung, daher entfaellt ein zweites `ld r0,MEM` hinter `jr cc` (R0-Wiederverwendung des Modells) von selbst.
 Verfeinerung gegen die Messung (erster Versuch ohne): der eingefuegte Knoten (`labno == X4MARK`) bekommt **keine** Kopie-Propagation aus einem Register (`repladdr` ausgelassen);

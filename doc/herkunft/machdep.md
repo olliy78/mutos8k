@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/machdep.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/machdep.c` (AP H5)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/machdep.c` (nur Gerippe).  Alle Zahlen **gemessen** (Ebene abs), sofern nicht als *angenommen* markiert.
 

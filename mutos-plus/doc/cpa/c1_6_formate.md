@@ -26,15 +26,15 @@ Alle Quellen M80-Syntax (`.Z80`), gebaut je Lauf (`cpa.com`), die `.COM` wird ni
 (`WBOOT + 18H` SELDSK, `+1BH` SETTRK, `+1EH` SETSEC, `+21H` SETDMA, `+24H` READ, `+27H` WRITE, `+15H` HOME), nie `SECTRAN`, nie BDOS fuer die Platte der Pruefung.
 Debuggermarken: `MKA` (`0103H`) und `MKB` (`0104H`) sind `RET`; `logpoint 0x103`/`0x104` liefert den Takt.
 
-* `versuche/plus_cpa/rdtest.mac`: `RDTEST d first last [base [o]]` -- Spuren `first..last` Satz fuer Satz `SETSEC = base..base+SPT-1` (SPT aus dem DPB), Ausgabe als `RAW.BIN`
+* `mutos-plus/versuche/cpa/rdtest.mac`: `RDTEST d first last [base [o]]` -- Spuren `first..last` Satz fuer Satz `SETSEC = base..base+SPT-1` (SPT aus dem DPB), Ausgabe als `RAW.BIN`
   auf Laufwerk `o` (BDOS-Dateifunktionen), 24 DPB-Byte auf den Schirm.  Ein fehlerhafter Satz wird `EEH`-gefuellt gespeichert.
-* `versuche/plus_cpa/blktest.mac`: `BLKTEST d first last f [o]` -- **Kernelbloecke** nach der Formel von `mutos_io` (C1.4 §7, Z80-Fassung der Schiebe-Subtraktion), `f` = `2` (26 x 128) oder `5` (8 x 512),
+* `mutos-plus/versuche/cpa/blktest.mac`: `BLKTEST d first last f [o]` -- **Kernelbloecke** nach der Formel von `mutos_io` (C1.4 §7, Z80-Fassung der Schiebe-Subtraktion), `f` = `2` (26 x 128) oder `5` (8 x 512),
   `OFF` zur Laufzeit aus dem DPB (Wort bei +13).  Das ist die Vorlage fuer C3.3.
-* `versuche/plus_cpa/wrtest.mac`: `WRTEST d skript` -- schreibt Muster `byte i = (i + t + 3r + 5AH) mod 256` in 8 verstreute Saetze `(t, r)`, Befehle `0 1 2` (WRITE C=0/1/2),
+* `mutos-plus/versuche/cpa/wrtest.mac`: `WRTEST d skript` -- schreibt Muster `byte i = (i + t + 3r + 5AH) mod 256` in 8 verstreute Saetze `(t, r)`, Befehle `0 1 2` (WRITE C=0/1/2),
   `R` (zurueckLesen), `X` (fremde Spur lesen), `H` HOME, `S` SELDSK, `P` 2 s warten, `B`/`b` (vier Saetze eines 512-B-Sektors mit C=0,0,0,1 / 0,0,0,0).  Danach laeuft der Rechner **ohne
   Warmstart** weiter (`JR $`), der Debugger laesst ihn `leer` Takte leerlaufen und beendet sich; beurteilt wird die vom Emulator hinterlassene Abbilddatei.
-* Host: `versuche/plus_cpa/c1_6_lauf.py` (IMD-Abzug des Sollinhalts durch `k1520disktool save-as`, Vergleich, Takte).  **Gesamtlauf** (3 Min.):
-  `python3 -I versuche/plus_cpa/c1_6_lauf.py alles --arbeit /tmp/mplus/c1_6/alles` (Exit 0 = alles wie erwartet, 77 ohne Emulator).
+* Host: `mutos-plus/versuche/cpa/c1_6_lauf.py` (IMD-Abzug des Sollinhalts durch `k1520disktool save-as`, Vergleich, Takte).  **Gesamtlauf** (3 Min.):
+  `python3 -I mutos-plus/versuche/cpa/c1_6_lauf.py alles --arbeit /tmp/mplus/c1_6/alles` (Exit 0 = alles wie erwartet, 77 ohne Emulator).
 * `tools/plus/cpa.py`: nur ergaenzt um `lauf_dbg()` (rohe Debuggerzeilen, `--rw` wahlweise).
 
 Sollinhalt: `k1520disktool save-as <hfe> <imd>` liefert je Spur die Sektoren **mit ihrer ID** (`m8k.imd_laden`); verglichen wird je (Zylinder, ID) gegen den 128-B-Satz, den die BIOS-Regel liefert.
@@ -128,13 +128,13 @@ Warmstart mit einem einzelnen zurueckgestellten Satz verliert diesen.  **Regel f
 
 * E1 (Plan 48 §8, Plattenweg): **(a) Standard-BIOS-Einspruenge reichen** -- alle gemessenen Saetze der drei Wurzeldisketten und des GIDE-Laufwerks stimmen; der Sonderfall "CP/A kann die 26 x 128-Disketten nicht" tritt **nicht** ein.
 * C3.3: Zeilen `9800..9904` ersetzen durch die Regel §4; je Block vier Aufrufe (`SETTRK`, `SETSEC`, `SETDMA`, `READ`/`WRITE`), Schreiben mit `C = 0,0,0,1`; `OFF` und Sektorlaenge aus dem DPB nach jedem Login;
-  Vorlage: `versuche/plus_cpa/blktest.mac`.
+  Vorlage: `mutos-plus/versuche/cpa/blktest.mac`.
 * Kein Eingriff in die Disketten noetig; die Zwischenablage `RAW.BIN` ist reine Messhilfe.
 
 ## 9. Reproduktion
 
 ```
-python3 -I versuche/plus_cpa/c1_6_lauf.py alles --arbeit /tmp/mplus/c1_6/alles      # Gesamtlauf, Tabelle in §1 (3 Min.)
+python3 -I mutos-plus/versuche/cpa/c1_6_lauf.py alles --arbeit /tmp/mplus/c1_6/alles      # Gesamtlauf, Tabelle in §1 (3 Min.)
 ```
-Einzeln (Muster, im Arbeitsordner): `cpa.com('rdtest', 'versuche/plus_cpa')` -> `RDTEST.COM` auf eine Kopie der GIDE-Systemdiskette; `k1520dbg --em em256 --laderom ul4 --gide=0xD0 --gide-image <platte.img.gz> sys.hfe -b b.hfe --rw`,
+Einzeln (Muster, im Arbeitsordner): `cpa.com('rdtest', 'mutos-plus/versuche/cpa')` -> `RDTEST.COM` auf eine Kopie der GIDE-Systemdiskette; `k1520dbg --em em256 --laderom ul4 --gide=0xD0 --gide-image <platte.img.gz> sys.hfe -b b.hfe --rw`,
 `logpoint 0x103`, `logpoint 0x104`, `keys RDTEST\sB\s0\s76\r`, `gscreen "RDTEST DONE"`; Ergebnis `k1520disktool get <platte.img.gz> lw0/RAW.BIN --to <ordner>`.

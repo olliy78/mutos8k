@@ -15,12 +15,12 @@ tools/herkunft/rundlauf.sh ARBEITSORDNER alloc iget slp sig        # Exit 0 / 1 
 * Sollwerte: `doc/herkunft/daten/rundlauf_soll.txt` (`Modul Funktion GLEICH|NAHE`).  Exit 1, wenn eine als `GLEICH` erwartete Funktion abweicht oder ein Modul nicht uebersetzt;
   `NAHE` (bekannte `c2`-Abweichung) wird nicht geprueft -- der Objekttext darf sich dort aber nicht verschlechtern: Zahl der abweichenden Woerter vor/nach vergleichen
   (`alloc` 84/158, `ialloc` 169/220, `update` 85/119, `itrunc` 61/93, `tloop` 42/79 sind der Stand 2026-10-31).
-* Exit 77: Emulator (`../a5120emu`, Umgebungsvariable `K1520EMU`) oder `disks/original/a5120_mutos8000_boot_udos.zip` fehlt.
+* Exit 77: Emulator (`../a5120emu`, Umgebungsvariable `K1520EMU`) oder `mutos8000/disks/original/a5120_mutos8000_boot_udos.zip` fehlt.
 
 ## Stolpersteine (gemessen)
 
 * `gast_lauf.sh` liefert **immer Exit 0**, auch wenn `cc` scheitert; `vergleich.py` ebenso bei Abweichungen.  Das Skript `rundlauf.sh` prueft deshalb Objektdatei und `err_c_*` selbst.
-* Quelldateien ausserhalb von `kernel/c/` (Probevarianten) nur mit **absolutem Pfad** uebergeben; ein relativer Pfad wird als `kernel/c/<pfad>` gelesen und der Lauf bricht kommentarlos ab.
+* Quelldateien ausserhalb von `mutos8000/kernel/c/` (Probevarianten) nur mit **absolutem Pfad** uebergeben; ein relativer Pfad wird als `mutos8000/kernel/c/<pfad>` gelesen und der Lauf bricht kommentarlos ab.
 * Arbeitsordner wird geloescht (`rm -rf`); `gast_lauf.sh` arbeitet auf Kopien der Disketten (`cp/`), nie auf `disks/`.  Alle Laeufe enden mit `sync` (im Skript).
 * Eine laufende Emulator-Kompilierung (`tools/dev.sh build`) verlaengert die Laufzeit; `K1520EMU_NOBUILD=1` (Vorgabe in `rundlauf.sh`) unterdrueckt den Neubau durch `emu_env.sh`.
 * Mehrere Funktionsvarianten in **einem** Lauf: Datei mit mehreren Kopien derselben Funktion unter anderem Namen (`newprocA`, `newprocB`, ...), alle mit der Marke `/* KERNEL xxxx */`;
@@ -33,7 +33,7 @@ tools/herkunft/rundlauf.sh ARBEITSORDNER alloc iget slp sig        # Exit 0 / 1 
 Nach den Aenderungen an `alloc.c`, `iget.c`, `slp.c`, `sig.c` und den Headern (`fblk.h` neu, `inode.h` +`IFMPC/IFMPB`, `param.h` +`SIGINS/SIGTRC/SIGFPT`):
 alle 29 C-Dateien uebersetzen im Gast; `gesamtbau.py --stufe 1 --boot`: **181 von 227** Funktionen aus C (vorher 177), `Gesamt: BYTEGLEICH (0 Byte ungleich)`, 36 352 Byte,
 Boot bis `#` und Arbeitstests (`summe = 5050` zweimal, `cc -O -c prf.c` -> 1600 B).  Dauer: Uebersetzen ~8 min (zwei Gastlaeufe parallel, Last), Bau + Boot 245 s.
-`gesamtbau.py --uebersetzen` rief `gast_lauf.sh` mit `conf.c`/`sysent.c` ohne Pfad auf (lagen frueher in `c/`, jetzt `kernel/conf/`) und brach ab; behoben (`cpfad(x)`).
+`gesamtbau.py --uebersetzen` rief `gast_lauf.sh` mit `conf.c`/`sysent.c` ohne Pfad auf (lagen frueher in `c/`, jetzt `mutos8000/kernel/conf/`) und brach ab; behoben (`cpfad(x)`).
 
 ## Einordnung gegen die teureren Wege
 

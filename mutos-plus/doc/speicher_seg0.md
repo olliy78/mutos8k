@@ -1,26 +1,26 @@
 # Speicherkarte Segment 0 (Kernelsegment) des `mutos-plus`-Kernels, freier Platz und Reserven
 
-Stand 2026-12-15 (Plan 61 M0b umgesetzt).  Bezug: Kernel `disks/gebaut/mutos_1216.plus-m0b` (sha256 `ba685bdc...`, gebaut mit `tools/plus/gastbau.py alles`).  Vor M0b (Stand 2026-12-11, Kernel `b56361b4...`):
+Stand 2026-12-15 (Plan 61 M0b umgesetzt).  Bezug: Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-m0b` (sha256 `ba685bdc...`, gebaut mit `tools/plus/gastbau.py alles`).  Vor M0b (Stand 2026-12-11, Kernel `b56361b4...`):
 feste Objekte bei D266..D8A0, BSS-Grenze D266, Reserve 258 B (+140 B `fdpad`).  Anlass: Plan 61 (EM1024) und die folgenden Kernelplaene vergroessern Code und Daten; dieses Dokument haelt fest,
 wo Platz ist, wo er endet und was sich verschieben laesst.  Kennzeichnung: *gemessen* (mit Beleg), *abgeleitet* (aus Quelle gelesen, nicht im Lauf geprueft), *Annahme*.
-Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegments 0" (gemessen 2026-10-28).  Die Karte pruefen `tools/plus/seg0karte.py` und `tests/test_plus_seg0.py` gegen `kernel/plus/abs.s`.
+Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegments 0" (gemessen 2026-10-28).  Die Karte pruefen `tools/plus/seg0karte.py` und `tests/test_plus_seg0.py` gegen `mutos-plus/kernel/asm/abs.s`.
 
 ## 1. Karte
 
 | Bereich | Groesse | Inhalt | Lage festgelegt durch | verschiebbar? | Beleg |
 |---|---|---|---|---|---|
-| 0000..023D | 574 B | Vektoren/PSA, Anfang von `low` | Z8001-Hardware, `low.s` | nein | `kernel/plus/low.s` |
-| 023C, 023E..0255 | 2 + 24 B | Zeiger auf die Kerneltabelle (`ps`/`pstat`), Kennzeichenkette `M8KID` | `ps`, `pstat`, `uname`, `M8KBOOT` lesen diese Adressen | nein | `kernel/h/m8kc.h`, Plan 47 §7 |
-| 0000..8F4F | 36 688 B | Text + initialisierte Daten (Original 36 288 B bis 8DC0); `fdpad` (140 B) ist entfernt, Rest `lagepad` 4 B | Linker (`kernel/plus/Makefile`) | ja (schwimmt) | *gemessen*: BSS-Beginn 8F50H (`gastbau.py alles`, 2026-12-15) |
-| 8F50..D0DC | 16 780 B | BSS: u. a. Puffer 20 x 512, Pufferkoepfe 20 x 24, Inodes 50 x 74, Dateien 50 x 8, `proc` 30 x 28, `coremap`/`swapmap`, `slpque`, tty | Linker; Reihenfolge `kernel/plus/bss.s` | ja (schwimmt) | *gemessen* ebd. |
+| 0000..023D | 574 B | Vektoren/PSA, Anfang von `low` | Z8001-Hardware, `low.s` | nein | `mutos-plus/kernel/asm/low.s` |
+| 023C, 023E..0255 | 2 + 24 B | Zeiger auf die Kerneltabelle (`ps`/`pstat`), Kennzeichenkette `M8KID` | `ps`, `pstat`, `uname`, `M8KBOOT` lesen diese Adressen | nein | `mutos-plus/kernel/h/m8kc.h`, Plan 47 §7 |
+| 0000..8F4F | 36 688 B | Text + initialisierte Daten (Original 36 288 B bis 8DC0); `fdpad` (140 B) ist entfernt, Rest `lagepad` 4 B | Linker (`mutos-plus/kernel/asm/Makefile`) | ja (schwimmt) | *gemessen*: BSS-Beginn 8F50H (`gastbau.py alles`, 2026-12-15) |
+| 8F50..D0DC | 16 780 B | BSS: u. a. Puffer 20 x 512, Pufferkoepfe 20 x 24, Inodes 50 x 74, Dateien 50 x 8, `proc` 30 x 28, `coremap`/`swapmap`, `slpque`, tty | Linker; Reihenfolge `mutos-plus/kernel/asm/bss.s` | ja (schwimmt) | *gemessen* ebd. |
 | **D0DC..E536** (Stand M0b; nach Plan 64 U3 D8AC..E536 = 3 210 B, §8; nach Plan 62 O2 D3EC..E536 = **4 426 B**, §9) | **5 210 B** | **frei: Reserve fuer Wachstum von Text, Daten und BSS** (Plan 61 M0b: >= 4 096 B verlangt) | -- | -- | *gemessen*: `BSS_GRENZE` = E536 (`tools/plus/basis.py`), geprueft bei jedem Bau (`lk_pruefen`); Lauf mit Schreibwache ueber D18C..E535: 0 Treffer (`tests/test_plus_seg0.py`) |
-| E536..E856 | 800 B | feste Objekte aus `kernel/plus/abs.s`: `cfreelist` E536, `ttyhw` E53A, `ttyobuf` 4 x 80 E572, `lpt` E6B2, `lpbuf` 256 E6E6, `lpmbx` E7E6, **Plattennachricht ("Postfach") `rkmbox` E802**, `fdbuf` E810, `fdmbx` E828, `fdu` E836, Zellen `nofault` E846 / `nofhdl` E848 / `fpcell` E84A, `mapq` E84C, `mapbusy` E854; `absend` E856 (Ende des Loeschens in `start`) | `abs.s` | ja, mit `abs.s`, `BSS_GRENZE`, Testwerkzeugen (`seg0karte.py`) | *gemessen*: Boot, Arbeitstests, Regression Stufe 1-3 (siehe §6) |
+| E536..E856 | 800 B | feste Objekte aus `mutos-plus/kernel/asm/abs.s`: `cfreelist` E536, `ttyhw` E53A, `ttyobuf` 4 x 80 E572, `lpt` E6B2, `lpbuf` 256 E6E6, `lpmbx` E7E6, **Plattennachricht ("Postfach") `rkmbox` E802**, `fdbuf` E810, `fdmbx` E828, `fdu` E836, Zellen `nofault` E846 / `nofhdl` E848 / `fpcell` E84A, `mapq` E84C, `mapbusy` E854; `absend` E856 (Ende des Loeschens in `start`) | `abs.s` | ja, mit `abs.s`, `BSS_GRENZE`, Testwerkzeugen (`seg0karte.py`) | *gemessen*: Boot, Arbeitstests, Regression Stufe 1-3 (siehe §6) |
 | E856..E860 | 10 B | frei | -- | -- | *abgeleitet* |
-| E860..EB70 | 784 B | Zeichenbloecke `cfree` (49 x 16 B; 16 B ausgerichtet, `CROUND`) | `abs.s` | ja | `kernel/plus/README.md` |
+| E860..EB70 | 784 B | Zeichenbloecke `cfree` (49 x 16 B; 16 B ausgerichtet, `CROUND`) | `abs.s` | ja | `mutos-plus/kernel/asm/README.md` |
 | EB70..EB80 | 16 B | frei | -- | -- | *abgeleitet* |
-| EB80..EC00 | 128 B | Tabelle von `M8KBOOT` (24 B belegt, Rest 0) | `M8KBOOT` (`TABADR`), `kernel/h/m8kc.h` | nur mit `M8KBOOT` zusammen | `mutos_io/cpa/src/m8kboot.mac` |
+| EB80..EC00 | 128 B | Tabelle von `M8KBOOT` (24 B belegt, Rest 0) | `M8KBOOT` (`TABADR`), `mutos-plus/kernel/h/m8kc.h` | nur mit `M8KBOOT` zusammen | `mutos-plus/mutos_io/src/m8kboot.mac` |
 | EC00..FC00 | 4 096 B | 4 u-Slots zu 1 KB (`EC00 + seg * 400H`) | `low.s` `_resume`, `slp.c`, `text.c`, `ps.c` | auf EM1024 ja (Plan 61) | `doc/herkunft/speicher.md` §5 |
-| FC00..FFFF | 1 024 B | laufendes `u` (bis +15C) und **Kernelstapel** (waechst von 0000 abwaerts in `u_fparea`) | `u` fest (Kernel-C, `abs.s`) | nein | `kernel/h/user.h` |
+| FC00..FFFF | 1 024 B | laufendes `u` (bis +15C) und **Kernelstapel** (waechst von 0000 abwaerts in `u_fparea`) | `u` fest (Kernel-C, `abs.s`) | nein | `mutos-plus/kernel/h/user.h` |
 
 Der frueher als "frei" gefuehrte Bereich D8A0..EB7F (4 832 B) ist durch den Umzug fast ganz aufgegangen: der feste Block (1 594 B) liegt jetzt bei E536..EB70; davor die Reserve.
 Kernelfreier Platz insgesamt (Stand M0b; nach Plan 64 U3 siehe §8, nach Plan 62 O2 §9): 5 210 B + 10 + 16 B, **alles** davon fuer Code, Daten und BSS nutzbar, soweit sie vor E536 liegen (Grenze `BSS_GRENZE`).
@@ -30,23 +30,23 @@ Kernelfreier Platz insgesamt (Stand M0b; nach Plan 64 U3 siehe §8, nach Plan 62
 **Quelle (*gemessen*, `rg`):** Suche nach 4-stelligen Hexadressen D266..D8A0 in allen eingecheckten Dateien von `mutos_io`, `tools`, `tests`, `versuche`, `userspace`, `kernel`
 (Zahlen wie `D532`, `0xD532`, `%D532`, `D532H`, `em:D532`, `<<0>>%D532`):
 
-* **`mutos_io` (beide U880-Fassungen): kein Code-Treffer.**  Einziger Treffer ist ein Kommentar in `mutos_io/cpa/src/m8kboot.mac:28` ("free range D586H..EC00H").
+* **`mutos_io` (beide U880-Fassungen): kein Code-Treffer.**  Einziger Treffer ist ein Kommentar in `mutos-plus/mutos_io/src/m8kboot.mac:28` ("free range D586H..EC00H").
   Auch `mutosio.mac` und `mutoscpa.mac` enthalten keine der Adressen D26A, D2A2, D3E2, D416, D516, D532, D540, D558, D566.  Der Mechanismus ist im Quelltext belegt: der Kernel legt
   die Adresse jeder Nachricht in das Wort bei 0006 (`bio.c` `mapstart`, `low.s` `_mapaddr`; `rk.c` `mapalloc(mp, 0)`, `tty.c` `mapalloc(hp, 4)`, `lp.c` `mapalloc(mp, 2)`,
   `dev0.c` `mapalloc(mp, 6)`), `ISR_ANFRAGE` liest sie dort und merkt sie im DCB.  Fest bleiben der U880-Seite: das Wort 0006, die Tabelle EB80 (`M8KBOOT`) und Segment 0 als Ladeziel.
   Der Boot mit dem verlegten Block (§1, unten) bestaetigt das im Lauf.
-* **Kernel (`kernel/c`, `kernel/plus`):** `rk.c:49` `#define MBX ((struct rkmbx *)0xD532)`; `low.s` (Zellen `D576`, `D578`, `D57A`, Ende des Loeschens `D586`);
-  die Adressen in den Kommentaren von `bio.c`, `tty.c`, `lp.c`, `pipe.c`, `ureg.c`, `dev0.c`, `kernel/h/mbx.h`, `tty.h` sind keine Funde.  `kernel/c/varianten/varianten.c` (Nachbau, nicht gebaut) nennt D26A/D2A2.
+* **Kernel (`mutos-plus/kernel/c`, `mutos-plus/kernel/asm`):** `rk.c:49` `#define MBX ((struct rkmbx *)0xD532)`; `low.s` (Zellen `D576`, `D578`, `D57A`, Ende des Loeschens `D586`);
+  die Adressen in den Kommentaren von `bio.c`, `tty.c`, `lp.c`, `pipe.c`, `ureg.c`, `dev0.c`, `mutos-plus/kernel/h/mbx.h`, `tty.h` sind keine Funde.  `mutos-plus/kernel/c/varianten/varianten.c` (Nachbau, nicht gebaut) nennt D26A/D2A2.
 * **Testwerkzeuge mit festen Adressen** (muessen mit dem Umzug mit): `tests/test_plus_cpa_k65.py` und `_k8.py` und `tools/plus/kregress_lauf.py` (`wpa em:D532..D53F`),
   `tools/plus/swap_last.py` (Auswertung der Postfachschreibzugriffe), `tests/test_plus_cpa_k61.py` (`wpa em:D53C..D53F`, `mb_blk`), `tests/test_plus_kregress.py` (Beispiellog),
-  `CLAUDE.md`, `doc/plus/feste_adressen.md`.  `userspace/kregress/src/kdev.c` liest ueber `/dev/kmem` nur EB80 und 2048 Byte ab D600 (Bytezahl geprueft, Inhalt nicht): bleibt.
-* **Nicht angepasst:** `versuche/gast_v1v3`, `versuche/gast_h9` (aufgezeichnete Experimente am damaligen Kernel, D586/D535 als Zeitzeugen), `tools/kernel/gesamtbau.py` (Rekonstruktion des
+  `CLAUDE.md`, `mutos-plus/doc/feste_adressen.md`.  `mutos-plus/userspace/kregress/src/kdev.c` liest ueber `/dev/kmem` nur EB80 und 2048 Byte ab D600 (Bytezahl geprueft, Inhalt nicht): bleibt.
+* **Nicht angepasst:** `mutos8000/versuche/gast_v1v3`, `mutos8000/versuche/gast_h9` (aufgezeichnete Experimente am damaligen Kernel, D586/D535 als Zeitzeugen), `tools/kernel/gesamtbau.py` (Rekonstruktion des
   Originalkernels, bleibt auf D256/D532).
-* `ps`/`pstat` lesen ueber die Tabelle bei 023C, keine festen Datenadressen (`kernel/conf/conf.c`).
+* `ps`/`pstat` lesen ueber die Tabelle bei 023C, keine festen Datenadressen (`mutos-plus/kernel/conf/conf.c`).
 
 ## 3. Messungen unter Last (M0b Schritt 1 und 2, 2026-12-15)
 
-Werkzeug: `tools/plus/seg0_messung.py last` (Kernel `disks/gebaut/mutos_1216.plus-f5`, sha256 `b56361b4...`, em256, CP/A): eine Gastsitzung der Regression (Plan 60) im selben Prozess, dazu
+Werkzeug: `tools/plus/seg0_messung.py last` (Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-f5`, sha256 `b56361b4...`, em256, CP/A): eine Gastsitzung der Regression (Plan 60) im selben Prozess, dazu
 (a) rohe Schreibueberwachung (`wp`, U8001 und U880) auf **D8A0..EB7F** vom `A>`-Prompt an (also mit `M8KBOOT`), (b) Musterfuellung A5H von FD5C..FFFF (Haltepunkt auf dem `call _main` in `start`, nach dem Loeschen
 von EC00..FFFF), (c) Abzug von EC00..FFFF (4 u-Slots + laufendes `u`) nach jedem Testbefehl, (d) Schreibueberwachung auf den Stapelbereich FDEC..FE6B (eine Schreibung mit einem anderen
 Wert als dem Muster = Stapel reicht mindestens so tief).
@@ -105,7 +105,7 @@ als gewoehnliche BSS-Variable in die Reserve.
 
 ## 8. Plan 64 U2/U3: Gleitkomma-Emulator im Kernel (2026-12-16)
 
-**Gemessen** (`gastbau.py bauen`, Kernel `disks/gebaut/mutos_1216.plus-u3`, sha256 `54d3dfc0...0088`):
+**Gemessen** (`gastbau.py bauen`, Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-u3`, sha256 `54d3dfc0...0088`):
 
 | Stand | Text + Daten | BSS-Ende | Reserve bis E536 |
 |---|---|---|---|
@@ -113,7 +113,7 @@ als gewoehnliche BSS-Variable in die Reserve.
 | Plan 64 U2 (`plus-u2`) | 37 722 B (935A) | D4E6 | 4 176 B |
 | Plan 64 U3 (`plus-u3`) | **38 688 B (9720)** | **D8AC** | **3 210 B** |
 
-* Der Emulator belegt **2 000 B**: Modul `fpemu.o` 1 968 B (`kernel/plus/fpemu.s`) + Haken in `trap.o` 32 B (Text+Daten U2 -> U3: +966 B = 1 968 - 1 002).  Grenze des Plans: 2 048 B, also 48 B frei.  Keine BSS-Zelle (der Zustand liegt in `u`).
+* Der Emulator belegt **2 000 B**: Modul `fpemu.o` 1 968 B (`mutos-plus/kernel/asm/fpemu.s`) + Haken in `trap.o` 32 B (Text+Daten U2 -> U3: +966 B = 1 968 - 1 002).  Grenze des Plans: 2 048 B, also 48 B frei.  Keine BSS-Zelle (der Zustand liegt in `u`).
 * **Reserve nach U3: 3 210 B** (D8AC..E536).  Das ist weniger als die 4 096 B, die der Abschluss von M0b als Mindestreserve verlangt hatte, und mehr als der geschaetzte Bedarf der Plaene 61/50/51 (1,1..2,2 KB, *Annahme*, §4);
   nach Abzug dieses Bedarfs bleiben (Annahme) mindestens 1,0 KB.  Die Reihenfolge Gleitkomma vor Plattencache (Plan 64 3b.6) ist damit eingehalten; der Plattencache (400..800 B) passt.
 * **Stapel** (*gemessen*, `seg0_messung.py last --job ...` auf `plus-u3`, Abzug nach jedem Befehl): Job `g2` **332 B** (unveraendert gegen M0b), Job `fpa` (alle Rechen- und Wandlungsbefehle mit Fehlerfaellen) **296 B**; verfuegbar sind 532 B.
@@ -122,7 +122,7 @@ als gewoehnliche BSS-Variable in die Reserve.
 
 ## 9. Plan 62 O2: Quelleinsparungen (2026-12-16)
 
-**Gemessen** (`gastbau.py bauen`, Kernel `disks/gebaut/mutos_1216.plus-o2`, 37 888 B, sha256 `978b421c...c34f`; Einzelschritte und Herleitung `doc/plus/kopt.md` §3):
+**Gemessen** (`gastbau.py bauen`, Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-o2`, 37 888 B, sha256 `978b421c...c34f`; Einzelschritte und Herleitung `mutos-plus/doc/kopt.md` §3):
 
 | Stand | Text + Daten | BSS-Ende | Reserve bis E536 |
 |---|---|---|---|
@@ -142,7 +142,7 @@ als gewoehnliche BSS-Variable in die Reserve.
 
 ## 10. Plan 62 O3/O4: Compilerregeln (2026-12-17)
 
-**Gemessen** (Gastbau mit `tools/plus/kprofil.py`, Kernel `disks/gebaut/mutos_1216.plus-kopt0` und `plus-kopt`, Einzelheiten `doc/plus/kopt.md` §4.6):
+**Gemessen** (Gastbau mit `tools/plus/kprofil.py`, Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-kopt0` und `plus-kopt`, Einzelheiten `mutos-plus/doc/kopt.md` §4.6):
 
 | Stand | Text + Daten | BSS-Ende | Reserve bis E536 |
 |---|---|---|---|
@@ -155,10 +155,10 @@ als gewoehnliche BSS-Variable in die Reserve.
 
 ## 11. Plan 65 L1: der feste Block folgt den Schaltern (2026-12-17)
 
-`kernel/h/param.h` hat drei Schalter (Plan 65 §3.2): `FDDRV` (Rohfloppy-Treiber `dev0`), `NLP` (Druckerplaetze), `NTTY` (Leitungen einschliesslich Konsole).  Im Plus-Bau sind sie **aus**
-(`FDDRV` nicht gesetzt, `NLP` 1, `NTTY` 3); ohne `-DPLUSCFG` (Original) und fuer den Bau "an" (`FDDRV`, `NLP 2`, `NTTY 4`) gilt der Umfang von vorher.  `kernel/plus/abs.s` und `bss.s` entstehen aus den
+`mutos-plus/kernel/h/param.h` hat drei Schalter (Plan 65 §3.2): `FDDRV` (Rohfloppy-Treiber `dev0`), `NLP` (Druckerplaetze), `NTTY` (Leitungen einschliesslich Konsole).  Im Plus-Bau sind sie **aus**
+(`FDDRV` nicht gesetzt, `NLP` 1, `NTTY` 3); ohne `-DPLUSCFG` (Original) und fuer den Bau "an" (`FDDRV`, `NLP 2`, `NTTY 4`) gilt der Umfang von vorher.  `mutos-plus/kernel/asm/abs.s` und `bss.s` entstehen aus den
 Schaltern (`tools/plus/seg0karte.py`: `layout`, `abs_s_erzeugen`, `bss_s_fuer`; `tests/test_plus_schalter.py` haelt die eingecheckten Dateien gleich dem Erzeugnis).  Die kleinen Objekte stapeln
-sich unmittelbar unter `_absend` (E856, fest), `cfree` bleibt bei E860; **die U880-Seite kennt keine der Adressen** (Plan 65 L0, `doc/plus/seriell.md` §1), `BSS_GRENZE` ist der Blockanfang.
+sich unmittelbar unter `_absend` (E856, fest), `cfree` bleibt bei E860; **die U880-Seite kennt keine der Adressen** (Plan 65 L0, `mutos-plus/doc/seriell.md` §1), `BSS_GRENZE` ist der Blockanfang.
 
 | Objekt | Plus-Bau (Schalter aus) | alles an (wie M0b) |
 |---|---|---|
@@ -181,7 +181,7 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 | Schalter **aus** (Plus-Bau) | 34 206 | 1 574 | 16 720 | **35 780 (8BC4)** | **CD14** | **E672** | **6 494 B** |
 | Unterschied | -1 614 | -78 | -60 | **-1 692** | -1 752 | +316 | **+2 068 B** |
 
-* Der Bau "an" ist **bytegleich** zu `disks/gebaut/mutos_1216.plus-o2` (sha256 `978b421c...`): mit den Schaltern an ist der Umfang genau der von vorher.
+* Der Bau "an" ist **bytegleich** zu `mutos-plus/disks/gebaut/mutos_1216.plus-o2` (sha256 `978b421c...`): mit den Schaltern an ist der Umfang genau der von vorher.
 * Die Reserve waechst um 2 068 B (E672 - CD14 = 6 494 B), weil das BSS-Ende um 1 752 B sinkt (-1 692 B Text + Daten, -60 B BSS) und der feste Block um 316 B spaeter beginnt (Berichtigung 2026-12-17: der Bericht nannte 5 214 B / +788 B, ein Rechenfehler; die Grenzen aus dem Bauprotokoll `aus.out` ergeben 6 494 B); sie liegt wieder ueber 4 096 B (M0b-Mindestreserve).
   (Die Studie schaetzte ~2,1 KB: `dev0` war durch Plan 62 O2 schon mit `-O` gebaut, sein Rest war nur 1 614 B Text.)
 * **Regression** (Kernel `work/wt_l1/work/l1/kern_aus2`, 35 840 B, sha256 `1a60997c...`; Soll `plus`): Stufe 2 63 Tests, 1 Abweichung (554 s, `work/wt_l1/work/l1/s2b.out`): `pp` (`pstat -p`, Spalte TI = `p_time` des
@@ -194,7 +194,7 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 
 ## 10a. Plan 62 O4 auf den L1-Quellen (2026-12-18, `plus-l1o` und `plus-l1kopt`)
 
-**Gemessen** (Gastbau mit `tools/plus/kprofil.py`, Quellen nach Plan 65 L1 mit abgeschaltetem `dev0`, Einzelheiten `doc/plus/kopt.md` §4.7); Grenze des festen Blocks E672.
+**Gemessen** (Gastbau mit `tools/plus/kprofil.py`, Quellen nach Plan 65 L1 mit abgeschaltetem `dev0`, Einzelheiten `mutos-plus/doc/kopt.md` §4.7); Grenze des festen Blocks E672.
 
 | Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
 |---|---|---|---|
@@ -207,7 +207,7 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 
 ## 10b. Plan 65 L4: schneller Empfangsweg (2026-12-19, `plus-l4kopt`)
 
-**Gemessen** (`gastbau.py bauen`, `work/l4v/bau.out`; Kernel `disks/gebaut/mutos_1216.plus-l4kopt`, 35 328 B, sha256 `6e38118d...`, bytegleich mit dem Bau des Agenten):
+**Gemessen** (`gastbau.py bauen`, `work/l4v/bau.out`; Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-l4kopt`, 35 328 B, sha256 `6e38118d...`, bytegleich mit dem Bau des Agenten):
 
 | Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
 |---|---|---|---|

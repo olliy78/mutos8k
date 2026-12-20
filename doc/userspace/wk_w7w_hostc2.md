@@ -3,12 +3,12 @@
 **Aktuelle Referenz: `doc/werkzeugkette/hostc2.md`** (Korpus im Repo, Aufrufe, Arbeitsweise, Pflege).  Dieser Bericht haelt den Stand der Entstehung fest;
 seit 2026-12-09 liest `vergleich` standardmaessig den eingecheckten Korpus `tests/data/hostc2/korpus.tar.gz` statt `work/gegen`.
 
-Zweck: Experimente am rekonstruierten c2-Optimierer (`userspace/c2/c20.c`, `c21.c`, `c2.h`, `c2x_*/c2N.c`) ohne Gastlauf.
+Zweck: Experimente am rekonstruierten c2-Optimierer (`mutos8000/userspace/c2/c20.c`, `c21.c`, `c2.h`, `c2x_*/c2N.c`) ohne Gastlauf.
 Die Quellen bleiben unveraendert (`c2gegen.py tokcheck` gruen); alles Noetige steht in `tools/userspace/hostc2/` und im Bauskript.
 
 ## Aufruf
 ```
-python3 -I tools/userspace/hostc2.py bauen [--variante c2xas]        # -> userspace/c2/work/host/c2[_NAME]
+python3 -I tools/userspace/hostc2.py bauen [--variante c2xas]        # -> mutos8000/userspace/c2/work/host/c2[_NAME]
 python3 -I tools/userspace/hostc2.py lauf [--variante NAME] [-xBUCHSTABEN] IN.s OUT.s
 python3 -I tools/userspace/hostc2.py vergleich [--variante NAME] [--flags=-xD] [--ext .sn] [--gegen plain|NAME]
 ```
@@ -26,7 +26,7 @@ Buchstaben des Programms `as` (`c2gegen.c2x_flags`): `mkwWs76andgoquv` (+ `D` nu
 Paare: 71 mit `.s0` und `.s` unter `work/gegen` (ohne `sess_*`).
 * Standard-c2 (Host) gegen ausgeliefertes c2 (Gast): **69 gleich, 2 verschieden** (`sh/fault`, `cpp/cpy`).
 * `c2x`, `c2xas`, `c2xall`, `c2xed`, `c2xhz`, `c2xc1`, `c2xld`, `c2xcc`, `c2xc0`, `c2xcv`, `c2xcpp`, `c2xk` ohne Buchstaben gegen Host-Standard-c2: je **71 gleich, 0 verschieden**.
-* `c2x -xmkwWs76andgoquv` und `c2xas -x...` (ohne `D`) auf `gegen/as/as_lex.s0` == `gegen/as/as_lex.sn` == `userspace/as/work/bau/neu_x.keep.as_lex.s` (byteweise); mit `D` weicht ab Byte 2486 ab (erwartet, `D` ist das Experiment).
+* `c2x -xmkwWs76andgoquv` und `c2xas -x...` (ohne `D`) auf `gegen/as/as_lex.s0` == `gegen/as/as_lex.sn` == `mutos8000/userspace/as/work/bau/neu_x.keep.as_lex.s` (byteweise); mit `D` weicht ab Byte 2486 ab (erwartet, `D` ist das Experiment).
 * `inlist` (Schnipsel `scratchpad/il0/i.s`, `--noopt`): Host-c2x mit den `as`-Buchstaben liefert gegenueber `inlist` in `neu_x.keep.as_lex.s` dieselben Zeilen bis auf die Markennummern (L4/L5/L3 gegen L165/L166/L164).  Mit `D`: 22 statt 14 abweichende Zeilen im reinen Zeilenvergleich (nummerngebunden, nur als Richtung zu lesen).
 
 ## Bekannte Abweichungen

@@ -26,7 +26,7 @@ Fortsetzung von `wk_w7r.md`. Werkzeug `tools/userspace/asgegen.py`. Alles *gemes
 
 1. **Die Gegenprobe mit `neu_c2.bin` (dem eigentlichen Bau) ist nicht gelaufen**: die Gastlaeufe waren aufgebraucht (zwei davon durch Umgebungsfehler, s. u.). Gelaufen ist sie mit dem schlichten `neu.bin` (65/80). Dort melden `c_echo c_cat c_cc` und `d_t1..d_t8` `syntax error` in Zeile 8
    mit `error exit`; **nur unsere Seite**, das Original uebersetzt sie (`.o` vorhanden). Gemeinsam: der `.s`-Kopf hat *keine* Kommentarzeile vorweg (die libc-Quellen beginnen mit `! RECONSTRUCTED ...`). Ob das ein Fehler der Quelle oder nur des schlichten Baus (ohne c2-Modell) ist, ist offen:
-   mit `neu_c2.bin` pruefen (`asgegen.py lauf --asx userspace/as/work/bau/neu_c2.bin --libc 80`). In W7r waren `c_*` und `d_t1 d_t2` mit `neu_c2.bin` bytegleich.
-2. Umgebung im Worktree: `disks/gebaut` (nicht eingecheckt) muss aus dem Hauptbaum kopiert werden, sonst startet der Gast von den Originaldisketten ohne `/bin/echo` u. a. und jede Eingabe schlaegt fehl (so gingen zwei Laeufe verloren);
-   ausserdem enthielt die kopierte `userspace/as/work/bau/neu_c2.bin` einen aelteren Stand (30478 B), neu bauen mit `--c2emu --libc alt --ist neu_c2` (ohne diese Optionen baut `alles as` nur `neu`).
+   mit `neu_c2.bin` pruefen (`asgegen.py lauf --asx mutos8000/userspace/as/work/bau/neu_c2.bin --libc 80`). In W7r waren `c_*` und `d_t1 d_t2` mit `neu_c2.bin` bytegleich.
+2. Umgebung im Worktree: `mutos8000/disks/gebaut` (nicht eingecheckt) muss aus dem Hauptbaum kopiert werden, sonst startet der Gast von den Originaldisketten ohne `/bin/echo` u. a. und jede Eingabe schlaegt fehl (so gingen zwei Laeufe verloren);
+   ausserdem enthielt die kopierte `mutos8000/userspace/as/work/bau/neu_c2.bin` einen aelteren Stand (30478 B), neu bauen mit `--c2emu --libc alt --ist neu_c2` (ohne diese Optionen baut `alles as` nur `neu`).
 3. Die Einzel-Pruefung auf Vier-Operanden-Faelle `d_t4..d_t8` liegt vor, ist aber noch nicht mit dem c2-Bau gelaufen.

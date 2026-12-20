@@ -1,10 +1,10 @@
 # C2.3 Lader `M8KBOOT.COM` (Plan 48)
 
 **Stand: erledigt** (Abnahme erreicht), 2026-11-18.  Arbeitsordner `/tmp/mplus/c2_3/`.  Kennzeichnung: *gemessen* (Lauf genannt), *abgeleitet*, *Annahme*.
-Quelle `mutos_io/cpa/src/m8kboot.mac`, Bauergebnis `mutos_io/cpa/m8kboot.com` (1024 B nach LINKMT-Rundung, eingecheckt), Wachter `tests/test_plus_cpa_lader.py`,
-Debuggerskripte `versuche/dbg/cpa_c2_3_k.dbg`, `cpa_c2_3_voll.dbg` (Platzhalter `@ARBEIT@` usw., der Test setzt sie ein).
+Quelle `mutos-plus/mutos_io/src/m8kboot.mac`, Bauergebnis `mutos-plus/mutos_io/m8kboot.com` (1024 B nach LINKMT-Rundung, eingecheckt), Wachter `tests/test_plus_cpa_lader.py`,
+Debuggerskripte `mutos-plus/versuche/dbg/cpa_c2_3_k.dbg`, `cpa_c2_3_voll.dbg` (Platzhalter `@ARBEIT@` usw., der Test setzt sie ein).
 
-## 1. Erste Sonde: Fenster 4000H-7FFFH unter CP/A (`versuche/plus_cpa/emfenst.mac`)
+## 1. Erste Sonde: Fenster 4000H-7FFFH unter CP/A (`mutos-plus/versuche/cpa/emfenst.mac`)
 
 *Gemessen* (2-Floppy-GIDE-Diskette, `--em em256`): A22 alle Seiten 0FH, PIO A32 wie `TAB_PIO_A/B`, Seiten 4..7 := Attribut 0CH (EM 0000H-3FFFH), `OUT (A9H),38H`, Warten auf PIO A Bit 6,
 4-KB-Muster (`(i + i/256) XOR 5AH`) per `LDIR` nach 4000H, `OUT (A9H),3CH`.  Ergebnis: `d em:0 32` und `cpu u8000` + `d <<0>>%0000 16` zeigen `5A 5B 58 59 5E ...` ab EM 0000H; `em:0FE0` zeigt

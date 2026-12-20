@@ -1,11 +1,11 @@
 # W7b (Plan 52): Grammatik des `as` zurueckgewonnen
 
-Ergebnis: `userspace/as/as.y` (171 Regeln + `$accept`) erzeugt mit dem **Gast-yacc** (SMALL, `erg_yacc.py`) **alle 8 Tabellen wortgleich** zum Original (yyexca 14, yyact 737, yypact 268, yypgo 77, yyr1 172, yyr2 172, yychk 268, yydef 268 Worte).
+Ergebnis: `mutos8000/userspace/as/as.y` (171 Regeln + `$accept`) erzeugt mit dem **Gast-yacc** (SMALL, `erg_yacc.py`) **alle 8 Tabellen wortgleich** zum Original (yyexca 14, yyact 737, yypact 268, yypgo 77, yyr1 172, yyr2 172, yychk 268, yydef 268 Worte).
 Gleiches Ergebnis mit einem Host-V7-yacc (`original/unix-v7/usr/src/cmd/yacc`, `gcc -std=gnu89 -w -DWORD32`, im Scratchpad gebaut, `files`: `PARSER "yaccpar"`).  Ein Gastlauf fuer die Grammatik (plus der einmalige Bau `erg.py bau yacc`).
 
 ## Verfahren (gemessen)
 
-`tools/userspace/as_grammatik.py` (`userspace/as/work/as.raw` aus `pipeline.py holen as`; `--y` schreibt `as.y`; `--check DATEI.c` vergleicht die 8 Tabellen einer yacc-Ausgabe mit dem Original):
+`tools/userspace/as_grammatik.py` (`mutos8000/userspace/as/work/as.raw` aus `pipeline.py holen as`; `--y` schreibt `as.y`; `--check DATEI.c` vergleicht die 8 Tabellen einer yacc-Ausgabe mit dem Original):
 
 * Tabellen aus dem Abbild (Adressen wk_w7a.md).  Schiebeuebergaenge `s --t--> yyact[yypact[s]+t]` mit `yychk[Ziel]==t`; Reduktionen aus `yydef` und `yyexca`.
 * Gotos (`yypgo`) sind nicht pro Zustand ablesbar (Standardziel gilt fuer beliebige Zustaende).  Loesung: Fixpunkt -- ein Goto `p --lhs--> q` wird erst aufgenommen, wenn `p` der Zustand `yyr2` Schritte unter einem Zustand ist, der die Regel reduziert.
@@ -22,7 +22,7 @@ Gleiches Ergebnis mit einem Host-V7-yacc (`original/unix-v7/usr/src/cmd/yacc`, `
 
 ## Dateien
 
-`userspace/as/as.y`; `userspace/as/as_y.c` (Gast-yacc-Ausgabe, von `erg_yacc.py userspace/as/as` als `as.c` erzeugt, hier umbenannt; `as_grammatik.py --check userspace/as/as_y.c` -> 8 x EQUAL); `tools/userspace/as_grammatik.py`.
+`mutos8000/userspace/as/as.y`; `mutos8000/userspace/as/as_y.c` (Gast-yacc-Ausgabe, von `erg_yacc.py mutos8000/userspace/as/as` als `as.c` erzeugt, hier umbenannt; `as_grammatik.py --check mutos8000/userspace/as/as_y.c` -> 8 x EQUAL); `tools/userspace/as_grammatik.py`.
 
 ## Offen
 

@@ -16,7 +16,7 @@ Stand 2026-11-29.  Plan 52, W10.  Vorgaenger: `wk_w10an.md`, `wk_w10u.md` (Lueck
 Beide Regeln feuern im Modell je **genau einmal** in c1; sonst feuern sie nur in `cmp` (R62) und `icheck` (R48).
 
 ## Aenderungen
-1. `userspace/c2/c20.c`, Block `#ifdef C2X_C1` (neue Gruppe, nur Variante `c2xc1`): Tabelle `xc1t` (zwei Fenster fuer die vorhandene Mustermaschine `xmt`/`xm`, wie `xcvt`) und `xc1pass()` als letzter Pass vor `output()`;
+1. `mutos8000/userspace/c2/c20.c`, Block `#ifdef C2X_C1` (neue Gruppe, nur Variante `c2xc1`): Tabelle `xc1t` (zwei Fenster fuer die vorhandene Mustermaschine `xmt`/`xm`, wie `xcvt`) und `xc1pass()` als letzter Pass vor `output()`;
    Schalter `1` in `xparse` (Bit `XRC1` = 0x10 in `xfl3`, `c2.h`), Aufruf in `main`.  Wie `E`/`P` wird der Buchstabe in anderen Varianten **nicht** abgelehnt (kein `xdeny`), damit deren Quelltext/Binaer unveraendert bleibt.
    Kein Haldenzugriff ausser `copy()`/`xins()` (wie die uebrigen Gruppen).  Eigenes Modul war nicht noetig: `as` meldete **kein** `symbol table overflow` (c2xc1 ist kleiner als c2xcv).
 2. `tools/userspace/c2gegen.py`: `VARIANTEN["c2xc1"] = (C2X, C2X_C1)`, `GRUPPENBUCHSTABEN["C2X_C1"] = "1"`, `FLAGBUCHSTABE` R48 = `1` (R62 teilt den Buchstaben), `PROGRAMM_VARIANTE` c1, cmp, icheck -> `c2xc1`.
@@ -49,7 +49,7 @@ Je Art: 52 replace, 25 delete, 9 insert; 23 davon betreffen Datenadressen (`D+..
 Eine Aufteilung Stelle fuer Stelle (welche der 86 durch weitere c2x-Muster, welche durch Quelltext) wurde in diesem Paket **nicht** gemessen.
 
 ## Abnahme (gemessen)
-* `c2gegen.py tokcheck`: OK.  `pytest -q -m "not gast"`: 220 gruen, 3 uebersprungen, 0 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten` gruen: `disks/gebaut` kopiert).
+* `c2gegen.py tokcheck`: OK.  `pytest -q -m "not gast"`: 220 gruen, 3 uebersprungen, 0 rot (`test_bau_alle_kennt_genau_die_fertigen_disketten` gruen: `mutos8000/disks/gebaut` kopiert).
 * 65-Module-Lauf (`c2gegen lauf ... --kurz --s0 --auto --null`; c2xall fuer die uebrigen, c2xcv fuer convert, c2xed fuer ed, c2xc1 fuer cmp, c2xcpp fuer cpp; 46 min): **ohne Schalter 65/65 SAME** (gleich dem ausgelieferten c2); `xpush`: **63/65** gleich, abweichend wie in W10am2 nur `cpp.cpp` (Zeile 259, Modellreihenfolge R102) und `ed.ed` (nur mit `--spezial` gleich); `cmp` (R62, `c2xc1`) EQUAL.
   Der erste Lauf mit c2xall fuer cpp zeigte 62/65 (`cpy`): Fehlbedienung (cpp braucht c2xcpp, wie in W10am2); mit c2xcpp wiederholt = 63/65.
 * **`lauf c1` (c2xc1 gegen Modell auf c1) nicht abgeschlossen**: der Gastlauf `c10.c` (cpp+c0+c1 von Hand) lief nach 20 min noch, abgebrochen.  Die c1-Wirkung von R48/R62 ist stattdessen am echten xcc-Bau belegt (beide Bloecke weg, +4 Befehle gleich).

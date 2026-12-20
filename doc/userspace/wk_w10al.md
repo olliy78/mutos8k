@@ -59,7 +59,7 @@ Anmerkung: die Liste hat 40, nicht 41 Namen; `sync` (ready, W10u/v) wurde nie ge
 
 ## as (Stichprobe)
 * Erster Lauf im frischen Worktree: `Fatal error in /usr/lib/c2x`, `ld:as_code.o: cannot open`, kein Binary (383 s).  Ursache (gemessen): im Worktree fehlte
-  `userspace/as/work/bau/neu_s/` (ignoriertes Verzeichnis); `xcc_je_modul` liest die einfachen `.s` dort, um je Modul die Schalter zu waehlen und `S` fuer `as_code` zu setzen.
+  `mutos8000/userspace/as/work/bau/neu_s/` (ignoriertes Verzeichnis); `xcc_je_modul` liest die einfachen `.s` dort, um je Modul die Schalter zu waehlen und `S` fuer `as_code` zu setzen.
   Ohne das Verzeichnis kam `as_code` ohne `S` und mit allen Modulen unter c2x -- der bekannte Fall (F5, 64-KB-Grenze).  Umgebungsfehler, keine Folge von `x4cnt`.
 * Gegenprobe: ein c2x ohne `x4cnt` (Variante gebaut, 23104 B Datei) loeste das Problem im frischen Worktree **nicht** (Bau haengt, 40 min Limit); also nicht `x4cnt`.
 * Mit kopiertem `neu_s/`: **as** Binary 35330 B (418 s), Text 21596, Befehle **4140 von 5891** gleich, 725 Differenzbloecke -- wie W10ac/W10aj.

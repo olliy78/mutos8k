@@ -1,4 +1,4 @@
-# `kernel/c/tty2.c` auf den Text der Hippe-Sammlung gebracht (AP H6c)
+# `mutos8000/kernel/c/tty2.c` auf den Text der Hippe-Sammlung gebracht (AP H6c)
 
 Stand 2026-10-31.  Vorlage: `original/hippe-v7/usr/sys/dev/tty.c` (SHA-256 `0271a7fab1fa668b13d0f577013fdcd60c28d08ff1a2a4a2c8d23cff81baf937`) der TUHS-Sammlung
 `Research/Torsten_Hippe_v7` ("Hippe-Sammlung" = Name der Sammlung, nicht des Urhebers; `fremd.md` Zuordnungshinweis).  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
@@ -15,7 +15,7 @@ Stand 2026-10-31.  Vorlage: `original/hippe-v7/usr/sys/dev/tty.c` (SHA-256 `0271
 ## Funktionstabelle
 
 Klasse: **identisch** = Vorlagentext, Rundlauf bytegleich; **Vorlagentext, nahe** = Vorlagentext unveraendert, Objektcode weicht durch Eigenheit des Kernel-`c2` ab; **eigen** = ohne Gegenstueck (keine in `tty2.c`).
-Namensspalte "frueher" = bis 2026-10-31 frei vergebener Dekompilatname (gilt auch fuer die Karte `kernel/karte/karte.txt`).
+Namensspalte "frueher" = bis 2026-10-31 frei vergebener Dekompilatname (gilt auch fuer die Karte `mutos8000/kernel/karte/karte.txt`).
 
 | Kernel | Vorlage (= jetziger Name) | frueher | Klasse | Rundlauf | Anmerkung |
 |---|---|---|---|---|---|
@@ -40,7 +40,7 @@ Namensspalte "frueher" = bis 2026-10-31 frei vergebener Dekompilatname (gilt auc
 | 7C90 | `ttread` | `ttread` | Vorlagentext, nahe | 1 von 139 Woertern | siehe unten (3); V7-Form mit `while(...||...)`; vorher 119 von 140 Woertern (`goto`-Form) |
 | 7DA6 | `ttwrite` | `ttwrite` | identisch | gleich | `caddr_t ttwrite`, Schleife `while(u.u_count)` |
 
-Tabellen (Daten 8C9A..8D3A): `maptab` (frueher `ttylcmap`), `cchars` (`ttyctl`), `wchars` (`ttyword`) mit dem Text der Vorlage; `tools/herkunft/tables.py kernel/c/tty2.c original/hippe-v7/usr/sys/dev/tty.c`: alle drei IDENTICAL.
+Tabellen (Daten 8C9A..8D3A): `maptab` (frueher `ttylcmap`), `cchars` (`ttyctl`), `wchars` (`ttyword`) mit dem Text der Vorlage; `tools/herkunft/tables.py mutos8000/kernel/c/tty2.c original/hippe-v7/usr/sys/dev/tty.c`: alle drei IDENTICAL.
 Die Zeichenkette fuer die `LCASE`-Paare (8D52) liegt wie im Kernel hinter den beiden Sprungtabellen (8D3A fuer `ttioccomm`, 8D46 fuer `ttyoutput`).
 
 ### Namensabbildung (Dekompilat -> Vorlage), vollstaendig
@@ -54,7 +54,7 @@ der uebrigen Huellen), siehe `tty.md`.  Namenslaenge: signifikant sind 7 Zeichen
 ## Abweichungen vom Vorlagentext
 
 Nur MUTOS-bedingte Zeilen (im Quelltext erklaert): `CBSIZE 14`/`CROUND 017` (16-Byte-Klistbloecke wie `ureg.c`/`pipe.c`; die Vorlage hat sie in `param.h`), `EXCLOSE 01` (Vorlage: `user.h`), `nldisp` (Variable in `conf.c`
-bei 8882), Include-Reihenfolge ohne Pfade.  Die Vorlage fuehrt `#include "../h/reg.h"`; `kernel/h/reg.h` ist ein Platzhalter.  `t_obuf` (MUTOS-Ausgabepuffer der Leitung) heisst jetzt `t_addr` (Vorlagenname, gleiche Stelle +12).
+bei 8882), Include-Reihenfolge ohne Pfade.  Die Vorlage fuehrt `#include "../h/reg.h"`; `mutos8000/kernel/h/reg.h` ist ein Platzhalter.  `t_obuf` (MUTOS-Ausgabepuffer der Leitung) heisst jetzt `t_addr` (Vorlagenname, gleiche Stelle +12).
 
 ## Funktionen, die nicht bytegleich sind (Wortvergleich gegen `mutos_1216`, `vergleich.py -v`)
 
@@ -73,17 +73,17 @@ Diese vier stehen in `doc/herkunft/daten/rundlauf_soll.txt` als `NAHE`; die 16 a
 
 ## Folgeaenderungen
 
-* `kernel/h/tty.h`: Mitglieder und Konstanten nach `usr/include/sys/tty.h` der Sammlung (`t_rawq`, `t_iproc`, `t_addr`, `t_ispeed`/`t_ospeed`, `t_nldly`..`t_vtdly`, `t_length`, `union { struct tc; struct clist t_ctlq; } t_un` mit `#define tun tp->t_un`,
+* `mutos8000/kernel/h/tty.h`: Mitglieder und Konstanten nach `usr/include/sys/tty.h` der Sammlung (`t_rawq`, `t_iproc`, `t_addr`, `t_ispeed`/`t_ospeed`, `t_nldly`..`t_vtdly`, `t_length`, `union { struct tc; struct clist t_ctlq; } t_un` mit `#define tun tp->t_un`,
   `t_xstate`, `t_lnum`, `t_char`, `t_chan`, `t_linep`; `struct tc`, `struct ttiocb`, `TTIPRI`/`TTOPRI`, `CERASE`..`CBELL`, `TTHIWAT`/`TTLOWAT`/`TTYHOG`, Modus-, Zustands- und `XPAGE..`-Bits, `TIOC*`); **Layout unveraendert** (`tests/test_header_layout.py`:
   die Pruefung versteht jetzt auch `struct tc;` in einer Union).  Die MUTOS-Zusatzfelder `t_ocnt`, `t_hwp`, `t_hwf` stehen unveraendert hinter `t_line` (+36..+3A).  Typ `short` wie in der Sammlung (gleiche Breite wie `int`; `int` aendert den Objektcode nicht).
-* `kernel/h/conf.h`: `struct linesw` mit den V7-Namen `l_open`, `l_close`, `l_read`, `l_write`, `l_ioctl`, `l_rint`, `l_rend`, `l_meta`, `l_start`, `l_modem` (20 Byte wie vorher); `conf.c`: `{ ttyopen, nulldev, ttread, ttwrite, nodev, ttyinput, ttstart, 0, 0, 0 }`.
-* `kernel/c/tty.c`: Aufrufe `ttychars`, `ttstart`, `ttioccomm`; eigene Routine `ttstart` -> `tcstart`; `t_obuf` -> `t_addr`, `t_lstate` -> `t_xstate`, Zustandsbits als Namen (`TTSTOP`, `ASLEEP`, `XPAGE1`).
-* `kernel/karte/{karte,karte_basis}.txt`, `kernel/karte/adressen.txt` (`_nldisp`), `kernel/asm/ref/{mbx,tty,daten}.s` (Referenz-Disassemblat, Marken umbenannt; assembliert weiter bytegleich), `doc/kernel/kernel_namen.md`,
+* `mutos8000/kernel/h/conf.h`: `struct linesw` mit den V7-Namen `l_open`, `l_close`, `l_read`, `l_write`, `l_ioctl`, `l_rint`, `l_rend`, `l_meta`, `l_start`, `l_modem` (20 Byte wie vorher); `conf.c`: `{ ttyopen, nulldev, ttread, ttwrite, nodev, ttyinput, ttstart, 0, 0, 0 }`.
+* `mutos8000/kernel/c/tty.c`: Aufrufe `ttychars`, `ttstart`, `ttioccomm`; eigene Routine `ttstart` -> `tcstart`; `t_obuf` -> `t_addr`, `t_lstate` -> `t_xstate`, Zustandsbits als Namen (`TTSTOP`, `ASLEEP`, `XPAGE1`).
+* `mutos8000/kernel/karte/{karte,karte_basis}.txt`, `mutos8000/kernel/karte/adressen.txt` (`_nldisp`), `mutos8000/kernel/asm/ref/{mbx,tty,daten}.s` (Referenz-Disassemblat, Marken umbenannt; assembliert weiter bytegleich), `doc/kernel/kernel_namen.md`,
   `doc/kernel/gesamtbau_adressen.txt`, `tools/herkunft/tables.py` (nimmt beide Tabellennamen), `tests/test_header_layout.py`, `doc/herkunft/daten/rundlauf_soll.txt` (`tcstart`; 20 Zeilen `tty2`).
 * **Namensabbildung im Gesamtbau:** `tools/kernel/gesamtbau.py` bildet C-Namen ueber die Marken `/* KERNEL xxxx */` im Quelltext auf Adressen ab (`funktionen_aus_quelle`, Symbol = `"_" + Name`, auf 8 Zeichen gekuerzt) und
-  liest zusaetzlich `kernel/karte/karte.txt` (`name ADRESSE _NAME`) fuer die Namen, die der aus dem Original-Abbild uebernommene Rest benutzt.  Die Umbenennung musste daher an **beiden** Stellen stattfinden (Quelltext und Karte),
+  liest zusaetzlich `mutos8000/kernel/karte/karte.txt` (`name ADRESSE _NAME`) fuer die Namen, die der aus dem Original-Abbild uebernommene Rest benutzt.  Die Umbenennung musste daher an **beiden** Stellen stattfinden (Quelltext und Karte),
   sonst haengen die aus dem Abbild disassemblierten Funktionen an den alten Namen.  Eine Alias-Abbildung war nicht noetig.
-* `kernel/c/varianten/var7d*.c` (Wegwerf-Probedateien) benutzen die alten Mitgliedsnamen und uebersetzen mit dem neuen `tty.h` nicht mehr; sie sind nicht Teil des Baus (`kernel/c/varianten/README.md`).
+* `mutos8000/kernel/c/varianten/var7d*.c` (Wegwerf-Probedateien) benutzen die alten Mitgliedsnamen und uebersetzen mit dem neuen `tty.h` nicht mehr; sie sind nicht Teil des Baus (`mutos8000/kernel/c/varianten/README.md`).
 
 ## Aenderung an `tools/kernel/gesamtbau.py` (noetig geworden)
 

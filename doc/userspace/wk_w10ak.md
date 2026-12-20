@@ -42,7 +42,7 @@ bytegleich (+4 B, zwei fehlende `r0`-Wiederverwendungen, R38).  Regression ohne 
   convert getrennt mit `c2xcv_c2.bin`): **ohne Schalter 65/65**; `xpush --extra R3,R33,R39` 61/65 (c21, cpp, ed, passwd),
   mit `R69` zusaetzlich **62/65** (c21, cpp, ed).
 * `tokcheck` OK; `pytest -m "not gast"` gruen bis auf `test_bau_alle_kennt_genau_die_fertigen_disketten` (Worktree ohne
-  `disks/gebaut`, Umgebung).
+  `mutos8000/disks/gebaut`, Umgebung).
 
 ## Budget
 c2x-Baeue: Agent 4 (c2x, c2xcv, c2xall zweimal), Hauptsitzung 6 (alle Varianten nach der Ruecknahme).  65-Module-Laeufe 2

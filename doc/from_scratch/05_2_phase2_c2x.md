@@ -5,11 +5,11 @@
 `c2` ist der Peephole-Optimierer des MUTOS-`cc`.  Der ausgelieferte `c2` erzeugt fuer manche Programme Code, der sich vom
 Original-Programmcode in Einzelheiten der Blockanordnung unterscheidet.  Das Projekt hat das mit **Regeln** (R1..R133, Plan 52)
 modelliert; sie stecken in Varianten von `c2`, die `xcc -X<Buchstaben>` waehlt.  Jede Variante ist ein `c2` mit anderen
-Defines, gebaut aus den c2-Quellen (`userspace/c2/work/var/VAR`, erzeugt von `c2gegen.py var`).
+Defines, gebaut aus den c2-Quellen (`mutos8000/userspace/c2/work/var/VAR`, erzeugt von `c2gegen.py var`).
 
 Die Varianten sind also **selbst Programme**, und sie werden im Gast gebaut -- mit dem **Original-`cc`** und dem
 **Original-`/usr/lib/c2`** (also ohne `xcc`).  Ergebnis jeder Variante ist `o/c2` auf ihrer eigenen Variantendiskette V,
-und es ist byteidentisch mit `userspace/c2/work/bau/VAR_c2.bin`.
+und es ist byteidentisch mit `mutos8000/userspace/c2/work/bau/VAR_c2.bin`.
 
 ## Welche Varianten
 
@@ -78,11 +78,11 @@ W9c2d nennt als Spanne 8-17 min; im Volllauf (6 parallele Boots) Wand 606-1065 s
 Im Gast: `ls -l /tmp/o/c2` und `ls -l /tmp/o/c2.err` (Laenge 0).  Auf dem Wirt:
 
 ```
-python3 -I tools/userspace/w9c.py variante c2xc1       # baut, vergleicht o/c2 mit userspace/c2/work/bau/c2xc1_c2.bin
+python3 -I tools/userspace/w9c.py variante c2xc1       # baut, vergleicht o/c2 mit mutos8000/userspace/c2/work/bau/c2xc1_c2.bin
 ```
 
 oder nur der Vergleich (*abgeleitet*): `k1520disktool get lauf_instage_var_c2xc1/work.hfe o/c2 --to ORDNER`, dann `cmp`
-mit `userspace/c2/work/bau/c2xc1_c2.bin` (der Pfad kommt aus `c2gegen.c2x_bin(VAR)`).
+mit `mutos8000/userspace/c2/work/bau/c2xc1_c2.bin` (der Pfad kommt aus `c2gegen.c2x_bin(VAR)`).
 
 **Wirtweg der Uebergabe**: nicht noetig; `o/c2` bleibt auf V und wird in den Phasen 4-6 per `cat` auf `/tmp/c2x` geholt (4.4).
 

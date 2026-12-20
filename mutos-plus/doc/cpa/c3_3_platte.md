@@ -1,9 +1,9 @@
 # C3.3 `mutoscpa`: Plattenweg ueber das BIOS (Plan 48)
 
 **Stand: erledigt** (Abnahme erreicht), 2026-11-18.  Arbeitsordner `/tmp/mplus/c3_3/`.  Kennzeichnung: *gemessen* (Lauf genannt), *abgeleitet*, *Annahme*.
-Quelle `mutos_io/cpa/src/mutoscpa.mac` (`PLATTE` ... `V_K`), Bauergebnis `mutos_io/cpa/mutoscpa.bin` (4608 B, Abbild 14 696 B unveraendert),
+Quelle `mutos-plus/mutos_io/src/mutoscpa.mac` (`PLATTE` ... `V_K`), Bauergebnis `mutos-plus/mutos_io/mutoscpa.bin` (4608 B, Abbild 14 696 B unveraendert),
 Waechter `tests/test_plus_cpa_io.py` (schnell: kein UDOS-Plattenweg; `gast`: Boot bis `login:` mit beiden Wurzeln), Debuggerskripte
-`versuche/dbg/cpa_c3_3_boot.dbg` (CP/A-Fassung) und `cpa_c3_3_udos.dbg` (Vergleichslauf UDOS).
+`mutos-plus/versuche/dbg/cpa_c3_3_boot.dbg` (CP/A-Fassung) und `cpa_c3_3_udos.dbg` (Vergleichslauf UDOS).
 
 ## 1. Erste Sonde: voller ISR neben `READ` (gemessen)
 
@@ -59,7 +59,7 @@ die Zahlen unten stammen aus den Laeufen `p7` (`root_mfm`) und `p8` (`root_8x512
   **sonst kein Sektor geaendert**; `root_8x512` je ein 512-B-Sektor an Zylinder 2 und 32 (`bn=10` und `bn=250`) komplett gleich (4 Saetze `C = 0,0,0,1`).
 * **Anmeldung/OFF:** Der DPB der leeren `/tmp`-Diskette (`create --fs mutos8k_26x128_mfm`), der Wurzel und der leeren `/mnt`-Diskette ist im Gast identisch (SPT 26, OFF 2; `RDTEST B 1 2`, `/tmp/mplus/c3_3/dpb/`):
   die Formaterkennung raet auch fuer die leere Diskette richtig (*gemessen*).  rk0/rk1/rk3 wurden in diesem Schritt noch nicht gemountet (Tastatur kommt erst in C3.4).
-* `python3 -I mutos_io/cpa/build.py --check` -> 0; Schnelltests gruen (`K1520EMU=/nonexistent python3 -m pytest -q tests`, bekannt rot und unabhaengig: `test_bau_alle_kennt_genau_die_fertigen_disketten`).
+* `python3 -I mutos-plus/mutos_io/build.py --check` -> 0; Schnelltests gruen (`K1520EMU=/nonexistent python3 -m pytest -q tests`, bekannt rot und unabhaengig: `test_bau_alle_kennt_genau_die_fertigen_disketten`).
 
 ## 4. Auffaelligkeiten und Grenzen
 

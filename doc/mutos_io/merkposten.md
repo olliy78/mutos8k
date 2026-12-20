@@ -1,13 +1,13 @@
 # Merkposten mutos_io (Entwurf 40)
 
-Vor Arbeiten an `mutos_io/` lesen.  Weg und Werkzeuge: `mutos_io/README.md`; Semantik: `mutos_io_analyse.md`.
+Vor Arbeiten an `mutos_io/` lesen.  Weg und Werkzeuge: `mutos8000/mutos_io/README.md`; Semantik: `mutos_io_analyse.md`.
 
 1. **`src/mutosio.mac` ist der Master**, nicht die Karte und nicht die Datei auf der Diskette.  Die Karte (`karte.txt`) belegt nur den Ausgangsstand.
    Wächter: `cli_mutosio_bin_passt_zur_quelle` (eingechecktes `mutosio.bin` == Bau), `cli_mutosio_gleicht_dem_archiv` (Erstbau == Archivdatei und -`.fileinfo`,
    Variante `K8X512` == `mutos_patch io-8x512`), `py_mutos_io_pipeline` (Änderung -> Diskette -> Bildschirm).
 2. **Segmentlängen stehen nur in der `.fileinfo`.**  Die Datei ist Segment für Segment auf 256 Byte mit FFH gefüllt (`SEGnnnnE`-Marken).  Wer Code einfügt, ändert `segs=`,
    `segment=`, `zusatz=` - `ladediskette.py` rechnet sie aus dem M80-Listing; HIGH in `mem=` (CB68) darf nicht unter das Segmentende fallen (Abbruch).
-3. **Bei jeder Änderung `mutosio.bin` neu einchecken**, sonst `build.py --check` rot (gewollt).  Das Archiv-Original bleibt unverändert; ausgelieferte Disketten (`disks/gebaut/`)
+3. **Bei jeder Änderung `mutosio.bin` neu einchecken**, sonst `build.py --check` rot (gewollt).  Das Archiv-Original bleibt unverändert; ausgelieferte Disketten (`mutos8000/disks/gebaut/`)
    erst mit `bau_alle.py` neu bauen, wenn die Änderung ausgeliefert werden soll.
 4. **Kein Byte ohne Nachweis ändern, das ein Patch (`mutos_patch.py`) kennt:** die Patchlisten sind die Beschreibung der bisher gemessenen Änderungen; neue Varianten als `IF`-Zweig +
    Gleichheitsbeweis gegen den Patch (Muster `K8X512`).

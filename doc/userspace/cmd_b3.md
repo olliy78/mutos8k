@@ -11,11 +11,11 @@ Befehle:
     python3 -I tools/userspace/pipeline.py holen mkfs ; ... karte mkfs --ablegen
     python3 -I tools/userspace/libc_alt.py members mkfs && ... quelle mkfs && ... bau mkfs      # Gast, ~40 s
     python3 -I tools/userspace/pipeline.py alles mkfs --c2emu --libc alt --ist neu_c2_s         # "=> BYTE-IDENTICAL"
-    cmp userspace/mkfs/work/bau/neu_c2_s.bin userspace/mkfs/work/mkfs.orig                      # ohne Ausgabe
+    cmp mutos8000/userspace/mkfs/work/bau/neu_c2_s.bin mutos8000/userspace/mkfs/work/mkfs.orig                      # ohne Ausgabe
 
 ## Quelle: V7 `mkfs.c` und Abweichungen (alle im Quelltext mit `/* Differs from V7: ... */` markiert)
 
-`diff original/unix-v7/usr/src/cmd/mkfs.c userspace/mkfs/mkfs.c` zeigt nur diese Stellen.
+`diff original/unix-v7/usr/src/cmd/mkfs.c mutos8000/userspace/mkfs/mkfs.c` zeigt nur diese Stellen.
 
 1. **Include-Zeilen**: `/usr/include` der Diskette hat kein `sys/param.h ino.h inode.h filsys.h fblk.h dir.h`; die V7-Header liegen flach auf `/mnt`
    (`PROGRAMME`-Headerliste), der Quelltext schreibt `"param.h"` usw. (`-I/mnt` kennt keine Unterverzeichnisse, wie bei `pwd`/`rmdir`/`ls`).
@@ -34,7 +34,7 @@ Der Zusatz `struct inode *mpxip;` aus `inode.h` liegt im BSS (BSS-Groesse stimmt
 
 ## libc-Teil
 
-`libc_alt.py members mkfs` (27 Glieder, `userspace/libc_alt/mkfs.members`, Archiv `.../mkfs/libc_alt.a`): `A` aus dem init-Archiv, `S` ausgelieferte `libc.a`
+`libc_alt.py members mkfs` (27 Glieder, `mutos8000/userspace/libc_alt/mkfs.members`, Archiv `.../mkfs/libc_alt.a`): `A` aus dem init-Archiv, `S` ausgelieferte `libc.a`
 (`fopen filbuf findiop`), `G` Lueckenglieder aus dem Original-Abbild (`endopen` 294 B, `atoi` 114 B, `l3` = `ltol3`/`l3tol` 136 B, **`doprnt` 474 B**).
 Rundlauf `libc_alt.py bau mkfs`: 0 Glieder abweichend.  Der Libc-Teil belegt keine Herkunft (README, Punkt 5).
 
@@ -71,7 +71,7 @@ Sechs der Regeln (R52, R54, R56-R59) haben **eine** Stelle: kaum mehr als ein be
 ## Ergebnis
 
 `alles mkfs --c2emu --libc alt --ist neu_c2_s`: **8390 von 8390 Byte gleich**, Kopf gleich, Eigencode 1327 von 1327 Befehlen, Libc-Teil 1118 von 1118.
-`cmp userspace/mkfs/work/bau/neu_c2_s.bin userspace/mkfs/work/mkfs.orig`: gleich.
+`cmp mutos8000/userspace/mkfs/work/bau/neu_c2_s.bin mutos8000/userspace/mkfs/work/mkfs.orig`: gleich.
 
 ## Regressionslauf
 

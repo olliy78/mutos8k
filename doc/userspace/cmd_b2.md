@@ -29,11 +29,11 @@ Alle Abweichungen vom V7-Text stehen im Quelltext mit `/* Differs from V7: ... *
 
 ## libc-Teil
 
-`userspace/libc_alt/{ncheck,icheck}.members`, Archive `userspace/libc_alt/{ncheck,icheck}/libc_alt.a`; Glieder `atol`, `l3` als G (je 136 B), sonst A/S.
+`mutos8000/userspace/libc_alt/{ncheck,icheck}.members`, Archive `mutos8000/userspace/libc_alt/{ncheck,icheck}/libc_alt.a`; Glieder `atol`, `l3` als G (je 136 B), sonst A/S.
 Rundlauf `libc_alt.py bau`: 0 Glieder abweichend.  Behelfe (Handeingriffe):
 * `doprnt` ist hier die kuerzere Fassung (`LD R4,R2` statt `EXTSL RQ4`, 474 B statt 472), Quelle S; die `code=`-Eintraege der Sprungtabelle mussten um 2 verschoben werden
   (`ncheck`: `089C,08A2,08B8`; `icheck`: `0CCC,0CD2,0CE8`), sonst meldet `libc_alt.py quelle` Datenworte im Code.
-* `userspace/ncheck/k.txt`: falschen vorgeschlagenen Eintrag `code 1000` (mitten in `realloc`) entfernt.
+* `mutos8000/userspace/ncheck/k.txt`: falschen vorgeschlagenen Eintrag `code 1000` (mitten in `realloc`) entfernt.
 
 ## Neue c2-Regeln (`uspace.c2_emu_s`, Modell des alten c2, kein Lauf desselben; je Regel nur wenige Stellen = schwach belegt)
 

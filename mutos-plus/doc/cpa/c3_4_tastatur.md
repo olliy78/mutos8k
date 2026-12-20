@@ -1,7 +1,7 @@
 # C3.4 `mutoscpa`: Tastatur (E6d), Diskettenwechsel, Abnahme C3 (Plan 48)
 
 **Stand: erledigt** (Abnahme erreicht nach Abhilfe, Entscheidung der leitenden Sitzung: bleibt im Rahmen von E6), 2026-11-18.  Arbeitsordner `/tmp/mplus/c3_4/` (Laeufe `r5/betrieb`, `r6/wechsel`, `exp/*`).
-Abweichungszeile C3.4 in `doc/plus/abweichungen.md`.  Kennzeichnung: *gemessen* / *abgeleitet*.
+Abweichungszeile C3.4 in `mutos-plus/doc/abweichungen.md`.  Kennzeichnung: *gemessen* / *abgeleitet*.
 
 ## 1. Umbau (Quelle `mutoscpa.mac`, `mutoscpa.bin` neu gebaut, Abbild 14 696 B)
 * `ISR_TAKT` ruft `TASTE_BIOS` (`PUSH IY`, `CONST`, bei Taste `CONIN`, Code 00H = keine) und legt den Code in `QUEUE_TASTE`, Klasse 4 (wie vorher `TASTE_LESEN`).
@@ -11,8 +11,8 @@ Abweichungszeile C3.4 in `doc/plus/abweichungen.md`.  Kennzeichnung: *gemessen* 
 ## 2. Gemessen
 * **Boot bis `#`** mit `root_mfm` in C:, `ls -l /` vollstaendig, `cp` nach `/tmp` (t1 8260 B, t2 71 914 B) und auf die Wurzel (r1), `sync`: die Dateien sind auf dem Host (`k1520disktool get`) gleich den Originalen.
 * **BIOS-Codes** (Haltepunkt nach `CONIN`): ^D 04, ^C 03, ^U 15, ^Z 1A, ^\ 1C, BS 08, Buchstaben unveraendert; CR kommt als Zeilenende an.  ^C beendet `cat`, ^\ meldet `Quit - core dumped`, ^U loescht die Zeile, BS loescht nach `stty erase '^h'` (Datei `abcd`).
-  **Abweichung vom Planwortlaut:** der Plan nennt ^D als Dateiende; der Kernel hat EOT = ^Z (`kernel/h/tty.h` `CEOT` 032), die Tests verwenden ^Z.  Loeschzeichen ist DEL (7FH).  Der Emulator-Befehl `keys` kann 7FH nicht einspeisen (die Taste verpufft, Haltepunkt nie getroffen): DEL ist **ungeprueft** (Merkposten `~/projects/a5120emu/doc/merkposten/keys_del_7f.md`, uncommittet); der BS-Test genuegt fuer die Abnahme.
-* **Diskettenwechsel im Betrieb: direkt, ohne Rueckfall.**  `versuche/dbg/cpa_c3_4_wechsel.dbg` (`tests::test_wechsel_c3_4`, bestanden): `mount rk3`, `ls /mnt`/`cat` = `FIRST-DISK`, `umount`, `eject D`/`mount D d1`, `mount`, `ls`/`cat` = `SECOND-DISK`, wieder zurueck = `FIRST-DISK`; keine Plattenfehler.  Die Anmeldung nur nach der Bedienmaske genuegt.
+  **Abweichung vom Planwortlaut:** der Plan nennt ^D als Dateiende; der Kernel hat EOT = ^Z (`mutos-plus/kernel/h/tty.h` `CEOT` 032), die Tests verwenden ^Z.  Loeschzeichen ist DEL (7FH).  Der Emulator-Befehl `keys` kann 7FH nicht einspeisen (die Taste verpufft, Haltepunkt nie getroffen): DEL ist **ungeprueft** (Merkposten `~/projects/a5120emu/doc/merkposten/keys_del_7f.md`, uncommittet); der BS-Test genuegt fuer die Abnahme.
+* **Diskettenwechsel im Betrieb: direkt, ohne Rueckfall.**  `mutos-plus/versuche/dbg/cpa_c3_4_wechsel.dbg` (`tests::test_wechsel_c3_4`, bestanden): `mount rk3`, `ls /mnt`/`cat` = `FIRST-DISK`, `umount`, `eject D`/`mount D d1`, `mount`, `ls`/`cat` = `SECOND-DISK`, wieder zurueck = `FIRST-DISK`; keine Plattenfehler.  Die Anmeldung nur nach der Bedienmaske genuegt.
 * **Lange Tastenfolge** (5 x 40 Zeichen mit allen Zeichen der Gastskripte, `cat >/tmp/k`, Host-Vergleich):
   ohne Last **gleich** (`exp/none`); mit `ls -lR /usr >/dev/null &` **verschieden** (`exp/ls`), mit Dauerlast `cat /usr/lib/libc.a` ebenso; die gleiche Folge mit dem **UDOS-Weg** (Originalladediskette, `exp/udos`, `ls`-Last) **gleich**.
   Es fehlen Bloecke von rund 40 Zeichen (z. B. `...fmt` dann `-:bipw3...`), dazu verlorene ganze Zeilen.

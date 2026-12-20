@@ -1,8 +1,8 @@
 # Segment 0: dev0-Pruefung und Studie weiterer Einsparungen (Plan 62, Entscheidung des Projektinhabers 2026-12-16)
 
-Stand 2026-12-16.  Bezug: `doc/plan/62_kernel_optimierung.md` §7 (Entscheidung), `doc/plus/kopt.md` §1.3, `doc/plus/speicher_seg0.md` §8 (Reserve nach Plan 64: 3 210 B).
-Referenzkernel: `disks/gebaut/mutos_1216.plus-u3` (sha256 `54d3dfc0...0088`, Text + Daten 38 688 B = 9720H, BSS bis D8AC); der Bau aus dem Quellstand `65d732f` liefert ihn **bitgleich**
-zurueck (`versuche/plus_seg0/bau_variante.py base`, gemessen 2026-12-16).  Kennzeichnung: *gemessen* (mit Lauf/Befehl), *abgeleitet* (aus Quelle gelesen), *Annahme*, *Schaetzung*.
+Stand 2026-12-16.  Bezug: `doc/plan/62_kernel_optimierung.md` §7 (Entscheidung), `mutos-plus/doc/kopt.md` §1.3, `mutos-plus/doc/speicher_seg0.md` §8 (Reserve nach Plan 64: 3 210 B).
+Referenzkernel: `mutos-plus/disks/gebaut/mutos_1216.plus-u3` (sha256 `54d3dfc0...0088`, Text + Daten 38 688 B = 9720H, BSS bis D8AC); der Bau aus dem Quellstand `65d732f` liefert ihn **bitgleich**
+zurueck (`mutos-plus/versuche/seg0/bau_variante.py base`, gemessen 2026-12-16).  Kennzeichnung: *gemessen* (mit Lauf/Befehl), *abgeleitet* (aus Quelle gelesen), *Annahme*, *Schaetzung*.
 **Es wurde nichts am Kernel geaendert**; Messvarianten entstehen aus einer Kopie des Quellstands (`git archive`) im Arbeitsordner `work/seg0studie/` und werden nicht eingecheckt.
 
 ## 0. Kurzfassung
@@ -19,13 +19,13 @@ zurueck (`versuche/plus_seg0/bau_variante.py base`, gemessen 2026-12-16).  Kennz
 
 ## 1. Teil A: braucht der Plus-Kernel dev0?
 
-### 1.1 Was dev0 ist (*abgeleitet* aus `kernel/c/dev0.c`, `doc/herkunft/dev0.md`)
+### 1.1 Was dev0 ist (*abgeleitet* aus `mutos-plus/kernel/c/dev0.c`, `doc/herkunft/dev0.md`)
 
 Treiber fuer **Major 0** (Blockgeraet `bdevsw[0]` = `fd`) und **cdevsw[10]** (`fd` roh): ein Diskettenlaufwerk (`fdu[1]`), angesprochen ueber die Mailbox der U880-Seite (Klasse 3 = "Roh-Floppy",
 `mapalloc(mp, 6)`, Zustand in `fdu` D566-Block, Nachricht `fdmbx`, Zwischenpuffer `fdbuf`).  Der Aufbau folgt einem Bandlaufwerkstreiber (V7 `tm.c`: `fdopen`, `fdclose`, `fdsub` = Kommando mit Wartezeit,
 `fdstrategy`, `fdstart` mit Wiederholungen und Positionierung, `fdintr`, `fdadj` = Blocknummer nach Suchfehler, `fdread`/`fdwrite` ueber `physio`, `fdphys`); `fdioctl` (BSD-artig) ist im Plus-Kernel schon
 herausgenommen (`conf.c`: `FDIOCTL nodev`, Plan 57 F4).  Der Treiber wird **ohne `-O`** gebaut (Rekonstruktion des Originals, `mk1`: `cc -DPLUSCFG`).
-Einsprung von aussen: PSA-Vektor 1AH -> Stummel `L0276` in `low.s:177` (`push @r15,#_fdintr`), die Tabellenzeilen `bdevsw[0]`, `cdevsw[10]` (`kernel/conf/conf.c`), nichts sonst
+Einsprung von aussen: PSA-Vektor 1AH -> Stummel `L0276` in `low.s:177` (`push @r15,#_fdintr`), die Tabellenzeilen `bdevsw[0]`, `cdevsw[10]` (`mutos-plus/kernel/conf/conf.c`), nichts sonst
 (`rg` ueber `kernel/`: `fdtab`, `rfdbuf`, `fdopen` ... nur dort; `rfdbuf` steht zusaetzlich als `cf_ceac` am Ende der Zeigertabelle `cf_nlist`, die `ps`/`pstat` lesen: Index 21, von keinem der beiden gelesen --
 `ps.c` nutzt `nl[19]`, `nl[20]`, `pstat.c` `nl[18]`).
 
@@ -33,23 +33,23 @@ Einsprung von aussen: PSA-Vektor 1AH -> Stummel `L0276` in `low.s:177` (`push @r
 
 | Weg | Wer ruft ihn? | Beleg |
 |---|---|---|
-| `open` eines Blockknotens (b, 0, n) -> `fdopen`/`fdstrategy`/`fdstart` | nur ein Knoten, den jemand per `mknod` anlegt | *gemessen*: kein Knoten `fd*`/`rfd*` auf einer der 24 ausgelieferten/gebauten Disketten (`k1520disktool ls` ueber `a5120_16_MUTOS/*mutos8000*`, `disks/original`, `disks/gebaut`; `/dev` der Wurzel: console, kmem, lp, lp0, mem, null, rk0-3, rlp, rlp0, rrk0-3, swap, tty, tty1) |
+| `open` eines Blockknotens (b, 0, n) -> `fdopen`/`fdstrategy`/`fdstart` | nur ein Knoten, den jemand per `mknod` anlegt | *gemessen*: kein Knoten `fd*`/`rfd*` auf einer der 24 ausgelieferten/gebauten Disketten (`k1520disktool ls` ueber `a5120_16_MUTOS/*mutos8000*`, `mutos8000/disks/original`, `mutos-plus/disks/gebaut`; `/dev` der Wurzel: console, kmem, lp, lp0, mem, null, rk0-3, rlp, rlp0, rrk0-3, swap, tty, tty1) |
 | `open` eines Zeichenknotens (c, 10, n) -> `fdread`/`fdwrite`/`physio` | ebenso | ebenso; Wurzel Typ 1 im Gast (`ls -l /dev`, `dev0_probe`) und Typ 2 (Abbild `root_8x512`) auf dem Host geprueft; die zur Testzeit gebaute Wurzel Typ 3 (WEGA-Abbild) **nicht** |
 | `mount`/`umount` auf fd | nichts (Mount-Tabelle kennt nur rk) | *abgeleitet*: `mount` kennt nur Blockgeraete mit Eintrag in `bdevsw`; `mkfs /tmp/fd0 8` -> `cannot open` (§1.4) |
-| `format` (Plan 57 F5) | nutzt `/dev/rrk<n>` (cdev 13) und `rkioctl`, **nicht** dev0 | *abgeleitet*: `userspace/ergaenzung/format`, `conf.c` (`RKIOCTL`); `ioctl` an cdev 10 ist `nodev` |
-| `dd`, `mkfs`, `fsck`/`icheck`, `mount` der Tests | alle auf `rk`/`rrk` | *gemessen*: `rg -n "rfd\|/dev/fd\|fd0"` ueber Quellen, Tests, `tools/`, `userspace/`: Treffer nur in `doc/herkunft/*`, `versuche/gast_h9` (H9-Experimente) und `kernel/` |
-| Test `test_plus_cpa*` (203 Tests), Plan-60-Katalog (83 Tests) | kein Test oeffnet Major 0 / cdev 10 | *gemessen*: wie oben; Stufe 1-3 und `test_plus_cpa*` liefen am Kernel `plus-m0b` gruen, ohne dev0 je zu treffen (`fdintr` hat keinen Aufruf, `kernel/abdeckung`: "never reached in the run") |
+| `format` (Plan 57 F5) | nutzt `/dev/rrk<n>` (cdev 13) und `rkioctl`, **nicht** dev0 | *abgeleitet*: `mutos-plus/userspace/ergaenzung/format`, `conf.c` (`RKIOCTL`); `ioctl` an cdev 10 ist `nodev` |
+| `dd`, `mkfs`, `fsck`/`icheck`, `mount` der Tests | alle auf `rk`/`rrk` | *gemessen*: `rg -n "rfd\|/dev/fd\|fd0"` ueber Quellen, Tests, `tools/`, `userspace/`: Treffer nur in `doc/herkunft/*`, `mutos8000/versuche/gast_h9` (H9-Experimente) und `kernel/` |
+| Test `test_plus_cpa*` (203 Tests), Plan-60-Katalog (83 Tests) | kein Test oeffnet Major 0 / cdev 10 | *gemessen*: wie oben; Stufe 1-3 und `test_plus_cpa*` liefen am Kernel `plus-m0b` gruen, ohne dev0 je zu treffen (`fdintr` hat keinen Aufruf, `mutos8000/kernel/abdeckung`: "never reached in the run") |
 | Interrupt `fdintr` (Vektor 1AH) | nur nach einem Klasse-3-Auftrag der U880-Seite, den nur dev0 erzeugt | *abgeleitet*; H9 V6 (`doc/herkunft/gastversuche.md`) zaehlte 0 Treffer ohne Floppyzugriff |
 
 ### 1.3 Die Gegenstelle
 
-* **`mutoscpa` (CP/A):** Klasse 3 `ROH` ist ein **Stummel** (`mutos_io/cpa/src/mutoscpa.mac:1404`): "never used in operation; STUB since C3.2".  Jede Anforderung wird sofort mit Status `C1` und Zaehler 0 beantwortet
+* **`mutoscpa` (CP/A):** Klasse 3 `ROH` ist ein **Stummel** (`mutos-plus/mutos_io/src/mutoscpa.mac:1404`): "never used in operation; STUB since C3.2".  Jede Anforderung wird sofort mit Status `C1` und Zaehler 0 beantwortet
   (`LD (IX+9),0C1H` ... `JP ENDE_WIEDER`).  Die Abweichung F4 (`abweichungen.md`) nennt `fdioctl` deshalb "ohne Gegenstelle".  *Abgeleitet*: unter CP/A kann dev0 nie etwas anderes als einen Fehler liefern.
-* **`mutosio` (UDOS-Start):** Klasse 3 `ROH` (`mutos_io/src/mutosio.mac:1078`) ist ausgefuehrt, schreibt aber einen Kommandoblock bei 01B5H (liegt "am A5120 im UDOS-Nukleus") und startet den Port 1CH (am
+* **`mutosio` (UDOS-Start):** Klasse 3 `ROH` (`mutos8000/mutos_io/src/mutosio.mac:1078`) ist ausgefuehrt, schreibt aber einen Kommandoblock bei 01B5H (liegt "am A5120 im UDOS-Nukleus") und startet den Port 1CH (am
   A5120 unbelegt; "Vermutlich Rest einer anderen Floppy-Hardware"; "im Betrieb NIE benutzt").  Gemessen im Original (H9 V6, `gastversuche.md`): ein Auftrag je `dd`, `C2` nach Zeitablauf, dann `F7`,
   Konsole `tm0: bn = 0 0 old er = F7 err stat = F7`, kein Haenger.
 
-### 1.4 Messung heute (*gemessen*, 2026-12-16, Kernel `plus-u3`, `versuche/plus_seg0/dev0_probe.py cpa|udos`)
+### 1.4 Messung heute (*gemessen*, 2026-12-16, Kernel `plus-u3`, `mutos-plus/versuche/seg0/dev0_probe.py cpa|udos`)
 
 Die Knoten wurden im Gast mit `mknod /tmp/fd0 b 0 0` und `mknod /tmp/rfd0 c 10 0` angelegt (die Befehle gibt es nur auf der Befehlsdiskette).  Zeiten sind Unterschiede des Gast-`date` zwischen zwei Befehlen
 und **enthalten den festen Anteil des Testrahmens** (Tippen, Warten auf die Endemarke: 45..80 s Gastzeit je Befehl, auch bei einem sofort scheiternden Befehl, siehe Spalte "ohne dev0"); nur der Unterschied zaehlt.
@@ -118,7 +118,7 @@ Lage des festen Blocks (`BSS_GRENZE` rueckt um 54 B nach oben).
 Aus den Modulen (`kopt.md` §1.2): `tty2` 4 314, `sys1` 2 708, `bio` 2 392, `slp` 2 086, `dev0` 1 946, `fpemu` 1 968, `low` 1 676, `iget` 1 538, `sig` 1 512, `rk` 1 478 ... Die 15 groessten Funktionen belegen
 9 560 B (`ttyinpu` 916, `getxfil` 812, `exece` 778, `namei` 768, `ttiocco` 742, `trap` 720, `bmap` 616, `newproc` 596).
 
-### 2.2 Messung: Hoechstbelegung der Tabellen unter Last (*gemessen*, `versuche/plus_seg0/tabellen_last.py`)
+### 2.2 Messung: Hoechstbelegung der Tabellen unter Last (*gemessen*, `mutos-plus/versuche/seg0/tabellen_last.py`)
 
 Verfahren: die Tabellen (`proc`, `inode`, `file`, `text`, `coremap`, `swapmap`) werden aus dem EM-Speicher des Gastes in dichter Folge abgezogen (je Marke 6..70 Abzuege, Takt 15..150 Mio. Zyklen) und
 auf dem Host ausgezaehlt (`p_stat != 0`, `i_count != 0`, `f_count != 0`, `x_iptr != 0`, belegte Eintraege der Karten).  Adressen aus dem Kernelabbild (nlist hinter dem Wort bei 023CH, BSS-Reihenfolge).
@@ -191,13 +191,13 @@ Summe Nr. 1-4 (ohne Compilerarbeit): **~2,5 KB**; mit Nr. 5 **~3,5 KB**; mit Nr.
   solcher Last kann hoeher liegen; Nr. 12 darf ohne M9 nicht umgesetzt werden.
 * Aufwand und Risiko der Ideen 2, 7, 8, 11, 13 sind **Schaetzungen**; keine davon wurde gebaut.  Idee 2: ob `ld` die Startfunktionen hinter `daten.o` zusammenhaengend ablegt (Linkreihenfolge), ist ungeprueft;
   die Gesamtgroesse 1 010..1 056 B liegt knapp ueber 1 024 B (zwei Puffer), Rest sonst nur ein Puffer (512 B).
-* Idee 8 ist ein **Modell** (`versuche/plus_seg0/seg0_analyse.py gleich`): gleiche Befehlsfolgen ohne Rahmenzugriffe, Lebendigkeit von Flags und Registern nicht geprueft; die Zahl ist eine Obergrenze.
+* Idee 8 ist ein **Modell** (`mutos-plus/versuche/seg0/seg0_analyse.py gleich`): gleiche Befehlsfolgen ohne Rahmenzugriffe, Lebendigkeit von Flags und Registern nicht geprueft; die Zahl ist eine Obergrenze.
 * Die **Wirkung auf die Geschwindigkeit** ist nur nach Lage der Funktion in `kopt.md` §2 beurteilt, nicht gemessen.
 * `pstat -x`/`ps` lesen den Kernel ueber `/dev/kmem`: jede Aenderung an Tabellenlage (Ideen 3, 7) braucht einen Lauf von `ps`/`pstat` (Stufe-1-Tests `ps_*`, `pstat_*`); nicht ausprobiert.
 * Zwei Kernel (Option 3 in §1.6) wurden nicht gebaut.
 * Am `nodev0`-Kernel lief Stufe 2 (CP/A) und die Probe unter CP/A und UDOS; Stufe 3 und `test_plus_cpa*` nicht.
 
-### 2.6 Werkzeuge (nicht Teil des Kernels, `versuche/plus_seg0/`)
+### 2.6 Werkzeuge (nicht Teil des Kernels, `mutos-plus/versuche/seg0/`)
 
 * `dev0_probe.py cpa|udos` -- Pfade in dev0 im Gast (§1.4).
 * `bau_variante.py base|nodev0 --rev REV` -- Bau eines Quellstands (ohne Arbeitsbaum) bzw. der Messvariante ohne dev0 im Gast.

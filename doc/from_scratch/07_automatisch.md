@@ -19,7 +19,7 @@ python3 -I tools/userspace/w9c.py alles [--jobs N] [--neu] [--nur job,..] [--lis
 | `--neu` | gespeicherten Zustand ignorieren, alles neu |
 | `--nur a,b` | nur diese Jobs (plus `xcc` und die noetigen `var_*`); Namen siehe `--liste` |
 | `--liste` | Jobtabelle drucken und beenden (Wirt, startet nichts) |
-| `--work DIR` | Arbeitsordner (Vorgabe `userspace/w9c/work`), enthaelt Disketten, Zustand, Logs |
+| `--work DIR` | Arbeitsordner (Vorgabe `mutos8000/userspace/w9c/work`), enthaelt Disketten, Zustand, Logs |
 
 Jeder Gastlauf kopiert die Originaldisketten `usr`/`root` und die Ladediskette in den Jobordner; **`disks/` wird nie angefasst**.
 

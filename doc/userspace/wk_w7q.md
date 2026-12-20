@@ -50,4 +50,4 @@ Lauf erzeugt jetzt ein `.o`. Die 12 zuerst gepruefte Faelle (`l_abort`, `l_acces
 2. Vorwaertssprung `jr $n` (`l_dup`).
 3. `illegal number or type of operands` (crt0/execle/mcrt0: Zeile ansehen) und `ILLEGAL VALUE` (c_cc/doprnt).
 4. `lauf`: `/mnt`-Platz fuer die letzten Eingaben (Zwischenaufraeumen); `WORK` vor dem Lauf leeren (alte `.n` aus frueheren Laeufen bleiben sonst liegen).
-5. `pytest -m "not gast"`: `test_bau_alle_kennt_genau_die_fertigen_disketten` schlaegt im Worktree fehl (Vergleich mit dem Ordner `disks/gebaut`, der im Worktree fehlt; *Annahme*: nicht durch diese Aenderung verursacht).
+5. `pytest -m "not gast"`: `test_bau_alle_kennt_genau_die_fertigen_disketten` schlaegt im Worktree fehl (Vergleich mit dem Ordner `mutos8000/disks/gebaut`, der im Worktree fehlt; *Annahme*: nicht durch diese Aenderung verursacht).

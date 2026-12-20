@@ -1,7 +1,7 @@
 # M8KBOOT konfigurieren und MUTOS starten: Bedienung (Plan 54, K1-K8; Diskettentypen K9.2, Kennzeichenkette K9.3, Typ 2 am Originalkernel K9.4, `uname` K9.5)
 
-Stand 2026-12-09, Branch `mutos-plus`.  Gesammelte Anleitung; Technik, Messwerte und Tests stehen in `doc/plus/cpa.md` (Verweise je Abschnitt),
-Abweichungen in `doc/plus/abweichungen.md` (Zeilen K1-K8).  Alles *gemessen* nur im Emulator, **nicht auf echter Hardware**.
+Stand 2026-12-09, Branch `mutos-plus`.  Gesammelte Anleitung; Technik, Messwerte und Tests stehen in `mutos-plus/doc/cpa.md` (Verweise je Abschnitt),
+Abweichungen in `mutos-plus/doc/abweichungen.md` (Zeilen K1-K8).  Alles *gemessen* nur im Emulator, **nicht auf echter Hardware**.
 
 ## 1. Ablauf
 
@@ -39,7 +39,7 @@ Eine Einheit hat **einen festen Typ**; die eingelegte Diskette muss dazu passen 
 
 * **Kennzeichenkette des Kernels** (seit K9.3; ersetzt die Marken `M8KCFG1`/`M8KCFG2`): ein `mutos-plus`-Kernel traegt an der festen Adresse `023EH` seiner Datei (hinter der Vektortabelle) 24 Bytes `MUTOS-PLUS <Version> <Faehigkeit>`, NUL.  `M8KBOOT` liest sie aus dem ersten 4-KB-Stueck der Datei (keine Suche mehr).  **Faehigkeit 1:** Typ 3 an einer Datendiskette; **2:** dazu Typ 2 und 3 an der Wurzel (Swap nach Typ).  Der heutige Plus-Kernel traegt `MUTOS-PLUS 1.0 2`.  Der Original-Kernel hat keine Kette (Faehigkeit 0): er kann Typ 1, Typ 2 an Datendisketten und (K9.4) Typ 2 an der Wurzel; Typ 3 irgendwo wird abgewiesen.  Fehlt die noetige Faehigkeit: `M8KBOOT: KERNEL CANNOT USE THIS FORMAT`, Rueckkehr nach `A>`.  Aeltere Plus-Kernel (Marken `M8KCFG1`/`M8KCFG2`, ohne Kette) zaehlen als Original-Kernel; sie sind neu zu bauen.
 * **Typ 2 an der Wurzel mit dem Original-Kernel (K9.4):** der Lader prueft im Abbild, ob an `8884H`/`8888H` noch `swplo` = 250 und `nswap` = 244 stehen, und ersetzt sie nur dann durch 352/256 (die Datei auf der Diskette bleibt unveraendert).  Stehen dort andere Werte (fremder Kernel), bleibt der Kernel unberuehrt und die Wurzelpruefung (Abschnitt 4) rechnet mit 250.
-* `uname` (Plan 54c K9.5, `userspace/ergaenzung/uname`, Diskette `v7erg3`): als root `uname` -> `MUTOS-PLUS 1.0`, `uname -a` -> `MUTOS-PLUS 1.0 2`; das Programm liest die Kette ueber `/dev/kmem`.  Dieselbe Kette gibt der Kernel beim Start in der Zeile `mem = ...` aus (`mem = 196608 MUTOS-PLUS 1.0 2`).  Auf dem Original-Kernel: `uname: not a mutos-plus kernel`.
+* `uname` (Plan 54c K9.5, `mutos-plus/userspace/ergaenzung/uname`, Diskette `v7erg3`): als root `uname` -> `MUTOS-PLUS 1.0`, `uname -a` -> `MUTOS-PLUS 1.0 2`; das Programm liest die Kette ueber `/dev/kmem`.  Dieselbe Kette gibt der Kernel beim Start in der Zeile `mem = ...` aus (`mem = 196608 MUTOS-PLUS 1.0 2`).  Auf dem Original-Kernel: `uname: not a mutos-plus kernel`.
 * Typ 3 anlegen: `cpa.md` §10.5/§11 (Host: `k1520disktool create ... --fs wega_ds80_9x512 --blocks 1440`, Wurzel: `tools/disks/bau_wurzel_wega.py`, §13).  Typ 2 (8x512): `--fs mutos8k_ss77_8x512`.
 * Diskettenwechsel im Betrieb: `umount`, Diskette wechseln, `mount` (§10.4, §10.6).  Eine gewechselte Diskette unter eingehaengtem Dateisystem ist ungeschuetzt.
 * Eine falsche Geometrie (z. B. 8x512 in einer Typ-1-Einheit) wird seit K9.2 abgewiesen; vorher nahm "Format 0" beides an.

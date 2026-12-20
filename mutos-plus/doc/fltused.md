@@ -5,7 +5,7 @@ Werkzeug: `tools/plus/ffltpr.py` (Gliedreihenfolge, Gastlauf, `c1`-Selbstbau), T
 
 ## 1. Wie der MUTOS-`ld` ein Archiv aufloest (A1)
 
-Quelle `userspace/ld/ld.c` (`load1arg`, `step`, `ldrand`, `load1`), dann im Gast mit handgebauten Archiven gemessen (`as -u` fuer die Glieder,
+Quelle `mutos8000/userspace/ld/ld.c` (`load1arg`, `step`, `ldrand`, `load1`), dann im Gast mit handgebauten Archiven gemessen (`as -u` fuer die Glieder,
 Archive auf dem Host mit `objformat.Archiv` geschrieben -- `ar r` im Gast legt kein Archiv an, auch ohne Meldung; Binden mit `ld -o`).
 
 * **Ohne `__.SYMDEF`** (so ist die ausgelieferte `libc.a`: erstes Glied `getgrgid.o`, keines namens `__.SYMDEF`) liest der `ld` das Archiv in **einem
@@ -41,10 +41,10 @@ Modell des `ld` fuer den Host-Test: `tests/test_plus_ffltpr.py::ld_modell` (aus 
 
 ## 3. Aenderungen
 
-* `userspace/libc/fltpr.s`: globale Marke `fltused` (am Anfang von `pgen`, wie V7 "force loading").
-* `userspace/libc/ffltpr.s` (neu): Platzhalter, uebernommen aus `userspace/libc_alt/cat/ffltpr.s` (das Glied der ausgelieferten Programme); `pfloat` und
+* `mutos-plus/userspace/libc/fltpr.s`: globale Marke `fltused` (am Anfang von `pgen`, wie V7 "force loading").
+* `mutos-plus/userspace/libc/ffltpr.s` (neu): Platzhalter, uebernommen aus `mutos8000/userspace/libc_alt/cat/ffltpr.s` (das Glied der ausgelieferten Programme); `pfloat` und
   `pgen` fallen in `pscien`: `inc r13,#8` (Argumentzeiger ueber das `double`), `ldb @r10,#'?'`, `inc r10,#1`, `ret`.  72 B Objekt, 10 B Text.
-* `userspace/c1/c10.c`, `c11.c`: neue globale `fltuse` (gesetzt in `isfloat()`, wie V7 `nfloat`; das MUTOS-`nfloat` wird je Ausdruck zurueckgesetzt und taugt
+* `mutos-plus/userspace/c1/c10.c`, `c11.c`: neue globale `fltuse` (gesetzt in `isfloat()`, wie V7 `nfloat`; das MUTOS-`nfloat` wird je Ausdruck zurueckgesetzt und taugt
   nicht); vor `end` gibt `c1` `X	fltused	PR` aus, wenn `fltuse` gesetzt ist.  Direkt im Quelltext, Kommentar "plus: V7 fltused"; `-DC1_NO_FLTUSED` bringt den
   alten Text zurueck (nur fuer Tests).  Auf `main` bleibt `c1` byte-gleich.
 * Gast-Werkzeug-Kette: **das neue `c1` braucht die neue `libc.a`**: gegen die ausgelieferte `libc.a` (ohne `fltused`) bindet ein Modul mit Gleitkomma nicht
@@ -65,7 +65,7 @@ Host (schnell): Quellen (`ffltpr.s` definiert `pfloat pscien pgen`, verbraucht 8
 
 Programme mit Gleitkomma in den Quellen der 55 (*Host*, `rg` auf `float|double|atof|ecvt|gcvt|modf|%[efg]` ohne Kommentare): nur `c1`
 (`float sfval`, `atof`), `adb` (`REAL`/`L_REAL` in `expr.c`, `format.c`), `c0` und `sh` (Typtabellen/Typedef, kein Rechnen).  Keines gibt Zahlen mit `%f/%e/%g` aus.
-Von den 49 Originalen, die `doprnt` binden (`userspace/libc_alt/*.members`), tragen 48 den Platzhalter `ffltpr`; nur `c0` hat das echte `fltpr`
+Von den 49 Originalen, die `doprnt` binden (`mutos8000/userspace/libc_alt/*.members`), tragen 48 den Platzhalter `ffltpr`; nur `c0` hat das echte `fltpr`
 (*gemessen*, Gliedliste), obwohl `c0` kein Gleitkomma druckt.  Sehen `c1` oder `adb` Gleitkommaausdruecke, binden sie ueber `fltused` das echte `fltpr`
 (richtig, aber auf MUTOS heute ohne Wirkung, solange es keine Gleitkomma-Emulation gibt: Plan 64).
 
@@ -90,21 +90,21 @@ Der `c1` der Stufe 1 liegt fuer die Tests in `work/ffltpr/c1/stage1.bin` (nicht 
 ## 7a. Teil B: Ergebnis (2026-12-15)
 
 `basisbau.py bauen --libc ffltpr --c1 FILE` (Archiv 72112 B, c1 Stufe 2): 55 von 55 gebaut; 48 Programme **-1364 B Text** gegen den sbrk-Lauf, `c1` -1342 B, `adb echo ed getty sh sync` unveraendert
-(`adb` hat Gleitkomma und behaelt `fltpr`); Proben 43 ok (`adb` erst nach Behebung der Probe, die an der Prozessnummer hing).  Tabelle: `doc/plus/basisbau_o.md` §6.
+(`adb` hat Gleitkomma und behaelt `fltpr`); Proben 43 ok (`adb` erst nach Behebung der Probe, die an der Prozessnummer hing).  Tabelle: `mutos-plus/doc/basisbau_o.md` §6.
 Die Archivreihenfolge ist durch `tests/test_plus_ffltpr.py` (Host) gesichert.
 
 ## 7. Offene Punkte -- erledigt in Plan 64 U4 (2026-12-16)
 
 * `c1`: `i = (a == b)` mit `double` (`fld i,r2`): **behoben** (`c10.c`, Vorlagenbuchstabe `V` ohne `f` fuer Vergleichsknoten; Test rot/gruen).
 * `c1`: Gleitkomma-Anfangswerte als 8 Byte in eine 4-Byte-Variable: **behoben** (`dtof` in `c10.c`: IEEE-Single).
-* `c1` stuerzt an Dezimalkonstanten ab: mit dem Emulator (U3) kein Absturz mehr; **aber** dieses Plan-63-`c1` lieferte fuer jede Konstante 0, weil `userspace/c1/atof.s` absolute Adressen des Originalbilds enthielt (888E.., 8B2B), die mit dem um 36 B groesseren Text falsch waren: **behoben** (Verweise statt Adressen).  Das war ein Fehler meiner Plan-63-Aenderung, der erst mit dem Emulator sichtbar wurde.
+* `c1` stuerzt an Dezimalkonstanten ab: mit dem Emulator (U3) kein Absturz mehr; **aber** dieses Plan-63-`c1` lieferte fuer jede Konstante 0, weil `mutos-plus/userspace/c1/atof.s` absolute Adressen des Originalbilds enthielt (888E.., 8B2B), die mit dem um 36 B groesseren Text falsch waren: **behoben** (Verweise statt Adressen).  Das war ein Fehler meiner Plan-63-Aenderung, der erst mit dem Emulator sichtbar wurde.
 * **Neu gefunden und behoben:** `printf("%d", (int)x)` druckte 0 (`table.s` `sp52` schob das hohe statt des niedrigen Worts).
-* Der `c1`-Selbstbau-Fixpunkt (Stufe 2 == Stufe 3, 36 188 B) gilt mit allen vier Aenderungen.  Einzelheiten und Tests: `doc/plus/gleitkomma.md` §7.1/§7.2.
-* Nebenwirkung der Zeilenverschiebung in `c10.c`: `doc/plus/speichermangel.md` (`c10.c:76` -> `:80`) nachgezogen (Plan 63 A).
+* Der `c1`-Selbstbau-Fixpunkt (Stufe 2 == Stufe 3, 36 188 B) gilt mit allen vier Aenderungen.  Einzelheiten und Tests: `mutos-plus/doc/gleitkomma.md` §7.1/§7.2.
+* Nebenwirkung der Zeilenverschiebung in `c10.c`: `mutos-plus/doc/speichermangel.md` (`c10.c:76` -> `:80`) nachgezogen (Plan 63 A).
 
 ## 8. Der `long`-Verschiebefehler des `cc` (Plan 64 U6, 2026-12-16; nicht behoben)
 
 Kleinster Fall: `long lv, r; lv = 0x12345678L; r = lv << 17;` gibt `0x56780000` statt `0xACF00000` (es wurde um 16 verschoben).  **Beide `c1` betroffen** (ausgeliefert und Plan 63/64, gleiche Ausgabe).
 Betroffen ist nur die **Linksverschiebung eines `long` um eine Konstante 17..31** (`slal rr2,#%10`); richtig sind: Zaehler 1..16, **alle** Rechtsverschiebungen mit Konstante, alle Verschiebungen mit **Variablen**-Zaehler, `1L << Konstante` (vom `c1` gefaltet).  `unsigned long` gibt es nicht ("Misplaced 'long'").
-Ursache: `userspace/c1/c12.c` (`optim`, Kommentar "Not V7: shift counts are clamped (a long count <= 32 is still cut at 16)"): `if (LONG && value>32) value = 32; else if (value>16) value = 16;` -- die zweite Bedingung gilt auch fuer `LONG` 17..32; das ist das Verhalten des Original-`c1` (aus dem Bild rekonstruiert).
-Im Repository **kein betroffener Code** (Quellen von `kernel/` und `userspace/` nach Zaehlern 17..31 durchsucht: nur gefaltete `1L<<24/16/30`).  Einzelheiten, Messreihe und Suche: `doc/plus/gleitkomma.md` §8.5.
+Ursache: `mutos-plus/userspace/c1/c12.c` (`optim`, Kommentar "Not V7: shift counts are clamped (a long count <= 32 is still cut at 16)"): `if (LONG && value>32) value = 32; else if (value>16) value = 16;` -- die zweite Bedingung gilt auch fuer `LONG` 17..32; das ist das Verhalten des Original-`c1` (aus dem Bild rekonstruiert).
+Im Repository **kein betroffener Code** (Quellen von `kernel/` und `userspace/` nach Zaehlern 17..31 durchsucht: nur gefaltete `1L<<24/16/30`).  Einzelheiten, Messreihe und Suche: `mutos-plus/doc/gleitkomma.md` §8.5.

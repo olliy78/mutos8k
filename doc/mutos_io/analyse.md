@@ -1,15 +1,15 @@
 # mutos_io — Semantik der U880-Seite, am Emulator belegt (2026-10-27)
 
-Gegenstand: `mutos_io/src/mutosio.mac` (bytegleiche Quelle, Zeilenkommentar `; ADR`), das UDOS-Programm bei 9000H, das als
+Gegenstand: `mutos8000/mutos_io/src/mutosio.mac` (bytegleiche Quelle, Zeilenkommentar `; ADR`), das UDOS-Programm bei 9000H, das als
 E/A-Prozessor des Z8000-Kernels `mutos_1216` dient (A5120.16 mit EM256).  Bezug: Entwurf 39 §2, §11.1, §11.2; Entwurf 17 §7; Entwurf 40.
 
 **Kennzeichnung wie Entwurf 39 §11:** *gemessen* = im Lauf beobachtet (Debugger, Aufruf steht dabei) · *abgeleitet* = aus Quelle/Kernel gelesen,
 nicht im Lauf geprüft · *offen* = weder noch.  Alle Läufe: Ladediskette `a5120_mutos8000_boot_udos_k5601.hfe`, Wurzel `…_root_mfm.hfe`,
-`--em em256 --laufwerke K5601,K5601,K5601` (COW, nichts am Repo verändert).  Kurzform des Aufrufs (`SKRIPT` = Datei unter `versuche/dbg/`):
+`--em em256 --laufwerke K5601,K5601,K5601` (COW, nichts am Repo verändert).  Kurzform des Aufrufs (`SKRIPT` = Datei unter `mutos8000/versuche/dbg/`):
 
 ```
 k1520emu: tools/dev.sh tool k1520dbg --em em256 --laufwerke K5601,K5601,K5601 \
-    disks/gebaut/a5120_mutos8000_boot_udos_k5601.hfe -x versuche/dbg/SKRIPT
+    mutos8000/disks/gebaut/a5120_mutos8000_boot_udos_k5601.hfe -x mutos8000/versuche/dbg/SKRIPT
 ```
 
 | Skript | Zweck |

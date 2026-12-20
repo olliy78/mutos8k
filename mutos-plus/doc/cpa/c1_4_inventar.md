@@ -1,6 +1,6 @@
 # C1.4 Inventar von `mutosio.mac` fuer den Umzug nach CP/A (Plan 48)
 
-Stand 2026-11-17.  Quelle: `mutos_io/src/mutosio.mac` (2032 Zeilen, bytegleich zum Original), `doc/mutos_io/analyse.md`, Plan 48 §2/§2.1/§7 C1.4.
+Stand 2026-11-17.  Quelle: `mutos8000/mutos_io/src/mutosio.mac` (2032 Zeilen, bytegleich zum Original), `doc/mutos_io/analyse.md`, Plan 48 §2/§2.1/§7 C1.4.
 Kennzeichnung: **gemessen** = im Debuggerlauf beobachtet (Arbeitsordner `/tmp/mplus/c1_4/`, Ladediskette `a5120_mutos8000_boot_udos_k5601.hfe` als COW-Kopie,
 Wurzel `..._root_mfm.hfe`, `--em em256 --laufwerke K5601,K5601,K5601`, Skripte `sonde.dbg`/`sonde2.dbg`/`sonde3.dbg`); **abgeleitet** = aus Quelle gelesen (Datei:Zeile);
 **Annahme** = nicht geprueft.  CP/A-Quellen: `~/projects/CPA_Workbench/src/gide_a5120/` (nur gelesen).  Kein Gastlauf mit CP/A in diesem Schritt.
@@ -25,10 +25,10 @@ Wurzel `..._root_mfm.hfe`, `--em em256 --laufwerke K5601,K5601,K5601`, Skripte `
 ## 2. Suchbefehle und Methode
 
 ```
-rg -n '\b0?[0-9A-F]{3,4}H\b' mutos_io/src/mutosio.mac | wc -l                    # 198
-rg -n 'CALL\s+0[0-9A-F]+H|JP\s+0[0-9A-F]+H' mutos_io/src/mutosio.mac              # 40 Zeilen
-rg -n -i '\bIM\b|LD\s+I,|\bRST\b|HALT|\bRETN\b' mutos_io/src/mutosio.mac           # RST 38H (517, 836), kein IM/LD I,A
-rg -o '(IN|OUT) (A,)?\(([0-9A-F]+H|C)\)(,A)?' mutos_io/src/mutosio.mac | sort | uniq -c   # Portliste
+rg -n '\b0?[0-9A-F]{3,4}H\b' mutos8000/mutos_io/src/mutosio.mac | wc -l                    # 198
+rg -n 'CALL\s+0[0-9A-F]+H|JP\s+0[0-9A-F]+H' mutos8000/mutos_io/src/mutosio.mac              # 40 Zeilen
+rg -n -i '\bIM\b|LD\s+I,|\bRST\b|HALT|\bRETN\b' mutos8000/mutos_io/src/mutosio.mac           # RST 38H (517, 836), kein IM/LD I,A
+rg -o '(IN|OUT) (A,)?\(([0-9A-F]+H|C)\)(,A)?' mutos8000/mutos_io/src/mutosio.mac | sort | uniq -c   # Portliste
 ```
 Die Tabelle in Abschnitt 3 ist aus Muster 1 erzeugt (Skripte `/tmp/mplus/c1_4/inv.py`, `gen.py`, nicht eingecheckt: einmalige Auswertung); Klasse je Zahl nach den Regeln aus Plan 48 §7:
 **U** UDOS-Dienst/-Datum, **H** Hardwareport, **E** EM-/Z8000-Adresse, **A** interne Adresse als Zahl, **K** Konstante; **Kom** = Zahl steht nur im Kommentar.
@@ -251,7 +251,7 @@ Zeilen mit mehreren Klassen stehen mit allen (z. B. `U/K`).  Die Spalte *CP/A-Er
 
 ## 5. Frage (1): Speicherkarte `mutos_io` neben CP/A, Vorschlag fuer §3.3
 
-**Karte `mutos_io`** (Segmente: `mutos_io/karte.txt`, Zeile `seg`; Rest aus Quelle/analyse.md §2, *abgeleitet*; EM-Fenster *gemessen*):
+**Karte `mutos_io`** (Segmente: `mutos8000/mutos_io/karte.txt`, Zeile `seg`; Rest aus Quelle/analyse.md §2, *abgeleitet*; EM-Fenster *gemessen*):
 
 | Bereich | Groesse | Inhalt |
 |---------|---------|--------|

@@ -2,7 +2,7 @@
 
 Stand 2026-12-18.  Studie mit Entscheidungen (Abschnitt 0); nichts an `kernel/`, `mutos_io/`, `userspace/` oder am Emulator geaendert.
 Kennzeichnung: **gemessen/gelesen** (mit Fundstelle), **abgeleitet** (Folgerung aus Quellen), **Annahme** (nicht belegt).
-Bezug: `doc/herkunft/speicher.md` (Speicherverwaltung V7 gegen MUTOS), `doc/referenz/em1024.md`, `doc/plus/em1024.md`, Plan 61;
+Bezug: `doc/herkunft/speicher.md` (Speicherverwaltung V7 gegen MUTOS), `doc/referenz/em1024.md`, `mutos-plus/doc/em1024.md`, Plan 61;
 P8000-Unterlagen im Emulatorprojekt: `k1520emu: doc/p8000/z8010_mmu.md`, `doc/p8000/schaltplan_16bit.md` §1, `doc/p8000/hw_16bit.md` §5.
 
 ## 0. Entscheidungsstand (2026-12-18)
@@ -18,7 +18,7 @@ Die Abschnitte 1 bis 5 dokumentieren den Weg der Studie; verbindlich ist dieser 
 4. **Timing:** ohne Wartetakt bei 4 MHz, kleinste Reserve 60 ns (4.8); auch der 55-ns-Mapper-SRAM genuegt.
 5. **Naechster Schritt:** Mapper im Emulator `k1520emu` modellieren (Stufe M0, Abschnitt 6), danach Kernel (M1 ff.).
 6. Verworfen bzw. Rueckfall: 3 x Z8010 (4.1, 4.6), Segmentregister (4.2/4.5.1), Ein-Baustein-Loesung Segmentpaar + A33 Bit 5 (4.5.1a, Rueckfall ohne Mapper).
-   Groessenvergleich Z8000/PDP-11: `doc/plus/codegroesse_z8000_pdp11.md` (vor der Verkleinerung von libc/Optimierer gemessen).
+   Groessenvergleich Z8000/PDP-11: `mutos-plus/doc/codegroesse_z8000_pdp11.md` (vor der Verkleinerung von libc/Optimierer gemessen).
 
 ## 1. Ergebnis in Kuerze
 
@@ -28,7 +28,7 @@ Die Abschnitte 1 bis 5 dokumentieren den Weg der Studie; verbindlich ist dieser 
    `fubyte..copyout`) auf das neue Abbildungsregister umstellen.  *abgeleitet*
 2. **Es geht zusaetzlich und je Programm.**  Alte Programme (Kopf `E807`, Text+Daten+Stapel in einem 64-KB-Raum) laufen unveraendert weiter; nur Programme,
    die mit getrenntem Text gebunden sind (`ld -i`, Kopf `E811`), bekommen 64 KB Code **plus** 64 KB Daten/Stapel.  Der MUTOS-`ld` kann `-i` schon
-   (`userspace/ld/ld.c:36,296,575-578,649`: `IMAGIC 0xE811`, Daten ab Adresse 0); nur der Kernel weist `E811` heute mit `ENOEXEC` ab (`kernel/c/sys1.c:231-247`).
+   (`mutos8000/userspace/ld/ld.c:36,296,575-578,649`: `IMAGIC 0xE811`, Daten ab Adresse 0); nur der Kernel weist `E811` heute mit `ENOEXEC` ab (`mutos-plus/kernel/c/sys1.c:231-247`).
    Compiler, Assembler und die vorhandenen Programme muessen **nicht** neu gebaut werden.  *gelesen / abgeleitet*
 3. **Grosse Programme ueber 128 KB (echt segmentierte Benutzerprogramme)** sind hardwareseitig mit jeder der Varianten unten moeglich, softwareseitig aber ein
    eigenes Grossprojekt: der MUTOS-`cc` erzeugt nur nichtsegmentierten Code mit `int` = Zeiger = 16 Bit (`doc/werkzeugkette/as_dialekt.md`, `k1_cc_im_gast.md`);
@@ -170,7 +170,7 @@ und des kleineren Kernelaufwands; wer die P8000-Naehe hoeher gewichtet, kann A b
 
 **Ziel (Projektinhaber, 2026-12-18):** die neue EM1024-Platine bekommt eine **zuschaltbare Trennung von Programm und Daten** (PDP-11 `411`, MUTOS `E811`).
 Begruendung: libc und Optimierer von MUTOS-plus sind inzwischen verkleinert, der Code ist damit etwa so gross wie auf der PDP-11 (Messung vor dieser Ueberarbeitung:
-Eigencode-Faktor 1,04 Median, `doc/plus/codegroesse_z8000_pdp11.md`).  Programme der "grossen" PDP-11 (5.6) sollen laufen.  Schutz, Seitengranularitaet und
+Eigencode-Faktor 1,04 Median, `mutos-plus/doc/codegroesse_z8000_pdp11.md`).  Programme der "grossen" PDP-11 (5.6) sollen laufen.  Schutz, Seitengranularitaet und
 segmentierte Programme sind **kein** Ziel; Overlays nur, soweit billig.  Bauteile: so wenige wie moeglich, kein TTL-Grab, moeglichst ohne GAL.
 Damit genuegt eine Teilmenge von Variante B; Variante C (Mapper) ist fuer dieses Ziel ueberdimensioniert.
 
@@ -206,7 +206,7 @@ SN0..SN3 ---->[B]  74HCT157  [A]<---- DSEG0..3
 * **Geteilter Text** geht: zwei Prozesse mit gleichem Codesegment und verschiedenem `DSEG` (V7-Texttabelle).
 * **Bedingung an die Programme:** keine Datenzugriffe ueber `LDR`/`LDAR` (PC-relativ): sie laufen mit Status *Programmraum* (`k1520emu: doc/p8000/z8000_abdeckung.md`
   Zeile 71) und traefen das Codesegment.  `c1`, `c2`, `libc`, `libm` enthalten **keine** `ldr`/`ldar` (gemessen 2026-12-18:
-  `rg -i '\bldrb?\b|\bldar\b' userspace/c1 userspace/c2 userspace/libc userspace/libm` ohne Treffer).  Umgekehrt koennte ein Programm damit Konstanten aus dem Code lesen -- so war es bei Zilog gedacht.
+  `rg -i '\bldrb?\b|\bldar\b' mutos-plus/userspace/c1 mutos-plus/userspace/c2 mutos-plus/userspace/libc mutos-plus/userspace/libm` ohne Treffer).  Umgekehrt koennte ein Programm damit Konstanten aus dem Code lesen -- so war es bei Zilog gedacht.
 * **Speicher:** ein `E811`-Prozess belegt zwei 64-KB-Segmente.  Auf der EM1024 (15 Benutzersegmente) also z. B. 5 grosse + 5 kleine Prozesse im Speicher; der Rest wird ausgelagert.
 
 **Kernel** (gegenueber 5.1 deutlich kleiner, weil es keine Abbildungstabelle gibt): `usegm` in Code- und Datensegment aufteilen (`trapent` schreibt das Codesegment in den
@@ -222,7 +222,7 @@ Register, Multiplexer und Adressdekodierung:
    statt vier Bits umzuschalten:
    `SN0' = SN0 ODER (SEP UND Normalbetrieb UND nicht INSTR)`.  SN1..SN3 bleiben unberuehrt.
 2. **`SEP` = A33 Bit 5:** die Segmentweiche wertet A33 Bit 5 (`AD5*`) nur in Modus 0 aus (`a5120_16.md` §7.3: A42-Eingaenge C0 = C1 = `AD5*`, C3 = SN); MUTOS laeuft
-   immer in Modus 2 (A33 = C7H beim Start, `kernel/plus/low.s:216`).  **Im Modus 2 ist Bit 5 frei** -> kein neues Register, keine neue E/A-Adresse (die vorhandene
+   immer in Modus 2 (A33 = C7H beim Start, `mutos-plus/kernel/asm/low.s:216`).  **Im Modus 2 ist Bit 5 frei** -> kein neues Register, keine neue E/A-Adresse (die vorhandene
    Dekodierung wertet ohnehin nur AD7 aus und schreibt A33 und A35 gemeinsam, §7.3 -- ein drittes Register braeuchte dort neue Dekodierlogik).
 
 **Bauteil:** eine UND-ODER-Funktion aus 4 Eingaengen (`AD5*`, N/S, `/INSTR`, SN0).  Mit **einem 74HCT10** (3 x NAND3), wenn `/INSTR` (aktiv hoch bei *Nicht*-Befehl) als
@@ -335,10 +335,10 @@ neuen Platine unveraendert.
    16-Bit-Pfad.  Damit bleiben Modus 0/1 (BIOS-Selbsttests, CP/A-Treiber) und das U880-Fenster (`mutos_io`, Ein-/Auslagern per Mailbox) unberuehrt.
 3. **Eigene E/A-Adresse ohne Ueberschneidung.**  Heute schreibt **jede** U8001-E/A-Adresse mit AD7 = 1 die Register A33 und A35 (`a5120_16.md` §7.3).  Das Kontextregister braucht
    eine Unterscheidung.  **Entscheidung 2026-12-18 (4.9): Spezial-E/A** (`SOUTB`, Status 3), das die Karte heute nicht dekodiert -- die Dekodierung von A33/A35 bleibt
-   unveraendert, kein Konflikt mit Standard-E/A-Ports von Kernel (nur `%0080`, gemessen: `rg -n -i '\b(out|outb)\b' kernel/asm/ref/*.s`) oder Pruefprogrammen.
+   unveraendert, kein Konflikt mit Standard-E/A-Ports von Kernel (nur `%0080`, gemessen: `rg -n -i '\b(out|outb)\b' mutos8000/kernel/asm/ref/*.s`) oder Pruefprogrammen.
    (Erster Entwurf war AD7 = 1, AD6 = 1 bei Standard-E/A.)
 4. **Segmente wie EM1024.**  Die Vertraeglichkeit der Speicherausstattung ist schon nachgewiesen: das originale MUTOS bootet auf der EM1024 unveraendert und nutzt Segment 0..3
-   (`mem = 196608`, gemessen im Emulator, `doc/referenz/em1024.md` §4, `doc/plus/em1024.md` Tabelle).  Der Mapper aendert daran im Aus-Zustand nichts.
+   (`mem = 196608`, gemessen im Emulator, `doc/referenz/em1024.md` §4, `mutos-plus/doc/em1024.md` Tabelle).  Der Mapper aendert daran im Aus-Zustand nichts.
 
 **Bauteile (Entwurf):**
 
@@ -512,7 +512,7 @@ genau diesen Schaltplan und am Geraet (G1..G5) geprueft und bleibt so die Refere
 dann ist die Logik nicht mehr am Originalplan pruefbar.  Solange ein Originalsatz vorhanden ist, laesst sich **kreuzweise in Betrieb nehmen** (neue Steuerkarte + alte Speicherkarte,
 alte Steuerkarte + neue Speicherkarte mit Zwischensockel) -- nur zwei Unbekannte nie zugleich.  Eine Einplatinenfassung kann folgen, wenn beide Karten laufen (Layouts zusammenlegen).
 Bauteilwahl: Logik 74HCT (TTL-Pegel des U8001 passen), K1520-Bustreiber in 74LS/74F oder 74ABT wegen der Buslast (*Annahme*, am Bus nachmessen); DS8282 -> 74HCT573, DS8286 -> 74HCT245,
-DS8212 -> 74HCT574 bzw. '374 mit Freigabelogik (*Pinbelegung weicht ab, kein Sockeltausch*), DS8205 -> 74HCT138, K155RU2 -> SRAM + 74HCT244/240.  **Vollstaendige Umstellungstabelle: `doc/plus/em_steuerkarte_bauteile.md`.**
+DS8212 -> 74HCT574 bzw. '374 mit Freigabelogik (*Pinbelegung weicht ab, kein Sockeltausch*), DS8205 -> 74HCT138, K155RU2 -> SRAM + 74HCT244/240.  **Vollstaendige Umstellungstabelle: `em1024mmu/doc/em_steuerkarte_bauteile.md`.**
 
 **Variante E -- eine Karte, ohne Refresh, Gatter in GALs (Zaehlung 2026-12-18, *Schaetzung* ohne Schaltplan):**  Faellt der Kreuztausch weg (Originalkarten nicht mehr
 eingesetzt), kann alles DRAM-Erbe gehen und die Kartengrenze mit ihren Treibern entfaellt:
@@ -544,7 +544,7 @@ Last fuer den NMOS-U8001: nur CMOS-Eingaenge, *Annahme*, Flankenzeiten messen), 
 | dito, Speicherkarte mit GAL (Option G + Speichersteuerung) | 54 + 17 = **71** |
 | **Variante E**: eine Karte, kein Refresh, GALs | **etwa 39** |
 
-**Detailplanung (2026-12-18): `doc/plus/em1024_schaltung.md` -- 44 Gehaeuse mit Schutz, 39 ohne (AD-Puffer, Fehlerlatch und SEGT-Abtast-FF waren in der Schaetzung nicht enthalten); Zeitrechnung dort Abschnitt 6, 14 Typen, acht GALs.**
+**Detailplanung (2026-12-18): `em1024mmu/doc/em1024_schaltung.md` -- 44 Gehaeuse mit Schutz, 39 ohne (AD-Puffer, Fehlerlatch und SEGT-Abtast-FF waren in der Schaetzung nicht enthalten); Zeitrechnung dort Abschnitt 6, 14 Typen, acht GALs.**
 
 Ersparnis Variante E: etwa **37 Gehaeuse (knapp die Haelfte)** gegenueber dem diskreten Zweikarten-Nachbau, ein K1520-Steckplatz statt zwei; 39 Gehaeuse auf 215 x 170 mm sind
 *voraussichtlich* zweilagig machbar (die alte Speicherkarte trug 64).  Preis: kein Kreuztausch mit Originalkarten mehr; die Absicherung ruht dann auf dem Emulatormodell und der
@@ -594,13 +594,13 @@ Programme, die es brauchen (grosse Werkzeuge wie `c1`, `adb`, `ed` mit grossen P
 | `core`, `procxmt` | ein Raum | Text und Daten getrennt |
 
 Groessenordnung (*Annahme*): einige hundert Zeilen C (grossenteils V7-Text, der in `original/unix-v7` vorliegt) und etwa 0,5 KB Assembler -- vergleichbar mit dem,
-was beim Portieren entfernt wurde (1 825 V7-Tokens, `speicher.md` §4).  Speicher in Segment 0 ist knapp (`doc/plus/speichermangel.md`, `speicher_seg0.md`):
+was beim Portieren entfernt wurde (1 825 V7-Tokens, `speicher.md` §4).  Speicher in Segment 0 ist knapp (`mutos-plus/doc/speichermangel.md`, `speicher_seg0.md`):
 Texttabelle und Seitentabellen kosten BSS; vor Beginn gegen die Reserve bis `BSS_GRENZE` rechnen.
 
 ### 5.2 Werkzeuge und Programme
 
 * `ld -i`: vorhanden (`E811`, Daten ab 0, Text auf 256 Byte gerundet).  Ob der Original-`ld` das je benutzt hat: nie beobachtet (`objformat.md` Zeile 69).
-* `cc`: legt Sprungtabellen von `switch` in `$DATA` (`userspace/c1/c11.c:429-437`), Zeichenketten in Daten (V7-Art) -> Code liest keine Daten aus dem Textraum.
+* `cc`: legt Sprungtabellen von `switch` in `$DATA` (`mutos-plus/userspace/c1/c11.c:429-437`), Zeichenketten in Daten (V7-Art) -> Code liest keine Daten aus dem Textraum.
   **Offen:** Hand-Assembler in `libc`/`libm`/`crt0` (Konstanten im `$CODE`-Abschnitt, die per Datenzugriff gelesen werden, waeren in `E811` falsch).  Pruefen per Durchsicht und Gasttest.
 * `adb`, `ps`, `pstat`, `size`, `nm`: `E811` kennen bzw. Seitentabelle statt `p_addr << 2` lesen (`ps.c:162`).
 * `mutos_io`: keine Aenderung durch den Mapper; die EM1024-Aenderungen aus Plan 61 (Segmente >= 4) sind ohnehin Voraussetzung.
@@ -746,7 +746,7 @@ process, even in a six process system".  Mehrprozessaufbau (Monitor, Parser, Abf
 
 **(4) Haupt-Unsicherheit: Codegroesse Z8000 gegen PDP-11.**  Getrennte I/D gibt dieselben 64 + 64 KB wie die PDP-11; ob ein Programm hineinpasst, haengt davon ab, ob
 der MUTOS-`cc` dichteren oder weniger dichten Code als der PDP-11-`cc` erzeugt.  Bei `ex` 2 (64 000 B Text auf der PDP-11) entscheidet das, ob es ohne Overlays geht.
-**Gemessen (2026-12-18, `doc/plus/codegroesse_z8000_pdp11.md`, 54 V7-Programme gegen die PDP-11-Binaerdateien des V7-Abbilds):** Textfaktor Z8000/PDP-11 bei grossen Programmen etwa **1,0 bis 1,1** (Median 1,04, Spanne 0,95 bis 1,11; mit der ausgelieferten libc je nach Programm bis 1,2 bis 1,3 wegen eines festen libc-Zuschlags von 1,3 bis 1,7 KB); fuer `ex` ergibt das *Annahme* etwa 66 bis 72 KB Text, also **voraussichtlich ohne Verkleinerung knapp ueber 64 KB**.
+**Gemessen (2026-12-18, `mutos-plus/doc/codegroesse_z8000_pdp11.md`, 54 V7-Programme gegen die PDP-11-Binaerdateien des V7-Abbilds):** Textfaktor Z8000/PDP-11 bei grossen Programmen etwa **1,0 bis 1,1** (Median 1,04, Spanne 0,95 bis 1,11; mit der ausgelieferten libc je nach Programm bis 1,2 bis 1,3 wegen eines festen libc-Zuschlags von 1,3 bis 1,7 KB); fuer `ex` ergibt das *Annahme* etwa 66 bis 72 KB Text, also **voraussichtlich ohne Verkleinerung knapp ueber 64 KB**.
 **Naechste Messung (billig, ohne Hardware):** einige V7-Programme, die auf MUTOS schon gebaut sind (`yacc`, `lex`, `ed`, `sort`, `adb`), mit den Textgroessen
 der PDP-11-Binaerdateien aus dem V7-Abbild (TUHS) vergleichen -> Faktor Z8000/PDP-11.  Danach `ex` 2.13 im Gast uebersetzen (geht heute schon bis zum Binden)
 und die Textgroesse ablesen: liegt sie unter 64 KB, ist `vi` mit `E811` erreichbar; sonst zusaetzlich Overlays (5.5) oder verkleinerte Optionen wie `ovmakefile`.
@@ -796,7 +796,7 @@ und in `LICENSE` vermerken).  Die Auswahl richtet sich nach dem Datentraeger: wa
 | M5 | Datenfenster-Aufruf | Gasttest |
 | M6 | (optional) segmentierte Benutzerprogramme | eigener Plan |
 
-Jede Stufe ist ein Kernelstand auf `mutos-plus`; Eintrag in `doc/plus/abweichungen.md`.  M0..M1 sind ohne Platine im Emulator pruefbar, und der Emulator
+Jede Stufe ist ein Kernelstand auf `mutos-plus`; Eintrag in `mutos-plus/doc/abweichungen.md`.  M0..M1 sind ohne Platine im Emulator pruefbar, und der Emulator
 legt die Registerschnittstelle fest, nach der die Platine gebaut wird.
 
 ## 7. Antworten auf die Fragen

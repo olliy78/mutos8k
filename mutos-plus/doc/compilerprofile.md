@@ -1,7 +1,7 @@
 # Compilerprofile und Programmgroessen (Plan 53 B0)
 
 Stand 2026-12-12, Branch `mutos-plus`.  AP B0 aus `doc/plan/53_fehlerbereinigung.md` §5: Bestand und **erste Fassung der Profiltabelle (alle `o`)**.
-Fehlerliste und Bauwege: `doc/plus/fehler.md`.  Aussagen sind *gemessen* (mit Befehl), *abgeleitet* (mit Fundstelle) oder *Annahme*;
+Fehlerliste und Bauwege: `mutos-plus/doc/fehler.md`.  Aussagen sind *gemessen* (mit Befehl), *abgeleitet* (mit Fundstelle) oder *Annahme*;
 *nicht gemessen* steht mit Grund da, wo eine Messung ohne Gastlauf nicht moeglich war.  Es wurde **kein Gastlauf** gemacht.
 
 ## 1. Profile (aus Plan 53 §3, unveraendert uebernommen)
@@ -15,14 +15,14 @@ Fehlerliste und Bauwege: `doc/plus/fehler.md`.  Aussagen sind *gemessen* (mit Be
 
 Abweichung vom Standard nur mit Messung (Groesse, Laufzeit oder konkretes Limit).  Jede Zuordnung steht hier mit Grund, Messwert, Datum.
 
-**Erste Fassung (B0): alle Programme `o`.**  Dabei ist zu beachten (*gemessen*, `doc/plus/fehler.md` §3): der **heutige** Bauweg auf `mutos-plus` ist noch nicht `o`.
+**Erste Fassung (B0): alle Programme `o`.**  Dabei ist zu beachten (*gemessen*, `mutos-plus/doc/fehler.md` §3): der **heutige** Bauweg auf `mutos-plus` ist noch nicht `o`.
 Die 55 Originalprogramme werden mit `xcc` + `c2x` und programmgebundenen Regelbuchstaben bytegleich zum Original gebaut (Nachbildung der aelteren c2-Staende, `pipeline.XCC_GLEICH`);
 die Ergaenzungen mit dem **ausgelieferten** `cc -O -s` (ausgelieferter c2).  Profil `o` heisst erst nach B1 (Fehlerbehebungen im c2) und B2 (Basisbau `o` im Gast) etwas;
 die Spalte "Profil" ist bis dahin der **Sollwert**, nicht der Ist-Bauweg.  Ausnahmen, die schon heute ohne `-O` gebaut werden (Profil `n`, mit Grund): `as_y.c`, `as_code.c`, `as_tab.c` (`as`), `lex`, `bc`, `dc` (Ergaenzungen).
 
 ## 2. Bezugswert der 64-KB-Grenze (*abgeleitet*, nicht im Gast ausgereizt)
 
-`kernel/c/sys1.c` `getxfile`: `ts = btoc(text)`, `ds = btoc(data + bss)`, `ss = btoc(nargc + ns) + 5` (SSIZE = 5 Klicks); `kernel/c/ureg.c` `estabur`: Erfolg genau dann, wenn
+`mutos-plus/kernel/c/sys1.c` `getxfile`: `ts = btoc(text)`, `ds = btoc(data + bss)`, `ss = btoc(nargc + ns) + 5` (SSIZE = 5 Klicks); `mutos-plus/kernel/c/ureg.c` `estabur`: Erfolg genau dann, wenn
 `ts + ds + ss <= 256` (Klick = 256 B).  Es gibt kein getrenntes I/D (`doc/userspace/exp_ldi.md`).  Die Tabelle nennt daher
 
 * **Summe** = Text + Daten + BSS in Byte,
@@ -34,8 +34,8 @@ Die Abstandsrechnung ist **statisch**.  Programme, die zur Laufzeit viel Halde n
 
 ## 3. Messung
 
-*Gemessen* 2026-12-12 mit `python3 -I tools/plus/groessen.py --md` (nur Host: liest die a.out-Koepfe aus `k1520disktool get` der Original-Disketten des Emulatorprojekts, aus `userspace/ergaenzung/*/fertig/*.bin`, `userspace/make/make.bin`,
-`userspace/kregress/fertig/*.bin` und den lokalen Werkzeugbauten unter `userspace/c2/work/bau`, `userspace/cc/work/bau`).  Kopf: `magic text data bss syms entry unused flag` (`doc/userspace/pipeline.md`).
+*Gemessen* 2026-12-12 mit `python3 -I tools/plus/groessen.py --md` (nur Host: liest die a.out-Koepfe aus `k1520disktool get` der Original-Disketten des Emulatorprojekts, aus `userspace/ergaenzung/*/fertig/*.bin`, `mutos8000/userspace/make/make.bin`,
+`mutos-plus/userspace/kregress/fertig/*.bin` und den lokalen Werkzeugbauten unter `mutos-plus/userspace/c2/work/bau`, `mutos-plus/userspace/cc/work/bau`).  Kopf: `magic text data bss syms entry unused flag` (`doc/userspace/pipeline.md`).
 Die Groessen der 55 Originale gelten auch fuer den Bau auf `mutos-plus`: er ist bytegleich (`pipeline.py xccalle` 55/55, `doc/userspace/wk_w9b.md`; *nicht* neu im Gast wiederholt).
 `nroff` (Diskette `nroff`) hat keine Quelle hier.  Die Diskette `cc1`/`cc2` tragen ausserdem aeltere/andere Staende von `cc as ld ed nm c0 c1 c2 cpp` (`ls`, *nicht vermessen*).
 
@@ -45,7 +45,7 @@ Die Groessen der 55 Originale gelten auch fuer den Bau auf `mutos-plus`: er ist 
 
 | Programm | Disk | Text / Daten / BSS (B) | Summe | Abstand (B) | Marke | Profil | Bauweg auf mutos-plus | Funktionstest | Limit mit Beleg |
 |---|---|---|---|---|---|---|---|---|---|
-| as | usr | 22092 / 13706 / 17744 | 53542 | 10496 |  | o | xcc c2xas -XmkwWs76andgoquv; noopt: as_y.c,as_code.c,as_tab.c; libc alt | ja: Arbeitstest b4, Fixpunkt | symbol table overflow ab ~1500 lokalen Marken je Unterprogramm, overflow of __constk__ ab ~3000 Konstanten (werkzeugkette/as_dialekt.md); as_y.c, as_code.c, as_tab.c ohne -O (userspace/as/link.txt) |
+| as | usr | 22092 / 13706 / 17744 | 53542 | 10496 |  | o | xcc c2xas -XmkwWs76andgoquv; noopt: as_y.c,as_code.c,as_tab.c; libc alt | ja: Arbeitstest b4, Fixpunkt | symbol table overflow ab ~1500 lokalen Marken je Unterprogramm, overflow of __constk__ ab ~3000 Konstanten (werkzeugkette/as_dialekt.md); as_y.c, as_code.c, as_tab.c ohne -O (mutos-plus/userspace/as/link.txt) |
 | nroff | nroff | 34600 / 5222 / 7642 | 47464 | 16384 |  | o | keine Quelle | nein: kein Quelltext, kein Test |  |
 | ld | usr | 9686 / 1024 / 35924 | 46634 | 17408 |  | o | xcc c2xld -XpcmzkwW73t546eandgoquvfhij; libc alt | ja: Arbeitstest b8, Fixpunkt |  |
 | c0 | usr | 23614 / 3196 / 12074 | 38884 | 25088 |  | o | xcc c2xc0 -Xbl; libc alt | ja: ueber cc (b4,b8, Fixpunkt) | HSHSIZ 420 (wk_w4.md) |
@@ -181,10 +181,10 @@ Die Groessen der 55 Originale gelten auch fuer den Bau auf `mutos-plus`: er ist 
 | c2xhz | lokal | 21504 / 2136 / 2268 | 25908 | 38144 |  | userspace/*/work/bau (git-ignoriert, nicht eingecheckt); Laufzeit-Halde nicht gemessen (as_code ist der Engpass, wk_w10w.md) |
 | c2x | lokal | 21168 / 2136 / 2268 | 25572 | 38400 |  | userspace/*/work/bau (git-ignoriert, nicht eingecheckt); Laufzeit-Halde nicht gemessen (as_code ist der Engpass, wk_w10w.md) |
 | c2xc0 | lokal | 21186 / 2310 / 2268 | 25764 | 38400 |  | userspace/*/work/bau (git-ignoriert, nicht eingecheckt); Laufzeit-Halde nicht gemessen (as_code ist der Engpass, wk_w10w.md) |
-| make | eigen | 12340 / 934 / 1268 | 14542 | 49408 |  | userspace/make/make.bin, Eigenbau; Funktionstest userspace/make/test (Arbeitstest, nicht in pytest) |
-| xcc | lokal | 6206 / 668 / 2702 | 9576 | 54272 |  | userspace/cc/work/bau/xcc_c2_s.bin (lokal); Wrapper, kein Heap-Problem erwartet (Annahme) |
+| make | eigen | 12340 / 934 / 1268 | 14542 | 49408 |  | mutos8000/userspace/make/make.bin, Eigenbau; Funktionstest mutos8000/userspace/make/test (Arbeitstest, nicht in pytest) |
+| xcc | lokal | 6206 / 668 / 2702 | 9576 | 54272 |  | mutos-plus/userspace/cc/work/bau/xcc_c2_s.bin (lokal); Wrapper, kein Heap-Problem erwartet (Annahme) |
 
-### Kernel-Testprogramme userspace/kregress (Plan 60)
+### Kernel-Testprogramme mutos-plus/userspace/kregress (Plan 60)
 
 14 Programme (kmem kfa kfs kraw kfb kdev kproc kpipe kboot kfull kgr kmount ksig kfork); kleinster Abstand 36608 B (kmem), groesster Summe 27400 B.  Sie sind selbst Tests, kein Profilkandidat.
 
@@ -198,26 +198,26 @@ Die Groessen der 55 Originale gelten auch fuer den Bau auf `mutos-plus`: er ist 
   der Fehler F5 zeigte sich dort schon einmal (`wk_w10w.md`).  Die heutigen c2x-Bauten laufen (as bytegleich mit `c2xas`), die **aktuelle Haldenspitze von `c2xas` auf `as_code.s0` ist nicht gemessen** (Gastlauf `c2x -` auf der c1-Ausgabe, c1 fuer `as_code` ~25 min).  Das ist der wichtigste offene Messwert fuer B5.
   `c2xc1` ist mit 36930 B Summe das groesste c2x-Bild; es baut `c1 cmp icheck dcheck dd getty mkfs sh` und wurde nicht auf Haldenspitze gemessen.
 * Zu Plan 53 §2.2 "`c2x`: Bild 27 138 B (wk_w10af.md)": lokal liegt **kein** c2x-Bild mit dieser Groesse (Dateien 23320 ... 34494 B, Summen s. Tabelle); der Wert stammt vermutlich von einem fruehen Stand (*Annahme*, nicht nachgeprueft).
-* Kernelnahe Testprogramme (`userspace/kregress`): groesstes ist `kmem` (Summe 27400 B); keine Kandidaten.
+* Kernelnahe Testprogramme (`mutos-plus/userspace/kregress`): groesstes ist `kmem` (Summe 27400 B); keine Kandidaten.
 
 ## 5. Bekannte Limits (Plan 53 §2.2) mit Beleg und Stand
 
 | Limit | Beleg | Stand/Bemerkung |
 |---|---|---|
-| 64 KB je Prozess, kein getrenntes I/D | `kernel/c/sys1.c`, `ureg.c` (gelesen); `doc/userspace/exp_ldi.md` (gemessen: E811 nimmt der Kernel nicht) | oben in der Tabelle als Abstand |
+| 64 KB je Prozess, kein getrenntes I/D | `mutos-plus/kernel/c/sys1.c`, `ureg.c` (gelesen); `doc/userspace/exp_ldi.md` (gemessen: E811 nimmt der Kernel nicht) | oben in der Tabelle als Abstand |
 | `yacc` nur SMALL (300 Zustaende, 200 Produktionen, 127 Terminale) | `erg_e3a.md`, `README.md` E3 | Abstand 7168 B: frei werdender Platz (Profil `s`) koennte das heben, **eigene Entscheidung** (Plan 53 §3 Regel 4) |
 | `as`: `symbol table overflow` ab ~1500 lokalen Marken je Unterprogramm; `overflow of __constk__` ab ~3000 Konstanten | `doc/werkzeugkette/as_dialekt.md`; getroffen in `wk_w10af.md`, `wk_k1.md`, `wk_k3.md` | betrifft Bau grosser c2x-Varianten und Schnipseldateien, nicht die Laufzeit der Programme; Grund fuer `noopt` bei `as_y.c`/`as_code.c`/`as_tab.c` ist ein anderer (c2 haengt bei > ~10 KB initialisierter Daten je Modul, `wk_w7e.md`; `encode` ist im Original unoptimiert, `wk_w7w.md`) |
 | `c2x`: vier Regelgruppen zusammen sprengen die Symboltabelle von `as` | `c2gegen.VARIANTEN`, `c2xall` | Grund fuer zwoelf getrennte Varianten (je Programm eine) |
-| Heap gegen Stapel ohne Pruefung (F5) | `kernel/c/sys1.c` `sbreak` (gelesen: keine Pruefung); `wk_w10w.md` | offen, B1; Regressionstest nicht vorhanden (`doc/plus/kregress.md` §6.5: ausdruecklich nicht getestet) |
+| Heap gegen Stapel ohne Pruefung (F5) | `mutos-plus/kernel/c/sys1.c` `sbreak` (gelesen: keine Pruefung); `wk_w10w.md` | offen, B1; Regressionstest nicht vorhanden (`mutos-plus/doc/kregress.md` §6.5: ausdruecklich nicht getestet) |
 | `dc`, `bc`, `lex` nur ohne `-O` | `erg_e3c.md`, `erg_e3d.md` | Profil `n` mit Grund; Ursache im ausgelieferten c2 (Zyklusgrenze/Abbruch) |
 | Gast-`/tmp`-Platte voll bei grossen Quellen (Stufenbau ab 20000 B) | `doc/userspace/pipeline.md` | betrifft den Bau, nicht die Programmgroesse |
 
 ## 6. Programme ohne Funktionstest (Eingabe fuer B2)
 
 "Funktionstest" heisst: ein Gasttest, der das Programm ausfuehrt und die Ausgabe/Wirkung auswertet.  Die Bytegleichheit zum Original (`xccalle`) gilt hier **nicht** als Funktionstest: sie bricht mit Profil `s`/`p` weg (Plan 53 §1 Ziel 3).
-Grundlage ist eine Durchsicht der Tests (`tests/test_plus_cpa_*.py`, `tools/plus/kregress_katalog.py`, `tools/plus/gastbau.py`, `userspace/ergaenzung/*/test`, `userspace/make/test`) auf Aufrufe des Programms; *abgeleitet* (rg nach dem Namen, Treffer von Hand geprueft), nicht durch Lauf bestaetigt.
+Grundlage ist eine Durchsicht der Tests (`tests/test_plus_cpa_*.py`, `tools/plus/kregress_katalog.py`, `tools/plus/gastbau.py`, `userspace/ergaenzung/*/test`, `mutos8000/userspace/make/test`) auf Aufrufe des Programms; *abgeleitet* (rg nach dem Namen, Treffer von Hand geprueft), nicht durch Lauf bestaetigt.
 
-**Stand B2 Schritt 2 (2026-12-12):** 44 der 56 Programme haben eine Laufprobe (`doc/plus/laufprobe.md` §3); damit sind alle Luecken der B0-Liste
+**Stand B2 Schritt 2 (2026-12-12):** 44 der 56 Programme haben eine Laufprobe (`mutos-plus/doc/laufprobe.md` §3); damit sind alle Luecken der B0-Liste
 geschlossen: `chmod kill ln wc size pwd mknod who mv nm strip chown pr ar od cp date sync` (Schritt 1) sowie `passwd ed hex convert mt tar adb
 stty nroff` und die nur indirekt oder ohne tauschbares Binary getesteten `cat echo ls cmp dd mkdir rm rmdir sh mkfs icheck dcheck ncheck clri df
 mount umount` (Schritt 2).  Ohne Probe, mit anderem Test: `ps pstat` (kregress `b10 pp pi pf`, k65), `login init getty` (Boot-Test),
@@ -226,7 +226,7 @@ Stand B0.  `mt` ist nur bis zum `ioctl` pruefbar (kein Bandgeraet).
 
 **Ergaenzungen:** alle 59 `userspace/ergaenzung/*` haben `test/befehle.sh` + `erwartet.txt` (`erg.py test`, `tests/test_erg.py`); schwach: `tty` (nur ohne Terminal), `time` und `nice` (nur Aufruf/Exitstatus), `look` (ohne Woerterbuch), `find` (Erwartung = Gastausgabe), `du` (nur Dateizweig), `diffh` (nicht testbar), `file` (keine Z8000-Programme).  `erg.py stand`: alle 59 Bauten `aktuell` (*gemessen* 2026-12-12; sagt nichts ueber den Testerfolg, den kein Lauf hier bestaetigt).
 **Werkzeugkette:** `cc c0 c1 c2 as ld cpp` laufen im Test `cc -c`/`cc -O` (b4, b8, b9) und im Selbstbau-Fixpunkt (`test_plus_selbstbau.py -k lang`); es gibt **keinen** Test, der eine einzelne Stufe (z. B. `c2` allein gegen Soll-Ausgabe) pruefte -- Ausnahme Host: `tests/test_hostc2.py`, `test_c2x_*.py` (c2/c2x am Korpus).  `xcc` und `c2x` sind nur ueber Bytegleichheit (`xccalle`) belegt.
-**Eigenbau `make`:** Arbeitstest `userspace/make/test` (README "Gast-Bau und Pruefung"), nicht in pytest.
+**Eigenbau `make`:** Arbeitstest `mutos8000/userspace/make/test` (README "Gast-Bau und Pruefung"), nicht in pytest.
 
 ## 7. Weiche Abweichungen vom Plan-Text
 

@@ -3,7 +3,7 @@
 Stand 2026-11-25.  Plan 52, W10.  Vorgaenger: `wk_w10ae.md`.
 
 ## Aenderungen (alles unter `C2X`, Standard-c2 tokengleich)
-* `userspace/c2/c2.h`: `XR97` (0x400), `XR98` (0x800), `XR99` (0x1000), `XR100` (0x2000) in `xfl2`; `c20.c` `xparse`: Buchstaben `f`, `h`, `i`, `j` (auch in `A`).
+* `mutos8000/userspace/c2/c2.h`: `XR97` (0x400), `XR98` (0x800), `XR99` (0x1000), `XR100` (0x2000) in `xfl2`; `c20.c` `xparse`: Buchstaben `f`, `h`, `i`, `j` (auch in `A`).
 * Die vier Regeln stehen in **einer** Funktion `xldrules(p)` in `c20.c` (Aufruf in `r5pass`, `c21.c`, vor R45): die erste Fassung mit dem Code in `c21.c` scheiterte im Gast-`as`
   mit `symbol table overflow` (c21.o am Limit); in `c20.c` ist Platz.  Die Hilfen `xnd`, `xcomma`, `xhead` bleiben in `c21.c` (`char *xhead(), *xcomma();` in `c20.c` deklariert).
 * **R97** (`f`): `sub r2,r12 ; ld MEM,r2 ; jr mi L` -> `test r2` vor dem `jr` (`mget`, 2 Stellen).

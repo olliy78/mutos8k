@@ -24,7 +24,7 @@ Aufteilen der Daten auf mehrere Module, Linkreihenfolge unveraendert:
 * **Linkt**: `neu` 17416 B (206 s), `neu_c2` 17418 B (100 s); der Gesamtlauf braucht nur wenige Minuten, sobald nichts mehr haengt.
 * Kopf: Original text 22092 / data 13706 / bss 17744; gebaut text 5832 / data 11570 / bss 15644.  Text ist klein (Stubs), die Datensegmentdifferenz (2136 B) und die BSS-Differenz (2100 B) entsprechen fehlenden Zeichenketten und BSS der noch nicht rekonstruierten Funktionen.
 * Datenlage: `kwtab`, `ctab1`, `ctab2` und `mnem[0..99]` stehen hintereinander und stimmen mit dem Original ueberein (bis auf die Zeigerworte, die auf den Pool zeigen); ab Eintrag 100 verschiebt der Modulpool die Teile (s. 2).  Skalardaten (`pass`, `yysptr`..) liegen hinter `mnem_c`, ihre Werte sind Zeigerworte und stimmen nicht mit dem Original ueberein (andere Adressen).
-* Rahmenfunktionen (Bericht `userspace/as/work/bau/neu_c2.bericht`, Unterschiede je Funktion nach Befehlsvergleich mit c2-Modell): `input` (09D4) 8 Bloecke, `main` (322C) 7, `args` (32E6) 34, `error` (35A8) 5; `defla`/`prmsg`/`yyerror` ohne Unterschiedsblock gemeldet (nicht einzeln geprueft).  Die meisten Bloecke sind verschobene Operandadressen (andere Datenlage) und fehlender Stubcode; echte Abweichungen: `args` (`TESTB @R3` im Original gegen `LDB RL4,@R3; XORB RH4,RH4; TESTB RL4` im Bau, d. h. dort steht im Original wohl ein `char`-Zeigerzugriff anders), `error`-Eingang.  Nicht weiter verfolgt.
+* Rahmenfunktionen (Bericht `mutos8000/userspace/as/work/bau/neu_c2.bericht`, Unterschiede je Funktion nach Befehlsvergleich mit c2-Modell): `input` (09D4) 8 Bloecke, `main` (322C) 7, `args` (32E6) 34, `error` (35A8) 5; `defla`/`prmsg`/`yyerror` ohne Unterschiedsblock gemeldet (nicht einzeln geprueft).  Die meisten Bloecke sind verschobene Operandadressen (andere Datenlage) und fehlender Stubcode; echte Abweichungen: `args` (`TESTB @R3` im Original gegen `LDB RL4,@R3; XORB RH4,RH4; TESTB RL4` im Bau, d. h. dort steht im Original wohl ein `char`-Zeigerzugriff anders), `error`-Eingang.  Nicht weiter verfolgt.
 * Summe: 5891 Originalbefehle im Eigencode, 659 gebaut, 300 passend (286 ohne c2-Modell), 73 Unterschiedsbloecke; 676 von 35798 Bytes gleich am gleichen Offset.
 
 ## 4. Naechste Schritte
@@ -35,4 +35,4 @@ Aufteilen der Daten auf mehrere Module, Linkreihenfolge unveraendert:
 
 ## 5. Werkzeug-Aenderungen
 
-Neu: `tools/userspace/as_ysplit.py`.  Geaendert: `tools/userspace/as_tabellen.py` (Teil-Header), `userspace/as/{link.txt,as.h,as_tab.c}`.  Neu: `as_y{1,2,3}.c`, `as_tab{1,2}.c`, `as_tabd{1,2,3}.h`.  pipeline.py/uspace.py/libc_alt.py unveraendert; keine neuen c2-Regeln.
+Neu: `tools/userspace/as_ysplit.py`.  Geaendert: `tools/userspace/as_tabellen.py` (Teil-Header), `mutos8000/userspace/as/{link.txt,as.h,as_tab.c}`.  Neu: `as_y{1,2,3}.c`, `as_tab{1,2}.c`, `as_tabd{1,2,3}.h`.  pipeline.py/uspace.py/libc_alt.py unveraendert; keine neuen c2-Regeln.

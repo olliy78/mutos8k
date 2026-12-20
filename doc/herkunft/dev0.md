@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/dev0.c` (AP H5)
+# Herkunft von `mutos8000/kernel/c/dev0.c` (AP H5)
 
 Stand 2026-10-31.  Vergleich gegen UNIX V7 `usr/sys/dev/*.c`, System III PDP-11 `uts/pdp11/io/*.c` und WEGA `src/uts/dev/*.c`.  Alle Zahlen **gemessen** (Ebene abs), sofern nicht als *angenommen* markiert.
 

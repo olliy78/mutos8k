@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/malloc.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/malloc.c` (AP H3)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/malloc.c` (= System III PDP-11 `uts/os/malloc.c`, textgleich bis auf `register unsigned int a` in `mfree`).  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 

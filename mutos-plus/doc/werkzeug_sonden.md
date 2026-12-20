@@ -1,6 +1,6 @@
 # Sonden der Werkzeugkette (Plan 47 P1.2)
 
-Messdatum 2026-11-16, Skript `versuche/plus_sonden/sonde_p1_2.py`, Arbeitsordner `/tmp/mplus/p1_2/` (Lauf 1: alle Sonden, `lauf1.log`;
+Messdatum 2026-11-16, Skript `mutos-plus/versuche/sonden/sonde_p1_2.py`, Arbeitsordner `/tmp/mplus/p1_2/` (Lauf 1: alle Sonden, `lauf1.log`;
 Lauf 2 `k2/`, `lauf2.log`: Wiederholung der Verbraucher nach Syntaxkorrektur).  Alles *gemessen* am Gast-`as`/`ld`, sofern nicht anders vermerkt.
 Wanduhr: Lauf 1 7555 s, Lauf 2 3379 s (as/ld im Emulator brauchen je Aufruf ein bis zwei Minuten).
 
@@ -54,7 +54,7 @@ Der Hinweis `Undefined: ... _end` in `doc/userspace/erg_e3b.md:72` passt dazu, i
 
 **Antwort: beide vorhanden** (`k1520disktool ls a5120_mutos8000_cmd_mfm.hfe`: `bin/dd` 7296 B, `bin/cmp`, dazu `bin/ps`, `bin/pstat`, `bin/echo`).  Holen:
 `k1520disktool get <cmd.hfe> bin/dd --to <dir>` legt die Datei unter `<dir>/bin/dd` ab; auf die Quelldiskette `put` und `attr --mode 0755 --mtime 536457600` (`gast_befehle(..., ausfuehrbar=("dd","cmp"))`); im Gast dann `/mnt/dd`, `/mnt/cmp`.
-Optionen laut `userspace/dd/dd.c`: `if= of= ibs= obs= bs= cbs= skip= seek= count= conv=` (ascii, ebcdic, ibm, lcase, ucase, swab, noerror, sync, ...).  Gemessen im Gast (Eingabe `x` = 1516 B, davon 16 B Kopf):
+Optionen laut `mutos-plus/userspace/dd/dd.c`: `if= of= ibs= obs= bs= cbs= skip= seek= count= conv=` (ascii, ebcdic, ibm, lcase, ucase, swab, noerror, sync, ...).  Gemessen im Gast (Eingabe `x` = 1516 B, davon 16 B Kopf):
 
 | Befehl | Ergebnis |
 |---|---|

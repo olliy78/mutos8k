@@ -6,7 +6,7 @@ Fortsetzung von `wk_w10m.md` Abschnitt 4 (a). Alles *gemessen* (Gastlaeufe 2026-
 * Neu `regelsatz(name, regeln, extra)`: Regelmenge = (`--regeln` + `--extra`) minus `pipeline.c2_aus(name)` (derselbe Code wie der echte Bau); `KEIN_MODELL` (mt) = leer.
   `xpush` nutzt sie je Programm und druckt je Modul `EQUAL`/`DIFFERS` mit den im Programm ausgeschalteten Regeln der Gruppe (`off:...`). `--global` liefert die alte Einheitsliste.
   `--extra R3` ergaenzt programmgebundene Regeln (R3 ist nur fuer Programme ohne R3 in `C2_AUS` an).
-* Die liegenden `.sn` in `userspace/c2/work/gegen` waren **veraltet** (gemischt aus cm9/all9-Laeufen, unter dem all9-Modell nur 31/65 gleich statt 54/65); deshalb 2 Gastlaeufe
+* Die liegenden `.sn` in `mutos8000/userspace/c2/work/gegen` waren **veraltet** (gemischt aus cm9/all9-Laeufen, unter dem all9-Modell nur 31/65 gleich statt 54/65); deshalb 2 Gastlaeufe
   (`lauf ... --s0 --kurz --c2x all9_c2.bin` und `cm9_c2.bin`, je alle 65 Module, 28 Sitzungen, je rund 30 min). Die Einheitsliste reproduziert W10l: all9 54/65.
 
 ## 2. Zahlen (65 Module)

@@ -5,7 +5,7 @@ Alle Messungen: MUTOS 8000 im Emulator (`k1520dbg --rw --em em256 --laufwerke K5
 nur vorhandene Gastprogramme (`adb`, `dd`, `mknod`, `ls`, `cat`, `mount`), Beobachtung im Debugger (`cpu u8000`: `trap`, `psa`, `lp`, `wp`, `iow`, `dev em`; `cpu zve1`: `iow`, `lp`).
 Aussagen sind **gemessen** (mit Verweis auf Auszug) oder **abgeleitet/angenommen** gekennzeichnet.
 
-Aufbau, Skripte und Auszuege: `versuche/gast_h9/`
+Aufbau, Skripte und Auszuege: `mutos8000/versuche/gast_h9/`
 
 * `lauf.sh V4|V5|V6 ARBEITSORDNER` baut die Platten (Boot-, Wurzel-, usr-Diskette als Kopie, Arbeitsdiskette = Kopie von "bin" mit `adb mt tar` plus `echo dd od ps` (cmd) und `mknod`, Dateizeiten 1987),
   startet den Gast (Vorspann `vorspann.dbg`: Boot, `root`, `/usr` rk1, `/mnt` rk3 = Arbeitsdiskette, `/tmp` rk0 leer, Gastdatum 1987-01-01) und dann `v4.dbg`, `v5.dbg` oder `v6.dbg`.
@@ -32,7 +32,7 @@ der Eintritt ueber PSA-Eintrag NVI (FCW `400C`, Behandlung `030E`) fuehrt in `tr
 3. `adb` meldet nach jedem Schritt `stopped at #0: ld r6,@SP`; `$r` zeigt `pc #0`, `ps #1020` (NVIE vom Kernel wieder geloescht, wie `trap` Fall 3 es vorsieht), alle Register unveraendert.  Dreimal hintereinander derselbe Befund (Auszug 5476, 11081, 16660; `$r` 21788).
 4. Teil B: `:s` am Haltepunkt zeigt abwechselnd `stopped at #0` und `breakpoint #0` (PRIV-Zaehler wechselt mit).  Deutung (**abgeleitet**, V7-`adb`): bei einem Schritt ueber einen Haltepunkt tritt `adb` den ersten Schritt mit entferntem Haltepunkt (NVI, PC bleibt 0), setzt den Haltepunkt wieder ein und laeuft weiter; dieser trifft beim naechsten `:s` sofort wieder `7C06`.
 5. Port 0x80 (Schatten A33): bei jedem `:s` genau die Folge `00C8` bei PC `03E2`, `00C0` bei PC `03E8` (in den drei Fenstern A2-A4 je einmal, sonst nie): Bit 3 = "Einzelbefehl-Freigabe" (EM-Karte, `a5120emu/core/cards/em/em.h`) wird kurz gesetzt.
-   Im Kernel (`kernel/asm/ref/low.s` Zeilen 296-310): `bit 2(r15),#11` (NVIE im gesicherten FCW) -> `out 80,..|8`, `nop`, `out 80,..`, dann `popl rr0` + `push r0` + `pop r0` (**4 Stapelzugriffe**), danach `ldps 875A`/`iret` (**4 weitere Lesezugriffe**).
+   Im Kernel (`mutos8000/kernel/asm/ref/low.s` Zeilen 296-310): `bit 2(r15),#11` (NVIE im gesicherten FCW) -> `out 80,..|8`, `nop`, `out 80,..`, dann `popl rr0` + `push r0` + `pop r0` (**4 Stapelzugriffe**), danach `ldps 875A`/`iret` (**4 weitere Lesezugriffe**).
    Der Einzelbefehlszaehler A53 der EM-Karte (Vorlast 11, Emulator laut Geraetemessung vom 2026-09-29) zaehlt jeden Stapelzugriff rueckwaerts, NVI = Pegel `QD` ab Stand 7.  Nach den vier Zugriffen vor dem `iret` liegt der NVI also schon an (**abgeleitet** aus Quelltext und Emulatormodell; Zaehlerstand dort nicht einzeln gemessen).  `dev em` nach dem Schritt: `A53=11 (Vorlast 11), A54 gehalten`.
 
 **Deutung.**  Mechanismus und Vektor gemessen: NVIE-Bit im Benutzer-FCW + A53-Zaehler -> NVI-Pegel -> PSA-Eintrag `+0x32` (FCW `400C`) -> `030E` -> SIGTRAP.  **Der Einzelschritt funktioniert im Emulator nicht**: der NVI wird am Ende des `iret` mit dem *neuen* FCW (NVIE gesetzt) angenommen, bevor der erste Benutzerbefehl lief; `adb` kommt nie ueber PC 0 hinaus (vier Wiederholungen).
@@ -86,7 +86,7 @@ Zu pruefen im Emulatorprojekt: Gegenprobe "NVI-Pegel steht schon vor `IRET` an" 
 
 ## V6 Floppy-Kette `fd*`
 
-**Aufbau.**  `mknod fd0 b 0 0` und `mknod rfd0 c 10 0` (Major 0 = `bdevsw` `fd`, cdevsw 10 = `fd` roh, laut `kernel/conf/conf.c`) auf der Arbeitsdiskette; `dd if=rfd0 ...`, `dd if=fd0 ...`, `dd if=rfd0 bs=1k count=4`.
+**Aufbau.**  `mknod fd0 b 0 0` und `mknod rfd0 c 10 0` (Major 0 = `bdevsw` `fd`, cdevsw 10 = `fd` roh, laut `mutos8000/kernel/conf/conf.c`) auf der Arbeitsdiskette; `dd if=rfd0 ...`, `dd if=fd0 ...`, `dd if=rfd0 bs=1k count=4`.
 Beobachtung: `lp` an `fdopen 7E16`, `fdstrategy 7F94`, `fdstart 7FDC`, `fdintr 821A` (mit `[D55B]` = `fdmbx.mb_stat`), `deverror 18A4`; U880-Seite `lp` an 9A00 (Klasse 3), 9BEE (`KMD_STARTEN`, `OUT (1CH),A`), 9BFC, 9C00; `iow 0x1C`; Kommandoblock `01B5` vorher/nachher.
 
 **Erwartung** (`mailbox_treiber.md` 3.6, `analyse.md` Abschnitt 8): `mknod` geht, `fdopen/fdstrategy` werden erreicht, Port 1CH bleibt ohne Antwort (Hardware am A5120 nicht vorhanden); Zeitablauf C2, danach Fehlerbits F1..F8; unklar, ob der Gast haengt.
@@ -108,7 +108,7 @@ Beobachtung: `lp` an `fdopen 7E16`, `fdstrategy 7F94`, `fdstart 7FDC`, `fdintr 8
 **Methode (rein Debugger, kein neues Gastprogramm, Kernel und Emulator unveraendert).**  Ein vorhandenes Kommando (`cat`, wartet auf der Konsole) wird mit Haltepunkten `b <<1..3>>%0000` an seinem ersten Benutzerbefehl angehalten (FCW `1020`, nichtsegmentiert, Normalbetrieb; hier Segment 3).
 Dort ueberschreibt der Debugger den Befehl bei PC 0 (`e`/`a`) und setzt Register (`set`); der Kernel wird mit Logpoints an Funktionseintritten protokolliert (`[SP+2]w`, `[SP+4]w` = erste zwei Argumente): `trap` 087A (dev, ident), `psignal` 0B6E, `psig` 0C7C, `core` 0D56, `exit` 48C4, `sigret` 3630, `sendsig` 35AE, `sbreak` 4BD0.
 `e`/`d` im Benutzerzustand gehen durch die Segmentweiche (Benutzersegment); Kernelspeicher wird roh ueber `em:` gelesen (Segment 0 = `em:0xxxx`, Segment 3 = `em:3xxxx`).
-Ein Gastboot je Fall (`gen_faelle.sh` erzeugt `faelle/*.dbg`, `alle.sh` fuehrt sie mit vier parallelen Emulatoren aus; V1 mit `lauf.sh V1 ARBEITSORDNER`).  Auszuege: `versuche/gast_v1v3/auszug_v1.txt`, `auszug_v2.txt`, `auszug_v3.txt`.
+Ein Gastboot je Fall (`gen_faelle.sh` erzeugt `faelle/*.dbg`, `alle.sh` fuehrt sie mit vier parallelen Emulatoren aus; V1 mit `lauf.sh V1 ARBEITSORDNER`).  Auszuege: `mutos8000/versuche/gast_v1v3/auszug_v1.txt`, `auszug_v2.txt`, `auszug_v3.txt`.
 Mehrere Faelle nacheinander in einem Boot waren nicht brauchbar (der Gast nahm danach keine Zeilen mehr an; Ursache nicht untersucht), daher ein Boot je Fall.  Absolute Werte (Stapelinhalt, Bytes von `u`) schwanken zwischen Bootlaeufen, die Befunde nicht.
 
 ### V1 Speicherschutz -- gemessen
@@ -150,9 +150,9 @@ Mehrere Faelle nacheinander in einem Boot waren nicht brauchbar (der Gast nahm d
 
 ```sh
 SCR=/pfad/zum/arbeitsordner
-K1520EMU_NOBUILD=1 bash versuche/gast_h9/lauf.sh V4 $SCR/v4     # ~6 Minuten, Ausgabe $SCR/v4/lauf.log
-K1520EMU_NOBUILD=1 bash versuche/gast_h9/lauf.sh V5 $SCR/v5     # ~8 Minuten
-K1520EMU_NOBUILD=1 bash versuche/gast_h9/lauf.sh V6 $SCR/v6     # ~2 Minuten
-versuche/gast_h9/auszug.sh V4 $SCR/v4/lauf.log
+K1520EMU_NOBUILD=1 bash mutos8000/versuche/gast_h9/lauf.sh V4 $SCR/v4     # ~6 Minuten, Ausgabe $SCR/v4/lauf.log
+K1520EMU_NOBUILD=1 bash mutos8000/versuche/gast_h9/lauf.sh V5 $SCR/v5     # ~8 Minuten
+K1520EMU_NOBUILD=1 bash mutos8000/versuche/gast_h9/lauf.sh V6 $SCR/v6     # ~2 Minuten
+mutos8000/versuche/gast_h9/auszug.sh V4 $SCR/v4/lauf.log
 # V1-V3 (AP H10): gen_faelle.sh; alle.sh $SCR/fa (V2/V3, 19 Faelle, 4 parallel); lauf.sh V1 $SCR/v1 (V1); auszug.sh v1 $SCR; auszug.sh v2|v3 $SCR/fa
 ```

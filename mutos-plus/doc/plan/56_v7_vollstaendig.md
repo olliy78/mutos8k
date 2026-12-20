@@ -11,7 +11,7 @@ und dem V7-Addenda-Band (`original/v7addenda/`, Bell Laboratories 12/1980), nich
 * Bibliotheken: auf der `usr`-Diskette nur `libc.a`; es fehlen `libm`, `libmp`, `libdbm`, `libplot`, `libF77`, `libI77` (`libfpsim` ist PDP-11).
 * Addenda-Band (`original/v7addenda/README`): `fsck`, `lpr`/`lpd`, `awk` (neu), `fgrep.c` (neu), `malloc.c` (Fehlerbehebung), `tmac.r`,
   `f77`, `c2`, Bandtreiber, `lp.c`, Fehlerhinweise (u. a. `sed0.c`: `continue` nach `case '\0'` in `compile()` streichen).
-* Kernel: `physio()` nimmt hoechstens 16 x 256 = 4096 Byte je Aufruf (`kernel/c/bio.c`); Rohzugriffe groesserer Programme muessen das beachten.
+* Kernel: `physio()` nimmt hoechstens 16 x 256 = 4096 Byte je Aufruf (`mutos-plus/kernel/c/bio.c`); Rohzugriffe groesserer Programme muessen das beachten.
 
 ## 2. Einteilung
 
@@ -20,7 +20,7 @@ und dem V7-Addenda-Band (`original/v7addenda/`, Bell Laboratories 12/1980), nich
 | **A1 Addenda** | `fsck`, `lpr`, `lpd`; danach `fgrep` (neue Fassung), `sed`-Fehlerbehebung, `tmac.r`, `malloc.c` (libc) | hoechster Nutzen |
 | **A2 klein, portabel** | `su` `newgrp` `chgrp` `wall` `write` `update` `makekey` `crypt` `col` `deroff` `tabs` `cb` `diff3` `random` `checkeq` `ptx` `calendar` `quot` | je Gasttest |
 | **A3 mit Kernel/Uhr** | `cron`, `at`/`atrun` (Uhr: Plan 50), `ac`/`accton`/`sa` (Abrechnung im Kernel?), `dmesg` (Meldungspuffer?), `mail` | erst pruefen, ob der Kernel es traegt |
-| **A4 libm und Folge** | `libm` (V7 `usr/src/libm`), dann `units`, `bas` | `libm` als Archiv im Gast, Ablage wie `libl.a`.  **2026-12-16: `libm.a` gebaut** (Plan 64 U6, `userspace/libm`, `tools/plus/libm.py`); frei sind damit `units`, `bas`, `random` (brauchen nur noch Quellen/Bau), `dc`/`bc` mit Bruechen; `awk` braucht `libm` + `printf %g` (richtig bis 79 Stellen) |
+| **A4 libm und Folge** | `libm` (V7 `usr/src/libm`), dann `units`, `bas` | `libm` als Archiv im Gast, Ablage wie `libl.a`.  **2026-12-16: `libm.a` gebaut** (Plan 64 U6, `mutos-plus/userspace/libm`, `tools/plus/libm.py`); frei sind damit `units`, `bas`, `random` (brauchen nur noch Quellen/Bau), `dc`/`bc` mit Bruechen; `awk` braucht `libm` + `printf %g` (richtig bis 79 Stellen) |
 | **A5 gross** | `awk` (Addenda), `tbl`, `neqn`, `spell`, `prep`, `ratfor`, `struct`, `prof`, `lint` | Groessenprobe (64 KB je Prozess, vgl. `yacc` SMALL) |
 | **A6 Spiele** | `arithmetic` `backgammon` `fish` `fortune` `hangman` `quiz` `wump`, Skript `words` | Daten (`fortunes`, `quiz.k`, `/usr/dict/words`) brauchen Platz |
 | **A7 Datensicherung** | `dump`, `dumpdir`, `restor` | Band ueber `mt`/Kernel-Bandtreiber |

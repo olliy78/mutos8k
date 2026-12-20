@@ -23,8 +23,8 @@ aus dem init-Archiv bzw. der ausgelieferten `libc.a`; G-Glieder, aus dem Abbild 
 * **Keine PDP-11-Strukturen.**  `/usr/include` der Diskette hat kein `sys/proc.h`, `user.h`, `inode.h`, `tty.h`.  Beide Programme lesen den Kern über `/dev/kmem` bzw. `/dev/mem`
   und nutzen die **MUTOS-Z8001-Layouts**: `struct proc` 28 B (`p_stat` 0, `p_flag` 1, `p_pri` 2 ... `p_wchan` 14h, `p_textp` 16h, `p_link` 18h, `p_clktim` 1Ah), `struct user` 0x400 B
   (`u_uid` 16h, `u_ruid` 1Ah, `u_dsize` AAh, `u_utime` F4h, `u_ar0` 104h, `u_ttyp` 114h, `u_ttyd` 116h, `u_comm` 140h), `struct inode` 74 B (`i_size` +0E, `i_rdev` +14 als Langwort-Teil), `struct file` 8 B,
-  `struct tty` 60 B (`t_state` +28, `t_delct` +2E).  Alle Abstände stimmen mit `kernel/h` (`doc/kernel/header_belegstand.md`) überein; die Listings zeigen sie an den Zugriffen
-  (`LD R2,%0016(...)` usw.).  Die Quelle benutzt dafür die Datei `userspace/ps/mutosk.h` (Auszug aus `kernel/h`, mit `u_fparea` bis 0x400 aufgefüllt, weil beide Programme die ganze `u` lesen,
+  `struct tty` 60 B (`t_state` +28, `t_delct` +2E).  Alle Abstände stimmen mit `mutos8000/kernel/h` (`doc/kernel/header_belegstand.md`) überein; die Listings zeigen sie an den Zugriffen
+  (`LD R2,%0016(...)` usw.).  Die Quelle benutzt dafür die Datei `mutos8000/userspace/ps/mutosk.h` (Auszug aus `mutos8000/kernel/h`, mit `u_fparea` bis 0x400 aufgefüllt, weil beide Programme die ganze `u` lesen,
   `read(..., 0x400)` bzw. BSS `u` 1F6C..236C); sie steht in `PROGRAMME` bei beiden Programmen.  `sys/dir.h` aus `original/unix-v7/usr/include`, flach als `"dir.h"`.
 * **Adresstabelle des Kerns statt `nlist()`.**  Beide haben dieselbe Tabelle `nl[29]` mit je 10 Byte (`char n_name[8]; unsigned n_value;`, **nicht** das 12-Byte-`struct nlist` aus `/usr/include/a.out.h`):
   `_proc _file _kl11 _nkl11 _ipc _buf _buffers _bfreeli _swbuf1 _swbuf2 _runin _runout _u _lbolt _time _callout _rrkbuf _text _inode _swapdev _swplo _rtmbuf`, danach sechs leere Einträge,

@@ -19,18 +19,18 @@ weil `uspace.py` unveraendert ist.  Geaendert: nur die zwei Zeilen in `PROGRAMME
 
 ## wc
 
-* Quelle `userspace/wc/wc.c` = `original/unix-v7/usr/src/cmd/wc.c`, **Byte fuer Byte unveraendert**.
+* Quelle `mutos8000/userspace/wc/wc.c` = `original/unix-v7/usr/src/cmd/wc.c`, **Byte fuer Byte unveraendert**.
 * Ohne c2-Modell und mit der Diskettenbibliothek (`alles wc`): Abbild 5496 B statt 4132 B (Diskett-`doprnt` hat den Gleitkommateil), Eigencode 200/200 Befehle,
   195 gleich, 5 Differenzbloecke: zwei Register-Kopien (`LD R2,R3 ; LD m,R2` im Original, `LD m,R3` im Bau, an 0x7E und 0x120 *Annahme*: dies sind die Stellen von R4/R5),
   die Datenadressen (`D+84` gegen `D+A0`, nur Folge des laengeren Datenteils) und `CALL fclose` (Namensartefakt).
 * Mit `--c2emu --libc alt`: **4132 von 4132 Byte gleich**, Kopf gleich.  R4 4x, R5 2x.
-* libc-Teil: `userspace/libc_alt/wc.members` (25 Glieder), Archiv `userspace/libc_alt/wc/libc_alt.a`.  Aus `libc_alt` (A) die Glieder `printf doprnt ffltpr strout flsbuf data cuexit malloc
+* libc-Teil: `mutos8000/userspace/libc_alt/wc.members` (25 Glieder), Archiv `mutos8000/userspace/libc_alt/wc/libc_alt.a`.  Aus `libc_alt` (A) die Glieder `printf doprnt ffltpr strout flsbuf data cuexit malloc
   isatty stty close creat ioctl lseek open read sbrk write cerror csv`, aus der Diskettenbibliothek (S) `fopen fprintf filbuf findiop`, als Lueckenglied (G) `endopen`
   (294 B, Text/Daten/BSS wie das Original-Abbild; Rundlauf `libc_alt.py bau wc`: 0 Glieder abweichend).
 
 ## size
 
-* Quelle `userspace/size/size.c` = V7 `size.c` mit **drei belegten Abweichungen**:
+* Quelle `mutos8000/userspace/size/size.c` = V7 `size.c` mit **drei belegten Abweichungen**:
   1. `a_magic[] = {A_MAGIC1,A_MAGIC3,A_MAGIC4,0}`: das `a.out.h` der Diskette (`/usr/include/a.out.h`, gelesen mit `k1520disktool get`) kennt kein `A_MAGIC2`
      (nur `0xE807 0xE811 0xE805`); der Datenteil bei 0x0E84 ist `e807 e811 e805 0000` (`xxd`).  V7 mit `A_MAGIC2` uebersetzt nicht (`A_MAGIC2 undefined`, gemessen).
   2. Format `"%x+%x+%x = "` statt `"%u+%u+%u = "` (Zeichenkette bei 0x0ECA im Original).
@@ -38,9 +38,9 @@ weil `uspace.py` unveraendert ist.  Geaendert: nur die zwei Zeilen in `PROGRAMME
   Alles andere (Meldungen `not found`, `not an object file`, `a.out`, `r`, `%s: `) ist wortgleich zu V7.  *Annahme*: die Formatwechsel stammen aus der MUTOS-Fassung
   des Programms (Hex-Ausgabe); belegt ist nur, dass sie die Bytes erzeugen.
 * Ohne Modell, mit Diskettenbibliothek: Eigencode-Zaehlung ist unbrauchbar, weil `fread`/`fwrite` (Glied `rdwr`) vor dem ersten starken Treffer (`fopen` 0x242) liegen und als Eigencode
-  zaehlen (189 gegen 111 Befehle; gemessen im ersten Lauf).  Abhilfe: `userspace/libc_alt/size.members.zusatz` (`+ rdwr 0162 0242 exp=_fread@0162,_fwrite@01CA src=G`, wie `ls`: `_fwrite` bei +0x68).
+  zaehlen (189 gegen 111 Befehle; gemessen im ersten Lauf).  Abhilfe: `mutos8000/userspace/libc_alt/size.members.zusatz` (`+ rdwr 0162 0242 exp=_fread@0162,_fwrite@01CA src=G`, wie `ls`: `_fwrite` bei +0x68).
 * Mit `--c2emu --libc alt`: **4048 von 4048 Byte gleich**, Kopf gleich.  R4 2x.
-* libc-Teil: `size.members` (24 Glieder + `rdwr`), G-Glieder `endopen` und `rdwr` (224 B), Archiv `userspace/libc_alt/size/libc_alt.a`; Rundlauf: 0 Glieder abweichend.
+* libc-Teil: `size.members` (24 Glieder + `rdwr`), G-Glieder `endopen` und `rdwr` (224 B), Archiv `mutos8000/userspace/libc_alt/size/libc_alt.a`; Rundlauf: 0 Glieder abweichend.
 
 ## Aussagekraft
 

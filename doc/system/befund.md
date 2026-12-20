@@ -1,6 +1,6 @@
 # MUTOS-Kernel: Befund K0 (2026-10-27)
 
-Gemessen an den Disketten-Archiven (`disks/original/…_best_{usr,cc1,cc2,bin}.zip`), der WEGA-3.1-Platte und `OlliL/P8000`.
+Gemessen an den Disketten-Archiven (`mutos8000/disks/original/…_best_{usr,cc1,cc2,bin}.zip`), der WEGA-3.1-Platte und `OlliL/P8000`.
 
 ## Werkzeuge auf den MUTOS-Disketten
 
@@ -71,7 +71,7 @@ welches Geraet er bedient, ist offen.
 
 ## Schutzversuch: koennen sich Prozesse ohne MMU gegenseitig ueberschreiben? (gemessen 2026-10-28)
 
-`versuche/schutz/` (`wache.c`, `schreib.c`, `lauf.sh`): zwei `wache` im Hintergrund (4-KB-Puffer mit 5A, Pruefung alle 2 s),
+`mutos8000/versuche/schutz/` (`wache.c`, `schreib.c`, `lauf.sh`): zwei `wache` im Hintergrund (4-KB-Puffer mit 5A, Pruefung alle 2 s),
 dann `schreib`, das alles zwischen seinem Datenende und seinem Stapel mit AA fuellt.  Ergebnis am Bildschirm:
 ```
 wache A pid=22 buf=12C6..22C5 sp=FFB6

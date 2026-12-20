@@ -3,7 +3,7 @@
 Stand 2026-12-10.  Plan 52, Abschnitt 5c Punkt 4, Paket K2 (Vorschlag in `wk_k1.md`).  Branch `us-wk-k2` (von main 50681ce).
 *Gemessen* = mit genanntem Befehl; sonst *Annahme*.  Alle Gastlaeufe mit `K1520EMU=/home/olliy/projects/a5120emu`, `python3 -I`.
 
-**Ergebnis:** Patch `wk_k1_xdeny.patch` ist drin (`userspace/c2/c20.c`), `KEIN_XDENY` ist leer.  Alle 12 c2x-Varianten sind neu gebaut;
+**Ergebnis:** Patch `wk_k1_xdeny.patch` ist drin (`mutos8000/userspace/c2/c20.c`), `KEIN_XDENY` ist leer.  Alle 12 c2x-Varianten sind neu gebaut;
 jede lehnt die Buchstaben fremder Gruppen mit Meldung und Exit 1 ab; ohne Schalter gleich dem ausgelieferten c2; alle 55 Programme der
 `XCC_GLEICH` mit `xcc` bytegleich (`xccalle`), Kernel mit `gesamtbau.py --xcc` bytegleich und bootet.
 
@@ -17,7 +17,7 @@ test_userspace_pipeline test_hostc2`: 23 bestanden.
 ## 2. Neubau aller c2x-Varianten
 
 Es sind **12** Varianten (`VARIANTEN` in `c2gegen.py`, mit `c2xas` seit W7w), nicht 11.  Je Variante `c2gegen.py var V` und
-`pipeline.py bau c2 --c2emu --libc alt --quelle V=userspace/c2/work/var/V` (`timeout -k 30 1000`), **je ca. 11-12 min** (nicht 6), gesamt 2 h 22 min.
+`pipeline.py bau c2 --c2emu --libc alt --quelle V=mutos8000/userspace/c2/work/var/V` (`timeout -k 30 1000`), **je ca. 11-12 min** (nicht 6), gesamt 2 h 22 min.
 Kein Bauabbruch, **kein `symbol table overflow`** (auch nicht bei `c2xed`, `c2xall`): die ED/CPP-Pruefungen mussten nicht umgelegt werden.
 
 | Variante | vorher (B) | nachher (B) | Differenz |
@@ -35,7 +35,7 @@ Kein Bauabbruch, **kein `symbol table overflow`** (auch nicht bei `c2xed`, `c2xa
 | c2xas | 26022 | 26104 | +82 |
 | c2xall | 24722 | 24816 | +94 |
 
-"Vorher" = Dateien im Hauptbaum `userspace/c2/work/bau/*_c2.bin` bei Start.  Das Bild waechst um 60-96 B (*Annahme*: die zusaetzlichen Vergleiche in `xparse`).  Die 64-KB-Grenze wird nirgends beruehrt (alle Folgebaeue unten laufen).
+"Vorher" = Dateien im Hauptbaum `mutos8000/userspace/c2/work/bau/*_c2.bin` bei Start.  Das Bild waechst um 60-96 B (*Annahme*: die zusaetzlichen Vergleiche in `xparse`).  Die 64-KB-Grenze wird nirgends beruehrt (alle Folgebaeue unten laufen).
 
 ## 3. Abnahme
 
@@ -67,7 +67,7 @@ Eine Leerdatei `gegen/c1/table_z8k.s0` (0 B, Altlast von W6) laesst den ausgelie
 Boot-Test ok (`ls`, Pipeline, `cc -c`, ...).  Der Kernelweg nutzt `c2xk` mit `-XK`.
 
 ## 4. Ablage der neuen Binaries
-Im Worktree `userspace/c2/work/bau/<V>_c2.bin` (nicht versioniert, `work/` ist ignoriert).  Zum Zusammenfuehren nach
+Im Worktree `mutos8000/userspace/c2/work/bau/<V>_c2.bin` (nicht versioniert, `work/` ist ignoriert).  Zum Zusammenfuehren nach
 `<main>/userspace/c2/work/bau/` kopieren (die Hauptsitzung erledigt das):
 `c2x c2xld c2xcc c2xc0 c2xcv c2xed c2xcpp c2xc1 c2xk c2xhz c2xas c2xall` jeweils `_c2.bin`.  md5 (erste 12 Stellen):
 c2x df3668cc3c84, c2xld 12fd383a85b4, c2xcc aab79e4c35ef, c2xc0 76c9cd611ee9, c2xcv e511679a71f5, c2xed 5c0b503d2212, c2xcpp 25caeaad2716,
@@ -80,4 +80,4 @@ c2xc1 1575851818ba, c2xk bd8c6d4fe37f, c2xhz f5b8a3fa1ded, c2xas b55aadcf2b05, c
 * Die Abnahme 65/65 aus W10aq hat inzwischen 73 Module (as-Module aus W7w, `c1/table_z8k.s0` leer ausgenommen).
 
 ## Geaenderte Dateien
-`userspace/c2/c20.c` (Patch), `tests/test_c2x_varianten.py` (`KEIN_XDENY = ()`), `doc/userspace/wk_k2.md`.
+`mutos8000/userspace/c2/c20.c` (Patch), `tests/test_c2x_varianten.py` (`KEIN_XDENY = ()`), `doc/userspace/wk_k2.md`.

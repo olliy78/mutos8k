@@ -21,8 +21,8 @@ Werkzeug und Belege: `tools/plus/fpbefehle.py` (Dekodierer der EPA-Worte), `test
 
 ### 1.1 Quellen und Methode
 
-1. **Mnemonics und Zweitwort-Tabelle des `as`:** `userspace/as/as_tabd.h` (Zeilen `CPL` .. `CPDR` und `FSETTRAP ..`; je Zeile Klasse 101..119, Operandenarten, Zweitwort), Kodierung `encode()` in
-   `userspace/as/as_code.c`, `opclass()` in `as_misc.c`.
+1. **Mnemonics und Zweitwort-Tabelle des `as`:** `mutos-plus/userspace/as/as_tabd.h` (Zeilen `CPL` .. `CPDR` und `FSETTRAP ..`; je Zeile Klasse 101..119, Operandenarten, Zweitwort), Kodierung `encode()` in
+   `mutos-plus/userspace/as/as_code.c`, `opclass()` in `as_misc.c`.
 2. **Gast-`as` als Messgeraet:** jede Form des `as` wurde im Gast uebersetzt und die Objektworte gelesen (`as_mess.txt`: 215 Zeilen, davon 207 mit Dekodierung, alle stimmen mit dem Dekodierer ueberein;
    nicht dekodiert: `fsettrap`, `frestrap` (Ausnahmemaske im Zweitwort), `fldm` (Zahl der Register)).
 3. **`c1`:** Probeprogramme (`cc -S`, ohne Dezimalkonstanten, wegen §3): Rechnen, Vergleiche, `++`/`+=`, Umwandlungen `int`/`long`/`unsigned`/`char`/`float`, Felder, Zeiger, Aufrufe mit `double`-Argumenten
@@ -30,7 +30,7 @@ Werkzeug und Belege: `tools/plus/fpbefehle.py` (Dekodierer der EPA-Worte), `test
    ist nicht gemacht; die Probe ist ein Stichprobenbeleg, kein Beweis der Vollstaendigkeit.  Die Operatornamen `fadd fsub fmul fdiv` kommen aus der Befehlstabelle (`instab`) und sind
    in den Probeausgaben alle vier belegt.
 4. **Ausgelieferte `libc.a`:** `fltpr ecvt gcvt modf frexp ldexp atof doscan` (z8kdis-Codeverfolgung; 109 Stellen: `atof` 44, `ecvt` 45, `fltpr` 6, `modf` 5, `doscan` 4, `gcvt` 2, `ldexp` 2, `frexp` 1;
-   die 59 Stellen aus `doc/userspace/wk_w4.md` sind `fltpr ecvt modf gcvt frexp`).  Dazu `userspace/c1/atof.s` (das `atof` im `c1`, 42 Stellen).
+   die 59 Stellen aus `doc/userspace/wk_w4.md` sind `fltpr ecvt modf gcvt frexp`).  Dazu `mutos-plus/userspace/c1/atof.s` (das `atof` im `c1`, 42 Stellen).
 
 ### 1.2 Kodierung (gemessen am Gast-`as`, Aufbau aus `as_code.c`)
 
@@ -96,7 +96,7 @@ also Flags wie `cp f0,f1` (`f0 - f1`).  Der Emulator liefert daher `Z = (f0 == f
 
 IEEE-754 binary64, **big endian**, Wortreihenfolge Vorzeichen/Exponent zuerst, Bias 1023, 52 Bit Bruchteil, verstecktes Bit:
 
-* `atof`-Konstanten (`userspace/libc/atof.s`, Daten `D0..D18`): `D0` = `4340 0000 0000 0000` (2^53), `D8` = `4024 ...` (10,0), `D10` = `3FF0 ...` (1,0), `D18` = `4014 ...` (5,0).
+* `atof`-Konstanten (`mutos-plus/userspace/libc/atof.s`, Daten `D0..D18`): `D0` = `4340 0000 0000 0000` (2^53), `D8` = `4024 ...` (10,0), `D10` = `3FF0 ...` (1,0), `D18` = `4014 ...` (5,0).
 * `c1`-Ausgabe `y = 2` (Gast): `L6000: WV %4000;WV %0;WV %0;WV %0`; `+1`/`++`: `WV %3FF0;...` (1,0).  `c1` selbst (`ltod`, `outfp`, `doc/userspace/wk_w6.md`): 4 Worte, "Vorzeichen, 11 Bit Exponent mit Bias 1023".
 * `frexp` und `ldexp` (`libc`-Disassemblierung): `frexp` schneidet den 11-Bit-Exponenten aus Bits 14..4 des ersten Wortes (`srl r0,#4`, Bias `3FE`), erkennt `exp == 0` als Denormal (und normalisiert dann mit `addl/adc`);
   `ldexp` baut `2^n` mit `(n + 3FF) << 4` im ersten Wort und multipliziert mit `fmuld`; bei Ueberlauf (`> 7FF`) laedt es das Wort `7FF0` = **Unendlich**.  Beide setzen also IEEE-Bitbild voraus.
@@ -116,11 +116,11 @@ Argumente und Ergebnis (*gemessen*, `a3.s`/`b1.s`): `double` auf dem Stapel zu 8
 * `fldctl`/`user`: ein 32-Bit-Steuerregister (Nummer 5).  `c1` rettet es mit `fldctl rr0,user`, setzt `fsetmode rz`, wandelt und schreibt es zurueck; der Inhalt muss nur den Rundungsmodus rundreisen.
   Vorschlag: `user` = 32-Bit-Zelle, Modus in den untersten 4 Bit (wie die `fsetmode`-Operanden `rn 0 rz 2`).
 
-### 2.3 `u_fparea`, `savfp`, `restfp` (*abgeleitet* aus Quelltext, *gemessen* in `doc/plus/speicher_seg0.md` §3)
+### 2.3 `u_fparea`, `savfp`, `restfp` (*abgeleitet* aus Quelltext, *gemessen* in `mutos-plus/doc/speicher_seg0.md` §3)
 
-* `u_fpsaved` bei `u+15A`, `u_fparea` ab `u+15C` (`kernel/h/user.h`), nominell `0x3FC-0x15C` = 672 Byte, **aber** das Ende teilt sich mit dem **Kernelstapel** (waechst von `FFFF` abwaerts):
+* `u_fpsaved` bei `u+15A`, `u_fparea` ab `u+15C` (`mutos-plus/kernel/h/user.h`), nominell `0x3FC-0x15C` = 672 Byte, **aber** das Ende teilt sich mit dem **Kernelstapel** (waechst von `FFFF` abwaerts):
   frei benutzbar sind die ersten **0x90 = 144 Byte** (`sig.c:391` fuehrt `[u_fparea, +0x90)` als Gleitkommabereich; der Kernel nullt sie, Stapel hoechstens 332 B tief, gemessen).
-* `savfp`/`restfp` (`kernel/plus/low.s`, Zeilen 319-326): **Stumpf** (`test _fpcell; jr` bzw. `ret`), speichern nichts; `trap()` setzt `u_fpsaved = 0`, `restfp` nur bei `u_fpsaved != 0`.  Wirkungslos (kein Gleitkomma-Befehl im Kernel).
+* `savfp`/`restfp` (`mutos-plus/kernel/asm/low.s`, Zeilen 319-326): **Stumpf** (`test _fpcell; jr` bzw. `ret`), speichern nichts; `trap()` setzt `u_fpsaved = 0`, `restfp` nur bei `u_fpsaved != 0`.  Wirkungslos (kein Gleitkomma-Befehl im Kernel).
 * Bei einer Emulation lebt der Zustand **in `u`**: `f0..f7` (8 x 8 B = 64 B) + `user` (4 B) + 4 B Reserve = **72 B < 144 B**.  Ein Prozess-Wechsel braucht kein Retten (das `u` geht mit dem Prozess);
   `fork` kopiert es mit, `exec` muss es nullen (neuer Schritt, nicht vorhanden).  `savfp`/`restfp` bleiben Stumpfe.
 
@@ -133,7 +133,7 @@ Gastlauf `2026-12-15` (Original-Boot, `gast_as.gast_befehle`; Skripte und Rohdat
 2. Schritt fuer Schritt (`cpp`, `c0`, dann `/usr/lib/c1 y.t1 y.t2 y.s`): die Shell meldet **`Illegal instruction - core dumped`**; `core` 40 192 B.  Das Ausnahmeprotokoll des U8001 (`k1520dbg`, `trap clear` vor, `trap` nach dem Lauf)
    zaehlt **`EPA 1`** (genau ein Trap "extended instruction"; daneben SC und VI) -- `c1` stirbt am ersten EPA-Befehl.
 3. **Wo:** der Kernrahmen im Speicherabzug (`u_ar0` bei `u+104`; Rahmen `r0..r7, sp, xx, ps, pcseg, pc`) enthaelt `pcseg = 0300`, `pc = 57DE`, `ps = 1020`.  `trap()` hat `pc` schon um 2 erhoeht (Fall `1+USER`), der gesicherte PC war `57DC`
-   (zweites Wort), der Befehl beginnt bei `57DA` und ist dreiwortig (`57DA..57DE`).  `userspace/c1/atof.s` (Abbild des `c1`-eigenen `atof`, Anfang `57CE`, `wk_w6.md`) hat bei Versatz `0C` die Worte `4F04 8003 888E` =
+   (zweites Wort), der Befehl beginnt bei `57DA` und ist dreiwortig (`57DA..57DE`).  `mutos-plus/userspace/c1/atof.s` (Abbild des `c1`-eigenen `atof`, Anfang `57CE`, `wk_w6.md`) hat bei Versatz `0C` die Worte `4F04 8003 888E` =
    **`fldd f0,<D0>`** (Konstante 2^53), `57CE + 0C = 57DA`.  Der erste Gleitkommabefehl von `atof`, das `c1` fuer jede Dezimalkonstante ruft.
 4. **Kontrolle** an einem uebersetzten Programm (`double a; int i; i = 3; a = i; ...`): ebenfalls `Illegal instruction - core dumped` und `EPA 1`; Rahmen `pcseg = 0100`, `pc = 48`, der Befehl bei `44` ist `8F08 8221` = `fldil f0,rr2`
    (`r3 = 3`, `rr2 = 3` im Rahmen).  Der Mechanismus (`1+USER` -> `SIGINS`) ist damit am Rahmen belegt, nicht nur aus dem Quelltext.
@@ -192,7 +192,7 @@ Benutzerspeicher: `fuword/suword`-Familie (`low.s`, `fu`/`su` 138 B, mit `nofaul
 Der Z8001 hat die noetigen Bausteine (`multl`, `divl`, `addl`, `adc`/`sbc`, `sll/sra/rl` auf Doppel- und Vierfachregistern); der MUTOS-`cc` kennt keinen 64-Bit-Typ, daher ist der Kern in C nicht sinnvoll.  Die Zahlen sind
 Schaetzungen; **gemessen werden sie erst mit U1** (Assemblerquelle + `as`-Lauf).
 
-### 4.5 Platz in Segment 0 und Stapel (`doc/plus/speicher_seg0.md`, Stand Plan 61 M0b)
+### 4.5 Platz in Segment 0 und Stapel (`mutos-plus/doc/speicher_seg0.md`, Stand Plan 61 M0b)
 
 * Reserve **D0DC..E536 = 5 210 B** (*gemessen* von Plan 61 M0b); absehbarer Bedarf der anderen Plaene **1,1-2,2 KB** (dort §4).  Mit 1,3-1,8 KB fuer Gleitkomma ergibt sich **2,4-4,0 KB**, es bleiben **~1,2-2,8 KB** frei.
   Passt, aber nicht beliebig: der Emulator darf nicht ueber 2 KB wachsen, ohne den Plattencache (Plan 61 M7, 400-800 B) zu verdraengen.
@@ -251,7 +251,7 @@ nach der Korrektur.
 
 ## 5. Umsetzung U2 (Haken, Verteiler, Bewegungen; 2026-12-16)
 
-Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `kernel/plus/fpemu.s` (Assembler), Haken in `kernel/c/trap.c` (`-DPLUSCFG`), Modell `tools/plus/fpmodell.py`.  Alle Zahlen *gemessen*, soweit nicht anders vermerkt.
+Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `mutos-plus/kernel/asm/fpemu.s` (Assembler), Haken in `mutos-plus/kernel/c/trap.c` (`-DPLUSCFG`), Modell `tools/plus/fpmodell.py`.  Alle Zahlen *gemessen*, soweit nicht anders vermerkt.
 
 * **Haken** (`trap.c`, Fall `1+USER`, hinter der `F009`-Probe): `if ((i = fpemu(&r0, pc-4)) == 0) goto out; break;`.  Ohne `-DPLUSCFG` ist `trap.c` unveraendert.  `fpemu` liefert 0 (erledigt:
   Rahmen-PC und Flags gesetzt, bei Dreiwortformen PC + 2 mehr) oder die Signalnummer 4 `SIGINS`, 8 `SIGFPT`, 10 `SIGBUS`; im Fehlerfall ist **nichts** geaendert.  `trap.o` wird dafuer mit `-DPLUSCFG` gebaut.
@@ -272,7 +272,7 @@ Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `kernel/plus/fpemu.s` (As
   Rueckkehradresse, Argumente, `copyin`/`copyout`-Aufrufe).  Der bisherige Hoechstwert 332 B (Job `g2`) bleibt, Reserve damit unveraendert mindestens 128 B.
 * **Pruefung**: (1) Host: `tests/test_plus_fpemu.py` fuehrt den **echten Assemblercode** (z8kasm + Z8000-Kern des Emulatorprojekts, `tools/plus/fphost.py`, `fpharness.cpp`) mit 12 000 Zufallsfaellen gegen das Modell aus
   (Rueckgabe, FP-Zustand, `r1..r14`, `ps`, `pc`, Speicher), 3 x 20 000 Faelle in der Handprobe ohne Abweichung; alle 11 gezielten Verderbungen des Assemblers (Rundung, Vorzeichen, Grenzen, Registerabbildung, Flags) werden rot (`test_asm_flds_grenzen_gegen_modell` mit 4 000 Randfaellen deckt die `flds`-Rundung ab).  (2) Gast: Job `fp` (`kfq` + `kfq1.s`,
-  `userspace/kregress/src/`, Soll `tests/kregress/soll/plus/fp.txt` aus `tools/plus/fptest.py`): 2 400 + 300 Faelle mit zufaelligem Zustand, Befehlsworte als Daten (unabhaengig vom `c1`), Hash ueber FP-Zustand,
+  `mutos-plus/userspace/kregress/src/`, Soll `tests/kregress/soll/plus/fp.txt` aus `tools/plus/fptest.py`): 2 400 + 300 Faelle mit zufaelligem Zustand, Befehlsworte als Daten (unabhaengig vom `c1`), Hash ueber FP-Zustand,
   Register, Flags und Operandenspeicher gegen das Modell, dazu `fork`, `exec`, Prozesswechsel; auf dem Kernel `mutos_1216.plus-m0b` rot.
 * **Befunde der Gast-Werkzeugkette** (beim Bau des Testprogramms): der Gast-`as` verstuemmelt das erste globale Symbol eines Moduls, wenn ein `ldm adresse,regs` (Speichern mit Absolutadresse) davor steht
   (hier umgangen: Speichern ueber den Stapel + `ldir`); externe Symbole sind in Befehlen der EPA-Familie (`fldd f0,_sym`) nicht moeglich (Daten daher im selben Modul in BSS); `cc -O` macht aus `0x4F00 | b` das
@@ -280,7 +280,7 @@ Plan: `doc/plan/64_gleitkomma.md` §3b/§3c.  Quellen: `kernel/plus/fpemu.s` (As
 
 ## 6. Umsetzung U3 (Rechenwerk und Wandlungen; 2026-12-16)
 
-Quellen: `kernel/plus/fpemu.s` (jetzt 1 968 B Text), Modell `tools/plus/fpmodell.py` (`stufe=3`).  *gemessen* = mit Befehl/Lauf belegt (Host-Harness `tests/test_plus_fpemu.py`, Gastjobs `fp`/`fpa`).
+Quellen: `mutos-plus/kernel/asm/fpemu.s` (jetzt 1 968 B Text), Modell `tools/plus/fpmodell.py` (`stufe=3`).  *gemessen* = mit Befehl/Lauf belegt (Host-Harness `tests/test_plus_fpemu.py`, Gastjobs `fp`/`fpa`).
 
 * **Befehle:** `fadd fsub fmul fdiv` (Register- und Speicherformen `faddd..fdivd`, `fadds..fdivs`; `fsubs`/`fdivs` kosten keinen eigenen Code) und `fldil`/`fldiq` in beiden Richtungen.  `fabs fint fsqr` bleiben `SIGINS`
   (Entscheidung des Projektinhabers, Plan 64 3d).  Rundung der Rechenbefehle zum Naechsten, bei Gleichstand gerade; `double -> long/quad` nach `user` (`rz` schneidet ab, sonst Naechstes/gerade, `rp`/`rm` wie `rn`); Ueberlauf,
@@ -307,7 +307,7 @@ Quellen: `kernel/plus/fpemu.s` (jetzt 1 968 B Text), Modell `tools/plus/fpmodell
 
 ## 7. Anwendung U4: Gleitkomma in echten Programmen (2026-12-16)
 
-Kernel `disks/gebaut/mutos_1216.plus-u3` (Emulator U3), `c1` und `libc.a` wie Plan 63 (`python3 -I tools/plus/ffltpr.py c1 --arbeit work/ffltpr`: Stufe 1 mit dem ausgelieferten `c1`, Stufe 2 = Fixpunkt, `libc_ffltpr.a`).
+Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-u3` (Emulator U3), `c1` und `libc.a` wie Plan 63 (`python3 -I tools/plus/ffltpr.py c1 --arbeit work/ffltpr`: Stufe 1 mit dem ausgelieferten `c1`, Stufe 2 = Fixpunkt, `libc_ffltpr.a`).
 Werkzeug und Tests: `tools/plus/fpanw.py` (Gastlauf `gast`, Modelle der V7-Bibliothek), `tests/test_plus_fpanw.py` (Host schnell, Gast `gast`), Programme `tests/data/fpanw/`.
 Alle Werte *gemessen*, Laufprotokolle unter `work/fpanw/t_<name>/lauf.log` (nicht eingecheckt, `pytest -m gast` erzeugt sie neu).
 
@@ -315,7 +315,7 @@ Alle Werte *gemessen*, Laufprotokolle unter `work/fpanw/t_<name>/lauf.log` (nich
 
 * **`c1` stirbt nicht mehr** (Plan 63 §1a: "Fatal error" ohne Emulation).  Die Konstanten stehen als die IEEE-Worte im Objekt: `2.5` = 4004 0000 0000 0000, `-2.5`, `0.1` = 3FB9 9999 9999 999A, `123456.789`, `1.5e10`, `1e-300`, `1e300`, im Quelltext als Anfangswert (`double d = 2.5`) wie im Ausdruck (`return 2.5; x*3.25+0.5`).
 * **Erwartung = V7-`atof`** (`fpanw.v7_atof`, Algorithmus von `gen/atof.c` mit `big = 2^53`, der Konstanten D0 `4340...` des MUTOS-`atof`, nicht 2^56 wie im V7-Text): das Gastergebnis ist **bitgleich** dem Modell.  Gegen das richtig gerundete Python: gleich bis auf **`1e300` und `1e-300` (je 4 ulp daneben)** -- der Algorithmus bildet 5^n durch wiederholtes Quadrieren, das ist kein Fehler des Emulators.  `123456789012345678` liegt 1 ulp unter dem richtigen Wert (die 18. Ziffer wird wegen `fl >= 2^53` nicht mehr aufgenommen).
-* **Befund beim Test (von mir in Plan 63 verursacht, jetzt behoben):** `userspace/c1/atof.s` (Datenwort-Quelle des `c1`-eigenen `atof`) enthielt die **absoluten Adressen** des Originalbilds (die vier Konstanten bei 888E/8896/889E/88A6 und die Ctype-Tabelle `__ctype_+1` = 8B2B).  Sobald sich die Textgroesse des `c1` aendert (Plan 63 `fltused`: +36 B), lesen sie falsche Daten: `atof` lieferte fuer **jede** Konstante mit Dezimalpunkt 0.  Behebung: Verweise `WV D0`, `D8`, `D10`, `D18` und `WV __ctype_+%1`.  Test rot mit dem Plan-63-`c1` (alle Konstanten 0), gruen mit der Behebung.
+* **Befund beim Test (von mir in Plan 63 verursacht, jetzt behoben):** `mutos-plus/userspace/c1/atof.s` (Datenwort-Quelle des `c1`-eigenen `atof`) enthielt die **absoluten Adressen** des Originalbilds (die vier Konstanten bei 888E/8896/889E/88A6 und die Ctype-Tabelle `__ctype_+1` = 8B2B).  Sobald sich die Textgroesse des `c1` aendert (Plan 63 `fltused`: +36 B), lesen sie falsche Daten: `atof` lieferte fuer **jede** Konstante mit Dezimalpunkt 0.  Behebung: Verweise `WV D0`, `D8`, `D10`, `D18` und `WV __ctype_+%1`.  Test rot mit dem Plan-63-`c1` (alle Konstanten 0), gruen mit der Behebung.
 
 ### 7.2 Die beiden offenen `c1`-Fehler aus `fltused.md` §7 und ein dritter (Punkt 7)
 
@@ -323,11 +323,11 @@ Alle Werte *gemessen*, Laufprotokolle unter `work/fpanw/t_<name>/lauf.log` (nich
 |---|---|---|---|
 | `i = (a == b)` mit `double`: `fld i,r2`, vom `as` abgelehnt | Vorlagenbuchstabe `V` (`c10.c`) fragt `isfloat(p)`; fuer einen Vergleichsknoten sieht `isfloat` auf die Operanden (fuer die Wahl des Vergleichs), der WERT des Vergleichs ist aber `int` | `V` setzt kein `f` fuer Knoten mit `RELAT` (`C1_NO_RELFIX`) | `test_c1_relation_als_wert_gibt_int_speicherbefehl` (ausgeliefertes `c1`: `fld`, `as`: "illegal number or type of operands"; neu: `ld`, `cc -c` still) |
 | `float`-Anfangswerte als 8 Byte in eine 4-Byte-Variable | `doinit` gibt `FLOAT` wie `DOUBLE` aus (vier Worte): falscher Wert (`float f = 2.5` lieferte 4004 0000 = 2,0625) und der Nachbar (Feldelement, naechste Variable) 4 Byte zu spaet | `dtof()` (c10.c): IEEE-Single, zum Naechsten/gerade, unter dem kleinsten normalen 0, Ueberlauf Fehlermeldung; ausserdem `float x = 0` -> 2 Worte (`C1_NO_FLOATINIT`) | `test_c1_float_anfangswerte_sind_ieee_single` (rot: 9 Eintraege zu 4 Worten; gruen: 2 Worte je `float`, Werte = `struct.pack(">f")` der Modellkonstante) |
-| **neu:** `printf("%d", (int)x)` druckt 0 | Tabelle `sp52` (`table.s`, Umwandlung `double -> int` als Funktionsargument) schiebt `R'` (hohes Wort des `long` aus `fldil`) statt `R+'` (niedriges); die Zuweisung `i = x` war richtig | `push @,R+'` in `userspace/c1/table.s` und neu erzeugtes `table_z8k.s` (`cvopt_z8k.py uebersetzen`, +2 B) | `test_c1_cast_double_nach_int_als_argument` (rot: `x=3: 0`; gruen: 3, 6, 3, 3, 3, 3) |
+| **neu:** `printf("%d", (int)x)` druckt 0 | Tabelle `sp52` (`table.s`, Umwandlung `double -> int` als Funktionsargument) schiebt `R'` (hohes Wort des `long` aus `fldil`) statt `R+'` (niedriges); die Zuweisung `i = x` war richtig | `push @,R+'` in `mutos-plus/userspace/c1/table.s` und neu erzeugtes `table_z8k.s` (`cvopt_z8k.py uebersetzen`, +2 B) | `test_c1_cast_double_nach_int_als_argument` (rot: `x=3: 0`; gruen: 3, 6, 3, 3, 3, 3) |
 
 *Eine Beobachtung, die sich als Fehlalarm erwies:* `long`-Verschiebungen um 16 oder mehr Stellen (`(long)x << 19`) liefern mit diesem `cc` falsche Ergebnisse (gemessen: `4 << 19` ergab `4 << 16`); `dtof` rechnet deshalb nur mit 16-Bit-Woertern.  Nicht weiter untersucht.
 
-Selbstbau: `ffltpr.py c1`: Stufe 1 (ausgeliefertes `c1`) 37 580 B, Stufe 2 = Stufe 3 **bytegleich 36 188 B** (Text 30 506), **Fixpunkt gruen**; `userspace/c1/table.s`: `cvopt_z8k.py pruefen` (Bild == Tabelle) ist durch die Behebung absichtlich nicht mehr gleich (nur mit dem Arbeitsbild `c1.raw`, ohne dieses uebersprungen).
+Selbstbau: `ffltpr.py c1`: Stufe 1 (ausgeliefertes `c1`) 37 580 B, Stufe 2 = Stufe 3 **bytegleich 36 188 B** (Text 30 506), **Fixpunkt gruen**; `mutos-plus/userspace/c1/table.s`: `cvopt_z8k.py pruefen` (Bild == Tabelle) ist durch die Behebung absichtlich nicht mehr gleich (nur mit dem Arbeitsbild `c1.raw`, ohne dieses uebersprungen).
 
 ### 7.3 `printf %f %e %g` (Punkt 2)
 
@@ -392,11 +392,11 @@ Gemessen als Zyklen der emulierten Maschine zwischen den Markern zweier Gastbefe
 * Die Zeitmessung beruht auf dem Zykluszaehler des Emulators und der Annahme 4 MHz; keine Messung an der echten Maschine.
 * `frexp(-0.0)`, `ldexp` ohne Unterlauftest, `modf >= 2^63` (U6), `%g` mit Exponent >= 100: Befunde, nicht behoben (Bibliothek; U6 oder spaeter).
 * Mehr als vier Kinder im Swap-Test auf der Wurzel Typ 1 (Maschine bleibt stehen, vorbestehend).
-* Kein Fehler in `kernel/plus/fpemu.s` gefunden.
+* Kein Fehler in `mutos-plus/kernel/asm/fpemu.s` gefunden.
 
 ## 8. Umsetzung U6: `libm` und die Reparatur von `modf`, `frexp`, `ldexp` (2026-12-16)
 
-Quellen: `userspace/libm/` (16 V7-Quellen **unveraendert** aus `original/unix-v7/usr/src/libm`, dazu `math.h`, `errno.h`), `userspace/libc/{modf,frexp,ldexp}.c` (neu, ersetzen die Datenwort-Glieder `modf.s frexp.s ldexp.s` in der Bibliothek), Werkzeug `tools/plus/libm.py bauen`, Tests `tests/test_plus_libm.py` (7 Host-, 8 Gasttests), Ausfuehrung `tools/plus/libmtest.py`.  Alles *gemessen* auf dem Kernel `plus-u3`, Laeufe unter `work/u6/` (nicht eingecheckt).
+Quellen: `mutos-plus/userspace/libm/` (16 V7-Quellen **unveraendert** aus `original/unix-v7/usr/src/libm`, dazu `math.h`, `errno.h`), `mutos-plus/userspace/libc/{modf,frexp,ldexp}.c` (neu, ersetzen die Datenwort-Glieder `modf.s frexp.s ldexp.s` in der Bibliothek), Werkzeug `tools/plus/libm.py bauen`, Tests `tests/test_plus_libm.py` (7 Host-, 8 Gasttests), Ausfuehrung `tools/plus/libmtest.py`.  Alles *gemessen* auf dem Kernel `plus-u3`, Laeufe unter `work/u6/` (nicht eingecheckt).
 
 ### 8.1 Archiv
 
@@ -429,7 +429,7 @@ Quellen: `userspace/libm/` (16 V7-Quellen **unveraendert** aus `original/unix-v7
 
 ### 8.3 `modf`, `floor`, `ceil` und `printf` ab 2^63 (Punkt 2)
 
-* **Neues `modf`** (C, `userspace/libc/modf.c`): ab `|x| >= 2^52` ist der ganze Teil `x` selbst und der Bruchteil 0 (Entscheidung des Projektinhabers, Plan §3d); darunter wird die Mantisse ueber die vier 16-Bit-Woerter ohne Gleitkommabefehl abgeschnitten (`*ip`), der Bruchteil ist `x - *ip` (eine einzige Subtraktion, exakt).  Kein 64-Bit-Zwischenwert mehr, also kein `SIGFPT`.
+* **Neues `modf`** (C, `mutos-plus/userspace/libc/modf.c`): ab `|x| >= 2^52` ist der ganze Teil `x` selbst und der Bruchteil 0 (Entscheidung des Projektinhabers, Plan §3d); darunter wird die Mantisse ueber die vier 16-Bit-Woerter ohne Gleitkommabefehl abgeschnitten (`*ip`), der Bruchteil ist `x - *ip` (eine einzige Subtraktion, exakt).  Kein 64-Bit-Zwischenwert mehr, also kein `SIGFPT`.
 * **Rot/gruen** (`test_modf_frexp_ldexp_repariert_gleich_dem_soll`, `..._vorher_rot`, `test_libm_floor_ceil_bei_2hoch63_...`): `modf`, `floor`, `ceil` bei `2^52`, `2^52+1`, `2^53`, `2^62`, `2^63`, `2^64`, `1e22`, `1e300`, `DBL_MAX`, je auch negativ, `0.5`, `-0.5`, `4503599627370495.5`: mit der Plan-63-Bibliothek Status 0x88 (`SIGFPT` mit Kernabzug) fuer alle Betraege >= 2^63 (und `x < -2^63`); mit der Reparatur Wert und Bruchteil gleich Python.  Eine Null als ganzer Teil behaelt das Vorzeichen (`modf(-0.5)` gibt `-0`, `modf(-0.0)` `-0`); der Bruchteil einer ganzen Zahl ist `+0`.
 * **`printf` ab 2^63** (`pfb`-Faelle): `%e %g %.12e %.12g %.0e %.0f %.3f` fuer `2^63`, `9.3e18`, `-1e19`, `1e22`, `6.02214076e23`, `12345678901234567890`, `2^100`, `-2^70`, `1e30`, `1.5e45`, `7.77e60` **gleich dem V7-Modell**; vorher alle `SIGFPT`.  Grenze: der V7-`ecvt` hat 80 Byte Puffer.  Ab **79 ganzzahligen Stellen** (`1e78`, `1e100`, `1e300`, `DBL_MAX`) schreibt `ecvt` vor den Puffer, `%f` haengt NUL-Bytes an (gemessen `1e78 %.3f` = 79 Ziffern, `.`, drei NUL), `%g` schreibt den Exponenten als `:0`/`N0` (zwei Zeichen `decpt/10+'0'`); `%e` bleibt richtig.  Das war der Stand vor 8.4 (letzter Absatz): dort ist es behoben.
 
@@ -442,7 +442,7 @@ Quellen: `userspace/libm/` (16 V7-Quellen **unveraendert** aus `original/unix-v7
 * **Rot/gruen**: 20 Paare (`LD_PAARE`: `n = 0, +-10, 1023, 1024, -1022, -1023, -1100, 2000, +-30000`, Nullen, `1e300` mal 2^10, 1.5 mal 2^1024): neu alle gleich dem Modell; alt 7 Abweichungen (Status 0x88 bei Ueberlauf, falsches Exponentenfeld, Vorzeichen der Null).
 * `errno` nach `ldexp`: `ERANGE` (34) nur bei Ueberlauf, sonst unveraendert.
 
-* **`ecvt`/`fcvt` ohne Pufferueberlauf** (C, `userspace/libc/ecvt.c`, `gcvt.c`; Bau `python3 -I tools/plus/ecvtfix.py bauen` -> `work/ecvt/bau/libc_ecvt.a` = `libc_u6.a` mit den Gliedern `ecvt.o` 2 568 B und `gcvt.o` 1 608 B ersetzt): **Ursache** ist die V7-Schleife `*--p1 = ...` ab `&buf[80]`: sie sammelt die ganzzahligen Ziffern rueckwaerts im Puffer; ab 80 Stellen (V7 prueft das nicht) laeuft `p1` vor `buf` (gemessen ab `1e79`; die 79 Stellen von `1e78` passen gerade, dort fehlen nur die NUL-Bytes unten).  Der Ziffernstring ist ausserdem kein `%f`-Problem allein: `fltpr` (`pfloat`) druckt `decpt` Zeichen und danach `ndigit` weitere aus dem String, ohne nach dem NUL zu sehen, in den 134-B-Puffer von `doprnt`.  **Behebung** (kleinste richtige): Ziffern in ein lokales Feld `tmp[320]` (`DBL_MAX` hat 309 Stellen), davon nur die fuehrenden `NDIG-1` (79) in `buf`; `ecvt` (`eflag` 1) behaelt das wahre `decpt`.  Fuer `fcvt` ohne weiteres Eingreifen wuerde `decpt` Zeichen gedruckt, die nicht im Puffer stehen; deshalb wird bei mehr als 17 ganzzahligen Stellen (jede weitere ist Rauschen der 53-Bit-Mantisse) und `decpt+ndigit > 79` auf `max(17, 79-ndigit)` fuehrende Ziffern gekuerzt und `decpt` gleich gesetzt: **`%f` von `1e78 ... DBL_MAX` druckt die fuehrenden Ziffern (76 bei `%.3f`, 79 bei `%.0f`), aber nicht die Groessenordnung** (`1e300` erscheint als 79-stellige Zahl); bewusst, weil `fltpr` und der Puffer von `doprnt` nichts anderes zulassen (Aenderung an `fltpr.s`/`doprnt.s` waere ein Eingriff in Datenwort-Quellen).  Spaetere BSD-Fassungen begrenzen `ndigit` auf den Puffer und geben den Rest auf; eine eigene Erkennung wie hier nutzen sie nicht (nicht gemessen, aus der Erinnerung).  Unter 17 Stellen und fuer `decpt+ndigit <= 79` ist alles wie vorher.
+* **`ecvt`/`fcvt` ohne Pufferueberlauf** (C, `mutos-plus/userspace/libc/ecvt.c`, `gcvt.c`; Bau `python3 -I tools/plus/ecvtfix.py bauen` -> `work/ecvt/bau/libc_ecvt.a` = `libc_u6.a` mit den Gliedern `ecvt.o` 2 568 B und `gcvt.o` 1 608 B ersetzt): **Ursache** ist die V7-Schleife `*--p1 = ...` ab `&buf[80]`: sie sammelt die ganzzahligen Ziffern rueckwaerts im Puffer; ab 80 Stellen (V7 prueft das nicht) laeuft `p1` vor `buf` (gemessen ab `1e79`; die 79 Stellen von `1e78` passen gerade, dort fehlen nur die NUL-Bytes unten).  Der Ziffernstring ist ausserdem kein `%f`-Problem allein: `fltpr` (`pfloat`) druckt `decpt` Zeichen und danach `ndigit` weitere aus dem String, ohne nach dem NUL zu sehen, in den 134-B-Puffer von `doprnt`.  **Behebung** (kleinste richtige): Ziffern in ein lokales Feld `tmp[320]` (`DBL_MAX` hat 309 Stellen), davon nur die fuehrenden `NDIG-1` (79) in `buf`; `ecvt` (`eflag` 1) behaelt das wahre `decpt`.  Fuer `fcvt` ohne weiteres Eingreifen wuerde `decpt` Zeichen gedruckt, die nicht im Puffer stehen; deshalb wird bei mehr als 17 ganzzahligen Stellen (jede weitere ist Rauschen der 53-Bit-Mantisse) und `decpt+ndigit > 79` auf `max(17, 79-ndigit)` fuehrende Ziffern gekuerzt und `decpt` gleich gesetzt: **`%f` von `1e78 ... DBL_MAX` druckt die fuehrenden Ziffern (76 bei `%.3f`, 79 bei `%.0f`), aber nicht die Groessenordnung** (`1e300` erscheint als 79-stellige Zahl); bewusst, weil `fltpr` und der Puffer von `doprnt` nichts anderes zulassen (Aenderung an `fltpr.s`/`doprnt.s` waere ein Eingriff in Datenwort-Quellen).  Spaetere BSD-Fassungen begrenzen `ndigit` auf den Puffer und geben den Rest auf; eine eigene Erkennung wie hier nutzen sie nicht (nicht gemessen, aus der Erinnerung).  Unter 17 Stellen und fuer `decpt+ndigit <= 79` ist alles wie vorher.
 * **`%g`/`gcvt` mit dreistelligem Exponenten** (eigener, kleiner Fehler in `gcvt.c`, nicht in `fltpr`): V7 schreibt immer zwei Zeichen `decpt/10+'0'`, `decpt%10+'0'`; ab Exponent 100 kam `:0` (100..109) oder `N0` (300).  Das traf auch `1e-100`, `1e-300` (die alten Modelle in `fpanw.py` bildeten das ab).  Behoben: dritte Ziffer `decpt/100+'0'`.  `%e` (`fltpr`) war immer richtig.
 * **Rot/gruen** (`tests/test_plus_ecvt.py`, Gast, 14 Werte in je 7 Formaten und `ecvt`/`fcvt` direkt, jeder Wert in einem `fork`-Kind): `0`, `1.5`, `1e10`, `2^63`, `1e-300`, `12345.6789`, `1e-100`, `1e70` unveraendert gegenueber der alten Bibliothek (ausser `%g` von `1e-100`/`1e-300`); `1e78`, `1e79`, `1e100`, `1e300`, `DBL_MAX`, `-1e200` gleich dem Modell `ecvtfix.cvt_neu` (kein NUL, `1e100` -> `1.e+100`); alte Bibliothek: NUL-Bytes, `:0`, bei `1e100` ein String mit Ziffern an falscher Stelle.  Smoke: `pf.c` (46 Werte, 15 Formate, Plan 64 U4) mit der neuen Bibliothek gleich dem V7-Modell.
 
@@ -459,7 +459,7 @@ Gemessen (Quelle `tools/plus/fpanw.py shl_quelle`, 155 Verschiebungen, alt und n
 | `1L << Konstante` (beide Operanden Konstanten, vom `c1` gefaltet) 1..31 | richtig |
 | `unsigned long` | gibt es in diesem `cc` nicht ("Misplaced 'long'") |
 
-**Ursache** (leicht zu sehen): `userspace/c1/c12.c`, Funktion `optim`, Fall `LSHIFT/RSHIFT/ASLSH/ASRSH`: `/* Not V7: shift counts are clamped (a long count <= 32 is still cut at 16) */ if (tree->type==LONG && tree->tr2->value>32) ... = 32; else if (tree->tr2->value>16) ... = 16;` -- die `else if` gilt auch fuer `LONG` mit Zaehler 17..32; der Kommentar beschreibt das Verhalten des **Originals** (aus dem Bild rekonstruiert), es ist also ein Fehler der Hersteller-`c1`, den die Rekonstruktion treu uebernommen hat.  Die Rechtsverschiebung ist nicht betroffen, weil sie vorher als negative Linksverschiebung ankommt (Zaehler < 0).  Der erzeugte Befehl ist `slal rr2,#%10`.  **Betroffener Code im Repository: keiner gefunden.**  Gesucht (Quellen `kernel/`, `userspace/` ohne `libc_alt` und `work`): Zaehler 17..31 als Zahl (`<< 17` ...): nur `1L<<24`, `1L<<16`, `1L<<30` (`adb/main.c`, `libm/sqrt.c`): Konstantenfaltung, richtig; `<< BSHIFT` (9), `<< TYLEN`, `<< HALFLONG` (16): im sicheren Bereich.  Nicht durchsucht: Makros, deren Zaehler erst nach der Auswertung 17+ wird.
+**Ursache** (leicht zu sehen): `mutos-plus/userspace/c1/c12.c`, Funktion `optim`, Fall `LSHIFT/RSHIFT/ASLSH/ASRSH`: `/* Not V7: shift counts are clamped (a long count <= 32 is still cut at 16) */ if (tree->type==LONG && tree->tr2->value>32) ... = 32; else if (tree->tr2->value>16) ... = 16;` -- die `else if` gilt auch fuer `LONG` mit Zaehler 17..32; der Kommentar beschreibt das Verhalten des **Originals** (aus dem Bild rekonstruiert), es ist also ein Fehler der Hersteller-`c1`, den die Rekonstruktion treu uebernommen hat.  Die Rechtsverschiebung ist nicht betroffen, weil sie vorher als negative Linksverschiebung ankommt (Zaehler < 0).  Der erzeugte Befehl ist `slal rr2,#%10`.  **Betroffener Code im Repository: keiner gefunden.**  Gesucht (Quellen `kernel/`, `userspace/` ohne `libc_alt` und `work`): Zaehler 17..31 als Zahl (`<< 17` ...): nur `1L<<24`, `1L<<16`, `1L<<30` (`adb/main.c`, `libm/sqrt.c`): Konstantenfaltung, richtig; `<< BSHIFT` (9), `<< TYLEN`, `<< HALFLONG` (16): im sicheren Bereich.  Nicht durchsucht: Makros, deren Zaehler erst nach der Auswertung 17+ wird.
 
 **Behoben (2026-12-18, Plan 64 U6 Punkt 4).**  `c12.c`: die Kappung auf 16 gilt nur noch fuer Nicht-`long` (`else if (tree->type!=LONG && tree->tr2->value>16)`), unter dem Schalter `C1_NO_SHLFIX` (`-DC1_NO_SHLFIX` = alter Text, wie `C1_NO_RELFIX`/`C1_NO_FLOATINIT`, nur fuer Tests).  Ein `long`-Zaehler 17..32 bleibt, einer ueber 32 wird auf 32 gekappt (wie vorher).  Randwerte *gemessen* (Quelle `fpanw.shl_quelle`, 164 Zeilen): `lv << 16` richtig (schon vorher), `lv << 32`, `<< 33`, `<< 40` gleich 0 und `lvn >> 32`, `>> 40` gleich `0xFFFFFFFF` (die ganze Zahl herausgeschoben; `<< 32` gab mit dem alten `c1` noch `0x56780000`, `<< 33` und mehr waren schon richtig, weil sie den ersten Zweig der Kappung nahmen); `int << 15/16/17` und `int >> 17` unveraendert richtig (Kappung auf 16 fuer `int` bleibt).
 Beleg `tests/test_plus_c1shift.py` (Gast, ~4 min): Programm mit `long << c` fuer c = 1..31 (darunter 1, 15, 16, 17, 24, 31), `>> c`, `1L << c`, Variablenzaehler, Zaehler 32/33/40 und `int`-Schiebungen; mit dem **ausgelieferten** `c1` rot (genau 16 von 164 Zeilen falsch: `Lc 17..31` und `E32`), mit dem neuen `c1` (`ffltpr.py c1 --arbeit work/c1shift`, Stufe 2) gruen (164 von 164).  Selbstbau-Fixpunkt des `c1` (Stufe 2 == Stufe 3, 36 196 B) gehalten.  **Kernel unveraendert** (*gemessen*): `gastbau.py bauen` mit dem neuen `c1` auf der usr-Diskette gibt sha256 `9f834eaf...9456` (= `plus-l1kopt`), Text+Daten 34 678 B.  Ausgelieferte Programme: nicht neu gebaut; die Quellensuche oben fand keine betroffene Verschiebung.

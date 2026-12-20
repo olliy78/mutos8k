@@ -2,7 +2,7 @@
 
 Fortsetzung von `wk_w7e.md`.  Alles *gemessen* (Gast-`cc`, `alles as --c2emu --libc alt --ist neu_c2`, zwei Laeufe), ausser wo *Annahme* steht.  Alle Namen sind *Annahme*.
 
-## 1. Rekonstruierte Funktionen (`userspace/as/as_lex.c`)
+## 1. Rekonstruierte Funktionen (`mutos8000/userspace/as/as_lex.c`)
 
 | Adresse | Name | Inhalt | Unterschiedsbloecke Lauf 2 |
 |---|---|---|---|
@@ -33,7 +33,7 @@ Alle Stubs dieses Bereichs sind ersetzt.  Rest-Bloecke sind ueberwiegend verscho
 * Vorher (W7e): Original 5891 Befehle, gebaut 675, passend 296, 70 Bloecke.
 * Lauf 1: gebaut 1608, passend 1007, 208 Bloecke (`neu` 21462 B, `neu_c2` 21504 B).
 * Lauf 2 (nach Korrektur der Bitmasken, `g9046` unsigned, Reihenfolge `yylval`/`o_t` in einem Zweig, zwei `switch (ch = *s++)` in der `R`-Zahl, `UNPUT(*--p)`): gebaut 1600, passend 1002 (984 ohne c2-Modell), 203 Bloecke.  Das Passend-Mass sank leicht, weil die Blockzahl sich verschob; die Aenderungen sind nach dem Listing richtiger.
-* `--check as`: OK (Rundlauf der Rahmendaten unveraendert).  `pytest -m "not gast"`: 209 bestanden, 1 Fehlschlag `test_bau_alle_kennt_genau_die_fertigen_disketten` (Disketten-Ordner `disks/gebaut` fehlt im Worktree; *Annahme*: unabhaengig von dieser Aenderung, nicht gegen `main` verglichen).
+* `--check as`: OK (Rundlauf der Rahmendaten unveraendert).  `pytest -m "not gast"`: 209 bestanden, 1 Fehlschlag `test_bau_alle_kennt_genau_die_fertigen_disketten` (Disketten-Ordner `mutos8000/disks/gebaut` fehlt im Worktree; *Annahme*: unabhaengig von dieser Aenderung, nicht gegen `main` verglichen).
 
 ## 4. Offene Punkte
 

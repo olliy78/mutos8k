@@ -24,6 +24,7 @@ their checked-in plus builds (`fertig/`) to mutos-plus/userspace/..., so a plus 
 """
 import os
 import pathlib
+import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEME = ("mutos8000", "plus")
@@ -53,8 +54,16 @@ _PLUS_KERNEL = ("kernel/c", "kernel/h", "kernel/conf")
 _UEBERLAGERT = ("userspace", "userspace/ergaenzung")     # overlay roots: no single physical directory for plus
 
 
+def _vorgabe():
+    """Without MUTOS_SYSTEM: plus when the started script belongs to plus (tools/plus/, mutos-plus/, em1024mmu/), so that
+    `python3 -I tools/plus/kregress.py ...` never works on the original sources by accident; mutos8000 otherwise."""
+    start = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
+    rel = os.path.relpath(start, REPO).replace(os.sep, "/") if start else ".."
+    return "plus" if rel.startswith(("tools/plus/", PLUS + "/", MMU + "/")) else M8K
+
+
 def system():
-    s = os.environ.get("MUTOS_SYSTEM") or M8K
+    s = os.environ.get("MUTOS_SYSTEM") or _vorgabe()
     if s not in SYSTEME:
         raise ValueError("MUTOS_SYSTEM=%r: expected one of %s" % (s, ", ".join(SYSTEME)))
     return s

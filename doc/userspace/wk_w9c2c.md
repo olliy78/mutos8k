@@ -10,7 +10,7 @@ Ursache (gemessen, `lauf.log` von W9c2b): in Stufe 3 steht `no space on dev 4/1`
 ## 2. Stufe 0 und c2x-Varianten im Gast
 
 * `w9c.py xcc`: xcc aus `cc.c` mit dem Original-`cc -O -DXCC '-DC2XPATH="/tmp/c2x"'` im Gast, **68 s**, 8248 B (= `xcc_gast` aus W9c2a).  Eigene Arbeitsdiskette X0, Ergebnis `o/xcc`.
-* `w9c.py variante VAR`: c2x-Variante aus den c2-Quellen (`c2gegen.py var`) mit dem Original-`cc` und Original-`/usr/lib/c2` im Gast (2 Stufen, 1 Quelldiskette; **c2xc1 3 Stufen**, 2-Stufen-Lauf endete mit `no space`, 1556 s vertan).  Ergebnis `o/c2` auf einer Variantendiskette, verglichen mit `userspace/c2/work/bau/VAR_c2.bin`.
+* `w9c.py variante VAR`: c2x-Variante aus den c2-Quellen (`c2gegen.py var`) mit dem Original-`cc` und Original-`/usr/lib/c2` im Gast (2 Stufen, 1 Quelldiskette; **c2xc1 3 Stufen**, 2-Stufen-Lauf endete mit `no space`, 1556 s vertan).  Ergebnis `o/c2` auf einer Variantendiskette, verglichen mit `mutos8000/userspace/c2/work/bau/VAR_c2.bin`.
 
 | Variante | Bytes | im Gast | Zeit |
 |---|---|---|---|
@@ -66,4 +66,4 @@ Zaehlung: **53 von 55 bytegleich im Gast gebaut**; davon **48 rein gastseitig** 
 
 ## 6. W9c2d (Kernel)
 
-Quellen/Header/`c2xk`-Variante/Assembler-Referenz auf Quelldisketten verteilen (`kernel/c` 249 KB, *Annahme* 4-5 Disketten); c2xk im Gast bauen (Verfahren wie Abschnitt 2); Objekte bleiben auf G, bei Platzmangel zweite Arbeitsdiskette mit Uebergabe per `cat` (Abschnitt 3); Mitglied-fuer-Mitglied-Archiv und `>`-Leeren uebernehmen.
+Quellen/Header/`c2xk`-Variante/Assembler-Referenz auf Quelldisketten verteilen (`mutos8000/kernel/c` 249 KB, *Annahme* 4-5 Disketten); c2xk im Gast bauen (Verfahren wie Abschnitt 2); Objekte bleiben auf G, bei Platzmangel zweite Arbeitsdiskette mit Uebergabe per `cat` (Abschnitt 3); Mitglied-fuer-Mitglied-Archiv und `>`-Leeren uebernehmen.

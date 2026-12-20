@@ -8,8 +8,8 @@ Stand 2026-11-17, Branch `us-wk-w2` (von `main` nach Merge `us-wk-w13`).  Alles 
 
 Befehle (Rundlauf libc-Teil: `libc_alt.py members cpp`, `quelle cpp`, `bau cpp`):
 
-    python3 -I tools/userspace/erg_yacc.py userspace/cpp/cpy                  # cpy.c im Gast aus cpy.y (braucht erg.py bau yacc)
-    python3 -I tools/userspace/pipeline.py alles cpp --c2emu --libc alt --ist neu_c2     # Bericht: userspace/cpp/work/bau/neu_c2.bericht
+    python3 -I tools/userspace/erg_yacc.py mutos8000/userspace/cpp/cpy                  # cpy.c im Gast aus cpy.y (braucht erg.py bau yacc)
+    python3 -I tools/userspace/pipeline.py alles cpp --c2emu --libc alt --ist neu_c2     # Bericht: mutos8000/userspace/cpp/work/bau/neu_c2.bericht
 
 ## 1. Die yacc-Frage (Schluessel dieses APs): *gemessen*, Antwort ja
 
@@ -28,11 +28,11 @@ Der **Gast-yacc** (V7-yacc, Groessenklasse `SMALL`, `erg.py bau yacc`, 28538 B) 
 | `yydef` | 62 | 3D32 |
 
 (683 Worte; gleiche Zahlen wie der Host-Lauf in `wk_w0.md` 3a, damit ist die dortige *Annahme* "Gast-yacc = Host-yacc" bestaetigt.)  Folge fuer die Quelle: `cpy.y` (V7, unveraendert) ist die Quelle,
-`cpy.c` ist **erzeugt** (`tools/userspace/erg_yacc.py userspace/cpp/cpy`, Kopfkommentar "GENERATED") und wird wie bei `expr`/`egrep`/`bc` (E3c) eingecheckt.  Das gilt als Beleg fuer W7 (`as`): ein V7-yacc-Gastlauf reproduziert die Originaltabellen.
+`cpy.c` ist **erzeugt** (`tools/userspace/erg_yacc.py mutos8000/userspace/cpp/cpy`, Kopfkommentar "GENERATED") und wird wie bei `expr`/`egrep`/`bc` (E3c) eingecheckt.  Das gilt als Beleg fuer W7 (`as`): ein V7-yacc-Gastlauf reproduziert die Originaltabellen.
 
 ## 2. Quelle
 
-`userspace/cpp/`: `cpp.c`, `cpy.y`, `yylex.c` (V7-Text; `cpy.y`/`yylex.c` unveraendert), `cpy.c` (erzeugt, enthaelt `# include "yylex.c"`).  Linkreihenfolge wie V7-`makefile` (`cpp.o cpy.o`): alphabetisch
+`mutos8000/userspace/cpp/`: `cpp.c`, `cpy.y`, `yylex.c` (V7-Text; `cpy.y`/`yylex.c` unveraendert), `cpy.c` (erzeugt, enthaelt `# include "yylex.c"`).  Linkreihenfolge wie V7-`makefile` (`cpp.o cpy.o`): alphabetisch
 `cpp.c`, `cpy.c`; `yylex.c` ist **kein** eigenes Modul (Werkzeug: `pipeline.quelle_lesen` nimmt ein `.c`, das ein anderes `.c` des Ordners per `#include "NAME"` einbindet, als Kopf).
 Funktionsreihenfolge im Binary = V7 (`wk_w0.md`).  **Nicht** gebaut wird mit `-Dunix=1 -Dpdp11=1` (V7-makefile): das Original definiert `unix` und `U8000` (Zeichenketten 379C, 37A1).
 
@@ -43,7 +43,7 @@ Abweichungen von V7 in `cpp.c` (je mit `/* Differs from V7 */`):
 
 `main`: die V7-Zeichenketten fuer `gcos ibm ...` und die Aufrufe `intss`/`inquire` entfallen ohne die Makros von selbst (V7-Text unveraendert, `#if`-Zweige); die Zeichenketten des Datenteils sind danach gleich (*gemessen*).
 
-**libc-Teil**: `userspace/libc_alt/cpp.members` (29 Glieder), `cpp.members.zusatz`: `doprnt code=292A,2930,2946` (wie bei `tar`/`cc`: 474-B-Variante, Sprungtabelle 2 Byte spaeter).  Rundlauf `libc_alt.py bau cpp`: 0 Glieder abweichend.
+**libc-Teil**: `mutos8000/userspace/libc_alt/cpp.members` (29 Glieder), `cpp.members.zusatz`: `doprnt code=292A,2930,2946` (wie bei `tar`/`cc`: 474-B-Variante, Sprungtabelle 2 Byte spaeter).  Rundlauf `libc_alt.py bau cpp`: 0 Glieder abweichend.
 `karte_extra.txt` (aus W0): `ohne 2624`.  Der libc-Abschnitt des Befehlsvergleichs meldet 5 Bloecke und 15 Befehle weniger (1123 von 1138); *Annahme*: Randeffekt der Grenze Eigencode/libc (der Eigencode endet 90 B frueher), nicht untersucht.
 
 ## 3. c2-Regeln R101-R112 (nur `cpp`, `uspace.c2_cpp_s` nach `c2_emu_s` mit dem Standardmodell R1-R91, `C2_AUS["cpp"] = {R42}`)

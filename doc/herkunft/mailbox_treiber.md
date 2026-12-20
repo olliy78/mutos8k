@@ -17,7 +17,7 @@ Es wurde nichts am Gast gemessen; alle Aussagen zum Protokoll stammen aus Quellt
 
 ## 2. Inventar der Treiberfunktionen
 
-Quellen der Zahlen: Adresse = `/* KERNEL xxxx */` in `kernel/c`; Tokens = abs-Tokens je Funktion (`tools/herkunft/herkunft.py`, Tokenizer + `speicher.absn`, Skript `SCR/h8/tok.py`, Ausgabe `SCR/h8/tok.txt`);
+Quellen der Zahlen: Adresse = `/* KERNEL xxxx */` in `mutos8000/kernel/c`; Tokens = abs-Tokens je Funktion (`tools/herkunft/herkunft.py`, Tokenizer + `speicher.absn`, Skript `SCR/h8/tok.py`, Ausgabe `SCR/h8/tok.txt`);
 Aehnlichkeit = bestes Funktionsgegenstueck (`herkunft.py compare ... --level abs`, Ausgaben `SCR/h8/{rk,tty,lp,dev0}_cmp.txt`); `SCR` = Scratchpad `/tmp/claude-1000/-home-olliy-projects-mutos8k/9fec9724-1e2d-4a7c-841d-7f8cfc3a3344/scratchpad/`.
 Klassen (Strukturmass, abgeleitet aus Lesen der Funktion gegen das V7-/Hippe-Gegenstueck):
 **unveraendert** = Text gleich; **angepasst** = V7-/Hippe-Gerippe (gleiche Verzweigungsfolge, Zustandsvariablen, Konstanten), Hardwarezugriff geaendert, auch bei geringer Textaehnlichkeit; **ersetzt** = gleiche Rolle im V7-Rahmen, Rumpf neu; **neu** = keine Rolle in V7.
@@ -110,7 +110,7 @@ Reproduktion der Tokenzahlen (laufen aus dem Repo, nichts wird geschrieben):
 
 ```
 python3 -I SCR/h8/tok.py                       # Tokens je Funktion in rk, dev0, tty, lp, bio, tty2
-python3 -I tools/herkunft/speicher.py total    # MUTOS kernel/c (227, 28933), V7 sys (165, 21485), V7 dev (234, 28476)
+python3 -I tools/herkunft/speicher.py total    # MUTOS mutos8000/kernel/c (227, 28933), V7 sys (165, 21485), V7 dev (234, 28476)
 ```
 
 **Textmass zum Vergleich:** Funktionen mit Aehnlichkeit >= 40 % gegen irgendeine Vorlage: `rkstrategy` 86, `rkread`/`rkwrite` 28, `tcopen` 141, `tcclose` 18, `tcxint` 44, `tcioctl` 30, `fdsub` 123 = 470 Tokens = **11,2 %**.
@@ -120,7 +120,7 @@ Das Textmass unterschaetzt hier systematisch: es erfasst keine umgeschriebenen G
 
 ### 3.1 Datenstruktur
 
-Eintrag `struct rkmbx`, 14 Byte (`kernel/h/mbx.h`; Gegenprobe U880-Seite `analyse.md` Abschnitt 3):
+Eintrag `struct rkmbx`, 14 Byte (`mutos8000/kernel/h/mbx.h`; Gegenprobe U880-Seite `analyse.md` Abschnitt 3):
 
 | Off. | Feld | Kernel schreibt | U880 (`mutosio.mac`) |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Eine zweite Anforderung derselben Klasse, solange die erste laeuft, wird nicht v
 
 ### 3.5 Zusammenspiel mit den V7-Schnittstellen
 
-* **Vektortabelle** (`kernel/asm/ref/low.s`, PSA ab L0000, **abgeleitet** aus der Tabellenposition; fuenf Treffer bestaetigen den Index = Vektor/2 gegen die gemessenen DCB-Vektoren aus `analyse.md`):
+* **Vektortabelle** (`mutos8000/kernel/asm/ref/low.s`, PSA ab L0000, **abgeleitet** aus der Tabellenposition; fuenf Treffer bestaetigen den Index = Vektor/2 gegen die gemessenen DCB-Vektoren aus `analyse.md`):
 
   | Vektor (U880, DCB+0) | PSA-Wort | Handler | Bedeutung |
   |---|---|---|---|
@@ -182,7 +182,7 @@ Eine zweite Anforderung derselben Klasse, solange die erste laeuft, wird nicht v
   | 24H | 0040 | `tcxint` | Konsole Ausgabe fertig; 26H/28H, 2AH/2CH, 2EH/30H: tty1..3 (0041..0043) |
 
   Das PSA-Wort (0060/0050/0040) entspricht der Ebenenschwelle im DCB (6/5/4); die Ziffer 1..3 bei den Mehrfacheintraegen ist die Leitungsnummer.  Alle uebrigen Eintraege fuehren auf `trap` (`L024E`).
-* **bdevsw/cdevsw** (`kernel/conf/conf.c`): `bdevsw[0] = {fdopen, fdclose, fdstrategy, &fdtab}`, `bdevsw[4] = {rkopen, rkclose, rkstrategy, &rktab}`; `cdevsw[0] = tc*`, `[2] = mm*`, `[5] = lp`, `[10] = fd raw`.  Form wie V7 `c.c`, nur die Zeilen sind andere.
+* **bdevsw/cdevsw** (`mutos8000/kernel/conf/conf.c`): `bdevsw[0] = {fdopen, fdclose, fdstrategy, &fdtab}`, `bdevsw[4] = {rkopen, rkclose, rkstrategy, &rktab}`; `cdevsw[0] = tc*`, `[2] = mm*`, `[5] = lp`, `[10] = fd raw`.  Form wie V7 `c.c`, nur die Zeilen sind andere.
 * **Warteschlange und iodone:** `rk` und `fd` fuehren die V7-Kette (`b_actf/b_actl` bzw. `av_forw/av_back`), beenden mit `iodone` (5C62, = System III), `b_error`/`B_ERROR` wie V7; `physio` (bio.c) ist V7 mit Z8001-Segment.  `rk_busy` und `b_bcount` ersetzen `d_active` (kein UNIBUS-`B_MAP`).
 * **tty:** `t_hwp` (+38) zeigt auf den Eintrag `ttyhw[d]`, `t_oproc = ttstart`, `t_obuf` (+12) auf `ttyobuf[d]`, `t_ocnt` (+36) die Laenge; `ttxfer` ruft `mapalloc(hp, 4)`; Rueckkehr ueber `tcxint` -> `ttkick` -> `ttstart`.  `tcrint(dev, ch)`: das Zeichen wird als `ch >> 8` entnommen und an `ttyinput` gegeben; dass es das ACH-Datum der U880-Seite ist (`analyse.md` Abschnitt 4), ist **angenommen**.
 * **Konsole `putchar` (6384):** schreibt jedes Zeichen zuerst in den Ring `conlog` (8DE8..8E68), wartet bis zu 10 000 Schleifen auf `ttyhw[0].mb_stat != 0`, sendet dann mit `mb_dir = 0x81` (**ohne Interrupt**, die U880-Seite quittiert ohne Vektor), ruft `mapalloc(hp, 4)`, wartet erneut (`putchar(0)`) und **setzt `mb_stat = 1` selbst**, auch bei Zeitablauf.  Zweck: Meldungen des Kernels vor Interruptfreigabe und aus dem Interrupt (`spl7`), ohne den Vektorweg.
@@ -250,7 +250,7 @@ Befehle (alle lesen nur):
 
 ```
 SCR=/tmp/claude-1000/-home-olliy-projects-mutos8k/9fec9724-1e2d-4a7c-841d-7f8cfc3a3344/scratchpad
-python3 -I tools/herkunft/herkunft.py compare kernel/c/dev0.c --level abs --top 3 \
+python3 -I tools/herkunft/herkunft.py compare mutos8000/kernel/c/dev0.c --level abs --top 3 \
    --ref v7=original/unix-v7/usr/sys/dev hippe=$SCR/h6_hippe/usr/sys/dev b29=$SCR/h6_2.9bsd_usr/src/sys/dev \
          wega=$SCR/h6_wega/P8000/WEGA/src/uts/dev sys3=original/sys3/uts/pdp11/io        # ebenso rk.c, tty.c, lp.c
 sha256sum $SCR/h6_hippe/usr/sys/dev/tm.c $SCR/h6_2.9bsd_usr/src/sys/dev/tm.c ...
@@ -280,7 +280,7 @@ Das Token-Mass findet keine Vorlage (Datei 10-18 %, Abschnitt 2.2).  Das Lesen d
 
 | Beleg (MUTOS `dev0.c`) | Entsprechung | Fundstelle |
 |---|---|---|
-| `fdtab.b_flags |= 0x400` | `tmtab.b_flags |= B_TAPE`; `B_TAPE` = `02000` = `0x400` (`kernel/h/buf.h`, V7 `buf.h`) | `fdopen`; V7/Hippe `tmopen` |
+| `fdtab.b_flags |= 0x400` | `tmtab.b_flags |= B_TAPE`; `B_TAPE` = `02000` = `0x400` (`mutos8000/kernel/h/buf.h`, V7 `buf.h`) | `fdopen`; V7/Hippe `tmopen` |
 | Zustaende `b_bcount` = 1 (Suche) / 2 (E/A) / 3 (Befehl) | `SSEEK 1`, `SIO 2`, `SCOM 3` | `fdstart`; V7 `tm.c` |
 | `(dev & 0x80) == 0` -> Befehl 51H (Rueckspulen) | `(minor(dev) & 0200) == 0` -> `REW` | `fdclose`; V7 `tmclose` |
 | `flag == 2 \|\| ((flag & 2) && fp->fu_x1)` -> 61H | `flag == FWRITE \|\| ((flag&FWRITE) && t_flags&T_WRITTEN)` -> `WEOF` | `fdclose`; V7 `tmclose` |
@@ -333,7 +333,7 @@ Das Token-Mass findet keine Vorlage (Datei 10-18 %, Abschnitt 2.2).  Das Lesen d
 * **Die Austauschstelle.**  V7-Treiber bestehen aus `xxstrategy` (Warteschlange) -> `xxstart` (Controllerregister programmieren) -> `xxintr` (Registerstatus lesen, `iodone`).  MUTOS hat dieses Tripel gelassen und nur den mittleren und letzten Schritt ausgetauscht: Register -> `struct rkmbx`, "Interrupt vom Controller" -> "Vektor der U880-Seite", UNIBUS-`mapalloc` -> eigenes `mapalloc/mapstart/mapaddr`.
 * **Das Protokoll** (14-Byte-Eintrag, Klassen 0/2/4/6, Zeiger in Wort 6, Klingel Port 80H Bit 4, Status im Eintrag, Fertigmeldung nur ueber Vektor, Bit 7 = "ohne Interrupt", Ebenenschwellen) ist neu und in keiner Vorlage zu finden; es ist durch die Hardware (Bus anfordern, Segmentwahl, `/VI`, Ebenen) und die Dienste des UDOS-Nukleus vorgegeben, in der Ausgestaltung aber freie Konstruktion.
 * **Serialisierung** (`mapq[4]`, `mapbusy`, Wortzeiger als Einzelplatz) und der **Konsolenpfad** (`putchar` mit Ring, `0x81`, erzwungenes `mb_stat = 1`) sind neu.
-* **Beibehalten** wurde die gesamte Schnittstelle nach oben: `bdevsw`/`cdevsw`-Zeilen, `b_actf`/`av_forw`, `iodone`, `b_error`/`B_ERROR`, `physio`, `tty`-Struktur und `t_oproc`, `ttyinput`/`ttread`/`ttwrite`/`ttioctl`; `t_hwp` (+38) und `t_hwf` (+3A) sind die neuen Strukturfelder (`kernel/h/tty.h`).
+* **Beibehalten** wurde die gesamte Schnittstelle nach oben: `bdevsw`/`cdevsw`-Zeilen, `b_actf`/`av_forw`, `iodone`, `b_error`/`B_ERROR`, `physio`, `tty`-Struktur und `t_oproc`, `ttyinput`/`ttread`/`ttwrite`/`ttioctl`; `t_hwp` (+38) und `t_hwf` (+3A) sind die neuen Strukturfelder (`mutos8000/kernel/h/tty.h`).
 * **Ungewoehnlich gegenueber V7:** der Fehlerpfad zaehlt Wiederholungen je Treiber verschieden (3, 6, 10), die Diskette ist als Band modelliert, die Platte hat eine Blockgrenze 608, alle Treiber teilen eine Klingel und einen Zeiger.
 
 ## 6. Bewertung des Eigenanteils (mit Zahlen)
@@ -366,7 +366,7 @@ Dazu kommen **ohne Vergleichsbasis** die U880-Seite (`mutosio.mac`, 2 032 Zeilen
 
 * **Gast nicht beobachtet:** Wiederholungspfade (`rk` 3, `lp` 10, `fd` 6) sind Quellaussagen; im Lauf wurde nur der Gutfall gemessen (135 Platten-Auftraege, alle Status 01, `analyse.md` Abschnitt 5).  Ebenso der Pfad `0xC8`.
   *Nachtrag AP H9 (`gastversuche.md` V5b, gemessen):* `rk` bestaetigt -- 1 + 3 Versuche, `deverror` je Fehlschlag (Konsole `err on dev 13/1` / `bn=0 er=0,302`), dann `I/O error`.  Der Status bei leerem Laufwerk ist aber **`0xC2`** (nicht `0xC8`); hinter dem echten Plattenende (Block >= 494 der Diskette "bin") kommt **`0xC5`**; ab Block 608 `ENXIO` ohne Mailboxauftrag.  `0xC8` nicht ausgeloest, `lp` (10) und `fd` (6) Wiederholungen nicht durchlaufen (V6: `fd` meldet nach zwei Auftraegen sofort `F7`).
-* **Vektor-Zuordnung** `low.s` (3.5) ist aus Tabellenposition und fuenf gemessenen DCB-Vektoren abgeleitet; ein Gastlauf mit Logpoints auf `rkintr`/`tcxint` und Port 80H wuerde es belegen (`versuche/dbg/mutos_io_nachricht.dbg` als Muster).
+* **Vektor-Zuordnung** `low.s` (3.5) ist aus Tabellenposition und fuenf gemessenen DCB-Vektoren abgeleitet; ein Gastlauf mit Logpoints auf `rkintr`/`tcxint` und Port 80H wuerde es belegen (`mutos8000/versuche/dbg/mutos_io_nachricht.dbg` als Muster).
   *Nachtrag AP H9 (`gastversuche.md` V5a, gemessen):* Zuordnung Kennung -> Kellerstueck -> Handler fuer `clock` (02), `rkintr` (0A), `lpintr` (12), `tcrint` (22), `tcxint` (24) belegt; `fdintr` (1A) nicht erreichbar im Normalbetrieb.  Das Hochbyte der Kennung ist bei `tcrint` das eingetippte Zeichen (damit ist `ch >> 8` gemessen).
 * **`mapaddr` Bit 4 = INT-16:** Zuordnung abgeleitet (Quelle: `analyse.md` "setzt A33 Bit 4"); die Pulsform (Bit 4 hoch, dann Schattenwert) ist gemessen im Disassemblat, nicht am Port.
 * **`mb_seg`:** Kernel gibt bei `rkstart` das volle `b_xmem` mit, die U880-Seite nutzt 2 Bit; ob ein Segment > 3 (EM1024) die Seite stoert, ist offen (Anpassung EM1024 laut CLAUDE.md geplant).

@@ -19,17 +19,17 @@ Frage des Projektinhabers: Wie gross ist der Eigenanteil gegenueber V7 und der H
   Eigenstaendig gegenueber V7 *und* WEGA sind nur Einzelzuege: Abbildung der privilegierten Befehle `7C04..06` auf `bpt/iot/emt`, Einzelschritt ueber das NVIE-Bit, Paritaetsdiagnose (Faelle 10/11), Zufallsinterrupt mit `ident`,
   `regloc[16]` mit Rueckgriff auf den `csv`-Rahmen von `trap`, Rahmen mit Port-0x80-Schatten, 4-Wort-Signalrahmen.  Was die Spanne bestimmt: Abschnitt 8.
 * **Offene Frage aus `speicher.md` beantwortet:** `backup` (040E) und `_backup 3630` in `adressen.txt` erklaeren die 37 abweichenden Woerter von `trap` **nicht** (Aufrufziele sind im Vergleich Platzhalter).  Die Abweichung kommt aus Fall 15: der Kernel **kehrt dort direkt zurueck** (V7 `return`), der Quelltext hat `goto out`.
-  Mit drei kleinen Aenderungen (Fall 15 `return`, Fall 10 `break`, kein `sigbus:`/`return;`) ist `trap` im Gast **bytegleich** (Abschnitt 5.4, Diff `versuche/kontext/trap_bytegleich.diff`).  Korrektur an `trap.md`/`uebersicht.md`: "`goto out` statt V7 `return`" ist falsch (Abschnitt 6).
+  Mit drei kleinen Aenderungen (Fall 15 `return`, Fall 10 `break`, kein `sigbus:`/`return;`) ist `trap` im Gast **bytegleich** (Abschnitt 5.4, Diff `mutos8000/versuche/kontext/trap_bytegleich.diff`).  Korrektur an `trap.md`/`uebersicht.md`: "`goto out` statt V7 `return`" ist falsch (Abschnitt 6).
 * **Gastbeobachtung (neu):** Signalzustellung ist jetzt *gemessen*: ein Testprogramm faengt zweimal SIGTERM, die Handler laufen auf dem Benutzerstapel (`FF70`), Variablen bleiben unversehrt, `sendsig` (35AE) und `sigret` (3630) laufen je zweimal (Abschnitt 5.5).
 
 ## 2. Methode und Werkzeuge
 
 * Token-Diff je Funktion (V7/Hippe/WEGA gegen MUTOS, Ebene `abs`, `difflib`) und Bestaehnlichkeit gegen 13 Baeume: neues `tools/herkunft/kontext.py` (`inv`, `cmp`), gleiche Maschinerie wie `speicher.py`.  Klassen (Regel, siehe Kopf von `kontext.py`):
   *unveraendert* = hoechstens 2 % neue Tokens und mindestens 95 % der V7-Tokens erhalten; *ersetzt* = weniger als 60 % der V7-Tokens erhalten; *neu* = kein V7-Gegenstueck; sonst *angepasst*.
-* Disassemblat: `kernel/asm/ref/low.s` (Handassembler), `kernel/asm/ref/trap.s`; PSA und Tabellen direkt aus dem Abbild `mutos_1216` (`xxd`); Befehlsabdeckung `kernel/abdeckung/funktionen.txt`.
-* Gastlaeufe (Abschnitt 5.5, 5.4): `tools/herkunft/rundlauf.sh` (Rundlauf), `versuche/kontext/lauf.sh` (neu, Signaltest), Probekopien im Scratchpad; `disks/` nur ueber Kopien.
+* Disassemblat: `mutos8000/kernel/asm/ref/low.s` (Handassembler), `mutos8000/kernel/asm/ref/trap.s`; PSA und Tabellen direkt aus dem Abbild `mutos_1216` (`xxd`); Befehlsabdeckung `mutos8000/kernel/abdeckung/funktionen.txt`.
+* Gastlaeufe (Abschnitt 5.5, 5.4): `tools/herkunft/rundlauf.sh` (Rundlauf), `mutos8000/versuche/kontext/lauf.sh` (neu, Signaltest), Probekopien im Scratchpad; `disks/` nur ueber Kopien.
 * WEGA: Klon `https://github.com/OlliL/P8000`, Commit `626fc77fb083b31392ccafb0d125bbc2c8127d4a`; Auszuege der Benutzerbibliothek: `WEGA/src/lib/libc/sys/`.
-* **Grenze:** Die Tokenzahlen betreffen den *rekonstruierten* Quelltext (`kernel/c`), der zu denselben Bytes uebersetzt, aber nicht der Originaltext ist (vgl. `speicher.md` Abschnitt 2).  Der Assembleranteil ist am Disassemblat gemessen, nicht an einem Originalquelltext.
+* **Grenze:** Die Tokenzahlen betreffen den *rekonstruierten* Quelltext (`mutos8000/kernel/c`), der zu denselben Bytes uebersetzt, aber nicht der Originaltext ist (vgl. `speicher.md` Abschnitt 2).  Der Assembleranteil ist am Disassemblat gemessen, nicht an einem Originalquelltext.
 
 ## 3. Inventar
 
@@ -63,9 +63,9 @@ Mit WEGA als Basis (nur 17 der 21 Funktionen haben ein gleichnamiges Gegenstueck
 
 Die 21 Funktionen sind 16,2 % der 28 933 C-Tokens des Kerns (`speicher.py total`); die 986 neuen Tokens sind 3,4 %.  Doppelzaehlung mit `speicher.md`: `getxfile` (361), `fork` (45), `startup` (43), `sbreak` (8) und Teile von `core`, `trap` (Fall 9) sind dort schon als Speicheranteil gefuehrt.
 
-Zerlegung von `trap` nach Faellen (Tokens ohne Kommentare, `kernel/c/trap.c`): Kopf 60, `default` 60, Fall 0 11, Fall 1 38, Fall 2 44, Fall 3 16, **Fall 6 (Systemaufruf) 216**, Fall 9 36, Faelle 10/11 71, Fall 15 18, Fall 12 und `out` 110; zusammen 680.
+Zerlegung von `trap` nach Faellen (Tokens ohne Kommentare, `mutos8000/kernel/c/trap.c`): Kopf 60, `default` 60, Fall 0 11, Fall 1 38, Fall 2 44, Fall 3 16, **Fall 6 (Systemaufruf) 216**, Fall 9 36, Faelle 10/11 71, Fall 15 18, Fall 12 und `out` 110; zusammen 680.
 
-### 3.2 Handassembler `low` (0000..0673, `kernel/asm/ref/low.s`; V7-Gegenstueck: `conf/mch.s`, `conf/l.s` im Baum `original/unix-v7`)
+### 3.2 Handassembler `low` (0000..0673, `mutos8000/kernel/asm/ref/low.s`; V7-Gegenstueck: `conf/mch.s`, `conf/l.s` im Baum `original/unix-v7`)
 
 | Routine | Adresse, Laenge | V7-Gegenstueck | Klasse | Inhalt (gemessen am Disassemblat) |
 |---|---|---|---|---|
@@ -182,7 +182,7 @@ Gemessen am Quelltext, an `trap.s` und an den Bibliotheksstumpfen:
 
 ## 5. Belege am Lauf
 
-### 5.1 Befehlsabdeckung (`kernel/abdeckung/funktionen.txt`, ohne Signalzustellung)
+### 5.1 Befehlsabdeckung (`mutos8000/kernel/abdeckung/funktionen.txt`, ohne Signalzustellung)
 
 `trapent` 59 von 78 Befehlen, `trap` 96 von 147, `startup` 56 von 56, `setregs` 62 von 66, `sendsig` und `sigret` **0 von 46 bzw. 43** (nicht gelaufen).  Das war die Luecke, die der Test in 5.5 schliesst.
 
@@ -203,8 +203,8 @@ Messung `python3 -I tools/kernel/vergleich.py KERNEL OBJEKT trap.c -v` und Wortd
 
 ### 5.4 Ergebnis von Probe 2: `trap` wird bytegleich
 
-Probe 2 (`trapD`, Gastlauf `gast_lauf.sh` mit `NUR_O=1`, Vergleich mit `vergleich.py`): **`087A trapD GLEICH 688 B`**, 0 abweichende Woerter.  Die Aenderung gegenueber `kernel/c/trap.c` sind drei Stellen
-(Vorschlag als Diff in `versuche/kontext/trap_bytegleich.diff`, `kernel/c/trap.c` selbst blieb unveraendert):
+Probe 2 (`trapD`, Gastlauf `gast_lauf.sh` mit `NUR_O=1`, Vergleich mit `vergleich.py`): **`087A trapD GLEICH 688 B`**, 0 abweichende Woerter.  Die Aenderung gegenueber `mutos8000/kernel/c/trap.c` sind drei Stellen
+(Vorschlag als Diff in `mutos8000/versuche/kontext/trap_bytegleich.diff`, `mutos8000/kernel/c/trap.c` selbst blieb unveraendert):
 
 1. Fall 15: `return;` statt `goto out;` (V7-Form).
 2. Fall 10: `if (dev & USER) { i = SIGBUS; break; }` statt `goto sigbus;`.
@@ -214,9 +214,9 @@ Die Gegenprobe `trapE` (nur 2. und 3., Fall 15 weiter `goto out`) bleibt bei 37 
 Mit Probe 1 (nur 1.) ergaben sich weiter 37 Woerter: erst alle drei Aenderungen zusammen erzeugen das kurze `jr` auf das gemeinsame `jp cret`.
 Damit ist die bei `trap.md` und `c_rueckbau.md` K7c "nahe (37/343)" gefuehrte Funktion **geloest**; nach der Aenderung waeren 3 von 3 Funktionen von `trap.c` bytegleich.  Der gesamte Kernel wurde mit dem Vorschlag **nicht** neu gebaut (`gesamtbau.py`), nur die Funktion verglichen.
 
-### 5.5 Gastbeobachtung Signalzustellung (neu, `versuche/kontext/lauf.sh`, Lauf 2026-10-31)
+### 5.5 Gastbeobachtung Signalzustellung (neu, `mutos8000/versuche/kontext/lauf.sh`, Lauf 2026-10-31)
 
-Testprogramm `versuche/kontext/sigtest.c`: faengt SIGTERM (15), sendet sich zweimal `kill(getpid(), 15)`, haelt `n`, `cnt`, Adresse einer Handler-Variablen, und besitzt Variablen `i`, `j` in Registern/Stapel.  Ablauf: im Gast uebersetzen (`cc`), mit `cover on` ausfuehren.
+Testprogramm `mutos8000/versuche/kontext/sigtest.c`: faengt SIGTERM (15), sendet sich zweimal `kill(getpid(), 15)`, haelt `n`, `cnt`, Adresse einer Handler-Variablen, und besitzt Variablen `i`, `j` in Registern/Stapel.  Ablauf: im Gast uebersetzen (`cc`), mit `cover on` ausfuehren.
 
 * Ausgabe: `AFTER n=15 cnt=2 i=12345 j=-11215 loc=FF70` und `SIGDONE`.  (`54321` als 16-Bit-Zahl ist `-11215`; beide Variablen unversehrt.)  Der Handler hat also zweimal gelaufen, seine lokale Variable liegt bei `FF70`, **auf dem Benutzerstapel** (Segment des Prozesses), und der unterbrochene Code ist ohne Registerverlust weitergelaufen.
 * Abdeckung (U8001, Kernel): `sendsig` (35AE) 2 mal betreten, `sigret` (3630) 2 mal betreten, alle 43 Befehle von `sigret`; `grow` (0E38, Stumpf) 2 mal gerufen.  Damit ist die Kette `psig -> sendsig -> Bibliothek-Stub -> SC #0 -> trap Fall 6 -> sigret -> iret` **gemessen**, einschliesslich der Annahme "`ar0[-1]` = `ident` wird nur uebersprungen".
@@ -225,7 +225,7 @@ Testprogramm `versuche/kontext/sigtest.c`: faengt SIGTERM (15), sendet sich zwei
 ## 6. Folgen fuer die vorhandene Dokumentation (nicht von diesem AP geaendert)
 
 * `trap.md` Abschnitt "Fremdzuege" Punkt 2 und `uebersicht.md` Abschnitt 12 Fremdzug 1: "`goto out` statt V7 `return`" ist falsch; der Kernel kehrt in Fall 15 mit `return` zurueck (V7-Verhalten).  Fremd bleibt nur `ident` in der Meldung.
-* `trap.md`/`uebersicht.md`: "37 von 343 Woertern, bekannt" entfaellt, wenn `versuche/kontext/trap_bytegleich.diff` in `kernel/c/trap.c` uebernommen wird (Rundlauf danach 3 von 3; `rundlauf_soll.txt`: `trap trap GLEICH`).
+* `trap.md`/`uebersicht.md`: "37 von 343 Woertern, bekannt" entfaellt, wenn `mutos8000/versuche/kontext/trap_bytegleich.diff` in `mutos8000/kernel/c/trap.c` uebernommen wird (Rundlauf danach 3 von 3; `rundlauf_soll.txt`: `trap trap GLEICH`).
 * `speicher.md` 5.9 und 10 Punkt 4: die Frage "erklaert `_backup 3630` die 37 Woerter" ist mit **nein** beantwortet; `adressen.txt` (`_backup 3630` statt 040E) bleibt trotzdem ein Namensfehler der Karte (`sigret` ist 3630).
 
 ## 7. Vorlagenvergleich
@@ -260,7 +260,7 @@ WEGA liegt bei `trap` (kein gleichnamiges Gegenstueck: dort `evntentry`, `syscal
 * `nofault` als Fangadresse in `fuword`/`copyin` (V7-Idiom), `_save`/`_resume` mit Ergebnis 0/1 (V7-Idiom).
 Text-Aehnlichkeit bei diesen Stellen: `sendsig` 0,07, `trap` 0,34 -- die Gemeinsamkeit liegt in der **Konvention**, nicht im Code.
 
-**Benutzerbibliothek** (`WEGA/src/lib/libc/sys/*.s`, nichtsegmentierte Fassung, SCCS-Kopf `2.1  09/12/83 ... 87wega3.2`) gegen `libc.a` der MUTOS-Wurzel (`disks/original/a5120_mutos8000_best_usr.zip`, `dateien/lib/libc.a`):
+**Benutzerbibliothek** (`WEGA/src/lib/libc/sys/*.s`, nichtsegmentierte Fassung, SCCS-Kopf `2.1  09/12/83 ... 87wega3.2`) gegen `libc.a` der MUTOS-Wurzel (`mutos8000/disks/original/a5120_mutos8000_best_usr.zip`, `dateien/lib/libc.a`):
 
 | Stelle | WEGA `signal.s` | MUTOS `signal.o` (Disassemblat) |
 |---|---|---|
@@ -302,8 +302,8 @@ Folgerung (gemessen/angenommen):
 | WEGA `event.s` | `WEGA/src/uts/conf/event.s` | `e40da87fb39bf397b99654749e35c1b429b8d28afbdeef61c696468d1473697c` |
 | WEGA `state.h` | `WEGA/src/head/sys/state.h` | `161c44da69ca72df90aa41a83a8d3704dd24c66b336f288acfec0ca7725e92e0` |
 | WEGA `signal.s` (lcc, segmentiert) | `WEGA/contrib/lcc/lib/libc/u8k/sys/signal.s` | `0b1172cf0de80a8069a74fdc68fb474eb1a10ecf1b9a69921fc4fa62525c3219` |
-| MUTOS `libc.a` | `disks/original/a5120_mutos8000_best_usr.zip`, `dateien/lib/libc.a` | `59a489a5c84e5b8d13461d7e7d4016fded040453ddd05330633d93c5bcbd9cfd` |
-| MUTOS best_usr (Archiv) | `disks/original/a5120_mutos8000_best_usr.zip` | `cea18cc3ec4fa25a178956b735d3aadee6670c3efb95aa879fe15b65f64275b4` |
+| MUTOS `libc.a` | `mutos8000/disks/original/a5120_mutos8000_best_usr.zip`, `dateien/lib/libc.a` | `59a489a5c84e5b8d13461d7e7d4016fded040453ddd05330633d93c5bcbd9cfd` |
+| MUTOS best_usr (Archiv) | `mutos8000/disks/original/a5120_mutos8000_best_usr.zip` | `cea18cc3ec4fa25a178956b735d3aadee6670c3efb95aa879fe15b65f64275b4` |
 
 Die uebrigen Baeume (Hippe, Nijmegen, V7, SysIII, 32V, Interdata, UNSW 92, 2.9/2.11BSD, Ultrix-11) mit URL und SHA-256: `fremd.md` Abschnitt 2 und 8.2b.
 
@@ -335,7 +335,7 @@ Massstab wie `speicher.md` Abschnitt 8: (i) reines Weglassen, (ii) Anpassung / E
 
 ## 9. Offene Punkte
 
-1. **Uebernahme in `kernel/c/trap.c`** (Diff vorhanden, Abschnitt 5.4) und anschliessend `gesamtbau.py --stufe 1 --boot`: nicht ausgefuehrt (Auftrag: `kernel/` nicht aendern).
+1. **Uebernahme in `mutos8000/kernel/c/trap.c`** (Diff vorhanden, Abschnitt 5.4) und anschliessend `gesamtbau.py --stufe 1 --boot`: nicht ausgefuehrt (Auftrag: `kernel/` nicht aendern).
 2. **Einzelschritt**: ob die A5120.16 nach jedem Befehl einen NVI liefert (`procxmt` Fall 9 `|= 0x800`); Test mit `adb` im Gast (Haltepunkt `7C06`, Einzelschritt) steht aus.
    *Nachtrag AP H9 (2026-11-03, `gastversuche.md` V4, gemessen):* Mechanismus bestaetigt (NVIE im Benutzer-FCW, Schattenregister-Impuls `C8`/`C0` auf Port 80H bei `03E2`/`03E8`, A53-Zaehler, NVI-Eintrag FCW `400C`, Rahmen `FFFF 1820 0100 0000`, `trap` Fall 3 -> SIGTRAP, NVIE wird geloescht); Haltepunkte `7C06` laufen.  **Aber der Einzelschritt macht im Emulator keinen Befehlsfortschritt:** der NVI wird am Ende des `iret` angenommen, bevor der erste Benutzerbefehl lief (PC bleibt 0, vier von vier Schritten).  Verdacht auf Abtastzeitpunkt im Emulator (Abtasten mit neuem FCW unmittelbar nach `IRET`; Kernel fuellt vor dem `iret` vier Zaehlschritte auf, P8000-MON16 beschreibt "nach dem naechsten Anwenderbefehl"); ungeprueft, nichts am Emulator geaendert.
 3. **Bits der Vektorkennung bei Paritaet** (`ident >> 14`, `& F600`): Schaltplan/EM-Karte (`doc/referenz/a5120_16.md`) nicht ausgewertet.
@@ -359,13 +359,13 @@ python3 -I tools/herkunft/kontext.py cmp --ref v7=original/unix-v7/usr/sys/sys -
   --ref unsw92=$SCR/h6_unsw92/sys/sys --ref b29=$SCR/h6_2.9bsd_usr/src/sys/sys --ref b211=$SCR/h6_2.11pl195_sys/sys/pdp \
   --ref b4=$SCR/h6_4.1bsd/sys/sys --ref ux11=$SCR/h6_ultrix11/sys/sys
 # PSA, regloc, Zahlenwerte aus dem Abbild
-unzip -p disks/original/a5120_mutos8000_boot_udos.zip dateien/mutos_1216 > $SCR/h8/mutos_1216
+unzip -p mutos8000/disks/original/a5120_mutos8000_boot_udos.zip dateien/mutos_1216 > $SCR/h8/mutos_1216
 xxd -s 0 -l 64 $SCR/h8/mutos_1216; xxd -s 0x88CC -l 16 $SCR/h8/mutos_1216; xxd -s 0x875A -l 8 $SCR/h8/mutos_1216
 # Rundlauf und Wortdiff von trap
 tools/herkunft/rundlauf.sh $SCR/h8/rl_trap/w trap machdep sys1
-python3 -I tools/kernel/vergleich.py $SCR/h8/rl_trap/w/mutos_1216 $SCR/h8/rl_trap/w/g/out/trapO.o kernel/c/trap.c -v | rg -v ' [=~] obj'
+python3 -I tools/kernel/vergleich.py $SCR/h8/rl_trap/w/mutos_1216 $SCR/h8/rl_trap/w/g/out/trapO.o mutos8000/kernel/c/trap.c -v | rg -v ' [=~] obj'
 # Bibliotheksstumpfe: libc.a aus der Wurzeldiskette, Mitglied entpacken, disassemblieren
-unzip -o disks/original/a5120_mutos8000_best_usr.zip 'dateien/lib/libc.a' -d $SCR/h8/lib
+unzip -o mutos8000/disks/original/a5120_mutos8000_best_usr.zip 'dateien/lib/libc.a' -d $SCR/h8/lib
 python3 -I - <<'EOF'
 import sys, struct; sys.path.insert(0, "tools/kernel"); import objformat as O
 a = O.Archiv.lesen(open("%s/h8/lib/dateien/lib/libc.a" % __import__("os").environ["SCR"], "rb").read())
@@ -377,5 +377,5 @@ z8kdis --entry 0 --entry 3E --entry 62 signal.txt.bin
 # WEGA-Vergleichsdateien
 sha256sum $SCR/h6_wega/P8000/WEGA/src/lib/libc/sys/signal.s
 # Signaltest im Gast (Minuten; im Hintergrund)
-K1520EMU_NOBUILD=1 bash versuche/kontext/lauf.sh $SCR/h8/sig      # Ausgabe: lauf.log, cov.txt
+K1520EMU_NOBUILD=1 bash mutos8000/versuche/kontext/lauf.sh $SCR/h8/sig      # Ausgabe: lauf.log, cov.txt
 ```

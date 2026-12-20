@@ -39,7 +39,7 @@ und Objekte), bei Programmen mit `libc_alt` `60 + 3 x Glieder` (je Glied `.s`, `
 im Gast als `Can't create temp` / `Write error on temp` (8.3).
 
 Die Erzeugung ist **nicht ein eigener Befehl**: jeder Job von `w9c.py` baut zuerst die Disketten, die er braucht, und startet
-dann den Gast (Kapitel 7).  Sie liegen danach im Arbeitsordner (`--work DIR`, Vorgabe `userspace/w9c/work`).  Ein reines
+dann den Gast (Kapitel 7).  Sie liegen danach im Arbeitsordner (`--work DIR`, Vorgabe `mutos8000/userspace/w9c/work`).  Ein reines
 "nur Disketten bauen" gibt es fuer den Vollsatz **nicht**; fuer einzelne Programme ohne Gastlauf:
 
 ```
@@ -139,7 +139,7 @@ Die 21 Gruppen (je eine Arbeitsdiskette, eine Variante):
 Zusammen 48 Programme.  Die sieben Stufenprogramme `sh c1 c2 as c0 cpp adb` ergeben die 55.
 
 **Bauhilfe `chgrp`** (W9d, nicht Teil der 55): neben `chmod` und `chown` (Gruppe `cc2`) baut der Job `chgrp` von `w9c.py alles` das V7-`chgrp`
-(`userspace/ergaenzung/chgrp/chgrp.c`, mit dem normalen `cc -O -s`, eigene kleine Arbeitsdiskette).  Die Originaldisketten haben es nicht; wir brauchen
+(`mutos8000/userspace/ergaenzung/chgrp/chgrp.c`, mit dem normalen `cc -O -s`, eigene kleine Arbeitsdiskette).  Die Originaldisketten haben es nicht; wir brauchen
 es nur, um beim Anlegen der Systemdisketten die Gruppe (gid) zu setzen (Kapitel 9.7).
 
 ## 3.7 Der Systemdiskettensatz (W9d) -- Hilfsdisketten
@@ -148,7 +148,7 @@ Fuer Kapitel 9 kommen zu den Disketten dieses Kapitels hinzu (alle vom Wirt gema
 
 | Diskette | Inhalt |
 |---|---|
-| `S0.hfe` | Quelldiskette: `proto_root` .. `proto_cc2` (Prototypen fuer `mkfs`), `vorl/` (Konfigurationsdateien aus `userspace/systemsatz/vorlagen/`), `include/` (Header aus `userspace/include/`) |
+| `S0.hfe` | Quelldiskette: `proto_root` .. `proto_cc2` (Prototypen fuer `mkfs`), `vorl/` (Konfigurationsdateien aus `mutos8000/userspace/systemsatz/vorlagen/`), `include/` (Header aus `mutos8000/userspace/include/`) |
 | `bootstrap_root.hfe` | Startwurzel: Kopie der Originalwurzel ohne `bin/date`, `etc/getty`, dazu die im Gast gebauten Werkzeuge `mkfs mknod mkdir cp ln chmod chgrp echo` |
 | `libc_neu.hfe` | Ergebnis des libc-Auftrags: `o/libc.a`, `o/crt0.o`, `o/mcrt0.o` |
 | `leer_NAME.hfe` | leere formatierte Rohlinge (`k1520disktool create ... --fs tar_ss77_26x128_leer`), werden im Gast zu `neu_NAME.hfe` |

@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/iget.c` (AP H3, Pilot)
+# Herkunft von `mutos8000/kernel/c/iget.c` (AP H3, Pilot)
 
 Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/iget.c`.  Rundlauf wie in `rundlauf.md`.  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 
@@ -8,7 +8,7 @@ Stand 2026-10-31.  Quelle: UNIX V7 `usr/sys/sys/iget.c`.  Rundlauf wie in `rundl
 * **Eigene MUTOS-Aenderungen gegenueber V7** (alle am Objektcode belegt, da der V7-Text mit genau diesen Zeilen bytegleich uebersetzt):
   1. **Freigabe-LRU statt "erster freier Eintrag":** `iget` waehlt unter den freien Eintraegen den mit dem kleinsten `i_lastr` (`oip == NULL || oip->i_lastr > ip->i_lastr`),
      setzt beim ersten Referenzieren `i_lastr = 0` (`if(ip->i_count++ == 0)`), `iput` setzt `i_lastr = time` und laesst `i_number` stehen (V7: `i_number = 0`).
-     In V7 ist `i_lastr` das Lese-Vorauslese-Feld (`i_un.i_lastr`, ueberlagert `i_addr`); in MUTOS ist es ein eigenes Feld bei +46 (`kernel/h/inode.h`).
+     In V7 ist `i_lastr` das Lese-Vorauslese-Feld (`i_un.i_lastr`, ueberlagert `i_addr`); in MUTOS ist es ein eigenes Feld bei +46 (`mutos8000/kernel/h/inode.h`).
      Diese Aenderung steht weder in V7 noch in System III pdp11 (`iget.c`: `if(oip==NULL && ip->i_count==0)`) -- *eigen*, Quelle unbekannt (vgl. 2BSD-`iget`: *angenommen*, nicht geprueft).
   2. **Blockadressen von Hand (Z8001, big endian, `daddr_t` = long):** `iexpand` schreibt das Nullbyte zuerst (`*p1++ = 0; *p1++ = *p2++ ...`), V7 an zweiter Stelle (PDP-11-Wortordnung);
      `iupdat` prueft entsprechend das **erste** Byte (`"iaddress > 2^24"`), V7 das zweite.

@@ -4,9 +4,9 @@ Fortsetzung von `wk_w7s.md`. Werkzeug `tools/userspace/asgegen.py`. Alles *gemes
 
 ## 1. Messung
 
-* Bau `pipeline.py alles as --c2emu --libc alt --ist neu_c2`: `userspace/as/work/bau/neu_c2.bin` **35364 B** (wie W7s).
+* Bau `pipeline.py alles as --c2emu --libc alt --ist neu_c2`: `mutos8000/userspace/as/work/bau/neu_c2.bin` **35364 B** (wie W7s).
   (Die aus dem Hauptbaum kopierte `neu_c2.bin` war ein aelterer Stand mit 30478 B und musste neu gebaut werden.)
-* Gast `asgegen.py lauf --asx userspace/as/work/bau/neu_c2.bin --libc 80` (610 s) und `auswerten`:
+* Gast `asgegen.py lauf --asx mutos8000/userspace/as/work/bau/neu_c2.bin --libc 80` (610 s) und `auswerten`:
   **identical 76 of 80 (without .o on both sides: 4)**. Alle 76 Eingaben mit Objekt sind bytegleich:
   `c_echo c_cat c_cc` (680, 1632, 9064 B), `d_t1..d_t8` und alle 65 libc-Module (`l_*`).
 * Die vier uebrigen sind `d_e0..d_e3` (absichtlich unvollstaendige Modulkoepfe): das Original erzeugt ebenfalls kein `.o`, Meldungen gleich.

@@ -5,7 +5,7 @@ Stand 2026-11-04 (Plan), fortgeschrieben bis 2026-11-09.  Status (Nachtrag 2026-
 ## 1. Ausgangslage (gemessen)
 
 * Gesamtbau Stufe 1: **191 von 227** (vor Arbeitspaket 0; danach 216 von 230) Funktionen bytegleich aus C, Abbild 36 352 Byte BYTEGLEICH (`doc/herkunft/README.md` Abschnitt 5).
-  Die übrigen 36 kommen in Stufe 1 aus der Referenz-Disassemblierung (`kernel/asm/ref`).
+  Die übrigen 36 kommen in Stufe 1 aus der Referenz-Disassemblierung (`mutos8000/kernel/asm/ref`).
 * Alle 36 **liegen bereits als C vor** und waren im Original C (Rahmen `call csv` / `jp cret`, Text folgt V7 bzw. der Hippe-Sammlung).
   Echter Handassembler sind nur die 26 Funktionen von `low` (V7 `mch.s`-Art) – die zählen nicht zu den 227 und bleiben Assembler.
 * Gesamtbau Stufe 2 (alle 227 aus C) ist funktionsgleich und bootet (`doc/kernel/gesamtbau.md`; Neumessung mit heutigem Quelltext und Tests `ps`/`lp`: 2026-11-04, Ergebnis dort).

@@ -1,4 +1,4 @@
-# Herkunft von `kernel/c/main.c` (AP H3)
+# Herkunft von `mutos8000/kernel/c/main.c` (AP H3)
 
 Stand 2026-10-31.  Quellen: UNIX V7 `usr/sys/sys/main.c` (`main`, `iinit`) und `usr/sys/dev/bio.c` (`binit`; V7 hat `binit` in `bio.c`, hier bleibt es nach der Kernelreihenfolge bei 07D2).  Alle Zahlen **gemessen**, sofern nicht als *angenommen* markiert.
 

@@ -2,14 +2,14 @@
 
 Stand 2026-12-12, Branch `us-wk-w9d` (aus `main` 3c494ea).  Alles *gemessen* (`K1520EMU=/home/olliy/projects/a5120emu`), sonst als *Annahme* markiert.
 Werkzeug: `tools/userspace/w9d.py` (Teilbefehle `messen libc bau vergleich funktion zaehlen plan`), `w9dfs.py` (Diskette auf dem Wirt lesen), `w9c.py chgrp`.
-Handbuch: `doc/from_scratch/09_systemdisketten.md`.  Tabelle der Originale: `userspace/systemsatz/satz.txt`.
+Handbuch: `doc/from_scratch/09_systemdisketten.md`.  Tabelle der Originale: `mutos8000/userspace/systemsatz/satz.txt`.
 
 ## 1. Ergebnis
 
 * **Die sechs Systemdisketten `root usr cmd bin cc1 cc2` entstehen im Gast aus leeren Rohlingen** (`mkfs`, `mkdir`, `mknod`, `cp`, `chmod`, `chgrp`; keine Robotron-Diskette als Vorlage, kein
   Robotron-Kompilat auf dem neuen Satz).  Vergleich mit den Originalen (`w9d.py vergleich`): **0 Fehler** in allen sechs; Modus, uid, gid, Linkzaehler, Geraetenummern, Inhalt, Wurzelinode, `isize`/`fsize` gleich.
   Erklaerte Unterschiede: `etc/mtab`/`etc/utmp` leer, `libc.a` (Symboltabellen von 29 Gliedern, Gliedzeitstempel), `crt0.o`/`mcrt0.o` (Wert der Abschnittssymbole), mtime, Zylinder 0 (IBM-Etikett des Rohlings).
-* **`libc.a`, `crt0.o`, `mcrt0.o` im Gast gebaut** (140 Glieder, `cc -O -c`/`as -u`, `popen`/`system` mit `xcc -Xb` + `c2xc0` (R130), `ar q` in der Reihenfolge des Originals, `userspace/libc/libc.order`): 140 Glieder gleiche Namen und Reihenfolge,
+* **`libc.a`, `crt0.o`, `mcrt0.o` im Gast gebaut** (140 Glieder, `cc -O -c`/`as -u`, `popen`/`system` mit `xcc -Xb` + `c2xc0` (R130), `ar q` in der Reihenfolge des Originals, `mutos8000/userspace/libc/libc.order`): 140 Glieder gleiche Namen und Reihenfolge,
   **111 bytegleich**, 29 gleich in Text/Daten/BSS/Relokation und nur in der Symboltabelle verschieden (genau die Klassen E/A aus `wk_w8.md`), Kopfdaten (uid/gid/Modus) gleich, Zeitstempel verschieden.
 * **Funktionsnachweis**: Boot mit der eigenen Ladediskette (im Gast gebauter Kernel, MKERN) und dem neuen Satz: `ls`, `sh`, `cc` eines kleinen Programms (`summe = 5050`);
   und `w9c.py alles` mit dem neuen Satz: **Endgueltig: 55 von 55 in einem Lauf** mit dem fertigen Satz und der korrigierten `libc.a` (2026-12-12, `alles --jobs 6 --neu`, Wanduhr 6603 s, Kernel bytegleich, Boot-Test ok; 42 Boots, 197 Wechsel, 54,5 h Maschinenzeit nach `w9c_zaehlen.py`).  Vorher: 54 von 55 in einem Lauf (`alles --jobs 6 --neu`, Wanduhr 9381 s, Kernel bytegleich, Boot-Test ok) mit der ersten `libc.a` (`popen`/`system` ohne R130); `tar` war 2 Byte verschieden (Dateioffset 6599 und 6601: `0xF9` statt `0xF7`/`0xF5`, Operanden zweier `inc SP,#n`-Befehle, das Muster von R130 -- `tar` linkt `system` aus der neuen `libc.a`).  Nach der Korrektur der libc (9.9) und dem Neuanlegen von `usr`/`cc2`: `alles --nur gruppe_tar2` mit dem neuen Satz: **`tar` BYTE-IDENTICAL** (Wanduhr 2202 s).  Die uebrigen 54 Programme linken weder `popen` noch `system` (sonst waeren sie ebenfalls verschieden gewesen; sonst unterscheiden sich die beiden `libc.a` nur in diesen zwei Gliedern), ihr Ergebnis gilt deshalb auch fuer die korrigierte Bibliothek (*abgeleitet*).  Aufruf: `MUTOS_USR_DISK=.../neu_usr.hfe MUTOS_ROOT_DISK=.../neu_root.hfe MUTOS_CMD_DISK=.../neu_cmd.hfe MUTOS_BOOT_DISK=.../lade.hfe python3 -I tools/userspace/w9c.py alles --work W --jobs 6 --neu`.
@@ -20,12 +20,12 @@ Handbuch: `doc/from_scratch/09_systemdisketten.md`.  Tabelle der Originale: `use
 1. *Leere Disketten, `mkfs` im Gast*: Rohling = leere tar-Diskette im MUTOS-Layout (`k1520disktool create --fs tar_ss77_26x128_leer`, formatiert, ohne Dateisystem).  Parameter der Originale aus Superblock und Wurzelinode
    gemessen (`w9dfs.py`): root 250 Bloecke (= `swplo` des Kernels), 104 Inodes; die anderen 494 Bloecke, usr 40, cmd 56, bin 16, cc1 48, cc2 16 Inodes; Freilisten-Abstand 3.  `mkfs` mit Prototypdatei (`d--775 0 1`).
 2. *Verzeichnisse, Dateien, `mknod`, Links, Attribute*: `satz.txt` (154 Zeilen aus den Originalen gemessen).  Links: **keine** (alle Linkzaehler 1; `lp`/`lp0`, `rlp`/`rlp0` sind eigene Inodes).  uid immer 0.
-3. *Kein Robotron-Objekt*: `libc.a` etc. aus Quellen (`userspace/libc/`, V7-Text fuer `gen`/`stdio`); die Reihenfolge der Glieder ist ein Datensatz (`libc.order`, Namen aus der ausgelieferten `libc.a`).
-4. *Header als Quellen von der Quelldiskette `S0` mit `cp`*: `userspace/include/` (14 Dateien, 9 V7-Text, 5 MUTOS-Fassungen, `doc/userspace/include_header.md`); `w9d.py --check` vergleicht sie Byte fuer Byte mit den Originalen (14 von 14 gleich).
+3. *Kein Robotron-Objekt*: `libc.a` etc. aus Quellen (`mutos8000/userspace/libc/`, V7-Text fuer `gen`/`stdio`); die Reihenfolge der Glieder ist ein Datensatz (`libc.order`, Namen aus der ausgelieferten `libc.a`).
+4. *Header als Quellen von der Quelldiskette `S0` mit `cp`*: `mutos8000/userspace/include/` (14 Dateien, 9 V7-Text, 5 MUTOS-Fassungen, `doc/userspace/include_header.md`); `w9d.py --check` vergleicht sie Byte fuer Byte mit den Originalen (14 von 14 gleich).
 5. *nroff* nicht Teil dieses Bauvorhabens (Kapitel 9: "eigenes Kapitel, sobald nroff rekonstruiert ist").
-6. *Texte als Kopiervorlagen*: `userspace/systemsatz/vorlagen/{profile,passwd,group,motd,ttys}` (eine Quelle); das Kapitel zitiert sie wortgleich, `w9d.py --check` prueft es.
+6. *Texte als Kopiervorlagen*: `mutos8000/userspace/systemsatz/vorlagen/{profile,passwd,group,motd,ttys}` (eine Quelle); das Kapitel zitiert sie wortgleich, `w9d.py --check` prueft es.
 7. *gid*: **Befund**: die Originaldisketten enthalten kein `chgrp` (V7 hat es in `/bin`), V7-`chown` behaelt die gid.  `login` setzt die gid des Prozesses aus `/etc/passwd` (`root`: gid 1), deshalb haben die Dateien, die `root` anlegt, gid 1;
-   Programme von 1987 haben auf den Originalen gid 0.  Loesung: V7-`chgrp` als **Bauhilfe** (`userspace/ergaenzung/chgrp/chgrp.c`, V7 unveraendert; Gastbau `w9c.py chgrp`, auch Job `chgrp` in `alles`; plain `cc -O -s`, kein Byte-Vergleich moeglich) --
+   Programme von 1987 haben auf den Originalen gid 0.  Loesung: V7-`chgrp` als **Bauhilfe** (`mutos8000/userspace/ergaenzung/chgrp/chgrp.c`, V7 unveraendert; Gastbau `w9c.py chgrp`, auch Job `chgrp` in `alles`; plain `cc -O -s`, kein Byte-Vergleich moeglich) --
    `chgrp 0 DATEI..` fuer jede Datei mit gid 0.  `chgrp` liegt **nicht** auf dem neuen Satz (er soll dem Original entsprechen); es kann bei Bedarf auf `cmd` kopiert werden.
 
 ## 3. Ablauf (Bordweg, `w9d.py bau`)

@@ -10,15 +10,15 @@ Befund zu Schritt C1.2 (Arbeitszweig `plan48-udos`, aus `main`; Entscheidung O1 
 
 * `LOAD16` ist eine UDOS-Datei Typ P, 512 B bei 5000H (`LOAD16 (C)ZFT/KEAW-841001`, 22.08.84; `.fileinfo`: `mem=5000:624A:0080` = LOW 5000, HIGH 624A, Stapel 80H).
   Code endet bei 5181H, dahinter Tabellen und Texte (bis 5198H), Auftragsblock und FFH-Fuellung bis 51FFH; der 4-KB-Lesepuffer 524BH-624AH liegt **ausserhalb** der Datei.
-* Quelle `mutos_io/udos/src/load16.mac` (kommentiert, Namen Englisch), Karte `mutos_io/udos/load16.karte`, Bau `mutos_io/udos/build.py`,
-  Ergebnis `mutos_io/udos/load16.bin`.  *Gemessen:* `python3 -I mutos_io/udos/build.py --check` -> `OK ... passt zur Quelle (512 Bytes)`, Exit 0
+* Quelle `mutos8000/mutos_io/udos/src/load16.mac` (kommentiert, Namen Englisch), Karte `mutos8000/mutos_io/udos/load16.karte`, Bau `mutos8000/mutos_io/udos/build.py`,
+  Ergebnis `mutos8000/mutos_io/udos/load16.bin`.  *Gemessen:* `python3 -I mutos8000/mutos_io/udos/build.py --check` -> `OK ... passt zur Quelle (512 Bytes)`, Exit 0
   (77 ohne Emulator/Werkzeugkette); `cmp load16.bin <k1520disktool get ... LOAD16>` gleich.  Die Karte allein (`z80_disasm2.py --format mac --karte`)
   ergibt ebenfalls bytegleich assemblierbaren Text.  Waechter `tests/test_udos_lader.py` (3 Tests, Gasttest ~5 s).
 * Bauliste: `build.py` baut `load16`, `ifsspr` und `piopr` (eine gemeinsame Liste).
 
 ### 1.2 Messungen
 
-| Skript (`versuche/dbg/`) | Inhalt |
+| Skript (`mutos8000/versuche/dbg/`) | Inhalt |
 |--------------------------|--------|
 | `load16_ablauf.dbg` | Logpunkte auf 5000, 1003H (UDOS-Aufruf mit IY-Block), 5149 (Seitenwahl), `emlog` der EM-Karte bis zum Eintritt in `mutos_io` (9000) |
 | `load16_kopf.dbg` | Attributblock der Kerneldatei (nach 51CBH) und Zellen 0FB4/0FBA |
@@ -112,19 +112,19 @@ Programmtext), *Annahme*.  Arbeitsordner der Laeufe: `/tmp/mplus/c1_3/`, Datum 2
 ### 2.1 Ergebnis in einem Absatz
 
 `ACTIVATE` rekonstruieren war nicht noetig: `ACTIVATE $IFSSPR` legt die Datei bei EB00 ab und ruft sie **einmal mit Befehl 0 (install)**;
-der Treiber haengt sich selbst in die IM-2-Tabelle des UDOS-Nukleus.  `IFSSPR` (768 B) und `PIOPR` (640 B) sind als `mutos_io/udos/src/ifsspr.mac`
-und `piopr.mac` **bytegleich** rekonstruiert (`python3 -I mutos_io/udos/build.py --check` -> 0; `tests/test_udos_drucker.py`).
+der Treiber haengt sich selbst in die IM-2-Tabelle des UDOS-Nukleus.  `IFSSPR` (768 B) und `PIOPR` (640 B) sind als `mutos8000/mutos_io/udos/src/ifsspr.mac`
+und `piopr.mac` **bytegleich** rekonstruiert (`python3 -I mutos8000/mutos_io/udos/build.py --check` -> 0; `tests/test_udos_drucker.py`).
 Beide sind **derselbe Treiber** mit anderer Hardwareschicht: `IFSSPR` = SIO A32 Kanal B (5EH/5FH, Stromschleife IFSS), `PIOPR` = PIO A31 (54H-57H).
 Der Emulator kennt nur den IFSS-Weg; an PIO A31 hat er keinen Drucker.
 
-Bauliste: gemeinsam mit `LOAD16` in `mutos_io/udos/build.py`.
+Bauliste: gemeinsam mit `LOAD16` in `mutos8000/mutos_io/udos/build.py`.
 
 ### 2.2 Erste Sonde: `ACTIVATE` legt den Treiber nur ab (gemessen)
 
-`versuche/dbg/ifsspr_probe.dbg`: Haltepunkt bei Beginn von `LOAD16` (PC=5000, also nach `ACTIVATE`); `verify <IFSSPR> @0xEB00`: **765 von 768 Byte gleich**.  Die drei
+`mutos8000/versuche/dbg/ifsspr_probe.dbg`: Haltepunkt bei Beginn von `LOAD16` (PC=5000, also nach `ACTIVATE`); `verify <IFSSPR> @0xEB00`: **765 von 768 Byte gleich**.  Die drei
 Abweichungen (ED09, ED12, ED13) sind Arbeitszellen (Datei FFH, Speicher 00H).  `ACTIVATE` veraendert den Treiber also nicht, er laedt nur und ruft ihn.
 
-Aufruf (`versuche/dbg/ifsspr_install.dbg`, Logpunkte und Watchpoints):
+Aufruf (`mutos8000/versuche/dbg/ifsspr_install.dbg`, Logpunkte und Watchpoints):
 * genau **ein** Aufruf bei EB14 mit `IY=4348H`, `IY+1 = 0` (Befehl install); der Block liegt im Speicher von `ACTIVATE` (4000-43FF).
 * der Treiber schreibt (in dieser Reihenfolge) `0FF0 := EC9E`, `0FE4 := EC86`, `0FDB := 0FDB or 8FH` (6FH -> EFH), `0FF4 := ED60`, `0FF6 := ED79`
   und programmiert CTC 58H und SIO 5FH.  Nach dem Boot (`mutos_io` laeuft) stehen die Eintraege unveraendert (`d 0xFE0`), `LOAD16` und `mutos_io` fassen sie nicht an.
@@ -160,7 +160,7 @@ Nukleus-Bits ist offen*, im Lauf nie ausgeloest.  Zeitablauf: CTC 0EH Kanal 2 (T
 
 ### 2.4 Hardware und Ports
 
-`IFSSPR` (*gemessen*, `versuche/dbg/ifsspr_lp.dbg`; *abgeleitet* nach `doc/design/06_k8025_ass.md` des Emulatorprojekts):
+`IFSSPR` (*gemessen*, `mutos8000/versuche/dbg/ifsspr_lp.dbg`; *abgeleitet* nach `doc/design/06_k8025_ass.md` des Emulatorprojekts):
 
 | Port | Baustein | Nutzung |
 |------|----------|---------|
@@ -178,20 +178,20 @@ Gemessene Folge im Emulator: `OUT 5FH = 01, 1E` beim Auftragsstart; `dev sio` na
 ca. 2850 Maschinentakte je Zeichen (= 9600 Bd mit 7 Bit + Paritaet + 2 Stopp, Annahme).  Am Zeilenende steht am Port LF, CR, NUL (LF/CR vom Kernel, NUL vom Treiber nach dem CR).  **Die Zeichen sind nur
 am Port sichtbar**, nicht am Drucker: `k1520dbg` haengt keinen Seriell-Hub an die Karte (Merkposten `~/projects/a5120emu/doc/merkposten/a5120_drucker_pio_a31_und_dbg_seriell.md`, uncommittet).
 
-`PIOPR` (*gemessen*, `versuche/dbg/piopr_lp.dbg`): PIO A31 = 54H (A Daten), 55H (A Steuerung), 56H/57H (B).  Init: A Modus 2 (8FH), Vektor F0H, B 7FH/FFH/FEH; je Auftrag `IN (54H)`, `OUT (57H),87H`,
+`PIOPR` (*gemessen*, `mutos8000/versuche/dbg/piopr_lp.dbg`): PIO A31 = 54H (A Daten), 55H (A Steuerung), 56H/57H (B).  Init: A Modus 2 (8FH), Vektor F0H, B 7FH/FFH/FEH; je Auftrag `IN (54H)`, `OUT (57H),87H`,
 je Zeichen `IN (54H)`, `OUT (54H),A`.  Nur Slot 0FF0 (Vektor F0H) und 0FE4 werden eingehaengt.  **Im Emulator kommt nie eine Antwort**: `IN (54H)` liefert stets AEH (Abbild der DIL-Schalter, kein Drucker),
 kein Interrupt; jeder Auftrag endet mit **Status C2H** (36,6 Mio. Takte), der Kernel wiederholt ihn.  Die Steuerworte sind nach dem Z80-PIO-Datenblatt gedeutet, nicht gemessen.
 
 ### 2.5 Rundlauf und Dateien
 
-`mutos_io/udos/src/ifsspr.mac`, `piopr.mac` (M80, englische Kommentare, nur ASCII; `ifsspr.mac` traegt die ganze Beschreibung, `piopr.mac` nur die Unterschiede), `ifsspr.karte`, `piopr.karte`
+`mutos8000/mutos_io/udos/src/ifsspr.mac`, `piopr.mac` (M80, englische Kommentare, nur ASCII; `ifsspr.mac` traegt die ganze Beschreibung, `piopr.mac` nur die Unterschiede), `ifsspr.karte`, `piopr.karte`
 (Ausgangsstand fuer `z80_disasm2.py`), `ifsspr.bin`, `piopr.bin` (eingecheckt = Dateien der Ladediskette), `build.py`; Waechter `tests/test_udos_drucker.py` (Quelle -> Bytes == `.bin`,
-und `.bin` == Datei der Original-Ladediskette; Skip ohne Werkzeugkette).  Messskripte: `versuche/dbg/ifsspr_probe.dbg`, `ifsspr_install.dbg`, `ifsspr_lp.dbg`, `piopr_lp.dbg`.
+und `.bin` == Datei der Original-Ladediskette; Skip ohne Werkzeugkette).  Messskripte: `mutos8000/versuche/dbg/ifsspr_probe.dbg`, `ifsspr_install.dbg`, `ifsspr_lp.dbg`, `piopr_lp.dbg`.
 
 ### 2.6 Empfehlung fuer Plan 48 §3.9 (Drucker und tty1)
 
 **Variante (a): BIOS `LIST` mit IOBYTE = LPT (Bits 7,6 = 10, also IOBYTE 80H).**  Begruendung:
-* *Gleiche Hardware:* `doc/plus/cpa/c1_5_bios.md` §5 (abgeleitet) -- LPT des BIOS ist **5EH/5FH**, DC1/DC3, ungerade Paritaet, 7 Bit, 9600 Bd, Takt CTC 58H Kanal 0.  Das ist exakt
+* *Gleiche Hardware:* `mutos-plus/doc/cpa/c1_5_bios.md` §5 (abgeleitet) -- LPT des BIOS ist **5EH/5FH**, DC1/DC3, ungerade Paritaet, 7 Bit, 9600 Bd, Takt CTC 58H Kanal 0.  Das ist exakt
   das, was `IFSSPR` programmiert (§4).  Der Konflikt aus §3.9 (`LST:` TTY = 50H = tty1) entsteht nur bei IOBYTE-Vorgabe 00H; mit LPT bleibt SIO A33 (50H) fuer tty1 frei.
 * Der IFSS-Weg kommt im Emulator an (gemessen §4): die Karte nimmt die Zeichen an und meldet Sende-Interrupts; ein eigener Treiber wie `IFSSPR` ist nicht noetig.
 * **Vorbehalte** (nicht gemessen, fuer C1.5/C4.1): (1) `IFSSPR` arbeitet interrupt-getrieben und asynchron, `LIST` blockiert die Hauptschleife von `mutos_io` bis das Zeichen

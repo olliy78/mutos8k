@@ -6,7 +6,7 @@ Werkzeug: `tools/userspace/w9c.py` (neu: `alles`, `instage --xcc-disk --var-disk
 ## 1. Ergebnis
 
 * **55 von 55 Programmen im Gast gebaut und BYTE-IDENTICAL** (Host-`cmp` gegen die Originaldisketten, `w9c.py alles`, Zeile `alles: 55 of 55`).
-* **Alle Werkzeuge kommen aus Gastbauten**: `xcc` (Stufe 0) und die c2x-Varianten c2x, c2xc1, c2xcc, c2xcv, c2xld, c2xc0, c2xed sowie neu **c2xcpp** und **c2xas** -- jeweils gegen `userspace/c2/work/bau/VAR_c2.bin` bytegleich.  Die 5 Stufenfluss-Programme (sh, c1, c2, as, c0) und neu cpp und adb holen xcc/c2x per `cat` von den Werkzeugdisketten (kein Host-xcc/c2x mehr).
+* **Alle Werkzeuge kommen aus Gastbauten**: `xcc` (Stufe 0) und die c2x-Varianten c2x, c2xc1, c2xcc, c2xcv, c2xld, c2xc0, c2xed sowie neu **c2xcpp** und **c2xas** -- jeweils gegen `mutos8000/userspace/c2/work/bau/VAR_c2.bin` bytegleich.  Die 5 Stufenfluss-Programme (sh, c1, c2, as, c0) und neu cpp und adb holen xcc/c2x per `cat` von den Werkzeugdisketten (kein Host-xcc/c2x mehr).
 * **Nicht gebaut, mit Grund:** c2xhz (c2 wird mit dem normalen `cc -O` gebaut, `uses_xcc(c2)` ist falsch: wird nicht gebraucht); c2xk (Kernel, W9c2e); c2xall (nur Regression).
 * cpp 16382 B, adb 27770 B, as 35814 B, c0 26826 B, c1 35774 B, c2 18976 B, sh 18296 B: alle gleich.  Vorlauf (3 Programme, 1361 s Wand) bestaetigte cpp/adb/c2 vorab.
 

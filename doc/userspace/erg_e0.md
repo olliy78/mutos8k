@@ -30,7 +30,7 @@ Lesen mit `k1520disktool get`, ca. 0,3 s).  `lex/fertig/libl.a` entsprechend (`l
   `erg.py stand` zeigt je Programm `aktuell`/`veraltet`/`fehlt`; der Host-Test `test_ergaenzung_fertig_aktuell` schlaegt bei einem veralteten Binary an.
 * Ohne Emulator vergleicht `erg.py stand` (und der Host-Test) nur die Quellen und sagt das.  Stand 2026-12-07: die `usr`-Diskette ist
   `a5120emu: disks/a5120_16_MUTOS/a5120_mutos8000_usr_mfm.hfe`; `cc c0 c1 c2 cpp as ld libc.a` darauf sind bytegleich zum Archiv
-  `disks/original/a5120_mutos8000_best_usr.zip` (*gemessen*, sha256), also die Original-Werkzeugkette.
+  `mutos8000/disks/original/a5120_mutos8000_best_usr.zip` (*gemessen*, sha256), also die Original-Werkzeugkette.
 
 ## Ordner je Programm
 

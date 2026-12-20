@@ -51,7 +51,7 @@ Original); wo sie scheitert, bleibt die Assemblerquelle aus A stehen — so mach
   WEGA-Kernel (§3).  Swap, Gerätenummern (`brw 4,2`), `rkstrategy` und `mutos_io`-Mailbox sind bereits vermessen (Entwurf 39 §11).
 * **Bekannte Eingriffe ins Abbild:** `mutos_patch.py` ändert `rootdev`/`pipedev`/`swapdev`, `swplo`/`nswap` (Datei-Offset 0x8884/0x8888)
   — die Kernel-Konfigurationstabellen (`conf.c`) sind also schon lokalisiert.
-* **Werkzeugkette liegt auf den Disketten** (Best-of-Sätze `disks/original/…_best_*.zip`, fertig in `disks/gebaut/`):
+* **Werkzeugkette liegt auf den Disketten** (Best-of-Sätze `mutos8000/disks/original/…_best_*.zip`, fertig in `mutos8000/disks/gebaut/`):
   `cc1`: `bin/cc as ld ed`, `lib/c0 c1`, Header (`a.out.h`, `symbol.h`, `stdio.h` …); `cc2`: `lib/c2 cpp crt0.o libc.a mcrt0.o`, `bin/nm`;
   `bin`: `adb tar mt`; `cmd`: `ar nm size strip od dd` …  Layout = V7-Cc (`cpp → c0 → c1 → c2 → as → ld`).
 * **Emulator-Seite:** A5120.16 mit EM256/U8001 läuft, MUTOS bootet bis `login`, Wurzel + Datendisketten beschreibbar (Entwurf 39).
@@ -136,7 +136,7 @@ Ohne Orakel ist alles Rätselraten.  Zwei Wege, beide vorbereiten, einer wird St
 
 ### 5.2 Rundlauf-Wächter
 
-`tools/kernel/build.py --check` (wie `mutos_io/build.py`): baut aus Quelle, vergleicht mit `mutos_1216`; Exit 77 ohne Werkzeugkette.  Jeder Zwischenstand der Phasen unten besteht ihn, sonst wird nicht eingecheckt.
+`tools/kernel/build.py --check` (wie `mutos8000/mutos_io/build.py`): baut aus Quelle, vergleicht mit `mutos_1216`; Exit 77 ohne Werkzeugkette.  Jeder Zwischenstand der Phasen unten besteht ihn, sonst wird nicht eingecheckt.
 Gleiches Muster für Module (`--modul iget`) und, ab Stufe C, je Funktion.
 
 ### 5.3 Abgleich mit WEGA (Namens- und Quellgewinn)
@@ -152,10 +152,10 @@ Jedes AP endet mit Dokumentation + Commit; Abnahme = der Wächter in der Spalte.
 |----|--------|--------------------|
 | **K0** | Bestandsaufnahme: Abbild vermessen (Segmente/Bereiche, Vektortabelle, Textpool, Zeigertabellen), Header `a.out.h`/`symbol.h` der Disketten lesen, Werkzeugversionen (`what`/Strings in `cc`,`as`,`ld`,`libc.a`) und Plattform-Angaben ermitteln, WEGA-Repo + Platte als Referenz einrichten | `doc/system/befund.md` |
 | **K1** | Werkzeugkette im Emulator: Quelltext rein, `.o` raus, automatisiert; Messung der Übersetzungsdauer; Vorversuche a–c | `tools/kernel/cc_im_emulator.py`, Probeübersetzung bytegleich reproduzierbar |
-| *K1 Stand 2026-10-27* | cc/as/ld laufen im Gast (`doc/werkzeugkette/k1_cc_im_gast.md`): ~1,2 Min. Maschinenzeit je Kleinstdatei, Binden ~1 Min. | `userspace/probe/cc_probe.dbg` |
+| *K1 Stand 2026-10-27* | cc/as/ld laufen im Gast (`doc/werkzeugkette/k1_cc_im_gast.md`): ~1,2 Min. Maschinenzeit je Kleinstdatei, Binden ~1 Min. | `mutos8000/userspace/probe/cc_probe.dbg` |
 | **K2** | `a.out`-/Objektformat lesen (`ld`-Eingabe/-Ausgabe, Symbol-/Relokationsformat), Leser/Schreiber in Python; **Linkkarte des Kernels** aus Abbild + WEGA-Reihenfolge (Hypothese) | `tools/kernel/objformat.py`, Test mit den Objekten aus `libc.a` (erstes Un-link-Übungsstück) |
 | **K3** | Z8000-Kommandodisassembler (`tools/z8kdis`, Kern `k1520emu: tools/z8000/z8kdis.h`): Karte, Segmente, `--format as` (MUTOS-`as`-Syntax), Rundlauf `--pruefen`; Prüflinge: ein `crt0.o`, `libc.a`-Mitglieder, ein kleines Testprogramm | Tests `k1520emu: tests/python/test_z8000_dis.py` (Befehlsvollständigkeit gegen Tabelle, Rundlauf) |
-| *K3 Stand 2026-10-27* | `z8kdis` fertig: Karte (`code lin db dw dwc str txt psa vek name kom ik eq seg`), Ablaufverfolgung, `--format listing|as|z8k`, Rundlauf `--pruefen` bitgleich am Kernel (36 352 B, auch mit allen Code-Vorschlaegen); `as`-Dialekt = **Zilog PLZ/ASM V1.0** (`doc/werkzeugkette/as_dialekt.md`); **Rundlauf gegen den Gast-`as` steht aus (K4)**.  Kernel nur mit Belegtem (`kernel/karte/karte.txt`): 28,2 % Code, 1,6 % Daten, 70,2 % unerreicht (`--vorschlaege`: bis 92,8 % Code moeglich, Kandidaten ungeprueft) | `tests/debugtools/test_z8kdis.cpp`, `cli_z8kdis_*`, `k1520emu: tests/python/test_z8kdis_kernel.py` |
+| *K3 Stand 2026-10-27* | `z8kdis` fertig: Karte (`code lin db dw dwc str txt psa vek name kom ik eq seg`), Ablaufverfolgung, `--format listing|as|z8k`, Rundlauf `--pruefen` bitgleich am Kernel (36 352 B, auch mit allen Code-Vorschlaegen); `as`-Dialekt = **Zilog PLZ/ASM V1.0** (`doc/werkzeugkette/as_dialekt.md`); **Rundlauf gegen den Gast-`as` steht aus (K4)**.  Kernel nur mit Belegtem (`mutos8000/kernel/karte/karte.txt`): 28,2 % Code, 1,6 % Daten, 70,2 % unerreicht (`--vorschlaege`: bis 92,8 % Code moeglich, Kandidaten ungeprueft) | `tests/debugtools/test_z8kdis.cpp`, `cli_z8kdis_*`, `k1520emu: tests/python/test_z8kdis_kernel.py` |
 | **K4** | Kernel als rohe Assemblerquelle (eine Datei, `ORG`/Segmente), `as`+`ld`-Rundlauf == Abbild (**Entwurf-40-M2-Stand**) | `build.py --check` |
 | **K5** | Un-link: Module, Marken statt Adressen, Linkkarte, Verschiebe-Test; Handassembler-Module (`mch`-Art) getrennt | je Modul `.s`, Gesamt-Rundlauf bytegleich |
 | **K6** | Namen und Kommentare (Karte): Abgleich mit WEGA (§5.3), Lauf-Abdeckung (`k1520dbg`), `adb` am laufenden System; Etappen wie `mutos_io` M4 (Start/Trap/Zeit → Prozess/Swap → Dateisystem/`iget`/`alloc` → Treiber `rk`/`tty` → Konfiguration) | kommentierte Quelle + Kapitel in diesem Entwurf |
@@ -177,7 +177,7 @@ Linkkarte und Entscheidungen bei uns; Bau-Kollisionen beachten (Worktrees).
 | K1 | fertig | 365c33d1 | `k1_cc_im_gast.md`: cc/as/ld im Gast, ~1,2 Min./Datei |
 | K2 | fertig | 4e30f6c8 | `objformat.md`, `objformat.py`; libc-Signaturen: Kernel enthaelt keine libc-Funktion, nur dieselbe Aufrufkonvention `csv`/`cret` |
 | K3 | fertig (Rundlauf gegen z8kasm bitgleich) | efac5218 | `z8kdis`, `as_dialekt.md`; Rundlauf gegen den Gast-`as` = K4 |
-| K11 (make) | fertig | 9b2d1e07 | `userspace/make/`; Grenzen: `/tmp` braucht eigene Diskette, Quellen mit Zeit 1987 |
+| K11 (make) | fertig | 9b2d1e07 | `mutos8000/userspace/make/`; Grenzen: `/tmp` braucht eigene Diskette, Quellen mit Zeit 1987 |
 | K6b | fertig | 30c41f5e | `kernel_namen.md`: 247 Funktionen (108 sicher, 87 wahrscheinlich, 52 vermutet), `sysent` (8B58, 63 Eintraege), Layouts `user` (FC00), `proc` (28 B), `inode` (74 B), `file`, `buf`, `mount` |
 | K4 | fertig: **36 352 von 36 352 Byte bytegleich** (9 Stuecke, Gast-`as`, ~3 Min. Wanduhr) | | `rundlauf_gast.py`, `gast_as.py`, `z8kdis --teile/--teil`; `as_dialekt.md` |
 | K7-Pilot | fertig | be8d3eca | **Compilerfrage beantwortet:** MUTOS-`cc -O` erzeugt bytegleiche Kernelfunktionen (22/25 gleich, 3 nahe: DJNZ-Form bei `bcopy`/`clrbuf`, `chkmem`); ohne `-O` 0/25; `c_rueckbau.md` |
@@ -196,7 +196,7 @@ Linkkarte und Entscheidungen bei uns; Bau-Kollisionen beachten (Worktrees).
 |----|-------|----------|
 | K7a–K7e | **abgeschlossen**: 218 von 230 Funktionen bytegleich aus C (`gesamtbau.py --uebersetzen --stufe 1 --boot`, BYTEGLEICH 36 352 B, 11 Arbeitstests); die 12 übrigen mit gemessener `c2`-Ursache, mit `--c2modell` (Regeln K1–K6) **230 von 230** | Plan 43 §14, §15; `doc/herkunft/README.md` §5; `tests/test_kernel_c2_modell.py` |
 | K8 | fertig, Stufe 2 nachgemessen 2026-11-04 (Sprungtabelle `ttyoutput`, Arbeitstests `ps`/`lp`) | `doc/kernel/gesamtbau.md`; `tests/test_mutos_gesamtbau.py` (statt `cli_mutos_kernel_bau`) |
-| K6 | fertig im Umfang von K6a/K6b; Namen und Kommentare der C-Quellen kommen seither aus V7/Hippe-Vorlagen (Plan 42 H3–H8), nicht aus der Karte | `kernel_namen.md`, Herkunftsköpfe in `kernel/c` |
+| K6 | fertig im Umfang von K6a/K6b; Namen und Kommentare der C-Quellen kommen seither aus V7/Hippe-Vorlagen (Plan 42 H3–H8), nicht aus der Karte | `kernel_namen.md`, Herkunftsköpfe in `mutos8000/kernel/c` |
 | K11 | **Selbstbau belegt** (2026-10-28): `make` im Gast übersetzt alle 31 C-Dateien, bindet, Kernel bootet bis `#`, neun Arbeitstests.  **Offen:** Fixpunkt-Test (§0), Wächter `cli_mutos_selbstbau`, Abschneiden des 16-B-Kopfes im Gast (`dd` von der cmd-Diskette statt Host) | `doc/kernel/gesamtbau.md` (Boot-Nachweis) |
 | K9 | nicht begonnen (optional) | -- |
 | K10 | fertig: `doc/kernel/kernel_struktur.md`, `CLAUDE.md`, `README.md` | |

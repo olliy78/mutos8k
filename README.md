@@ -27,7 +27,7 @@ Dieses Projekt sammelt alles, um das System zu verstehen und aus Quellen wieder 
   (Kernel K1-K6, Userspace R1-R133).  Bewiesen ist: C-Quelle + ausgelieferter Compiler + Regeln = Originalbytes; nicht, dass der alte `c2` genau so arbeitete.
   Viele Regeln greifen nur an einer Stelle und sind schwach belegt.  Gemessen ist (c2-Gegenprobe): die Originale wurden mit einem **älteren** c2-Stand gebaut
   als dem ausgelieferten; 82 von 94 Regeln bilden genau diesen Unterschied ab.
-* Der libc-Teil der Programme stammt überwiegend aus dem Originalabbild (`userspace/libc_alt`); seine Gleichheit sagt nichts über die Herkunft aus.
+* Der libc-Teil der Programme stammt überwiegend aus dem Originalabbild (`mutos8000/userspace/libc_alt`); seine Gleichheit sagt nichts über die Herkunft aus.
 * Dass die Abweichungen vom V7-Text die MUTOS-Fassung sind, ist eine Annahme; gemessen ist nur, dass dieser Text die Originalbytes erzeugt.
 * `yacc` läuft nur in der Größenklasse SMALL (getrennte I&D startet im MUTOS-Kernel nicht, `doc/userspace/exp_ldi.md`).
 
@@ -36,6 +36,21 @@ Dieses Projekt sammelt alles, um das System zu verstehen und aus Quellen wieder 
 Der Kernel ist ein Derivat von **UNIX V7** (nicht von System III).  Naechster bekannter Verwandter ist die TUHS-Sammlung `Torsten_Hippe_v7` (eine stark veraenderte V7-Variante; der Sammler ist nicht Urheber);
 ob MUTOS direkt davon abstammt oder von einer gemeinsamen unbekannten Vorlage, ist nicht entscheidbar.  Eigenanteil sind die Anpassung an die A5120.16 (Speicher ohne MMU, Z8001-Kontext, Mailbox-Treiber, U880-Seite).
 Mit dem Quelltext der Vorlagen sind inzwischen 218 von 230 Kernelfunktionen bytegleich aus C erzeugbar, mit dem Modell des älteren Kernel-`c2` alle 230 (Plan 43 §15).  Gesamtbericht: [`doc/herkunft/README.md`](doc/herkunft/README.md).  Lizenzlage der Fremdquellen: [`LICENSE`](LICENSE).
+
+## Aufbau: zwei Systeme nebeneinander (Plan 66)
+
+| Ordner | Inhalt |
+|---|---|
+| `mutos8000/` | die **bytegleiche Rekonstruktion** des Originals: `kernel/`, `mutos_io/`, `userspace/`, `disks/`, `versuche/` |
+| `mutos-plus/` | **MUTOS-plus**, das weiterentwickelte System: nur, was es gegenüber `mutos8000/` ändert oder neu hat ([`mutos-plus/README.md`](mutos-plus/README.md)) |
+| `em1024mmu/` | Teilprojekt EM1024 mit MMU (Studie, Schaltung, Versuche) |
+| `tools/`, `tests/`, `doc/`, `original/` | gemeinsam: Werkzeuge, Tests, Dokumentation, Fremdquellen |
+
+Unveränderte Programme liegen nur in `mutos8000/`; die Bauwerkzeuge von plus holen sie von dort.  Die Werkzeuge kennen
+logische Pfade (`kernel/c/slp.c`, `userspace/dd/dd.c`), die `tools/pfade.py` je System auf den physischen Ort abbildet;
+das System wählt die Umgebungsvariable `MUTOS_SYSTEM` (`mutos8000`, Vorgabe, oder `plus`).  Nichts in `mutos8000/` verweist
+auf `mutos-plus/` (Test `tests/test_pfade.py`).  Erzeugbare Dateien (Listings, Referenzdisassembly des Kernels, libc_alt-Quellen)
+sind nicht eingecheckt, die Werkzeuge erzeugen sie bei Bedarf.  Zweige gibt es nur noch für einzelne Vorhaben, die nach `main` zurückgehen.
 
 ## Voraussetzung: der Emulator daneben
 
@@ -46,9 +61,9 @@ Die Maschine, der Debugger, das DiskTool und die Disassembler kommen aus dem Emu
 ## Schnellstart
 
 ```sh
-./mk test                 # schnelle Tests (Formate, Rundläufe gegen eingecheckte Ergebnisse)
+./mk test                 # schnelle Tests beider Systeme (Formate, Rundläufe gegen eingecheckte Ergebnisse)
 ./mk gast-test            # Gasttests (MUTOS im Emulator, Minuten bis Stunden; im Hintergrund)
-./mk disketten            # alle Disketten nach disks/gebaut/ bauen
+./mk disketten            # alle Disketten nach mutos8000/disks/gebaut/ bauen
 ./mk kernel               # Kernel im Gast bauen (Selbstbau) + Boottest
 ```
 
