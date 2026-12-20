@@ -99,3 +99,19 @@ def test_vorgabe_nach_skript(monkeypatch, skript, erwartet):
     assert pfade.system() == erwartet
     monkeypatch.setenv("MUTOS_SYSTEM", "mutos8000")
     assert pfade.system() == "mutos8000"
+
+
+def test_shellskripte_nutzen_pfade():
+    """Shell scripts in tools/ reach system files only through `tools/pfade.py --ort` (the U2 rewrite covered Python only:
+    gast_lauf.sh still read $REPO/kernel/h after the move)."""
+    import re
+    alt = re.compile(r'(REPO|ROOT|WURZEL)\}?"?/(kernel|mutos_io|userspace|disks|versuche|doc/plus)\b')
+    bad = [f for f in _git_dateien("tools", "mk") if (f.endswith(".sh") or f == "mk")
+           and alt.search(open(os.path.join(REPO, f), encoding="latin-1").read())]
+    assert not bad, bad
+
+
+def test_pfade_kommandozeile():
+    r = subprocess.run(["python3", "-I", os.path.join(REPO, "tools", "pfade.py"), "--ort", "kernel/h"], capture_output=True, text=True,
+                       env=dict(os.environ, MUTOS_SYSTEM="plus"), check=True)
+    assert r.stdout.strip() == os.path.join(REPO, "mutos-plus", "kernel", "h")

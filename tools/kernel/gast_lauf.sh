@@ -9,6 +9,9 @@
 set -e
 HIER=$(cd "$(dirname "$0")" && pwd)
 . "$HIER/../emu_env.sh"
+# plan 66: kernel sources of the chosen system (MUTOS_SYSTEM, tools/pfade.py)
+KC=$(python3 -I "$REPO/tools/pfade.py" --ort kernel/c) || exit 1
+KH=$(python3 -I "$REPO/tools/pfade.py" --ort kernel/h) || exit 1
 W=$(realpath -m "${1:?Arbeitsordner}"); shift
 rm -rf "$W"; mkdir -p "$W/cp" "$W/src" "$W/out"
 for d in usr_mfm root_mfm boot_udos_k5601; do cp "$(gdisk a5120_mutos8000_$d.hfe)" "$W/cp/"; done
@@ -21,11 +24,11 @@ fi
 DATEIEN=""
 for q in "$@"; do
   n=$(basename "$q" .c)
-  case "$q" in /*) qp=$q;; *) qp=$REPO/kernel/c/$q;; esac
+  case "$q" in /*) qp=$q;; *) qp=$KC/$q;; esac
   cp "$qp" "$W/src/${n}O.c"; [ -n "$NUR_O" ] || cp "$qp" "$W/src/$n.c"
   DATEIEN="$DATEIEN $n"
 done
-for h in "$REPO"/kernel/h/*.h; do cp "$h" "$W/src/"; done
+for h in "$KH"/*.h; do cp "$h" "$W/src/"; done
 NV=2; [ -n "$NUR_O" ] && NV=1
 NA=1; [ -z "$KEIN_S" ] && NA=2
 NSTEP=$(( $(echo $DATEIEN | wc -w) * NV * NA ))

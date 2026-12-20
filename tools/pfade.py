@@ -179,6 +179,10 @@ def eintraege(*teile, system=None):
 
 
 if __name__ == "__main__":
-    import sys
+    # shell scripts: `python3 -I tools/pfade.py --ort kernel/h` prints the absolute physical path (system: MUTOS_SYSTEM)
+    if sys.argv[1:2] == ["--ort"]:
+        for a in sys.argv[2:]:
+            print(ort(a))
+        sys.exit(0)
     for a in sys.argv[1:] or ["userspace/dd/dd.c"]:
         print("%-40s %s" % (a, os.path.relpath(ort(a), REPO)))

@@ -15,7 +15,8 @@ REPO=$(cd "$HIER/../.." && pwd)
 W=$(realpath -m "${1:?workdir}"); shift
 [ $# -ge 1 ] || { echo "no module given" >&2; exit 2; }
 SOLL=${SOLL:-$REPO/doc/herkunft/daten/rundlauf_soll.txt}
-ARCHIV=$REPO/disks/original/a5120_mutos8000_boot_udos.zip
+KC=$(python3 -I "$REPO/tools/pfade.py" --ort kernel/c) || exit 1     # plan 66
+ARCHIV=$(python3 -I "$REPO/tools/pfade.py" --ort disks/original)/a5120_mutos8000_boot_udos.zip
 [ -f "$ARCHIV" ] || { echo "original disk archive missing" >&2; exit 77; }
 mkdir -p "$W"
 python3 -I - "$ARCHIV" "$W/mutos_1216" <<'PY' || exit 77
@@ -23,7 +24,7 @@ import sys, zipfile
 open(sys.argv[2], "wb").write(zipfile.ZipFile(sys.argv[1]).read("dateien/mutos_1216"))
 PY
 FILES=""
-for m in "$@"; do FILES="$FILES $REPO/kernel/c/$m.c"; done
+for m in "$@"; do FILES="$FILES $KC/$m.c"; done
 t0=$(date +%s)
 if [ -n "${OHNE_O:-}" ]; then SUF=""; NUR=""; else SUF="O"; NUR=1; fi
 K1520EMU_NOBUILD=${K1520EMU_NOBUILD:-1} NUR_O=$NUR KEIN_S=1 bash "$REPO/tools/kernel/gast_lauf.sh" "$W/g" $FILES > "$W/lauf.log" 2>&1
@@ -36,7 +37,7 @@ for m in "$@"; do
   if [ ! -f "$o" ]; then echo "== $m: NO OBJECT (compile error?)"; cat "$W/g/out/err_c_${m}$SUF" 2>/dev/null | head -20; bad=1; continue; fi
   [ -s "$W/g/out/err_c_${m}$SUF" ] && { echo "== $m: cc messages:"; head -20 "$W/g/out/err_c_${m}$SUF"; }
   echo "== $m"
-  python3 -I "$REPO/tools/kernel/vergleich.py" "$W/mutos_1216" "$o" "$REPO/kernel/c/$m.c" | tee "$W/$m.txt"
+  python3 -I "$REPO/tools/kernel/vergleich.py" "$W/mutos_1216" "$o" "$KC/$m.c" | tee "$W/$m.txt"
   if [ -f "$SOLL" ]; then
     while read -r sm sf st; do
       [ "$sm" = "$m" ] && [ "$st" = GLEICH ] || continue

@@ -10,5 +10,6 @@ K=$EMU/build/k1520disktool
 DBG=$EMU/build/k1520dbg
 # finished guest disk: disks/gebaut first, else the emulator's disks/a5120_16_MUTOS
 gdisk() {
-  if [ -f "$REPO/disks/gebaut/$1" ]; then echo "$REPO/disks/gebaut/$1"; else echo "$EMU/disks/a5120_16_MUTOS/$1"; fi
+  _g=$(python3 -I "$REPO/tools/pfade.py" --ort disks/gebaut)      # plan 66: built disks of the chosen system
+  if [ -f "$_g/$1" ]; then echo "$_g/$1"; else echo "$EMU/disks/a5120_16_MUTOS/$1"; fi
 }
