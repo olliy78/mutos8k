@@ -264,7 +264,7 @@ def test_stufe0_r3_gruppen_extern_host():
     assert k["uname"]["extern"] == {"uname": "userspace/ergaenzung/uname/fertig/uname.bin"}
     for t in k.values():
         for rel in t["extern"].values():
-            assert os.path.isfile(os.path.join(kregress.WURZEL, rel)), rel
+            assert os.path.isfile(pfade.ort(rel)), rel
     assert kregress.stufe0() == []
 
 

@@ -13,8 +13,8 @@ Since plan 66 both systems live side by side in one tree:
 default mutos8000).  For `plus` a component of mutos-plus/ hides the one of mutos8000/ (component = userspace/NAME,
 userspace/ergaenzung/NAME, kernel/c, kernel/h, kernel/conf); everything plus does not change is read from mutos8000/.
 The way is one-way: nothing in mutos8000/ refers to mutos-plus/ (tests/test_pfade.py).
-Work directories (`userspace/NAME/work...`) of components plus takes from mutos8000/ go to mutos-plus/arbeit/, so a plus
-build never writes into mutos8000/.
+Work directories (`userspace/NAME/work...`) of components plus takes from mutos8000/ go to mutos-plus/arbeit/ (not committed),
+their checked-in plus builds (`fertig/`) to mutos-plus/userspace/..., so a plus build never writes into mutos8000/.
 
   ort(*teile, system=None)        -> str   physical path (absolute)
   pfad(*teile, system=None)       -> Path  the same as pathlib.Path
@@ -32,7 +32,7 @@ PLUS = "mutos-plus"
 MMU = "em1024mmu"
 
 # False: identity (the state before the move, plan 66 step U2); True: the split tree (step U3 on)
-TEILUNG = False
+TEILUNG = True
 
 # system-specific top directories (logical): everything else (tools, tests, doc, original, ...) is shared
 _SYSTEMORDNER = ("kernel", "mutos_io", "userspace", "disks", "versuche")
@@ -76,9 +76,10 @@ def _komponente(rel):
 
 
 def _ist_komponente(phys):
-    """A directory of mutos-plus/ is a component when it holds anything but work directories (they are not plus sources)."""
+    """A directory of mutos-plus/ is a component (plus has its own sources) when it holds anything but work directories and
+    `fertig/` (the plus build of a program whose source plus takes unchanged from mutos8000/, e.g. ergaenzung/yacc)."""
     try:
-        return any(not n.startswith("work") for n in os.listdir(os.path.join(REPO, phys)))
+        return any(not (n.startswith("work") or n == "fertig") for n in os.listdir(os.path.join(REPO, phys)))
     except OSError:
         return False
 
@@ -107,6 +108,8 @@ def _abbilden(rel, s):
                 return PLUS + "/" + rel
             if rest.split("/")[0].startswith("work"):
                 return PLUS + "/arbeit/" + rel
+            if rest.split("/")[0] == "fertig":
+                return PLUS + "/" + rel
     return M8K + "/" + rel
 
 
@@ -136,6 +139,11 @@ def logisch(physisch):
     return rel
 
 
+def _hat_inhalt(d):
+    """A file, or a directory with anything but work directories in it."""
+    return not os.path.isdir(d) or any(not n.startswith("work") for n in os.listdir(d))
+
+
 def eintraege(*teile, system=None):
     """Sorted names in the logical directory; for plus the union of mutos-plus/ and mutos8000/ (an overlay root
     such as `userspace` or `userspace/ergaenzung`, or any other directory)."""
@@ -151,7 +159,10 @@ def eintraege(*teile, system=None):
     for o in orte:
         d = os.path.join(REPO, *o.split("/")) if o else REPO
         if os.path.isdir(d):
-            namen.update(n for n in os.listdir(d) if not (rel in _UEBERLAGERT and n.startswith("work")))
+            for n in os.listdir(d):
+                if rel in _UEBERLAGERT and (n.startswith("work") or not _hat_inhalt(os.path.join(d, n))):
+                    continue        # work directories (not committed) are no components
+                namen.add(n)
     return sorted(namen)
 
 

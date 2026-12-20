@@ -1,18 +1,19 @@
-disks/gebaut/
-disks/release/
+# built disks and releases (both systems)
+**/disks/gebaut/
+**/disks/release/
 out/
 __pycache__/
 *.pyc
 .pytest_cache/
 *.lock
 
-# Userspace-Pipeline: Arbeitsdateien
-userspace/*/work/
-userspace/ergaenzung/*/work/
-userspace/ergaenzung_abnahme/*/work/
+# userspace pipeline: work files (mutos8000/userspace/NAME/work, mutos-plus/userspace/NAME/work, w9c/w9d: work*)
+**/userspace/*/work*/
+**/userspace/ergaenzung/*/work/
+**/userspace/ergaenzung_abnahme/*/work/
+# plan 66: work files of plus builds of components plus takes unchanged from mutos8000/ (tools/pfade.py)
+mutos-plus/arbeit/
 
-# Plan 48: M80/LINKMT-Bauordner (cpm_bau)
-mutos_io/cpa/build/
+# plan 48: M80/LINKMT build directory (cpm_bau)
+mutos-plus/mutos_io/build/
 /work/
-userspace/w9c/work*/
-userspace/w9d/work*/

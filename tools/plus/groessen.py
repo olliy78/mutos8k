@@ -69,11 +69,10 @@ def von_platte(platte, pfad, tmp):
 
 
 def erg_programme():
-    d = pfade.ort("userspace", "ergaenzung")
-    for n in sorted(os.listdir(d)):
-        f = os.path.join(d, n, "fertig", n + ".bin")
+    for n in pfade.eintraege("userspace", "ergaenzung"):
+        f = pfade.ort("userspace", "ergaenzung", n, "fertig", n + ".bin")
         if os.path.isfile(f):
-            cfg = json.load(open(os.path.join(d, n, "erg.json")))
+            cfg = json.load(open(pfade.ort("userspace", "ergaenzung", n, "erg.json")))
             yield n, f, cfg.get("flags", "")
 
 

@@ -152,6 +152,8 @@ def build():
     lay = Layout()
     for h in ("buf.h", "inode.h", "file.h", "proc.h", "filsys.h", "mount.h", "text.h", "callo.h", "ino.h", "dir.h",
               "fblk.h", "map.h", "mbx.h", "conf.h", "systm.h", "tty.h", "user.h", "m8kc.h"):
+        if h == "m8kc.h" and not (H / h).is_file():
+            continue        # plan 66: m8kc.h (table of the CP/A loader) exists only in mutos-plus
         lay.parse_header(h)
     return lay
 
@@ -200,6 +202,8 @@ def lay():
 
 @pytest.mark.parametrize("tag", sorted(EXPECT))
 def test_layout(lay, tag):
+    if tag in ("m8kc", "m8kcu") and not (H / "m8kc.h").is_file():
+        pytest.skip("m8kc.h only in mutos-plus (plan 66)")
     size, members = EXPECT[tag]
     got_size, got = lay.structs[tag]
     assert got_size == size, "sizeof(struct %s): %#x, measured %#x" % (tag, got_size, size)

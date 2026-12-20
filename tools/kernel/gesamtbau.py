@@ -809,9 +809,8 @@ def main(argv=None):
     if a.xcc:
         if a.c2modell:
             sys.exit("--xcc replaces --c2modell")
-        wz = pfade.ort("userspace")
-        os.environ["XCC_BIN"] = os.path.join(wz, "cc", "work", "bau", "xcc_c2_s.bin")
-        os.environ["C2X_BIN"] = os.path.join(wz, "c2", "work", "bau", "c2xk_c2.bin")
+        os.environ["XCC_BIN"] = pfade.ort("userspace", "cc", "work", "bau", "xcc_c2_s.bin")
+        os.environ["C2X_BIN"] = pfade.ort("userspace", "c2", "work", "bau", "c2xk_c2.bin")
         os.environ["XCC_FLAGS"] = "K"
         for f in ("XCC_BIN", "C2X_BIN"):
             if not os.path.isfile(os.environ[f]):

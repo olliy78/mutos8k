@@ -14,8 +14,7 @@ import pytest
 from conftest import PROJECT_ROOT
 
 ERG = PROJECT_ROOT / "tools" / "userspace" / "erg.py"
-PROGRAMME = sorted(p.parent.name for p in (pfade.pfad("userspace", "ergaenzung")).glob("*/test")
-                   if (p / "befehle.sh").is_file())
+PROGRAMME = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n, "test", "befehle.sh").is_file()]
 
 
 @pytest.mark.gast
@@ -43,6 +42,7 @@ def test_ergaenzung_ordner_vollstaendig():
             assert (p / "test" / f).is_file(), (p, f)
 
 
+@pytest.mark.skipif(pfade.system() != "plus", reason="V7 additions and their builds: mutos-plus only (plan 66)")
 def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
     """Host-only (plan 45 E6): tools/disks/bauangaben_v7erg{1,2}.yaml name every program directory exactly once
     (diffh as /v7/lib/diffh), and every lib file of erg.json exists in erg.LIBDATEIEN."""
@@ -58,7 +58,8 @@ def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
                 gelistet += [l for l in z[4:].split() if l == "diffh"]
     ordner = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n).is_dir()]
     assert sorted(gelistet) == ordner
-    for p in (pfade.pfad("userspace", "ergaenzung")).glob("*/erg.json"):
+    for p in (pfade.pfad("userspace", "ergaenzung", n, "erg.json") for n in pfade.eintraege("userspace", "ergaenzung")
+              if pfade.pfad("userspace", "ergaenzung", n, "erg.json").is_file()):
         for l in json.loads(p.read_text()).get("lib", []):
             assert l in erg.LIBDATEIEN, (p, l)
 
@@ -73,6 +74,7 @@ def test_v7erg_abnahme():
     assert r.returncode == 0, r.stdout
 
 
+@pytest.mark.skipif(pfade.system() != "plus", reason="V7 additions and their builds: mutos-plus only (plan 66)")
 def test_ergaenzung_fertig_aktuell():
     """Host (mutos-plus): every program has a checked-in build fertig/NAME.bin whose recorded hashes equal the current
     sources and -- when the emulator is there -- the guest tool chain (erg.py stand); lex also fertig/libl.a.

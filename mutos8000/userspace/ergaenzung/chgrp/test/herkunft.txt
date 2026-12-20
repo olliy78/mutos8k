@@ -1,0 +1,3 @@
+Erwartung von Hand (chgrp.c, /etc/group der Wurzel: other 1, sys 2, bin 3): chgrp bin und chgrp 2 -> ls -lg zeigt bin bzw. sys;
+usage und unbekannte Gruppe mit den Texten der Quelle.
+Hinweis (main): der Gasttest benutzt `sed`; V7 `sed` liegt nur auf mutos-plus (Plan 45).  Auf main prueft tests/test_erg.py nur, dass die Testdateien vorhanden sind.

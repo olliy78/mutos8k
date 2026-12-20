@@ -1,0 +1,99 @@
+# adb: own functions (csv entries and call targets in 0030..4CC8, before the first libc member cuexit) <-> V7 adb (tools/userspace/wk_w0.py zuordnung, CFG for adb set by hand)
+# addr size  v7-function  class  module  notes   (assignment by position in the V7 link order access command expr findfn format input main opset output pcs print runpcs setup sym
+# plus string literals; 'V7 gleich' = same strings and call shape only, NOT a line-by-line comparison; evidence, not proof; doc/userspace/wk_a0.md)
+0030    30  access.c:put           V7 gleich      access  
+004E    36  access.c:get           V7 gleich      access  
+0072    30  access.c:chkget        V7 gleich      access  
+0090   386  access.c:access        V7 gleich      access  
+0212   122  access.c:chkmap        V7 gleich      access  
+028C    30  access.c:within        V7 gleich      access  
+02AA  1460  command.c:command      V7 abweichend  command nur im Binary: x"= "^i | V7-Text fehlt: :%16t
+085E   316  expr.c:expr            V7 gleich      expr    
+099A   214  expr.c:term            V7 gleich      expr    eigene Aufrufe 9/10
+0A70  1018  expr.c:item            V7 abweichend  expr    nur im Binary: no floating operations | eigene Aufrufe 32/36
+0E6A    62  expr.c:readsym         V7 gleich      expr    
+0EA8    82  expr.c:lookupsym       V7 gleich      expr    
+0EFA    50  expr.c:hexdigit        V7 gleich      expr    
+0F2C    72  expr.c:convdig         V7 gleich      expr    
+0F74    32  expr.c:digit           V7 gleich      expr    
+0F94    50  expr.c:letter          V7 gleich      expr    
+0FC6    88  expr.c:symchar         V7 gleich      expr    
+101E    62  expr.c:varchk          V7 gleich      expr    
+105C    66  expr.c:chkloc          V7 gleich      expr    
+109E   102  expr.c:eqsym           V7 gleich      expr    
+1104   316  findfn.c:findroutine   V7 gleich      findfn  
+1240   340  format.c:scanform      V7 abweichend  format  V7-Text fehlt:  %.8s:%16t
+1394  1274  format.c:exform        V7 abweichend  format  nur im Binary: %8m; no floating operations | V7-Text fehlt: %-16.9f; %-32.18F; %16m; %16t; ':    dotinc=0; ; :%16t | eigene Aufrufe 28/45
+188E   212  format.c:unox          V7 gleich      format  
+1962    92  format.c:printesc      V7 gleich      format  
+19BE    56  format.c:inkdot        V7 gleich      format  
+19F6    32  input.c:eol            V7 gleich      input   
+1A16    30  input.c:rdc            V7 gleich      input   
+1A34   146  input.c:readchar       V7 gleich      input   
+1AC6    38  input.c:nextchar       V7 gleich      input   
+1AEC    40  input.c:quotchar       V7 gleich      input   
+1B14   104  input.c:getformat      V7 gleich      input   
+1B7C    38  main.c:round           V7 gleich      main    
+1BA2    30  main.c:chkerr          V7 gleich      main    
+1BC0    42  main.c:error           V7 gleich      main    
+1BEA    46  main.c:fault           V7 gleich      main    
+1C18   482  main.c:main            V7 gleich      main    eigene Aufrufe 14/13
+1DFA    22  main.c:done            V7 gleich      main    
+1E10   670  opset.c:printins       eigen          opset   printins: V7-Name, Z8000-Rumpf (Tabellen 58D0/5E2A, Schalter 5F42)
+20AE    38  -                      eigen          opset   naechstes Befehlswort holen (inkdot+chkget), Z8000
+20D4  1272  -                      eigen          opset   Operandklassen-Dekoder (ruft 25CC), Z8000
+25CC   910  -                      eigen          opset   Operandausgabe (f%d @SP @FP @r%d #%x ...), Z8000-Gegenstueck zu paddr
+295A    36  -                      eigen          opset   Vorzeichen-Helfer (druckt '-', negiert)
+297E   146  -                      eigen          opset   Registername ausgeben (r%d, rr, rl/rh, SP/FP)
+2A10   160  -                      eigen          opset   Sofortoperand #%x
+2AB0   126  -                      eigen          opset   Bedingungs-/Flagnamen ausgeben (7x printc)
+2B2E    48  output.c:eqstr         V7 gleich      output  
+2B5E    40  output.c:length        V7 gleich      output  
+2B86   300  output.c:printc        V7 gleich      output  
+2CB2    16  output.c:charpos       V7 gleich      output  
+2CC2    28  output.c:flushbuf      V7 gleich      output  
+2CDE   692  output.c:printf        V7 abweichend  output  nur im Binary: no floating operations | eigene Aufrufe 17/20
+2F92    84  output.c:printdate     V7 gleich      output  eigene Aufrufe 1/0
+2FE6    22  output.c:prints        V7 gleich      output  
+2FFC    18  output.c:newline       V7 gleich      output  
+300E    72  output.c:convert       V7 gleich      output  
+3056   148  output.c:printnum      V7 gleich      output  
+30EA   238  output.c:printoct      V7 gleich      output  
+31D8   382  output.c:printdbl      V7 gleich      output  
+3356    28  output.c:iclose        V7 gleich      output  
+3372    36  output.c:oclose        V7 gleich      output  
+3396    28  output.c:endline       V7 gleich      output  
+33B2   548  pcs.c:subpcs           V7 abweichend  pcs     nur im Binary: breakpoint%8t; stopped at%8t | V7-Text fehlt: breakpoint%16t; stopped at%16t | eigene Aufrufe 20/22
+35D6  1962  print.c:printtrace     V7 abweichend  print   nur im Binary: %8X:%8t%-8x,%-8x,%-8x; %8t%.8s:%8t; %8t%x; %8targs:%8t; ,%x; no floati | V7-Text fehlt: %.8s:%12t%o ; %8O:%8t%-8o,%-8o; %8t%.8s:%10t; %o ; ');      FI     ; ) | eigene Aufrufe 65/59
+3D80   186  print.c:printmap       V7 abweichend  print   V7-Text fehlt: %s%12t`%s' 
+3E3A    98  print.c:printregs      V7 abweichend  print   nur im Binary: %s%8t%x%8t | V7-Text fehlt: %s%8t%o%8t
+3E9C    68  print.c:getreg         V7 gleich      print   
+3EE0    82  print.c:printpc        V7 abweichend  print   V7-Text fehlt: :%16t
+3F32    28  print.c:sigprint       V7 gleich      print   
+3F4E    32  runpcs.c:getsig        V7 gleich      runpcs  
+3F6E   354  runpcs.c:runpcs        V7 abweichend  runpcs  V7-Text fehlt:  continue %d %d 
+40D0    72  runpcs.c:endpcs        V7 gleich      runpcs  
+4118   194  runpcs.c:setup         V7 gleich      runpcs  eigene Aufrufe 6/7
+41DA   122  runpcs.c:execbkpt      V7 abweichend  runpcs  V7-Text fehlt: exbkpt: %d 
+4254   300  runpcs.c:doexec        V7 gleich      runpcs  eigene Aufrufe 3/4
+4380    38  runpcs.c:scanbkpt      V7 gleich      runpcs  
+43A6    50  runpcs.c:delbp         V7 gleich      runpcs  
+43D8   108  runpcs.c:setbp         V7 gleich      runpcs  
+4444   218  runpcs.c:bpwait        V7 gleich      runpcs  
+451E   142  runpcs.c:readregs      V7 gleich      runpcs  
+45AC   526  setup.c:setsym         V7 gleich      setup   eigene Aufrufe 4/5
+47BA   246  setup.c:setcor         V7 gleich      setup   eigene Aufrufe 2/3
+48B0    60  setup.c:create         V7 gleich      setup   
+48EC   100  setup.c:getfile        V7 gleich      setup   
+4950    38  sym.c:longseek         V7 gleich      sym     
+4976    70  sym.c:valpr            V7 abweichend  sym     nur im Binary: +%x
+49BC   132  sym.c:localsym         V7 gleich      sym     
+4A40    96  sym.c:psymoff          V7 abweichend  sym     nur im Binary: +%x
+4AA0   218  sym.c:findsym          V7 gleich      sym     
+4B7A    88  sym.c:nextsym          V7 gleich      sym     
+4BD2    78  sym.c:symset           V7 gleich      sym     
+4C20    90  sym.c:symget           V7 gleich      sym     
+4C7A    92  sym.c:symread          V7 gleich      sym     eigene Aufrufe 1/0
+----  V7 function without binary counterpart: opset.c:branch (6 lines)
+----  V7 function without binary counterpart: print.c:printfregs (13 lines)
+# summary: V7 abweichend 14 (8302 B), V7 gleich 71 (7962 B), eigen 8 (3358 B); V7 functions 90, without counterpart 2

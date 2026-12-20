@@ -1,0 +1,52 @@
+# adb: hand corrections of the z8kdis map (A0, doc/userspace/wk_a0.md).  Found with a z8kdis variant that names the overlap
+# (copy in the scratchpad, not in the repository).
+#
+# 1. false --vorschlaege entries: constants / data words read as code targets that fall into the middle of a real instruction
+#    (the higher address is the wrong entry)
+ohne 1C08
+ohne 2032
+ohne 2102
+ohne 210C
+ohne 225E
+ohne 2578
+ohne 2800
+ohne 2900
+ohne 3220
+ohne 3538
+ohne 3644
+ohne 382E
+ohne 3878
+ohne 3920
+ohne 3A00
+ohne 3F20
+ohne 40A0
+ohne 41E2
+# 2. false entries 2 bytes behind a real 4-byte instruction (PUSH @R15,%0004(R14) etc., second word read as an opcode)
+ohne 1500
+ohne 1F80
+ohne 2400
+ohne 2846
+ohne 3820
+ohne 3A20
+ohne 3700
+ohne 2A00
+# 3. 2062 = middle of LD %FFF2(R14),#9 at 2060 (2060 is a target of the switch table 5F42)
+ohne 2062
+code 2060
+# 4. dead code in the text: JR behind JR (206C), skipped word behind JR in fork (5226), unreferenced libc _brk (52CE),
+#    dead CALR in signal (5324)
+code 206C
+code 5226
+code 52CE
+code 5324
+# 5. switch tables in the data part (LD R1,Lxxxx(Rn) ; JP @R1): range switch = k+1 entries, hash switch DIV RR2,#n = n entries
+#    5538 hash 10 (exform 14E0), 5F42 range 5 (printins 2038), 65FC range 12 (20D4: 2210), 6614 hash 2 (20D4: 2336),
+#    6618 range 18 (25CC: 26AC), 67F0 range 53 (printf 2DAC), 6876 hash 3 (pcs 33C4), 6910 hash 8 (printtrace 35EE)
+dwc 5538 554A
+dwc 5F42 5F4A
+dwc 65FC 6612
+dwc 6614 6616
+dwc 6618 663A
+dwc 67F0 6858
+dwc 6876 687A
+dwc 6910 691E

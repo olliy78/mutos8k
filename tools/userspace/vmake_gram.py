@@ -18,7 +18,6 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import uspace as U   # noqa: E402
 
-ERG = pfade.ort("userspace", "ergaenzung")
 KOPF = ("/* gram.c: GENERATED from gram.y (V7 make) by the MUTOS V7-yacc (userspace/ergaenzung/yacc, size class SMALL)\n"
         "   in the emulator guest: cd /tmp; yacc gram.y; y.tab.c -> gram.c.  Regenerate: tools/userspace/vmake_gram.py.\n"
         "   Not V7 source text, not edited by hand. */\n")
@@ -31,11 +30,11 @@ def main():
         import erg
         yb = erg.bereitstellen("yacc")      # checked-in build fertig/yacc.bin when current, else guest build
         q = {"bin/yacc": open(yb, "rb").read(),
-             "lib/yaccpar": open(os.path.join(ERG, "yacc", "yaccpar"), "rb").read(),
-             "gram.y": open(os.path.join(ERG, "vmake", "gram.y"), "rb").read(),
-             "defs": open(os.path.join(ERG, "vmake", "defs"), "rb").read()}
+             "lib/yaccpar": open(pfade.ort("userspace", "ergaenzung", "yacc", "yaccpar"), "rb").read(),
+             "gram.y": open(pfade.ort("userspace", "ergaenzung", "vmake", "gram.y"), "rb").read(),
+             "defs": open(pfade.ort("userspace", "ergaenzung", "vmake", "defs"), "rb").read()}
         befehle = ["cat /v7/gram.y >/tmp/gram.y;cd /tmp;PATH=/v7/bin:/bin:/usr/bin yacc gram.y >/tmp/yacc.err 2>&1;cd /v7"]
-        r = gast_as.gast_befehle(os.path.join(ERG, "vmake", "work", "gram"), q, befehle, ["y.tab.c", "yacc.err"],
+        r = gast_as.gast_befehle(pfade.ort("userspace", "ergaenzung", "vmake", "work", "gram"), q, befehle, ["y.tab.c", "yacc.err"],
                                  frist=3_000_000_000, ausgabe={}, ausfuehrbar=("bin/yacc",), mnt="/v7")
         err = (r.get("yacc.err") or b"").decode("latin-1")
         print("yacc messages: %r" % err)
@@ -43,7 +42,7 @@ def main():
             print("no y.tab.c")
             return 1
         txt = r["y.tab.c"].decode("latin-1").replace("\r", "")
-        with open(os.path.join(ERG, "vmake", "gram.c"), "w", encoding="latin-1") as f:
+        with open(pfade.ort("userspace", "ergaenzung", "vmake", "gram.c"), "w", encoding="latin-1") as f:
             f.write(KOPF + txt)
         print("gram.c: %d bytes" % len(txt))
         return 0

@@ -1,0 +1,369 @@
+! RECONSTRUCTED (W6): the text of c1's own atof (57CE..5A3F, 626 B, differs from the shipped libc.a member: an older atof) as data words (no source with these instructions); the constants D0..D18 are the data of the libc member !
+atof_ module
+$NONSEGMENTED
+constant
+	FP	:= r14
+	SP	:= r15
+	X	:= external
+	G	:= global
+	I	:= internal
+	A	:= array
+	PR	:= procedure
+	E	:= entry
+	B	:= byte
+	W	:= word
+	BV	:= bval
+	WV	:= wval
+	LV	:= lval
+	L	:= label
+X	csv	PR;
+X	cret	PR;
+X	__ctype_	PR;
+G	_atof	PR
+E
+_atof:
+	WV	%5F00
+	WV	csv
+	WV	%61ED
+	WV	%4
+	WV	%30F
+	WV	%28
+	WV	%4F04
+	WV	%8003
+	WV	%888E
+	WV	%4FEC
+	WV	%8003
+	WV	%FFD2
+	WV	%BD91
+	WV	%A1D2
+	WV	%A9D0
+	WV	%202B
+	WV	%8833
+	WV	%A13C
+	WV	%B0C
+	WV	%20
+	WV	%E6F8
+	WV	%B0C
+	WV	%2D
+	WV	%EE03
+	WV	%2109
+	WV	%FFFF
+	WV	%E804
+	WV	%B0C
+	WV	%2B
+	WV	%E601
+	WV	%ABD0
+	WV	%89AA
+	WV	%8E04
+	WV	%0
+	WV	%4FEC
+	WV	%8003
+	WV	%FFDC
+	WV	%4DE8
+	WV	%FFD0
+	WV	%E820
+	WV	%4FE4
+	WV	%8003
+	WV	%FFDC
+	WV	%4FE4
+	WV	%8103
+	WV	%FFD2
+	WV	%8E00
+	WV	%4120
+	WV	%E914
+	WV	%4F04
+	WV	%8003
+	WV	%8896
+	WV	%4FE4
+	WV	%40B3
+	WV	%FFDC
+	WV	%A1C5
+	WV	%105
+	WV	%FFD0
+	WV	%B14A
+	WV	%8F28
+	WV	%8421
+	WV	%8E14
+	WV	%8200
+	WV	%8E04
+	WV	%4180
+	WV	%4FEC
+	WV	%8003
+	WV	%FFDC
+	WV	%E801
+	WV	%A9A0
+	WV	%69E0
+	WV	%FFD0
+	WV	%A1D2
+	WV	%A9D0
+	WV	%202B
+	WV	%8833
+	WV	%A13C
+	WV	%66C2
+	WV	%8B2B
+	WV	%EED8
+	WV	%B0C
+	WV	%2E
+	WV	%EE28
+	WV	%E81F
+	WV	%4FE4
+	WV	%8003
+	WV	%FFDC
+	WV	%4FE4
+	WV	%8103
+	WV	%FFD2
+	WV	%8E00
+	WV	%4120
+	WV	%E914
+	WV	%4F04
+	WV	%8003
+	WV	%8896
+	WV	%4FE4
+	WV	%40B3
+	WV	%FFDC
+	WV	%A1C5
+	WV	%105
+	WV	%FFD0
+	WV	%B14A
+	WV	%8F28
+	WV	%8421
+	WV	%8E14
+	WV	%8200
+	WV	%8E04
+	WV	%4180
+	WV	%4FEC
+	WV	%8003
+	WV	%FFDC
+	WV	%ABA0
+	WV	%69E0
+	WV	%FFD0
+	WV	%A1D2
+	WV	%A9D0
+	WV	%202B
+	WV	%8833
+	WV	%A13C
+	WV	%66C2
+	WV	%8B2B
+	WV	%EED9
+	WV	%BD81
+	WV	%89BB
+	WV	%B0C
+	WV	%45
+	WV	%E603
+	WV	%B0C
+	WV	%65
+	WV	%EE26
+	WV	%A1D2
+	WV	%A9D0
+	WV	%202B
+	WV	%8833
+	WV	%A13C
+	WV	%B0C
+	WV	%2B
+	WV	%E610
+	WV	%B0C
+	WV	%2D
+	WV	%EE03
+	WV	%2108
+	WV	%FFFF
+	WV	%E80A
+	WV	%ABD0
+	WV	%E808
+	WV	%A1B3
+	WV	%1902
+	WV	%A
+	WV	%A132
+	WV	%A13B
+	WV	%81CB
+	WV	%10B
+	WV	%FFD0
+	WV	%A1D2
+	WV	%A9D0
+	WV	%202B
+	WV	%8833
+	WV	%A13C
+	WV	%66C2
+	WV	%8B2B
+	WV	%EEF0
+	WV	%8D84
+	WV	%ED03
+	WV	%A1B2
+	WV	%8D22
+	WV	%A12B
+	WV	%81BA
+	WV	%BD81
+	WV	%8DA4
+	WV	%ED05
+	WV	%2108
+	WV	%FFFF
+	WV	%A1A2
+	WV	%8D22
+	WV	%A12A
+	WV	%A1A3
+	WV	%9982
+	WV	%A132
+	WV	%41E2
+	WV	%FFD0
+	WV	%B02
+	WV	%FED4
+	WV	%E906
+	WV	%8E04
+	WV	%0
+	WV	%4FEC
+	WV	%8003
+	WV	%FFDC
+	WV	%89AA
+	WV	%8DA4
+	WV	%E657
+	WV	%4F04
+	WV	%8003
+	WV	%889E
+	WV	%4FEC
+	WV	%8003
+	WV	%FFEC
+	WV	%4F04
+	WV	%8003
+	WV	%88A6
+	WV	%4FEC
+	WV	%8003
+	WV	%FFE4
+	WV	%6FEA
+	WV	%FFCC
+	WV	%E808
+	WV	%4FE4
+	WV	%8003
+	WV	%FFE4
+	WV	%8E04
+	WV	%40B0
+	WV	%4FEC
+	WV	%8003
+	WV	%FFE4
+	WV	%A7A0
+	WV	%E609
+	WV	%4FE4
+	WV	%8003
+	WV	%FFEC
+	WV	%4FE4
+	WV	%40B3
+	WV	%FFE4
+	WV	%4FEC
+	WV	%8003
+	WV	%FFEC
+	WV	%B3A9
+	WV	%FFFF
+	WV	%EEEA
+	WV	%8D84
+	WV	%ED07
+	WV	%4FE4
+	WV	%8003
+	WV	%FFDC
+	WV	%4FE4
+	WV	%40A3
+	WV	%FFEC
+	WV	%E806
+	WV	%4FE4
+	WV	%8003
+	WV	%FFDC
+	WV	%4FE4
+	WV	%40B3
+	WV	%FFEC
+	WV	%4FEC
+	WV	%8003
+	WV	%FFDC
+	WV	%8E00
+	WV	%20
+	WV	%E61D
+	WV	%61E2
+	WV	%FFDC
+	WV	%6FE2
+	WV	%FFDA
+	WV	%A12A
+	WV	%70A
+	WV	%7FF0
+	WV	%B3A1
+	WV	%FFFC
+	WV	%10A
+	WV	%FC01
+	WV	%A1A2
+	WV	%A185
+	WV	%59E4
+	WV	%FFCC
+	WV	%A153
+	WV	%8152
+	WV	%A12A
+	WV	%10A
+	WV	%3FF
+	WV	%B3A9
+	WV	%4
+	WV	%61E2
+	WV	%FFDA
+	WV	%702
+	WV	%800F
+	WV	%85A2
+	WV	%6FE2
+	WV	%FFDC
+	WV	%8D94
+	WV	%ED06
+	WV	%4FE4
+	WV	%8093
+	WV	%FFDC
+	WV	%4FEC
+	WV	%8003
+	WV	%FFDC
+	WV	%61E2
+	WV	%6
+	WV	%61E3
+	WV	%FFDC
+	WV	%2F23
+	WV	%61E2
+	WV	%6
+	WV	%A921
+	WV	%61E3
+	WV	%FFDE
+	WV	%2F23
+	WV	%61E2
+	WV	%6
+	WV	%A923
+	WV	%61E3
+	WV	%FFE0
+	WV	%2F23
+	WV	%61E2
+	WV	%6
+	WV	%A925
+	WV	%61E3
+	WV	%FFE2
+	WV	%2F23
+	WV	%5E08
+	WV	cret
+end _atof
+! zero-length alias: the original has no shipped ldexp.o (48 B text, 8 B data) behind csv; defining the name keeps ld from pulling it !
+G	_ldexp	PR
+E
+_ldexp:
+end _ldexp
+I
+D0:
+WV	%4340
+WV	%0
+WV	%0
+WV	%0
+D8:
+WV	%4024
+WV	%0
+WV	%0
+WV	%0
+D10:
+WV	%3FF0
+WV	%0
+WV	%0
+WV	%0
+D18:
+WV	%4014
+WV	%0
+WV	%0
+WV	%0
+$SECTION BSS_B
+I
+$REL	$+%8
+$SDEFAULT
+end atof_

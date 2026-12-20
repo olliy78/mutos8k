@@ -1,5 +1,5 @@
 import os, sys
-ROOT = "/home/olliy/projects/mutos8k-plus"
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))   # plan 66: was a fixed path to the plus worktree
 sys.path[:0] = [os.path.join(ROOT, "tools", "kernel"), os.path.join(ROOT, "tools", "userspace")]
 import gast_as
 # three probes: integer printf only; %f of a double constant (no arithmetic); arithmetic on doubles

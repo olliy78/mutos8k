@@ -45,6 +45,18 @@ KORPUS = os.path.join(U.REPO, "tests", "data", "hostc2", "korpus.tar.gz")
 KORPUS_DIR = os.path.join(HOST, "korpus")
 # pairs where the host c2 is known to differ from the shipped guest c2 (doc/werkzeugkette/hostc2.md): unexplained (sh/fault, F6, is equal since B1a)
 BEKANNT = {"cpp/cpy"}
+# plan 66: the ORIGINAL c2 sources (mutos8000/userspace/c2, without the fixes F1/F2/F6 of plan 53 B1a) are built with the host
+# patches of plan 52 (see bauen()); then sh/fault differs as well (F6 heap rest, doc/werkzeugkette/hostc2.md)
+BEKANNT_ORIGINAL = {"sh/fault", "cpp/cpy"}
+
+
+def original_quellen():
+    """True when C2DIR holds the shipped c2 without the fixes of plan 53 B1a (no C2_UNFIXED switches): the MUTOS 8000 sources."""
+    return "C2_UNFIXED" not in "".join(open(os.path.join(C2DIR, m), encoding="latin-1").read() for m in ("c20.c", "c21.c"))
+
+
+if os.path.isfile(os.path.join(C2DIR, "c20.c")) and original_quellen():
+    BEKANNT = BEKANNT_ORIGINAL
 # inputs without a shipped-c2 reference that the corpus keeps as well (W7w: as modules for the c2xas rules, c2x output of as_lex)
 EXTRA = ("as/as_lex.sn", "as/as_dir.s0", "as/as_misc.s0")
 
@@ -83,6 +95,24 @@ def lese(p):
     return open(p, encoding="latin-1").read()
 
 
+def _host_flicken(t):
+    """Plan 52 host patches for the ORIGINAL c2 sources (MUTOS 8000; plus has the fixes in the source, plan 53 B1a)."""
+    # iterate() dereferences nonlab(p->ref) == NULL for the op-0 nodes (comments, `G`/`I` lines): the guest reads address 0 (harmless,
+    # *Annahme*: the byte there is neither JBR nor JMP), the host would crash.  Host shell: NULL -> a zeroed node.
+    t = t.replace("rp = nonlab(p->ref);", "rp = hostnl(nonlab(p->ref));")
+    # retopt() runs on the chunk before the first `E` too, where there is no `call csv`: p == NULL, the guest reads low memory (*Annahme*: no
+    # match, the result is 0); the host returns 0
+    t = t.replace("for (q = p->forw; q->op==0 && *q->code=='!'; q = q->forw)", "if (p == 0)\n\t\treturn(0);\n\tfor (q = p->forw; q->op==0 && *q->code=='!'; q = q->forw)")
+    # iterate(): `p->op<=CBR` also matches the op-0 nodes whose ref is NULL; the guest then walks `rp->back` from low memory (*Annahme*:
+    # never equal to p1, no effect); the host skips the block
+    t = t.replace("if (p->op<=CBR && ((p1 = p->forw)->op==JBR || p1->op==JMP) && p1->labno) {", "if (p->op<=CBR && p->ref && ((p1 = p->forw)->op==JBR || p1->op==JMP) && p1->labno) {")
+    # dualop() of a jp/jr with a label (code == NULL): the guest reads the byte at address 0 (*Annahme*: 0, empty operand); the host uses ""
+    t = t.replace("\tp = ap;\n\tp1 = p->code;\n\tp2 = regs[RT1];", "\tp = ap;\n\tp1 = p->code ? p->code : \"#1\";\n\tp2 = regs[RT1];")
+    # equstr() of a NULL code (jump with label): the guest reads the byte at address 0 (*Annahme*: 0 = empty string)
+    t = t.replace("\tp1 = ap1;\n\tp2 = ap2;\n\tif (*p1 == '#'", "\tp1 = ap1 ? ap1 : \"\";\n\tp2 = ap2 ? ap2 : \"\";\n\tif (*p1 == '#'")
+    return t
+
+
 def bauen(variante=None, roh=()):
     """roh (Plan 53 B1a): tuple of the fixes to switch OFF again for the tests that show the errors, among "F1" "F2" "F6" (-DC2_UNFIXED_Fn); "all"
     = all three.  Without F2 the host crashes where the guest reads address 0.  Default: the sources as they are, all fixes in."""
@@ -96,6 +126,8 @@ def bauen(variante=None, roh=()):
         t = lese(os.path.join(C2DIR, m))
         # pre-K&R initialiser `type name[] {` -> `type name[] = {`
         t = re.sub(r"^((?:struct\s+\w+|int|char)\s+\w+\[\w*\])\s*\{", r"\1 = {", t, flags=re.M)
+        if original_quellen():
+            t = _host_flicken(t)
         # the int table `conds` holds string addresses (pointers are int in the guest): cast them
         t = re.sub(r"(int conds\[\] = \{.*?\})", lambda m: re.sub(r'(".*?"),', r"(int)\1,", m.group(1), flags=re.S), t, count=1, flags=re.S)
         if m != "c20.c":

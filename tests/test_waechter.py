@@ -11,11 +11,12 @@ import emu
 from conftest import PROJECT_ROOT
 
 CODE_EXT = {".py", ".c", ".h", ".s", ".mac", ".sh", ".dbg"}
-CODE_DIRS = ["tools", "mutos_io", "userspace", "versuche", "kernel", "tests"]
+CODE_DIRS = ["tools", "tests", "mutos8000", "mutos-plus", "em1024mmu"]     # plan 66: the system trees
 
 
 def _files(exts, dirs):
     for d in dirs:
+        assert (PROJECT_ROOT / d).is_dir(), d       # a missing directory would silently check nothing
         for root, _, names in os.walk(PROJECT_ROOT / d):
             for n in names:
                 if os.path.splitext(n)[1] in exts:
@@ -33,7 +34,7 @@ def test_no_non_ascii_in_code():
 
 def test_python_tools_compile():
     import py_compile
-    for p in _files({".py"}, ["tools", "mutos_io"]):
+    for p in _files({".py"}, ["tools", "mutos8000/mutos_io", "mutos-plus/mutos_io"]):
         py_compile.compile(p, doraise=True)
 
 

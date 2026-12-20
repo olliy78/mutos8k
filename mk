@@ -1,6 +1,5 @@
 #!/bin/bash
 # Entry point for the usual jobs of this repo.  Usage: ./mk <test|gast-test|disketten|kernel|mutos_io|help>
-set -e
 cd "$(dirname "$0")"
 # interpreter with pytest: $PYTHON, else python3, else the emulator project's venv
 PY=${PYTHON:-python3}
@@ -10,20 +9,23 @@ if ! $PY -c 'import pytest' 2>/dev/null; then
 fi
 cmd=${1:-help}; shift || true
 case "$cmd" in
-  test)       exec $PY -m pytest -m "not gast" "$@" ;;
-  gast-test)  exec $PY -m pytest -m gast "$@" ;;
+  # plan 66: one pytest process per system (MUTOS_SYSTEM, tools/pfade.py); both must pass
+  test)       MUTOS_SYSTEM=mutos8000 $PY -m pytest -m "not gast" "$@"; r1=$?
+              MUTOS_SYSTEM=plus $PY -m pytest -m "not gast" "$@"; r2=$?
+              echo "mk test: mutos8000 exit $r1, plus exit $r2"; [ $r1 = 0 ] && [ $r2 = 0 ] ;;
+  gast-test)  MUTOS_SYSTEM=${MUTOS_SYSTEM:-mutos8000} exec $PY -m pytest -m gast "$@" ;;
   disketten)  exec python3 -I tools/disks/bau_alle.py --ueberschreiben "$@" ;;
   kernel)     mkdir -p out/kernel
               # the guest-compiled objects (out/kernel/obj) are needed first: compile once with --uebersetzen
               [ -d out/kernel/obj ] && U= || U=--uebersetzen
               exec python3 -I tools/kernel/gesamtbau.py --arbeit out/kernel $U --natuerlich --boot "$@" ;;
-  mutos_io)   exec python3 -I mutos_io/build.py --check "$@" ;;
+  mutos_io)   exec python3 -I mutos8000/mutos_io/build.py --check "$@" ;;
   help|*)     cat <<'EOT'
-./mk test        fast guards (pytest -m "not gast"); skips what needs the emulator/M80
-./mk gast-test   guest tests (need the emulator project, minutes; run in the background)
-./mk disketten   build all disks into disks/gebaut (tools/disks/bau_alle.py)
-./mk kernel      build the kernel from kernel/c and boot it (tools/kernel/gesamtbau.py --natuerlich --boot; hours)
-./mk mutos_io    round-trip check of the U880 driver (mutos_io/build.py --check)
+./mk test        fast guards (pytest -m "not gast") for mutos8000 and for plus; skips what needs the emulator/M80
+./mk gast-test   guest tests of MUTOS_SYSTEM (default mutos8000; need the emulator project, minutes; run in the background)
+./mk disketten   build all MUTOS 8000 disks into mutos8000/disks/gebaut (tools/disks/bau_alle.py)
+./mk kernel      build the MUTOS 8000 kernel from mutos8000/kernel/c and boot it (tools/kernel/gesamtbau.py --natuerlich --boot; hours)
+./mk mutos_io    round-trip check of the U880 driver (mutos8000/mutos_io/build.py --check)
 Emulator project: env K1520EMU, default ../a5120emu.
 EOT
   ;;

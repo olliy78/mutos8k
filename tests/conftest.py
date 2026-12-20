@@ -26,6 +26,30 @@ def emu_tool_path(name):
     return (EMU_ROOT / "build" / name) if EMU_ROOT else Path("/nonexistent") / name
 
 
+# Plan 66: one pytest process tests ONE system (env MUTOS_SYSTEM, tools/pfade.py; `./mk test` runs both).  Tests that came
+# from the mutos-plus branch test plus components (test_plus_*, and the three below); tests that came only from main test
+# originals plus does not have.  All other tests run in both systems, as they ran in both worktrees before plan 66.
+NUR_PLUS = {"test_as_f3.py", "test_c2_fixes.py", "test_release.py"}
+NUR_MUTOS8000 = {"test_mkern.py", "test_userspace_wk_w8b.py", "test_w9d.py"}
+
+
+def _system_von(name):
+    if name.startswith("test_plus_") or name in NUR_PLUS:
+        return "plus"
+    if name in NUR_MUTOS8000:
+        return "mutos8000"
+    return None
+
+
+def pytest_ignore_collect(collection_path, config):
+    s = _system_von(collection_path.name)
+    return s is not None and s != pfade.system() or None
+
+
+def pytest_report_header(config):
+    return "MUTOS_SYSTEM=%s (tools/pfade.py; ./mk test runs mutos8000 and plus)" % pfade.system()
+
+
 def pytest_configure(config):
     config.addinivalue_line("markers", "gast: needs the emulator project")
 
