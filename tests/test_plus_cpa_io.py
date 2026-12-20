@@ -22,7 +22,7 @@ from conftest import PROJECT_ROOT
 
 SRC = pfade.pfad("mutos_io", "cpa", "src", "mutoscpa.mac")
 STKBOT = int(re.search(r"^STKBOT\s+EQU\s+0([0-9A-F]+)H", SRC.read_text(encoding="ascii"), re.M).group(1), 16)   # lower end of the stack (plan 57 F2)
-DBG = pfade.pfad("versuche", "dbg")
+DBG = pfade.pfad("versuche", "plus_dbg")     # plan 66: mutos-plus/versuche/dbg (the debugger scripts of the CP/A port)
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))

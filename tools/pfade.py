@@ -44,6 +44,9 @@ _NUR_PLUS = {
     "userspace/libm": PLUS + "/userspace/libm",
     "userspace/ergaenzung_abnahme": PLUS + "/userspace/ergaenzung_abnahme",
     "versuche/plus_em1024": MMU + "/versuche",
+    "doc/plus/mmu_studie.md": MMU + "/doc/mmu_studie.md",
+    "doc/plus/em1024_schaltung.md": MMU + "/doc/em1024_schaltung.md",
+    "doc/plus/em_steuerkarte_bauteile.md": MMU + "/doc/em_steuerkarte_bauteile.md",
     "doc/plus": PLUS + "/doc",
 }
 _PLUS_KERNEL = ("kernel/c", "kernel/h", "kernel/conf")
