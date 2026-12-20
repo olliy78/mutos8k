@@ -5,7 +5,7 @@
   python3 -I tools/userspace/wk_w0.py libc                          # libc.a members (archive order)
 
 NAME in cc ld cpp c0 c1 c2 (as has no V7 counterpart: only the function list).  Needs the files that
-`pipeline.py holen/karte NAME --ablegen` leave behind (userspace/NAME/NAME.lst, .namen, .strings, work/NAME.orig).
+`pipeline.py holen/karte NAME --ablegen` leave behind (userspace/NAME/work/NAME.lst, .namen, .strings, NAME.orig; plan 66).
 
 Method (all heuristics, the result is evidence and not proof; doc/userspace/wk_w0.md):
   * binary functions = `call csv` entries plus call targets between 0x30 (end of crt0) and the first libc member;
@@ -46,16 +46,17 @@ def load(n):
     d = pfade.ort("userspace", n)
     hdr = struct.unpack(">8H", open(os.path.join(d, "work", n + ".orig"), "rb").read(16))
     ins = []
-    for z in open(os.path.join(d, n + ".lst")):
+    w = os.path.join(d, "work")      # plan 66: listing, strings, names are made by `pipeline.py karte NAME` (not committed)
+    for z in open(os.path.join(w, n + ".lst")):
         m = re.match(r"([0-9A-F]{4})  ([0-9A-F ]+?)\s{2,}(\S.*)$", z.rstrip())
         if m:
             ins.append((int(m[1], 16), m[3]))
     strs = {}
-    for z in open(os.path.join(d, n + ".strings")):
+    for z in open(os.path.join(w, n + ".strings")):
         a, _, t = z.rstrip("\n").partition(" ")
         strs[int(a, 16)] = t
     nam = []
-    for z in open(os.path.join(d, n + ".namen")):
+    for z in open(os.path.join(w, n + ".namen")):
         if z.startswith("#") or not z.strip():
             continue
         t = z.split()

@@ -48,8 +48,8 @@ def paths(prog):
     if os.path.exists(b + ".relist") and os.path.getmtime(b + ".relist") >= os.path.getmtime(b):
         b += ".relist"
     o = os.path.join(w, prog + ".lst")
-    if not os.path.exists(o):       # adb: the original listing is checked in next to the sources
-        o = pfade.ort("userspace", prog, prog + ".lst")
+    if not os.path.exists(o):
+        raise SystemExit("%s missing: python3 -I tools/userspace/pipeline.py karte %s" % (o, prog))
     return o, b
 
 

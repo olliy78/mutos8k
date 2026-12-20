@@ -106,6 +106,8 @@ def lauf(asx, libc_max, progs, kern=(), nodiag=False, only=None, asx2=None):
         ein.append("d_" + x)
     # W7u: the kernel's own .s files (reference disassembly, kernel/asm/ref): input k_<module>, file k_<module>.s on /mnt
     for m in kern:
+        if not os.path.isfile(os.path.join(KERN, m + ".s")):     # plan 66: generated, not committed
+            raise SystemExit("%s missing: python3 -I tools/kernel/linkbau.py --nur-quelle --schreibe-s" % os.path.join(KERN, m + ".s"))
         f = "k_%s.s" % m
         q[f] = open(os.path.join(KERN, m + ".s"), "rb").read()
         bs.extend(asbefehl("k_" + m, "/mnt/" + f))

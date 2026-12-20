@@ -179,6 +179,9 @@ def asm_varianten(namen):
     """Distinct userspace/libc_alt/**/NAME.s texts (reconstructed from program images) as variants work/var/NAME__vK.s."""
     import glob
     import hashlib
+    import libc_alt         # plan 66: the member sources are generated, not committed
+    for p in libc_alt.alle_programme():
+        libc_alt.quellen_sicherstellen(p)
     os.makedirs(os.path.join(WORK, "var"), exist_ok=True)
     erg = []
     for n in namen:

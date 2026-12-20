@@ -9,8 +9,8 @@
   python3 -I tools/userspace/pipeline.py --check [NAME]                    # host-side self test (no guest run)
 
 Programs are listed in PROGRAMME (disk, path in the guest, default source, header directory).  The working directory is
-userspace/NAME/work (ignored by git); --ablegen copies the small artifacts (map k.txt, NAME.lst, NAME.namen,
-NAME.strings) next to the sources.  Exit 77 when the emulator project or a disk is missing.
+userspace/NAME/work (ignored by git); --ablegen copies the map k.txt next to the sources (plan 66: listing NAME.lst,
+NAME.namen, NAME.strings stay in work/; `karte NAME` makes them again in seconds).  Exit 77 when the emulator project or a disk is missing.
 """
 import os  # noqa: E401
 import sys
@@ -232,8 +232,8 @@ def cmd_karte(name, a):
     print("libc matches: %d (%d unambiguous, strong)" % (len(an.namen), sum(1 for x in an.namen if "|" not in x[2] and not x[3])))
     print("functions (call targets): %d, strings in the data part: %d" % (len(an.funk), len(an.texte)))
     if a.ablegen:
-        for src, dst in ((name + ".k", "k.txt"), (name + ".lst", name + ".lst"), (name + ".namen", name + ".namen"),
-                         (name + ".strings", name + ".strings")):
+        # plan 66: only the map k.txt is filed (input of libc_alt.py); listing, names and strings stay in work/ (made again by `karte`)
+        for src, dst in ((name + ".k", "k.txt"),):
             p = os.path.join(ar, src)
             if os.path.isfile(p):
                 shutil.copyfile(p, pfad(name, dst))

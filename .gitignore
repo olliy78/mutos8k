@@ -17,3 +17,8 @@ mutos-plus/arbeit/
 # plan 48: M80/LINKMT build directory (cpm_bau)
 mutos-plus/mutos_io/build/
 /work/
+# plan 66: reference disassembly of the original kernel, made by tools/kernel/linkbau.py --nur-quelle --schreibe-s
+mutos8000/kernel/asm/ref/
+mutos8000/mutos_io/*/build/
+# plan 66: member sources of libc_alt, made by tools/userspace/libc_alt.py quelle NAME (or on demand by its users)
+mutos8000/userspace/libc_alt/*/*.s

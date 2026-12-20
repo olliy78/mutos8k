@@ -628,6 +628,21 @@ def quellen_erzeugen(name):
     return c, erg
 
 
+def quellen_sicherstellen(name):
+    """Plan 66: the member sources NAME/*.s are not committed (they are made from the program image and NAME.members in seconds,
+    bit-identical to the former checked-in files, measured 2026-12-20).  Make them when one is missing; returns the directory."""
+    d = os.path.join(LIBDIR, name)
+    ms, _c, _e = parse(os.path.join(LIBDIR, name + ".members"))
+    if any(not os.path.isfile(os.path.join(d, m.name + ".s")) for m in ms):
+        quellen_erzeugen(name)
+    return d
+
+
+def alle_programme():
+    """Names with a members file (userspace/libc_alt/NAME.members)."""
+    return sorted(f[:-len(".members")] for f in os.listdir(LIBDIR) if f.endswith(".members"))
+
+
 # ---------------------------------------------------------------- libc members in other programs
 import difflib       # noqa: E402
 import collections   # noqa: E402

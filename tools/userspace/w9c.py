@@ -307,6 +307,9 @@ def lib_dateien(name, nur_g=False):
     from the init archive (A) / libc.a (S) -- see wk_w9c2a.md for what the guest build showed."""
     import uspace as U
     gl = lib_glieder(name)
+    import libc_alt         # plan 66: the member sources are generated, not committed
+    libc_alt.quellen_sicherstellen(name)
+    libc_alt.quellen_sicherstellen("init")
     d = {"%s/s/KEEP" % name: (b"objects of the libc_alt members are made here\n", "0644")}      # the directory must exist (no mkdir in the guest)
     tmp = tempfile.mkdtemp(prefix="w9ca_")
     try:

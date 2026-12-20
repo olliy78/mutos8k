@@ -1,5 +1,5 @@
 """Plan 52 W5e goal 2: block layout of single c2 functions, compared at instruction level (mnemonic, condition, jump target
-index) against the ORIGINAL listing userspace/c2/c2.lst -- without a 6-minute build of the whole c2.
+index) against the ORIGINAL listing userspace/c2/work/c2.lst (pipeline.py karte c2) -- without a 6-minute build of the whole c2.
 
   python3 -I tools/userspace/c2layout.py lauf FILE.c...   guest: each FILE (a candidate of ONE function, plus the header
                                                           userspace/c2/c2.h) goes through cpp, c0, c1, the shipped c2
@@ -21,7 +21,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import uspace as U       # noqa: E402
 
-LST = pfade.ort("userspace", "c2", "c2.lst")
+LST = pfade.ort("userspace", "c2", "work", "c2.lst")      # plan 66: made by `pipeline.py karte c2` (not committed)
 WORK = pfade.ort("userspace", "c2", "work", "layout")
 # function -> (start, end) in the original (measured, doc/userspace/wk_w5.md)
 FUNCS = {"addsob": (0x21BE, 0x23E4), "toofar": (0x23E4, 0x244E), "ilen": (0x244E, 0x2510), "adrlen": (0x2510, 0x2572),

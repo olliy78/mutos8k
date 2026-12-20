@@ -2,7 +2,7 @@
 
 Ablauf (Linux-Seite):
   1. mutos_1216 aus dem Ladedisketten-Archiv holen,
-  2. je Modul der Linkkarte (`linkkarte.txt`) `z8kdis --format as --modul NAME` -> `s/NAME.s` (mit --schreibe-s eingecheckt),
+  2. je Modul der Linkkarte (`linkkarte.txt`) `z8kdis --format as --modul NAME` -> `s/NAME.s` (mit --schreibe-s nach mutos8000/kernel/asm/ref/; seit Plan 66 nicht eingecheckt, bei Bedarf so erzeugt),
      dazu das Modul `bss` (Gemeinsame Variablen),
   3. im Gast: `as -u -o /tmp/NAME.o NAME.s` je Modul (-u: unbekannte Namen sind extern), danach
      `ld -s -o /tmp/lk <Module in Linkreihenfolge> bss`  (-s: ohne Symbole; Ausgabe = Kopf 16 B + Text + Daten),
