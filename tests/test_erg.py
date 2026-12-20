@@ -4,6 +4,7 @@ The directories are found by themselves -- a program agent adds nothing here.  M
 project (skipped without it).  Each program is built in the guest (cc -O -s) and tests/befehle.sh is compared with
 test/erwartet.txt (python3 -I tools/userspace/erg.py alles NAME).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -13,7 +14,7 @@ import pytest
 from conftest import PROJECT_ROOT
 
 ERG = PROJECT_ROOT / "tools" / "userspace" / "erg.py"
-PROGRAMME = sorted(p.parent.name for p in (PROJECT_ROOT / "userspace" / "ergaenzung").glob("*/test")
+PROGRAMME = sorted(p.parent.name for p in (pfade.pfad("userspace", "ergaenzung")).glob("*/test")
                    if (p / "befehle.sh").is_file())
 
 
@@ -30,7 +31,7 @@ def test_ergaenzung(name):
 
 def test_ergaenzung_ordner_vollstaendig():
     """Host-only: every program directory has source, erg.json and the complete test directory."""
-    for p in (PROJECT_ROOT / "userspace" / "ergaenzung").iterdir():
+    for p in (pfade.pfad("userspace", "ergaenzung", n) for n in pfade.eintraege("userspace", "ergaenzung")):
         if not p.is_dir():
             continue
         # leftovers of programs that live only on mutos-plus: just an ignored work/ directory
@@ -55,9 +56,9 @@ def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
                 gelistet += z[4:].split()
             if z.startswith("lib:"):
                 gelistet += [l for l in z[4:].split() if l == "diffh"]
-    ordner = sorted(p.name for p in (PROJECT_ROOT / "userspace" / "ergaenzung").iterdir() if p.is_dir())
+    ordner = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n).is_dir()]
     assert sorted(gelistet) == ordner
-    for p in (PROJECT_ROOT / "userspace" / "ergaenzung").glob("*/erg.json"):
+    for p in (pfade.pfad("userspace", "ergaenzung")).glob("*/erg.json"):
         for l in json.loads(p.read_text()).get("lib", []):
             assert l in erg.LIBDATEIEN, (p, l)
 

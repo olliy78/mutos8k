@@ -1,4 +1,5 @@
 """Fast guards for the repo itself: tools import/--help, ASCII-only code, mutos_io round trip."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import subprocess
@@ -59,7 +60,7 @@ def test_mutos_io_roundtrip():
     """mutos_io/build.py --check: M80 build of the U880 source == committed mutosio.bin (77 = no toolchain)."""
     if emu.fehlt():
         pytest.skip("emulator project not found")
-    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "mutos_io" / "build.py"), "--check"],
+    r = subprocess.run([sys.executable, "-I", str(pfade.pfad("mutos_io", "build.py")), "--check"],
                        capture_output=True, text=True, timeout=600)
     if r.returncode == emu.SKIP:
         pytest.skip("CP/M toolchain missing")

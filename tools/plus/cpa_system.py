@@ -12,6 +12,10 @@ API:
   pruefen(arbeit)         builds and boots it; returns (all ok, report lines)
 Command line: cpa_system.py bauen|pruefen --arbeit DIR [--variante vier|acht] (acht: bauen only; plan 58 variant, see systemdiskette_8z).  Exit 77 when Workbench, emulator or tool chain is missing.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import hashlib
 import importlib.util
@@ -29,8 +33,8 @@ import emu  # noqa: E402
 
 SKIP = 77
 REPO = emu.repo()
-KONFIG = os.path.join(REPO, "mutos_io", "cpa", "system", "konfig.txt")
-KONFIG_8Z = os.path.join(REPO, "mutos_io", "cpa", "system", "konfig_8z.txt")
+KONFIG = pfade.ort("mutos_io", "cpa", "system", "konfig.txt")
+KONFIG_8Z = pfade.ort("mutos_io", "cpa", "system", "konfig_8z.txt")
 VARIANTE = "gide_a5120"
 WB_STAND = "0045dc6"                    # Workbench commit the SHA-1 below was measured with
 OS_SHA1 = "97bbdca995953cc928e5b09cc0d3ae32d9a2ef45"

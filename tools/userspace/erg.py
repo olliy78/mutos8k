@@ -24,6 +24,10 @@ and the program under test (plan 45 E6: the test disk is mounted at /v7, program
 /tmp (the cwd of the script) before the run.  Only the standard output of the script is compared; its standard
 error is kept in work/test/NAME.stderr.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import difflib
 import json
@@ -36,7 +40,6 @@ import uspace as U   # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 
 V7INC = "original/unix-v7/usr/include/"
-ERGDIR = os.path.join(U.REPO, "userspace", "ergaenzung")
 FRIST = 3_000_000_000     # emulator cycles per guest command
 MNT = "/v7"               # plan 45 E6: the test disk (drive D) is mounted at /v7 with bin/ and lib/ (as the disks v7erg1/v7erg2)
 
@@ -57,7 +60,7 @@ FERTIG = "fertig"         # checked-in builds: userspace/ergaenzung/NAME/fertig/
 
 
 def pfad(name, *teile):
-    return os.path.join(ERGDIR, name, *teile)
+    return pfade.ort("userspace", "ergaenzung", name, *teile)
 
 
 def konfig(name):
@@ -233,7 +236,7 @@ def ablegen(name):
 
 def programme():
     """All program folders below userspace/ergaenzung (sorted)."""
-    return sorted(n for n in os.listdir(ERGDIR) if os.path.isfile(os.path.join(ERGDIR, n, "erg.json")))
+    return [n for n in pfade.eintraege("userspace", "ergaenzung") if os.path.isfile(pfad(n, "erg.json"))]
 
 
 def werkzeuge(name):

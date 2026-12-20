@@ -5,6 +5,7 @@ M8KBOOT (EB80), so that text + data + BSS can grow up to E540.  Host tests (stag
 the guest test shows that the kernel works with the moved objects: the reserve stays untouched and the disk requests run through the
 moved mailbox.  Guest test: set K1520_PLUS_KERNEL to a mutos_1216 built by tools/plus/gastbau.py (about 4 minutes).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -18,7 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import seg0karte  # noqa: E402
 
-PLUS = PROJECT_ROOT / "kernel" / "plus"
+PLUS = pfade.pfad("kernel", "plus")
 RESERVE_MIN = 4096          # plan 61 M0b acceptance: bytes for text + data + BSS growth
 gast = pytest.mark.gast
 
@@ -28,7 +29,7 @@ def _abs_s():
 
 
 def _ureg():
-    return (PROJECT_ROOT / "kernel" / "c" / "ureg.c").read_text()
+    return (pfade.pfad("kernel", "c", "ureg.c")).read_text()
 
 
 def test_karte_stimmig():
@@ -90,7 +91,7 @@ def test_keine_festen_adressen_im_quelltext():
     rk.c the symbol rkmbox (the literal D532 stays only in the branch without PLUSCFG, the original)."""
     muster = re.compile(r"(?:0x|%|\b0?)([DE][0-9A-F]{3})\b")
     funde = []
-    quellen = [q for q in PLUS.glob("*.s") if q.name != "abs.s"] + [PLUS / "daten.c"] + list((PROJECT_ROOT / "kernel" / "c").glob("*.c"))
+    quellen = [q for q in PLUS.glob("*.s") if q.name != "abs.s"] + [PLUS / "daten.c"] + list((pfade.pfad("kernel", "c")).glob("*.c"))
     for q in quellen:
         text = re.sub(r"/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), q.read_text(), flags=re.S)
         for n, zeile in enumerate(text.splitlines(), 1):
@@ -104,7 +105,7 @@ def test_keine_festen_adressen_im_quelltext():
     sym = seg0karte.abs_symbole(_abs_s())
     for n in ("_absend", "_nofault", "_nofhdl", "_fpcell"):
         assert n in sym and n in low, n
-    rk = (PROJECT_ROOT / "kernel" / "c" / "rk.c").read_text()
+    rk = (pfade.pfad("kernel", "c", "rk.c")).read_text()
     assert re.search(r"#ifdef PLUSCFG\nextern struct rkmbx rkmbox;.*\n#define MBX\t\(&rkmbox\)\n#else\n", rk)
 
 
@@ -117,7 +118,7 @@ def test_fdpad_entfernt():
 
 def test_doku_karte_gleich_abs_s():
     """The map of doc/plus/speicher_seg0.md names every object of abs.s with its address and the range limits."""
-    doc = (PROJECT_ROOT / "doc" / "plus" / "speicher_seg0.md").read_text()
+    doc = (pfade.pfad("doc", "plus", "speicher_seg0.md")).read_text()
     sym = seg0karte.abs_symbole(_abs_s())
     fehlt = [n for n, a in sym.items() if n != "_u" and "%04X" % a not in doc]
     assert not fehlt, fehlt
@@ -171,7 +172,7 @@ def test_messung_standardbereich_folgt_dem_layout():
     vor_l4 = sum(g for n, g in kopt_zaehlen.bss_liste() if n not in ("_ttyrx", "_ttyibuf"))
     assert bss - vor_l4 == 0x1C + 0x80
     for name, ende, summe in (("l1o", 0xCD14, vor_l4), ("l1kopt", 0xC8C6, vor_l4), ("l4kopt", 0xCAB4, bss)):
-        p = PROJECT_ROOT / "disks" / "gebaut" / ("mutos_1216.plus-" + name)
+        p = pfade.pfad("disks", "gebaut") / ("mutos_1216.plus-" + name)
         if p.is_file():
             assert M.bss_ende(p.read_bytes(), summe) == ende, name
 
@@ -194,7 +195,7 @@ def test_postfach_folgt_dem_kernelabbild():
     assert s.postfach(bild(0xE802)) == (0xE802, 0xE802 + 13)
     assert s.postfach(bild(0xE838)) == (0xE838, 0xE838 + 13)
     assert s.postfach(bytes(0x1000)) == (s.ALT_POSTFACH, s.ALT_POSTFACH + 13)       # original layout
-    gebaut = PROJECT_ROOT / "disks" / "gebaut"
+    gebaut = pfade.pfad("disks", "gebaut")
     for name, adr in (("mutos_1216.plus-u3", 0xE802), ("mutos_1216.plus-l1kopt", 0xE838)):
         if (gebaut / name).exists():
             assert s.postfach((gebaut / name).read_bytes())[0] == adr, name

@@ -6,6 +6,10 @@ Needs yacc: the checked-in build userspace/ergaenzung/yacc/fertig/yacc.bin, else
 Guest: cd /tmp; yacc gram.y (yaccpar from /v7/lib, see doc/userspace/erg_e6.md);
 the y.tab.c that comes back is stored as gram.c behind a header comment.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import sys
 
@@ -14,7 +18,7 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import uspace as U   # noqa: E402
 
-ERG = os.path.join(U.REPO, "userspace", "ergaenzung")
+ERG = pfade.ort("userspace", "ergaenzung")
 KOPF = ("/* gram.c: GENERATED from gram.y (V7 make) by the MUTOS V7-yacc (userspace/ergaenzung/yacc, size class SMALL)\n"
         "   in the emulator guest: cd /tmp; yacc gram.y; y.tab.c -> gram.c.  Regenerate: tools/userspace/vmake_gram.py.\n"
         "   Not V7 source text, not edited by hand. */\n")

@@ -5,6 +5,7 @@ Guest (`gast`, K1520_PLUS_KERNEL): (a) the OUTs of the serial initialisation wit
 directions over the emulator lines X5 (tty2) and X6 (tty1) through the Python binding (tools/plus/seriell_lauf.py), (d) the line parameters the guest programs
 reach the emulator (baud, data bits, parity of the serial status).  Red without the change: the old mutoscpa sends tty2 over channel A (X6).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import subprocess
@@ -23,8 +24,8 @@ from test_plus_cpa_lader import LINIEN, _block, _cfg_lauf, _com, _com_von, _dial
 from test_plus_cpa_k4 import STANDARD, TTY2, _init_outs, _soll, _werte_com  # noqa: E402
 
 gast = pytest.mark.gast
-SRC = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac"
-BOOT = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "m8kboot.mac"
+SRC = pfade.pfad("mutos_io", "cpa", "src", "mutoscpa.mac")
+BOOT = pfade.pfad("mutos_io", "cpa", "src", "m8kboot.mac")
 TTY2_ANDERS = (0x02, 0xC1, 0x44, 0x68)        # 4800 8N1 on channel B
 
 

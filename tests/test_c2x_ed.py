@@ -2,6 +2,7 @@
 The real C text of the pass is cut out of c20.c, compiled with gcc against a stub node list (tests/c2x_ed_harness.c) and run over the
 shipped-c2 text of ed (userspace/c2/work/gegen/ed/ed.s, not committed; the test skips without it).  Result must equal the model's
 output except for R90 (the loop of main(): done by x4cnt in codemove, not by this pass)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -12,7 +13,7 @@ import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
-C2DIR = os.path.join(ROOT, "userspace", "c2")
+C2DIR = pfade.ort("userspace", "c2")
 ED_S = os.path.join(C2DIR, "work", "gegen", "ed", "ed.s")
 
 pytestmark = pytest.mark.skipif(shutil.which("gcc") is None or not os.path.isfile(ED_S), reason="gcc or work/gegen/ed/ed.s missing")

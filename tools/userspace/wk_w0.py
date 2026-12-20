@@ -14,6 +14,10 @@ Method (all heuristics, the result is evidence and not proof; doc/userspace/wk_w
     calls, size per source line and number of calls of own functions;
   * a pair counts as "same" if string literals, libc calls and number of own calls agree.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import math
 import os
 import re
@@ -39,7 +43,7 @@ MAC = {"getc": "filbuf", "getchar": "filbuf", "putc": "flsbuf", "putchar": "flsb
 
 # ---------------------------------------------------------------- binary side
 def load(n):
-    d = os.path.join(REPO, "userspace", n)
+    d = pfade.ort("userspace", n)
     hdr = struct.unpack(">8H", open(os.path.join(d, "work", n + ".orig"), "rb").read(16))
     ins = []
     for z in open(os.path.join(d, n + ".lst")):
@@ -283,7 +287,7 @@ def cmd_nur_binary(n, ablegen):
                                                 " | ".join(r[:28] for r in b["refs"][:3])))
     txt = "\n".join(lines) + "\n"
     if ablegen:
-        with open(os.path.join(REPO, "userspace", n, "v7zuordnung.txt"), "w") as f:
+        with open(pfade.ort("userspace", n, "v7zuordnung.txt"), "w") as f:
             f.write(txt)
     else:
         sys.stdout.write(txt)
@@ -306,7 +310,7 @@ def cmd_zuordnung(n, ablegen):
     lines.append("# summary: " + ", ".join("%s %d (%d B)" % (k, c[k], by[k]) for k in sorted(c)) + "; V7 functions %d, without counterpart %d" % (len(F), len(v7only)))
     txt = "\n".join(lines) + "\n"
     if ablegen:
-        with open(os.path.join(REPO, "userspace", n, "v7zuordnung.txt"), "w") as f:
+        with open(pfade.ort("userspace", n, "v7zuordnung.txt"), "w") as f:
             f.write(txt)
     else:
         sys.stdout.write(txt)
@@ -321,7 +325,7 @@ def v7_opdope(path):
 
 
 def raw_of(n):
-    return open(os.path.join(REPO, "userspace", n, "work", n + ".raw"), "rb").read()
+    return open(pfade.ort("userspace", n, "work", n + ".raw"), "rb").read()
 
 
 def cmd_tabellen():

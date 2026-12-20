@@ -32,11 +32,14 @@ Call:  python3 c2_modell.py --s DIR --arbeit DIR [--module m,...] [--objekte DIR
        (<m>O.o) and compared with tools/kernel/vergleich.py; --objekte copies a full object directory (gesamtbau obj/) and
        replaces the rewritten modules, for `gesamtbau.py --objekte`.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
 import shutil
-import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -185,7 +188,7 @@ def objekte_ersetzen(arbeit, objdir, module=None, log=print):
     env.pop("KEIN_S", None)
     with open(os.path.join(arbeit, "c2s.log"), "w") as lf:
         subprocess.run(["bash", os.path.join(HIER, "gast_lauf.sh"), sdir] +
-                       [os.path.join(wurzel, "kernel", "c", m + ".c") for m in module], env=env, stdout=lf, stderr=subprocess.STDOUT)
+                       [pfade.ort("kernel", "c", m + ".c") for m in module], env=env, stdout=lf, stderr=subprocess.STDOUT)
     teile, alle = {}, {}
     for m in module:
         t, zaehl = anwenden(open(os.path.join(sdir, "out", m + "O.s"), encoding="latin-1").read(), MODULE[m])
@@ -247,7 +250,7 @@ def main(argv=None):
             continue
         p = os.path.join(arbeit, "obj", m + "O.o")
         open(p, "wb").write(obj)
-        quelle = os.path.join(os.path.dirname(HIER), "..", "kernel", "c", m + ".c")
+        quelle = pfade.ort("kernel", "c", m + ".c")
         print("== %s" % m)
         kp = os.path.join(arbeit, "mutos_1216")
         open(kp, "wb").write(kernel)

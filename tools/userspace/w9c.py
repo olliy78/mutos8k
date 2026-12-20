@@ -21,6 +21,10 @@ fetched by `cat` from the guest-built tool disks (xcc at /tmp/xcc, c2x at /tmp/c
 /tmp/o/NAME (+ NAME.err) on the work disk; the host reads them only for the final compare.  The scripts contain exactly
 the cc/xcc command lines of uspace.gast_bauen (flags and variants from pipeline.xcc_einstellung / xcc_je_modul).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import shutil
@@ -283,7 +287,7 @@ def disk_dateien(progs, xcc=None, extra=None, lib_gast=False):
 
 
 # ---------------------------------------------------------------- libc_alt in the guest (W9c2a)
-LIBDIR = os.path.join(REPO, "userspace", "libc_alt")
+LIBDIR = pfade.ort("userspace", "libc_alt")
 
 
 def lib_glieder(name):
@@ -363,7 +367,7 @@ XCC_MK = (": 'xcc built in the guest: cc.c with -DXCC and the c2x path /tmp/c2x 
 def xcc_dateien():
     """Work disk of the `xcc` job: only cc.c (plain `cc -O` of the original tool chain; headers come from /usr/include) + c2x slot."""
     d = marken()
-    d["xccsrc/cc.c"] = (open(os.path.join(REPO, "userspace", "cc", "cc.c"), "rb").read(), "0644")
+    d["xccsrc/cc.c"] = (open(pfade.ort("userspace", "cc", "cc.c"), "rb").read(), "0644")
     d["xccsrc/mk"] = (XCC_MK.encode(), "0644")
     d["bau"] = (BAU.replace("sh /tmp/$i/mk", "sh /tmp/$i/mk").encode(), "0644")
     return d
@@ -479,7 +483,7 @@ def chgrp_lauf(work):
     original `cc -O -s` (shipped libc.a of the build session's usr disk).  The original MUTOS disks do not contain chgrp; it is only
     a build helper that sets the gid of the files of the new system disks (V7 chown keeps the gid).  No byte reference exists, so the
     result is only checked for being a MUTOS a.out that prints its usage line.  Result: lauf_chgrp/work.hfe, o/chgrp."""
-    src = open(os.path.join(REPO, "userspace", "ergaenzung", "chgrp", "chgrp.c"), "rb").read()
+    src = open(pfade.ort("userspace", "ergaenzung", "chgrp", "chgrp.c"), "rb").read()
     d = {"chgrp/chgrp.c": (src, "0644"), "o/KEEP": (b"", "0644"), "fertig1": (b"ENDE1\n", "0644"), "fertigs": (b"ENDES\n", "0644")}
     img = os.path.join(work, "arbeit_chgrp.hfe")
     os.makedirs(work, exist_ok=True)
@@ -532,7 +536,7 @@ def main(argv):
     ap.add_argument("cmd", nargs="?", choices=["plan", "gruppen", "xcc", "stufen", "instage", "variante", "gruppe", "lib", "bau", "lauf", "vergleich", "alles", "kernel", "chgrp"])
     ap.add_argument("rest", nargs="*")
     ap.add_argument("--programme")
-    ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9c", "work"))
+    ap.add_argument("--work", default=pfade.ort("userspace", "w9c", "work"))
     ap.add_argument("--libgast", action="store_true", help="bau: build libc_alt0.a in the guest from the member sources")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--xcc-disk", help="instage: result disk of the guest xcc build (guest-only tools)")
@@ -820,7 +824,7 @@ def instage_lauf(key, work, stufen=None, p=None, tag=None, xcc_disk=None, var_di
 def plan_variante(var):
     """Plan of the guest build of c2x variant VAR: the plan of c2 with the sources of userspace/c2/work/var/VAR (c2gegen.py var VAR)."""
     import c2gegen
-    d = os.path.join(REPO, "userspace", "c2", "work", "var", var)
+    d = pfade.ort("userspace", "c2", "work", "var", var)
     subprocess.run([sys.executable, "-I", os.path.join(HIER, "c2gegen.py"), "var", var], check=True, capture_output=True)   # defines of VAR in front of the sources
     p = plan_von("c2")
     p["quellen"] = {m: open(os.path.join(d, m), "rb").read() for m in sorted(os.listdir(d)) if m.endswith(".c")}

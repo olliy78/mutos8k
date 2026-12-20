@@ -13,6 +13,7 @@ Guest (`gast`), over CP/A:
  - K9.4: original kernel, root on type 2: swplo/nswap 250/244 -> 352/256 in the EM copy (checked values only), swap measured;
  - K9.5: the boot message and `uname` print the string of the kernel file.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 
@@ -188,7 +189,7 @@ def test_original_typ2_swap_ab_352(tmp_path, monkeypatch):
 # -------------------------------------------------------------------------- K9.5: boot message and uname
 
 def test_uname_quelle():
-    q = (PROJECT_ROOT / "userspace" / "ergaenzung" / "uname" / "uname.c").read_bytes()
+    q = (pfade.pfad("userspace", "ergaenzung", "uname", "uname.c")).read_bytes()
     q.decode("ascii")
     assert b"/dev/kmem" in q and b"0x023EL" in q
 
@@ -202,7 +203,7 @@ def test_uname(tmp_path, monkeypatch):
     kern = _plus()
     kette = kern[KENN_ADR:KENN_ADR + 24].split(b"\0")[0].decode("ascii")
     assert re.fullmatch(r"MUTOS-PLUS [0-9.]+ [1-9]", kette), kette
-    prog = PROJECT_ROOT / "userspace" / "ergaenzung" / "uname" / "fertig" / "uname.bin"
+    prog = pfade.pfad("userspace", "ergaenzung", "uname", "fertig", "uname.bin")
     orig = cpa_lauf.skript
 
     def skript(*a, **k):

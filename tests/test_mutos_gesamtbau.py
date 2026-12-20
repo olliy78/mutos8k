@@ -6,6 +6,7 @@ Voll (nur mit K1520_GESAMTBAU=1; Minuten bis Stunden, Gast im Emulator): Stufe 1
 booten -- dieser Lauf gehoert nicht in die Standardregression, von Hand:
     K1520_GESAMTBAU=1 python3 -m pytest tests/test_mutos_gesamtbau.py -k voll
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import subprocess
@@ -16,7 +17,7 @@ import pytest
 from conftest import PROJECT_ROOT
 
 TOOLS_DIR = PROJECT_ROOT / "tools" / "kernel"
-KERNEL_DIR = PROJECT_ROOT / "kernel"
+KERNEL_DIR = pfade.pfad("kernel")
 sys.path.insert(0, str(TOOLS_DIR))
 import gesamtbau as G   # noqa: E402
 
@@ -37,7 +38,7 @@ def test_alle_quellen_des_natuerlichen_baus_sind_da():
     for c in G.NAT_CDATEIEN:
         assert os.path.exists(G.cpfad(c)), c
     assert (KERNEL_DIR / "h" / "param.h").exists()
-    assert (PROJECT_ROOT / "userspace" / "make" / "make.bin").exists()
+    assert (pfade.pfad("userspace", "make", "make.bin")).exists()
 
 
 def test_c_dateien_haben_marken_fuer_jede_funktion():

@@ -8,9 +8,12 @@ comment-only lines are not sites.  Output: one line per site, `program<TAB>file:
   python3 -I tools/plus/speichermangel.py          # list
   python3 -I tools/plus/speichermangel.py --keys   # only file:line keys
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
-import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FUNCS = ("malloc", "calloc", "realloc", "sbrk", "brk")
@@ -33,14 +36,21 @@ def program_of(rel):
 
 def sites():
     out = []
-    root = os.path.join(REPO, "userspace")
-    for d, dirs, files in os.walk(root):
+    wurzeln = []
+    for k in pfade.eintraege("userspace"):          # plan 66: userspace is an overlay of mutos-plus/ over mutos8000/ (component by component)
+        if k in SKIP_DIRS:
+            continue
+        if k == "ergaenzung":
+            wurzeln += [pfade.ort("userspace", k, e) for e in pfade.eintraege("userspace", k) if e not in SKIP_DIRS]
+        else:
+            wurzeln.append(pfade.ort("userspace", k))
+    for d, dirs, files in (x for w in wurzeln for x in os.walk(w)):
         dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS)
         for f in sorted(files):
             if not f.endswith(EXT):
                 continue
             path = os.path.join(d, f)
-            rel = os.path.relpath(path, REPO)
+            rel = pfade.logisch(path)
             incomment = False
             for n, line in enumerate(open(path, encoding="latin-1"), 1):
                 code = line

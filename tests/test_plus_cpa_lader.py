@@ -4,6 +4,7 @@ Fast: sources ASCII, M80 labels unique in 6 characters, checked-in m8kboot.com p
 Guest (`gast`, seconds each; skip without emulator/tool chain): `M8KBOOT K` on a copy of the 2-floppy GIDE-CP/A
 disk (EM equals the kernel, U8001 starts at 0:027E, INT-16 counter), full operation (embedded image at 9000H), error paths.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -14,8 +15,8 @@ import pytest
 
 from conftest import PROJECT_ROOT
 
-CPA = PROJECT_ROOT / "mutos_io" / "cpa"
-DBG = PROJECT_ROOT / "versuche" / "dbg"
+CPA = pfade.pfad("mutos_io", "cpa")
+DBG = pfade.pfad("versuche", "dbg")
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))

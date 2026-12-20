@@ -7,6 +7,10 @@ und `abdeckung_<name>.txt` hier: eine Befehlsanfangsadresse des Kernels (Systemb
 hex vierstellig, sortiert.  `abdeckung_gesamt.txt` ist die Vereinigung aller vorhandenen Laeufe.
 Rohbericht von `cover report` (U8001-Kontext): Zeilen "SS:OOOO S|N Zaehler".
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os, subprocess, sys, tempfile, glob
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -14,7 +18,7 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.dirname(HIER))
 import emu  # noqa: E402  (tools/emu.py)
 WURZEL = emu.repo()
-ABDECKUNG = os.path.join(WURZEL, "kernel", "abdeckung")
+ABDECKUNG = pfade.ort("kernel", "abdeckung")
 BOOT = emu.mutos_disk("a5120_mutos8000_boot_udos_k5601.hfe")
 KERNEL_ENDE = 0x8E00          # Abbildgroesse 36352 B; darueber liegt BSS/Heap -- nur Abbild zaehlt als Karte
 
@@ -81,7 +85,7 @@ def quelldiskette(arbeit):
     pfad = os.path.join(arbeit, "quelle.hfe")
     if os.path.exists(pfad):
         os.remove(pfad)
-    probe = os.path.join(WURZEL, "userspace", "probe")
+    probe = pfade.ort("userspace", "probe")
     fehler = os.path.join(arbeit, "fehler.c")
     open(fehler, "w").write("main()\n{\n\tint x\n\tx = = 1;\n\treturn y;\n}\n")
     dateien = [os.path.join(probe, "t2.c"), os.path.join(probe, "t3.c"), fehler]

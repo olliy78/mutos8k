@@ -20,6 +20,10 @@ API:
   archiv_schreiben(ziel, dat, her)              write the zip
 Command line: cpa_export.py archiv --arbeit DIR --out FILE.zip.  Exit 77 without emulator/Workbench/tool chain.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import hashlib
 import os
@@ -56,7 +60,7 @@ def dateien(arbeit):
         raise Fehlt("emulator or CP/M tool chain missing")
     os.makedirs(arbeit, exist_ok=True)
     os_com = cpa_system.os_com(arbeit)
-    build = os.path.join(REPO, "mutos_io", "cpa", "build.py")
+    build = pfade.ort("mutos_io", "cpa", "build.py")
     coms = {}
     for prog in ("m8kboot", "m8kcfg"):
         ziel = os.path.join(arbeit, prog + ".com")
@@ -75,7 +79,7 @@ def dateien(arbeit):
 def herkunft(dat):
     """Provenance values for bauangaben.yaml / herkunft.txt."""
     wb = cpa_system.workbench()
-    dirty = bool(_git("status", "--porcelain", "--", "mutos_io/cpa", "tools/plus"))
+    dirty = bool(_git("status", "--porcelain", "--", os.path.relpath(pfade.ort("mutos_io", "cpa"), pfade.REPO), "tools/plus"))
     return {
         "commit": _git("rev-parse", "HEAD"),
         "zweig": _git("rev-parse", "--abbrev-ref", "HEAD"),

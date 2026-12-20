@@ -6,6 +6,7 @@ mutos_io/src/mutosio.mac geht (README dort).
 
 Uebersprungen, wenn die CP/M-Werkzeugkette (CPA_Workbench) oder build/k1520dbg / k1520disktool fehlen."""
 
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -14,7 +15,7 @@ import pytest
 
 from conftest import PROJECT_ROOT, emu_tool_path
 
-IO = PROJECT_ROOT / "mutos_io"
+IO = pfade.pfad("mutos_io")
 DBG = emu_tool_path("k1520dbg")
 DISKTOOL = emu_tool_path("k1520disktool")
 

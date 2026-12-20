@@ -13,6 +13,10 @@ Exit:     0 = bytegleich, 1 = Abweichung/as-Fehler, 77 = Hilfsmittel fehlen (kei
 Rechenzeit: Minuten bis Stunden (Gast-`as` laeuft im Emulator); deshalb Hintergrund.  Zwischenergebnisse liegen im
 Arbeitsordner (lauf.log, zurueck/*.err), karte.txt wird nur GELESEN.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import struct
@@ -27,8 +31,8 @@ import gast_as          # noqa: E402
 import objformat        # noqa: E402
 
 WURZEL = gast_as.WURZEL
-ARCHIV = os.path.join(WURZEL, "disks", "original", "a5120_mutos8000_boot_udos.zip")
-KARTE = os.path.join(WURZEL, "kernel", "karte", "karte.txt")
+ARCHIV = pfade.ort("disks", "original", "a5120_mutos8000_boot_udos.zip")
+KARTE = pfade.ort("kernel", "karte", "karte.txt")
 
 
 def z8kdis_exe():

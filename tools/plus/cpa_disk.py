@@ -15,6 +15,10 @@ API:
   kstart(arbeit) -> (ok, report)            acceptance C2 on the 4-floppy disk: `M8KBOOT K` and full operation `M8KBOOT`
 Command line: cpa_disk.py diskette|kstart --arbeit DIR [--kernel FILE].  Exit 77 without emulator/Workbench/tool chain.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import importlib.util
 import os
@@ -32,8 +36,8 @@ import emu  # noqa: E402
 
 SKIP = 77
 REPO = emu.repo()
-CPA = os.path.join(REPO, "mutos_io", "cpa")
-DBG = os.path.join(REPO, "versuche", "dbg")
+CPA = pfade.ort("mutos_io", "cpa")
+DBG = pfade.ort("versuche", "dbg")
 KERNEL_LEN = 36352
 BIOS_4FLOPPY = 0xCA00
 LAUFWERKE = "K5601,K5601,K5601,K5601"

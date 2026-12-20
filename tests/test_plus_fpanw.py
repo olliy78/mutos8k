@@ -4,6 +4,7 @@ Host (fast): the V7 library models of tools/plus/fpanw.py against Python (what t
 marked), the test programs.  Guest (`gast`, minutes; needs the emulator project, the kernel files and the c1 / libc.a of `python3 -I tools/plus/ffltpr.py c1
 --arbeit work/ffltpr`): c1 constants and its two fixes (red with the shipped c1), printf %f %e %g, atof/ecvt/..., processes, swap, signals, timing.
 Every guest session is run once per pytest session (module fixtures) in work/fpanw/t_<name>."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import math
 import os
 import re
@@ -25,7 +26,7 @@ ARB = PROJECT_ROOT / "work" / "fpanw"
 
 # ---------------------------------------------------------------- host
 def test_atof_s_hat_keine_absoluten_adressen():
-    t = (PROJECT_ROOT / "userspace" / "c1" / "atof.s").read_text()
+    t = (pfade.pfad("userspace", "c1", "atof.s")).read_text()
     for a in ("%888E", "%8896", "%889E", "%88A6", "%8B2B"):
         assert not re.search(r"^\s*WV\s+%s\s*$" % a, t, re.M), a        # the addresses of the original c1 image: wrong as soon as the c1 text changes size
     assert t.count("WV\t__ctype_+%1") == 3
@@ -34,7 +35,7 @@ def test_atof_s_hat_keine_absoluten_adressen():
 
 
 def test_c1_quellen_haben_die_markierten_aenderungen():
-    c10 = (PROJECT_ROOT / "userspace" / "c1" / "c10.c").read_text(encoding="latin-1")
+    c10 = (pfade.pfad("userspace", "c1", "c10.c")).read_text(encoding="latin-1")
     assert "C1_NO_RELFIX" in c10 and "C1_NO_FLOATINIT" in c10 and "dtof" in c10
     assert c10.isascii()
 

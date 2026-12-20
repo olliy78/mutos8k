@@ -5,6 +5,7 @@ Host only (gcc -m32, freestanding, the probes in tests/data/as_f3 replace everyt
  * hash_probe.c: hashini() into a zeroed and into a dirty table -> shows WHY the table must be zero (dirty: "HASHSZ too small").
  * main_probe.c: main() (as_main.c, -Dmain=asmain) called on a stack dirtied beforehand; the stub hashini() looks at the table.
 Indirect: this is not a run of the guest `as` on a dirty stack (the kernel does not give one)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -13,7 +14,7 @@ import subprocess
 import pytest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
-AS = os.path.join(ROOT, "userspace", "as")
+AS = pfade.ort("userspace", "as")
 DATA = os.path.join(ROOT, "tests", "data", "as_f3")
 CC = ["gcc", "-m32", "-std=gnu89", "-w", "-O0", "-fno-pic", "-fno-pie", "-fno-builtin", "-ffreestanding", "-fno-stack-protector", "-nostdinc",
       "-I", os.path.join(DATA, "inc"), "-I", AS]

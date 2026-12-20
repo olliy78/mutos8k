@@ -18,6 +18,10 @@ Design (measured/decided, doc/from_scratch/09_systemdisketten.md):
   * The table userspace/systemsatz/satz.txt says what every new disk must contain (path, type, mode, gid, source).  uid is always 0.
   * gid: the session runs as root (passwd gid 1), so everything is created with gid 1; `chgrp 0` fixes the files that have gid 0 on the originals.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import json
 import os
@@ -37,10 +41,10 @@ import emu  # noqa: E402
 
 REPO = emu.repo()
 SKIP = 77
-SATZ = os.path.join(REPO, "userspace", "systemsatz", "satz.txt")
-VORL = os.path.join(REPO, "userspace", "systemsatz", "vorlagen")
-INCL = os.path.join(REPO, "userspace", "include")
-LIBC = os.path.join(REPO, "userspace", "libc")
+SATZ = pfade.ort("userspace", "systemsatz", "satz.txt")
+VORL = pfade.ort("userspace", "systemsatz", "vorlagen")
+INCL = pfade.ort("userspace", "include")
+LIBC = pfade.ort("userspace", "libc")
 V7LIBC = os.path.join(REPO, "original", "unix-v7", "usr", "src", "libc")
 V7INC = os.path.join(REPO, "original", "unix-v7", "usr", "include")
 MTIME = "536457600"             # 1987-01-01 for host-made source disks (as in w9c)
@@ -818,8 +822,8 @@ def cmd_libc(a):
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", nargs="?", choices=["messen", "libc", "bau", "vergleich", "zaehlen", "plan", "funktion"])
-    ap.add_argument("--w9c", default=os.path.join(REPO, "userspace", "w9c", "work"), help="a finished w9c alles run (read only)")
-    ap.add_argument("--work", default=os.path.join(REPO, "userspace", "w9d", "work"))
+    ap.add_argument("--w9c", default=pfade.ort("userspace", "w9c", "work"), help="a finished w9c alles run (read only)")
+    ap.add_argument("--work", default=pfade.ort("userspace", "w9d", "work"))
     ap.add_argument("--nur", help="bau: only these disks")
     ap.add_argument("--asx", help="libc: result disk of the guest build of the assembler variant (w9c.py instage asx), default: the w9c run's job instage_asx")
     ap.add_argument("--include-ersatz", help="folder with the headers that have no source in userspace/include/ (trial only)")

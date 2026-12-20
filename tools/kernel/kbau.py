@@ -11,19 +11,22 @@ The host only prepares the disks (copies of checked-in sources) and, at the end,
 `python3 -I tools/kernel/kbau.py gen --objekte DIR` regenerates kernel/asm/nat/ (source preparation, needs a set of compiled kernel
 objects only for the name table; it is NOT part of the build).  Normal use: `w9c.py kernel` / `w9c.py alles --nur kernel`.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import struct
 import subprocess
-import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 REPO = os.path.dirname(os.path.dirname(HIER))
-NAT = os.path.join(REPO, "kernel", "asm", "nat")
-CDIR = os.path.join(REPO, "kernel", "c")
-HDIR = os.path.join(REPO, "kernel", "h")
-KDIR = os.path.join(REPO, "kernel", "conf")
+NAT = pfade.ort("kernel", "asm", "nat")
+CDIR = pfade.ort("kernel", "c")
+HDIR = pfade.ort("kernel", "h")
+KDIR = pfade.ort("kernel", "conf")
 
 # Link order of the original (text) and position of the data pieces that no C file defines (measured: data layout of the original
 # = concatenation of the object data in this order, doc/userspace/wk_w9c2e.md).  "dnN" = text-less objects from NAT.

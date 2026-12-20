@@ -9,6 +9,10 @@ Nur Standardbibliothek.  Enthalten sind
 Die Module liegen neben den Skripten; jedes Skript fuegt sein Verzeichnis selbst in sys.path ein,
 damit es auch mit `python3 -I` laeuft.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import struct
 import sys
@@ -18,8 +22,8 @@ import emu  # noqa: E402  (tools/emu.py)
 
 # repo root (tools/disks/m8k.py -> ../..)
 REPO = emu.repo()
-DISKS = os.path.join(REPO, "disks", "original")      # originals and source archives (committed)
-FERTIG = os.path.join(REPO, "disks", "gebaut")       # built disks (not committed)
+DISKS = pfade.ort("disks", "original")      # originals and source archives (committed)
+FERTIG = pfade.ort("disks", "gebaut")       # built disks (not committed)
 
 
 def fertig(name):

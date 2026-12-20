@@ -8,6 +8,10 @@ call per program, for v7erg2 also the yacc and lex chain through /v7/lib.  stdou
 from the guest run for review).  `ls -l /v7/bin /v7/lib` is stored in work/ls_l.txt (not compared: sizes change with every rebuild).
 Exit 0 equal, 1 different, 77 emulator or disk missing.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import difflib
 import os
@@ -18,13 +22,13 @@ sys.path.insert(0, HIER)
 import uspace as U   # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 
-ABN = os.path.join(U.REPO, "userspace", "ergaenzung_abnahme")
+ABN = pfade.ort("userspace", "ergaenzung_abnahme")
 
 
 def lauf(n, hfe, neu):
     import gast_as
     d = os.path.join(ABN, "v7erg" + n)
-    hfe = hfe or os.path.join(U.REPO, "disks", "gebaut", "a5120_mutos8000_v7erg%s_mfm.hfe" % n)
+    hfe = hfe or pfade.ort("disks", "gebaut", "a5120_mutos8000_v7erg%s_mfm.hfe" % n)
     if not os.path.isfile(hfe):
         raise U.Fehlt(hfe)
     skript = open(os.path.join(d, "befehle.sh"), "rb").read()

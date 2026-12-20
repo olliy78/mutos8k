@@ -19,6 +19,10 @@ Aufruf:   python3 -I tools/kernel/gesamtbau.py --arbeit DIR [--stufe 1|2] [--aus
                                                               [--uebersetzen] [--objekte DIR] [--boot]
 Exit:     0 = Ergebnis erwartungsgemaess, 1 = Fehler, 77 = Hilfsmittel fehlen.   Laufzeit: Minuten (Hintergrund).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
@@ -32,12 +36,12 @@ import objformat as O          # noqa: E402
 import vergleich               # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
-KARTE = os.path.join(WURZEL, "kernel", "karte", "karte.txt")
-LINKKARTE = os.path.join(WURZEL, "kernel", "karte", "linkkarte.txt")
-FUNKTIONEN = os.path.join(WURZEL, "kernel", "abdeckung", "funktionen.txt")
-CQUELLEN = os.path.join(WURZEL, "kernel", "c")
-HQUELLEN = os.path.join(WURZEL, "kernel", "h")
-KONF = os.path.join(WURZEL, "kernel", "conf")     # conf.c, sysent.c
+KARTE = pfade.ort("kernel", "karte", "karte.txt")
+LINKKARTE = pfade.ort("kernel", "karte", "linkkarte.txt")
+FUNKTIONEN = pfade.ort("kernel", "abdeckung", "funktionen.txt")
+CQUELLEN = pfade.ort("kernel", "c")
+HQUELLEN = pfade.ort("kernel", "h")
+KONF = pfade.ort("kernel", "conf")     # conf.c, sysent.c
 
 
 def cpfad(name):
@@ -152,7 +156,7 @@ class Welt:
             self.symadr.setdefault(n[:8], a)
             self.symquelle.setdefault(n[:8], "Karte")
         self._messen()
-        for z in open(os.path.join(WURZEL, "kernel", "karte", "adressen.txt")):
+        for z in open(pfade.ort("kernel", "karte", "adressen.txt")):
             q = z.split()
             if len(q) == 2 and not z.startswith("#"):
                 self.symadr.setdefault(q[0], int(q[1], 16))
@@ -705,7 +709,7 @@ def natuerlich(welt, arbeit, a):
     q, absnamen = nat_quellen(welt, arbeit)
     print("natuerlicher Bau: %d Dateien, %d Byte; absolute Symbole: %s" % (len(q), sum(len(v) for v in q.values()),
                                                                           " ".join("%s=%04X" % x for x in absnamen)))
-    mk = os.path.join(WURZEL, "userspace", "make")
+    mk = pfade.ort("userspace", "make")
     q["make"] = open(os.path.join(mk, "make.bin"), "rb").read()
     q["make.fileinfo"] = open(os.path.join(mk, "make.bin.fileinfo"), "r").read()
     if a.nur_plan:
@@ -805,7 +809,7 @@ def main(argv=None):
     if a.xcc:
         if a.c2modell:
             sys.exit("--xcc replaces --c2modell")
-        wz = os.path.join(WURZEL, "userspace")
+        wz = pfade.ort("userspace")
         os.environ["XCC_BIN"] = os.path.join(wz, "cc", "work", "bau", "xcc_c2_s.bin")
         os.environ["C2X_BIN"] = os.path.join(wz, "c2", "work", "bau", "c2xk_c2.bin")
         os.environ["XCC_FLAGS"] = "K"

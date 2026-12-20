@@ -7,6 +7,10 @@ with the model tools/plus/fpmodell.py.  Host only, fast; exit 77 / pytest skip w
 
 The harness emulates copyin/copyout like kernel/plus/low.s (word copies, bit 0 ignored, -1 on a fault, scratch registers scrambled).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import subprocess
@@ -19,7 +23,7 @@ sys.path.insert(0, HIER)
 import emu  # noqa: E402
 import fpmodell as M  # noqa: E402
 
-QUELLE = os.path.join(REPO, "kernel", "plus", "fpemu.s")
+QUELLE = pfade.ort("kernel", "plus", "fpemu.s")
 HARNESS = os.path.join(HIER, "fpharness.cpp")
 IP, RP, UFP = 0x4000, 0xF000, 0xFD5C
 SIG = {0: "ok", 4: "SIGINS", 8: "SIGFPT", 10: "SIGBUS"}

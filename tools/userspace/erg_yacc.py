@@ -8,6 +8,10 @@ For every NAME the file userspace/ergaenzung/NAME/NAME.y (V7 text, unchanged) is
 (cd /tmp; yacc NAME.y with /v7/lib/yaccpar; y.tab.c -> NAME.c); NAME.c is stored behind a header comment.
 Same method as tools/userspace/vmake_gram.py (doc/userspace/erg_e3b.md), which handles gram.y of vmake.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import sys
 
@@ -16,7 +20,6 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import uspace as U   # noqa: E402
 
-ERG = os.path.join(U.REPO, "userspace", "ergaenzung")
 KOPF = ("/* %s.c: GENERATED from %s.y (V7 text, unchanged) by the MUTOS V7-yacc (userspace/ergaenzung/yacc, size class SMALL)\n"
         "   in the emulator guest: cd /tmp; yacc %s.y; y.tab.c -> %s.c.  Regenerate: tools/userspace/erg_yacc.py %s.\n"
         "   Not V7 source text, not edited by hand. */\n")
@@ -24,7 +27,7 @@ KOPF = ("/* %s.c: GENERATED from %s.y (V7 text, unchanged) by the MUTOS V7-yacc 
 
 def verz(d):
     """DIR below userspace/ergaenzung, or a repository path given as userspace/PROG (e.g. userspace/cpp/cpy for plan 52 W2)."""
-    return os.path.join(U.REPO, d) if d.startswith("userspace/") else os.path.join(ERG, d)
+    return pfade.ort(d) if d.startswith("userspace/") else pfade.ort("userspace", "ergaenzung", d)
 
 
 def main(namen):
@@ -39,7 +42,7 @@ def main(namen):
         import gast_as
         import erg
         yb = erg.bereitstellen("yacc")      # checked-in build fertig/yacc.bin when current, else guest build
-        q = {"bin/yacc": open(yb, "rb").read(), "lib/yaccpar": open(os.path.join(ERG, "yacc", "yaccpar"), "rb").read()}
+        q = {"bin/yacc": open(yb, "rb").read(), "lib/yaccpar": open(pfade.ort("userspace", "ergaenzung", "yacc", "yaccpar"), "rb").read()}
         befehle = ["cd /v7"]
         rueck = []
         for n in namen:

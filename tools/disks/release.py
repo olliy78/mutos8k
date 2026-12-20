@@ -16,6 +16,10 @@ checked-in builds of the V7 additions are current, see tools/userspace/erg.py) a
 hochladen only prints the `gh release create` command unless --wirklich is given, and it refuses sets that were not built with
 --neu-bauen from a clean, committed tree.  Uploading publishes the images (the repository is public): the owner decides.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import datetime
 import hashlib
@@ -28,9 +32,9 @@ import zipfile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HIER))
-GEBAUT = os.path.join(REPO, "disks", "gebaut")
-ORIGINAL = os.path.join(REPO, "disks", "original")
-RELEASE = os.path.join(REPO, "disks", "release")
+GEBAUT = pfade.ort("disks", "gebaut")
+ORIGINAL = pfade.ort("disks", "original")
+RELEASE = pfade.ort("disks", "release")
 P = "a5120_mutos8000_"
 
 

@@ -8,6 +8,7 @@ of the formatted + made disk (read by the emulator's DiskTool, not only by mutos
  * MFM (5.25"): type 1 (77 x 26x128), type 2 (track 0 26x128, 1..76 8x512), type 3 (WEGA 80 x 2 x 9x512)
  * FM (8"): type 1, type 2
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -27,7 +28,7 @@ import emu  # noqa: E402
 import gast_as  # noqa: E402
 
 gast = pytest.mark.gast
-FORMAT_BIN = PROJECT_ROOT / "userspace" / "ergaenzung" / "format" / "fertig" / "format.bin"
+FORMAT_BIN = pfade.pfad("userspace", "ergaenzung", "format", "fertig", "format.bin")
 
 
 def _need():

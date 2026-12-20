@@ -2,6 +2,7 @@
 doc/werkzeugkette/objformat.md): a.out-/Archivformat der MUTOS-Werkzeuge lesen und bytegleich
 zurueckschreiben, Symbole, Signatursuche (Gegenprobe am gelinkten bin/ld, Kernel mutos_1216)."""
 
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import subprocess
 import sys
 import zipfile
@@ -11,7 +12,7 @@ import pytest
 from conftest import PROJECT_ROOT
 
 KERNEL_DIR = PROJECT_ROOT / "tools" / "kernel"
-DISKS = PROJECT_ROOT / "disks" / "original"
+DISKS = pfade.pfad("disks", "original")
 
 sys.path.insert(0, str(KERNEL_DIR))
 import objformat as O          # noqa: E402

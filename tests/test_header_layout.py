@@ -5,13 +5,14 @@ The headers follow the V7 text (unions b_un, i_un, f_un ...), but the layout is 
 everything but char aligned to 2) computes the offsets; the expected values below are the measured ones.
 No emulator needed.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import re
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-H = ROOT / "kernel" / "h"
+H = pfade.pfad("kernel", "h")
 
 BASE = {"char": 1, "short": 2, "int": 2, "unsigned": 2, "long": 4}
 

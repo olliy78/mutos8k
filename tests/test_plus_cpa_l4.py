@@ -4,6 +4,7 @@ Host: the rings RING1/RING2 of mutoscpa (512 bytes, aligned to 200H, 16-bit poin
 Guest (`gast`, K1520_PLUS_KERNEL, emulator project): bursts of 64 / 200 / 448 characters at 9600 baud into tty1 (X6) and tty2 (X5), raw mode without echo,
 read by `dd`: no character is dropped by the ring (V_VERLUST unchanged, pushed == burst).  Red with the mutoscpa of the previous state (ring of 40 slots).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import subprocess
@@ -19,7 +20,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "disks"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 
 gast = pytest.mark.gast
-SRC = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac"
+SRC = pfade.pfad("mutos_io", "cpa", "src", "mutoscpa.mac")
 VORHER = "04dab84"       # state before the L4 ring change
 
 
@@ -46,7 +47,7 @@ def _marken():
     if emu.fehlt():
         pytest.skip("emulator project missing")
     import importlib.util as U
-    sp = U.spec_from_file_location("cpab", str(PROJECT_ROOT / "mutos_io" / "cpa" / "build.py"))
+    sp = U.spec_from_file_location("cpab", str(pfade.pfad("mutos_io", "cpa", "build.py")))
     b = U.module_from_spec(sp)
     sp.loader.exec_module(b)
     return b.marken()
@@ -231,7 +232,7 @@ def test_datei_64k_beide_richtungen_8n1_rtscts(tmp_path):
         pytest.skip("emulator project missing")
     import seriell_datei as D
     import seriell_lauf as S
-    com = D.com_8n1((PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").read_bytes())
+    com = D.com_8n1((pfade.pfad("mutos_io", "cpa", "m8kboot.com")).read_bytes())
     try:
         erg = D.uebertragen(str(tmp_path / "d"), _kern3(), com)
     except S.Fehlt as e:

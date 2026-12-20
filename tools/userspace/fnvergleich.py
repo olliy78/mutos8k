@@ -22,11 +22,14 @@
 Listings: userspace/PROG/work/PROG.lst (original) and work/bau/neu_x_a/neu_x.lst (build, written by `pipeline.py vergleich PROG --ist neu_x`).
 Operands that look like addresses are masked (>= 0x4800 for as; adjust LIMIT for other programs).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import difflib
 import glob
 import os
 import re
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 LIMIT = {"as": 0x4800, "c1": 0x7000, "adb": 0x4000}          # first value treated as an address
@@ -39,14 +42,14 @@ def listing(path):
 
 
 def paths(prog):
-    w = os.path.join(ROOT, "userspace", prog, "work")
+    w = pfade.ort("userspace", prog, "work")
     var = os.environ.get("FNV_VAR", "neu_x")
     b = os.path.join(w, "bau", var + "_a", var + ".lst")
     if os.path.exists(b + ".relist") and os.path.getmtime(b + ".relist") >= os.path.getmtime(b):
         b += ".relist"
     o = os.path.join(w, prog + ".lst")
     if not os.path.exists(o):       # adb: the original listing is checked in next to the sources
-        o = os.path.join(ROOT, "userspace", prog, prog + ".lst")
+        o = pfade.ort("userspace", prog, prog + ".lst")
     return o, b
 
 
@@ -102,7 +105,7 @@ def entfalschen(prog):
 def relist(prog, lo, hi):
     sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
     import uspace
-    d = os.path.join(ROOT, "userspace", prog, "work", "bau", "neu_x_a")
+    d = pfade.ort("userspace", prog, "work", "bau", "neu_x_a")
     k = open(os.path.join(d, "neu_x.k")).read()
     kp = os.path.join(d, "neu_x.k.relist")
     for _ in range(50):
@@ -163,7 +166,7 @@ def fdiff(o, b, fo, limit, show):
 def tabelle(prog, o, b, ohne):
     """A1: per-function table original <-> build (see the module docstring)."""
     zeilen = []
-    for l in open(os.path.join(ROOT, "userspace", prog, "v7zuordnung.txt")):
+    for l in open(pfade.ort("userspace", prog, "v7zuordnung.txt")):
         f = l.split()
         if f and re.match(r"^[0-9A-F]{4}$", f[0]) and len(f) >= 4:
             zeilen.append((int(f[0], 16), int(f[1]), f[2], f[2].split(":")[0][:-2] if ":" in f[2] else ("opset" if f[3] == "eigen" else f[3])))
@@ -222,7 +225,7 @@ def tabelle(prog, o, b, ohne):
     # A3: the instruction key masks jump targets and addresses, so two case blocks that swap their targets stay `G` (exform: 'w' and 'W' went to the
     # octal blocks).  Word check over all paired functions of equal size: every differing word must be a relocation (orig - built is one of the few
     # constant shifts: code before/after the missing module, data, bss); a delta that occurs <= 3 times is listed with its function.
-    ro = os.path.join(ROOT, "userspace", prog, "work", prog + ".raw")
+    ro = pfade.ort("userspace", prog, "work", prog + ".raw")
     rb = os.path.join(os.path.dirname(paths(prog)[1]), os.environ.get("FNV_VAR", "neu_x") + ".raw")
     if os.path.isfile(ro) and os.path.isfile(rb):
         raw_o, raw_b = open(ro, "rb").read(), open(rb, "rb").read()
@@ -259,7 +262,7 @@ def main(argv):
         import uspace
         d = argv[3]
         src = {os.path.basename(f)[:-2]: open(f, encoding="latin-1").read() for f in sorted(glob.glob(os.path.join(d, "*.c")))}
-        hdr = {os.path.basename(f): open(f, "rb").read() for f in glob.glob(os.path.join(ROOT, "userspace", prog, "*.h"))}
+        hdr = {os.path.basename(f): open(f, "rb").read() for f in glob.glob(pfade.ort("userspace", prog, "*.h"))}
         xa = None
         if "--xcc" in argv:       # W7w: compile with xcc and the program's c2x letters (as the modules of `bau PROG --xcc` with rule sites)
             import pipeline

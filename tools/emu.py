@@ -94,7 +94,8 @@ def cpm_bau():
 
 def mutos_disk(name):
     """Finished guest disk file name `name`: disks/gebaut first, else the emulator's disks/gebaut."""
-    p = os.path.join(repo(), "disks", "gebaut", name)
+    import pfade      # tools/ is this directory
+    p = pfade.ort("disks", "gebaut", name)
     if os.path.isfile(p):
         return p
     e = emulator()

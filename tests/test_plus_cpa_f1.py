@@ -4,6 +4,7 @@ Fast: the source assembles (needs the tool chain), the parameters of the formats
 Guest (`gast`): MFM 9 x 512 on two cylinders (rest untouched), MFM 26 x 128 on all 77 cylinders: `disk verify` without CRC error,
 `measure` shows the new geometry, the other cylinders keep their format.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -26,8 +27,8 @@ def _need():
 
 def test_block_gleich_mutoscpa():
     """The track writer of the test program is the block FMTRK of mutoscpa.mac (build.py --check checks the same)."""
-    q = (PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac").read_text(encoding="ascii")
-    i = (PROJECT_ROOT / "versuche" / "plus_cpa" / "fmtrk.inc").read_text(encoding="ascii")
+    q = (pfade.pfad("mutos_io", "cpa", "src", "mutoscpa.mac")).read_text(encoding="ascii")
+    i = (pfade.pfad("versuche", "plus_cpa", "fmtrk.inc")).read_text(encoding="ascii")
     a, e = "; ==== FMTRK BEGIN", "; ==== FMTRK END ===="
     assert q[q.index(a):q.index(e)] == i[i.index(a):i.index(e)]
 

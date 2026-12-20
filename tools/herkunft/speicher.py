@@ -15,6 +15,10 @@ Examples (SCR = scratchpad with the unpacked trees):
   python3 -I tools/herkunft/speicher.py cmp --ref v7=original/unix-v7/usr/sys/sys:original/unix-v7/usr/sys/dev \
         --ref wega=SCR/h6_wega/P8000/WEGA/src/uts/sys:SCR/h6_wega/P8000/WEGA/src/uts/dev --ref lsx=SCR/h7/x/lsx_usr
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import difflib
 import importlib.util
@@ -108,7 +112,7 @@ def cmd_inv(a):
             if not rp.exists():
                 print("%-9s missing %s" % (vn, rp))
                 continue
-            mfs = cache.setdefault(mf, funcmap(REPO / "kernel/c" / mf))
+            mfs = cache.setdefault(mf, funcmap(pfade.pfad("kernel/c") / mf))
             rfs = cache.setdefault(str(rp), funcmap(rp))
             if vn not in rfs or mn not in mfs:
                 print("%-9s not found" % vn)
@@ -126,7 +130,7 @@ def cmd_inv(a):
 def cmd_snip(a):
     total = 0
     for f, s, e, lab in SNIPS:
-        lines = (REPO / "kernel/c" / f).read_text(encoding="latin-1").splitlines()[s - 1:e]
+        lines = (pfade.pfad("kernel/c") / f).read_text(encoding="latin-1").splitlines()[s - 1:e]
         toks, _ = H.tokenize("\n".join(lines))
         n = len([t for t in toks if not t.pp])
         total += n
@@ -140,7 +144,7 @@ def cmd_cmp(a):
     names = ["%s" % r.label for r in refs]
     print("%-9s %5s  %s" % ("function", "tok", "  ".join("%-8s" % n for n in names)))
     for vf, vn, mf, mn, kl in ROWS:
-        src = cache.setdefault(mf, H.Source(str(REPO / "kernel/c" / mf)))
+        src = cache.setdefault(mf, H.Source(str(pfade.pfad("kernel/c") / mf)))
         f = {x.name: x for x in src.funcs}.get(mn)
         if not f:
             continue
@@ -161,7 +165,7 @@ def cmd_total(a):
             fn += len(s.funcs)
             n += sum(len(absn(f)) for f in s.funcs)
         return fn, n
-    print("MUTOS kernel/c          functions/tokens:", tot(REPO / "kernel/c"))
+    print("MUTOS kernel/c          functions/tokens:", tot(pfade.pfad("kernel/c")))
     print("V7 usr/sys/sys          functions/tokens:", tot(REPO / "original/unix-v7/usr/sys/sys"))
     print("V7 usr/sys/dev          functions/tokens:", tot(REPO / "original/unix-v7/usr/sys/dev"))
 

@@ -1,6 +1,7 @@
 """Plan 62 O0: size inventory of the plus kernel (tools/plus/kopt_zaehlen.py) on the kernel corpus tests/data/hostc2/kernel_plus.tar.gz.
 Host only.  The counters are checked on small constructed assembler modules; the corpus run needs gcc -m32 (host c2), the check of the
 length model against the guest-built kernel needs disks/gebaut/mutos_1216.plus-l1o (not committed)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import hashlib
 import os
 import subprocess
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kopt_korpus  # noqa: E402
 import kopt_zaehlen as K  # noqa: E402
 
-BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-l1o")
+BINAER = pfade.ort("disks", "gebaut", "mutos_1216.plus-l1o")
 BINAER_SHA = "1a60997c6e6ee39846b7b863d8060382421273eb319d64bdbe9f1fec9a08c65f"
 
 

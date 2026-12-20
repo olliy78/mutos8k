@@ -11,6 +11,7 @@ C3.4 (fast): the keyboard comes through BIOS CONST/CONIN in ISR_TAKT, nothing re
 C3.4 (`gast`, ~10 min each): operation run (login, ls -l /, writes, control keys, 200 keys under load), second run reads the files back,
 disk change in operation.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -19,9 +20,9 @@ import pytest
 
 from conftest import PROJECT_ROOT
 
-SRC = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac"
+SRC = pfade.pfad("mutos_io", "cpa", "src", "mutoscpa.mac")
 STKBOT = int(re.search(r"^STKBOT\s+EQU\s+0([0-9A-F]+)H", SRC.read_text(encoding="ascii"), re.M).group(1), 16)   # lower end of the stack (plan 57 F2)
-DBG = PROJECT_ROOT / "versuche" / "dbg"
+DBG = pfade.pfad("versuche", "dbg")
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))

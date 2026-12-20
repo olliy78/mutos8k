@@ -7,6 +7,7 @@
    copied with PIO B 38H/3CH pairs, U8001 in reset (not started) when mutos_io is entered.
 
 Skipped without the emulator project or the CP/M tool chain (exit 77 of the build script)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import re
 import subprocess
 import sys
@@ -16,10 +17,10 @@ import pytest
 import emu
 from conftest import PROJECT_ROOT, EMU_ROOT, emu_tool_path
 
-UDOS = PROJECT_ROOT / "mutos_io" / "udos"
+UDOS = pfade.pfad("mutos_io", "udos")
 DISKTOOL = emu_tool_path("k1520disktool")
 BOOT = (EMU_ROOT / "disks" / "a5120_16_MUTOS" / "a5120_mutos8000_boot_udos_k5601.hfe") if EMU_ROOT else None
-SCRIPT = PROJECT_ROOT / "versuche" / "dbg" / "load16_ablauf.dbg"
+SCRIPT = pfade.pfad("versuche", "dbg", "load16_ablauf.dbg")
 EMLOG = PROJECT_ROOT / "out" / "load16_emlog.txt"
 
 pytestmark = pytest.mark.gast

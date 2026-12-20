@@ -5,6 +5,10 @@ Aufruf (Repo-Wurzel):  python3 -I tools/kernel/struktur.py ABBILD [ausgabeordner
 Schreibt textpool.txt und funktionen.txt.  Voraussetzung: build/z8kdis (vorher tools/dev.sh tool z8kdis --help) und karte.txt.
 Alles daraus ist Messung am Abbild (belegt, soweit Code durch den Lauf bestaetigt, sonst statisch erreicht).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os, re, subprocess, sys, collections
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -12,14 +16,14 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.dirname(HIER))
 import emu  # noqa: E402  (tools/emu.py)
 WURZEL = emu.repo()
-ABDECKUNG = os.path.join(WURZEL, "kernel", "abdeckung")
+ABDECKUNG = pfade.ort("kernel", "abdeckung")
 ZEILE = re.compile(r"^([0-9A-F]{4})  ((?:[0-9A-F]{2,4} ?)+) +(\S+)\s*(.*)$")
 
 def main():
     bild = sys.argv[1]
     aus = sys.argv[2] if len(sys.argv) > 2 else ABDECKUNG
     d = open(bild, "rb").read()
-    lst = subprocess.run([emu.binary("z8kdis"), "--karte", os.path.join(WURZEL, "kernel", "karte", "karte.txt"), bild],
+    lst = subprocess.run([emu.binary("z8kdis"), "--karte", pfade.ort("kernel", "karte", "karte.txt"), bild],
                          capture_output=True, text=True, check=True).stdout
     zeilen = []
     for z in lst.splitlines():

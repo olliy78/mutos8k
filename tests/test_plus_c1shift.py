@@ -4,6 +4,7 @@ Host: the source carries the switch.  Guest (`gast`): the program of fpanw.shl_q
 1L << c folded by c1, counts 32/33/40, int shifts by 15/16/17) compiled and run with the fixed c1 (GREEN: all 164 lines as expected) and with the shipped
 c1 (RED: exactly the 16 lines Lc 17..31 and E32 differ).
 The fixed c1 is built by `python3 -I tools/plus/ffltpr.py c1 --arbeit work/c1shift` (stage2.bin; ~40 min)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import pathlib
 import sys
@@ -20,7 +21,7 @@ ARB = ROOT / "work" / "c1shift" / "t"
 
 
 def test_c12_hat_den_schalter():
-    t = (ROOT / "userspace" / "c1" / "c12.c").read_text(encoding="latin-1")
+    t = (pfade.pfad("userspace", "c1", "c12.c")).read_text(encoding="latin-1")
     assert "C1_NO_SHLFIX" in t and t.isascii()
 
 

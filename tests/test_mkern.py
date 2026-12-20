@@ -7,6 +7,7 @@
    disk: mutos_1216 read back with the DiskTool == the kernel, `k1520disktool check --full` clean.
 
 Skipped (exit 77 / pytest skip) without the emulator project or the CP/M tool chain."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -15,7 +16,7 @@ import pytest
 
 from conftest import PROJECT_ROOT
 
-MKERN = PROJECT_ROOT / "mutos_io" / "mkern"
+MKERN = pfade.pfad("mutos_io", "mkern")
 
 pytestmark = pytest.mark.gast
 

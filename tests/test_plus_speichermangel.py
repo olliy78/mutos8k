@@ -1,5 +1,6 @@
 """Plan 53 B2a step 1: doc/plus/speichermangel.md lists exactly the heap call sites that tools/plus/speichermangel.py finds
 (file:line, one table row each).  Host only, fast.  After a change of line numbers in a listed source, update the table."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -8,7 +9,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import speichermangel  # noqa: E402
 
-DOC = os.path.join(ROOT, "doc", "plus", "speichermangel.md")
+DOC = pfade.ort("doc", "plus", "speichermangel.md")
 
 
 def _doc_keys():

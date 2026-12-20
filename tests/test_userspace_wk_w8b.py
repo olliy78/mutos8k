@@ -5,6 +5,7 @@ Host parts (skip without the shipped disks / emulator):
 * the five A members have compiler-output/instruction sources (no data-word text), the variant `asx` differs from `as` only by the define.
 The guest build itself (`w9d.py libc` + `vergleich`) is the round-trip proof; it takes about 25 minutes and is not run here.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import sys
 
@@ -17,7 +18,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
 import objformat as O  # noqa: E402
 import uspace as U  # noqa: E402
 
-LIBC = PROJECT_ROOT / "userspace" / "libc"
+LIBC = pfade.pfad("userspace", "libc")
 
 
 @pytest.fixture(scope="module")
@@ -52,7 +53,7 @@ def test_a_members_are_instruction_sources():
 
 
 def test_asx_is_as_plus_one_define():
-    t = (PROJECT_ROOT / "userspace" / "as" / "as_ini.c").read_text()
+    t = (pfade.pfad("userspace", "as", "as_ini.c")).read_text()
     assert "#ifdef ASX" in t and "sectab[2].se_pc" in t     # ~f rule (W8b); the W8c section-symbol rule is in the same variant
 
 

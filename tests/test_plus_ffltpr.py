@@ -3,6 +3,7 @@ Host (fast): the stub source, the archive writer (stub right behind doprnt.o), a
 (without the stub every printf user pulls fltpr/gcvt/ecvt/modf, with it none).
 Guest (`gast`): the same program linked against the shipped libc.a and against the archive with the stub: output of the int formats identical, text 1364 B smaller
 (1374 B of the real float output minus the 10-B stub), no _ecvt/_gcvt/_modf/sign/decpt in the symbol table; the argument of %f is consumed (the following %d is right) and '?' printed."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -17,8 +18,8 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import ffltpr as F   # noqa: E402
 import objformat as O  # noqa: E402
 
-SRC = PROJECT_ROOT / "userspace" / "libc" / "ffltpr.s"
-FLTPR = PROJECT_ROOT / "userspace" / "libc" / "fltpr.s"
+SRC = pfade.pfad("userspace", "libc", "ffltpr.s")
+FLTPR = pfade.pfad("userspace", "libc", "fltpr.s")
 SPARUNG = 1374 - 10      # measured plan 63 (fltpr 320 + ecvt 602 + gcvt 418 + modf 34) minus the 10-B stub
 
 

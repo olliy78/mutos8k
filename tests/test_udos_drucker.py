@@ -4,6 +4,7 @@
 2. the checked-in .bin == the file of the same name on the original boot disk (k1520disktool get)
 
 Skipped without the emulator project or the CP/M tool chain (exit 77 of the build script)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import subprocess
 import sys
 
@@ -11,7 +12,7 @@ import pytest
 
 from conftest import PROJECT_ROOT, EMU_ROOT, emu_tool_path
 
-UDOS = PROJECT_ROOT / "mutos_io" / "udos"
+UDOS = pfade.pfad("mutos_io", "udos")
 DISKTOOL = emu_tool_path("k1520disktool")
 BOOT = (EMU_ROOT / "disks" / "a5120_16_MUTOS" / "a5120_mutos8000_boot_udos_k5601.hfe") if EMU_ROOT else None
 

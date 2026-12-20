@@ -8,6 +8,10 @@ tests/data/hostc2/kernel_plus.tar.gz (members NAME.s0, FLAGS = the cc line of ev
 
   timeout -k 30 1800 python3 -I tools/plus/kopt_korpus.py --arbeit /tmp/mplus/o0/korpus        (exit 77 without the emulator)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import gzip
 import hashlib
@@ -24,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import basis  # noqa: E402
 
 G, gast_as, gastlauf = basis.G, basis.gast_as, basis.gastlauf
-PLUS = os.path.join(G.WURZEL, "kernel", "plus")
+PLUS = pfade.ort("kernel", "plus")
 KORPUS = os.path.join(G.WURZEL, "tests", "data", "hostc2", "kernel_plus.tar.gz")
 DISKS = 3
 
@@ -95,9 +99,9 @@ def herkunft(flags, s0):
     """text of the member ORIGIN"""
     def git(*a):
         return subprocess.run(["git", "-C", G.WURZEL] + list(a), capture_output=True, text=True).stdout.strip()
-    pfade = ["kernel/c", "kernel/conf", "kernel/h", "kernel/plus"]
+    orte = [os.path.relpath(pfade.ort(p), pfade.REPO) for p in ("kernel/c", "kernel/conf", "kernel/h", "kernel/plus")]
     z = ["kernel corpus of plan 62 O0: c1 output of the C modules of the mutos-plus kernel",
-         "source state: commit %s%s" % (git("rev-parse", "HEAD"), " (kernel sources modified)" if git("status", "--porcelain", *pfade) else ""),
+         "source state: commit %s%s" % (git("rev-parse", "HEAD"), " (kernel sources modified)" if git("status", "--porcelain", *orte) else ""),
          "built with: timeout -k 30 1800 python3 -I tools/plus/kopt_korpus.py --arbeit DIR",
          "in the guest: cc -S <FLAGS without -O> /mnt/MOD.c (shipped cc/c0/c1 of the MUTOS disks)", "",
          "module  source-sha256  c1-bytes"]

@@ -10,6 +10,10 @@ Used by tools/plus/kregress.py.  The host extractors (`host` field of the catalo
   ctx = {"arbeit": job folder, "log": debugger log of the first boot, "log2": of the second boot or None, "dirs": folders of the boots,
          "wurzel": disk type of the root, "wurzel_img": path of the root image used instead of root.hfe or None, "job": job name}
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import hashlib
 import json
 import os
@@ -29,7 +33,7 @@ import kregress_katalog as kat  # noqa: E402
 import seg0karte  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
-FERTIG_DIR = os.path.join(WURZEL, "userspace", "kregress", "fertig")
+FERTIG_DIR = pfade.ort("userspace", "kregress", "fertig")
 FRIST = 20_000_000_000
 EVICT = "cat\\s/usr/lib/libc.a>/dev/null;"      # typed before the marker of a floppy change: reads the buffers of /mnt out of the cache (see skript_flicken)
 
@@ -89,7 +93,7 @@ def bereitstellen(arbeit, tests):
         for pf in t["fertig"]:
             d[pf] = open(os.path.join(FERTIG_DIR, pf + ".bin"), "rb").read()
         for pf, rel in t["extern"].items():
-            d[pf] = open(os.path.join(WURZEL, rel), "rb").read()
+            d[pf] = open(pfade.ort(rel), "rb").read()
     fehlt = sorted(brauch - set(d))
     if fehlt:
         raise SystemExit("files not available for the source disk: %s" % " ".join(fehlt))

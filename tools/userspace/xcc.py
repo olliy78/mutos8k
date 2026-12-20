@@ -5,6 +5,10 @@
                             (md5 in userspace/cc/tokens.md5); exit 1 on a difference
   xcc.py demo XCCBIN C2XBIN               guest session: install c2x + xcc, compare xcc -S -O -X<flags> with c2gegen's c2x run, xcc -O with cc -O
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import hashlib
 import os
 import re
@@ -16,7 +20,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import uspace as U   # noqa: E402
 
-CCDIR = os.path.join(U.REPO, "userspace", "cc")
+CCDIR = pfade.ort("userspace", "cc")
 CC_BASE_REV = "4a695c9"     # last commit before the XCC code: the byte-identical cc reconstruction (W13)
 HEADERS = ("stdio.h", "ctype.h", "signal.h")
 

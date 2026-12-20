@@ -10,6 +10,7 @@ Guest (`gast`, emulator + CP/M tool chain + the plain CP/A disk of the emulator 
  - test_typ3_8zoll_abgelehnt: type 3 on unit 2 in the 8" drive is refused by the check of the root disk (K8), nothing starts.
 ACHT_ARBEIT=<dir> keeps the work files below that directory.  Tests with the mutos-plus kernel need K1520_PLUS_KERNEL=<file>.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -32,7 +33,7 @@ import gast_as  # noqa: E402
 from test_plus_cpa_lader import markiert  # noqa: E402
 
 gast = pytest.mark.gast
-SYS = PROJECT_ROOT / "mutos_io" / "cpa" / "system"
+SYS = pfade.pfad("mutos_io", "cpa", "system")
 
 
 def _arbeit(tmp_path, name):
@@ -95,7 +96,7 @@ def test_konfig_com():
     i = cpa_acht._block(com)
     b = com[i:i + 128]
     assert sum(b) % 256 == 0 and b[31:35] == bytes([1, 2, 0, 3]) and b[36:40] == bytes([1, 1, 3, 1])
-    assert len(com) == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").stat().st_size
+    assert len(com) == (pfade.pfad("mutos_io", "cpa", "m8kboot.com")).stat().st_size
 
 
 # ------------------------------------------------------------------------------------------ guest

@@ -16,6 +16,10 @@ Profile `o` (doc/plus/compilerprofile.md section 1) = the guest `cc -O -s` with 
 no byte-identity rewriting).  The c2 is put onto a COPY of the usr disk (`gast_as.disk` is redirected, the files in disks/ stay untouched).
 Exit 0 = all built, 1 = at least one program failed, 77 = emulator or disks missing.  Doc: doc/plus/basisbau_o.md.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import concurrent.futures
 import os
@@ -53,7 +57,7 @@ def programme(nur=None):
 def quellgroesse(name):
     """Bytes of the source (file or all *.c of the directory)."""
     q = P.PROGRAMME[name][2]
-    p = q if os.path.isabs(q) else os.path.join(WURZEL, q)
+    p = q if os.path.isabs(q) else pfade.ort(q)
     if os.path.isdir(p):
         return sum(os.path.getsize(os.path.join(p, f)) for f in os.listdir(p) if f.endswith((".c", ".s")))
     return os.path.getsize(p) if os.path.isfile(p) else 0
@@ -192,7 +196,7 @@ def cmd_libc(a):
     ar = os.path.abspath(a.arbeit)
     ld = os.path.join(ar, "libc")
     os.makedirs(ld, exist_ok=True)
-    quelle = open(os.path.join(WURZEL, "userspace", "libc", "sbrk.s"), "rb").read()
+    quelle = open(pfade.ort("userspace", "libc", "sbrk.s"), "rb").read()
     # the same command line as wk_w8.py sbau (the shipped members were built that way)
     bef = ["cd /tmp;>asm.out;as -u /mnt/sbrk.s >sbrk.err 2>&1;cat asm.out >sbrk.o;cd /mnt"]
     t0 = time.time()

@@ -9,6 +9,7 @@ Guest (`gast`), over CP/A:
    the same disk; a type 1 root and a boot without the table keep swplo 250 / nswap 244.
 K65_ARBEIT=<dir> keeps the work files below that directory.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -63,7 +64,7 @@ def test_wurzeldiskette(tmp_path):
 # -------------------------------------------------------------------------- loader: marker
 
 def _k62c():
-    datei = os.environ.get("K1520_K62C_KERNEL") or str(PROJECT_ROOT / "disks" / "gebaut" / "mutos_1216.plus-k62c")
+    datei = os.environ.get("K1520_K62C_KERNEL") or str(pfade.pfad("disks", "gebaut", "mutos_1216.plus-k62c"))
     if not os.path.isfile(datei):
         pytest.skip("K6.2c kernel not there")
     with open(datei, "rb") as f:

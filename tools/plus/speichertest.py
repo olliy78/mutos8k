@@ -11,6 +11,10 @@
 A case: program (pipeline.PROGRAMME name or userspace/ergaenzung folder), K, script (sh, cwd /tmp, the program is $P), check(output) -> bool.
 Exit 0 = every case red/green as required, 1 = not, 77 = emulator or disks missing.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import concurrent.futures
 import os
@@ -77,14 +81,14 @@ def quellen(fa):
     if art == "pipe":
         _pl, _pf, q, h = P.info(n)
         dat, koepfe = P.quelle_lesen(q)
-        pfad = os.path.join(WURZEL, q)
+        pfad = pfade.ort(q)
         if not isinstance(dat, dict):
             dat = {os.path.basename(q): dat}
             rel = {os.path.basename(q): q}
         else:
             rel = {f: q + "/" + f for f in dat}
         for hd in h:
-            koepfe[os.path.basename(hd)] = open(os.path.join(WURZEL, hd), "rb").read()
+            koepfe[os.path.basename(hd)] = open(pfade.ort(hd), "rb").read()
         noopt = getattr(dat, "noopt", frozenset())
     else:
         import erg
@@ -103,7 +107,7 @@ def varianten(name, k):
     dat, koepfe, rel = quellen(fa)
     if k is None:       # malloc failures chosen at run time (MFAILAT / MFAILSZ, mfail.c)
         sname, stub = "mfail.c", open(MSTUB, encoding="latin-1").read()
-        koepfe["libmalloc.h"] = open(os.path.join(WURZEL, "userspace", "libc", "malloc.c"), "rb").read()
+        koepfe["libmalloc.h"] = open(pfade.ort("userspace", "libc", "malloc.c"), "rb").read()
     else:               # sbrk fails after the first k growths (sbfail.s)
         sname, stub = "sbfail.s", open(STUB, encoding="latin-1").read().replace("@K@", "%%%04X" % k)
     fix = U.Module(dat)

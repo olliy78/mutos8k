@@ -11,6 +11,10 @@
 
 Run with python3 -I.  The guest session takes minutes: run it in the background with a built-in timeout.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import shutil
@@ -22,8 +26,8 @@ sys.path.insert(0, HIER)
 import uspace as U       # noqa: E402
 import c2gegen as G      # noqa: E402
 
-WORK = os.path.join(U.REPO, "userspace", "as", "work", "gegen")
-LIBC = os.path.join(U.REPO, "userspace", "libc")
+WORK = pfade.ort("userspace", "as", "work", "gegen")
+LIBC = pfade.ort("userspace", "libc")
 
 
 DIAG = {
@@ -70,7 +74,7 @@ def asbefehl(x, quelle):
     return c
 
 
-KERN = os.path.join(U.REPO, "kernel", "asm", "ref")
+KERN = pfade.ort("kernel", "asm", "ref")
 
 
 def lauf(asx, libc_max, progs, kern=(), nodiag=False, only=None, asx2=None):

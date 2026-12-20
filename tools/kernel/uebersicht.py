@@ -11,13 +11,17 @@ Aufruf: python3 -I uebersicht.py KERNEL OBJEKTVERZEICHNIS... [--md]
     kein C      Marke fehlt (noch nicht zurueckgebaut)
     Assembler   Funktion ohne `call csv` (Handassembler, nicht C-erreichbar)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import glob
 import os
 import re
 import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-K = os.path.join(os.path.dirname(os.path.dirname(HIER)), "kernel", "karte")
+K = pfade.ort("kernel", "karte")
 C = HIER
 sys.path.insert(0, C)
 sys.path.insert(0, K)

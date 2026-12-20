@@ -1,4 +1,5 @@
 """Plan 62 O3: profile switch tools/plus/kprofil.py (host part): which lines of mk1/Makefile it rewrites."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -7,7 +8,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kprofil  # noqa: E402
 
-PLUS = os.path.join(ROOT, "kernel", "plus")
+PLUS = pfade.ort("kernel", "plus")
 
 
 def _texte():

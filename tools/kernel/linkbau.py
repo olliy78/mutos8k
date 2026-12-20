@@ -14,6 +14,10 @@ Ablauf (Linux-Seite):
 Aufruf:   python3 -I tools/kernel/linkbau.py [--arbeit DIR] [--nur-quelle] [--schreibe-s] [--verschiebe prf]
 Exit:     0 = bytegleich, 1 = Abweichung/Fehler im Gast, 77 = Hilfsmittel fehlen.   Rechenzeit: Minuten (Hintergrund).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import struct
@@ -27,9 +31,9 @@ import gast_as          # noqa: E402
 import rundlauf_gast    # noqa: E402
 
 WURZEL = gast_as.WURZEL
-KARTE = os.path.join(WURZEL, "kernel", "karte", "karte.txt")
-LINKKARTE = os.path.join(WURZEL, "kernel", "karte", "linkkarte.txt")
-S_ORDNER = os.path.join(WURZEL, "kernel", "asm", "ref")
+KARTE = pfade.ort("kernel", "karte", "karte.txt")
+LINKKARTE = pfade.ort("kernel", "karte", "linkkarte.txt")
+S_ORDNER = pfade.ort("kernel", "asm", "ref")
 KERNEL_GROESSE = rundlauf_gast.KERNEL_GROESSE
 
 

@@ -4,6 +4,10 @@ Guest to host: `cat /mnt/daten` into the raw tty.  Host to guest: the host sends
 guest holds RTS), `dd bs=1 count=N` writes it to /tmp, `cmp` compares it with the original on the guest.  The guest side of tty1 needs 8N1 (+ RTS/CTS): the patch block
 of the M8KBOOT.COM handed in (`com`) has WR3/WR4/WR5 of tty1 in bytes 44..46.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import sys
 
@@ -155,6 +159,6 @@ def uebertragen(arbeit, kernel, com, rts=True, io_quelle=None, laenge=LAENGE, ph
 
 if __name__ == "__main__":
     import json
-    com = com_8n1(open(os.path.join(ROOT, "mutos_io/cpa/m8kboot.com"), "rb").read(), "--ohne-rts" not in sys.argv)
+    com = com_8n1(open(pfade.ort("mutos_io/cpa/m8kboot.com"), "rb").read(), "--ohne-rts" not in sys.argv)
     out = uebertragen(sys.argv[1], open(os.environ["K1520_PLUS_KERNEL"], "rb").read(), com, rts=("--ohne-rts" not in sys.argv), phasen=("tx",) if "--nur-tx" in sys.argv else (("rx",) if "--nur-rx" in sys.argv else ("tx", "rx")))
     print(json.dumps({k: v for k, v in out.items() if k != "tx_bytes"}))

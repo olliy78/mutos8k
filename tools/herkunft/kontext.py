@@ -6,6 +6,10 @@ Uses tools/herkunft/herkunft.py (tokenizer, level abs).  Run with `python3 -I`. 
   inv  [--ref LABEL=DIR ...]   token diff per function (reference tokens, equal, deleted, inserted) against V7 (original/unix-v7/usr/sys)
                                and further trees; DIR is the directory that contains sys/ (e.g. .../h6_hippe_eff, .../WEGA/src/uts)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import difflib
 import importlib.util
@@ -82,7 +86,7 @@ def cmd_inv(a):
             rp = root / rf
             if not rp.exists():
                 continue
-            mfs = cache.setdefault(mf, funcmap(REPO / "kernel/c" / mf))
+            mfs = cache.setdefault(mf, funcmap(pfade.pfad("kernel/c") / mf))
             rfs = cache.setdefault(str(rp), funcmap(rp))
             if rn not in rfs or mn not in mfs:
                 print("%-10s %-8s | not found" % (mn, grp))
@@ -108,7 +112,7 @@ def cmd_cmp(a):
         if mn in seen:
             continue
         seen.add(mn)
-        src = cache.setdefault(mf, H.Source(str(REPO / "kernel/c" / mf)))
+        src = cache.setdefault(mf, H.Source(str(pfade.pfad("kernel/c") / mf)))
         f = {x.name: x for x in src.funcs}.get(mn)
         if not f:
             continue

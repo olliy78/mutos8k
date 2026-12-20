@@ -3,6 +3,7 @@
 (2) the preprocessed source of each variant contains a group's code exactly when the variant has the group,
 (3) the refusal of foreign group letters (xdeny) is in the source for exactly the letters of the missing groups -- except group C2X_ED (W10al2):
     a guard for E in the other variants would change (and grow) every other c2x binary, so E is refused on the host side only (pipeline.xcc_einstellung)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -16,7 +17,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "userspace"))
 
 pytestmark = pytest.mark.skipif(shutil.which("cpp") is None, reason="host cpp missing")
 
-C2DIR = os.path.join(ROOT, "userspace", "c2")
+C2DIR = pfade.ort("userspace", "c2")
 
 
 def _g():

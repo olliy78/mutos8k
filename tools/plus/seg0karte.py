@@ -8,14 +8,17 @@ the limits around them, so that tools and tests do not carry addresses of their 
   reserve(bss_ende, abs_s)      bytes between the end of the BSS and the first fixed object (room for text + data + BSS growth)
 Command line: seg0karte.py   prints the map of the checked-in abs.s.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
-import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 WURZEL = os.path.dirname(os.path.dirname(HIER))
-ABS_S = os.path.join(WURZEL, "kernel", "plus", "abs.s")
-UREG_C = os.path.join(WURZEL, "kernel", "c", "ureg.c")
+ABS_S = pfade.ort("kernel", "plus", "abs.s")
+UREG_C = pfade.ort("kernel", "c", "ureg.c")
 
 TABELLE = 0xEB80          # configuration table of M8KBOOT (kernel/h/m8kc.h), the fixed objects must end below it
 U_ADRESSE = 0xFC00        # live u (outside of the block)
@@ -83,8 +86,8 @@ def wpa_postfach(kern=None):
 
 
 # ---- plan 65 L1: the layout follows the switches of kernel/h/param.h ----------------------------------------------------------------
-PARAM_H = os.path.join(WURZEL, "kernel", "h", "param.h")
-BSS_S = os.path.join(WURZEL, "kernel", "plus", "bss.s")
+PARAM_H = pfade.ort("kernel", "h", "param.h")
+BSS_S = pfade.ort("kernel", "plus", "bss.s")
 ABSEND = 0xE856           # end of the small objects, fixed: `cfree` (E860, 16 byte aligned) follows after a gap of 10 bytes
 CFREE = 0xE860
 # order of the objects in abs.s (ascending addresses within the block: cfreeli .. fdu, nofault.., mapq, mapbusy; rkmbox between lpmbx and fdbuf)

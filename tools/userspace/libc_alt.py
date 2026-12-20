@@ -13,6 +13,10 @@ places exactly like the original.
 Members file: userspace/libc_alt/NAME.members (format in the file header).  Working directory: userspace/libc_alt/work.
 Exit 77 = emulator or disk missing.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import struct
@@ -29,7 +33,7 @@ import objformat as O      # noqa: E402
 import emu                 # noqa: E402
 
 REPO = U.REPO
-LIBDIR = os.path.join(REPO, "userspace", "libc_alt")
+LIBDIR = pfade.ort("userspace", "libc_alt")
 
 
 class Mitglied:
@@ -584,7 +588,7 @@ class Kontext:
         self.name = name
         self.dir = os.path.join(LIBDIR, name)
         self.ms, self.com, self.ext = parse(os.path.join(LIBDIR, name + ".members"))
-        self.arbeit = os.path.join(REPO, "userspace", name, "work")
+        self.arbeit = pfade.ort("userspace", name, "work")
         rawp = os.path.join(self.arbeit, name + ".raw")
         if not os.path.isfile(rawp):
             raise U.Fehlt("%s (run: pipeline.py holen %s)" % (rawp, name))
@@ -594,7 +598,7 @@ class Kontext:
         self.dobj = diskette_objekte(self.libc)
         symbole_aufloesen(self.ms, self.dobj)
         self.tab = alle_symbole(self.ms, self.com)
-        basis = open(os.path.join(REPO, "userspace", name, "k.txt")).read()
+        basis = open(pfade.ort("userspace", name, "k.txt")).read()
         karte = karte_text(basis, self.ms, len(self.raw))
         karte += "\n".join("name %04X %s" % (a, s) for a, s, k, _m in self.tab if k == "T") + "\n"
         self.refs, self.kp, self.rp = referenzen(self.raw, karte)
@@ -766,7 +770,7 @@ def teile_zerlegen(name, libc, alt_archiv, log=print):
     Exact pieces come from the init archive (A) and the shipped libc.a (S); uncovered gaps are cut at `call csv` function
     starts and named after the most similar shipped member (G).  Sizes of data/bss of a member are taken from its template
     object (ASSUMPTION, checked by the final byte comparison)."""
-    ar = os.path.join(REPO, "userspace", name, "work")
+    ar = pfade.ort("userspace", name, "work")
     b = open(os.path.join(ar, name + ".orig"), "rb").read()
     k, raw = U.roh_von(b)
     pw = worte(raw[:k[1]])
@@ -1218,7 +1222,7 @@ def main(argv=None):
             c, erg = quellen_erzeugen(argv[1])
             print("%d members -> %s" % (len(erg), c.dir))
         elif argv[0] == "members":
-            ar = os.path.join(REPO, "userspace", argv[1], "work")
+            ar = pfade.ort("userspace", argv[1], "work")
             U.pruefe()
             txt, gaps, out = teile_zerlegen(argv[1], U.libc_archiv(ar),
                                             open(os.path.join(LIBDIR, "init", "libc_alt.a"), "rb").read())

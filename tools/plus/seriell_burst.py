@@ -8,6 +8,10 @@ Machine clock 2.4576 MHz: 2560 cycles per character at 9600 baud 7O1 (960 charac
 
   python3 -I tools/plus/seriell_burst.py DIR 40,64,128,200,448 0,1      (K1520_PLUS_KERNEL, K1520EMU set)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import importlib.util as U
 import json
 import os
@@ -25,7 +29,7 @@ import wurzel_tty2 as W  # noqa: E402
 
 
 def _marken(quelle=None):
-    sp = U.spec_from_file_location('cpab', os.path.join(ROOT, 'mutos_io/cpa/build.py'))
+    sp = U.spec_from_file_location('cpab', pfade.ort('mutos_io/cpa/build.py'))
     B = U.module_from_spec(sp)
     sp.loader.exec_module(B)
     return B.marken(quelle)

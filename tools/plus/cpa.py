@@ -18,6 +18,10 @@ API (all paths absolute; the work folder `arbeit` is created, nothing outside it
   schirm(log), schirme(log)                last / all `screen` blocks (list of 24 lines, frame stripped)
   probe(arbeit)                            the acceptance run of C1.1 (also: cpa.py probe --arbeit DIR)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import contextlib
 import gzip
@@ -247,7 +251,7 @@ def probe(arbeit):
     rep, ok = [], True
     # 1. HALLO.COM (BDOS 9) + M80 name length (two labels that differ only in the 7th character)
     meld = []
-    hallo = com("hallo", os.path.join(REPO, "versuche", "plus_cpa"), meld)
+    hallo = com("hallo", pfade.ort("versuche", "plus_cpa"), meld)
     rep += ["M80/LINKMT: " + l.strip() for l in meld if "rror" in l or "FERTIG" in l]
     sysd = diskette(arbeit, "sys.hfe", GIDE_SYS, {"HALLO.COM": hallo})
     log = lauf(arbeit, [cmd("HALLO", "LONGNAME-TWO")], sysd)

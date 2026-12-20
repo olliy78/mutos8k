@@ -1,5 +1,6 @@
 """Plan 61 M0: measurement helper tools/plus/em1024_m0.py.  Host part: parsing and the expected values; guest part (`gast`): the mirror test
 of the U880 window (versuche/plus_em1024/spiegel.mac) on em256 and em1024 (about 1 minute each)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import sys
 
@@ -27,7 +28,7 @@ def test_erwartete_spiegelwerte_unterscheiden_die_karten():
 
 
 def test_quelle_vorhanden():
-    assert os.path.isfile(os.path.join(os.path.dirname(HIER), "versuche", "plus_em1024", "spiegel.mac"))
+    assert os.path.isfile(pfade.ort("versuche", "plus_em1024", "spiegel.mac"))
 
 
 @gast

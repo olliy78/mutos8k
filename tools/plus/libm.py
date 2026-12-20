@@ -9,6 +9,10 @@
 
 Without optimisation (`cc -c`, no -O): V7 compall uses -O, the shipped c2 is not trusted with the floating point code here.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import sys
@@ -21,8 +25,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
 import objformat as O  # noqa: E402
 
 SKIP = 77
-LIBM_DIR = os.path.join(WURZEL, "userspace", "libm")
-LIBC_DIR = os.path.join(WURZEL, "userspace", "libc")
+LIBM_DIR = pfade.ort("userspace", "libm")
+LIBC_DIR = pfade.ort("userspace", "libc")
 LIBM = ["asin", "atan", "exp", "fabs", "floor", "hypot", "j0", "j1", "jn", "log", "pow", "sin", "sinh", "sqrt", "tan", "tanh"]
 LIBC_NEU = ["modf", "frexp", "ldexp"]
 HEADER = ["errno.h", "math.h"]

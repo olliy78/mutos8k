@@ -26,7 +26,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import bau_aus_archiv  # noqa: E402
 import m8k  # noqa: E402
 
-ERG = os.path.join(m8k.REPO, "userspace", "ergaenzung")
 MTIME_1987 = 536457600      # 1987-01-01 00:00:00 UTC
 SCHEIBEN = ("1", "2", "3")      # v7erg3: plan 56 (V7 and V7 addenda)
 

@@ -12,14 +12,17 @@ First word  = (mode | 0x0E/0x0F) << 8 | a << 4 | b          mode: 00 @Rn, 40 DA/
                          b = 4 / C   0F, 4F: load f <- mem / store mem <- f  (a = Rn or index register, second word: func|size | f << 8)
 Second word = class(8000 | 4000 | C000 | 0) | func << 4 | size, size 1 = single (S, L), 3 = double (D, Q), 4 = default.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import struct
-import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HIER))
-TABD = os.path.join(REPO, "userspace", "as", "as_tabd.h")
+TABD = pfade.ort("userspace", "as", "as_tabd.h")
 
 SIZE = {1: "S", 3: "D", 4: ""}
 SIZE_I = {1: "L", 3: "Q"}

@@ -19,14 +19,17 @@ lines that contain them); (2) no zero word at EOF (the last group of the c1 imag
 (`BV`, `WV`, labels) instead of PDP-11 `as`; (7) `\\x` writes the character x literally (the image has literal S bytes); (6) the degree letter `c` takes type letters, and the letters y x q (6 7 11) exist; (5) the data lines of table.s are `wv a,b` lines (Z8000 as has no `.byte`-like
 `;` statements with decimal points).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import struct
-import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HIER))
-RAW = os.path.join(REPO, "userspace", "c1", "work", "c1.raw")
+RAW = pfade.ort("userspace", "c1", "work", "c1.raw")
 TEXT0, TEXT_END = 0x5A40, 0x6988        # table.o text in the c1 image
 DATA0 = 0x88AE                          # table.o data (regtab) in the c1 image
 TABLES = (("_regtab", "cr", 0x88AE, 47), ("_efftab", "ef", 0x896C, 20), ("_cctab", "cc", 0x89BE, 27), ("_sptab", "sp", 0x8A2C, 4))
@@ -568,7 +571,7 @@ def main():
         return 2
     cmd = sys.argv[1]
     if cmd == "uebersetzen":
-        pfad = sys.argv[2] if len(sys.argv) > 2 else os.path.join(REPO, "userspace", "c1", "table.s")
+        pfad = sys.argv[2] if len(sys.argv) > 2 else pfade.ort("userspace", "c1", "table.s")
         sys.stdout.write(uebersetzen(open(pfad).read()))
         return 0
     raw = open(sys.argv[2] if len(sys.argv) > 2 else RAW, "rb").read()
@@ -576,7 +579,7 @@ def main():
         sys.stdout.write(quelle(raw))
         return 0
     if cmd == "pruefen":
-        tb, db = abbild(open(os.path.join(REPO, "userspace", "c1", "table.s")).read())
+        tb, db = abbild(open(pfade.ort("userspace", "c1", "table.s")).read())
         ok = tb == raw[TEXT0:TEXT_END] and db == raw[DATA0:DATA0 + len(db)]
         print("text %d B %s, data %d B %s" % (len(tb), "equal" if tb == raw[TEXT0:TEXT_END] else "DIFFERENT",
                                               len(db), "equal" if db == raw[DATA0:DATA0 + len(db)] else "DIFFERENT"))

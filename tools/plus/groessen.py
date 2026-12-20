@@ -18,6 +18,10 @@ btoc(text) + btoc(data+bss) + SSIZE(5) + btoc(args) <= 256 clicks of 256 bytes. 
   256*256 - 256*(btoc(text) + btoc(data+bss)) - 5*256
 i.e. what is left for heap (sbrk) and stack growth beyond the initial stack, without arguments.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import json
 import os
 import struct
@@ -65,7 +69,7 @@ def von_platte(platte, pfad, tmp):
 
 
 def erg_programme():
-    d = os.path.join(REPO, "userspace", "ergaenzung")
+    d = pfade.ort("userspace", "ergaenzung")
     for n in sorted(os.listdir(d)):
         f = os.path.join(d, n, "fertig", n + ".bin")
         if os.path.isfile(f):
@@ -91,11 +95,11 @@ def messen():
         b = open(f, "rb").read()
         t, d, bs, sy, fl = kopf(b)
         erg.append(dict(name=n, art="erg", text=t, data=d, bss=bs, datei=len(b), flag=fl, ccflags=fl_cc))
-    f = os.path.join(REPO, "userspace", "make", "make.bin")
+    f = pfade.ort("userspace", "make", "make.bin")
     b = open(f, "rb").read()
     t, d, bs, sy, fl = kopf(b)
     erg.append(dict(name="make", art="eigen", text=t, data=d, bss=bs, datei=len(b), flag=fl))
-    kd = os.path.join(REPO, "userspace", "kregress", "fertig")
+    kd = pfade.ort("userspace", "kregress", "fertig")
     for n in sorted(os.listdir(kd)):
         if n.endswith(".bin"):
             b = open(os.path.join(kd, n), "rb").read()
@@ -104,7 +108,7 @@ def messen():
     # tool chain helpers built locally (work/ is git-ignored: NOT checked in, state of the file at the time of the run)
     for rel, nm in [("userspace/c2/work/bau/c2x_c2.bin", "c2x"), ("userspace/cc/work/bau/xcc_c2_s.bin", "xcc")] + \
             [("userspace/c2/work/bau/%s_c2.bin" % v, v) for v in ("c2xas", "c2xc0", "c2xc1", "c2xcc", "c2xcpp", "c2xcv", "c2xed", "c2xhz", "c2xld", "c2xk")]:
-        f = os.path.join(REPO, rel)
+        f = pfade.ort(rel)
         if os.path.isfile(f):
             b = open(f, "rb").read()
             t, d, bs, sy, fl = kopf(b)
@@ -186,13 +190,13 @@ def bauweg_orig(n):
     z = "xcc %s %s" % (var, std)
     if pipeline.XCC_VARIANTE.get(n):
         z += "; Quelle " + pipeline.XCC_VARIANTE[n]
-    lt = os.path.join(REPO, "userspace", n, "link.txt")
+    lt = pfade.ort("userspace", n, "link.txt")
     if os.path.isfile(lt):
         no = [t.split()[0] for t in open(lt) if "noopt" in t.split()[1:]]
         if no:
             z += "; noopt: " + ",".join(no)
     # every program has userspace/libc_alt/NAME/libc_alt.a; for sh, sync, getty the build with the disk libc.a is byte-equal (README Plan 42-44)
-    z += "; libc alt" if os.path.isfile(os.path.join(REPO, "userspace", "libc_alt", n, "libc_alt.a")) else "; libc Disk"
+    z += "; libc alt" if os.path.isfile(pfade.ort("userspace", "libc_alt", n, "libc_alt.a")) else "; libc Disk"
     return z
 
 

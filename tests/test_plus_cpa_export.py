@@ -3,6 +3,7 @@
 Fast: import, deterministic zip from fake bytes (layout, no kernel, provenance), exit 77 without emulator.
 Guest (`gast`, ~1 min incl. the Workbench build; skip without emulator/Workbench/tool chain): fresh build, SHA-1 of @OS.COM.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import hashlib
 import os
 import subprocess
@@ -60,8 +61,8 @@ def test_archiv_frisch_gebaut(tmp_path):
     except cpa_export.Fehlt as e:
         pytest.skip(str(e))
     assert hashlib.sha1(dat["@OS.COM"]).hexdigest().startswith("97bbdca9")
-    assert dat["M8KBOOT.COM"] == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kboot.com").read_bytes()
-    assert dat["M8KCFG.COM"] == (PROJECT_ROOT / "mutos_io" / "cpa" / "m8kcfg.com").read_bytes()
+    assert dat["M8KBOOT.COM"] == (pfade.pfad("mutos_io", "cpa", "m8kboot.com")).read_bytes()
+    assert dat["M8KCFG.COM"] == (pfade.pfad("mutos_io", "cpa", "m8kcfg.com")).read_bytes()
     assert len(dat["MUTOSIO.IMG"]) == 14696
     assert dat["M8KBOOT.COM"][0x580:0x580 + 14696] == dat["MUTOSIO.IMG"]
     z = cpa_export.archiv_schreiben(str(tmp_path / "x.zip"), dat, cpa_export.herkunft(dat))

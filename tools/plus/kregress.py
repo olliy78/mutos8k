@@ -17,6 +17,10 @@ tests/kregress/soll/<referenz>/<name>.txt.  Tests without expected output (catal
 (plausibility) is applied in addition to the comparison.  Report: text on stdout, JSON in <arbeit>/kregress.json (or --json).
 Exit 0 = all equal, 1 = deviation, 77 = emulator / tool chain missing.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import difflib
 import hashlib
@@ -35,8 +39,8 @@ import kregress_katalog as kat  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 SOLL_DIR = os.path.join(WURZEL, "tests", "kregress", "soll")
-FERTIG_DIR = os.path.join(WURZEL, "userspace", "kregress", "fertig")
-SRC_DIR = os.path.join(WURZEL, "userspace", "kregress", "src")
+FERTIG_DIR = pfade.ort("userspace", "kregress", "fertig")
+SRC_DIR = pfade.ort("userspace", "kregress", "src")
 SKIP = 77
 WANDUHR = 3600          # wall-clock limit of one guest run (s)
 
@@ -279,7 +283,7 @@ def stufe0(katalog=None):
             if not os.path.isfile(p):
                 f.append("%s: expected output missing: %s" % (n, os.path.relpath(p, WURZEL)))
         for pf, rel in t["extern"].items():
-            if not os.path.isfile(os.path.join(WURZEL, rel)):
+            if not os.path.isfile(pfade.ort(rel)):
                 f.append("%s: extern file %s missing (%s)" % (n, pf, rel))
         if t["host"] and t["host"] not in HOST:
             f.append("%s: unknown host extractor %s" % (n, t["host"]))

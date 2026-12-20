@@ -5,6 +5,7 @@
 * `gast` + USERSPACE_GAST=1: the guest round trip (`as -u` of every member source, minutes of wall clock):
   object -> relocated like ld -> bytes == the member of the original /etc/init.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -56,7 +57,7 @@ def test_relocation_model_and_archive():
 @pytest.mark.gast
 def test_sources_from_z8kdis():
     pytest.importorskip("libc_alt")
-    pl = PROJECT_ROOT / "userspace" / "init" / "work" / "init.raw"
+    pl = pfade.pfad("userspace", "init", "work", "init.raw")
     if not pl.exists():
         r = subprocess.run([sys.executable, "-I", str(TOOLS / "pipeline.py"), "holen", "init"], capture_output=True,
                            text=True, timeout=300)
@@ -85,7 +86,7 @@ def test_zusatz_von_bis_and_adb_members(tmp_path):
     z.write_text("ctime bis=5154\n+ fakcu 5154 5156 exp=__cleanu@5154 src=S\n")
     out = L.zusatz_anwenden("ctime 4CD6 5156 exp=_ctime@4CD6 src=G\nsetjmp 5156 5196 exp=_setjmp@5156 src=A", str(z))
     assert out.split("\n")[0].startswith("ctime 4CD6 5154 ") and out.split("\n")[1].startswith("fakcu 5154 5156 ")
-    ms, _com, ext = L.parse(str(PROJECT_ROOT / "userspace" / "libc_alt" / "adb.members"))
+    ms, _com, ext = L.parse(str(pfade.pfad("userspace", "libc_alt", "adb.members")))
     assert [m.name for m in ms][:3] == ["cuexit", "ctime", "fakcu"] and len(ms) == 22
     assert all(a.t1 == b.t0 for a, b in zip(ms, ms[1:])) and ms[0].t0 == 0x4CC8 and ms[-1].t1 == 0x53F2
     assert ("_environ", 0x7832, 2) in ext

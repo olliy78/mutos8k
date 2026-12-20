@@ -13,6 +13,10 @@ Use them with  MUTOS_USR_DISK=.../usr_B.hfe  (and MUTOS_CMD_DISK, MUTOS_ROOT_DIS
 Mode, owner and mtime of the original entries are kept (disktool attr); a binary that differs from the original is NOT installed
 (the original stays, the table says so), so every disk is a superset of the proof "built == original".
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import shutil
 import sys
@@ -37,7 +41,7 @@ BINARIES += [("root", "bin/sh", "sh"), ("root", "etc/init", "init"), ("root", "b
              ("root", "etc/mount", "mount"), ("root", "etc/umount", "umount"), ("root", "bin/sync", "sync"),
              ("root", "bin/cat", "cat"), ("root", "bin/stty", "stty"), ("root", "bin/date", "date"), ("root", "bin/ls", "ls")]
 VARIANTE = {"sh": "v7fix"}
-LIBC_WORK = os.path.join(REPO, "userspace", "libc", "work")
+LIBC_WORK = pfade.ort("userspace", "libc", "work")
 
 
 class Fehlt(Exception):
@@ -98,7 +102,7 @@ def ersetzen(img, dateien):
 
 
 def gebaut(prog):
-    p = os.path.join(REPO, "userspace", prog, "work", "bau", VARIANTE.get(prog, "neu_x") + ".bin")
+    p = pfade.ort("userspace", prog, "work", "bau", VARIANTE.get(prog, "neu_x") + ".bin")
     return open(p, "rb").read() if os.path.isfile(p) else None
 
 
@@ -168,7 +172,7 @@ def bau(work):
 
 
 def main(argv):
-    work = os.path.join(REPO, "userspace", "w9", "work")
+    work = pfade.ort("userspace", "w9", "work")
     if "--work" in argv:
         work = os.path.abspath(argv[argv.index("--work") + 1])
     try:

@@ -12,6 +12,10 @@ Programs are listed in PROGRAMME (disk, path in the guest, default source, heade
 userspace/NAME/work (ignored by git); --ablegen copies the small artifacts (map k.txt, NAME.lst, NAME.namen,
 NAME.strings) next to the sources.  Exit 77 when the emulator project or a disk is missing.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
@@ -171,7 +175,7 @@ def c2_aus(name):
 
 
 def pfad(name, *teile):
-    return os.path.join(U.REPO, "userspace", name, *teile)
+    return pfade.ort("userspace", name, *teile)
 
 
 def arbeit_von(name, a):
@@ -239,7 +243,7 @@ def cmd_karte(name, a):
 
 def quelle_lesen(p):
     """FILE -> text; DIRECTORY -> {file.c: text} in alphabetical order; the *.h of the directory go to `koepfe` (second value)."""
-    p = os.path.join(U.REPO, p) if not os.path.isabs(p) else p
+    p = pfade.ort(p) if not os.path.isabs(p) else p
     if not os.path.isdir(p):
         return open(p, encoding="latin-1").read(), {}
     dat, koepfe = U.Module(), {}
@@ -284,13 +288,13 @@ def quellen_lesen(name, a):
     if a.libc == "alt":         # rebuilt libc of the original programs (userspace/libc_alt), searched before -lc:
         # the program's own archive (all members of its libc part in the original order; `libc_alt.py bau NAME`)
         for i, n in enumerate([name]):
-            lp = os.path.join(U.REPO, "userspace", "libc_alt", n, "libc_alt.a")
+            lp = pfade.ort("userspace", "libc_alt", n, "libc_alt.a")
             if os.path.isfile(lp):
                 koepfe["libc_alt%d.a" % i] = open(lp, "rb").read()
         if not koepfe:
             raise SystemExit("no libc_alt archive (python3 -I tools/userspace/libc_alt.py bau init)")
     for hd in list(h) + (a.kopf or []):
-        d = os.path.join(U.REPO, hd) if not os.path.isabs(hd) else hd
+        d = pfade.ort(hd) if not os.path.isabs(hd) else hd
         koepfe[os.path.basename(d)] = open(d, "rb").read()
     return v, koepfe
 
@@ -312,7 +316,7 @@ def xcc_einstellung(name, v):
     var = os.environ.get("XCC_C2X_VAR", var)
     fl += os.environ.get("XCC_EXTRA_LETTERS", "")
     xcc_pruefe_flags(name, fl, var)     # K1: one check for all group letters (was inline, same message)
-    bins = {"xcc": os.path.join(U.REPO, "userspace", "cc", "work", "bau", "xcc_c2_s.bin"),
+    bins = {"xcc": pfade.ort("userspace", "cc", "work", "bau", "xcc_c2_s.bin"),
             "c2x": c2gegen.c2x_bin(var)}
     for b in bins.values():
         if not os.path.isfile(b):
@@ -412,7 +416,7 @@ def xcc_luecken_texte(name, texte):
 def cmd_xccgap(a):
     """W10u: `pipeline.py xccgap [NAME]`: host-only survey of the model rules each program uses that c2x has no letter for (what
     `bau --xcc` would print as the gap), from userspace/NAME/work/bau (neu.s | neu_s/*.s | v7fix_s/*.s).  Prints a table, `ready` = no gap."""
-    namen = [a.name] if a.name != "init" else sorted(os.listdir(os.path.join(U.REPO, "userspace")))
+    namen = [a.name] if a.name != "init" else pfade.eintraege("userspace")
     for n in namen:
         bd = pfad(n, "work", "bau")
         texte, art = [], "single"

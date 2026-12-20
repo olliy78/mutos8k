@@ -12,6 +12,10 @@ The host only CHECKS (lk header, end of BSS, kernel file length) and never chang
 All commands take --make vmake (default, the V7 make, userspace/ergaenzung/vmake) or --make make (own make, userspace/make).
 Exit 77 without the emulator.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import hashlib
 import os
@@ -28,13 +32,13 @@ import basis  # noqa: E402  (imports gesamtbau, gast_as, gastlauf)
 G = basis.G
 gast_as = basis.gast_as
 gastlauf = basis.gastlauf
-PLUS = os.path.join(G.WURZEL, "kernel", "plus")
+PLUS = pfade.ort("kernel", "plus")
 NICHT_AUF_DISK = ("README.md",)
 CMD_HFE = "a5120_mutos8000_cmd_mfm.hfe"
 KENN_ADR = 0x023E                         # identification string of the mutos-plus kernel (kernel/h/m8kc.h M8KID)
 FREI_VON, FREI_BIS = 0xE536, 0xEB80      # range of the fixed objects of kernel segment 0 (abs.s, cfree): from BSS_GRENZE up to the table of M8KBOOT (plan 61 M0b)
 MAKE = "vmake"     # guest make program on /mnt: "vmake" (V7 make, default, plan 47 P3.4) or "make" (own make)
-VMAKE_BIN = os.path.join(G.WURZEL, "userspace", "ergaenzung", "vmake", "work", "bau", "vmake.bin")
+VMAKE_BIN = pfade.ort("userspace", "ergaenzung", "vmake", "work", "bau", "vmake.bin")
 ERG_PY = os.path.join(G.WURZEL, "tools", "userspace", "erg.py")
 
 
@@ -121,7 +125,7 @@ def make_programm():
     """-> {guest name: bytes} for the selected make.  vmake comes from userspace/ergaenzung (the V7 additions, kept only on mutos-plus):
     `erg.py bau vmake` takes the checked-in build fertig/vmake.bin when it is current, else builds it in the guest (~200 s)."""
     if MAKE == "make":
-        mk = os.path.join(G.WURZEL, "userspace", "make")
+        mk = pfade.ort("userspace", "make")
         return {"make": open(os.path.join(mk, "make.bin"), "rb").read(),
                 "make.fileinfo": open(os.path.join(mk, "make.bin.fileinfo"), "r").read()}
     if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):

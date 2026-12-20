@@ -7,11 +7,15 @@ Tables (addresses in the original image, doc/userspace/wk_w7c.md): keyword 706E.
 then the string pool 8322..8A51 (names in table order, one pool per table, followed by one NUL byte each).
 The proof (without any guest run): the emitted C text is parsed again and the data segment 706E..8A51 is rebuilt word for word,
 with the pool addresses laid out as the original cc lays them (sequential; one NUL byte after each table's pool); every word must equal the image."""
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os, re, struct, sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RAW = os.path.join(REPO, "userspace", "as", "work", "as.raw")
-OUT = os.path.join(REPO, "userspace", "as", "as_tabd.h")
+RAW = pfade.ort("userspace", "as", "work", "as.raw")
+OUT = pfade.ort("userspace", "as", "as_tabd.h")
 BASE = 0x564C          # image address of data word 0 is TEXT size 22092 = 0x564C (image holds text + data)
 KW, CT1, CT2, MN, VARS, POOL, END = 0x706E, 0x7102, 0x722E, 0x729A, 0x8310, 0x8322, 0x8A51
 

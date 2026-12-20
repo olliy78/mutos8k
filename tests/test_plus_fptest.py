@@ -1,5 +1,6 @@
 """Plan 64 U2: the expected output of the guest test kfq (tests/kregress/soll/plus/fp.txt, made by tools/plus/fptest.py from the model), and the
 check that the GUEST assembler turns kernel/plus/fpemu.s into the same code as the host assembler used by tests/test_plus_fpemu.py."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import shutil
 import sys
@@ -66,7 +67,7 @@ def test_gast_as_wie_host_as(tmp_path):
         gast_as.pruefe_hilfsmittel()
     except gast_as.Fehlt as e:
         pytest.skip(str(e))
-    quelle = (PROJECT_ROOT / "kernel" / "plus" / "fpemu.s").read_text()
+    quelle = (pfade.pfad("kernel", "plus", "fpemu.s")).read_text()
     r = gast_as.gast_assemblieren(str(tmp_path / "as"), {"fpemu": quelle}, kommando=">asm.out;as -u %s.s >/tmp/%s.err 2>&1;cat asm.out >/tmp/%s.o")
     err, obj = r["fpemu"]
     assert obj and not (err or "").strip(), err

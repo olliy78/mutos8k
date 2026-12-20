@@ -5,6 +5,7 @@ alles ASCII, die V-Funde in `doc/plus/feste_adressen.md` sind als erledigt marki
 Lang (nur mit K1520_PLUS=1; Gast im Emulator, ~1 Stunde, im Hintergrund starten): Fixpunkt des Selbstbaus, `gastbau.py fixpunkt`:
     K1520_PLUS=1 python3 -m pytest -q tests/test_plus_selbstbau.py -k lang
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import subprocess
@@ -14,7 +15,7 @@ import pytest
 
 from conftest import PROJECT_ROOT
 
-PLUS = PROJECT_ROOT / "kernel" / "plus"
+PLUS = pfade.pfad("kernel", "plus")
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 import gesamtbau as G   # noqa: E402
@@ -25,7 +26,7 @@ def _makefiles():
 
 
 def test_makefile_nennt_nur_vorhandene_quellen():
-    suche = [PLUS, PROJECT_ROOT / "kernel" / "c", PROJECT_ROOT / "kernel" / "conf", PROJECT_ROOT / "kernel" / "h"]
+    suche = [PLUS, pfade.pfad("kernel", "c"), pfade.pfad("kernel", "conf"), pfade.pfad("kernel", "h")]
     for n, t in _makefiles().items():
         for m in set(re.findall(r"\$\(SRC\)/([\w.]+)", t)):
             assert any((d / m).exists() for d in suche), "%s: $(SRC)/%s fehlt" % (n, m)
@@ -58,7 +59,7 @@ def test_kernel_plus_hat_alle_dateien_des_makefiles_und_keine_dn_mehr():
 def test_feste_adressen_sind_verweise():
     assert not re.search(r"WV\s+%888A", (PLUS / "low.s").read_text())
     assert "WV _cf_x88a" in (PLUS / "low.s").read_text()
-    conf = (PROJECT_ROOT / "kernel" / "conf" / "conf.c").read_text()
+    conf = (pfade.pfad("kernel", "conf", "conf.c")).read_text()
     code = re.sub(r"/\*.*?\*/", "", conf, flags=re.S)       # the comment may name the old value
     assert "0x8A8C" not in code and "(struct proc *)&max_proc" in code
 
@@ -88,7 +89,7 @@ def test_kernel_plus_ist_ascii():
 
 
 def test_v_funde_sind_erledigt():
-    t = (PROJECT_ROOT / "doc" / "plus" / "feste_adressen.md").read_text()
+    t = (pfade.pfad("doc", "plus", "feste_adressen.md")).read_text()
     abschnitt = re.search(r"## 1\. V-Funde(.*?)(?=\n## )", t, re.S).group(1)
     zeilen = [z for z in abschnitt.splitlines() if re.match(r"\|[^|]*\|[^|]*\| V \|", z)]
     assert zeilen, "keine V-Zeilen gefunden"
@@ -103,7 +104,7 @@ def test_k61_bauweg_und_cfree():
     regel = re.search(r"^rk\.o: (.*)\n\t(.*)$", _makefiles()["mk1"], re.M)
     assert "$(SRC)/m8kc.h" in regel.group(1) and "-DPLUSCFG" in regel.group(2)
     assert "_cfree\t" not in (PLUS / "bss.s").read_text()
-    ureg = (PROJECT_ROOT / "kernel" / "c" / "ureg.c").read_text()
+    ureg = (pfade.pfad("kernel", "c", "ureg.c")).read_text()
     von, bis = gastbau.cfree_lage((PLUS / "abs.s").read_text(), ureg)
     assert von % 16 == 0 and gastbau.FREI_VON <= von < bis <= gastbau.FREI_BIS
     with pytest.raises(gastbau.Fehler):
@@ -121,7 +122,7 @@ def test_54d_wakeup_neu_von_vorn():
     """Plan 54d: slp.o is built with -DPLUSCFG, and wakeup() scans the chain again from the head after setrun() (which may
     call wakeup(&runout) on the same chain and unlink q); without the switch the original 'p = sp' stays."""
     assert "-DPLUSCFG" in re.search(r"^slp\.o: .*\n\t(.*)$", _makefiles()["Makefile"], re.M).group(1)
-    slp = (PROJECT_ROOT / "kernel" / "c" / "slp.c").read_text()
+    slp = (pfade.pfad("kernel", "c", "slp.c")).read_text()
     teil = slp[slp.index("\nwakeup(chan)"):slp.index("\nsetrq(p)")]
     assert re.search(r"setrun\(p\);\n#ifdef PLUSCFG\n(?:.*\n)*?\t\t\tp = slpque\[i\];\n\t\t\tq = NULL;\n#else\n\t\t\tp = sp;\n#endif\n",
                      teil), teil

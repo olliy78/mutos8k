@@ -4,13 +4,17 @@
 Output: rule groups with identical program sets, program groups with identical active rule set, and the matrix
 program x rule (A = active, S = switched off but pattern present, . = absent) for the general rules R1-R45.
 Doc: doc/userspace/wk_w10a.md"""
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import csv
 import os
 import re
 import sys
 from collections import defaultdict
 
-TSV = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "userspace", "c2", "gegenprobe.tsv")
+TSV = pfade.ort("userspace", "c2", "gegenprobe.tsv")
 
 
 def lesen(pfad=TSV):

@@ -6,6 +6,7 @@ Guest (`gast`): (a) default block: the OUTs of the serial initialisation are tho
 (b) changed values appear in the OUTs, typed in M8KCFG and set directly; (c) printer and tty1 still print the same characters;
 (d) blocks of the used length 31 and 40 give the default OUTs, M8KCFG upgrades them.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import sys
@@ -204,7 +205,7 @@ def test_drucker_tty1_geaendert(tmp_path):
     area of segment 9000H behind CFG_SERIAL stays zero."""
     _need()
     arbeit = str(tmp_path)
-    sys.path.insert(0, str(PROJECT_ROOT / "mutos_io" / "cpa"))
+    sys.path.insert(0, str(pfade.pfad("mutos_io", "cpa")))
     import cpa_disk
     ende = cpa_disk._build().marken()["SEG9000E"]
     log, sym = io._lp_lauf(arbeit, com=_werte_com(ANDERS), nach=["save %s/frei.bin 0x%04X 0x%04X" % (arbeit, ende, 0x9400 - ende)])

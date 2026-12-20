@@ -21,6 +21,10 @@ the original program".  This tool measures what the shipped c2 does:
 
 Run with python3 -I.  Guest runs take minutes: the caller runs them in the foreground, one at a time.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
@@ -31,14 +35,14 @@ sys.path.insert(0, HIER)
 import uspace as U       # noqa: E402
 import pipeline as P     # noqa: E402
 
-WORK = os.path.join(U.REPO, "userspace", "c2", "work", "gegen")
+WORK = pfade.ort("userspace", "c2", "work", "gegen")
 # programs whose original is byte-identical to the PLAIN cc -O build (measured here: mt; sync, rm, pstat have no active rule)
 KEIN_MODELL = {"mt"}
 LIMIT = 14_000           # source bytes per shared session (the /tmp disk holds ca. 250 KB)
 
 
-KERN_C = os.path.join(U.REPO, "kernel", "c")
-KERN_H = os.path.join(U.REPO, "kernel", "h")
+KERN_C = pfade.ort("kernel", "c")
+KERN_H = pfade.ort("kernel", "h")
 
 
 def quellen(name):
@@ -76,7 +80,7 @@ def verfuegbar(namen):
         except SystemExit:
             print("unknown:", n)
             continue
-        p = os.path.join(U.REPO, q)
+        p = pfade.ort(q)
         if os.path.isdir(p) and not any(f.endswith(".c") for f in os.listdir(p)):
             print("no sources:", n)
             continue
@@ -129,7 +133,7 @@ def c2x_variante(name):
 
 
 def c2x_bin(variante):
-    return os.path.join(U.REPO, "userspace", "c2", "work", "bau", variante + "_c2.bin")
+    return pfade.ort("userspace", "c2", "work", "bau", variante + "_c2.bin")
 
 
 def variante_erlaubt(variante):
@@ -311,7 +315,7 @@ def auswerten(namen):
                     histos.setdefault(op, {"s0": 0, "s": 0, "model": 0})[k] += c
             zeilen.append("%s\t%s\t%d\t%d\t%d\t%d\t%s" % (n, f, len(s0.split("\n")) if s0 else 0, len(zs), len(zy), nd,
                           ",".join("%s:%s:%d" % (r, st, v) for r, (st, v) in sorted(rr.items(), key=lambda kv: int(re.sub(r"\D", "", kv[0]) or 0)))))
-    out = os.path.join(U.REPO, "userspace", "c2", "gegenprobe.tsv")
+    out = pfade.ort("userspace", "c2", "gegenprobe.tsv")
     open(out, "w").write("\n".join(zeilen) + "\n")
     print("\n".join(zeilen))
     print("\nrule\tactive (programs: sites)\taus (programs: sites)")
@@ -323,7 +327,7 @@ def auswerten(namen):
         a, b = regel[r].get("active", {}), regel[r].get("aus", {})
         zr.append("%s\t%d\t%d\t%d\t%d\t%s\t%s" % (r, sum(a.values()), len(a), sum(b.values()), len(b),
                   " ".join("%s:%d" % kv for kv in sorted(a.items())), " ".join("%s:%d" % kv for kv in sorted(b.items()))))
-    open(os.path.join(U.REPO, "userspace", "c2", "gegenprobe_regeln.tsv"), "w").write("\n".join(zr) + "\n")
+    open(pfade.ort("userspace", "c2", "gegenprobe_regeln.tsv"), "w").write("\n".join(zr) + "\n")
     print("\nopcode\ts0 (c1)\ts (shipped c2)\tmodel")
     for op in sorted(histos):
         h = histos[op]
@@ -415,7 +419,7 @@ def bauen(namen):
         mods = sorted(f for f in os.listdir(d) if f.endswith(".s"))
         ar, (_k, _raw) = P.laden(n, A)
         orig = open(os.path.join(ar, n + ".orig"), "rb").read()
-        A.libc = "alt" if os.path.isfile(os.path.join(U.REPO, "userspace", "libc_alt", n, "libc_alt.a")) else "disk"
+        A.libc = "alt" if os.path.isfile(pfade.ort("userspace", "libc_alt", n, "libc_alt.a")) else "disk"
         _v, koepfe = P.quellen_lesen(n, A)
         libs = sorted(k for k in koepfe if k.startswith("libc_alt"))
         txt = {f: open(os.path.join(d, f), encoding="latin-1").read() for f in mods}
@@ -438,7 +442,7 @@ def bauen(namen):
     return erg
 
 
-C2DIR = os.path.join(U.REPO, "userspace", "c2")
+C2DIR = pfade.ort("userspace", "c2")
 C2_BASE_REV = "516e7b1"     # W10aq: first commit with toofar/equop/addsob/findrand as in the original (c21.c); W10an: "052fef1" = corrected adrlen; before: "705e611^" = last commit before the first c2x define (W10f -xpush)
 C2_FILES = ("c20.c", "c21.c")
 

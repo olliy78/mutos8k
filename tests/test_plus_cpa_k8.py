@@ -12,6 +12,7 @@ Guest (`gast`), over CP/A, every run with its own wall-clock limit:
  - kernel (K1520_PLUS_KERNEL), mutoscpa built WITHOUT its check: s_fsize = swplo boots, swplo + 1 panics, no disk write.
 K8_ARBEIT=<dir> keeps the work files below that directory.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -30,7 +31,7 @@ import gast_as  # noqa: E402  (tools/kernel)
 import seg0karte  # noqa: E402
 
 gast = pytest.mark.gast
-SRC = PROJECT_ROOT / "mutos_io" / "cpa" / "src" / "mutoscpa.mac"
+SRC = pfade.pfad("mutos_io", "cpa", "src", "mutoscpa.mac")
 AUFRUF = "\tCALL WURZEL_PRUEFEN"
 LESEN = "root disk: cannot be read"
 KEIN = "root disk: no file system"
@@ -121,7 +122,7 @@ def test_quelle():
         assert re.search(r"^SWPLO%d\s+EQU\s+%d$" % (n, v), q, re.M), (n, v)
     for t in HINWEIS:
         assert t in q and len(t) <= 80
-    conf = (PROJECT_ROOT / "kernel" / "conf" / "conf.c").read_text(errors="replace")
+    conf = (pfade.pfad("kernel", "conf", "conf.c")).read_text(errors="replace")
     assert re.search(r"swplo\s*=\s*250", conf), "limit of type 1 = swplo of conf.c"
 
 

@@ -10,6 +10,10 @@ the c2 output, so the counts are those a new c2 rule would see.  The rules are e
 
   python3 -I tools/plus/kopt_zaehlen.py [--binaer disks/gebaut/mutos_1216.plus-f5] [--funktionen] [--stellen KEY]
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
@@ -23,7 +27,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 sys.path.insert(0, os.path.join(WURZEL, "tools", "userspace"))
 KORPUS = os.path.join(WURZEL, "tests", "data", "hostc2", "kernel_plus.tar.gz")
-PLUS = os.path.join(WURZEL, "kernel", "plus")
+PLUS = pfade.ort("kernel", "plus")
 
 # --------------------------------------------------------------------------------------------------------------- length model
 # Lengths in bytes of the nonsegmented Z8001 forms (a5120emu core/primitives/z8000/z8k_table.h).  Operand classes:

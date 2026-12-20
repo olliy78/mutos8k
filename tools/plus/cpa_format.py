@@ -10,6 +10,10 @@
 parm = [drive (0 = A:), mode (0 MFM, 1 FM), nsec, size code, gap 3, first cylinder, last cylinder, heads, fill byte]
 Exit code 77 without emulator / tool chain (the callers skip).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import shutil
 import subprocess
@@ -22,7 +26,7 @@ import cpa  # noqa: E402
 import emu  # noqa: E402
 
 REPO = emu.repo()
-QUELLE = os.path.join(REPO, "versuche", "plus_cpa")
+QUELLE = pfade.ort("versuche", "plus_cpa")
 
 
 def quelltext():

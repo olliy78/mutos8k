@@ -15,6 +15,10 @@ The sources are NOT changed (c2gegen.py tokcheck).  The shell (tools/userspace/h
 pre-K&R initialiser `int conds[] {` gets an `=` and int casts, and four places where the guest reads address 0 get a NULL guard
 (see bauen()).  int and pointers are 32 bit (gcc -m32, no libc), as the sources cast pointers to int.  Run with python3 -I.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import contextlib
 import fcntl
@@ -29,7 +33,7 @@ sys.path.insert(0, HIER)
 import uspace as U       # noqa: E402
 import c2gegen as G      # noqa: E402
 
-C2DIR = os.path.join(U.REPO, "userspace", "c2")
+C2DIR = pfade.ort("userspace", "c2")
 HOST = os.path.join(C2DIR, "work", "host")
 SCHALE = os.path.join(HIER, "hostc2")
 # module per define (see c2gegen.var)

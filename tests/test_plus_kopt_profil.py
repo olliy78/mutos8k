@@ -1,6 +1,7 @@
 """Plan 62 O1: run-time profile (tools/plus/kopt_profil.py).  Host tests: evaluation of `cover report` text on a small constructed map and
 on the real map of the kernel as built (needs the host c2 = gcc -m32 and disks/gebaut/mutos_1216.plus-l1o, else skipped).  The guest part
 (`lauf`) is marked `gast`: it needs the emulator, exit 77 / skip without it."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -11,7 +12,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "plus"))
 import kopt_profil as P  # noqa: E402
 
-BINAER = os.path.join(ROOT, "disks", "gebaut", "mutos_1216.plus-l1o")
+BINAER = pfade.ort("disks", "gebaut", "mutos_1216.plus-l1o")
 KARTE = [(0x0000, "_vectors", "low"), (0x0100, "_a", "m1"), (0x0120, "_b", "m1"), (0x0200, "_c", "m2")]
 
 

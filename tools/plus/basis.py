@@ -13,6 +13,10 @@ disk 2 builds the rest and links `lk`.  The kernel image is cut from `lk` on the
 
   python3 -I tools/plus/basis.py [--nur-plan] [--boot] [--arbeit DIR]   (exit 77 without the emulator)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import hashlib
 import os
@@ -54,7 +58,7 @@ def regeln_trennen(makefile):
 
 def aufteilen(q):
     """-> (disk1, disk2) as {name: bytes|str}."""
-    mk = os.path.join(G.WURZEL, "userspace", "make")
+    mk = pfade.ort("userspace", "make")
     make = open(os.path.join(mk, "make.bin"), "rb").read()
     makeinfo = open(os.path.join(mk, "make.bin.fileinfo"), "r").read()
     hdr = {n: v for n, v in q.items() if n.endswith(".h")}
@@ -133,7 +137,7 @@ def disketten_aus_plus(plus):
     kernel/c, kernel/conf, kernel/h and userspace/make.  -> (disk1, disk2, d1c, d2c)"""
     def lies(pfad, binaer=True):
         return open(pfad, "rb" if binaer else "r").read()
-    mk = os.path.join(G.WURZEL, "userspace", "make")
+    mk = pfade.ort("userspace", "make")
     base = {"make": lies(os.path.join(mk, "make.bin")), "make.fileinfo": lies(os.path.join(mk, "make.bin.fileinfo"), False)}
     for h in sorted(os.listdir(G.HQUELLEN)):
         if h.endswith(".h"):
@@ -169,7 +173,7 @@ def main(argv=None):
         print("skip: missing", e)
         return 77
     if a.plus:
-        d1, d2, c1, c2 = disketten_aus_plus(os.path.join(G.WURZEL, "kernel", "plus"))
+        d1, d2, c1, c2 = disketten_aus_plus(pfade.ort("kernel", "plus"))
     else:
         welt = G.Welt(rundlauf_gast.kernel_holen(), os.path.join(a.arbeit, "obj"))
         q, absnamen = G.nat_quellen(welt, a.arbeit)

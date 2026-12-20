@@ -16,6 +16,10 @@ undefined when ffltpr.o comes and the 10-B stub satisfies them.  gcvt/ecvt/modf 
   ffltpr.py lauf   [--arbeit DIR] [--basis FILE] [--c1 FILE]   same, then the guest experiment of tests/test_plus_ffltpr.py (sizes, output); prints a summary
 
 Exit 77 without emulator/disks.  Host part (stub_einfuegen) needs neither."""
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import struct
@@ -86,7 +90,7 @@ def binaer_symbole(daten):
 def gast_stub_objekt(arbeit):
     """Assemble userspace/libc/ffltpr.s and fltpr.s with the guest `as -u` (the command line of basisbau.py libc) -> (ffltpr.o, fltpr.o, err text)."""
     import gast_as
-    q = {n + ".s": open(os.path.join(WURZEL, "userspace", "libc", n + ".s"), "rb").read() for n in ("ffltpr", "fltpr")}
+    q = {n + ".s": open(pfade.ort("userspace", "libc", n + ".s"), "rb").read() for n in ("ffltpr", "fltpr")}
     bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in ("ffltpr", "fltpr")]
     r = gast_as.gast_befehle(os.path.join(arbeit, "gast_as"), q, bef, ["ffltpr.o", "ffltpr.err", "fltpr.o", "fltpr.err"], frist=6_000_000_000)
     err = ((r.get("ffltpr.err") or b"") + (r.get("fltpr.err") or b"")).decode("latin-1").strip()

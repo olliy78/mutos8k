@@ -7,6 +7,7 @@ K1520_PLUS_KERNEL: 'original' or a kernel file; without it the kernel is built f
 Stage 2 contains stage 1 (stage N = all tests up to N); it runs several guest sessions in parallel (up to 4 emulators).
 Start guest runs in the background.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -50,12 +51,12 @@ def test_stufe0_verdorbene_varianten_stimmig():
         for mod, (sw, weg) in v.items():
             if name == "f8lage" or sw.startswith("KREG_PAD"):      # f8lage = f8 + padding, checked with f8
                 continue
-            src = (PROJECT_ROOT / "kernel" / "c" / (mod + ".c")).read_text()
+            src = (pfade.pfad("kernel", "c") / (mod + ".c")).read_text()
             assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
-    daten = (PROJECT_ROOT / "kernel" / "plus" / "daten.c").read_text()
+    daten = (pfade.pfad("kernel", "plus", "daten.c")).read_text()
     assert re.search(r"^#ifndef KREG_PAD$", daten, re.M) and re.search(r"^#define KREG_PAD 0$", daten, re.M)
     assert re.search(r"^char lagepad\[4 \+ KREG_PAD\]", daten, re.M)
-    mk = (PROJECT_ROOT / "kernel" / "plus" / "mk1").read_text() + (PROJECT_ROOT / "kernel" / "plus" / "Makefile").read_text()
+    mk = (pfade.pfad("kernel", "plus", "mk1")).read_text() + (pfade.pfad("kernel", "plus", "Makefile")).read_text()
     assert gastbau.variante_anwenden(mk, "none") == mk
     for name, v in gastbau.VARIANTEN.items():
         neu = gastbau.variante_anwenden(mk, name)
@@ -530,8 +531,8 @@ def test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden():
     import kregress_last as KL
     assert set(KL.XCC_ORIGINAL) == {"dd", "ed"}
     for n, rel in KL.XCC_ORIGINAL.items():
-        alt = (PROJECT_ROOT / rel).read_text(encoding="latin-1").splitlines()
-        neu = (PROJECT_ROOT / "userspace" / n / (n + ".c")).read_text(encoding="latin-1").splitlines()
+        alt = pfade.pfad(rel).read_text(encoding="latin-1").splitlines()
+        neu = pfade.pfad("userspace", n, n + ".c").read_text(encoding="latin-1").splitlines()
         diff = [z for z in difflib.unified_diff(alt, neu, lineterm="", n=0) if z[:1] in "+-" and z[:3] not in ("+++", "---")]
         assert diff, n
         added = [z for z in diff if z[0] == "+"]
@@ -545,7 +546,7 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     (bss.s) and the measured start of the control kernel (original wakeup, text+data 9724H with the emulator) must keep that so"""
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
     import gastbau
-    bss = (PROJECT_ROOT / "kernel" / "plus" / "bss.s").read_text()
+    bss = (pfade.pfad("kernel", "plus", "bss.s")).read_text()
     # earlier layouts (measured red: 9724 -> chain 57 before plan 65 L1, 877A -> 60 after plan 62 O8) were computed with the BSS before plan 65 L4
     vor_l4 = "\n".join(z for z in bss.split("\n") if "_ttyrx" not in z and "_ttyibuf" not in z)
     assert gastbau.lage_kollision(0x9724, vor_l4) == (57, 57)

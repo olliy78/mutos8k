@@ -7,6 +7,10 @@ laesst im Gast `as <teil>.s` laufen und holt je Teil den Bildschirmtext des `as`
 Aufruf als Modul (`python3 -I`), siehe rundlauf_gast.py.  Alles Erzeugte liegt im Arbeitsordner; die Plattenabbilder
 sind KOPIEN (der Lauf schreibt: --rw).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import shutil
 import subprocess
@@ -19,7 +23,7 @@ sys.path.insert(0, os.path.dirname(HIER))
 import emu  # noqa: E402  (tools/emu.py)
 
 WURZEL = emu.repo()
-DISKS = os.path.join(WURZEL, "disks", "gebaut")      # fallback: emu.mutos_disk()
+DISKS = pfade.ort("disks", "gebaut")      # fallback: emu.mutos_disk()
 
 
 def disk(name):

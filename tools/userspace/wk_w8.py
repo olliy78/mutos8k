@@ -9,6 +9,10 @@ Members are compared as whole object files (header, text, data, relocations, sym
 `cc -O -c` of the original tool chain (guest c0/c1/c2/as) -- no c2 model here.  Exit 77 = emulator/disks missing.
 Working directory userspace/libc/work (not committed).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import sys
@@ -23,7 +27,7 @@ import objformat as O      # noqa: E402
 import emu                 # noqa: E402
 
 REPO = U.REPO
-LIBC = os.path.join(REPO, "userspace", "libc")
+LIBC = pfade.ort("userspace", "libc")
 WORK = os.path.join(LIBC, "work")
 SHIP = os.path.join(WORK, "ship")
 V7 = os.path.join(REPO, "original", "unix-v7", "usr", "src", "libc")
@@ -179,7 +183,7 @@ def asm_varianten(namen):
     erg = []
     for n in namen:
         seen = {}
-        for f in sorted(glob.glob(os.path.join(REPO, "userspace", "libc_alt", "*", n + ".s"))):
+        for f in sorted(glob.glob(pfade.ort("userspace", "libc_alt", "*", n + ".s"))):
             t = open(f, "rb").read()
             seen.setdefault(hashlib.md5(t).hexdigest(), (f, t))
         for k, (f, t) in enumerate(seen.values()):

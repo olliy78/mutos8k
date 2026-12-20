@@ -17,6 +17,10 @@ does not collide with other work on that file.
 
 Exit codes as gastbau.py (77 = emulator missing).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
@@ -30,10 +34,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
-XCC_BIN = os.path.join(WURZEL, "userspace", "cc", "fertig", "xcc.bin")
-C2K_BIN = os.path.join(WURZEL, "userspace", "c2", "fertig", "c2xkopt.bin")
-XCC_ARBEIT = os.path.join(WURZEL, "userspace", "cc", "work", "bau", "xcc_c2_s.bin")                 # result of the guest build (not committed)
-C2K_ARBEIT = os.path.join(WURZEL, "userspace", "c2", "work", "bau", "c2xkopt_c2.bin")
+XCC_BIN = pfade.ort("userspace", "cc", "fertig", "xcc.bin")
+C2K_BIN = pfade.ort("userspace", "c2", "fertig", "c2xkopt.bin")
+XCC_ARBEIT = pfade.ort("userspace", "cc", "work", "bau", "xcc_c2_s.bin")                 # result of the guest build (not committed)
+C2K_ARBEIT = pfade.ort("userspace", "c2", "work", "bau", "c2xkopt_c2.bin")
 QUELLEN = {"xcc": [os.path.join("userspace", "cc", "cc.c")],
            "c2xkopt": [os.path.join("userspace", "c2", x) for x in ("c20.c", "c21.c", "c2.h", os.path.join("c2x_kopt", "c28.c"))]}
 HEISS = ("clock", "trap", "bio", "slp", "tty", "tty2")      # hot modules of the O1 profile: no shared `jp cret` there (owner 2026-12-17: +6 cycles per return)
@@ -46,7 +50,7 @@ def quellhash(name):
     import hashlib
     h = hashlib.sha256()
     for f in QUELLEN[name]:
-        h.update(open(os.path.join(WURZEL, f), "rb").read())
+        h.update(open(pfade.ort(f), "rb").read())
     h.update(b"C2X C2X_KOPT" if name == "c2xkopt" else b"XCC")
     return h.hexdigest()
 

@@ -6,13 +6,14 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 import emu  # noqa: E402
+import pfade  # noqa: E402
 
 EMU_ROOT = Path(emu.emulator()) if emu.emulator() else None
 
 
 def finished_disks_dir():
     """disks/gebaut when it holds disks, else the emulator's disks/a5120_16_MUTOS (reference set)."""
-    own = PROJECT_ROOT / "disks" / "gebaut"
+    own = pfade.pfad("disks", "gebaut")
     if own.is_dir() and any(own.glob("*.hfe")):
         return own
     if EMU_ROOT and (EMU_ROOT / "disks" / "a5120_16_MUTOS").is_dir():

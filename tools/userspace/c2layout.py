@@ -9,6 +9,10 @@ index) against the ORIGINAL listing userspace/c2/c2.lst -- without a 6-minute bu
 Skeleton: one tuple per instruction (op, cc, target) where jumps use `J` + condition, target = index of the instruction the
 jump lands on, calls carry no target.  Operands are NOT compared (the full comparison stays with pipeline.py vergleich).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import sys
@@ -17,8 +21,8 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 import uspace as U       # noqa: E402
 
-LST = os.path.join(U.REPO, "userspace", "c2", "c2.lst")
-WORK = os.path.join(U.REPO, "userspace", "c2", "work", "layout")
+LST = pfade.ort("userspace", "c2", "c2.lst")
+WORK = pfade.ort("userspace", "c2", "work", "layout")
 # function -> (start, end) in the original (measured, doc/userspace/wk_w5.md)
 FUNCS = {"addsob": (0x21BE, 0x23E4), "toofar": (0x23E4, 0x244E), "ilen": (0x244E, 0x2510), "adrlen": (0x2510, 0x2572),
          "equop": (0x258C, 0x25FE), "findrand": (0x2AF2, 0x2BC0), "compare": (0x2F94, 0x3060)}
@@ -114,7 +118,7 @@ def lauf(dateien):
     U.pruefe()
     U.emu.build()
     os.makedirs(WORK, exist_ok=True)
-    kopf = open(os.path.join(U.REPO, "userspace", "c2", "c2.h"), "rb").read()
+    kopf = open(pfade.ort("userspace", "c2", "c2.h"), "rb").read()
     for g in range(0, len(dateien), 8):
         grp = dateien[g:g + 8]
         q = {"c2.h": kopf}

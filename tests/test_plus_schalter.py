@@ -5,6 +5,7 @@ switches (tools/plus/seg0karte.py), the C sources are unchanged without -DPLUSCF
 (preprocessor output, whitespace normalised, recorded from the files before the change), a switched-off device has `nodev` rows.
 Guest test (gast, K1520_PLUS_KERNEL = a plus kernel with the switches off): opening /dev nodes of the switched-off devices fails at once.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import hashlib
 import os
 import re
@@ -22,7 +23,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import seg0karte  # noqa: E402
 
 gast = pytest.mark.gast
-PLUS = PROJECT_ROOT / "kernel" / "plus"
+PLUS = pfade.pfad("kernel", "plus")
 
 # sha256 (first 16 hex digits) of `cpp -P -undef -Ikernel/h -Ikernel/c [-DPLUSCFG] FILE` with all white space squeezed, recorded from the files of
 # commit 4d2a3e9 (before plan 65 L1).  "orig" = without -DPLUSCFG, "plus" = with it.  daten.c is a plus-only file.
@@ -40,7 +41,7 @@ def _cpp(datei, flags=()):
     """Preprocessor output of a kernel source; skips the test when no cpp is installed."""
     if not shutil.which("cpp"):
         pytest.skip("cpp missing")
-    r = subprocess.run(["cpp", "-P", "-undef", "-I%s" % (PROJECT_ROOT / "kernel" / "h"), "-I%s" % (PROJECT_ROOT / "kernel" / "c"), *flags, str(PROJECT_ROOT / datei)],
+    r = subprocess.run(["cpp", "-P", "-undef", "-I%s" % (pfade.pfad("kernel", "h")), "-I%s" % (pfade.pfad("kernel", "c")), *flags, str(pfade.pfad(datei))],
                        capture_output=True, text=True)
     return r.stdout
 
@@ -56,7 +57,7 @@ def _norm_hash(datei, flags):
 def test_schalter_wie_der_plan_will():
     """Plus build: FDDRV off, NLP 1, NTTY 3; original (no PLUSCFG): FDDRV, NLP 2, NTTY 4."""
     assert seg0karte.schalter() == {"ntty": 3, "nlp": 1, "fddrv": False}
-    text = (PROJECT_ROOT / "kernel" / "h" / "param.h").read_text(encoding="latin-1")
+    text = (pfade.pfad("kernel", "h", "param.h")).read_text(encoding="latin-1")
     orig = re.search(r"#else\n(.*?)#endif", text[text.index("#ifdef PLUSCFG"):], re.S).group(1)
     assert "#define\tFDDRV" in orig and re.search(r"#define\tNLP\t2", orig) and re.search(r"#define\tNTTY\t4", orig)
 
@@ -80,7 +81,7 @@ def test_ersparnis_des_blocks():
     assert aus - an == 54 + (26 + 128 + 14) + (14 + 80) == 316
     assert seg0karte.CFREE + 784 <= seg0karte.TABELLE
     for c in (seg0karte.schalter(), seg0karte.AN):
-        seg0karte.karte(seg0karte.abs_s_erzeugen(c), (PROJECT_ROOT / "kernel" / "c" / "ureg.c").read_text(), c)
+        seg0karte.karte(seg0karte.abs_s_erzeugen(c), (pfade.pfad("kernel", "c", "ureg.c")).read_text(), c)
 
 
 @pytest.mark.parametrize("datei", ["kernel/c/lp.c", "kernel/c/tty.c", "kernel/c/dev0.c", "kernel/conf/conf.c"])

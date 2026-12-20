@@ -4,13 +4,14 @@ Host (fast): the source has the checks (ENOMEM = 12 into r4, jump to cerror).
 Guest (`gast`, original kernel, guest tool chain): tests/data/speichermangel/ksbrk.c is linked with the fixed sbrk.s (that object first) and
 with the unfixed one (the shipped libc member via -lc); the unfixed run must show the wrap, the fixed run -1/ENOMEM with the break unchanged.
 The guest `cc` takes the .s file; the run needs the emulator (skips without it).  Keep the work files: SBRK_ARBEIT=<dir>."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import sys
 
 import pytest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-SBRK_S = os.path.join(ROOT, "userspace", "libc", "sbrk.s")
+SBRK_S = pfade.ort("userspace", "libc", "sbrk.s")
 KSBRK_C = os.path.join(ROOT, "tests", "data", "speichermangel", "ksbrk.c")
 gast = pytest.mark.gast
 

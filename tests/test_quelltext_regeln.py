@@ -6,12 +6,13 @@ The MUTOS guest tools are 7-bit and old:
   * every comment is closed,
   * 7-bit ASCII only (no umlauts, no typographic quotes).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-DIRS = [ROOT / "kernel" / "c", ROOT / "kernel" / "h", ROOT / "kernel" / "conf"]
+DIRS = [pfade.pfad("kernel", "c"), pfade.pfad("kernel", "h"), pfade.pfad("kernel", "conf")]
 # kernel/c/varianten holds throw-away experiments for the c2 analysis (not part of the build): not checked.
 SKIP_DIRS = {"varianten"}
 

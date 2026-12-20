@@ -7,6 +7,10 @@
   em1024_m0.py spiegel --em em256|em1024 --arbeit DIR     mirror test of the U880 window (versuche/plus_em1024/spiegel.mac)
 Exit 0 = work tests without failure, 1 = failure, 77 = emulator / tool chain missing.  Stdlib only.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import re
@@ -36,7 +40,7 @@ ERWARTET_SPIEGEL = {       # RES+0..2,4..7 of spiegel.mac per board (RES+3 = IN 
 def spiegel(arbeit, em):
     """Run spiegel.COM under GIDE-CP/A on board `em`; returns ({offset: value}, debugger log)."""
     arbeit = os.path.abspath(arbeit)
-    com = cpa.com("spiegel", os.path.join(cpa.REPO, "versuche", "plus_em1024"))
+    com = cpa.com("spiegel", pfade.ort("versuche", "plus_em1024"))
     sysd = cpa.diskette(arbeit, "sys.hfe", cpa.GIDE_SYS, {"SPIEGEL.COM": com})
     z = ["keys SPIEGEL\\r", "g 60000000", "d 0x1000 8", "d em:0100 1"]
     if em == "em1024":

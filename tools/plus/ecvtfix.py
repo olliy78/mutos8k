@@ -7,6 +7,10 @@
 Also the host model of the new behaviour (`cvt_neu`, `gcvt_neu`, `format_neu`; the V7 model of fpanw.py stays the reference for everything below 1e79 and for the
 old library) and the guest test program (`quelle`).
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import math
 import os
@@ -20,7 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
 import fpanw as F  # noqa: E402
 
 SKIP = 77
-LIBC_DIR = os.path.join(WURZEL, "userspace", "libc")
+LIBC_DIR = pfade.ort("userspace", "libc")
 LIBC_U6 = os.path.join(WURZEL, "work", "u6", "bau", "libc_u6.a")
 NEU = ["ecvt", "gcvt"]
 NDIG, NSIG = 80, 17

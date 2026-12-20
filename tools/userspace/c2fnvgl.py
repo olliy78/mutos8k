@@ -13,13 +13,16 @@ Both sides are normalised (label numbers, addresses, jr/jp, condition names) so 
 original is taken from userspace/as/work/as.lst by address range.  The number is the diff-style count: lines only in the
 original plus lines only in the built text (difflib.SequenceMatcher, no autojunk).  Run with python3 -I.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import difflib
 import os
 import re
-import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-LST = os.path.join(ROOT, "userspace", "as", "work", "as.lst")
+LST = pfade.ort("userspace", "as", "work", "as.lst")
 GRENZE = 0x4800     # immediates/addresses from here up to F000 are addresses (as: inside the libc/data area), below are numbers
 # address ranges in as.lst (from one `CALL csv` to the next)
 BEREICH = {"inlist": (0x1476, 0x14A6), "cpool": (0x3EC0, 0x3F72), "iniput": (0x40A4, 0x4298),
@@ -124,7 +127,7 @@ def main(argv):
     global GRENZE
     pfad, was = argv[1], argv[2]
     prog = opt(argv, "--prog") or "as"
-    lst = os.path.join(ROOT, "userspace", prog, "work", prog + ".lst")
+    lst = pfade.ort("userspace", prog, "work", prog + ".lst")
     if opt(argv, "--grenze"):
         GRENZE = int(opt(argv, "--grenze"), 16)
     elif prog != "as":

@@ -84,7 +84,7 @@ def cmd_xcc(a):
         var = pipeline.XCC_VARIANTE.get(n)
         base = ["bau", n, "--xcc", "--libc", "alt", "--parallel", "1"] + (["--variante", var] if var else [])
         if n in XCC_ORIGINAL:       # the unchanged source as variant neu_x (default name of the xcc variant)
-            base += ["--quelle", "%s=%s" % (var or "neu_x", os.path.join(WURZEL, XCC_ORIGINAL[n]))]
+            base += ["--quelle", "%s=%s" % (var or "neu_x", pfade.ort(XCC_ORIGINAL[n]))]
         b = pipeline.main(base)
         import io
         import contextlib

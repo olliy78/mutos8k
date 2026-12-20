@@ -4,6 +4,7 @@
   the archive writer reproduces the shipped libc.a from its own members (order, headers, padding) -- needs the shipped disk (skips without);
 * `gast` + USERSPACE_GAST=1: the guest rebuild of a few members (`cc -O -c`, `as -u`) is byte-identical to the shipped members.
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import sys
 
@@ -18,7 +19,7 @@ import wk_w8 as W   # noqa: E402
 import objformat as O  # noqa: E402
 import uspace as U  # noqa: E402
 
-LIBC = PROJECT_ROOT / "userspace" / "libc"
+LIBC = pfade.pfad("userspace", "libc")
 
 
 def test_sources_are_ascii():

@@ -2,6 +2,10 @@
 are linked into ls / ed / od (non-xcc guest builds).  Host only.
   python3 -I tools/userspace/w9_libc.py     (needs userspace/libc/work from wk_w8.py cbau/sbau and the program builds)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import sys
 
@@ -10,7 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import objformat as O  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(HIER))
-LW = os.path.join(REPO, "userspace", "libc", "work")
+LW = pfade.ort("userspace", "libc", "work")
 
 
 def members():
@@ -83,7 +87,7 @@ def linked(member, progbin):
 
 
 def main():
-    progs = {n: open(os.path.join(REPO, "userspace", "w9", "lt", n + ".orig.bin"), "rb").read() for n in ("ls", "ed", "od")}
+    progs = {n: open(pfade.ort("userspace", "w9", "lt", n + ".orig.bin"), "rb").read() for n in ("ls", "ed", "od")}
     nong = []
     print("%-9s %-5s %-7s %-6s %s" % ("member", "same", "sect", "sym", "linked into"))
     for n, o, e, d in objs():

@@ -9,6 +9,10 @@ dahinter kommen `code`-Zeilen mit so wenigen Einstiegen, dass die Ablaufverfolgu
 Befehlsanfang als Befehl erreicht.  Ein Einstieg ist Beweis "Code" (der Befehl lief); was nur durch die Verfolgung
 hinzukommt, ist Code, weil ein ausgefuehrter Befehl dorthin springt/aufruft.  Wiederholbar: gleiche Eingabe, gleiche Karte.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os, re, subprocess, sys, tempfile, zipfile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -16,10 +20,10 @@ sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.dirname(HIER))
 import emu  # noqa: E402  (tools/emu.py)
 WURZEL = emu.repo()
-BASIS = os.path.join(emu.repo(), "kernel", "karte", "karte_basis.txt")
-ZIEL = os.path.join(emu.repo(), "kernel", "karte", "karte.txt")
-ARCHIV = os.path.join(WURZEL, "disks", "original", "a5120_mutos8000_boot_udos.zip")
-ABDECKUNG = os.path.join(WURZEL, "kernel", "abdeckung", "abdeckung_gesamt.txt")
+BASIS = pfade.ort("kernel", "karte", "karte_basis.txt")
+ZIEL = pfade.ort("kernel", "karte", "karte.txt")
+ARCHIV = pfade.ort("disks", "original", "a5120_mutos8000_boot_udos.zip")
+ABDECKUNG = pfade.ort("kernel", "abdeckung", "abdeckung_gesamt.txt")
 
 def abbild():
     if len(sys.argv) > 1:

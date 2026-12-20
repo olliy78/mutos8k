@@ -11,6 +11,10 @@ Hard links (a non-directory with nlink > 1) are not carried over by the DiskTool
 The result is a raw sector image (block n = byte n*512); in the emulator: `mount C root_wega.img ds80_9x512`.
 Exit 77 without the emulator project or the source disk.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import struct
@@ -132,7 +136,7 @@ def bauen(quelle, ziel, ausgabe=print, tty2=False):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--quelle", help="existing MUTOS root disk (default: %s)" % QUELLE)
-    ap.add_argument("--ziel", default=os.path.join(emu.repo(), "disks", "gebaut", "cpa", "root_wega.img"))
+    ap.add_argument("--ziel", default=pfade.ort("disks", "gebaut", "cpa", "root_wega.img"))
     ap.add_argument("--ueberschreiben", action="store_true", help="replace an existing target")
     ap.add_argument("--tty2", action="store_true", help="plan 65 L3: with /dev/tty2 and getty lines for tty1 and tty2 in /etc/ttys")
     a = ap.parse_args(argv)

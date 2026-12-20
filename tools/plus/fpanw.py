@@ -7,6 +7,10 @@ tests/test_plus_fpanw.py and of the measurement scripts; the work folder is alwa
 
   fpanw.gast(arbeit, quellen, befehle, rueck, kernel=KERNEL, c1=None, libc=None, ...) -> {name: bytes|None}
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import re
 import shutil
@@ -18,8 +22,8 @@ WURZEL = os.path.dirname(os.path.dirname(HIER))
 for p in (HIER, os.path.join(os.path.dirname(HIER), "kernel"), os.path.join(os.path.dirname(HIER), "userspace"), os.path.join(os.path.dirname(HIER))):
     sys.path.insert(0, p)
 
-KERNEL = os.path.join(WURZEL, "disks", "gebaut", "mutos_1216.plus-u3")
-M0B = os.path.join(WURZEL, "disks", "gebaut", "mutos_1216.plus-m0b")
+KERNEL = pfade.ort("disks", "gebaut", "mutos_1216.plus-u3")
+M0B = pfade.ort("disks", "gebaut", "mutos_1216.plus-m0b")
 # c1 and libc.a under test: `python3 -I tools/plus/ffltpr.py c1 --arbeit work/ffltpr` builds them (stage1 = shipped c1, stage2/3 = the self-built c1 with the libc of plan 63;
 # ~11 min per stage); tests skip without them.  The shipped c1 (red evidence) is c1=None.
 C1_DIR = os.path.join(WURZEL, "work", "ffltpr", "c1")

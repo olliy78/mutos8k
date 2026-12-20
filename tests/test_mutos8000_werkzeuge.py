@@ -2,6 +2,7 @@
 und liefert den dokumentierten Befund; das eingecheckte Quell-Archiv der rekonstruierten Wurzel baut
 dieselbe Diskette (bis auf die Anlagezeit), und eine getauschte Datei im Archiv landet auf der Diskette."""
 
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import shutil
 import re
@@ -14,7 +15,7 @@ import pytest
 from conftest import PROJECT_ROOT, emu_tool_path, finished_disks_dir
 
 TOOLS = PROJECT_ROOT / "tools" / "disks"
-DISKS = PROJECT_ROOT / "disks" / "original"      # Quellen und Archive
+DISKS = pfade.pfad("disks", "original")      # Quellen und Archive
 FERTIG = finished_disks_dir()     # built disks (disks/gebaut, else the emulator's reference set)
 ARCHIV = DISKS / "a5120_mutos8000_m8k_root.zip"
 LADE_ARCHIV = DISKS / "a5120_mutos8000_boot_udos.zip"

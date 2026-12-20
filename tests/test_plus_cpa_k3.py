@@ -6,6 +6,7 @@ Guest (`gast`; each run 1-3 minutes, skip without emulator/tool chain):
   (c) autostart = 1 -> login: without the key `r`;  (d) block of used length 31 (K1): M8KBOOT boots as before, M8KCFG reads it and writes length 40;
   (e) M8KCFG dialog for the K3 values (including the refused duplicate drive).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import shutil
@@ -15,7 +16,7 @@ import pytest
 
 from conftest import PROJECT_ROOT
 
-CPA = PROJECT_ROOT / "mutos_io" / "cpa"
+CPA = pfade.pfad("mutos_io", "cpa")
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))

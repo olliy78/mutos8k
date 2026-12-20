@@ -4,6 +4,7 @@
   (needs userspace/c1/work/c1.raw from `pipeline.py holen c1`; skips without it);
 * the PLZ/ASM output table_z8k.s is what `uebersetzen` writes from table.s (host only).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import sys
 
 import pytest
@@ -14,7 +15,7 @@ TOOLS = PROJECT_ROOT / "tools" / "userspace"
 sys.path.insert(0, str(TOOLS))
 import cvopt_z8k as C  # noqa: E402
 
-C1 = PROJECT_ROOT / "userspace" / "c1"
+C1 = pfade.pfad("userspace", "c1")
 
 
 def test_sources_are_ascii():

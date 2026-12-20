@@ -6,6 +6,10 @@ where they came from and proves it: a second run with --force into a scratch dir
 
   python3 -I tools/plus/extrahieren.py [--ziel DIR] [--force] [--arbeit DIR] [--objekte DIR]   (exit 77 without the emulator)
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import argparse
 import os
 import sys
@@ -16,7 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 import basis  # noqa: E402  (imports gesamtbau, gast_as, rundlauf_gast)
 
 G = basis.G
-STANDARD_ZIEL = os.path.join(G.WURZEL, "kernel", "plus")
+STANDARD_ZIEL = pfade.ort("kernel", "plus")
 
 
 def erzeugen(arbeit, objekte):

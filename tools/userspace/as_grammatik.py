@@ -7,13 +7,17 @@ yypact, yypgo, yyr1, yyr2, yychk, yydef (addresses from doc/userspace/wk_w7a.md)
 right-hand sides: the accessing symbol of every state is yychk[state], so a rule of length L that is
 reduced in state s has as RHS the yychk values of any L-state path ending in s.
 """
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+import pfade  # noqa: E402
 import os
 import struct
 import sys
 from collections import defaultdict
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-RAW = os.path.join(REPO, "userspace", "as", "work", "as.raw")
+RAW = pfade.ort("userspace", "as", "work", "as.raw")
 
 TAB = dict(yyexca=(0x564E, 14), yyact=(0x566A, 737), yypact=(0x5C2C, 268), yypgo=(0x5E44, 77),
            yyr1=(0x5EDE, 172), yyr2=(0x6036, 172), yychk=(0x618E, 268), yydef=(0x63A6, 268))
@@ -223,7 +227,7 @@ def main():
     if "--check" in sys.argv:
         sys.exit(0 if compare(sys.argv[sys.argv.index("--check") + 1]) else 1)
     if "--y" in sys.argv:
-        amb = write_y(os.path.join(REPO, "userspace", "as", "as.y"))
+        amb = write_y(pfade.ort("userspace", "as", "as.y"))
         print("userspace/as/as.y written; ambiguous rules:", [a[0] for a in amb])
         return
     t, toknam, out, amb = build()

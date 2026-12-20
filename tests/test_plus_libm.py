@@ -4,6 +4,7 @@ Host (fast): sources and archive order.  Guest (`gast`, minutes; needs the emula
 every libm function against mpmath at stated tolerances (measured ulp error in the doc), domain and range errors with errno, modf/floor/ceil at 2^52, 2^63,
 1e300 (red with the libc of plan 63, green with the repaired one), frexp(-0.0), ldexp, printf of values >= 2^63, the size of a program without floating point.
 Every guest session runs once per pytest session; work folder work/u6/t_<name>."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import re
 import struct
@@ -20,7 +21,7 @@ import fpanw as F  # noqa: E402
 import libm as L  # noqa: E402
 import libmtest as T  # noqa: E402
 
-LIBMDIR = PROJECT_ROOT / "userspace" / "libm"
+LIBMDIR = pfade.pfad("userspace", "libm")
 ARB = PROJECT_ROOT / "work" / "u6"
 BAU = ARB / "bau"
 V7LIBM = PROJECT_ROOT / "original" / "unix-v7" / "usr" / "src" / "libm"
@@ -85,9 +86,9 @@ def test_libc_ersetzen_nur_die_drei_glieder():
 
 def test_libc_quellen_modf_frexp_ldexp_vorhanden():
     for n in L.LIBC_NEU:
-        t = (PROJECT_ROOT / "userspace" / "libc" / (n + ".c")).read_text()
+        t = (pfade.pfad("userspace", "libc") / (n + ".c")).read_text()
         assert t.isascii() and "plan 64 U6" in t, n
-    assert "2^52" in (PROJECT_ROOT / "userspace" / "libc" / "modf.c").read_text()
+    assert "2^52" in (pfade.pfad("userspace", "libc", "modf.c")).read_text()
 
 
 def test_erwartungen_der_domainfehler_sind_v7():

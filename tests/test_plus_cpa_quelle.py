@@ -6,6 +6,7 @@ Guest (`gast`, seconds): `build.py --check` -> 0 (source -> mutoscpa.bin of the 
 Since C3.2 mutoscpa.bin is deliberately NOT identical to mutos_io/mutosio.bin any more; the comparison with the
 UDOS version stays with the UDOS source (tests/test_waechter.py: mutos_io/build.py --check == mutosio.bin).
 """
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import subprocess
 import sys
@@ -14,7 +15,7 @@ import pytest
 
 from conftest import PROJECT_ROOT
 
-CPA = PROJECT_ROOT / "mutos_io" / "cpa"
+CPA = pfade.pfad("mutos_io", "cpa")
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 import emu  # noqa: E402
 
@@ -27,7 +28,7 @@ def test_quellen_ascii():
 def test_bin_seitenweise():
     """UDOS file layout: every segment rounded up to 100H (build.bild); the bin differs from mutosio.bin since C3.2."""
     f = (CPA / "mutoscpa.bin").read_bytes()
-    assert len(f) % 0x100 == 0 and f != (PROJECT_ROOT / "mutos_io" / "mutosio.bin").read_bytes()
+    assert len(f) % 0x100 == 0 and f != (pfade.pfad("mutos_io", "mutosio.bin")).read_bytes()
 
 
 def test_ohne_emulator_exit_77():
@@ -47,7 +48,7 @@ def test_check_und_abbild():
     import importlib
     b = importlib.import_module("build")
     img = b.abbild()
-    sys.path.insert(0, str(PROJECT_ROOT / "mutos_io"))
+    sys.path.insert(0, str(pfade.pfad("mutos_io")))
     import ladediskette
     daten, segs = ladediskette.baue(quelle=str(CPA / "src" / "mutoscpa.mac"))
     assert [a for a, _ in segs] == [0x9000, 0x9400, 0xA400, 0xB936, 0xBF40, 0xC8B6]   # B936: plan 57; BF40: plan 65 L4 receive rings

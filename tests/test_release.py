@@ -1,4 +1,5 @@
 """Host tests of tools/disks/release.py (disk sets as zip; no upload)."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import sys
 import zipfile
 
@@ -16,7 +17,7 @@ def test_saetze_nennen_nur_gebaute_oder_originale_disketten():
     for satz, (_, _, teile) in release.SAETZE.items():
         for f, _ in teile:
             if f.startswith("original:"):
-                assert (PROJECT_ROOT / "disks" / "original" / f[9:]).is_file(), (satz, f)
+                assert (pfade.pfad("disks", "original") / f[9:]).is_file(), (satz, f)
             else:
                 assert f in bekannt, (satz, f)
 

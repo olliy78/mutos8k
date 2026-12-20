@@ -2,6 +2,7 @@
 
 Host: the model (tools/plus/ecvtfix.py) against the V7 model of fpanw.py.  Guest (`gast`): the libc of plan 64 U6 (libc_u6.a, the OLD ecvt/gcvt: red) against the same
 with the two new members (libc_ecvt.a: green); `python3 -I tools/plus/ecvtfix.py bauen` builds the latter (work/ecvt/bau).  Work folder work/ecvt/t_<name>."""
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import sys
 
@@ -23,7 +24,7 @@ FMT = (("f", None), ("f", 3), ("f", 0), ("e", None), ("g", None), ("g", 12), ("e
 # ---------------------------------------------------------------- host
 def test_quellen_sind_ascii():
     for n in ("ecvt.c", "gcvt.c"):
-        assert (PROJECT_ROOT / "userspace" / "libc" / n).read_bytes().isascii(), n
+        assert (pfade.pfad("userspace", "libc") / n).read_bytes().isascii(), n
 
 
 def test_modell_unter_1e79_gleich_dem_v7_modell():
