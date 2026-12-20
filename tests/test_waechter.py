@@ -57,11 +57,14 @@ def test_emulator_lookup_consistent():
     assert emu.fehlt() == (emu.emulator() is None)
 
 
-def test_mutos_io_roundtrip():
-    """mutos_io/build.py --check: M80 build of the U880 source == committed mutosio.bin (77 = no toolchain)."""
+@pytest.mark.parametrize("teile", [("mutos_io",), ("mutos_io", "cpa")], ids=["mutos_io", "cpa"])
+def test_mutos_io_roundtrip(teile):
+    """mutos_io/build.py --check: M80 build of the U880 source == committed mutosio.bin (77 = no toolchain); for plus also the CP/A port."""
     if emu.fehlt():
         pytest.skip("emulator project not found")
-    r = subprocess.run([sys.executable, "-I", str(pfade.pfad("mutos_io", "build.py")), "--check"],
+    if "cpa" in teile and pfade.system() != "plus":
+        pytest.skip("CP/A port: mutos-plus only")
+    r = subprocess.run([sys.executable, "-I", str(pfade.pfad(*teile, "build.py")), "--check"],
                        capture_output=True, text=True, timeout=600)
     if r.returncode == emu.SKIP:
         pytest.skip("CP/M toolchain missing")

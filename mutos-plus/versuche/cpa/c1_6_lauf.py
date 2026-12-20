@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(HIER))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(HIER)))   # plan 66: mutos-plus/versuche/cpa -> repo
 sys.path.insert(0, os.path.join(REPO, "tools", "plus"))
 sys.path.insert(0, os.path.join(REPO, "tools", "disks"))
 import cpa  # noqa: E402

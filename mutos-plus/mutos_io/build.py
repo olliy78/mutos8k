@@ -27,6 +27,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 IO = os.path.dirname(HIER)                      # mutos-plus/ (plan 66; before: mutos_io/)
 sys.path.insert(0, os.path.join(os.path.dirname(IO), 'tools'))
 import emu  # noqa: E402  (tools/emu.py)
+import pfade  # noqa: E402  (tools/pfade.py, plan 66)
 if emu.fehlt():
     print("UEBERSPRUNGEN: emulator project not found (set K1520EMU).")
     sys.exit(emu.SKIP)
@@ -159,7 +160,7 @@ def abbild(quelle=None):
 
 
 def _abbild(quelle):
-    sys.path.insert(0, IO)
+    sys.path.insert(0, pfade.ort('mutos_io', system='mutos8000'))      # ladediskette.py of the original mutos_io (plan 66)
     import ladediskette
     daten, segs = ladediskette.baue(quelle=quelle)
     return bild(daten, segs)
@@ -273,7 +274,7 @@ def pruefe_formatsegment():
     same text), and the segment B936H ends below STKBOT (the stack area is painted from STKBOT).  Error texts."""
     f = []
     q = open(os.path.join(HIER, 'src', 'mutoscpa.mac'), 'r', encoding='ascii').read()
-    inc = open(os.path.join(os.path.dirname(IO), 'versuche', 'plus_cpa', 'fmtrk.inc'), 'r', encoding='ascii').read()
+    inc = open(pfade.ort('versuche', 'plus_cpa', 'fmtrk.inc', system='plus'), 'r', encoding='ascii').read()
     a, e = '; ==== FMTRK BEGIN', '; ==== FMTRK END ===='
     try:
         blk_q = q[q.index(a):q.index(e)]
