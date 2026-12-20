@@ -15,12 +15,13 @@ CODE_DIRS = ["tools", "tests", "mutos8000", "mutos-plus", "em1024mmu"]     # pla
 
 
 def _files(exts, dirs):
+    """Checked-in files only (plan 66: the system trees also hold build output such as disks/gebaut and work/)."""
     for d in dirs:
         assert (PROJECT_ROOT / d).is_dir(), d       # a missing directory would silently check nothing
-        for root, _, names in os.walk(PROJECT_ROOT / d):
-            for n in names:
-                if os.path.splitext(n)[1] in exts:
-                    yield os.path.join(root, n)
+        out = subprocess.run(["git", "-C", str(PROJECT_ROOT), "ls-files", "--", d], capture_output=True, text=True, check=True).stdout
+        for rel in out.split():
+            if os.path.splitext(rel)[1] in exts and os.path.isfile(PROJECT_ROOT / rel):
+                yield str(PROJECT_ROOT / rel)
 
 
 def test_no_non_ascii_in_code():
