@@ -22,6 +22,8 @@ WURZEL = os.path.dirname(os.path.dirname(HIER))
 sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+sys.path.insert(0, os.path.dirname(HIER))
+import pfade  # noqa: E402  (tools/pfade.py, plan 66)
 
 # xcc subset (plan 60 section 3: "xccalle subset"): programs that pipeline.XCC_GLEICH measured byte-identical (doc/userspace/wk_w10al.md), small and
 # quick (single module, 2-4 min each) plus one medium one; the full list is `pipeline.py xccalle` (~2 h) and not a regression job.
