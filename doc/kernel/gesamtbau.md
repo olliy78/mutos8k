@@ -54,6 +54,13 @@ Bildschirm nach dem Boot: `mem = 196608`, `single user login: root`.
   `doc/plan/43_c_nachbau.md`.  **Nicht erprobt**: Floppy-Treiber `fd*` (im Kernel nie erreicht), Swap unter Last, `exec` großer Programme.
 
 ## Natürlicher Bau mit `make` im Gast (`--natuerlich`)
+
+> **Stand 2026-12-21 (gemessen): dieser Weg passt nicht mehr auf die Quelldiskette.**  Die Quelldiskette D ist `mutos8k_26x128_mfm`
+> (250 KB laut Formatkatalog des Emulators).  Beim Boot-Nachweis unten waren Quellen+Header 172 KB; seit dem Kommentieren der
+> Kernelquellen (Ende Oktober: `kernel/c,h,conf` 159 KB -> 267 KB, heute 277 KB) sind es 60 Dateien mit 292 KB, und `disktool put`
+> bricht mit „Kein Platz mehr auf dem Datentraeger" ab (vor dem Umbau Plan 66 genauso).  Der Kernelbau im Gast laeuft seit W9c2e ueber
+> `tools/userspace/w9c.py alles --nur kernel --boot` (`tools/kernel/kbau.py`, zwei Boots, Quellen auf getauschten Disketten,
+> `doc/from_scratch/05_6_phase6_kernel.md`); `./mk kernel` ruft diesen Weg auf.
 Ziel: ohne Host-Umbau der Objekte.  Alle 29 C-Dateien (+`conf.c`, `sysent.c`) unverändert mit `cc -O -I/mnt -c` (`dev0.c` ohne `-O`), dazu
 * `low.s` (Handassembler, aus `z8kdis` mit **C-Namen** als Kartenüberlagerung `namen_c.txt`: `name ADR _x` für Funktionen und BSS-Variablen),
 * `bss.s` (BSS in Adressfolge, gleiche Namen), `dn0..3.s` (vier kleine Anfangswerte, die keine C-Datei definiert: `regloc`, `proctop`, `icode/szicode`, `conptr/nlp`),
