@@ -1,20 +1,23 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-19)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-19; Umbau Plan 66 nachgetragen 2026-12-21)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
 hier nur Ueberblick, Reihenfolge und offene Entscheidungen.  Was MUTOS-plus fuer den Anwender anders macht: `mutos-plus/doc/neuerungen.md`.
 
 ## 1. Stand
 
-**Push:** `origin/mutos-plus` steht auf `936b377`; danach gut 20 lokale Commits (u. a. Plan 65 L4, Plan 62 O8-Waechter, Reihenfolge RTC -> GIDE -> EM1024).
-Push nur auf Auftrag.
+**Umbau Plan 66 (2026-12-21):** Es gibt keinen Zweig `mutos-plus` mehr.  MUTOS-plus liegt auf `main` im Ordner `mutos-plus/` (nur Abweichungen
+vom Original, Unveraendertes aus `mutos8000/`); Werkzeuge waehlen das System ueber `MUTOS_SYSTEM=plus` (Skripte unter `tools/plus/` von selbst),
+`doc/plan/66_umstrukturierung.md`.  Der letzte Stand des alten Zweigs ist das Tag `vor-umbau-plus` (`de71937`).  Abnahme nach dem Umbau:
+Gastbau ergibt wieder `plus-l4kopt` (sha256 `6e38118d...`), kregress Stufe 3 mit Lagekontrolle gruen, `mutoscpa --check` gruen; die CP/A-Suite
+lief nicht erneut (kein Code geaendert).  Push nur auf Auftrag.
 
 **Standardkernel:** `mutos-plus/disks/gebaut/mutos_1216.plus-l4kopt` (nicht eingecheckt; `gastbau.py bauen --arbeit DIR` erzeugt ihn neu, sha256 `6e38118d...`,
 35 328 B).  Text + Daten 35 016 B, BSS-Ende CAB4, fester Block ab E672, Plattenpostfach E838, **Reserve 7 102 B** (`speicher_seg0.md` §10b).
 Kennung `MUTOS-PLUS 1.0 3` (Faehigkeit 3 = Empfang blockweise).  Der vorige Kernel `plus-l1kopt` (Faehigkeit 2) bleibt fuer die Gegenproben mit
 altem `mutoscpa` (`K1520_PLUS_KERNEL_ALT`).
 
-**Gasttests:** `K1520_PLUS=1 K1520EMU=/home/olliy/projects/a5120emu K1520_PLUS_KERNEL=.../disks/gebaut/mutos_1216.plus-l4kopt
-K1520_PLUS_KERNEL_ALT=.../disks/gebaut/mutos_1216.plus-l1kopt`; ohne diese Variablen ueberspringen die Gasttests.
+**Gasttests:** `MUTOS_SYSTEM=plus K1520_PLUS=1 K1520EMU=/home/olliy/projects/a5120emu K1520_PLUS_KERNEL=.../mutos-plus/disks/gebaut/mutos_1216.plus-l4kopt
+K1520_PLUS_KERNEL_ALT=.../mutos-plus/disks/gebaut/mutos_1216.plus-l1kopt`; ohne diese Variablen ueberspringen die Gasttests.
 
 **Letzte Abnahme (2026-12-19, Kernel `plus-l4kopt`):** Stufe 0 597 bestanden; Stufe 2 gleich; Stufe 3 mit Lagekontrolle gleich, `f8lage` rot wie
 verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223 bestanden (2:47 h).
@@ -52,7 +55,8 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 * Sonnet-5.5-Agenten je Paket, auch mehrere zugleich (getrennte Dateien bzw. eigener Worktree unter `work/`, Commit nur mit eigenen Pfaden); ich pruefe
   jedes Ergebnis selbst nach (eigener Gastbau, Stufen, Suite) und uebernehme per cherry-pick.  Agenten **zwischendurch dokumentieren und committen lassen**
   (Auftrag des Projektinhabers 2026-12-18), nicht stundenlang sammeln.  Bei Rate-Limit mit SendMessage fortsetzen.
-* Kein Push ohne Auftrag; `mutos-plus` nie nach `main` mergen.  Nicht `git add -A`, kein stash/reset.
+* Kein Push ohne Auftrag.  Arbeit auf `main` oder auf kurzen Vorhabenzweigen, die nach `main` zurueckgehen (Plan 66).  Korrekturen der
+  Rekonstruktion gehoeren nach `mutos8000/`.  Nicht `git add -A`, kein stash/reset.
 * Kernelstaende: nach jeder Aenderung Stufe 1, vor dem Commit Stufe 2, vor Merge/Auslieferung Stufe 3 allein auf dem Rechner (`kregress.md`).
   Nur ein Stufe-1/2-Lauf zugleich.  Warten mit `timeout N tail --pid=<eigene PID>`, nie mit `pgrep`-Schleifen.
 * Jede BSS-Aenderung verschiebt die Lagekontrolle `f8lage`: der Bau meldet es (`gastbau.pruefen`), dann `KREG_PAD` neu waehlen
