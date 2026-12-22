@@ -80,4 +80,4 @@ aber abgewiesen.  Die Uhr traegt, was der Anwender stellt; im Emulator laeuft si
 
 **Tests (*gemessen*):** kregress Stufe 1 (26) und Stufe 2 (63) ohne Abweichung; Host-Tests 630 (plus) und 262 (mutos8000) bestanden; `build.py --check` gruen;
 `test_plus_rtc*.py` zusammen mit `test_plus_cpa_{acht,disk,export,f1,f5,lampe,lang,system}.py` 45 bestanden; `test_plus_cpa_k*`, `l2`..`l4`, `lader`, `io`, `lauf`, `quelle` bestanden
-(drei Fehlschlaege in `k64` waren ein falscher Pfad aus dem Umbau Plan 66, berichtigt).  Stufe 3 nicht gelaufen.
+(drei Fehlschlaege in `k64` waren ein falscher Pfad aus dem Umbau Plan 66, berichtigt).  Stufe 3 gruen (`kregress.md`, letzter Abschnitt).

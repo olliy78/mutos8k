@@ -107,7 +107,7 @@ Alles *gemessen* im Emulator mit dem Kernel `plus-p3` (`speicher_seg0.md` §10d)
   Dauer in Emulatorzeit: Schreiben 1 104 s (rund 69 ms je Block), Lesen 1 029 s (rund 64 ms).
 * **P3 Abnahme:** `mkfs` mit 16 000 Bloecken (rund 60 s, `isize` 5 120, `m/n` = 3 500), einhaengen, schreiben, Neustart mit demselben Abbild, lesen (`test_mkfs_und_neustart`).
 * **Patch-Block:** Bytes 52..55 CP/A-Laufwerk, 56..59 Typ der Einheiten 4..7.  Fehlende Einheit in der Tabelle: Typ 0, Laufwerk FFH, 0 Bloecke.
-* **Regression:** kregress Stufe 1 (26 Tests) und Stufe 2 (63 Tests) ohne Abweichung.  Stufe 3 steht aus (vor dem Merge).
+* **Regression:** kregress Stufe 1 (26 Tests) und Stufe 2 (63 Tests) ohne Abweichung.  Stufe 3 gruen auf `plus-p5` (`kregress.md`, letzter Abschnitt).
 
 **Offen, fuer die folgenden Pakete:**
 
