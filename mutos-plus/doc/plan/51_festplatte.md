@@ -1,6 +1,6 @@
 # Plan 51: Festplatte (GIDE) fuer MUTOS
 
-Stand 2026-11-15, Branch `mutos-plus` (Plan 47).  **Grobplan.**  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 erledigt (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
 
 ## 1. Ausgangslage
 
@@ -57,6 +57,34 @@ ohne Diskette (CP/A bootet von der Platte, der Lader aus Plan 48 startet MUTOS v
 * **Start (2026-12-18):** P6 (Start ohne Diskette) ist **Ziel**, nicht optional: der Emulator hat ein ROM, das direkt von der Platte startet -> Entwicklungssystem im Emulator ohne
   Diskettenwechsel (CP/A, `M8KBOOT`, Kernel auf der ersten GIDE-Partition; Wurzel = Einheit 4).  Reihenfolge P5 (Wurzel auf der Platte, Start noch von Diskette) -> P6.
   Der echte A5120.16 des Projektinhabers hat (noch) keine GIDE: fuer ihn wird zu Meilensteinen ein **Diskettensatz** erzeugt (wie heute, `tools/disks`).
+
+## 3c. Ergebnis P1 (2026-12-22)
+
+**Berichtigung der Groesse:** ein GIDE-Laufwerk hat **16 000 Bloecke** zu 512 B, nicht 16 384 (§1, §3.5, §3b, P4 oben sind insoweit ueberholt).  *Aus der BIOS-Quelle*
+(`CPA_Workbench: src/gide_a5120/biosgipb.mac`, DPB): 500 Spuren zu 16 KB (SPT 128); erstes Laufwerk DSM 3E3H (996 x 8 KB) mit OFF 2 (Systemspuren), alle weiteren
+DSM 3E7H (1 000 x 8 KB) mit OFF 0.  500 x 32 = 16 000 = 3E80H.  *Abgeleitet:*
+
+* Alle Bloecke liegen unter 4000H: die Grenzen in `rkblks` (`<= 0x3FFF`) und `mutoscpa` (`bn >= 4000H`) genuegen, und die Formatierbloecke ab `RKFMT` (4000H) bleiben frei.
+  `rkfmt` muss Einheiten >= 4 trotzdem ablehnen (eine Platte wird nicht spurweise formatiert).
+* Spuren bis 499: `V_TRK` in `mutoscpa` ist 8 Bit breit und muss fuer Typ 4 auf 16 Bit wachsen (`SETTRK` nimmt beim GIDE-Laufwerk BC).
+* Regel Block -> Satz fuer Typ 4: `L = 4*bn + k`, `SETTRK = L div 128`, `SETSEC = L mod 128` (0-basiert), kein Versatz (`c1_6_formate.md` §4).
+
+**Einheiten und Minor-Nummern:**
+
+| MUTOS | Major, Minor | Vorgabe CP/A (4 Floppys) | Typ | Zweck |
+|-------|--------------|--------------------------|-----|-------|
+| `rk0`..`rk3` | 4, 0..3 | A: bis D: | 1..3 | Disketten, unveraendert |
+| -- | -- | **E:** | -- | bleibt CP/A: Systemspuren, `@OS.COM`, `M8KBOOT`, `MUTOS.SYS` (P6) |
+| `rk4` | 4, 4 | F: | 4 | `/` und Swap |
+| `rk5` | 4, 5 | G: | 4 | `/usr2` |
+| `rk6`, `rk7` | 4, 6..7 | H:, I: | 4 | frei |
+
+`rrk4`..`rrk7` mit denselben Minor-Nummern am Rohgeraet.  J: bis L: bleiben CP/A.  Die Zuordnung ist ueber `M8KCFG` aenderbar (bei der 3-Floppy-Fassung liegen alle GIDE-Buchstaben um eins tiefer).
+
+**Wurzel auf Typ 4:** Dateisystem **13 952 Bloecke**, `swplo` 13952, `nswap` **2048** (Summe 16 000; ersetzt den Vorschlag 14 336 + 2 048).
+
+**Tabelle `M8KC` (EB80):** 8 Eintraege = 40 B; Platz ist da (der Bereich EB80..EC00 ist 128 B gross, `speicher_seg0.md` §1, und `M8KBOOT` schreibt ihn schon ganz).  Version
+bleibt 1, `mc_n` wird 8: ein aelterer Kernel begrenzt selbst auf Einheit < 4.  `mc_res`: Bit 0 = RTC benutzen (Plan 50); das hoehere Byte = Einheit der Wurzel, 0 = wie bisher (`rk2`).
 
 ## 4. Arbeitspakete
 
