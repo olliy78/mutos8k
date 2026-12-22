@@ -267,7 +267,8 @@ Laufwerksanschluss, Stiftleiste für die Gehäuse-LED und alle neun LEDs.  Keine
 * **Ausziehlöcher:** K1520-Karten haben an der Rückseite quadratische Löcher für das Ausziehwerkzeug.  Die neue Karte bekommt sie auch; Maße M9 und M10 unten.
 * **An beiden Enden der Rückkante mindestens 30 mm frei** von Steckern, LEDs und hohen Bauteilen.  Von 215 mm bleiben 155 mm; gebraucht werden rund 125 mm
   (*geschätzt:* IDE-Stecker 58, Laufwerksanschluss 14, LED-Stiftleiste 6, neun LEDs im Raster 5,08 etwa 46).
-* **Überstand** über die Rückkante ist unkritisch, hinter den Karten ist genug Platz.
+* **Überstand** über die Rückkante ist unkritisch, hinter den Karten ist genug Platz.  Die Gehäuse von X3, X4, X5 und der LEDs dürfen deshalb überstehen (Vorgabe 2026-12-22);
+  auf der Karte brauchen nur ihre Anschlüsse Platz: Stift 1 von X3 liegt 4,9 mm vor der Kante, der von X4 4,0 (*vorläufig*, siehe Bohrbild), die LEDs 2,2.
 
 **Mechanische Maße** in mm, *vom Inhaber an einer Originalkarte nachgemessen (2026-12-22)*.  Blick auf die Bestückungsseite, Rückseite oben: X1 links, X2 rechts.
 
@@ -283,6 +284,7 @@ Laufwerksanschluss, Stiftleiste für die Gehäuse-LED und alle neun LEDs.  Keine
 | M8 | Aussparung zwischen X1 und X2, Breite x Tiefe | 20 x 10,5 |
 | M9 | Ausziehloch, quadratisch, Kantenlänge | 3,5 |
 | M10 | Mitte des Ausziehlochs bis Seitenkante und Rückkante | 5 |
+| M11 | Streifen an beiden Seitenkanten ohne Leiterbahnen, Masseflächen und Bauteile, beide Lagen (Metall-Führungsschiene greift etwa 3 mm) | 4 |
 
 M2 ist unkritisch: bei Platzmangel darf die Karte länger werden (überlange Karten sind im K1520 nicht unüblich), kürzer ginge auch, erschwert aber das Herausziehen.
 Stecker X1, X2, ebenfalls gemessen: Kartenkante bis zur ersten Stiftreihe 12,5, Befestigungsloch bis zur ersten Reihe 7,5, Reihenabstand 5, Stiftdicke 0,7 (Bohrung 1,0).
