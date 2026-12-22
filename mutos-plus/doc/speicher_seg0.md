@@ -217,3 +217,17 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * Fester Block unveraendert ab E672, Plattenpostfach E838 (`seg0karte.postfach`).
 * Gegen den Bedarf EM1024 + RTC + GIDE (Annahme des Projektinhabers 6,5 KB) bleiben **rund 0,6 KB Abstand**; die vorgemerkten Reduzierungen (`seg0_studie.md` Nr. 5 Init-Code als Puffer, Nr. 6 `i_addr`-Packen) bleiben die Reserve.
 * Regression: Stufe 2 und 3 gleich (Stufe 3 mit Lagekontrolle; Plan 65 §6).
+
+## 10c. Plan 50: Echtzeituhr (2026-12-22, `plus-r3`)
+
+**Gemessen** (`gastbau.py bauen`, `work/rtc/bau.log`; Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-r3`, 36 352 B, sha256 `26a43dc5...`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-r3` | **35 998 B (8C9E)** | **CEA8** | **6 090 B** |
+
+* Zuwachs gegen `plus-l4kopt`: Text + Daten **+982 B** (Ziel war hoechstens 600), BSS **+30 B** (`_rtcmbx`, `_rtcbuf`, `_rtcoff`); Reserve -1 012 B.
+* Der groesste Teil ist die Umrechnung Ziffern <-> Sekunden mit `long`-Rechnung (*abgeleitet* aus der Quelle, nicht je Funktion gemessen).
+* **Quelldisketten des Gastbaus:** 448 und 447 von 450 Bloecken (Grenze in `tests/test_plus_selbstbau.py`); die naechste groessere Kernelaenderung braucht eine andere Aufteilung.
+* **`M8KBOOT`: Code genau an der Grenze (0580H), 0 B frei.**
+* Lagekontrolle `f8lage`: `KREG_PAD` 20 -> 28 (*berechnet* mit `gastbau.lage_kollision`; der Bau der Variante folgt mit Stufe 3).

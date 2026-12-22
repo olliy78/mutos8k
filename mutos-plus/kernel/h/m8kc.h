@@ -14,7 +14,7 @@ struct m8kc {
 	char		mc_mag[4];	/* +00 "M8KC" */
 	char		mc_ver;		/* +04 version, 1 */
 	char		mc_n;		/* +05 number of units */
-	int		mc_res;		/* +06 reserved */
+	int		mc_res;		/* +06 flags: bit 0 = use the real time clock (plan 50 R3, patch block byte 51); rest 0 */
 	struct m8kcu	mc_u[4];	/* +08 */
 };
 #define M8KC	((struct m8kc *)0xEB80)

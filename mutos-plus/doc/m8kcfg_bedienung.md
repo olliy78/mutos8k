@@ -24,6 +24,7 @@ Abweichungen in `mutos-plus/doc/abweichungen.md` (Zeilen K1-K8).  Alles *gemesse
 | Printer data bits / parity / stop bits | Leitung des Druckers (SIO A32 B) | 7O2 | K4 |
 | tty1 baud / data bits / parity | Leitung von tty1 (SIO A33 A, V.24, X6); Baudrate haengt an der Bruecke W1:7 der K8025 (*Annahme*) | 9600 7O1 | K4 |
 | tty2 baud / data bits / parity | Leitung von tty2 (SIO A33 B, IFSS, X5; Terminal); Baudrate nur mit der Wickelverbindung X8-X9 (CTC A34 Kanal 1, Port 59H), sonst gilt der Takt der ZRE-CTC K0 (*Annahme* aus dem Emulatorentwurf; im Emulator ist `taktquelle` = CTC A34 K1 einzustellen, Messung `tests/test_plus_cpa_l2.py`) | 9600 7O1 | Plan 65 L2 |
+| Use the real time clock | `Y`: der `mutos-plus`-Kernel uebernimmt beim Start die Zeit der RTC 72421 (GIDE-Karte, Port D5H) unveraendert, und `date` stellt sie mit; `N`: Zeit aus dem Superblock der Wurzel, die RTC bleibt unberuehrt.  Der Original-Kernel beachtet die Einstellung nicht | aus | Plan 50 |
 
 Der Abbildname (Bytes 19..29) ist seit K7 reserviert; `MUTOSIO.IMG` wird nicht mehr gelesen.  Alte Bloecke (Laenge 31/40) bleiben gueltig, `M8KCFG` schreibt Laenge 47.
 

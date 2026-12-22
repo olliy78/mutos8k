@@ -111,6 +111,146 @@ main()
 }
 
 /*
+ * mutos-plus (plan 50 R3): real time clock RTC 72421, via mutos_io (class 3 unit 1).  Used only with mc_res bit 0 of the
+ * table of M8KBOOT.  No time zone conversion.  Digits, one per byte: S1 S10 MI1 MI10 H1 H10 D1 D10 MO1 MO10 Y1 Y10
+ * (to set also the weekday, 0 = Sunday).  Years 70..99 = 19yy, 00..37 = 20yy, others invalid.
+ */
+#ifdef PLUSCFG
+#include "m8kc.h"
+#include "mbx.h"
+
+/* RTC CONVERSION BEGIN (tests/test_plus_rtc.py compiles this block on the host) */
+static char rtcmon[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+static char rtclim[6] = { 59, 59, 23, 31, 12, 99 };
+
+/* days of month m (1..12) of year 1900+y; in 1970..2037 every 4th year is a leap year (2000 included) */
+rtcdays(m, y)
+{
+	if (m == 2 && (y & 3) == 0)
+		return (29);
+	return (rtcmon[m - 1]);
+}
+
+/* 12 digits -> seconds since 1970; -1 = not a valid date */
+long
+rtcsecs(d)
+register char *d;
+{
+	int v[6], days;
+	register int i, y;
+
+	for (i = 0; i < 6; i++, d += 2) {
+		v[i] = d[1] * 10 + d[0];
+		if (d[0] > 9 || d[1] > 9 || v[i] > rtclim[i])
+			return (-1L);
+	}
+	y = v[5];			/* years since 1900: 70..137 */
+	if (y <= 37)
+		y += 100;
+	if (y < 70 || v[4] < 1 || v[3] < 1 || v[3] > rtcdays(v[4], y))
+		return (-1L);
+	days = (y - 70) * 365 + (y - 69) / 4 + v[3] - 1;	/* 25000 at most */
+	for (i = 1; i < v[4]; i++)
+		days += rtcdays(i, y);
+	return (((days * 24L + v[2]) * 60 + v[1]) * 60 + v[0]);
+}
+
+/* seconds since 1970 (not negative) -> 12 digits and the weekday, 13 bytes */
+rtcdigs(t, d)
+long t;
+register char *d;
+{
+	int v[6], days;
+	register int i, y;
+
+	for (i = 0; i < 2; i++) {
+		v[i] = t % 60;
+		t /= 60;
+	}
+	v[2] = t % 24;
+	days = t / 24;
+	d[12] = (days + 4) % 7;		/* 1970-01-01 was a Thursday */
+	for (y = 70; days >= (i = (y & 3) ? 365 : 366); y++)
+		days -= i;
+	for (i = 1; days >= rtcdays(i, y); i++)
+		days -= rtcdays(i, y);
+	v[3] = days + 1;
+	v[4] = i;
+	v[5] = y % 100;
+	for (i = 0; i < 6; i++) {
+		*d++ = v[i] % 10;
+		*d++ = v[i] / 10;
+	}
+}
+/* RTC CONVERSION END */
+
+/* polls of the status byte until the clock is given up (seconds; mutos_io may be busy with a disk) */
+#define RTCWAIT	600000L
+
+extern struct rkmbx rtcmbx;		/* bss.s */
+extern char rtcbuf[14];			/* bss.s */
+extern int rtcoff;			/* bss.s: a request got no answer, its mailbox stays busy */
+
+rtcuse()
+{
+	register struct m8kc *p;
+
+	p = M8KC;
+	return (rtcoff == 0 && p->mc_mag[0] == 'M' && p->mc_mag[1] == '8' && p->mc_mag[2] == 'K' && p->mc_mag[3] == 'C'
+	    && p->mc_ver == 1 && (p->mc_res & 1));
+}
+
+/*
+ * One request without interrupt (bit 7 of mb_dir), polled: dir 0x80 read, 0x81 set; cnt digits in rtcbuf.
+ * Sent through mapalloc() like the other mailboxes (slot of the floppy driver).  -> 1 done, 0 failed.
+ * A request without an answer is not repeated (mutos_io halts on a second request to a busy unit).
+ */
+rtcreq(dir, cnt)
+{
+	register struct rkmbx *mp;
+	long n;
+
+	mp = &rtcmbx;
+	mp->mb_cmd = 6;			/* class 3 */
+	mp->mb_unit = 1;
+	mp->mb_dir = dir;
+	mp->mb_stat = 0;
+	mp->mb_seg = 0;
+	mp->mb_addr = rtcbuf;
+	mp->mb_cnt = cnt;
+	mapalloc(mp, 6);
+	for (n = RTCWAIT; mp->mb_stat == 0; )
+		if (--n == 0L) {
+			rtcoff = 1;
+			return (0);
+		}
+	return (mp->mb_stat == 1);
+}
+
+/* called by iinit() after the time of the super block has been taken: the clock wins when it holds a valid date */
+rtcboot()
+{
+	long t, rtcsecs();
+
+	if (!rtcuse())
+		return;
+	if (rtcreq(0x80, 12) && (t = rtcsecs(rtcbuf)) >= 0L)
+		time = t;
+	else
+		printf("rtc: not read\n");
+}
+/* for stime() (sys4.c); not a time before 1970 */
+rtcstime(t)
+long t;
+{
+	if (t >= 0L && rtcuse()) {
+		rtcdigs(t, rtcbuf);
+		rtcreq(0x81, 13);
+	}
+}
+#endif
+
+/*
  * iinit is called once (from main)
  * very early in initialization.
  * It reads the root's super block
@@ -149,6 +289,9 @@ iinit()
 	fp->s_ilock = 0;
 	fp->s_ronly = 0;
 	time = fp->s_time;
+#ifdef PLUSCFG
+	rtcboot();	/* mutos-plus (plan 50 R3, above): the real time clock, when configured */
+#endif
 }
 
 /*

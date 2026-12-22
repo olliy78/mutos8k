@@ -2775,7 +2775,7 @@ TAB_KL3:
 	DW	DCB2
 	DW	ROH
 	DW	DCB2
-	DW	IGNORIEREN
+	DW	UHR		; plan 50 R2: real time clock (unit 1)
 	DW	DCB2
 	DW	IGNORIEREN
 	DW	DCB2
@@ -3937,6 +3937,120 @@ DCB8:
 	DW	BUF_RX2
 	DB	0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH
 	DB	0FFH,0FFH,0FFH,0FFH,00H,00H,00H
+; ---- plan 50 R2: real time clock RTC 72421 of the GIDE card (class 3 unit 1, DCB2) ---------------------------
+; Port = GIDE base D0H + 5; the register number is in B (address bits A8..A11), the chip has a 4 bit data bus.
+; Registers 0..11: S1 S10 MI1 MI10 H1 H10 D1 D10 MO1 MO10 Y1 Y10; 12 weekday (0 = Sunday); 13 (bit 0 HOLD, bit 1 BUSY);
+; 15 (bit 2 = 24 hour mode).  No card: the bus reads FFH.
+; Request (message +2, bit 7 as usual "no interrupt"): direction 0 = read the 12 digits (count 12), one digit per byte,
+; low nibble; direction 1 = set from 12 digits, or from 13 with the weekday as last one (count 12 or 13).
+; Status: 01H done; 0C1H bad request (direction, count, digit above 9); 0C2H no clock (no card or BUSY never clears).
+; On error the count of the message is 0.  The request never hangs: the wait for BUSY is bounded.
+; The CP/A BIOS reads the clock in its timer interrupt and clears HOLD afterwards: interrupts are off from setting HOLD to
+; clearing it (RTC_HALT returns with DI, RTC_FREI ends it).
+RTCADR	EQU	0D5H
+UHR:
+	LD A,(IX+14)		; count high
+	OR A
+	JR NZ,UH_FALSCH
+	LD L,(IX+2)		; HL = Z80 buffer
+	LD H,(IX+3)
+	LD A,(IX+8)
+	AND 7FH
+	JR Z,UH_LESEN
+	DEC A
+	JR NZ,UH_FALSCH
+	LD A,(IX+15)		; set: 12 or 13 digits
+	LD E,A
+	SUB 12
+	CP 2
+	JR NC,UH_FALSCH
+	LD B,E			; all digits 0..9 before the clock is touched
+UH_PRUEF:
+	LD A,(HL)
+	CP 10
+	JR NC,UH_FALSCH
+	INC HL
+	DJNZ UH_PRUEF
+	LD BC,0F00H+RTCADR	; register 15: 24 hour mode, neither STOP nor RESET
+	LD A,04H
+	OUT (C),A
+	PUSH DE
+	CALL RTC_HALT
+	POP DE
+	JR C,UH_KEINE
+	LD L,(IX+2)
+	LD H,(IX+3)
+	LD B,0
+UH_SCHREIB:
+	LD A,(HL)
+	OUT (C),A
+	INC HL
+	INC B
+	DEC E
+	JR NZ,UH_SCHREIB
+	JR UH_GUT
+UH_LESEN:
+	LD A,(IX+15)
+	CP 12
+	JR NZ,UH_FALSCH
+	CALL RTC_HALT
+	JR C,UH_KEINE
+	LD B,0
+UH_HOLEN:
+	IN A,(C)
+	AND 0FH
+	LD (HL),A
+	INC HL
+	INC B
+	LD A,B
+	CP 12
+	JR C,UH_HOLEN
+UH_GUT:
+	CALL RTC_FREI
+	LD (IX+9),01H
+	JP ENDE_WIEDER
+UH_FALSCH:
+	LD A,0C1H
+	JR UH_FEHLER
+UH_KEINE:
+	LD A,0C2H
+UH_FEHLER:
+	LD (IX+9),A
+	XOR A
+	LD (IX+14),A
+	LD (IX+15),A
+	JP ENDE_WIEDER
+; RTC_HALT: set HOLD and wait for BUSY = 0.  Out: carry clear = HOLD set, C = RTCADR, interrupts OFF; carry set = no
+; clock, HOLD cleared, interrupts on.  BUSY lasts below 200 us: 256 attempts, HOLD dropped in between (as the BIOS does).
+; Changes AF BC E.
+RTC_HALT:
+	LD E,0
+RH_NEU:
+	DI
+	LD BC,0D00H+RTCADR
+	LD A,01H
+	OUT (C),A
+	IN A,(C)
+	CP 0FFH			; no card
+	JR Z,RH_NEIN
+	AND 02H			; BUSY? (clears the carry)
+	RET Z
+	XOR A
+	OUT (C),A
+	EI
+	DEC E
+	JR NZ,RH_NEU
+RH_NEIN:
+	CALL RTC_FREI
+	SCF
+	RET
+; RTC_FREI: clear HOLD, interrupts on.  Changes AF BC.
+RTC_FREI:
+	LD BC,0D00H+RTCADR
+	XOR A
+	OUT (C),A
+	EI
+	RET
 SEGBF40E:
 	REPT	(100H-(($-SEGBF40) AND 0FFH)) AND 0FFH
 	DB	0FFH

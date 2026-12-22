@@ -19,7 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import cpa  # noqa: E402
-from test_plus_cpa_lader import LINIEN, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
+from test_plus_cpa_lader import LINIEN, UHRFRAGE, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
 from test_plus_cpa_k3 import _alter_block  # noqa: E402
 import test_plus_cpa_io as io  # noqa: E402
 
@@ -156,6 +156,7 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
     schritt("", LINIEN[7])                  # plan 65 L2: tty2 keeps its defaults
     schritt("", LINIEN[8])
     schritt("", LINIEN[9])
+    schritt("", UHRFRAGE)
     schritt("", "Save? (Y/N)")
     dlg += ["keys Y", 'gscreen "M8KCFG: SAVED" 300000000']
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)

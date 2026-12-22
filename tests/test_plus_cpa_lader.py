@@ -16,7 +16,7 @@ import pytest
 from conftest import PROJECT_ROOT
 
 CPA = pfade.pfad("mutos_io", "cpa")
-DBG = pfade.pfad("versuche", "dbg")
+DBG = pfade.pfad("versuche", "plus_dbg")     # plan 66: mutos-plus/versuche/dbg
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
@@ -342,14 +342,16 @@ def test_m8kcfg_vorhanden_und_ascii():
 
 
 LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity", "tty1 handshake", "tty2 baud rate", "tty2 data bits", "tty2 parity"]
+UHRFRAGE = "Use the real time clock"          # plan 50: asked after the line settings
 
 
-def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 10, fmt=("",) * 4):
+def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 10, fmt=("",) * 4, uhr=""):
     """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
 
     `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).
     `units` = answers for the unit drives (K3), `auto` = answer for the autostart question, `linie` = the nine answers of
-    plan 54 K4 and plan 65 L2 (printer data bits, parity, stop bits; tty1 baud, data bits, parity; tty2 baud, data bits, parity; fewer are padded with ""), `fmt` = the four formats (K6.6).
+    plan 54 K4 and plan 65 L2 (printer data bits, parity, stop bits; tty1 baud, data bits, parity; tty2 baud, data bits, parity; fewer are padded with ""), `fmt` = the four formats (K6.6),
+    `uhr` = answer for the real time clock question (plan 50).
     The last wait is for the save question; `save` ('Y'/'N') ends the dialog."""
     z = []
 
@@ -368,7 +370,8 @@ def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("
     schritt(auto, LINIEN[0])
     linie = tuple(linie) + ("",) * (len(LINIEN) - len(linie))
     for n, a in enumerate(linie):
-        schritt(a, LINIEN[n + 1] if n < len(LINIEN) - 1 else "Save? (Y/N)")
+        schritt(a, LINIEN[n + 1] if n < len(LINIEN) - 1 else UHRFRAGE)
+    schritt(uhr, "Save? (Y/N)")
     z.append("keys %s" % save)
     z.append('gscreen "M8KCFG: %sSAVED" 300000000' % ("NOT " if save != "Y" else ""))
     return z
@@ -461,3 +464,30 @@ def test_m8kcfg_ladelaufwerk_b(tmp_path):
     assert "M8KCFG: SAVED" in log and "Load drive  : B" in log
     assert open(os.path.join(arbeit, "em0.bin"), "rb").read() == kern, "EM segment 0 == kernel from B:MUTOS.SYS"
     assert "KERNEL LOADED" in log
+
+
+@gast
+def test_m8kcfg_uhr(tmp_path):
+    """Plan 50 R3: the question for the real time clock sets bit 0 of byte 51 of the patch block (invalid answers ask again, Return
+    keeps), and M8KBOOT hands it to the kernel in mc_res of its table (EB80+6)."""
+    _need()
+    kern = _kernel(str(tmp_path))
+    an = _dialog("", "", "Y", uhr="x")
+    i = next(n for n, ln in enumerate(an) if ln.startswith("keys x"))
+    an[i + 1] = 'gscreen "Invalid answer (use Y or N)" 300000000'
+    an[i + 3:i + 3] = ["keys y\\r", 'gscreen "Save? (Y/N)" 300000000', "g 3000000"]
+    nach = _skript("cpa_c2_3_k.dbg", ARBEIT=str(tmp_path / "ja"), RELEASE="0x%04X" % _release_adr())
+    nach.insert(next(n for n, ln in enumerate(nach) if ln.startswith("save ")),
+                "save %s em:0xEB80 8" % (tmp_path / "ja" / "tab.bin"))                  # the table of M8KBOOT
+    log, plat = _cfg_lauf(str(tmp_path / "ja"), {"M8KBOOT.COM": _com(), "MUTOS.SYS": kern}, an, nach, rw=True)
+    assert "M8KCFG: SAVED" in log and "RTC clock   : Yes" in log
+    com = _com_von(str(tmp_path / "ja"), plat)
+    b = _block(com)
+    assert com[b + 51] == 1 and sum(com[b:b + 128]) % 256 == 0
+    tab = open(str(tmp_path / "ja" / "tab.bin"), "rb").read()
+    assert tab[:4] == b"M8KC" and tab[6:8] == b"\x00\x01", tab
+
+    log, plat = _cfg_lauf(str(tmp_path / "bleibt"), {"M8KBOOT.COM": com}, _dialog("", "", "Y"), rw=True)
+    assert "RTC clock   : Yes" in log and _com_von(str(tmp_path / "bleibt"), plat)[b + 51] == 1
+    log, plat = _cfg_lauf(str(tmp_path / "nein"), {"M8KBOOT.COM": com}, _dialog("", "", "Y", uhr="n"), rw=True)
+    assert "RTC clock   : No" in log and _com_von(str(tmp_path / "nein"), plat)[b + 51] == 0

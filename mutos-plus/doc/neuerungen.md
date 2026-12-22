@@ -1,6 +1,6 @@
 # MUTOS-plus: funktionale Neuerungen gegenueber MUTOS 8000
 
-Stand 2026-12-18.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
+Stand 2026-12-22.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
 Die technische Einzelliste aller Abweichungen mit Grund, Stelle und Pruefung steht in `mutos-plus/doc/abweichungen.md`; die Plaene in `doc/plan/`.
 
 Status: **fertig** = umgesetzt und durch Tests belegt (Emulator; an der echten Maschine nur, wo vermerkt); **in Arbeit**; **geplant**.
@@ -15,6 +15,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Start unter CP/A statt UDOS** (`M8KBOOT.COM` laedt U880-Seite und Kernel; die U880-Seite `mutoscpa` arbeitet ueber das CP/A-BIOS) | MUTOS startet von einer normalen CP/A-Diskette; CP/A-Werkzeuge (u. a. `FORMAT.COM`) und spaeter GIDE/RTC stehen zur Verfuegung | fertig (Plan 48) |
 | **Konfigurationsprogramm `M8KCFG.COM`** (CP/A): Kerneldatei, Ladelaufwerk, CP/A-Laufwerk je MUTOS-Einheit, Diskettentyp je Einheit, Autostart, Drucker- und Leitungsparameter (Baudrate, Datenbits, Paritaet) | Einstellen ohne Neubau, im Dialog; Einstellungen liegen im Lader | fertig (Plan 54, Plan 65 L2) |
 | **Kennung des Kernels** (`MUTOS-PLUS 1.0 n`, `uname`) und Pruefung beim Laden: der Lader weist Kombinationen ab, die der Kernel nicht kann, und prueft die Wurzeldiskette vor dem Start | klare Fehlermeldung statt Absturz | fertig (Plan 54c/54b) |
+| **Echtzeituhr** (RTC 72421 der GIDE-Karte, in `M8KCFG` einschaltbar): Datum und Zeit beim Start aus der Uhr, `date` stellt die Uhr mit und kennt Jahre ab 2000 | richtige Dateizeiten ohne Eingabe | fertig im Emulator (Plan 50); das neue `date` kommt mit der naechsten Diskettenfassung |
 
 ## 2. Disketten und Laufwerke
 
@@ -66,10 +67,9 @@ Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Reihenfolge: RTC, dann GIDE, dann EM1024.
+Reihenfolge: GIDE, dann EM1024.
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
-| **Echtzeituhr** ueber CP/A (Datum/Zeit beim Start, `date` stellt die Uhr) | richtige Dateizeiten ohne Eingabe | 50 |
 | **GIDE-Festplatte**: Partitionen zu 8 MB als Blockgeraete (`/` mit Swap, `/usr2`, weitere frei), Start ohne Diskette im Emulator | Entwicklungssystem ohne Diskettenwechsel; Diskettensatz fuer die echte Maschine zu Meilensteinen | 51 |
 | **EM1024** (1-MB-Speicherkarte, im Emulator) | mehr Prozesse im Speicher, weniger Swap, mehr Puffer | 61 |

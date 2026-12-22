@@ -20,7 +20,7 @@ from conftest import PROJECT_ROOT
 from test_plus_cpa_k5 import _konfig
 from test_plus_cpa_k61 import _kern
 from test_plus_cpa_k66 import MELDUNG, _datei, STUECK
-from test_plus_cpa_lader import (KENN_ADR, LINIEN, _block, _com_von, _kernel, _lauf, _need, _release_adr, cpa, kennung)
+from test_plus_cpa_lader import (KENN_ADR, LINIEN, UHRFRAGE, _block, _com_von, _kernel, _lauf, _need, _release_adr, cpa, kennung)
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
 import cpa_lauf  # noqa: E402
@@ -213,7 +213,7 @@ def _tippen_m8kcfg():
     schritt("", "Autostart")
     z.append("screen")
     schritt("", LINIEN[0])
-    for w in LINIEN[1:] + ["Save? (Y/N)"]:
+    for w in LINIEN[1:] + [UHRFRAGE, "Save? (Y/N)"]:
         schritt("", w)
     z += ["screen", "keys Y", 'gscreen "M8KCFG: SAVED" 300000000', "g 6000000"]
     return z

@@ -67,7 +67,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
     # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant (original wakeup, no padding) lands the BSS where runout and the pipe channel of inode 46 share a hash chain
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
-    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=20"      # plan 65 L4: BSS 88E0 (88CC + 20), runout and inode 46 in chain 7
+    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=28"      # plan 50 R3: BSS 8CBE (8CA2 + 28), runout and inode 46 in chain 38
     assert all(v in gastbau.VARIANTEN for v in kat.LAGE_VARIANTEN + kat.LAGE_KONTROLLE)
 
 
@@ -555,8 +555,10 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     # plan 65 L4 (BSS +156, f8lage text+data 88CC without padding, work/l4v/s3/lage/bau_f8lage.log): pad 0 misses, pad 20 hits
     assert gastbau.lage_kollision(0x88CC, bss) == (7, 6)
     assert gastbau.lage_kollision(0x88CC + 20, bss) == (7, 7)
+    assert gastbau.lage_kollision(0x8CA2 + 20, bss)[0] != gastbau.lage_kollision(0x8CA2 + 20, bss)[1]     # plan 50 R3: the old pad misses
+    assert gastbau.lage_kollision(0x8CA2 + 28, bss) == (38, 38)
     import re
-    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=20", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
+    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=28", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
 
 
 def test_marker_je_diskette_gleich_dem_skript():

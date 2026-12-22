@@ -146,7 +146,9 @@ SWNEW:	DEFB	0,0,01H,60H,01H,0	; swplo 352, nswap 256
 ;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
 ;   47     tty2 (SIO A33 B, IFSS, X5): time constant of CTC 59H channel 1 (baud = 9600 / TC; only with the wire X8-X9)   [plan 65 L2]
 ;   48..50 tty2: WR3, WR4, WR5                                                                           [plan 65 L2]
-;   51..126  0 (room for later parameters)
+;   51     flags: bit 0 = the kernel uses the real time clock of the GIDE card (mc_res of the table; asked by M8KCFG)  [plan 50]
+;          (not counted in the used length: every older block has 0 here = off)
+;   52..126  0 (room for later parameters)
 ;   127    checksum: sum of all 128 bytes = 0 mod 256.
 ; Fields 31..39 exist only if the used length is >= 40, fields 40..46 only if it is >= 47, fields 47..50 only if it is >= 51; missing fields of an
 ; older block (length 31 or 40) count as the default values -- M8KBOOT then leaves the defaults of the image
@@ -202,7 +204,8 @@ CFGDRV:	CB	0		; load drive: 0 = current
 	CB	41H		; 48..50: tty2 WR3, WR4, WR5 (7 bit, odd parity, 1 stop bit)
 	CB	45H
 	CB	28H
-	REPT	76		; offsets 51..126
+	CB	0		; 51: flags, bit 0 = real time clock (default off)
+	REPT	75		; offsets 52..126
 	CB	0
 	ENDM
 	DEFB	(0-CKSUM) AND 0FFH	; offset 127: checksum byte
@@ -308,7 +311,7 @@ MKOK:	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in 
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
 	LD	A,(MODEK)
 	OR	A
-	JP	NZ,KMODE
+	JR	NZ,KMODE
 ; --- full operation: check the position, move the embedded image to 9000H, start ---------------
 	LD	HL,IMGDST+IMGLEN	; end (exclusive)
 	LD	DE,(BIOSLO)
@@ -352,7 +355,7 @@ NOCFGT:	LD	A,(KCAP)	; plan 54c K9.3/K9.4: kernel capability (0 = original) and "
 ; --- K mode: INT-16 counter ISR, release the U8001 --------------------------------------
 KMODE:	LD	A,I
 	CP	INTVEC/256
-	JP	NZ,BADI
+	JR	NZ,BADI
 	LD	HL,0
 	LD	(ICOUNT),HL
 	LD	HL,ISRCNT
@@ -469,7 +472,7 @@ FMTRT3:	CP	3
 FMTOK:	OR	A
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---
-; Layout (plan 54a 2.1, big endian): 'M8KC', version 1, 4 units, 2 x 0; per unit disk type, CP/A drive (0FFH = the
+; Layout (plan 54a 2.1, big endian): 'M8KC', version 1, 4 units, mc_res (0, flags = patch block byte 51); per unit disk type, CP/A drive (0FFH = the
 ; operator mask asks), block count (word: types 1 and 2 = 608, type 3 = 1440; never 0).  A block with used length < 40
 ; has no such fields: type 1, drive 0FFH.
 WRTAB:	LD	HL,BUF		; clear the whole record
@@ -481,6 +484,9 @@ WRTAB:	LD	HL,BUF		; clear the whole record
 	LD	DE,BUF
 	LD	BC,6
 	LDIR
+	INC	DE		; mc_res, low byte: the flags of the patch block (bit 0 = real time clock, plan 50;
+	LD	A,(CFG+51)	; 0 in every block written before)
+	LD	(DE),A
 	LD	HL,BUF+8	; HL = entry, DE = drive field of the unit in the block
 	LD	DE,CFG+31
 	LD	B,4
@@ -515,7 +521,7 @@ WRBLK:	LD	(HL),B		; big endian
 	LD	HL,TABADR
 	LD	(EMADR),HL
 	LD	C,1		; one record
-	JP	COPYEM
+	JR	COPYEM
 TABHDR:	DEFM	'M8KC'
 	DEFB	1,4		; version, number of units
 ; --- OPENF: DE = file name (11 bytes); open through a fresh FCB; Z = not found ----------------

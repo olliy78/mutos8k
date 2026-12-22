@@ -15,6 +15,7 @@
 ;     and with a mutos-plus kernel; the root disk's file system has at most 352 (type 2) or 1026 (type 3) blocks (type 1: 250).
 ;     M8KBOOT checks the kernel, M8KBOOT cannot check the disk (mutoscpa does).
 ; Plan 65 L2 (used length 51): 47 tty2 time constant of CTC 59H channel 1 (baud = 9600 / TC, only with the wire X8-X9), 48..50 tty2 WR3, WR4, WR5.
+; Plan 50: 51 bit 0 = the kernel uses the real time clock (asked last).  Not part of the used length (0 = off in every block).
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
@@ -75,6 +76,7 @@ CLRLP:	LD	(HL),0
 	CALL	ASKFMT		; plan 54a K6.6
 	CALL	ASKAUTO
 	CALL	ASKLINE		; plan 54 K4: printer and tty1
+	CALL	ASKCLK		; plan 50
 	LD	DE,T_SUM
 	CALL	PRTS
 	LD	DE,T_KRS
@@ -135,6 +137,16 @@ SUMAU:	CALL	PRTS
 	LD	DE,T_CRLF
 	CALL	PRTS
 	CALL	SUMLINE
+	LD	DE,T_CLS
+	CALL	PRTS
+	LD	DE,T_YES
+	LD	A,(REC+51)
+	AND	1
+	JR	NZ,SUMCL
+	LD	DE,T_NO
+SUMCL:	CALL	PRTS
+	LD	DE,T_CRLF
+	CALL	PRTS
 	LD	DE,T_SAVE
 	CALL	PRTS
 	LD	C,1		; console input with echo
@@ -514,6 +526,38 @@ AA3:	LD	(REC+35),A
 AABAD:	LD	DE,T_BADA
 	CALL	PRTS
 	JR	ASKAUTO
+; --- ASKCLK: real time clock Y/N (bit 0 of byte 51, plan 50); Return keeps ---------------------------------------
+ASKCLK:
+	LD	DE,T_CLQ
+	CALL	PRTS
+	LD	A,(REC+51)
+	AND	1
+	LD	E,'N'
+	JR	Z,AC51A
+	LD	E,'Y'
+AC51A:	CALL	PUTC
+	LD	DE,T_BRK
+	CALL	PRTS
+	CALL	GETLIN
+	OR	A
+	RET	Z
+	LD	A,(INBUF+3)
+	OR	A
+	JR	NZ,AC51BD
+	LD	A,(INBUF+2)
+	AND	5FH
+	LD	HL,REC+51
+	CP	'Y'
+	JR	NZ,AC51N
+	SET	0,(HL)
+	RET
+AC51N:	CP	'N'
+	JR	NZ,AC51BD
+	RES	0,(HL)
+	RET
+AC51BD:	LD	DE,T_BADA
+	CALL	PRTS
+	JR	ASKCLK
 ; --- ASKLINE / SUMLINE: the six line settings of plan 54 K4, one entry of LINTAB each ---------------------------------
 ASKLINE:
 	LD	HL,LINTAB
@@ -854,6 +898,10 @@ T_FMR:	DEFM	'Unit 2 is the root disk: type 3 needs a mutos-plus kernel (capabili
 	DEFM	'      and a root disk with a file system of at most 1026 blocks.'
 	DEFB	13,10,'$'
 T_AUQ:	DEFM	'Autostart without the operator mask (Y/N) ['
+	DEFB	'$'
+T_CLQ:	DEFM	'Use the real time clock (Y/N) ['
+	DEFB	'$'
+T_CLS:	DEFM	'  RTC clock   : '
 	DEFB	'$'
 T_BADA:	DEFM	'Invalid answer (use Y or N)'
 	DEFB	13,10,'$'

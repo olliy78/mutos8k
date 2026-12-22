@@ -1,6 +1,6 @@
 # Plan 50: Echtzeituhr (RTC 72421) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; R1 erledigt (§5), R2-R4 in Arbeit.  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (Projektinhaber, 2026-12-22):** vorgezogen vor Plan 65 L5/L6, danach Plan 51 (GIDE).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; **R1-R4 erledigt** (§5, §6); offen: Stufe 3 (vor dem Merge), echte Hardware.  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (Projektinhaber, 2026-12-22):** vorgezogen vor Plan 65 L5/L6, danach Plan 51 (GIDE).
 
 ## 1. Ziel
 
@@ -42,7 +42,7 @@ CP/A bringt RTC-Unterstuetzung mit: das Lesen und Stellen der Uhr laeuft auf der
 | AP | Inhalt | Abnahme |
 |----|--------|---------|
 | R1 | Messung: Zeitquelle beim Start, `stime`, Zeitzone der libc, Verhalten von `date` mit Jahren >= 2000 | Befund in diesem Plan |
-| R2 | `mutos_io`: RTC lesen/stellen, Klasse 5 | Debugger-Probe: Nachricht liefert die Emulatorzeit |
+| R2 | `mutos_io`: RTC lesen/stellen, Klasse 3 Einheit 1 (statt Klasse 5, §6) | Debugger-Probe: Nachricht liefert die Emulatorzeit |
 | R3 | Kernel: Zeit beim Start holen, `stime` schreibt zurueck; Schalter fuer feste Zeit | `date` nach dem Boot == RTC (Emulator), Neustart behaelt gestellte Zeit |
 | R4 | Werkzeuge/Doku: ggf. `date` fuer vierstellige Jahre (Abweichung vom V7-Text kommentiert), Eintrag in `mutos-plus/doc/abweichungen.md` | Gast-Test |
 
@@ -63,3 +63,21 @@ Folge: mit dem heutigen `date` ist kein Jahr >= 2000 stellbar, die Anzeige ist i
 
 *Aus der Quelle* (CP/A-BIOS `biostim.mac`, Variante `gide_a5120`): das BIOS liest die RTC selbst in seinem Zeitgeber-Interrupt (Stunden bis Sekunden fuer die
 Statuszeile) und loescht danach HOLD.  Der Zugriff aus `mutoscpa` muss deshalb vom Setzen bis zum Loeschen von HOLD mit gesperrten Interrupts laufen.
+
+## 6. Umsetzung R2-R4 (2026-12-22)
+
+**Klasse 3 Einheit 1 statt einer neuen Klasse 5** (Abweichung von §3.1): die Klasse 3 (Roh-Floppy) wird nie benutzt; so wachsen Klassentabelle und Hauptschleife nicht.
+
+* **Nachricht:** `mb_cmd` 6, `mb_unit` 1; Richtung 0 liest 12 Ziffern S1..Y10 (je ein Byte, Zaehler 12), Richtung 1 stellt (Zaehler 12, oder 13 mit Wochentag, 0 = Sonntag;
+  setzt den 24-h-Betrieb).  Bit 7 der Richtung = ohne Interrupt, der Kernel fragt `mb_stat` ab.  Status 01H fertig, C1H falscher Auftrag, C2H keine Uhr oder BUSY bleibt; bei Fehler Zaehler 0.
+* **Schalter:** Patch-Block Byte 51 Bit 0 -> `mc_res` Bit 0 (EB87) -> Kernel.  Alte Bloecke haben dort 0 = aus.  Ausgeliefert: aus, damit Tests und der `make`-Ablauf mit 1987 gleich bleiben.
+* **Kernel:** Jahre 70..99 = 19yy, 00..37 = 20yy, sonst ungueltig.  Antwortet `mutos_io` nicht, wird die Uhr bis zum Neustart nicht mehr angesprochen (ein zweiter Auftrag auf
+  einen belegten DCB haelt `mutos_io` mit `B` an).  Der Code steht in `main.c`, weil Quelldiskette 2 mit ihm in `sys4.c` zu voll war.
+* **Groesse:** `speicher_seg0.md` §10c.
+
+**Grenzen:** eine Uhr im 12-h-Betrieb liefert ungueltige oder falsche Stunden (Lesen stellt den Betrieb nicht um).  Zeiten ab 01.01.2038 werden gestellt, beim naechsten Start
+aber abgewiesen.  Die Uhr traegt, was der Anwender stellt; im Emulator laeuft sie ab Start in UTC.
+
+**Tests (*gemessen*):** kregress Stufe 1 (26) und Stufe 2 (63) ohne Abweichung; Host-Tests 630 (plus) und 262 (mutos8000) bestanden; `build.py --check` gruen;
+`test_plus_rtc*.py` zusammen mit `test_plus_cpa_{acht,disk,export,f1,f5,lampe,lang,system}.py` 45 bestanden; `test_plus_cpa_k*`, `l2`..`l4`, `lader`, `io`, `lauf`, `quelle` bestanden
+(drei Fehlschlaege in `k64` waren ein falscher Pfad aus dem Umbau Plan 66, berichtigt).  Stufe 3 nicht gelaufen.
