@@ -211,8 +211,8 @@ def body(u):
         return r
     if s == "INV":
         return [line((-P, -P), (-P, P), (1.6, 0), (-P, -P), fill="background"), circle(2.07, 0, 0.47)]
-    if s == "R":
-        return ["(rectangle (start -2.54 0.9) (end 2.54 -0.9) " + LINE % "none" + ")"]
+    if s in ("R", "F"):
+        return ["(rectangle (start -2.54 0.9) (end 2.54 -0.9) " + LINE % "none" + ")"] + ([line((-2.54, 0), (2.54, 0))] if s == "F" else [])
     if s in ("C", "CP"):
         m = 2 * P
         r = [line((-1.7, m - 0.45), (1.7, m - 0.45)), line((-1.7, m + 0.45), (1.7, m + 0.45)), line((0, P), (0, m - 0.45)), line((0, 3 * P), (0, m + 0.45))]
@@ -389,7 +389,7 @@ class Sheet:
             if fun and t.name != "LED":
                 texts.append((fun, X - 2 * P, Y + (4.2 if t.name == "JP2" else 2.4)))
                 self.r.block(x - 2, y + 1, x - 2 + int(len(fun) * 0.95 / P), y + (2 if t.name == "JP2" else 1))
-        small = u.shape in ("R", "C", "CP", "D", "LED", "BAT", "PWR", "INV", "JP2", "TP")
+        small = u.shape in ("R", "F", "C", "CP", "D", "LED", "BAT", "PWR", "INV", "JP2", "TP")
         rs, vs = (1.1, 1.0) if small else (1.27, 1.1) if u.shape == "FF" else (1.5, 1.2)
         ta = 90 if rot else 0
         (rx, ry, rj), (vx, vy, vj) = pr
@@ -512,7 +512,7 @@ class Sheet:
         """Supply units with their capacitors: rows between a +5 V rail and a ground rail."""
         x0, y0, per, px, py = self.plan["supply"]
         ics = [p for p in self.b.parts.values() if any(u.shape == "PWR" for u in layout(p)[0].values())]
-        caps = [p for p in self.b.parts.values() if p.typ.shape in ("C", "CP")]
+        caps = [p for p in self.b.parts.values() if p.typ.shape in ("C", "CP") and p.sheet == self.name]
         cells = []
         for p in ics:
             cells.append((p, max(layout(p)[0])))
@@ -645,7 +645,8 @@ NOTES = [
     "",
     "Default jumpers: JP101 1-2, JP102 1-2, JP103 open, JP104 to JP108 closed, JP109 see below, JP601 only for a DOM.",
     "JP109: A17/C17 of the Koppelbus are /MDI and /MDO; manual and original schematic contradict each other - measure before closing.",
-    "Unverified: fit of the battery holder, height of the IDE plug, exact type of the K1520 connector.",
+    "X3, X4, X5 and all LEDs: angled, at the edge opposite to X1 and X2.  F602 only for a disk that needs +12 V.",
+    "Unverified: fit of the battery holder, footprint of X4, pin rows of the K1520 connector.",
 ]
 
 
@@ -722,6 +723,22 @@ def efs():
     return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
 
 
+def te4():
+    """Drive supply plug TE 171826-4, angled, pitch 2.5.  PROVISIONAL: only the pitch is known, holes and outline are not checked against the drawing."""
+    name = "TE_171826-4_P2.50mm_Horizontal"
+    o = [f"(footprint {q(name)} (version 20241229) (generator \"em1024_schaltplan\") (generator_version \"9.0\") (layer \"F.Cu\")",
+         "(descr \"PROVISIONAL, check with the drawing: TE 171826-4, 4 contacts, pitch 2.5 mm, angled\") (tags \"floppy power\")"]
+    for n, v, y, layer in (("Reference", "REF**", -3, "F.SilkS"), ("Value", name, 13, "F.Fab"), ("Datasheet", "", 0, "F.Fab"), ("Description", "", 0, "F.Fab")):
+        o.append(f"(property {q(n)} {q(v)} (at 3.75 {y} 0) (layer {q(layer)}) " + ("" if v else "(hide yes) ")
+                 + f"(uuid {q(uid('te4', n))}) (effects (font (size 1 1) (thickness 0.15))))")
+    o.append("(attr through_hole)")
+    for layer, x0, y0, x1, y1, w in (("F.SilkS", -2.5, 1.5, 10, 12, 0.12), ("F.Fab", -2.5, 1.5, 10, 12, 0.1), ("F.CrtYd", -3, -1.5, 10.5, 12.5, 0.05)):
+        o.append(f"(fp_rect (start {x0} {y0}) (end {x1} {y1}) (stroke (width {w}) (type solid)) (fill no) (layer {q(layer)}) (uuid {q(uid('te4', layer))}))")
+    for i in range(4):
+        o.append(f"(pad \"{i + 1}\" thru_hole {'rect' if i == 0 else 'circle'} (at {f(2.5 * i)} 0) (size 1.9 1.9) (drill 1.1) (layers \"*.Cu\" \"*.Mask\") (uuid {q(uid('te4', 'p', i))}))")
+    return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
+
+
 def one_sheet(a):
     b = anordnung.gestalten(netzliste.bau())
     where = {}
@@ -738,7 +755,7 @@ def dateien(verbose=False):
     for n in netzliste.SHEETS:                          # every unit is placed exactly once
         plan, want = set(anordnung.SHEETS[n]["parts"]), set()
         for p in b.parts.values():
-            if p.sheet == n and p.typ.shape not in ("C", "CP"):
+            if p.sheet == n and (p.typ.shape not in ("C", "CP") or "supply" not in anordnung.SHEETS[n]):
                 want |= {p.ref if k == 1 else f"{p.ref}.{k}" for k, u in layout(p)[0].items() if u.shape != "PWR"}
         if plan != want:
             raise ValueError(f"anordnung.json, sheet {n}: not placed {sorted(want - plan)}, unknown {sorted(plan - want)}")
@@ -755,6 +772,7 @@ def dateien(verbose=False):
     out[f"{LIB}.kicad_sym"] = ("(kicad_symbol_lib (version 20241209) (generator \"em1024_schaltplan\") (generator_version \"9.0\")\n"
                               + "\n".join([t for _, t in sorted(used.items())] + [power_symbol(n, n) for n in POWER]) + ")\n")
     out[f"{LIB}.pretty/EFS_304-58_TGL29331-03.kicad_mod"] = efs()
+    out[f"{LIB}.pretty/TE_171826-4_P2.50mm_Horizontal.kicad_mod"] = te4()
     out["sym-lib-table"] = f"(sym_lib_table (version 7)\n  (lib (name \"{LIB}\")(type \"KiCad\")(uri \"${{KIPRJMOD}}/{LIB}.kicad_sym\")(options \"\")(descr \"\"))\n)\n"
     out["fp-lib-table"] = f"(fp_lib_table (version 7)\n  (lib (name \"{LIB}\")(type \"KiCad\")(uri \"${{KIPRJMOD}}/{LIB}.pretty\")(options \"\")(descr \"\"))\n)\n"
     out[f"{PROJ}.kicad_pro"] = '{\n  "meta": {\n    "filename": "em1024mmu.kicad_pro",\n    "version": 3\n  }\n}\n'

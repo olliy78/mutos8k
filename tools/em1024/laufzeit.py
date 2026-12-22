@@ -1,0 +1,577 @@
+#!/usr/bin/env python3
+"""Static timing of the EM1024/MMU board: worst case of the critical paths against the bus cycles.  Stdlib only.
+
+  laufzeit.py [tabelle] [--daten FILE] [--pfade]   table of all checks; --pfade lists every path part by part
+  laufzeit.py annahmen [--daten FILE]              all values that have no data sheet value of the fitted part
+
+Data: em1024mmu/schaltung/laufzeiten.json.  The paths are searched in the netlist and in the fuse maps of the GALs;
+typed in here are only the bus cycles: who changes which signal when, which pins must be stable when, and the levels
+that are fixed during such a cycle (they cut false paths).  Times are in ns.
+
+A check has two sides: ARRIVE (latest moment something settles) and NEED (moment it must be there); reserve = NEED - ARRIVE.
+Every output gets a load derating from the number of pins on its net (see "last" in the data file).
+A path passes a memory, latch or register only once (a 74x245 twice: out and back) and no transparent latch after a memory.
+"""
+import argparse
+import fnmatch
+import json
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import netzliste  # noqa: E402
+import platine  # noqa: E402
+
+DATEN = pathlib.Path(__file__).resolve().parents[2] / "em1024mmu" / "schaltung" / "laufzeiten.json"
+KNAPP = 10.0                        # a reserve below this is reported as small
+PASSIV = ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "BAT", "OSC14")
+SRAM = ("AS6C4008", "SRAM28")
+# how often one path may pass a part (all others: as often as the nets differ); a path never repeats a net
+ONCE = {"74x245": 2, "74x573": 1, "74x574": 1, "74x273": 1, "AS6C4008": 1, "SRAM28": 1, "74HCT646": 1, "U855": 1, "RTC72421": 1}
+QUELLE_ANNAHME = "ANNAHME"
+
+
+class Error(Exception):
+    pass
+
+
+class Daten:
+    def __init__(self, data):
+        self.q, self.parts, self.bus = data["quellen"], data["bauteile"], data["bus"]
+        for gruppe in (*self.parts.items(), *((f"bus.{k}", v) for k, v in self.bus.items())):
+            for name, w in gruppe[1].items():
+                if w.get("quelle") not in self.q and w.get("quelle") != QUELLE_ANNAHME:
+                    raise Error(f"{gruppe[0]}.{name}: unknown source {w.get('quelle')!r}")
+
+    def teil(self, part):
+        for k, v in self.parts.items():
+            if part.value.startswith(k):
+                return k, v
+        raise Error(f"{part.ref}: no timing data for type {part.typ.name} ({part.value})")
+
+    def wert(self, part, name, grenze="wert"):
+        k, t = self.teil(part)
+        if name not in t or grenze not in t[name]:
+            raise Error(f"{k}: value {name}.{grenze} missing (needed for {part.ref})")
+        return t[name][grenze]
+
+    def b(self, gruppe, name):
+        try:
+            return self.bus[gruppe][name]["wert"]
+        except KeyError:
+            raise Error(f"bus value {gruppe}.{name} missing") from None
+
+    def annahmen(self):
+        """[(where, name, value, note)] of all assumed values and values taken from a sibling part."""
+        out = []
+        for gruppe, werte in (*sorted(self.parts.items()), *((f"bus.{k}", v) for k, v in sorted(self.bus.items()))):
+            for name, w in sorted(werte.items()):
+                sib = "sibling" in w.get("notiz", "").lower() or "SIBLING" in self.q.get(w["quelle"], {}).get("dokument", "")
+                if w["quelle"] == QUELLE_ANNAHME or sib:
+                    val = w["wert"] if "wert" in w else f"{w['min']}..{w['max']}"
+                    out.append((gruppe, name, val, w.get("notiz", "") or w["quelle"]))
+        return out
+
+
+class Board:
+    """The netlist with joined wires, and the delay arcs of its parts under a set of fixed levels."""
+
+    def __init__(self, daten, board=None, jp109=False):
+        self.d, self.b = daten, board or netzliste.bau()
+        self.root = platine.vereinige(self.b, jp109)
+        self.gals = {r: platine.gal_info(n) for r, n in self.b.gals.items()}
+        self.last = {}
+        for n, pins in self.b.nets().items():
+            r = self.root[n]
+            self.last[r] = self.last.get(r, 0) + len(pins)
+        for r, p in self.b.parts.items():                # every part that could switch needs data, used or not
+            if p.typ.name not in PASSIV + ("IDE40",) and not p.typ.name.startswith("JP"):
+                daten.teil(p)
+
+    def net(self, part, pin):
+        """Joined net at a pin given by name or number; a GAL output without wire gets a private net."""
+        p = self.b.parts[part]
+        num = p.typ.num.get(pin) or str(pin)
+        n = p.nets.get(num)
+        return self.root[n] if n else f"{part}.{num}"
+
+    def nets(self, muster):
+        """Nets named by a pattern: 'AD*' (net names) or 'U401.AD*' (pins of a part)."""
+        if "." in muster:
+            ref, pat = muster.split(".", 1)
+            p = self.b.parts[ref]
+            out = [self.net(ref, num) for num, (name, _) in p.typ.pins.items() if fnmatch.fnmatchcase(name, pat)]
+        else:
+            out = [r for n, r in self.root.items() if fnmatch.fnmatchcase(n, muster)]
+        if not out:
+            raise Error(f"no net matches {muster!r}")
+        return sorted(set(out))
+
+    def derating(self, net):
+        d, n = self.d, max(self.last.get(net, 1) - 1, 0)
+        pf = n * d.b("last", "pf_je_pin") + d.b("last", "pf_leiter")
+        return max(0.0, pf - d.b("last", "pf_datenblatt")) * d.b("last", "ns_je_pf")
+
+    # ------------------------------------------------------------------ arcs
+    def arcs(self, fest):
+        """{source net: [(destination net, ref, kind, min, max)]} under the fixed levels `fest`."""
+        adj = {}
+        for ref, p in self.b.parts.items():
+            t = p.typ.name
+            if t in PASSIV or t.startswith("JP"):
+                continue
+            for src, dst, kind, lo, hi in self._part(ref, p, fest):
+                if src == dst or src in fest or dst in fest or src in ("+5V", "GND"):
+                    continue
+                adj.setdefault(src, []).append((dst, ref, kind, lo, hi + self.derating(dst)))
+        return adj
+
+    def _part(self, ref, p, fest):
+        t = p.typ.name
+
+        def n(name):
+            return self.net(ref, name)
+
+        def lv(name):
+            net = n(name)
+            return True if net == "+5V" else False if net == "GND" else fest.get(net)
+
+        def arc(src, dst, kind):
+            if t == "IDE40":
+                x = self.d.b("ata", "data_after_iord")
+                return (n(src), n(dst), kind, 0, x)
+            return (n(src), n(dst), kind, self.d.wert(p, kind, "min"), self.d.wert(p, kind, "max"))
+
+        if t == "74x245":
+            if lv("/OE") is True:
+                return
+            richtung = lv("DIR")
+            for a, c in (("A", "B"), ("B", "A")):
+                if richtung is not None and richtung != (a == "A"):
+                    continue
+                for k in range(8):
+                    yield arc(f"{a}{k}", f"{c}{k}", "pd")
+                    yield arc("/OE", f"{c}{k}", "ea")
+                    yield arc("DIR", f"{c}{k}", "ea")
+        elif t in ("74x244", "74x240"):
+            for h in "12":
+                if lv(f"/{h}OE") is True:
+                    continue
+                for k in range(4):
+                    yield arc(f"{h}A{k}", f"{h}Y{k}", "pd")
+                    yield arc(f"/{h}OE", f"{h}Y{k}", "ea")
+        elif t == "74x573":
+            if lv("/OE") is True:
+                return
+            for k in range(8):
+                if lv("LE") is not False:
+                    yield arc(f"D{k}", f"Q{k}", "pd")
+                if n("LE") != "NMREQ":                  # page latch: the /MREQ edges of a cycle only close it
+                    yield arc("LE", f"Q{k}", "le")
+                yield arc("/OE", f"Q{k}", "ea")
+        elif t in ("74x574", "74x273"):
+            for k in range(8):
+                if t == "74x574" and lv("/OE") is True:
+                    break
+                yield arc("CLK", f"Q{k}", "co")
+                yield arc("/OE" if t == "74x574" else "/MR", f"Q{k}", "ea" if t == "74x574" else "mr")
+        elif t == "74x74":
+            for k in "12":
+                for q in (f"{k}Q", f"/{k}Q"):
+                    yield arc(f"{k}C", q, "co")
+                    yield arc(f"/{k}S", q, "sr")
+                    yield arc(f"/{k}R", q, "sr")
+        elif t == "74HCT646":
+            if lv("/OE") is True:
+                return
+            for a, c, sel, clk in (("A", "B", "SAB", "CPAB"), ("B", "A", "SBA", "CPBA")):
+                if lv("DIR") is not None and lv("DIR") != (a == "A"):
+                    continue
+                for k in range(8):
+                    if lv(sel) is not True:
+                        yield arc(f"{a}{k}", f"{c}{k}", "pd")
+                    if lv(sel) is not False:
+                        yield arc(clk, f"{c}{k}", "co")
+                    yield arc(sel, f"{c}{k}", "sel")
+                    yield arc("/OE", f"{c}{k}", "ea")
+                    yield arc("DIR", f"{c}{k}", "ea")
+        elif t in SRAM:
+            if lv("/CE") is True or lv("/WE") is False or lv("/OE") is True:
+                return
+            adr = [name for name, _ in p.typ.pins.values() if name[0] == "A" and name[1:2].isdigit()]
+            for k in range(8):
+                for a in adr:
+                    yield arc(a, f"DQ{k}", "aa")
+                yield arc("/CE", f"DQ{k}", "ace")
+                yield arc("/OE", f"DQ{k}", "oe")
+        elif t == "RTC72421":
+            if lv("/RD") is True or lv("/CS0") is True:
+                return
+            for k in range(4):
+                for s in ("/CS0", "/RD", "A0", "A1", "A2", "A3"):
+                    yield arc(s, f"D{k}", "rd")
+        elif t == "U855":
+            quittung = lv("/M1") is False
+            if lv("/IORQ") is not True and (lv("/CE") is not True or quittung):
+                for k in range(8):
+                    for s in (("/IORQ",) if quittung else ("/CE", "/IORQ", "/RD", "B/A", "C/D")):
+                        yield arc(s, f"D{k}", "inta" if quittung else "rd")
+            for k in range(7):
+                yield arc("/IORQ", f"PB{k}", "pd")
+            yield arc("/M1", "IEO", "m1_ieo")
+            yield arc("IEI", "IEO", "iei_ieo")
+        elif t == "IDE40":
+            if lv("25") is True:
+                return
+            for pin in platine.IDE_D:
+                yield arc("25", str(pin), "ata_data")
+        elif t.startswith("GAL_"):
+            yield from self._gal(ref, p, fest)
+        else:
+            raise Error(f"{ref}: no timing model for part type {t}")
+
+    def _gal(self, ref, p, fest):
+        g = self.gals[ref]
+        net = {k: self.net(ref, str(k)) for k in range(1, 24) if k != 12}
+
+        def level(k):
+            return True if net[k] == "+5V" else False if net[k] == "GND" else fest.get(net[k])
+
+        def quellen(terms):
+            """Signals that can change the value of this sum of products, or None if it is constant."""
+            aus = set()
+            for term in terms:
+                if any(k not in g.registered and level(k) is not None and level(k) != lv for k, lv in term):
+                    continue                             # dead under the fixed levels
+                offen = {k for k, _ in term if k not in g.registered and level(k) is None}
+                if not offen and not any(k in g.registered for k, _ in term):
+                    return None                          # constant true
+                aus |= offen
+            return aus
+
+        for o in g.outputs.values():
+            aktiv = quellen([o.oe])
+            if aktiv is None:
+                aktiv = set()
+            elif not aktiv and not all(level(k) is None or level(k) == lv for k, lv in o.oe):
+                continue                                 # never enabled
+            for k in aktiv:
+                yield (net[k], net[o.pin], "ea", self.d.wert(p, "ea", "min"), self.d.wert(p, "ea", "max"))
+            if o.registered:
+                yield (net[1], net[o.pin], "co", self.d.wert(p, "co", "min"), self.d.wert(p, "co", "max"))
+            else:
+                for k in quellen(o.terms) or ():
+                    yield (net[k], net[o.pin], "pd", self.d.wert(p, "pd", "min"), self.d.wert(p, "pd", "max"))
+
+    # ------------------------------------------------------------------ search
+    def suche(self, starts, ends, fest, frueh=False):
+        """Latest (or, frueh, earliest) arrival at one of the end nets: (time, [(net, ref, kind, delay)], start net)."""
+        adj = self.arcs(fest)
+        ziel = set(ends)
+        best, bester, schritte = {}, None, [0]
+        besser = (lambda a, b: a < b) if frueh else (lambda a, b: a > b)
+
+        def lauf(net, zeit, pfad, teile, speicher, start):
+            nonlocal bester
+            schritte[0] += 1
+            if schritte[0] > 3_000_000:
+                raise Error(f"path search too large ({sorted(starts)} -> {sorted(ziel)[:4]})")
+            for dst, ref, kind, lo, hi in adj.get(net, ()):
+                t = self.b.parts[ref].typ.name
+                anzahl = teile.get(ref, 0)
+                if anzahl >= ONCE.get(t, 99) or (speicher and t == "74x573"):
+                    continue
+                if any(dst == x[0] for x in pfad) or dst == start:
+                    continue
+                neu = zeit + (lo if frueh else hi)
+                weg = pfad + [(dst, ref, kind, lo if frueh else hi)]
+                if dst in ziel and (bester is None or besser(neu, bester[0])):
+                    bester = (neu, weg, start)
+                key = (dst, speicher or t in SRAM, ref, teile.get("U405", 0), teile.get("U406", 0))
+                if key in best and not besser(neu, best[key]):
+                    continue
+                best[key] = neu
+                lauf(dst, neu, weg, {**teile, ref: anzahl + 1}, speicher or t in SRAM, start)
+
+        for net, t0 in sorted(starts.items(), key=lambda x: (x[1], x[0]), reverse=not frueh):
+            if net in ziel and (bester is None or besser(t0, bester[0])):
+                bester = (t0, [], net)
+            lauf(net, t0, [], {}, False, net)
+        if bester is None:
+            raise Error(f"no path from {sorted(starts)} to {sorted(ziel)}")
+        return bester
+
+
+class Const:
+    def __init__(self, t, text):
+        self.t, self.text = t, text
+
+    def rechne(self, board, fest):
+        return self.t, self.text, []
+
+
+class Pfad:
+    """Arrival along the netlist: starts {pattern: time}, ends [patterns], add = fixed time after the end (e.g. a set-up)."""
+
+    def __init__(self, starts, ends, add=0, frueh=False, text=""):
+        self.starts, self.ends, self.add, self.frueh, self.text = starts, ends, add, frueh, text
+
+    def rechne(self, board, fest):
+        starts = {}
+        for muster, t in self.starts.items():
+            for n in board.nets(muster):
+                starts[n] = t
+        ends = [n for muster in self.ends for n in board.nets(muster)]
+        t, weg, start = board.suche(starts, ends, fest, self.frueh)
+        kette = f"{start}@{starts[start]:.0f}" + "".join(f" -[{ref} {kind} {dt:.1f}]-> {net}" for net, ref, kind, dt in weg)
+        if self.add:
+            kette += f" {'+' if self.add > 0 else '-'}{abs(self.add):.1f} {self.text}"
+        return t + self.add, kette, weg
+
+
+class Pruefung:
+    def __init__(self, ident, titel, arrive, need, fest=None):
+        self.id, self.titel, self.arrive, self.need, self.fest = ident, titel, arrive, need, fest or {}
+
+
+class Ergebnis:
+    def __init__(self, p, board):
+        fest = {board.root.get(k, k): v for k, v in p.fest.items()}
+        unknown = [k for k in fest if k not in board.last]
+        if unknown:
+            raise Error(f"{p.id}: fixed level on unknown net {unknown}")
+        self.id, self.titel = p.id, p.titel
+        self.arrive, self.weg, self.teile = p.arrive.rechne(board, fest)   # weg: text, teile: [(net, ref, kind, ns)]
+        self.need, self.grund, _ = p.need.rechne(board, fest)
+        self.reserve = self.need - self.arrive
+        self.urteil = "NEGATIVE" if self.reserve < 0 else "small" if self.reserve < KNAPP else "ok"
+
+
+def pruefungen(d, board):
+    """The bus cycles.  U8001: t = 0 at the rising CLK edge of T1.  U880: t = 0 at the rising clock edge of T1."""
+    z = lambda n: d.b("u8001", n)                         # noqa: E731
+    u = lambda n: d.b("u880", n)                          # noqa: E731
+    a = lambda n: d.b("ata", n)                           # noqa: E731
+    w = lambda ref, n, g="wert": d.wert(board.b.parts[ref], n, g)  # noqa: E731
+    tcc, half = z("tcc"), z("tcc") / 2
+    out = []
+
+    def p(*args, **kw):
+        out.append(Pruefung(*args, **kw))
+
+    # ---- U8001 -----------------------------------------------------------------------------------------------------
+    # strobes of the card that stay inactive in a cycle are fixed; a check frees (None) the ones its cycle exercises
+    ruhe = {n: True for n in ("NRD22", "NWR22", "NRDB0", "NWRB0", "NRD35", "NWR34", "NWR36", "NWRA33", "NRDA36", "NVIACK", "NINTCL",
+                              "NSPW", "NSPR", "NSEGCL", "NRES16", "NRST", "NIOSTB", "NRTCCS", "NIORD", "NIOWR", "NG1", "NG2", "NGIDERD")}
+    ruhe.update(RESET16=False, CARDIO=False)
+    ruhe.update({n: True for n in ("SG0P", "SG1P", "NSTOP", "NTRQ8")})   # PIO outputs: static during a cycle
+
+    def lage(*maps, frei=(), **mehr):
+        out = {}
+        for m in (*maps, mehr):
+            out.update(m)
+        for n in frei:
+            out.pop(n, None)
+        return out
+
+    adr = {"AD*": z("tdC_A"), "ST*": z("tdC_S"), "NS": z("tdC_S"), "BW": z("tdC_S"),
+           "SN*": z("tdC_SN") - tcc, "NAS": z("tdC_ASf")}
+    cpu = lage(ruhe, M8=False, NM8=True, NMREQ8=True, NRD=True, NWR=True, NM1=True, NMREQ=True, NIORQ=True, NDS=False,
+               NOEDH=True, NOEDL=True, DIR11=True)
+    mem = lage(cpu, WIN=False, NE245M=True, NE245P=True)
+    unmapped, mapped = lage(mem, MAPEN=False), lage(mem, MAPEN=True, PROTEN=True)
+    rd_need = min(z("tdC_A") + z("tdA_DR"), 2 * tcc + half - z("tsDR"))
+    need = Const(rd_need, "address valid + tdA(DR), and T3 falling - tsDR")
+    p("Z-RD", "U8001 memory read / instruction fetch, unmapped: address -> data", Pfad(adr, ["U401.AD*"]), need, unmapped)
+    p("Z-RD-MAP", "U8001 memory read / instruction fetch, mapped and protected: address -> data", Pfad(adr, ["U401.AD*"]), need, mapped)
+    ds_rd = 1 * tcc + z("tdC_DSf")                        # read: /DS falls after the rising edge of T2
+    need_ds = Const(min(ds_rd + z("tdDSR_DR"), 2 * tcc + half - z("tsDR")), "/DS low + tdDSR(DR)")
+    p("Z-RD-DS", "U8001 memory read: /DS -> data (memory /OE and buffer direction)", Pfad({"NDS": ds_rd}, ["U401.AD*"]), need_ds,
+      lage(unmapped, frei=["NDS"], AS=False, RW=True))
+    win = lage(cpu, SEL16=False)
+    p("Z-TAB-RD", "U8001 table window read: address and status -> data (table buffers enabled)", Pfad(adr, ["U401.AD*"]), need,
+      lage(win, NE245M=False, NE245P=False, NOEMAP=False, NOEPRO=False))
+    p("Z-TAB-RD-DS", "U8001 table window read: /DS -> data", Pfad({"NDS": ds_rd}, ["U401.AD*"]), need_ds, lage(win, frei=["NDS"], AS=False, RW=True))
+    ds_wr = tcc + half                                    # write: /DS falls after the falling edge of T2, earliest
+    p("Z-PROT", "U8001 write: protection decision (SEL16) before the earliest /DS of a write", Pfad(adr, ["SEL16"]),
+      Const(ds_wr, "T2 falling (earliest /DS of a write)"), mapped)
+    p("Z-PROT-CE", "U8001 write: /CE of the memory settled before the earliest /DS", Pfad(adr, ["NCEH", "NCEL"]),
+      Const(ds_wr + w("U301", "pd", "min"), "earliest /DS + min GAL delay"), mapped)
+    p("Z-WR-ADR", "U8001 write: memory address before /WE (tAS = 0)", Pfad(adr, ["MA*"], add=w("U302", "as"), text="tAS"),
+      Const(ds_wr + w("U301", "pd", "min"), "earliest /DS + min GAL delay"), mapped)
+    p("Z-TAB-WR-ADR", "U8001 table window write: table index before the table /WE", Pfad(adr, ["U505.A*", "U506.A*"]),
+      Const(ds_wr + w("U502", "pd", "min"), "earliest /DS + min GAL delay"), lage(win, NDS=True, NE245M=True, NE245P=True))
+    mreq = lage(adr, NMREQ16=half + z("tdC_MRf"))
+    p("Z-VIOL", "protection: VIOLM stable at VT before CLK rising of T2", Pfad(mreq, ["VIOLM"], add=w("U509", "su"), text="tsu"),
+      Const(tcc, "CLK rising of T2"), lage(mapped, NDS=True))
+    p("Z-SEGT", "SEGT: VT and the request flip-flop -> /SEGT before T3 rising", Pfad({"CLK": tcc}, ["NSEGT"]),
+      Const(2 * tcc - z("tsSEGT"), "T3 rising - tsSEGT"), lage(mapped, NDS=True))
+    p("Z-FAULT", "fault latch: its inputs stable before the edge of VT", Pfad(mreq, ["U510.D*", "U511.D*"], add=w("U510", "su"), text="tsu"),
+      Const(tcc + w("U509", "co", "min"), "CLK rising of T2 + min tco of VT"), lage(mapped, NDS=True))
+    p("Z-WAIT", "/WAIT: WAIT flip-flop (CLK rising) -> /WAIT before CLK falling (step mode)", Pfad({"CLK": 0}, ["NWAIT16"]),
+      Const(half - z("tsWAIT"), "CLK falling - tsW"), cpu)
+    addr_phase = lage(mem, NDS=True, DIRAD=True, NCEH=True, NCEL=True, NOEM=True, SEL16=False)
+    p("Z-AS-SU", "address latch: address before /AS closes it (t = 0 at /AS rising)",
+      Pfad({"AD*": -(z("twch") - 50)}, ["U407.D*", "U408.D*"], add=w("U407", "su"), text="tsu"),
+      Const(w("U204", "pd", "min"), "/AS rising + min inverter delay"), addr_phase)
+    p("Z-AS-HOLD", "address latch: address held after the latch closes (t = 0 at /AS rising)",
+      Pfad({"NAS": 0}, ["U407.LE"], add=w("U407", "h"), text="th"),
+      Const(z("tdAS_A") + w("U406", "pd", "min"), "tdAS(A) + min buffer"), addr_phase)
+    io16 = lage(cpu, SEL16=False, WIN=False, NE245M=True, NE245P=True, MAPACT=False, NDS=False, AS=False)
+    p("Z-VI", "interrupt acknowledge: /DS -> vector and status-8", Pfad({"NDS": 0}, ["U401.AD*"]), Const(z("tdDSA_DR"), "tdDSA(DR)"),
+      lage(io16, frei=["NDS", "NVIACK", "NRDA36"]))
+    p("Z-IO-RD", "U8001 I/O and special I/O read (status, fault word): /DS -> data", Pfad({"NDS": 0}, ["U401.AD*"]),
+      Const(z("tdDSI_DR"), "tdDSI(DR)"), lage(io16, frei=["NDS", "NSPR", "NRDA36"]))
+    for ident, clk, ref in (("Z-IO-WR", "NWRA33", "U413"), ("Z-SPW", "NSPW", "U503")):
+        p(ident, f"U8001 I/O write: data held over the register clock {clk} (t = 0 at /DS rising)",
+          Pfad({"NDS": 0}, [clk], add=w(ref, "h"), text="th"),
+          Const(z("tdDS_DW") + w("U405", "pd", "min"), "tdDS(DW) + min buffer"), lage(io16, frei=["NDS", clk]))
+    p("Z-TURN", "U8001 read: card releases AD before the CPU drives again (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["DIRAD"], add=w("U406", "er", "max"), text="buffer disable"), Const(z("tdDS_A"), "tdDS(A)"),
+      lage(unmapped, frei=["NDS"], RW=True, AS=False))
+    p("Z-OVL-BD", "bus overlap on BD after a U8001 read: memory releases vs. buffer drives (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"),
+      Const(w("U301", "pd", "min") + w("U405", "ea", "min"), "min GAL delay + min enable of the buffer"),
+      lage(unmapped, frei=["NDS"], RW=True, AS=False))
+
+    p("Z-OVL-IO", "bus overlap on BD after a U8001 I/O read: register releases vs. buffer drives (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["NRDA36", "NSPR"], add=w("U414", "er", "max"), text="tdis"),
+      Const(w("U301", "pd", "min") + w("U405", "ea", "min"), "min GAL delay + min enable of the buffer"),
+      lage(io16, frei=["NDS", "NSPR", "NRDA36"], RW=True))
+
+    # ---- U880 --------------------------------------------------------------------------------------------------------
+    tc, buf = u("tcc"), d.b("rechner", "treiber")
+    ab = u("tdCr_A") + buf                                # address at the card
+    mr = tc / 2 + u("tdCf_MREQf") + buf
+    rd = tc / 2 + u("tdCf_RDf") + buf
+    io = tc + u("tdCr_IORQf") + buf
+    wr_mem = 1.5 * tc + u("tdCf_WRf") + buf
+    u8 = lage(ruhe, M8=True, NM8=False, NRAMEN=False, NMDI=True, NRFSH=True, NSTOP=True, WIN=False, MAPACT=False, SEL16=False,
+              NE245M=True, NE245P=True, NOEMAP=True, NOEBYP=True)
+    win880 = lage(u8, NIORQ=True, NM1=True, NCSPIO=True)
+    s_rd = {"AB*": ab, "NMREQ": mr, "NRD": rd}
+    p("K-RD", "U880 memory window, data read: address, /MREQ, /RD -> data", Pfad(s_rd, ["DB*"]),
+      Const(2.5 * tc - u("tsD_Cf") - buf, "T3 falling - tsD"), lage(win880, DIR11=False))
+    p("K-M1", "U880 memory window, opcode fetch: -> data", Pfad(s_rd, ["DB*"]),
+      Const(2 * tc - u("tsD_Cr") - buf, "T3 rising - tsD"), lage(win880, NM1=False, DIR11=False))
+    p("K-MEMDI", "U880 memory window: /MEMDI before the computer's RAM answers to /MREQ", Pfad({"AB*": ab}, ["X1.C9"]),
+      Const(mr - buf, "/MREQ at the computer"), win880)
+    p("K-RDY", "U880 memory window: /RDY before the WAIT sample", Pfad({"AB*": ab, "NMREQ": mr}, ["NRDY"]),
+      Const(1.5 * tc - u("tsWAIT") - buf, "T2 falling - tsWAIT"), win880)
+    wr = lage(win880, NRD=True, NWR=False, DIR11=True)
+    p("K-WR-DEC", "U880 memory write: write decision (address, attribute) before /WR", Pfad({"AB*": ab}, ["NWR8", "NWEM"]),
+      Const(1.5 * tc + buf, "T2 falling (earliest /WR)"), wr)
+    p("K-WR-ADR", "U880 memory write: memory address before /WE", Pfad({"AB*": ab}, ["MA*"], add=w("U302", "as"), text="tAS"),
+      Const(1.5 * tc + buf, "T2 falling (earliest /WR)"), wr)
+    wr_end = 2.5 * tc + buf                               # /WR rises after the falling edge of T3, earliest
+    p("K-WR-DW", "U880 memory write: data at the memory tDW before the end of /WE",
+      Pfad({"DB*": wr_mem - u("tdD_WRf_mem") + buf}, ["BD*"], add=w("U302", "dw"), text="tDW"),
+      Const(wr_end, "earliest /WR rising"), wr)
+    p("K-WR-DH", "U880 memory write: data held over the end of /WE (t = 0 at /WR rising)",
+      Pfad({"NWR": 0}, ["NWEM"], add=w("U302", "dh"), text="tDH"),
+      Const(u("tdWR_D") + w("U304", "pd", "min"), "data stable after /WR + min buffer"), lage(wr, frei=["NWR"]))
+    p("K-WR-PW", "U880 memory write: /WE pulse width", Const(w("U302", "wp"), "tWP"), Const(tc - 40, "width of /WR (TcC - 40)"), wr)
+    io_in = {"AB*": ab, "NIORQ": io, "NRD": io}
+    io_need = Const(3.5 * tc - u("tsD_Cf") - buf, "T3 falling after the automatic wait state - tsD")
+    iofix = lage(u8, NM1=True, NMREQ=True, NWR=True)
+    card_rd = ["NIOSTB", "CARDIO"]
+    p("K-IO-RD", "U880 I/O read of the card registers (DIR11 through KCTL, IODEC, KCTL)", Pfad(io_in, ["DB*"]), io_need,
+      lage(iofix, NCSPIO=True, frei=[*card_rd, "NRD22", "NRD35", "NRDB0"]))
+    p("K-IO-PIO", "U880 I/O read of the PIO", Pfad(io_in, ["DB*"]), io_need, lage(iofix, frei=card_rd))
+    p("K-IO-RDY", "U880 I/O: /RDY before the WAIT sample of the wait state", Pfad(io_in, ["NRDY"]),
+      Const(2.5 * tc - u("tsWAIT") - buf, "TW falling - tsWAIT"), lage(iofix, frei=card_rd, NRAMEN=True))
+    p("K-PIO-CS", "U880 PIO access: chip select and register select before /IORQ",
+      Pfad({"AB*": ab}, ["U201./CE", "U201.B/A", "U201.C/D"], add=w("U201", "cs_su"), text="TsCS"), Const(io - buf, "/IORQ falling"), iofix)
+    hold = {"NIORQ": 0, "NWR": 0}
+    held = Const(u("tdWR_D") + w("U103", "pd", "min"), "data stable after /WR + min buffer")
+    iowr = lage(u8, NM1=True, NMREQ=True, NRD=True, NCSPIO=True)
+    p("K-IO-WR", "U880 I/O write: data held over the register clocks (t = 0 at /IORQ, /WR rising)",
+      Pfad(hold, ["NWR34", "NWR36", "NWRB0"], add=w("U414", "h"), text="th"), held, lage(iowr, frei=["NIOSTB", "NWR34", "NWR36", "NWRB0"]))
+    p("K-ATT-WR", "U880 attribute write: data held over the end of the SRAM /WE",
+      Pfad(hold, ["NWR22"], add=w("U203", "dh"), text="tDH"), held, lage(iowr, frei=["NIOSTB", "NWR22"]))
+    intd = lage(u8, NM1=False, NPIOM1=False, NMREQ=True, NWR=True, NRD=True, NCSPIO=True)
+    iorq_i = 2.5 * tc + u("tdCf_IORQf") + buf
+    p("K-INTA", "interrupt acknowledge: /IORQ -> vector at the computer", Pfad({"NIORQ": iorq_i}, ["DB*"]),
+      Const(4 * tc - u("tsD_Cr") - buf, "T3 rising after two wait states - tsD"), intd)
+    p("K-IEI", "interrupt chain: /M1 -> IEO of the card before /IORQ of the acknowledge (next device needs TsIEI)",
+      Pfad({"NM1": u("tdCr_M1f") + buf}, ["X1.A10"], add=w("U201", "iei_su"), text="TsIEI of the next device"),
+      Const(iorq_i, "/IORQ of the acknowledge"), lage(intd, frei=["NM1", "NPIOM1"]))
+    ide = lage(iofix, NCSPIO=True, frei=["NIOSTB", "NIORD", "NG1", "NG2", "NGIDERD"])
+    p("I-RD", "GIDE read: /IORQ -> disk /IORD -> data through the 646", Pfad(io_in, ["DB*"]), io_need, ide)
+    p("I-RD-SU", "GIDE read: chip selects and address before /IORD (ATA t1)",
+      Pfad({"AB*": ab}, ["X3.37", "X3.38"], add=a("t1"), text="t1"), Const(io + w("U102", "pd", "min"), "/IORQ + min GAL delay"), ide)
+    p("I-WR-DS", "GIDE write: data at the disk t3 before /IOWR rises",
+      Pfad({"DB*": io + buf}, ["X3.3", "X3.4", "X3.5", "X3.6", "X3.17", "X3.18"], add=a("t3"), text="t3"),
+      Const(3.5 * tc, "earliest /IORQ rising"), lage(iowr, frei=["NIOSTB", "NIOWR", "NG1", "NG2"], DIR11=True))
+    p("I-WR-DH", "GIDE write: data held t4 after /IOWR (t = 0 at /IORQ, /WR rising)", Pfad(hold, ["NIOWR"], add=a("t4"), text="t4"),
+      held, lage(iowr, frei=["NIOSTB", "NIOWR"]))
+    p("I-WR-PW", "GIDE: width of /IORD, /IOWR (register transfer)", Const(a("t2_reg"), "t2 register"),
+      Const(2.5 * tc - 2 * buf, "width of /IORQ"))
+    rtc = lage(iofix, NCSPIO=True, frei=["NIOSTB", "NRTCCS"])
+    p("I-RTC-RD", "RTC read: /IORQ -> chip select -> data", Pfad(io_in, ["DB*"]), io_need, rtc)
+    p("I-RTC-ADR", "RTC: register number before /RD (tAR)", Pfad({"AB*": ab}, ["U604.A*"], add=w("U604", "ar"), text="tAR"),
+      Const(io, "/IORQ, /RD falling"), rtc)
+    p("I-RTC-WR", "RTC write: data held after the end of the write (t = 0 at /IORQ, /WR rising)",
+      Pfad(hold, ["U604./CS0", "U604./WR"], add=w("U604", "dh"), text="tDH"), held, lage(iowr, frei=["NIOSTB", "NRTCCS"]))
+    p("K-TURN", "U880 memory read: card releases the data bus (t = 0 at /MREQ, /RD rising)",
+      Pfad({"NMREQ": 0, "NRD": 0}, ["NOEDH", "NOEDL"], add=w("U304", "er", "max"), text="buffer disable"),
+      Const(tc / 2, "half a clock until the CPU drives write data"), win880)
+    drv = Const(w("U102", "pd", "min") + w("U103", "ea", "min"), "min GAL delay + min enable of A11 towards the card")
+    ende = {"NIORQ": 0, "NRD": 0}
+    ovl = "bus overlap on KD after a U880 I/O read: %s releases vs. A11 drives (t = 0 at /IORQ, /RD rising)"
+    p("K-OVL-REG", ovl % "HCT244 read back", Pfad(ende, ["NRDB0", "NRD22"], add=w("U205", "er", "max"), text="tdis"), drv,
+      lage(iofix, NCSPIO=True, frei=[*card_rd, "NRD22", "NRDB0"]))
+    p("K-OVL-PIO", ovl % "PIO", Pfad(ende, ["U201./IORQ", "U201./RD"], add=w("U201", "rdz", "max"), text="TdRI(DOs)"), drv, iofix)
+    p("K-OVL-BD", "bus overlap on BD after a U880 memory read: memory releases vs. A11x turns (t = 0 at /RD rising)",
+      Pfad({"NRD": 0, "NMREQ": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"),
+      Const(w("U304", "ea", "min"), "min direction change of the data driver (DIR = /RD)"), win880)
+    return out
+
+
+def rechne(daten=None, board=None, data_file=None):
+    """[Ergebnis] of all checks.  daten: a Daten object; board: a netlist model."""
+    d = daten or lade(data_file)
+    b = Board(d, board)
+    return [Ergebnis(p, b) for p in pruefungen(d, b)]
+
+
+def lade(path=None):
+    try:
+        return Daten(json.loads(pathlib.Path(path or DATEN).read_text(encoding="ascii")))
+    except (OSError, ValueError, KeyError) as e:
+        raise Error(f"{path or DATEN}: {e}") from None
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("befehl", nargs="?", choices=("tabelle", "annahmen"), default="tabelle")
+    ap.add_argument("--daten")
+    ap.add_argument("--pfade", action="store_true")
+    a = ap.parse_args()
+    d = lade(a.daten)
+    if a.befehl == "annahmen":
+        for x in d.annahmen():
+            print("%-16s %-18s %-10s %s" % x)
+        return 0
+    erg = rechne(d)
+    b = d.bus["last"]
+    print(f"Load: {b['pf_je_pin']['wert']} pF per pin + {b['pf_leiter']['wert']} pF trace, data sheet values up to "
+          f"{b['pf_datenblatt']['wert']} pF, +{b['ns_je_pf']['wert']} ns/pF above (ANNAHME)")
+    print(f"{'check':13s} {'arrive':>7s} {'need':>7s} {'reserve':>8s}  what")
+    for e in erg:
+        mark = "" if e.urteil == "ok" else f"  <-- {e.urteil}"
+        print(f"{e.id:13s} {e.arrive:7.1f} {e.need:7.1f} {e.reserve:8.1f}  {e.titel}{mark}")
+        if a.pfade or e.urteil != "ok":
+            print(f"      path: {e.weg}\n      need: {e.grund}")
+    print(f"{len(erg)} checks, {sum(e.urteil == 'NEGATIVE' for e in erg)} negative, "
+          f"{sum(e.urteil == 'small' for e in erg)} below {KNAPP:.0f} ns; {len(d.annahmen())} assumed values (laufzeit.py annahmen)")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (Error, netzliste.Error) as e:
+        sys.exit(f"laufzeit.py: {e}")
+    except BrokenPipeError:
+        pass

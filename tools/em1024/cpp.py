@@ -1,0 +1,224 @@
+#!/usr/bin/env python3
+"""Generate the C++ net model of the EM1024/MMU board for the emulator (core/cards/em_netz).  Stdlib only.
+
+  cpp.py [--netz FILE] [--ziel DIR]   write em1024_netz.gen.{h,cpp} (default DIR: emulator core/cards/em_netz)
+  cpp.py --pruefen                    compare with the files there; exit 1 if they differ, 77 without the emulator
+
+Sources: em1024mmu/schaltung/em1024mmu.net and em1024mmu/gal/*.pld (the fuses are generated and read back).
+"""
+import argparse
+import hashlib
+import pathlib
+import re
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+import emu  # noqa: E402
+import gal  # noqa: E402
+import netzliste  # noqa: E402
+import platine  # noqa: E402
+
+DATEIEN = ("em1024_netz.gen.h", "em1024_netz.gen.cpp")
+
+# parts without a function in the model: capacitors, wires and pulls (handled as such), plugs driven from outside
+OHNE_BAUSTEIN = ("C", "CP", "D", "LED", "TP", "BAT", "R", "RN9", "F", "PWR4", "HDR2", "JP2", "JP3", "JP2x2", "EFS58", "Z8001")
+
+
+def _k(prefix, n):
+    return [f"{prefix}{k}" for k in range(n)]
+
+
+def _oktal244():
+    out = []
+    for h in "12":
+        out += [f"/{h}OE"] + _k(f"{h}A", 4) + _k(f"{h}Y", 4)
+    return out
+
+
+# part type -> (C++ class, pin names in the order the class expects, extra constructor argument)
+TYPEN = {
+    "74x245": ("Treiber245", ["DIR", "/OE"] + _k("A", 8) + _k("B", 8), None),
+    "74x244": ("Treiber244", _oktal244(), "false"),
+    "74x240": ("Treiber244", _oktal244(), "true"),
+    "74x573": ("Latch573", ["/OE", "LE"] + _k("D", 8) + _k("Q", 8), None),
+    "74x574": ("Register8", ["/OE", "CLK"] + _k("D", 8) + _k("Q", 8), "false"),
+    "74x273": ("Register8", ["/MR", "CLK"] + _k("D", 8) + _k("Q", 8), "true"),
+    "74x74": ("Flipflop74", sum(([f"/{k}R", f"{k}D", f"{k}C", f"/{k}S", f"{k}Q", f"/{k}Q"] for k in "12"), []), None),
+    "74HCT646": ("Treiber646", ["/OE", "DIR", "SAB", "SBA", "CPAB", "CPBA"] + _k("A", 8) + _k("B", 8), None),
+    "SRAM28": ("Sram", _k("A", 13) + ["A13/CS2", "A14/NC", "/CE", "/OE", "/WE"] + _k("DQ", 8), "15"),
+    "AS6C4008": ("Sram", _k("A", 19) + ["/CE", "/OE", "/WE"] + _k("DQ", 8), "19"),
+    "RTC72421": ("Rtc72421", ["/CS0", "CS1", "/RD", "/WR"] + _k("A", 4) + _k("D", 4), None),
+    "U855": ("U855", ["/CE", "C/D", "B/A", "/IORQ", "/RD", "/M1", "IEI", "IEO", "/INT"] + _k("D", 8) + _k("PA", 8) + _k("PB", 8), None),
+    "OSC14": ("Oszillator", ["OUT"], None),
+    "IDE40": ("IdeAttrappe", ["25", "23", "37", "38", "35", "33", "36"] + [str(p) for p in platine.IDE_D], None),
+}
+
+
+def bezeichner(name):
+    """C identifier of a net."""
+    out = "N_" + re.sub(r"[^A-Za-z0-9]", "_", name.replace("+", "P"))
+    return out
+
+
+class Modell:
+    def __init__(self, board):
+        self.board = board
+        names = sorted(board.nets(), key=netzliste.natural)
+        self.pinnetz = {}                               # (ref, pin number) -> index into names
+        for ref, p in board.parts.items():
+            for num, n in p.nets.items():
+                if n is not None:
+                    self.pinnetz[ref, num] = names.index(n)
+                elif p.typ.name in TYPEN or p.typ.name.startswith("GAL_"):
+                    self.pinnetz[ref, num] = len(names)     # open pin of a chip: a net of its own
+                    name = p.typ.pins[num][0]             # two pins of one name: add the number
+                    names.append(f"{ref}.{name}" + (f"#{num}" if p.typ.num[name] is None else ""))
+        self.names = names
+        self.konst = [bezeichner(n) for n in names]
+        if len(set(self.konst)) != len(self.konst):
+            raise netzliste.Error("two nets give the same C identifier")
+
+    def netz(self, ref, num):
+        return self.konst[self.pinnetz[ref, num]]
+
+    def draehte(self, gekreuzt):
+        idx = {n: i for i, n in enumerate(self.names)}
+        return [(self.konst[idx[a]], self.konst[idx[b]]) for a, b in platine.draehte(self.board, gekreuzt)]
+
+
+def _term(info, lits):
+    m = [0, 0, 0, 0]                                    # pin high, pin low, flip-flop high, flip-flop low
+    for pin, level in lits:
+        m[(2 if pin in info.registered else 0) + (0 if level else 1)] |= 1 << pin
+    return "{" + ", ".join(f"0x{x:06X}" for x in m) + "}"
+
+
+def _gal(quelle, info):
+    out, rows = [], []
+    for pin in sorted(info.outputs):
+        a = info.outputs[pin]
+        if a.terms:
+            out.append(f"const GalTerm {quelle}_t{pin}[] = {{" + ", ".join(_term(info, t) for t in a.terms) + "};\n")
+        rows.append(f"    {{{pin}, {str(a.registered).lower()}, {str(a.high).lower()}, {_term(info, a.oe)}, "
+                    f"{quelle + '_t' + str(pin) if a.terms else 'nullptr'}, {len(a.terms)}}},\n")
+    ar = info.ar
+    out.append(f"const GalAusgang {quelle}_aus[] = {{\n" + "".join(rows) + "};\n")
+    out.append(f"const GalProgramm {quelle}_prog = {{\"{quelle}\", {quelle}_aus, {len(rows)}, {str(ar is not None).lower()}, "
+               f"{_term(info, ar or ())}}};\n")
+    return "".join(out)
+
+
+def pruefsumme(netz):
+    h = hashlib.sha256(netz.read_bytes())
+    for p in sorted(gal.GAL.glob("*.pld")):
+        h.update(p.name.encode() + p.read_bytes())
+    return h.hexdigest()
+
+
+def erzeuge(board=None, netz=None):
+    """(header text, source text) of the generated model."""
+    netz = pathlib.Path(netz or netzliste.NETZ)
+    board = board or netzliste.bau(netz)
+    for ref, p in board.parts.items():
+        t = p.typ.name
+        if t not in TYPEN and not t.startswith("GAL_") and t not in OHNE_BAUSTEIN:
+            raise netzliste.Error(f"{ref}: no C++ model for part type {t}")
+    m = Modell(board)
+    kopf = ("// GENERATED by mutos8k tools/em1024/cpp.py -- do not edit.\n"
+            f"// Sources: em1024mmu/schaltung/em1024mmu.net, em1024mmu/gal/*.pld; sha256 {pruefsumme(netz)}\n")
+
+    h = [kopf, "#pragma once\n\n#include <cstddef>\n\n#include \"platine.h\"\n\nnamespace emnetz {\nnamespace em1024 {\n\n",
+         "/// Net numbers (before the wires join them)\nenum : int {\n"]
+    h += [f"    {k},\n" for k in m.konst]
+    h.append(f"    ANZAHL_NETZE\n}};\n\n/// Creates nets, wires, pulls and chips in an empty Platine.\n"
+             "void baue(Platine& p, const Optionen& opt);\n\n}  // namespace em1024\n}  // namespace emnetz\n")
+
+    c = [kopf, "#include \"em1024_netz.gen.h\"\n\n#include <string>\n#include <vector>\n\n#include \"bausteine.h\"\n#include \"gal22v10.h\"\n"
+         "#include \"u855.h\"\n\nnamespace emnetz {\nnamespace em1024 {\nnamespace {\n\n"]
+    c.append("const char* const NETZNAMEN[] = {\n" + "".join(f"    \"{n}\",\n" for n in m.names) + "};\n\n")
+
+    refs = sorted(board.parts, key=netzliste.natural)
+    pins = [(ref, num) for ref in refs for num in sorted(board.parts[ref].typ.pins, key=netzliste.natural) if (ref, num) in m.pinnetz]
+    c.append("struct PinEintrag { const char* ref; const char* pin; int netz; };\nconst PinEintrag PINS[] = {\n"
+             + "".join(f"    {{\"{r}\", \"{n}\", {m.netz(r, n)}}},\n" for r, n in pins) + "};\n\n")
+
+    quellen = sorted(set(board.gals.values()) | ({"mode_diag"} if "mode" in board.gals.values() else set()))
+    for q in quellen:
+        c.append(f"// ---- {q}.pld\n" + _gal(q, platine.gal_info(q)) + "\n")
+    c.append("}  // namespace\n\nvoid baue(Platine& p, const Optionen& opt) {\n    Netzwerk& n = p.netz;\n"
+             "    for (const char* name : NETZNAMEN) n.neuesNetz(name);\n\n    // series resistors and jumpers (JP109 both ways)\n")
+    gerade, gekreuzt = m.draehte(False), m.draehte(True)
+    c += [f"    n.verbinde({a}, {b});\n" for a, b in gerade if (a, b) in gekreuzt]
+    c.append("    if (opt.jp109Gekreuzt) {\n" + "".join(f"        n.verbinde({a}, {b});\n" for a, b in gekreuzt if (a, b) not in gerade)
+             + "    } else {\n" + "".join(f"        n.verbinde({a}, {b});\n" for a, b in gerade if (a, b) not in gekreuzt) + "    }\n")
+
+    c.append("\n    // supply and pull resistors\n")
+    idx = {n: i for i, n in enumerate(m.names)}
+    c.append(f"    n.treibe(n.neuerTreiber({bezeichner(netzliste.VCC)}, \"VCC\"), Pegel::H);\n"
+             f"    n.treibe(n.neuerTreiber({bezeichner(netzliste.GND)}, \"GND\"), Pegel::L);\n")
+    c += [f"    n.setzePull({m.konst[idx[net]]}, Pegel::{'H' if hoch else 'L'});\n" for net, hoch in platine.pulls(board)]
+
+    c.append("\n    // chips\n")
+    for ref in refs:
+        t = board.parts[ref].typ.name
+        typ = board.parts[ref].typ
+        if t.startswith("GAL_"):
+            q = board.gals[ref]
+            nums = [str(k) for k in range(1, 24) if k != 12]
+            prog = "opt.diagnose ? mode_diag_prog : mode_prog" if q == "mode" else f"{q}_prog"
+            cls, extra = "Gal22V10", prog
+        elif t in TYPEN:
+            cls, namen, extra = TYPEN[t]
+            fehlt = [x for x in namen if x not in typ.num]
+            if fehlt:
+                raise netzliste.Error(f"{ref} ({t}): pin {', '.join(fehlt)} unknown")
+            nums = [typ.num[x] for x in namen]
+        else:
+            continue
+        args = ", ".join(m.netz(ref, k) for k in nums)
+        args = f"std::vector<int>{{{args}}}" + (f", {extra}" if extra else "")
+        c.append(f"    p.teile[\"{ref}\"] = &n.neu<{cls}>(std::string(\"{ref}\"), {args});\n")
+
+    c.append("\n    for (const PinEintrag& e : PINS) p.pins[std::string(e.ref) + \".\" + e.pin] = e.netz;\n"
+             "}\n\n}  // namespace em1024\n}  // namespace emnetz\n")
+    return "".join(h), "".join(c)
+
+
+def schreibe(ziel, texte):
+    ziel.mkdir(parents=True, exist_ok=True)
+    for name, text in zip(DATEIEN, texte):
+        (ziel / name).write_text(text, encoding="ascii")
+
+
+def standardziel():
+    e = emu.emulator()
+    return None if e is None else pathlib.Path(e) / "core" / "cards" / "em_netz"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--netz")
+    ap.add_argument("--ziel")
+    ap.add_argument("--pruefen", action="store_true")
+    a = ap.parse_args()
+    ziel = pathlib.Path(a.ziel) if a.ziel else standardziel()
+    if ziel is None:
+        print("cpp.py: emulator not found (set K1520EMU or use --ziel)", file=sys.stderr)
+        return emu.SKIP
+    try:
+        texte = erzeuge(netz=a.netz)
+    except (netzliste.Error, gal.Error) as e:
+        print(f"cpp.py: {e}", file=sys.stderr)
+        return 2
+    if a.pruefen:
+        alt = [(ziel / n).read_text(encoding="ascii") if (ziel / n).is_file() else None for n in DATEIEN]
+        anders = [n for n, x, y in zip(DATEIEN, alt, texte) if x != y]
+        print("cpp.py: " + (f"not up to date: {', '.join(anders)}" if anders else "generated files are up to date"))
+        return 1 if anders else 0
+    schreibe(ziel, texte)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -27,7 +27,7 @@ Die Eigenschaft `Block` (K, Z, I) nennt den Bestückungsblock.
 | Prüfung | Ergebnis 2026-12-22 |
 |---|---|
 | KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
-| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 166 Teile, 306 Netze, gleich |
+| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 172 Teile, 310 Netze, gleich |
 | Verbindungen aus den gezeichneten Linien zurückgelesen, ohne KiCad (`tests/test_em1024mmu_zeichnung.py`) | gleich `em1024mmu.net` |
 | Gehäuse: vorhanden, Lötaugen = Symbolanschlüsse, keine SMD (`schaltplan.py gehaeuse FPDIR SYMDIR`) | alle 35 Bauteiltypen |
 | Anschlussnummern gegen KiCad-Symbole (74xx, AS6C4008, 62256, Oszillator) | gleich |
@@ -45,7 +45,8 @@ Die Simulation rechnet ohne echte Laufzeiten.  Das PIO-Modell ist vereinfacht (k
 
 KiCad liefert keinen.  Fertig gibt es ihn in <https://github.com/boert/RFT-kicad-library> (Steckerleiste 304-58 TGL 29331/03).  Dort steht **keine Lizenz**, deshalb liegt hier ein
 eigenes Footprint `em1024.pretty/EFS_304-58_TGL29331-03` mit denselben Maßen: Raster 2,5 mm, Reihen a und c im Abstand 5 mm, Befestigungslöcher 2,7 mm im Abstand 82,5 mm, Bohrung 1,0 mm.
-Die TGL-Zeichnung selbst war nicht zu bekommen.  **Vor dem Layout am vorhandenen Stecker nachmessen** (Rasterlage, Stiftdicke, Reihe A näher am Steckergesicht).
+Die TGL-Zeichnung selbst war nicht zu bekommen.  An der Originalkarte nachgemessen (2026-12-22): Lochabstand 82,5, Loch bis Steckkante 5, Loch bis zum ersten und letzten Stift 6,25 mm; das Footprint stimmt darin überein.
+Ebenfalls gemessen: Loch bis zur ersten Stiftreihe 7,5, Reihenabstand 5, Stiftdicke 0,7 mm.  Reihe A liegt näher am Steckergesicht (TGL 37271/01 Bild 12); Gegenprobe mit dem Durchgangsprüfer vor der Bestellung: `../doc/konzept_v2.md` Abschnitt 7.
 
 ## Beim Schaltplan entschieden
 
@@ -59,5 +60,5 @@ Die TGL-Zeichnung selbst war nicht zu bekommen.  **Vor dem Layout am vorhandenen
 
 1. JP109: `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen (Handbuch und Schaltplan widersprechen sich).
 2. Batteriehalter: Footprint ist Keystone 103 (bedrahtet, liegend); der in `bom.md` genannte Halter ist nicht dagegen geprüft.
-3. IDE-Stecker gerade wie in `bom.md`: mit aufgestecktem Kabel höher als der Rest, Steckplatzabstand prüfen; sonst abgewinkelt (`IDC-Header_2x20_P2.54mm_Horizontal`).
+3. Footprint des Laufwerksanschlusses X4 (`TE_171826-4`) ist vorläufig: vor dem Layout nach der Zeichnung des Herstellers berichtigen.
 4. Laufzeiten, `RDY` bei GIDE und `/IORQ`-Verlängerung wie `../doc/konzept_v2.md` Abschnitt 6.

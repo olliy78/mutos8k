@@ -47,7 +47,7 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Elko 47 uF / 16 V (Einspeisung X1, X2, IDE) | K, I | 3 |
 | Widerstandsnetz SIP-9 10 kOhm: BD0..15 (2), Pull-up (2), Pull-down und LA12..15 (1) | K | 5 |
 | Widerstandsnetz SIP-9 4,7 kOhm: KD0..7 | K | 1 |
-| LED 3 mm, 2 mA: +5 V, 8-BIT, RAM EIN, TEST (K); RUN, INT, MMU, SEGT (Z); HDD (I) | alle | 9 |
+| LED 3 mm, 2 mA, abgewinkelt an der Rückseite der Karte: +5 V, 8-BIT, RAM EIN, TEST (K); RUN, INT, MMU, SEGT (Z); HDD (I) | alle | 9 |
 | Vorwiderstand für LEDs: 1,5 kOhm (8), 2,7 kOhm für RAM EIN (1) | alle | 9 |
 | Widerstand 33 Ohm, IDE-Datenleitungen (oder zwei DIP-16-Netze) | I | 16 |
 | Widerstand 1 kOhm (IORDY nach 5 V), 5,6 kOhm (DMARQ nach Masse) | I | je 1 |
@@ -55,9 +55,13 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Widerstand 33 Ohm, Taktleitung | Z | 1 |
 | Schottky-Diode BAT43 o. ä., Umschaltung RTC-Versorgung | I | 2 |
 | Batterie CR2032 mit Halter, bedrahtet, **liegend** (Kartenhöhe) | I | je 1 |
-| Wannenstecker 40-polig (IDE), Pin 20 über Brücke an 5 V für DOM | I | 1 |
+| Wannenstecker 40-polig (IDE), **abgewinkelt**, Pin 20 über Brücke an 5 V für DOM | I | 1 |
+| Laufwerksanschluss 4-polig, RM 2,5 mm, **abgewinkelt** (TE 171826-4), +5 V und +12 V für CF-Adapter oder Festplatte | I | 1 |
+| Feinsicherung 5 x 20 mm, T 2 A, mit offenem Halter und Abdeckung (+5 V, +12 V) | I | 2 |
+| Elko 47 uF / 25 V (+12 V am Laufwerksanschluss) | I | 1 |
+| Stiftleiste 1 x 2, abgewinkelt, und Widerstand 470 Ohm für die HDD-LED am Gehäuse | I | je 1 |
 | K1520-Steckverbinder 58-polig, X1 Rechnerbus | K | 1 |
-| K1520-Steckverbinder 58-polig, X2 Koppelbus (optional) | K | 1 |
+| K1520-Steckverbinder 58-polig, X2 Koppelbus (ohne ihn ist die zweite Interruptkette am Steckplatz unterbrochen) | K | 1 |
 | Stiftleisten 2,54 mm für Wickelbrücken: `/INT`, Interruptketten, `/MDI`-`/MDO`, `/MEMDI`, `/BAI`-`/BAO`, `/IODI` | K | etwa 30 Stifte |
 | Messstifte: Masse (2), 5 V, CLK, `/RESET` | K, Z | 5 |
 | Leiterplatte 215 x 170 mm, zweilagig, notfalls mit Drahtbrücken | K | 1 |

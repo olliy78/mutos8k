@@ -62,7 +62,10 @@ Mengen sind Planungswerte bis zum Schaltplan.
 | Schottky-Diode BAT43 | DO-35 |  |  | 2 | 2 | 0,05 EUR | 0,10 | [Reichelt BAT 43](https://www.reichelt.com/de/en/shop/product/schottky_diode_do35_30_v_0_2_a-4851) | B |
 | Batteriehalter CR2032, liegend | THT |  |  | 1 | 1 | 0,35 EUR | 0,35 | [Blinkyparts](https://shop.blinkyparts.com/de/Batteriehalter-fuer-CR2032-Batterien-THT-Ausfuehrung/blink231642) | A |
 | Batterie CR2032 |  |  |  | 1 | 1 | 0,44 EUR | 0,44 | [Reichelt](https://www.reichelt.com/de/en/shop/product/lithium_button_cell_battery_3_volt_210_mah_20_0x3_2_mm-26550) | B |
-| Wannenstecker 40-polig gerade | RM 2,54 |  |  | 1 | 1 | 1,99 EUR | 1,99 | [Reichelt, HAN 540 6324](https://www.reichelt.com/de/en/male-connector-40-pin-straight-han-540-6324-p175356.html) | B |
+| Wannenstecker 40-polig **abgewinkelt** | RM 2,54 |  |  | 1 | 1 | 1,99 EUR | 1,99 | z. B. [Würth WR-BHD bei RS](https://de.rs-online.com/web/p/leiterplatten-header/8236487); Preis geschätzt nach der geraden Ausführung | C |
+| Laufwerksanschluss 4-polig abgewinkelt, TE 171826-4 | RM 2,5 |  |  | 1 | 1 | 1,00 EUR | 1,00 | [Future Electronics](https://www.futureelectronics.com/p/interconnect--pin-and-socket-connectors--header-plug-board-mount/171826-4-te-connectivity-9708967); Preis geschätzt | C |
+| Sicherungshalter 5 x 20 offen mit Abdeckung, Feinsicherung T 2 A | THT |  |  | 2 | 2 | 1,50 EUR | 3,00 | Schurter OGN 0031.8201; Preis geschätzt | C |
+| Elko 47 uF / 25 V; Widerstand 470 Ohm; Stiftleiste 1 x 2 abgewinkelt | THT |  |  | 1 | 1 | 0,50 EUR | 0,50 | Reichelt; Preis geschätzt | C |
 | K1520-Steckverbinder 58-polig | RM 2,5 | 2 |  |  | 2 | -- | -- | **vorhanden** | - |
 | Stiftleiste (35 Stifte: Brücken, Messpunkte) | RM 2,54 | 1 |  |  | 1 | 1,00 EUR | 1,00 | Reichelt | C |
 | Leiterplatte 215 x 170 mm, 2 Lagen, 5 St. |  | 1 |  |  | 1 | 30,00 EUR | 30,00 | JLCPCB o. ä. | C |

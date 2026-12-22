@@ -88,6 +88,7 @@
 (text "References: first digit = sheet.  All chips in sockets, no SMD.  Supply pins and decoupling capacitors are drawn on sheet 'power'." (exclude_from_sim no) (at 82 200 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid "60d21716-2ee9-5f5d-b7a3-79fce8cd5ddf"))
 (text "Default jumpers: JP101 1-2, JP102 1-2, JP103 open, JP104 to JP108 closed, JP109 see below, JP601 only for a DOM." (exclude_from_sim no) (at 82 210 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid "252ff541-5cb8-5844-9565-8adc58f4f49b"))
 (text "JP109: A17/C17 of the Koppelbus are /MDI and /MDO; manual and original schematic contradict each other - measure before closing." (exclude_from_sim no) (at 82 215 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid "9b552f0b-bc5b-58de-b4ab-ca939fc5677f"))
-(text "Unverified: fit of the battery holder, height of the IDE plug, exact type of the K1520 connector." (exclude_from_sim no) (at 82 220 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid "650b2691-42ba-56d7-9823-c91b6f241ebe"))
+(text "X3, X4, X5 and all LEDs: angled, at the edge opposite to X1 and X2.  F602 only for a disk that needs +12 V." (exclude_from_sim no) (at 82 220 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid "c3126636-16bb-5081-853b-fec37e5a1e05"))
+(text "Unverified: fit of the battery holder, footprint of X4, pin rows of the K1520 connector." (exclude_from_sim no) (at 82 225 0) (effects (font (size 1.5 1.5)) (justify left bottom)) (uuid "7a80eef2-9b02-5da0-bdaa-776eb33b41db"))
 (sheet_instances (path "/" (page "1")))
 (embedded_fonts no))

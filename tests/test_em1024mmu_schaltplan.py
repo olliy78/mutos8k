@@ -86,7 +86,7 @@ class Sim:
         self.ide = {}
         self.busy = []
         self.nets_of = {r: tuple(dict.fromkeys(self.net[r, p] for p in q.nets if (r, p) in self.net)) for r, q in self.b.parts.items()
-                        if not (q.typ.name in ("C", "CP", "R", "RN9", "D", "LED", "EFS58", "Z8001", "TP", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
+                        if not (q.typ.name in ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
         self.ver, self.memo = {r: 0 for r in self.nets_of}, {}
         self.settle()
 
@@ -440,14 +440,14 @@ ATA = {1: "NRST", 20: "IDE20", 21: "DMARQ", 23: "NIOWR", 25: "NIORD", 27: "IORDY
 RESISTORS = [("33", "CLKQ", "CLK"), ("1k", "+5V", "IORDY"), ("5k6", "DMARQ", "GND"), ("10k", "+5V", "NDMACK"), ("10k", "IDED7", "GND"),
              *[("33", f"IDB{i}", f"IDED{i}") for i in range(16)],
              *[("1k5", "+5V", "LED_" + n) for n in ("5V", "8BIT", "RUN", "INT", "SEGT", "HDD")], ("2k7", "+5V", "LED_RAMEIN"),
-             ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU")]
+             ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU"), ("470", "+5V", "LED_CASE")]
 PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS NDS NMREQ16 RW NWAIT16 NSEGT NMDI NIODI".split()
          + [f"BD{i}" for i in range(16)],
          ("10k", "GND"): "INT16 NS TREN LA0 LA12 LA13 LA14 LA15".split(), ("4k7", "+5V"): [f"KD{i}" for i in range(8)]}
 DIODES = [("GND", "LED_5V"), ("M8LED", "LED_8BIT"), ("NRAMEN", "LED_RAMEIN"), ("GND", "LED_TEST"), ("NLEDRUN", "LED_RUN"), ("NVIREQ", "LED_INT"),
           ("GND", "LED_MMU"), ("NSEGT", "LED_SEGT"), ("NDASP", "LED_HDD"), ("VRTC", "+5V"), ("VRTC", "VBAT")]          # (cathode, anode)
 JUMPERS = [("X1_NIEI", "NIEI", "X2_NIEI1"), ("X1_NIEO", "NIEO", "X2_NIEO1"), ("X1_NIEI", "X1_NIEO"), ("X2_NIEI1", "X2_NIEO1"), ("X1_NBAI", "X1_NBAO"),
-           ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("+5V", "IDE20")]
+           ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20")]
 
 
 def _of(b, *types):
@@ -461,7 +461,7 @@ def _nets(p):
 def test_supply_of_every_part():
     b = netzliste.bau()
     for p in _of(b, "C", "CP"):
-        assert _nets(p) == ("+5V", "GND"), p.ref                 # CP: pin 1 = plus
+        assert _nets(p) == ({"C601": "IDE5V", "C602": "IDE12V"}.get(p.ref, "+5V"), "GND"), p.ref     # CP: pin 1 = plus
     blocked = [p.text for p in _of(b, "C")]
     for p in b.parts.values():
         for n, (name, kind) in p.typ.pins.items():
@@ -490,10 +490,24 @@ def test_plugs():
     low = {"WR", "RD", "MREQ", "IORQ", "M1", "RFSH", "RESET", "RDY"}
     want = {p: f"DB{n[1:]}" if n[0] == "D" else f"AB{n[1:]}" if n[0] == "A" else "NRST" if n == "RESET" else "N" + n if n in low
             else n if n == "TAKT" else "X1_N" + n for n, p in X1.items()}
-    want.update({"C27": "X1_NBAI", "A27": "X1_NBAO", "A29": "+5V", "C29": "+5V", **{p: "GND" for p in ("A1", "A2", "C1", "C2", "C21", "C22")}})
+    want.update({"C27": "X1_NBAI", "A27": "X1_NBAO", "A29": "+5V", "C29": "+5V", "A28": "P12V", "C28": "P12V", **{p: "GND" for p in ("A1", "A2", "C1", "C2", "C21", "C22")}})
     assert {p: n for p, n in b.parts["X1"].nets.items() if n} == want
     assert {p: n for p, n in b.parts["X2"].nets.items() if n} == {
         "A1": "+5V", "C1": "+5V", "A17": "X2_A17", "C17": "X2_C17", "C26": "X2_NIEI1", "A26": "X2_NIEO1", **{p: "GND" for p in ("A28", "A29", "C28", "C29")}}
+
+
+def test_drive_supply():
+    """Plug X4 as on a 3.5 inch floppy drive; both voltages only behind their fuse, F602 alone switches +12 V."""
+    b = netzliste.bau()
+    at = {n: sorted(v) for n, v in b.nets().items()}
+    assert _nets(b.parts["X4"]) == ("IDE5V", "GND", "GND", "IDE12V")
+    assert _nets(b.parts["F601"]) == ("+5V", "IDE5V") and _nets(b.parts["F602"]) == ("P12V", "IDE12V")
+    assert at["P12V"] == [("F602", "1"), ("X1", "A28"), ("X1", "C28")]
+    assert at["IDE12V"] == [("C602", "1"), ("F602", "2"), ("X4", "4")]
+    assert at["IDE5V"] == [("C601", "1"), ("F601", "2"), ("JP601", "1"), ("X4", "1")]
+    assert {r: b.parts[r].value for r in ("F601", "F602", "C601", "C602")} == {"F601": "T2A", "F602": "T2A", "C601": "47u/16V", "C602": "47u/25V"}
+    assert _nets(b.parts["X5"]) == ("LED_CASE", "NDASP")         # anode, cathode of the LED at the cabinet
+    assert all("Horizontal" in b.parts[r].typ.fp for r in ("X3", "X4", "X5", "D701"))
 
 
 def test_straps():
