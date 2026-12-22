@@ -2,8 +2,13 @@
 
 Stand: 2026-12-22, **Entwurf 0.1**, noch kein Layout.  Öffnen: `em1024mmu.kicad_pro`.
 
-**Nicht von Hand ändern.**  Alle Dateien hier außer dieser erzeugt `python3 -I tools/em1024/schaltplan.py schreiben` aus der Netzliste `tools/em1024/netzliste.py`;
-die GAL-Anschlüsse liest es aus `../gal/*.pld`.  Verbunden wird über Netznamen an kurzen Leitungsstücken, nicht über durchgezogene Linien.
+**Nicht von Hand ändern.**  Alle Dateien hier außer dieser erzeugt `python3 -I tools/em1024/schaltplan.py schreiben` aus der Netzliste [`../schaltung/em1024mmu.net`](../schaltung/em1024mmu.net)
+(KiCad-Format, einzige Quelle der Schaltung) und den Plätzen der Bausteine in `../schaltung/anordnung.json`; die Leitungen legt `tools/em1024/leitweg.py`.
+Die GAL-Anschlüsse der Netzliste werden beim Einlesen gegen `../gal/*.pld` geprüft.  `python3 -I tools/em1024/netzliste.py zeigen U207` zeigt alle Anschlüsse eines Bausteins.
+
+**Zeichenweise:** Auf einem Blatt ist jede Verbindung gezeichnet, Daten und Adressen als Busse (dicke Linien), Steuersignale als einzelne Leitungen; der Punkt ist eine Verbindung, eine Kreuzung ohne Punkt keine.
+Fahnen führen auf andere Blätter, `[3,5]` dahinter nennt die Seiten.  Flipflops, Inverter und Treiberhälften sind einzeln gezeichnet (`U207A`, `U207B`); die Versorgungsanschlüsse
+aller Schaltkreise stehen mit ihren Kondensatoren auf Blatt `power`.  Nur dort stehen Signale ohne gezeichnete Verbindung an Widerstandsnetzen und LEDs.  Seite 1 ist das Blockschaltbild.
 
 | Blatt | Inhalt | Bezugszeichen |
 |---|---|---|
@@ -22,7 +27,8 @@ Die Eigenschaft `Block` (K, Z, I) nennt den Bestückungsblock.
 | Prüfung | Ergebnis 2026-12-22 |
 |---|---|
 | KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
-| von KiCad exportierte Netzliste gegen `netzliste.py` (`schaltplan.py netzliste FILE`) | 166 Teile, 306 Netze, gleich |
+| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 166 Teile, 306 Netze, gleich |
+| Verbindungen aus den gezeichneten Linien zurückgelesen, ohne KiCad (`tests/test_em1024mmu_zeichnung.py`) | gleich `em1024mmu.net` |
 | Gehäuse: vorhanden, Lötaugen = Symbolanschlüsse, keine SMD (`schaltplan.py gehaeuse FPDIR SYMDIR`) | alle 35 Bauteiltypen |
 | Anschlussnummern gegen KiCad-Symbole (74xx, AS6C4008, 62256, Oszillator) | gleich |
 | Simulation der ganzen Karte an den Steckerpins (`tests/test_em1024mmu_schaltplan.py`) | bestanden; 12 von 12 künstlich vertauschten Leitungspaaren gefunden |

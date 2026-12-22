@@ -1,10 +1,11 @@
-"""EM1024/MMU: the net list of the schematic (tools/em1024/netzliste.py), simulated as a complete board.
+"""EM1024/MMU: the net list of the schematic (em1024mmu/schaltung/em1024mmu.net), simulated as a complete board.
 
 The bus masters work on PIN NUMBERS (K1520 connector after TGL 37271/01 table 11, U8001 after the Zilog manual, IDE header),
 not on net names; so exchanged pins, wrong directions and wrong polarities show up.  Unit delay per chip, no real timing.
 """
 import pathlib
 import random
+import re
 import subprocess
 import sys
 
@@ -14,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "em1024"))
 import gal  # noqa: E402
 import netzliste  # noqa: E402
+import schaltplan  # noqa: E402
 
 # ---- independent pin tables of the bus masters
 X1 = {**{f"D{i}": p for i, p in enumerate(("C7", "A7", "C6", "A6", "C5", "A5", "C4", "A4"))},
@@ -631,3 +633,81 @@ def test_simulation_finds_swapped_wires(seed):
 def test_schematic_files_are_up_to_date():
     r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/em1024/schaltplan.py"), "pruefen"], capture_output=True, text=True, timeout=120)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_gal_pins_match_the_sources():
+    b = netzliste.bau()
+    netzliste.pruefe_gals(b)
+    assert sorted(b.gals.values()) == sorted({p.stem for p in gal.GAL.glob("*.pld")} - {"mode_diag"})
+    for ref, name in b.gals.items():
+        assert b.parts[ref].typ.name == "GAL_" + name.upper()
+
+
+def _node(ref, pin):
+    return r'\n      \(node \(ref "%s"\) \(pin "%s"\)[^\n]*?\)\)(?=\)*\n)' % (ref, pin)
+
+
+def _break(old, new, count=1):
+    def f(text):
+        out, n = re.subn(old, new, text, count=count)
+        assert n, old
+        return out
+    return f
+
+
+def _move(ref, pin, net):
+    """Put a node into another net as well."""
+    def f(text):
+        node = re.search(_node(ref, pin), text)[0]
+        return _break(r'\(net \(code "\d+"\) \(name "%s"\) \(class "Default"\)' % net, lambda m: m[0] + node)(text)
+    return f
+
+
+def _gal_direction(text):
+    """Output of the port decoder declared as input, in the libpart and in the node."""
+    i = text.index('(libpart (lib "em1024") (part "GAL_IODEC")')
+    text = text[:i] + _break(r'(\(num "14"\) \(name "[^"]*"\) \(type )"\w+"', r'\1"input"')(text[i:])
+    return _break(r'(\(ref "U101"\) \(pin "14"\) \(pinfunction "[^"]*"\)) \(pintype "[^"]*"\)', r'\1 (pintype "input")')(text)
+
+
+BAD = {
+    "unknown part": (_break(r'\(ref "U103"\) \(pin "2"\)', '(ref "U999") (pin "2")'), "unknown part U999"),
+    "unknown pin": (_break(r'\(ref "U103"\) \(pin "2"\)', '(ref "U103") (pin "99")'), "U103 .*has no pin 99"),
+    "pin in two nets": (_move("U103", "2", "KD0"), "U103 pin 2 is in two nets"),
+    "pin in no net": (_break(_node("U103", "2"), ""), r"U103 \(74x245\): pin 2 in no net"),
+    "duplicate reference": (_break(r'\(comp \(ref "U103"\)', '(comp (ref "U101")'), "U101: duplicate reference"),
+    "missing libpart": (_break(r'\(libsource \(lib "em1024"\) \(part "74x245"\)', '(libsource (lib "em1024") (part "74x999")'),
+                        "U103: libpart 74x999 missing"),
+    "misspelled net": (_break(r'\(name "TAKT"\)', '(name "TAKT_")(class "x"))(net (name "TAKT")'), "net TAKT"),
+    "swapped pin numbers": (_break(r'\(ref "U103"\) \(pin "2"\)', '(ref "U103") (pin "3")'), "U103 pin 3 is A1, the node says A0"),
+    "GAL net": (_break(r'\(name "DIR11"\) \(class', '(name "DIR12") (class'), r"U102 pin \d+ \(kctl.pld: DIR11\): net DIR12, expected DIR11"),
+    "GAL direction": (_gal_direction, "U101 pin 14 .*pin type input"),
+    "syntax": (lambda t: t[:-3], "never closed"),
+}
+
+
+@pytest.mark.parametrize("case", BAD)
+def test_bad_netlist_is_rejected(case, tmp_path):
+    spoil, message = BAD[case]
+    text = spoil(netzliste.NETZ.read_text(encoding="ascii"))
+    bad = tmp_path / "bad.net"
+    bad.write_text(text, encoding="ascii")
+    with pytest.raises(netzliste.Error, match=message):
+        netzliste.bau(bad)
+
+
+def test_part_view():
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/em1024/netzliste.py"), "zeigen", "U103"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith("U103  74ABT245") and len(r.stdout.splitlines()) == 21
+    assert any(l.split() == ["19", "/OE", "input", "GND"] for l in r.stdout.splitlines())
+
+
+def test_netlist_stamps_link_to_the_schematic():
+    """The tstamps of the netlist are the symbol uuids of the generated schematic, so Pcbnew can match the footprints."""
+    text = netzliste.NETZ.read_text(encoding="ascii")
+    stamps = dict(re.findall(r'\(comp \(ref "([^"]+)"\).*?\(tstamps ((?:"[0-9a-f-]{36}" ?)+)\)\)', text, re.S))
+    assert set(stamps) == set(netzliste.bau().parts)
+    for ref, s in stamps.items():
+        got = s.replace('"', "").split()
+        assert sorted(got) == sorted(schaltplan.uid("part", ref, k) for k in range(1, len(got) + 1)), ref

@@ -184,5 +184,5 @@ Es bleiben:
 
 ## 7. Schaltplan und Platine
 
-Der Schaltplan liegt in `../kicad/` (KiCad 9).  `tools/em1024/schaltplan.py` erzeugt ihn aus `tools/em1024/netzliste.py`, die die GAL-Quellen einliest; ERC ohne Verstoß, die ganze Karte ist simuliert.  So können Schaltplan und GALs nicht auseinanderlaufen.
+Der Schaltplan liegt in `../kicad/` (KiCad 9).  `tools/em1024/schaltplan.py` erzeugt ihn aus der Netzliste `../schaltung/em1024mmu.net`, deren GAL-Anschlüsse gegen die GAL-Quellen geprüft werden; ERC ohne Verstoß, die ganze Karte ist simuliert.  So können Schaltplan und GALs nicht auseinanderlaufen.
 Platzierung nach Blöcken ebenfalls per Skript, zweilagig mit Masse- und 5-V-Gitter; Verdrahtung mit Autorouter und Nacharbeit von Hand, danach DRC.
