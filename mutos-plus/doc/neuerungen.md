@@ -69,7 +69,7 @@ Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Als Naechstes: EM1024.
+Reihenfolge: Bau auf der Festplatte (Plan 67), serielle Programme (Plan 65 L5/L6), EM1024.
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|

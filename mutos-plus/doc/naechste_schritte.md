@@ -29,7 +29,7 @@ verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223
 ## 2. Naechste Schritte (Reihenfolge des Projektinhabers 2026-12-18)
 
 **Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt** bis auf Stufe 3 vor dem Merge), dann Punkt 4 (GIDE, **P1 bis P6 erledigt** bis auf Stufe 3 und die CP/A-Suite `voll` vor dem Merge), beide auf dem Zweig `plus-rtc-gide`;
-Plan 65 L5/L6 danach.  Kernel des Zweigs: `mutos_1216.plus-p5` (sha256 `a1f3d4c1...`, Kennung `MUTOS-PLUS 1.0 4`, Reserve 5 938 B).
+nach dem Merge **Plan 67** (Bau und Tests auf der Festplatte, `plan/67_bau_auf_festplatte.md`; Auftrag 2026-12-22), dann Plan 65 L5/L6, dann Plan 61.  Kernel des Zweigs: `mutos_1216.plus-p5` (sha256 `a1f3d4c1...`, Kennung `MUTOS-PLUS 1.0 4`, Reserve 5 938 B).
 
 1. **Plan 65 L5** (`cu`/`uucp` aus V7, `kermit`): vor dem Bau von `kermit` eine kleine V7-Fassung suchen und bewerten (Groesse, Lizenz) und den
    Projektinhaber entscheiden lassen.  `cu`/`uucp` gegen einen Host-Partner ueber X6 (Pruefstand `tools/plus/seriell_datei.py`, Telnet BINARY).
