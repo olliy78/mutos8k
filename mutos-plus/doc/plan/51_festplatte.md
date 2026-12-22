@@ -1,6 +1,6 @@
 # Plan 51: Festplatte (GIDE) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5), P4 (§6), P5 (§7) und P6 (§9) erledigt (§3c **berichtigt die Groesse auf 16 000 Bloecke**); vor dem Merge fehlt noch kregress Stufe 3.  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5), P4 (§6), P5 (§7) und P6 (§9) erledigt (§3c **berichtigt die Groesse auf 16 000 Bloecke**); kregress Stufe 3 gruen (`kregress.md`, letzter Abschnitt).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
 
 ## 1. Ausgangslage
 

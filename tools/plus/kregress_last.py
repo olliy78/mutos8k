@@ -30,10 +30,10 @@ import pfade  # noqa: E402  (tools/pfade.py, plan 66)
 XCC_TEIL = ("echo", "wc", "cat", "df", "size", "ls", "cmp", "dd", "date", "ar", "ed")
 
 
-# Programs whose source on mutos-plus differs from the original on purpose (plan 53 B2a step 3: dd.c `exit(1)`, ed.c `?MEM?` check).  The xcc check compares with
+# Programs whose source on mutos-plus differs from the original on purpose (plan 53 B2a step 3: dd.c `exit(1)`, ed.c `?MEM?` check; plan 50 R4: date.c years from 2000).  The xcc check compares with
 # the SHIPPED binaries byte for byte, so it builds the unchanged text (the state of `main`, copied to tests/data/xcc_original/; tests/test_plus_kregress.py
 # keeps the copies tied to the plus sources: they may differ only in the lines marked `mutos-plus`).
-XCC_ORIGINAL = {"dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c"}
+XCC_ORIGINAL = {"date": "tests/data/xcc_original/date.c", "dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c"}
 
 
 # Programs whose expected output (test/erwartet.txt) was recorded on the ORIGINAL kernel and which a mutos-plus kernel answers differently on purpose

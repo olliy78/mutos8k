@@ -67,7 +67,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
     # the paddings of the LAGE group: 2, 16, 64, 256 bytes as the plan asks, and the control variant (original wakeup, no padding) lands the BSS where runout and the pipe channel of inode 46 share a hash chain
     import kregress_katalog as kat
     assert [gastbau.VARIANTEN[v]["daten"][0] for v in kat.LAGE_VARIANTEN] == ["KREG_PAD=%d" % n for n in (2, 16, 64, 256)]
-    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=28"      # plan 50 R3: BSS 8CBE (8CA2 + 28), runout and inode 46 in chain 38
+    assert gastbau.VARIANTEN["f8lage"]["daten"][0] == "KREG_PAD=40"      # plan 51 P5: BSS 8D5E (8D36 + 40), runout and inode 46 in chain 43
     assert all(v in gastbau.VARIANTEN for v in kat.LAGE_VARIANTEN + kat.LAGE_KONTROLLE)
 
 
@@ -524,12 +524,12 @@ def test_bau_fehler_erkennt_unbrauchbare_programme():
 
 
 def test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden():
-    """kregress_last.XCC_ORIGINAL: the copies of the unchanged dd.c / ed.c differ from the mutos-plus sources only by lines marked `mutos-plus`
+    """kregress_last.XCC_ORIGINAL: the copies of the unchanged date.c / dd.c / ed.c differ from the mutos-plus sources only by lines marked `mutos-plus`
     (so a change of those programs on the branch cannot silently drift away from the byte comparison with the shipped binaries)"""
     import difflib
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
     import kregress_last as KL
-    assert set(KL.XCC_ORIGINAL) == {"dd", "ed"}
+    assert set(KL.XCC_ORIGINAL) == {"date", "dd", "ed"}
     for n, rel in KL.XCC_ORIGINAL.items():
         alt = pfade.pfad(rel).read_text(encoding="latin-1").splitlines()
         neu = pfade.pfad("userspace", n, n + ".c").read_text(encoding="latin-1").splitlines()
@@ -538,7 +538,8 @@ def test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden():
         added = [z for z in diff if z[0] == "+"]
         # every added line is part of a marked change: the marker is on the added lines of the block (see the comments in the sources)
         assert any("mutos-plus" in z for z in added), n
-        assert len(diff) <= 8, (n, diff)
+        assert len(diff) <= (40 if n == "date" else 8), (n, diff)        # date: plan 50 R4, four-digit years
+    assert pfade.pfad(KL.XCC_ORIGINAL["date"]).read_bytes() == (PROJECT_ROOT / "mutos8000" / "userspace" / "date" / "date.c").read_bytes()
 
 
 def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
@@ -557,8 +558,10 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     assert gastbau.lage_kollision(0x88CC + 20, bss) == (7, 7)
     assert gastbau.lage_kollision(0x8CA2 + 20, bss)[0] != gastbau.lage_kollision(0x8CA2 + 20, bss)[1]     # plan 50 R3: the old pad misses
     assert gastbau.lage_kollision(0x8CA2 + 28, bss) == (38, 38)
+    assert gastbau.lage_kollision(0x8D36 + 28, bss) == (43, 42)     # plan 51 P5: the old pad misses (measured: control stayed green)
+    assert gastbau.lage_kollision(0x8D36 + 40, bss) == (43, 43)
     import re
-    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=28", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
+    assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=40", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
 
 
 def test_marker_je_diskette_gleich_dem_skript():

@@ -74,7 +74,8 @@ VARIANTEN = {
     # chain 57 (measured: la_swap hangs); the old padding 132 (-> 9728+...) left them in different chains and the control stayed green.  `lage_kollision` checks it at every build.
     # plan 65 L4 (BSS +156): with pad 0 the chains are 7/6 (control not built, stage 3 2026-12-19); pad 20 (middle of the window 12..26) -> both 7
     # plan 50 R3 (text+data +982 moves the BSS to 8C9E, F8 +4): the chains agree for pad 22..36 (38/38); 20 no longer does
-    "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=28", ())},
+    # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
+    "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
 }
 VARIANTE = "none"
 

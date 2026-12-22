@@ -230,7 +230,7 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * Der groesste Teil ist die Umrechnung Ziffern <-> Sekunden mit `long`-Rechnung (*abgeleitet* aus der Quelle, nicht je Funktion gemessen).
 * **Quelldisketten des Gastbaus:** 448 und 447 von 450 Bloecken (Grenze in `tests/test_plus_selbstbau.py`); die naechste groessere Kernelaenderung braucht eine andere Aufteilung.
 * **`M8KBOOT`: Code genau an der Grenze (0580H), 0 B frei.**
-* Lagekontrolle `f8lage`: `KREG_PAD` 20 -> 28 (*berechnet* mit `gastbau.lage_kollision`; der Bau der Variante folgt mit Stufe 3).
+* Lagekontrolle `f8lage`: `KREG_PAD` 20 -> 28 (*berechnet* mit `gastbau.lage_kollision`); mit `plus-p5` ueberholt: 40 (*gemessen*, `kregress.md`, letzter Abschnitt).
 
 ## 10d. Plan 51 P3: Festplatteneinheiten (2026-12-22, `plus-p3`)
 
