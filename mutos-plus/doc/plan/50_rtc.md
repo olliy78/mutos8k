@@ -1,6 +1,6 @@
 # Plan 50: Echtzeituhr (RTC 72421) fuer MUTOS
 
-Stand 2026-11-15, Branch `mutos-plus` (Plan 47).  **Grobplan.**  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (2026-12-18):** nach Plan 65, vor Plan 51 (GIDE) und Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; R1 erledigt (§5), R2-R4 in Arbeit.  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (Projektinhaber, 2026-12-22):** vorgezogen vor Plan 65 L5/L6, danach Plan 51 (GIDE).
 
 ## 1. Ziel
 
@@ -45,3 +45,21 @@ CP/A bringt RTC-Unterstuetzung mit: das Lesen und Stellen der Uhr laeuft auf der
 | R2 | `mutos_io`: RTC lesen/stellen, Klasse 5 | Debugger-Probe: Nachricht liefert die Emulatorzeit |
 | R3 | Kernel: Zeit beim Start holen, `stime` schreibt zurueck; Schalter fuer feste Zeit | `date` nach dem Boot == RTC (Emulator), Neustart behaelt gestellte Zeit |
 | R4 | Werkzeuge/Doku: ggf. `date` fuer vierstellige Jahre (Abweichung vom V7-Text kommentiert), Eintrag in `mutos-plus/doc/abweichungen.md` | Gast-Test |
+
+## 5. Befund R1 (2026-12-22)
+
+*Gemessen* im Emulator (`cpa_lauf.gast_befehle`, Kernel `plus-l4kopt`, Wirtsdatum 2026-12-22), soweit nicht anders vermerkt:
+
+| Frage | Befund |
+|-------|--------|
+| Zeit nach dem Start | `Mon Oct 26 2026`, nicht das Wirtsdatum: `iinit` nimmt `s_time` aus dem Superblock der Wurzel (`kernel/c/main.c`), die RTC liest niemand |
+| Zeitzone | `date` und `date -u` zeigen beide `GMT` und keine verschobene Stunde (`TIMEZONE` 0, `DSTFLAG` 0) |
+| `date 8703151230.10` | `Sun Mar 15 12:30:11 GMT 1987`, richtig |
+| Jahrtausendwechsel | gestellt auf 1999-12-31 23:59:50, danach `Sat Jan  1 00:00:19 GMT 2000`: Kernel und `ctime` zaehlen und zeigen Jahre >= 2000 richtig |
+| `date 2612221430` | **falsch:** `Tue Dec 22 14:30:01 GMT 1970`.  `gtime` rechnet 1900 + 26, die Jahresschleife ab 1970 laeuft nicht (Quelle `date.c`) |
+| `date 202612221430` | `date: bad conversion` |
+
+Folge: mit dem heutigen `date` ist kein Jahr >= 2000 stellbar, die Anzeige ist in Ordnung.  R4 (`date` vierstellig, zweistellig 00..69 = 20yy) ist also noetig.
+
+*Aus der Quelle* (CP/A-BIOS `biostim.mac`, Variante `gide_a5120`): das BIOS liest die RTC selbst in seinem Zeitgeber-Interrupt (Stunden bis Sekunden fuer die
+Statuszeile) und loescht danach HOLD.  Der Zugriff aus `mutoscpa` muss deshalb vom Setzen bis zum Loeschen von HOLD mit gesperrten Interrupts laufen.
