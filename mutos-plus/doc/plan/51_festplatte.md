@@ -1,6 +1,6 @@
 # Plan 51: Festplatte (GIDE) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c) und P2/P3 (§5) erledigt (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5) und P4 (§6) erledigt (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
 
 ## 1. Ausgangslage
 
@@ -115,3 +115,36 @@ Alles *gemessen* im Emulator mit dem Kernel `plus-p3` (`speicher_seg0.md` §10d)
 * **`NMOUNT` = 5:** Wurzel und drei Disketten belegen vier Plaetze, es bleibt einer fuer die Platte.  Mit Wurzel auf der Platte (P5) entspannt sich das, weil `/usr` und `/tmp` dort liegen.
 * **Quelldisketten des Gastbaus** sind voll (449 von 450 Bloecken): vor der Kernelaenderung in P5 neu aufteilen.
 * `M8KCFG` nimmt auch E: (OFF 2) an; `mutoscpa` weist erst den Zugriff ab.
+
+## 6. Ergebnis P4 (2026-12-22)
+
+*Gemessen* im Emulator (`plus-p3`, `/dev/rrk4`; `tests/test_plus_gide_werkzeuge.py`).  Gefuellte Einheit: 1 443 Verzeichnisse, 5 063 Inodes belegt (hoechster 5 102), Daten bis Block 15 999,
+eine Datei mit doppelt indirekten Bloecken, 31 Bloecke frei.  Zeiten aus `date` im Gast, einschliesslich rund 25 s Startzeit der Hilfsbefehle.
+
+| Werkzeug | leer | gefuellt | Ergebnis gefuellt |
+|---|---|---|---|
+| `icheck` | 115 s | 114 s | richtig |
+| `dcheck` | 90 s | 133 s | richtig |
+| `df` | 78 s | 68 s | richtig |
+| `ncheck` (Original) | 103 s | Abbruch nach 82 s | **`out of core-- increase HSIZE`** |
+| `ncheck` (plus, `HSIZE` 2503) | 104 s | 247 s | alle Namen, gleich der Liste des Hosts |
+| `fsck -n` | 105 s | 202 s | richtig bis auf den Freizaehler (unten), keine Hilfsdatei (`-t`) noetig |
+
+* **`ncheck`:** mehr als 2 502 Verzeichnisse gehen nicht (5 119 Eintraege zu 18 Bytes passen nicht in ein Segment).
+* **`fsck -y` mit Schaeden:** geloeschter, noch benannter Inode, unbenannte Datei (nach `lost+found`), falsche Linkzahl, doppelter Block, beschaedigte Freiliste und falscher Freizaehler
+  werden gefunden und behoben; der zweite Lauf ist sauber, unbeschaedigte Dateien sind unveraendert.  Dauer rund 200..220 s.
+* **`/etc/checklist`** fuer Wurzel auf `rk4` und `/usr2` auf `rk5` (jede Zeile mit Zeilenende, sonst entfaellt die letzte, *aus der Quelle*):
+
+  ```
+  /dev/rk4
+  /dev/rrk5
+  ```
+
+  Die Wurzel steht als **Blockgeraet**: `fsck` erkennt die eingehaengte Wurzel nur an der Geraetenummer von `/`; ueber `rrk4` koennte der naechste `sync` die Reparatur ueberschreiben (*aus der Quelle*).
+  Der Weg "eingehaengte Wurzel" (`BOOT UNIX (NO SYNC!)`) ist **nicht getestet**, er gehoert zu P5.
+
+**Offen, fuer P5:**
+
+* **`mkfs` setzt `s_tfree` um eins zu hoch** (zaehlt die Endmarke der Freiliste mit; *gemessen*, Verhalten von V7): `fsck` meldet jedes frische Dateisystem mit `FREE BLK COUNT WRONG`.
+* `mkfs GERAET GROESSE` legt kein `lost+found` an; der Bau der Plattenwurzel muss es mit leeren Eintraegen anlegen.
+* *Aus der Quelle, nicht getestet:* `ncheck -s` schreibt ab etwa 100 Geraete- oder Set-UID-Dateien hinter `ilist`.

@@ -16,7 +16,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Konfigurationsprogramm `M8KCFG.COM`** (CP/A): Kerneldatei, Ladelaufwerk, CP/A-Laufwerk je MUTOS-Einheit, Diskettentyp je Einheit, Autostart, Drucker- und Leitungsparameter (Baudrate, Datenbits, Paritaet) | Einstellen ohne Neubau, im Dialog; Einstellungen liegen im Lader | fertig (Plan 54, Plan 65 L2) |
 | **Kennung des Kernels** (`MUTOS-PLUS 1.0 n`, `uname`) und Pruefung beim Laden: der Lader weist Kombinationen ab, die der Kernel nicht kann, und prueft die Wurzeldiskette vor dem Start | klare Fehlermeldung statt Absturz | fertig (Plan 54c/54b) |
 | **Echtzeituhr** (RTC 72421 der GIDE-Karte, in `M8KCFG` einschaltbar): Datum und Zeit beim Start aus der Uhr, `date` stellt die Uhr mit und kennt Jahre ab 2000 | richtige Dateizeiten ohne Eingabe | fertig im Emulator (Plan 50); das neue `date` kommt mit der naechsten Diskettenfassung |
-| **GIDE-Festplatte als Datenplatte**: bis zu vier CP/A-Laufwerke zu 8 MB (16 000 Bloecke) als Blockgeraete `rk4`..`rk7`, in `M8KCFG` zuzuordnen | Platz fuer grosse Dateisysteme neben den Disketten | fertig im Emulator (Plan 51 P2/P3); Pruefwerkzeuge, Wurzel auf der Platte und Start ohne Diskette folgen |
+| **GIDE-Festplatte als Datenplatte**: bis zu vier CP/A-Laufwerke zu 8 MB (16 000 Bloecke) als Blockgeraete `rk4`..`rk7`, in `M8KCFG` zuzuordnen | Platz fuer grosse Dateisysteme neben den Disketten | fertig im Emulator (Plan 51 P2/P3); die Pruefwerkzeuge (`fsck`, `icheck`, `dcheck`, `ncheck`, `df`) arbeiten auf der vollen Einheit (P4); Wurzel auf der Platte und Start ohne Diskette folgen |
 
 ## 2. Disketten und Laufwerke
 
