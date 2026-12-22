@@ -231,3 +231,16 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * **Quelldisketten des Gastbaus:** 448 und 447 von 450 Bloecken (Grenze in `tests/test_plus_selbstbau.py`); die naechste groessere Kernelaenderung braucht eine andere Aufteilung.
 * **`M8KBOOT`: Code genau an der Grenze (0580H), 0 B frei.**
 * Lagekontrolle `f8lage`: `KREG_PAD` 20 -> 28 (*berechnet* mit `gastbau.lage_kollision`; der Bau der Variante folgt mit Stufe 3).
+
+## 10d. Plan 51 P3: Festplatteneinheiten (2026-12-22, `plus-p3`)
+
+**Gemessen** (`gastbau.py bauen`, `work/gide/bau.log`; Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-p3`, 36 352 B, sha256 `7c42cdb3...`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-p3` | **36 042 B (8CCA)** | **CED8** | **6 042 B** |
+
+* Zuwachs gegen `plus-r3`: Text + Daten **+44 B**, BSS **+4 B** (`_rkmnt`).
+* **Quelldisketten des Gastbaus:** 449 und 447 von 450 Bloecken: die naechste Kernelaenderung (P5) braucht zuerst eine andere Aufteilung.
+* **`M8KBOOT`:** 1 B Code frei (Fehlertexte verdichtet, Wortlaut gleich).  `mutoscpa`: Segment 9400H bis A3CC, 52 B frei.  `M8KCFG.COM` genau 4 096 B.
+* Tabelle `M8KC` bei EB80: jetzt 40 von 128 B belegt.

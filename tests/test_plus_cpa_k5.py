@@ -22,10 +22,11 @@ SATZ = 128
 
 def _soll(formate=(1, 1, 1, 1), laufwerke=(0xFF,) * 4):
     """The whole record as plan 54a 2.1 demands it (big endian), the rest of the 128 bytes zero."""
-    t = b"M8KC" + bytes([1, 4, 0, 0])
+    t = b"M8KC" + bytes([1, 8, 0, 0])       # plan 51: 8 units
     for f, d in zip(formate, laufwerke):
         t += bytes([f, d]) + {1: 608, 2: 608, 3: 1440}[f].to_bytes(2, "big")
-    assert len(t) == 24
+    t += bytes([0, 0xFF, 0, 0]) * 4        # units 4..7: no hard disk in the default patch block
+    assert len(t) == 40
     return t.ljust(SATZ, b"\0")
 
 

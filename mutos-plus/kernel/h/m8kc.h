@@ -1,4 +1,4 @@
-/* m8kc.h -- configuration table of the CP/A loader M8KBOOT in EM segment 0 (plan 54a 2.1 / 2.2), 24 bytes at EB80.
+/* m8kc.h -- configuration table of the CP/A loader M8KBOOT in EM segment 0 (plan 54a 2.1 / 2.2), 40 bytes at EB80.
  *
  * Origin:   none
  * Source:   none (mutos-plus addition; written by mutos_io/cpa/src/m8kboot.mac, routine WRTAB).
@@ -6,7 +6,8 @@
  * Deviations: whole file.
  */
 struct m8kcu {
-	char		mu_fmt;		/* +0 disk type (1 = 26x128, 2 = 8x512 single sided: 608 blocks; 3 = WEGA 9x512: 1440 blocks) */
+	char		mu_fmt;		/* +0 disk type (1 = 26x128, 2 = 8x512 single sided: 608 blocks; 3 = WEGA 9x512: 1440 blocks;
+					 *    4 = GIDE drive: 16000 blocks, units 4..7; 0 = no such unit) */
 	char		mu_drv;		/* +1 CP/A drive, information only */
 	unsigned	mu_blks;	/* +2 number of blocks, 0 = standard */
 };
@@ -15,7 +16,7 @@ struct m8kc {
 	char		mc_ver;		/* +04 version, 1 */
 	char		mc_n;		/* +05 number of units */
 	int		mc_res;		/* +06 flags: bit 0 = use the real time clock (plan 50 R3, patch block byte 51); rest 0 */
-	struct m8kcu	mc_u[4];	/* +08 */
+	struct m8kcu	mc_u[8];	/* +08 (mc_n entries: 8 since plan 51, older loaders 4) */
 };
 #define M8KC	((struct m8kc *)0xEB80)
 /* Identification string of a mutos-plus kernel (plan 54c K9.3): "MUTOS-PLUS <version> <capability digit>", NUL, 24 bytes at the fixed

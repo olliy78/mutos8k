@@ -174,6 +174,8 @@ def test_messung_standardbereich_folgt_dem_layout():
     assert bss - vor_rtc == 0x0E + 0x0E + 2
     vor_l4 = sum(g for n, g in kopt_zaehlen.bss_liste() if n not in ("_ttyrx", "_ttyibuf") and not n.startswith("_rtc"))
     assert vor_rtc - vor_l4 == 0x1C + 0x80
+    # plan 51: rkmnt grew from 4 to 8 bytes; the kernels below have the 4 byte one
+    vor_l4, vor_rtc = vor_l4 - 4, vor_rtc - 4
     for name, ende, summe in (("l1o", 0xCD14, vor_l4), ("l1kopt", 0xC8C6, vor_l4), ("l4kopt", 0xCAB4, vor_rtc)):
         p = pfade.pfad("disks", "gebaut") / ("mutos_1216.plus-" + name)
         if p.is_file():

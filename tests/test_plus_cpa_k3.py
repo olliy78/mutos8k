@@ -21,7 +21,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import cpa  # noqa: E402
-from test_plus_cpa_lader import LINIEN, UHRFRAGE, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
+from test_plus_cpa_lader import HDFRAGEN, LINIEN, UHRFRAGE, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
 
 gast = pytest.mark.gast
 DEFAULTS = bytes([0xFF] * 4 + [0] + [1] * 4)
@@ -231,7 +231,7 @@ def test_e_m8kcfg_k3_dialog(tmp_path):
     schritt("")                     # unit 1 keeps A:
     schritt("c:")                   # unit 2 -> C:
     schritt("*", "Unit 0 type")   # unit 3 -> not fixed; the format questions show up (the second pass is over)
-    for w in ("Unit 1 type", "Unit 2 type", "Unit 3 type", "Autostart"):        # K6.6: Return keeps
+    for w in ["Unit 1 type", "Unit 2 type", "Unit 3 type"] + HDFRAGEN + ["Autostart"]:        # K6.6, plan 51: Return keeps
         schritt("", w)
     dlg += ["keys y\\r", 'gscreen "Printer data bits" 300000000', "g 3000000"]
     for w in LINIEN[1:] + [UHRFRAGE, "Save? (Y/N)"]:        # K4 questions: Return keeps

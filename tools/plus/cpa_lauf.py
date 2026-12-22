@@ -164,9 +164,11 @@ def lauf_ueberwacht(cmd, lf, log, wanduhr=None, takt=1.0):
 
 
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
-         wanduhr=None, haenger=False, em="em256"):
+         wanduhr=None, haenger=False, em="em256", gide=None):
     """Like gastlauf.lauf, but the guest boots over CP/A.  em: emulator board ("em256" or "em1024", plan 61).  boot_hfe: CP/A boot disk (default: original kernel).
     wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed).
+    gide: GIDE hard disk image (gzip) to start from (plan 51: second boot); default: the one of the emulator project.  The run
+    writes into the copy <arbeit>/platte.img.gz.
     haenger: watch the log (lauf_ueberwacht): the first gscreen whose cap runs out ends the run; ausgabe["haenger"] then holds the record
     (the result files are fetched all the same: what the guest had written to /tmp by then); the wall-clock limit ends it the same way."""
     if cpa.fehlt(werkzeug=True):
@@ -185,7 +187,7 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     with open(skf, "w") as f:
         f.write(sk)
     platte = os.path.join(arbeit, "platte.img.gz")      # GIDE hard disk: a copy, the run writes (--rw)
-    shutil.copyfile(cpa.GIDE_PLATTE, platte)
+    shutil.copyfile(gide or cpa.GIDE_PLATTE, platte)
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
     cmd = [emu.binary("k1520dbg"), "--em", em, "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,

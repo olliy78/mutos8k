@@ -179,7 +179,7 @@ EXPECT = {
     "map": (4, dict(m_size=0, m_addr=2)),
     "rkmbx": (14, dict(mb_cmd=0, mb_unit=1, mb_dir=2, mb_stat=3, mb_seg=4, mb_addr=6, mb_cnt=8, mb_blk=0xA)),
     "m8kcu": (4, dict(mu_fmt=0, mu_drv=1, mu_blks=2)),
-    "m8kc": (24, dict(mc_mag=0, mc_ver=4, mc_n=5, mc_res=6, mc_u=8)),
+    "m8kc": (40, dict(mc_mag=0, mc_ver=4, mc_n=5, mc_res=6, mc_u=8)),
     "bdevsw": (8, dict(d_open=0, d_close=2, d_strategy=4, d_tab=6)),
     "linesw": (20, dict(l_open=0, l_rint=0xA, l_rend=0xC, l_meta=0xE, l_start=0x10, l_modem=0x12)),
     "sysent": (4, dict(sy_narg=0, sy_nrarg=1, sy_call=2)),

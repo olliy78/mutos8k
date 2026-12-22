@@ -53,7 +53,7 @@ extern struct rkmbx rkmbox;			/* plan 61 M0b: absolute symbol of kernel/plus/abs
 #define MBX	((struct rkmbx *)0xD532)
 #endif
 #ifdef PLUSCFG
-extern char rkmnt[4];			/* plan 57 F4: block device opens (mount, root) per unit, kept by rkopen/rkclose */
+extern char rkmnt[8];			/* plan 57 F4: block device opens (mount, root) per unit, kept by rkopen/rkclose */
 #endif
 
 /*
@@ -146,13 +146,19 @@ rkopen(dev)
 dev_t dev;
 {
 	int d, x;
+#ifdef PLUSCFG
+	unsigned rkblks();
+#endif
 
 	d = minor(dev);
-	if (d >= 4)
-		u.u_error = ENXIO;
 #ifdef PLUSCFG
+	if (d >= 8 || (d >= 4 && rkblks(d) == 0))	/* plan 51: 4..7 only with a table entry */
+		u.u_error = ENXIO;
 	else if (major(dev) == 4)
 		rkmnt[d]++;
+#else
+	if (d >= 4)
+		u.u_error = ENXIO;
 #endif
 }
 
@@ -163,8 +169,8 @@ dev_t dev;
 {
 	register i;
 #ifdef PLUSCFG
-	if (major(dev) == 4 && rkmnt[minor(dev) & 3] != 0)
-		rkmnt[minor(dev) & 3]--;
+	if (major(dev) == 4 && rkmnt[minor(dev) & 7] != 0)
+		rkmnt[minor(dev) & 7]--;
 #endif
 }
 
@@ -178,7 +184,7 @@ dev_t dev;
 
 /* The marker of the loader is the identification string at 023EH in low.s (plan 54c K9.3, kernel/h/m8kc.h M8KID). */
 
-/* block limit of a unit; 0x260 unless the loader left a valid table */
+/* block limit of a unit from the table; without a valid entry: 0x260 for the floppy units 0..3, 0 for 4..7 */
 unsigned
 rkblks(unit)
 int unit;
@@ -187,10 +193,10 @@ int unit;
 
 	p = M8KC;
 	if (p->mc_mag[0] == 'M' && p->mc_mag[1] == '8' && p->mc_mag[2] == 'K' && p->mc_mag[3] == 'C'
-	    && p->mc_ver == 1 && unit >= 0 && unit < p->mc_n && unit < 4
+	    && p->mc_ver == 1 && unit >= 0 && unit < p->mc_n && unit < 8
 	    && p->mc_u[unit].mu_blks != 0 && p->mc_u[unit].mu_blks <= 0x3FFF)
 		return (p->mc_u[unit].mu_blks);
-	return (0x260);
+	return (unit < 4 ? 0x260 : 0);
 }
 
 /*
@@ -227,7 +233,8 @@ swapcfg()
 rkfmt(bp)
 register struct buf *bp;
 {
-	if (bp->b_blkno < RKFMT || bp->b_blkno >= RKFMT + 256 || (bp->b_flags & B_READ) || rkmnt[minor(bp->b_dev) & 3] != 0)
+	if (bp->b_blkno < RKFMT || bp->b_blkno >= RKFMT + 256 || (bp->b_flags & B_READ)
+	    || minor(bp->b_dev) >= 4 || rkmnt[minor(bp->b_dev) & 7] != 0)	/* no formatting of a hard disk */
 		return (0);
 	return (1);
 }

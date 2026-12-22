@@ -802,7 +802,103 @@ IA_ZAEHLER:
 	CALL REGS_HOLEN
 	EI
 	RETI
-	FILLFF	135
+; ---- plan 51: hard disk units 4..7 (from PLATTE after SELDSK and the DPB; E = SPT, HL = DPB+13) and the helpers
+; of both record loops.  They lie in the former filler so that the addresses behind (CFGTAB) stay.
+HD_BLOCKS	EQU	16000		; blocks of a GIDE drive: 500 tracks of 128 records of 128 bytes
+PL_HD:
+	LD A,E
+	CP 128
+	JP NZ,PL_FEHLER		; not a hard disk (a floppy)
+	LD A,(HL)
+	INC HL
+	OR (HL)
+	JP NZ,PL_FEHLER		; OFF not 0: the drive with the CP/A system tracks
+	LD HL,(V_BN)
+	LD DE,HD_BLOCKS
+	OR A
+	SBC HL,DE
+	JP NC,PL_FEHLER		; bn >= 16000
+	LD HL,(V_BN)
+	ADD HL,HL
+	ADD HL,HL
+	LD (V_L),HL		; l = 4*bn (< 64000)
+	LD A,(V_NREC)
+	LD E,A
+	LD D,00H
+	ADD HL,DE
+	LD DE,4*HD_BLOCKS+1
+	OR A
+	SBC HL,DE
+	JP NC,PL_FEHLER		; the request reaches behind the last block
+	XOR A
+	LD (V_K),A
+HD_LOOP:
+	LD A,(V_NREC)
+	OR A
+	JP Z,PL_GUT
+	LD HL,(V_L)
+	ADD HL,HL		; track = l div 128 = high byte of 2*l, bit 8 in carry
+	LD C,H
+	LD A,00H
+	ADC A,A
+	LD B,A
+	CALL B_SETTRK
+	LD A,(V_L)
+	AND 7FH			; sector = l mod 128, 0 based
+	LD C,A
+	LD B,00H
+	CALL B_SETSEC
+	CALL PL_XFER
+	OR A
+	JP NZ,PL_IOFEHL
+	LD HL,(V_L)
+	INC HL
+	LD (V_L),HL
+	CALL PL_NAECHST
+	JR HD_LOOP
+; PL_XFER: SETDMA to V_DMA, then READ or WRITE (V_CMD); A = BIOS result
+PL_XFER:
+	LD BC,(V_DMA)
+	CALL B_SETDMA
+	LD A,(V_CMD)
+	CP 01H
+	JR Z,PX_WRITE
+	CALL B_READ
+	RET
+PX_WRITE:
+	LD C,01H		; WRITE type: 1 = write through now, 0 = may be deferred by the BIOS blocking
+	LD A,(V_K)
+	CP 03H
+	JR Z,PX_WRC		; last record of a block
+	LD A,(V_NREC)
+	CP 01H
+	JR Z,PX_WRC		; last record of the request
+	LD C,00H
+PX_WRC:
+	CALL B_WRITE
+	RET
+; PL_NAECHST: DMA + 128, record in the block + 1, record count - 1
+PL_NAECHST:
+	LD HL,(V_DMA)
+	LD DE,0080H
+	ADD HL,DE
+	LD (V_DMA),HL
+	LD A,(V_K)
+	INC A
+	AND 03H
+	LD (V_K),A
+	LD HL,V_NREC
+	DEC (HL)
+	RET
+; PL_FMTQ: no formatting of a hard disk
+PL_FMTQ:
+	LD A,(V_UNIT)
+	CP 04H
+	JP NC,PL_FEHLER
+	JP FMT_CMD
+V_L:
+	DW	0000H			; record number of the hard disk loop
+	FILLFF	6		; the rest of the former 135 bytes: CFGTAB stays at A286H
 ; --- Klassen-Verwaltung ----------------------------------------------------
 ; V_KLASSE zaehlt 0,2,4,6,8 (je 4 Byte Beschreiber); V_AKTUELL zeigt auf KLASSEN+...
 KLASSE_WEITER:
@@ -1105,7 +1201,9 @@ T_WP_HINWEIS_E:
 ; Result as in the UDOS version: IX+9 = 1 (good) or C0H (error, bit 6 set), IX+14/15 = transferred count.
 ; The BIOS may change IX: all message fields are copied to V_* first, IX := DCB0 again at the end.
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
-; TAB_RK_CPA directly (FFH = no drive; plans 49/51 enter their drives there).
+; TAB_RK_CPA directly (FFH = no drive).  Plan 51: units 4..7 are GIDE hard disks (disk type 4), CFG_START copies their CP/A
+; drives from CFGTAB+22..25; they have a path of their own (PL_HD): SPT 128 and OFF 0 (the CP/A system drive has OFF 2),
+; 16000 blocks, record l = 4*bn + j on BIOS track l div 128, sector l mod 128, no formatting.
 PLATTE:
 	CALL RTS_AUS		; plan 65 L4: the BIOS disk transfer blocks the interrupts (SIO overrun): ask the peer to pause (RTS/CTS lines only)
 	CALL TASTE_ZWISCHEN	; also before the transfer (the Z8000 has just posted the request and waits)
@@ -1153,7 +1251,7 @@ PL_INDEX:
 	LD (V_CPA),A
 	LD A,(V_CMD)
 	CP 02H
-	JP Z,FMT_CMD		; plan 57 F3: direction byte 2 = format a track
+	JP Z,PL_FMTQ		; plan 57 F3: direction byte 2 = format a track
 	CALL PL_SUPER		; read of the super block: log in again
 ; log in: first access after the mask, a super block read or an error E bit 0 = 0 (format detection), else E = 1
 	LD A,(V_UNIT)
@@ -1199,6 +1297,9 @@ PL_SELDSK:
 	LD A,D
 	OR A
 	JP NZ,PL_FEHLER
+	LD A,(V_UNIT)
+	CP 04H
+	JP NC,PL_HD		; plan 51: hard disk
 	LD A,E
 	LD B,26
 	CP 26
@@ -1274,38 +1375,12 @@ PL_LOOP:
 	CALL PL_RECORD		; C = BIOS record number
 	LD B,00H
 	CALL B_SETSEC
-	LD BC,(V_DMA)
-	CALL B_SETDMA
-	LD A,(V_CMD)
-	CP 01H
-	JR Z,PL_WRITE
-	CALL B_READ
-	JR PL_ERG
-PL_WRITE:
-	LD C,01H		; WRITE type: 1 = write through now, 0 = may be deferred by the BIOS blocking
-	LD A,(V_K)
-	CP 03H
-	JR Z,PL_WRC		; last record of a block
-	LD A,(V_NREC)
-	CP 01H
-	JR Z,PL_WRC		; last record of the request
-	LD C,00H
-PL_WRC:
-	CALL B_WRITE
+	CALL PL_XFER
 PL_ERG:
 	OR A
 	JP NZ,PL_IOFEHL
 ; next record: DMA + 128, pos + 1 (at PERTRK: next track, skew + 6 mod 26), k + 1, count - 1
-	LD HL,(V_DMA)
-	LD DE,0080H
-	ADD HL,DE
-	LD (V_DMA),HL
-	LD A,(V_K)
-	INC A
-	AND 03H
-	LD (V_K),A
-	LD HL,V_NREC
-	DEC (HL)
+	CALL PL_NAECHST
 	LD A,(V_POS)
 	INC A
 	LD HL,V_PERTRK
@@ -2491,7 +2566,9 @@ PRN_CONTIN:
 ;   plan 65 L2, copied by M8KBOOT from the block bytes 47..50 (length >= 51), else the defaults of the image:
 ;   +18     tty2 (SIO A33 B): time constant of CTC 59H channel 1 (baud = 9600 / TC; only with the wire X8-X9)
 ;   +19..21 tty2: WR3, WR4, WR5
-;   +22..31 reserved
+;   plan 51, set by M8KBOOT (patch block bytes 52..59): CP/A drive of the hard disk units
+;   +22..25 MUTOS unit 4..7: 0..15 = A:..P:, 0FFH = no such unit (default)
+;   +26..31 reserved
 CFGTAB:
 	DB	0FFH,0FFH,0FFH,0FFH
 	DB	00H
@@ -2500,7 +2577,8 @@ CFGTAB:
 	DB	01H,41H,45H,28H		; tty1: 9600 baud, 7 bit, odd parity, 1 stop bit
 	DB	00H,00H			; +16, +17: set by M8KBOOT (see above)
 	DB	01H,41H,45H,28H		; +18..21 tty2 (plan 65 L2): time constant of CTC 59H, WR3, WR4, WR5 (as tty1)
-	REPT	10
+	DB	0FFH,0FFH,0FFH,0FFH	; +22..25 (plan 51): no hard disk
+	REPT	6
 	DB	00H
 	ENDM
 V_SPERRE:
@@ -2513,6 +2591,10 @@ V_VORSCHLAG:
 ; fixed: unit n -> drive n, as before).  Result also in V_EINGABE/V_VORSCHLAG and in the digits of the mask lines.
 ; Out: A = 0 mask with the free units, 1 autostart (no mask), 2 every unit fixed (mask shows only the 'ready (r)' line).
 CFG_START:
+	LD HL,CFGTAB+22		; plan 51: CP/A drives of the hard disk units 4..7
+	LD DE,TAB_RK_CPA+4
+	LD BC,0004H
+	LDIR
 	LD HL,V_SPERRE
 	LD DE,V_SPERRE+1
 	LD BC,0003H

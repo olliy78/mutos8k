@@ -1,6 +1,6 @@
 # Plan 51: Festplatte (GIDE) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 erledigt (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c) und P2/P3 (§5) erledigt (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
 
 ## 1. Ausgangslage
 
@@ -98,3 +98,20 @@ bleibt 1, `mc_n` wird 8: ein aelterer Kernel begrenzt selbst auf Einheit < 4.  `
 | P6 | Start ohne Diskette (Ziel, Emulator-ROM): CP/A von der Platte, Lader und Kernel auf C: | Kaltstart nur mit Platte bis `login:` |
 
 Alle Aenderungen in `mutos-plus/doc/abweichungen.md`.  Emulatorarbeiten (z. B. DiskTool fuer MUTOS-Dateisysteme in GIDE-Laufwerken) gehoeren nach `a5120emu`.
+
+## 5. Ergebnis P2 und P3 (2026-12-22)
+
+Alles *gemessen* im Emulator mit dem Kernel `plus-p3` (`speicher_seg0.md` §10d); an echter Hardware nichts.
+
+* **P2 Abnahme:** alle 16 000 Bloecke von `/dev/rrk4` einzeln geschrieben und zurueckgelesen; Abgleich des Plattenabbilds ohne Abweichung (`test_plus_gide_platte.py::test_alle_bloecke`).
+  Dauer in Emulatorzeit: Schreiben 1 104 s (rund 69 ms je Block), Lesen 1 029 s (rund 64 ms).
+* **P3 Abnahme:** `mkfs` mit 16 000 Bloecken (rund 60 s, `isize` 5 120, `m/n` = 3 500), einhaengen, schreiben, Neustart mit demselben Abbild, lesen (`test_mkfs_und_neustart`).
+* **Patch-Block:** Bytes 52..55 CP/A-Laufwerk, 56..59 Typ der Einheiten 4..7.  Fehlende Einheit in der Tabelle: Typ 0, Laufwerk FFH, 0 Bloecke.
+* **Regression:** kregress Stufe 1 (26 Tests) und Stufe 2 (63 Tests) ohne Abweichung.  Stufe 3 steht aus (vor dem Merge).
+
+**Offen, fuer die folgenden Pakete:**
+
+* **Geraeteknoten** `rk4`..`rk7`/`rrk4`..`rrk7` liegen auf keiner Diskette, die Tests legen sie mit `mknod` an.  Die Tabelle in `tools/disks/wurzel_quellbaum.py` gilt auch fuer `mutos8000`; noetig ist ein Zusatz nur fuer plus (P5).
+* **`NMOUNT` = 5:** Wurzel und drei Disketten belegen vier Plaetze, es bleibt einer fuer die Platte.  Mit Wurzel auf der Platte (P5) entspannt sich das, weil `/usr` und `/tmp` dort liegen.
+* **Quelldisketten des Gastbaus** sind voll (449 von 450 Bloecken): vor der Kernelaenderung in P5 neu aufteilen.
+* `M8KCFG` nimmt auch E: (OFF 2) an; `mutoscpa` weist erst den Zugriff ab.
