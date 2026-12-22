@@ -20,7 +20,7 @@ Stand: 2026-12-22 (acht statt elf GALs).  **Entwurf**; Schaltplan: `../kicad/REA
 
 Eine Variante mit U8001, aber ohne MMU, gibt es nicht (Entscheidung 2026-12-22).
 
-* Block K: U855, 74ACT74 (8/16-FF, INT-FF), 3 x 74ABT245, 3 x 74HCT244, 2 x AS6C4008, schnelles SRAM, 74HCT573, 74HCT240, 74HCT244 (Rücklesen), 74HCT273 (B0H), 3 GAL.
+* Block K: U855, 74ACT74 (8/16-FF, INT-FF), 3 x 74ABT245, 3 x 74HCT244, 2 x AS6C4008, schnelles SRAM, 74ACT573, 74HCT240, 74HCT244 (Rücklesen), 74HCT273 (B0H), 3 GAL.
 * Block Z: Z8001, Oszillator, 3 x 74ACT74 (Teiler; RESET- und WAIT-Synchronisation; VT, SEGT), 4 x 74ABT245, 2 x 74HCT573, 2 x 74HCT273 (A33, Mapperregister), 5 x 74HCT574, 74HCT244, 2 x schnelles SRAM, 4 GAL.
 * Die vier Inverter der zweiten Hälfte des 74HCT240 sind belegt: `AS` -> Latchfreigabe, `M8` -> `/OE` der U880-Adresstreiber, `/IEI` -> PIO, `IEO` der PIO -> Bus.
 * Die drei schnellen SRAMs sitzen in schmalen DIP-28-Fassungen für 32K x 8 **und** 8K x 8 (bis 25 ns): Pin 26 fest an +5 V, Pin 1 an Masse, benutzt werden A0..A12 (Entscheidung 2026-12-22, `bom.md`).
@@ -91,18 +91,29 @@ Das Prüfprogramm (Arbeitsname `EMTEST`, CP/A auf dem U880) hat je Stufe einen M
 |---|---|---|---|
 | 0 | nichts | Kurzschluss, 5 V an allen Fassungen | +5 V |
 | 1 | IODEC, KCTL, RAMCTL, 74HCT240, A11, Latch B0H, Rücklese-244 | Rechner startet noch; B0H schreiben/lesen, TEST-LED | TEST |
-| 2 | PIO | Register, Port B setzen und lesen, eigener Interrupt mit Vektor und `RETI` | RAM EIN |
+| 2 | PIO | Register, Port B setzen und lesen, eigener Interrupt mit Vektor und `RETI`; **Oszilloskop M-A** | RAM EIN |
 | 3 | Attributspeicher mit Seitenlatch, 8/16-FF | 16 Seiten x 4 Bit, Adressmuster (`em256adr`) | 8-BIT |
-| 4 | Haupt-SRAM, Adress- und Datentreiber | Datenleitungen, Adressleitungen, 16 Segmente, March-Test.  **RAM-Disk-Variante fertig** | -- |
+| 4 | Haupt-SRAM, Adress- und Datentreiber | Datenleitungen, Adressleitungen, 16 Segmente, March-Test; **Oszilloskop M-B und M-C**.  **RAM-Disk-Variante fertig** | -- |
 | 5 | Block I mit Laufwerksanschluss und Sicherungen | zuerst 5 V, 12 V und Belegung am Laufwerksanschluss messen, ohne Laufwerk; RTC läuft weiter; IDE-Register, `LH`, IDENTIFY, Sektor lesen.  **GIDE-Variante fertig** | HDD |
 | 6 | Oszillator, Teiler | Takt am CPU-Sockel messen (Oszilloskop oder Logikprüfstift) | -- |
-| 7 | Block Z ohne Mapper-SRAMs, mit `mode_diag` | Schrittbetrieb ab Reset, dann kleine Programme schrittweise; danach `mode` und frei laufend | RUN |
+| 7 | Block Z ohne Mapper-SRAMs, mit `mode_diag` | Schrittbetrieb ab Reset, dann kleine Programme schrittweise; danach `mode` und frei laufend; **Oszilloskop M-D** | RUN |
 | 8 | -- | Status 8/16, VI, INT-16, NVI, Bus abgeben und zurück, drei Segmentmodi, Byte/Wort (`em16abl`, `em256ful`) | INT |
 | 9 | Abbildungs-SRAM, Tabellentreiber | Tabellenfenster als Speicher prüfen, dann abbilden: I/D, 16 Kontexte | MMU |
 | 10 | Schutz-SRAM, Fehlerlatch | V, W, X einzeln verletzen, Fehlerwort und Trap prüfen | SEGT |
 | 11 | -- | MUTOS 8000 im Original, danach MUTOS-plus.  **Z8001-Variante und Komplettsystem fertig** | alle |
 
 Stufe 5 braucht nur Stufe 1 und darf auch zuletzt kommen.  Das Prüfprogramm entsteht im Emulator, bevor die Karte existiert; für den Schrittbetrieb braucht das Modell B0H Bit 2 und die Lesebits 2, 3 (Arbeit im Projekt `a5120emu`).
+
+**Messungen mit dem Oszilloskop** (zwei Kanäle, Masse direkt am Schaltkreis abgreifen).  Dazu läuft eine kurze Schleife, die abwechselnd 00H und FFH liest.
+
+| | Auslösen auf | Ansehen | In Ordnung, wenn |
+|---|---|---|---|
+| M-A | `/RD` steigend, Lesen der PIO | `KD0` an U201 und `DB0` an X1 | `KD0` bis zu den nächsten Daten auf seinem Pegel bleibt; kein Zwischenpegel (0,8 bis 2 V) in den ersten 170 ns |
+| M-B | `/RD` steigend, Lesen im Speicherfenster | `BD0` an U303, +5 V an U305 | wie M-A, erste 50 ns; Einbruch der +5 V unter 0,3 V |
+| M-C | Adresswechsel ins Fenster (`AB15`) | `/MEMDI` und `/MREQ` an X1 | `/MEMDI` vor `/MREQ` auf L ist (nach Norm mindestens 30 ns, siehe 6 Nr. 4) |
+| M-D | `/DS` steigend, U8001 liest Speicher, dann Status | `BD0` an U303 und `AD0` an U401 | wie M-A, erste 53 ns |
+
+Ein Zwischenpegel bei M-A, M-B oder M-D heißt, dass zwei Sender gegeneinander arbeiten.  Dann muss die Richtungsumschaltung verzögert werden, bevor weiter bestückt wird.
 
 ### 3.4 Wege der vier Varianten
 
@@ -232,10 +243,15 @@ Es bleiben:
    Die schnellen 74ABT245 und 74ACT74 sind zweilagig das größte Störrisiko; beim Nachrechnen der Laufzeiten prüfen, wo 74HCT245 und 74HCT74 reichen (gleiche Anschlüsse).
 2. **IORQ-Verlängerung A19:** das Original verlängert `/IORQ` für die PIO bis zur nächsten Taktflanke.  Zweck und Notwendigkeit am U855-Datenblatt klären.
 3. **`RDY` bei GIDE-Zugriffen** (wie 8.4 Nr. 5): IODEC und KCTL sind voll, GIDE hat keinen Ausgang frei.  Wird es gebraucht, muss GIDE umgebaut werden -- vor dem Schaltplan klären.
-4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` aus Datenblattwerten (`schaltung/laufzeiten.json`; 15 Werte darin sind Annahmen, die Pfadregeln noch nicht gegengelesen):
-   51 Prüfungen, 46 mit Reserve.  Am knappsten: Schutzverletzung bis zur Abtastung 26 ns, Vektor bei der Interruptquittung 40 ns, `/MEMDI` 54 ns.
-   **Fünf negative Werte**, alle beim Umschalten der Datenbusse: ein Treiber ist noch nicht aus, wenn der nächste einschaltet (30, 48, 48, 78 ns; bei der PIO nach einem Lesezugriff 155 ns).
-   Das verfälscht keine Daten, kostet aber Stromspitzen und Störungen; **vor dem Layout entscheiden**, ob die Richtungsumschaltung verzögert wird.
+4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` (`schaltung/laufzeiten.json`): 54 Prüfungen, alle mit Reserve.  U880-Seite nach TGL 37271/01 Tabelle 10, gültig am Stecker X1;
+   U8001, PIO und Logik nach Datenblatt; 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast).  Pfadregeln noch nicht gegengelesen.
+   * **`/MEMDI`** muss nach der Norm 65 ns nach der Adresse anliegen (gefordert nur, „falls es vom Speichertyp oder der RDY-Auswerteschaltung gefordert wird").  Mit einem 74HCT573 als Seitenlatch U202 wären es 74 ns;
+     U202 ist deshalb ein **74ACT573** (42 ns, Reserve 23 ns).  Kein HCT-Typ als Ersatz.
+   * **Knapp:** Vektor bei der Interruptquittung 5 ns (bestimmt durch die 350 ns der PIO, betrifft jede K1520-Karte mit U855), Schutzverletzung bis zur Abtastung 26 ns.
+   * **Interruptkette:** eine Anforderung der Karte davor braucht 284 ns durch diese Karte; danach bleiben 63 ns, nach der Norm (20 ns je Karte) Platz für drei weitere.
+   * **Busüberlappung beim Richtungswechsel:** nach jedem Lesezugriff dreht der Bustreiber um, bevor der alte Sender aus ist.  Bis neue Daten kommen, steht auf der anderen Seite noch derselbe Wert, beide treiben also denselben Pegel.
+     Geprüft wird deshalb, dass der alte Sender **vor den nächsten Daten** aus ist: Reserve 28 bis 178 ns.  *Annahme:* die Leitung hält den Wert so lange (kräftige Pull-ups im Rechner könnten ein L vorher kippen).
+     Kontrolle mit dem Oszilloskop in den Stufen 2, 4 und 7.
 5. **`/WAIT`-Setzzeit** des U8001 am Datenblatt nachrechnen (das WAIT-FF wechselt mit CLK steigend, Abtastung T2 fallend).
 6. **Bohrbild des Laufwerksanschlusses TE 171826-4** nach der Zeichnung des Herstellers; das Footprint im Projekt ist vorläufig, nur das Raster 2,5 mm ist belegt.  Leiterzüge für 5 V, 12 V und Masse bis zum Anschluss für 2 A auslegen, 12 V mit Abstand zu den Signalen.
 7. Die offenen Punkte 8.4 Nr. 1 und 2 gelten weiter: RTC 72421 und 74HCT646 (DIP) aus Restbestand beschaffen, vor dem Layout.

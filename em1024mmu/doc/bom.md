@@ -31,7 +31,8 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 | SN74ABT245BN | DIP-20 | 3 | 4 |  | 7 | 1,31 USD | 9,17 | [DigiKey](https://www.digikey.com/en/products/base-product/texas-instruments/296/74ABT245/3941) | B | Mouser, 1101 St. |
 | 74HCT244 | DIP-20 | 4 | 1 |  | 5 | 1,18 EUR | 5,90 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-244-p3355.html) | B | Mouser 1,40 USD |
 | 74HCT574 | DIP-20 |  | 5 |  | 5 | 2,10 EUR | 10,50 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-574-p3424.html) | A | Mouser etwa 1,48 USD |
-| 74HCT573 | DIP-20 | 1 | 2 |  | 3 | 1,21 EUR | 3,63 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-573-p3423.html) | A | Mouser etwa 1,16 USD |
+| SN74ACT573N | DIP-20 | 1 |  |  | 1 | 1,20 EUR | 1,20 | [DigiKey](https://www.digikey.de/en/products/detail/texas-instruments/SN74ACT573N/375878) | B | CD74ACT573E, 1,80 EUR; Zeiten vorher vergleichen |
+| 74HCT573 | DIP-20 |  | 2 |  | 2 | 1,21 EUR | 2,42 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-573-p3423.html) | A | Mouser etwa 1,16 USD |
 | 74HCT273 | DIP-20 | 1 | 2 |  | 3 | 0,80 EUR | 2,40 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-273-p3363.html) | B | Mouser 0,85 USD, 1527 St. |
 | 74HCT240 | DIP-20 | 1 |  |  | 1 | 0,88 EUR | 0,88 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-240-p3351.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74HCT240N/376810) 0,88 USD |
 | CD74ACT74E | DIP-14 | 1 | 3 |  | 4 | 0,83 EUR | 3,32 | [Mouser](https://eu.mouser.com/ProductDetail/Texas-Instruments/CD74ACT74E?qs=KaAwwOlwapulo9KBjJbamw%3D%3D) | B | -- |

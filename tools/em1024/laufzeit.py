@@ -8,6 +8,8 @@ Data: em1024mmu/schaltung/laufzeiten.json.  The paths are searched in the netlis
 typed in here are only the bus cycles: who changes which signal when, which pins must be stable when, and the levels
 that are fixed during such a cycle (they cut false paths).  Times are in ns.
 
+Bus side: U8001 = data sheet of the CPU; U880 = bus standard TGL 37271/01 table 10, valid at the plug X1 of any K1520 computer.
+
 A check has two sides: ARRIVE (latest moment something settles) and NEED (moment it must be there); reserve = NEED - ARRIVE.
 Every output gets a load derating from the number of pins on its net (see "last" in the data file).
 A path passes a memory, latch or register only once (a 74x245 twice: out and back) and no transparent latch after a memory.
@@ -350,7 +352,7 @@ class Ergebnis:
 def pruefungen(d, board):
     """The bus cycles.  U8001: t = 0 at the rising CLK edge of T1.  U880: t = 0 at the rising clock edge of T1."""
     z = lambda n: d.b("u8001", n)                         # noqa: E731
-    u = lambda n: d.b("u880", n)                          # noqa: E731
+    u = lambda n: d.b("bus880", n)                        # noqa: E731
     a = lambda n: d.b("ata", n)                           # noqa: E731
     w = lambda ref, n, g="wert": d.wert(board.b.parts[ref], n, g)  # noqa: E731
     tcc, half = z("tcc"), z("tcc") / 2
@@ -429,102 +431,106 @@ def pruefungen(d, board):
     p("Z-TURN", "U8001 read: card releases AD before the CPU drives again (t = 0 at /DS rising)",
       Pfad({"NDS": 0}, ["DIRAD"], add=w("U406", "er", "max"), text="buffer disable"), Const(z("tdDS_A"), "tdDS(A)"),
       lage(unmapped, frei=["NDS"], RW=True, AS=False))
-    p("Z-OVL-BD", "bus overlap on BD after a U8001 read: memory releases vs. buffer drives (t = 0 at /DS rising)",
-      Pfad({"NDS": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"),
-      Const(w("U301", "pd", "min") + w("U405", "ea", "min"), "min GAL delay + min enable of the buffer"),
-      lage(unmapped, frei=["NDS"], RW=True, AS=False))
-
-    p("Z-OVL-IO", "bus overlap on BD after a U8001 I/O read: register releases vs. buffer drives (t = 0 at /DS rising)",
-      Pfad({"NDS": 0}, ["NRDA36", "NSPR"], add=w("U414", "er", "max"), text="tdis"),
-      Const(w("U301", "pd", "min") + w("U405", "ea", "min"), "min GAL delay + min enable of the buffer"),
+    # The buffers turn round before the memory or register is off.  Until somebody drives the far side of the buffer, that side keeps
+    # the value just read and the buffer drives the same level.  So the old driver must be off before new data can arrive there.
+    neu16 = Const(z("tdDS_A") + w("U405", "pd", "min"), "tdDS(A): the CPU drives AD again + min buffer")
+    p("Z-OVL-BD", "U8001 read: memory releases BD before new data arrives through the buffer (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"), neu16, lage(unmapped, frei=["NDS"], RW=True, AS=False))
+    p("Z-OVL-IO", "U8001 I/O read: register releases BD before new data arrives through the buffer (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["NRDA36", "NSPR"], add=w("U414", "er", "max"), text="tdis"), neu16,
       lage(io16, frei=["NDS", "NSPR", "NRDA36"], RW=True))
 
     # ---- U880 --------------------------------------------------------------------------------------------------------
-    tc, buf = u("tcc"), d.b("rechner", "treiber")
-    ab = u("tdCr_A") + buf                                # address at the card
-    mr = tc / 2 + u("tdCf_MREQf") + buf
-    rd = tc / 2 + u("tdCf_RDf") + buf
-    io = tc + u("tdCr_IORQf") + buf
-    wr_mem = 1.5 * tc + u("tdCf_WRf") + buf
+    # All times are those of the bus standard at the plug X1, not of the CPU chip.
+    tc = u("tcp")
+    ab = u("tD_AD")
+    mr, rd = tc / 2 + u("tMRf_f"), tc / 2 + u("tRDf_f")
+    io, wr_mem = tc + u("tIOf_r"), 1.5 * tc + u("tWRf_f")
     u8 = lage(ruhe, M8=True, NM8=False, NRAMEN=False, NMDI=True, NRFSH=True, NSTOP=True, WIN=False, MAPACT=False, SEL16=False,
               NE245M=True, NE245P=True, NOEMAP=True, NOEBYP=True)
     win880 = lage(u8, NIORQ=True, NM1=True, NCSPIO=True)
     s_rd = {"AB*": ab, "NMREQ": mr, "NRD": rd}
     p("K-RD", "U880 memory window, data read: address, /MREQ, /RD -> data", Pfad(s_rd, ["DB*"]),
-      Const(2.5 * tc - u("tsD_Cf") - buf, "T3 falling - tsD"), lage(win880, DIR11=False))
+      Const(2.5 * tc - u("tscp_f"), "T3 falling - tscp(D)"), lage(win880, DIR11=False))
     p("K-M1", "U880 memory window, opcode fetch: -> data", Pfad(s_rd, ["DB*"]),
-      Const(2 * tc - u("tsD_Cr") - buf, "T3 rising - tsD"), lage(win880, NM1=False, DIR11=False))
-    p("K-MEMDI", "U880 memory window: /MEMDI before the computer's RAM answers to /MREQ", Pfad({"AB*": ab}, ["X1.C9"]),
-      Const(mr - buf, "/MREQ at the computer"), win880)
+      Const(2 * tc - u("tscp_r"), "T3 rising - tscp(D)"), lage(win880, NM1=False, DIR11=False))
+    p("K-MEMDI", "U880 memory window: /MEMDI after the address (t = 0 at address valid)", Pfad({"AB*": 0}, ["X1.C9"]),
+      Const(u("tam") - u("tsMEMDI"), "tam - ts(MEMDI); needed only if the memory or RDY circuit of the computer asks for it"), win880)
     p("K-RDY", "U880 memory window: /RDY before the WAIT sample", Pfad({"AB*": ab, "NMREQ": mr}, ["NRDY"]),
-      Const(1.5 * tc - u("tsWAIT") - buf, "T2 falling - tsWAIT"), win880)
+      Const(1.5 * tc - u("tsRDY"), "T2 falling - ts(RDY)"), win880)
     wr = lage(win880, NRD=True, NWR=False, DIR11=True)
     p("K-WR-DEC", "U880 memory write: write decision (address, attribute) before /WR", Pfad({"AB*": ab}, ["NWR8", "NWEM"]),
-      Const(1.5 * tc + buf, "T2 falling (earliest /WR)"), wr)
+      Const(1.5 * tc, "T2 falling (earliest /WR)"), wr)
     p("K-WR-ADR", "U880 memory write: memory address before /WE", Pfad({"AB*": ab}, ["MA*"], add=w("U302", "as"), text="tAS"),
-      Const(1.5 * tc + buf, "T2 falling (earliest /WR)"), wr)
-    wr_end = 2.5 * tc + buf                               # /WR rises after the falling edge of T3, earliest
+      Const(1.5 * tc, "T2 falling (earliest /WR)"), wr)
+    wr_end = 2.5 * tc                             # /WR rises after the falling edge of T3, earliest
     p("K-WR-DW", "U880 memory write: data at the memory tDW before the end of /WE",
-      Pfad({"DB*": wr_mem - u("tdD_WRf_mem") + buf}, ["BD*"], add=w("U302", "dw"), text="tDW"),
+      Pfad({"DB*": wr_mem - u("tdm")}, ["BD*"], add=w("U302", "dw"), text="tDW"),
       Const(wr_end, "earliest /WR rising"), wr)
     p("K-WR-DH", "U880 memory write: data held over the end of /WE (t = 0 at /WR rising)",
       Pfad({"NWR": 0}, ["NWEM"], add=w("U302", "dh"), text="tDH"),
-      Const(u("tdWR_D") + w("U304", "pd", "min"), "data stable after /WR + min buffer"), lage(wr, frei=["NWR"]))
-    p("K-WR-PW", "U880 memory write: /WE pulse width", Const(w("U302", "wp"), "tWP"), Const(tc - 40, "width of /WR (TcC - 40)"), wr)
-    io_in = {"AB*": ab, "NIORQ": io, "NRD": io}
-    io_need = Const(3.5 * tc - u("tsD_Cf") - buf, "T3 falling after the automatic wait state - tsD")
+      Const(u("tdWR") + w("U304", "pd", "min"), "data stable after /WR + min buffer"), lage(wr, frei=["NWR"]))
+    p("K-WR-PW", "U880 memory write: /WE pulse width", Const(w("U302", "wp"), "tWP"), Const(u("tW_WR"), "width of /WR"), wr)
+    io_in = {"AB*": ab, "NIORQ": io, "NRD": tc + u("tRDf_r")}
+    io_need = Const(3.5 * tc - u("tscp_f"), "T3 falling after the automatic wait state - tscp(D)")
     iofix = lage(u8, NM1=True, NMREQ=True, NWR=True)
     card_rd = ["NIOSTB", "CARDIO"]
     p("K-IO-RD", "U880 I/O read of the card registers (DIR11 through KCTL, IODEC, KCTL)", Pfad(io_in, ["DB*"]), io_need,
       lage(iofix, NCSPIO=True, frei=[*card_rd, "NRD22", "NRD35", "NRDB0"]))
     p("K-IO-PIO", "U880 I/O read of the PIO", Pfad(io_in, ["DB*"]), io_need, lage(iofix, frei=card_rd))
     p("K-IO-RDY", "U880 I/O: /RDY before the WAIT sample of the wait state", Pfad(io_in, ["NRDY"]),
-      Const(2.5 * tc - u("tsWAIT") - buf, "TW falling - tsWAIT"), lage(iofix, frei=card_rd, NRAMEN=True))
-    p("K-PIO-CS", "U880 PIO access: chip select and register select before /IORQ",
-      Pfad({"AB*": ab}, ["U201./CE", "U201.B/A", "U201.C/D"], add=w("U201", "cs_su"), text="TsCS"), Const(io - buf, "/IORQ falling"), iofix)
+      Const(2.5 * tc - u("tsRDY"), "TW falling - ts(RDY)"), lage(iofix, frei=card_rd, NRAMEN=True))
+    p("K-PIO-CS", "U880 PIO access: chip select and register select before CLK rising of TW",
+      Pfad({"AB*": ab}, ["U201./CE", "U201.B/A", "U201.C/D"], add=w("U201", "cs_su"), text="tsc(CS)"), Const(2 * tc, "TW rising"), iofix)
+    p("K-PIO-IORQ", "U880 PIO access: /IORQ before CLK rising of TW",
+      Pfad({"NIORQ": io}, ["U201./IORQ"], add=w("U201", "iorq_su"), text="tsc(IR)"), Const(2 * tc, "TW rising"), iofix)
+    p("K-PIO-RD", "U880 PIO read: /RD before CLK rising of TW",
+      Pfad({"NRD": tc + u("tRDf_r")}, ["U201./RD"], add=w("U201", "rd_su"), text="tsc(RD)"), Const(2 * tc, "TW rising"), iofix)
     hold = {"NIORQ": 0, "NWR": 0}
-    held = Const(u("tdWR_D") + w("U103", "pd", "min"), "data stable after /WR + min buffer")
+    held = Const(u("tdWR") + w("U103", "pd", "min"), "data stable after /WR + min buffer")
     iowr = lage(u8, NM1=True, NMREQ=True, NRD=True, NCSPIO=True)
     p("K-IO-WR", "U880 I/O write: data held over the register clocks (t = 0 at /IORQ, /WR rising)",
       Pfad(hold, ["NWR34", "NWR36", "NWRB0"], add=w("U414", "h"), text="th"), held, lage(iowr, frei=["NIOSTB", "NWR34", "NWR36", "NWRB0"]))
     p("K-ATT-WR", "U880 attribute write: data held over the end of the SRAM /WE",
       Pfad(hold, ["NWR22"], add=w("U203", "dh"), text="tDH"), held, lage(iowr, frei=["NIOSTB", "NWR22"]))
     intd = lage(u8, NM1=False, NPIOM1=False, NMREQ=True, NWR=True, NRD=True, NCSPIO=True)
-    iorq_i = 2.5 * tc + u("tdCf_IORQf") + buf
+    iorq_i = 2.5 * tc + u("tIOf_f")
     p("K-INTA", "interrupt acknowledge: /IORQ -> vector at the computer", Pfad({"NIORQ": iorq_i}, ["DB*"]),
-      Const(4 * tc - u("tsD_Cr") - buf, "T3 rising after two wait states - tsD"), intd)
-    p("K-IEI", "interrupt chain: /M1 -> IEO of the card before /IORQ of the acknowledge (next device needs TsIEI)",
-      Pfad({"NM1": u("tdCr_M1f") + buf}, ["X1.A10"], add=w("U201", "iei_su"), text="TsIEI of the next device"),
-      Const(iorq_i, "/IORQ of the acknowledge"), lage(intd, frei=["NM1", "NPIOM1"]))
+      Const(4 * tc - u("tscp_r"), "T3 rising after two wait states - tscp(D)"), intd)
+    letzter = Const(2.5 * tc - u("tsIEI"), "earliest /IORQ of the acknowledge - ts(IEI) of the last card")
+    p("K-IEI", "interrupt chain, own interrupt: /M1 -> /IEO at the last card", Pfad({"NM1": u("tM1f")}, ["NIEO"]),
+      letzter, lage(intd, frei=["NM1", "NPIOM1"]))
+    p("K-IEI-THRU", "interrupt chain, interrupt of the card before: /M1 -> its /IEO -> through this card -> /IEI at the last card",
+      Pfad({"NIEI": u("tM1f") + u("tDM1")}, ["NIEO"]), letzter, intd)
     ide = lage(iofix, NCSPIO=True, frei=["NIOSTB", "NIORD", "NG1", "NG2", "NGIDERD"])
     p("I-RD", "GIDE read: /IORQ -> disk /IORD -> data through the 646", Pfad(io_in, ["DB*"]), io_need, ide)
-    p("I-RD-SU", "GIDE read: chip selects and address before /IORD (ATA t1)",
-      Pfad({"AB*": ab}, ["X3.37", "X3.38"], add=a("t1"), text="t1"), Const(io + w("U102", "pd", "min"), "/IORQ + min GAL delay"), ide)
+    p("I-RD-SU", "GIDE read: chip selects and address before /IORD (ATA t1; t = 0 at address valid)",
+      Pfad({"AB*": 0}, ["X3.37", "X3.38"], add=a("t1"), text="t1"), Const(u("taIO") + w("U102", "pd", "min"), "taIO + min GAL delay"), ide)
     p("I-WR-DS", "GIDE write: data at the disk t3 before /IOWR rises",
-      Pfad({"DB*": io + buf}, ["X3.3", "X3.4", "X3.5", "X3.6", "X3.17", "X3.18"], add=a("t3"), text="t3"),
+      Pfad({"DB*": tc + u("tWRf_r") - u("tdIO")}, ["X3.3", "X3.4", "X3.5", "X3.6", "X3.17", "X3.18"], add=a("t3"), text="t3"),
       Const(3.5 * tc, "earliest /IORQ rising"), lage(iowr, frei=["NIOSTB", "NIOWR", "NG1", "NG2"], DIR11=True))
     p("I-WR-DH", "GIDE write: data held t4 after /IOWR (t = 0 at /IORQ, /WR rising)", Pfad(hold, ["NIOWR"], add=a("t4"), text="t4"),
       held, lage(iowr, frei=["NIOSTB", "NIOWR"]))
     p("I-WR-PW", "GIDE: width of /IORD, /IOWR (register transfer)", Const(a("t2_reg"), "t2 register"),
-      Const(2.5 * tc - 2 * buf, "width of /IORQ"))
+      Const(2.5 * tc - u("tIOf_r"), "shortest /IORQ, /WR"))
     rtc = lage(iofix, NCSPIO=True, frei=["NIOSTB", "NRTCCS"])
     p("I-RTC-RD", "RTC read: /IORQ -> chip select -> data", Pfad(io_in, ["DB*"]), io_need, rtc)
-    p("I-RTC-ADR", "RTC: register number before /RD (tAR)", Pfad({"AB*": ab}, ["U604.A*"], add=w("U604", "ar"), text="tAR"),
-      Const(io, "/IORQ, /RD falling"), rtc)
+    p("I-RTC-ADR", "RTC: register number before /RD (tAR; t = 0 at address valid)", Pfad({"AB*": 0}, ["U604.A*"], add=w("U604", "ar"), text="tAR"),
+      Const(u("taIO"), "taIO"), rtc)
     p("I-RTC-WR", "RTC write: data held after the end of the write (t = 0 at /IORQ, /WR rising)",
       Pfad(hold, ["U604./CS0", "U604./WR"], add=w("U604", "dh"), text="tDH"), held, lage(iowr, frei=["NIOSTB", "NRTCCS"]))
+    neu8 = tc - u("tRDr_f")                               # /RD rises after T3 falling, new data not before the next falling edge
     p("K-TURN", "U880 memory read: card releases the data bus (t = 0 at /MREQ, /RD rising)",
       Pfad({"NMREQ": 0, "NRD": 0}, ["NOEDH", "NOEDL"], add=w("U304", "er", "max"), text="buffer disable"),
-      Const(tc / 2, "half a clock until the CPU drives write data"), win880)
-    drv = Const(w("U102", "pd", "min") + w("U103", "ea", "min"), "min GAL delay + min enable of A11 towards the card")
+      Const(neu8, "T1 falling of the next cycle: earliest new data on the bus"), win880)
+    neu = Const(neu8 + w("U103", "pd", "min"), "T1 falling of the next cycle: earliest new data on the bus + min buffer")
     ende = {"NIORQ": 0, "NRD": 0}
-    ovl = "bus overlap on KD after a U880 I/O read: %s releases vs. A11 drives (t = 0 at /IORQ, /RD rising)"
-    p("K-OVL-REG", ovl % "HCT244 read back", Pfad(ende, ["NRDB0", "NRD22"], add=w("U205", "er", "max"), text="tdis"), drv,
+    ovl = "U880 I/O read: %s releases KD before new data arrives through A11 (t = 0 at /IORQ, /RD rising)"
+    p("K-OVL-REG", ovl % "HCT244 read back", Pfad(ende, ["NRDB0", "NRD22"], add=w("U205", "er", "max"), text="tdis"), neu,
       lage(iofix, NCSPIO=True, frei=[*card_rd, "NRD22", "NRDB0"]))
-    p("K-OVL-PIO", ovl % "PIO", Pfad(ende, ["U201./IORQ", "U201./RD"], add=w("U201", "rdz", "max"), text="TdRI(DOs)"), drv, iofix)
-    p("K-OVL-BD", "bus overlap on BD after a U880 memory read: memory releases vs. A11x turns (t = 0 at /RD rising)",
-      Pfad({"NRD": 0, "NMREQ": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"),
-      Const(w("U304", "ea", "min"), "min direction change of the data driver (DIR = /RD)"), win880)
+    p("K-OVL-PIO", ovl % "PIO", Pfad(ende, ["U201./IORQ", "U201./RD"], add=w("U201", "rdz", "max"), text="tF(D)"), neu, iofix)
+    p("K-OVL-BD", "U880 memory read: memory releases BD before new data arrives through A11x (t = 0 at /RD rising)",
+      Pfad({"NRD": 0, "NMREQ": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"), neu, win880)
     return out
 
 

@@ -271,7 +271,7 @@
       (sheetpath (names "/pio/") (tstamps "/69313e5f-c4cc-5098-b4c7-eb6619d73080/"))
       (tstamps "1bea74fd-223c-5ac9-9004-08e2e7705879"))
     (comp (ref "U202")
-      (value "74HCT573")
+      (value "74ACT573")
       (footprint "Package_DIP:DIP-20_W7.62mm_Socket")
       (description "octal latch")
       (fields

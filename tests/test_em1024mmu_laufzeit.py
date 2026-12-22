@@ -36,6 +36,12 @@ def ergebnisse():
     ("Z-SPW", 15.0, 76.0, ["U409"]),
     # CLK rising of T2 (250) -> VT 8.6 -> /S of the request flip-flop 11.4 (+ load); SEGT set-up 70 before T3 (500)
     ("Z-SEGT", 270.2, 430.0, ["U509", "U509"]),
+    # /DS rising -> RAMCTL 15 -> /OE, tOHZ 20; the CPU drives AD again after 80, + 1 buffer
+    ("Z-OVL-BD", 35.0, 81.0, ["U301"]),
+    # /RD rising -> PIO off after 170 (wired directly); next data at T1 falling: 407 - 180, + 1 buffer
+    ("K-OVL-PIO", 170.0, 228.0, []),
+    # address -> page latch 12 -> attribute SRAM 15 -> KCTL 15; standard: 95 - 30
+    ("K-MEMDI", 42.0, 65.0, ["U202", "U203", "U102"]),
 ])
 def test_hand_calculated_paths(ergebnisse, ident, arrive, need, kette):
     e = ergebnisse[ident]
@@ -78,9 +84,28 @@ def test_a_slower_part_turns_a_reserve_negative(ergebnisse):
     assert slow["Z-VIOL"].reserve <= ergebnisse["Z-VIOL"].reserve - 35
 
 
+def test_no_check_is_negative(ergebnisse):
+    assert not [i for i, e in ergebnisse.items() if e.reserve < 0]
+
+
+def test_the_page_latch_must_be_a_fast_type():
+    """With a 74HCT573 as U202 /MEMDI comes later than the bus standard allows."""
+    d = daten()
+    b = laufzeit.netzliste.bau()
+    b.parts["U202"].value = "74HCT573"
+    assert next(e for e in laufzeit.rechne(d, b) if e.id == "K-MEMDI").urteil == "NEGATIVE"
+
+
+def test_a_driver_that_stays_on_until_new_data_arrives_is_found():
+    slow = {e.id: e for e in laufzeit.rechne(daten(lambda d: (d["bauteile"]["U855"]["rdz"].update(max=230),
+                                                              d["bauteile"]["AS6C4008-55"]["ohz"].update(max=70))))}
+    assert slow["K-OVL-PIO"].urteil == slow["Z-OVL-BD"].urteil == "NEGATIVE"
+
+
 def test_assumptions_are_listed():
     namen = {(g, n) for g, n, _, _ in daten().annahmen()}
-    assert {("bus.rechner", "treiber"), ("bus.u880", "tcc"), ("RTC72421", "rd"), ("bus.ata", "data_after_iord")} <= namen
+    assert {("RTC72421", "rd"), ("bus.ata", "data_after_iord"), ("bus.last", "pf_leiter")} <= namen
+    assert not any(g == "bus.bus880" for g, _ in namen)          # the U880 side comes from the bus standard
 
 
 def test_command_line():

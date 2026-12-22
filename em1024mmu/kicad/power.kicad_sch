@@ -1537,7 +1537,7 @@
 	(instances (project "em1024mmu" (path "/ec40a970-4725-50ad-8a32-8ce18d464476/333fbdcd-d0b3-516c-ace2-b9e344b2105f" (reference "C704") (unit 1)))))
 (symbol (lib_id "em1024:74x573") (at 144.78 27.94 0) (unit 2) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "1d97c00a-ed7e-53f1-b343-2904b2ae62a3")
 	(property "Reference" "U202" (at 144.78 33.02 0) (effects (font (size 1.1 1.1))))
-	(property "Value" "74HCT573" (at 144.78 34.544 0) (effects (font (size 1 1)) (hide yes)))
+	(property "Value" "74ACT573" (at 144.78 34.544 0) (effects (font (size 1 1)) (hide yes)))
 	(property "Footprint" "Package_DIP:DIP-20_W7.62mm_Socket" (at 144.78 27.94 0) (effects (font (size 1.27 1.27)) (hide yes)))
 	(property "Datasheet" "" (at 144.78 27.94 0) (effects (font (size 1.27 1.27)) (hide yes)))
 	(property "Description" "octal latch" (at 144.78 27.94 0) (effects (font (size 1.27 1.27)) (hide yes)))

@@ -15,7 +15,8 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | 74ABT245 | DIP-20 | 3 | 4 | | **7** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer, 2 x Tabellenfenster |
 | 74HCT244 | DIP-20 | 4 | 1 | | **5** | K: 3 x U880-Adressen, Rücklesen Attribut und B0H; Z: Durchreiche |
 | 74HCT574 | DIP-20 | | 5 | | **5** | A34 Vektor, A35 Status-16, A36 Status-8, 2 x Fehlerlatch |
-| 74HCT573 | DIP-20 | 1 | 2 | | **3** | K: Seitenlatch; Z: Adresslatch U8001 |
+| 74ACT573 | DIP-20 | 1 | | | **1** | K: Seitenlatch U202; kein HCT, sonst kommt `/MEMDI` zu spät |
+| 74HCT573 | DIP-20 | | 2 | | **2** | Z: Adresslatch U8001 |
 | 74HCT273 | DIP-20 | 1 | 2 | | **3** | K: Latch B0H; Z: A33 Steuer-16, Mapperregister |
 | 74HCT240 | DIP-20 | 1 | | | **1** | Schreibdaten Attributspeicher, vier Inverter |
 | 74ACT74 | DIP-14 | 1 | 3 | | **4** | K: 8/16-FF, INT-FF; Z: Taktteiler, RESET/WAIT-Synchronisation, VT/SEGT |
