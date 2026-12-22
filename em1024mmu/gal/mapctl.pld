@@ -1,0 +1,24 @@
+GAL22V10
+MAPCTL
+WIN   MAPACT PROTEN NDS    RW     BW     LA0    PV    PW    PX NMREQ16 GND
+SEGTQ NOEMAP NWEMAP NOEPRO NWEPRO NE245M NE245P SEL16 VIOLM MEMC NC    VCC
+
+; Block Z (U8001).  Mapper table access, protection.  PV valid, PW writable, PX warning zone.
+
+/NOEMAP = MAPACT + WIN*RW
+/NWEMAP = WIN*/RW*/NDS*/BW + WIN*/RW*/NDS*/LA0
+NOEPRO  = WIN*/RW
+/NWEPRO = WIN*/RW*/NDS*/BW + WIN*/RW*/NDS*LA0
+/NE245M = WIN*/NDS*/BW + WIN*/NDS*/LA0           ; direction = RW
+/NE245P = WIN*/NDS*/BW + WIN*/NDS*LA0
+; access to the main memory: unmapped, mapped without protection, or allowed by V and (read or W)
+SEL16   = MEMC*/WIN*/MAPACT
+        + MEMC*/WIN*/PROTEN
+        + MEMC*/WIN*PV*RW
+        + MEMC*/WIN*PV*PW
+; sampled by the flip-flop VT with the rising edge of CLK; a pure warning does not reload the latch while SEGT is pending
+VIOLM   = MAPACT*PROTEN*/PV*/NMREQ16 + MAPACT*PROTEN*/RW*/PW*/NMREQ16
+        + MAPACT*PROTEN*PX*/SEGTQ*/NMREQ16
+
+DESCRIPTION
+EM1024/MMU: mapper table access and protection.

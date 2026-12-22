@@ -1,5 +1,9 @@
 # EM1024 neu: Detailplanung der Einkartenfassung mit GALs (Variante E)
 
+> **Teilweise überholt (2026-12-21).**  Bestückungsblöcke, GAL-Aufteilung und Diagnose stehen in [`konzept_v2.md`](konzept_v2.md); verbindlich für die Logik sind
+> die Quellen `em1024mmu/gal/*.pld`.  Die GAL-Gleichungen in Abschnitt 4 und 8.2 unten sind der alte Stand und enthalten die in `konzept_v2.md` Abschnitt 2 genannten Fehler.
+> Weiter gültig: Datenwege (3), Zeitrechnung (6), Modellabgleich (7).
+
 Stand: 2026-12-18.  **Entwurf ohne Schaltplan und Layout**; Pinbelegungen der GALs sind Zuteilungen auf Funktionsebene, keine Pinnummern.
 Grundlagen: `em1024mmu/doc/mmu_studie.md` 4.7 (Mapper), 4.7.1 (Tabellenfenster), 4.7.2 (Option G), 4.8 (Zeitrechnung), 4.9 (Variante E);
 `em1024mmu/doc/em_steuerkarte_bauteile.md` (Bauteile der Steuerkarte); Originalschaltung `doc/referenz/a5120_16.md` Abschn. 7; Emulatormodell
@@ -297,6 +301,8 @@ Damit laufen die vorhandenen Treiber unveraendert (Poppe `GIDEHPD0`, Kingstener 
 GIDE und RTC bleiben **K1520-E/A des U880** (Plan 48: nur die U880-Seite erreicht die K1520-Ports).  Kein Konflikt mit den EM-Ports A8H..AFH, B0H.
 Im Emulator ist nichts zu aendern: dort ist es die vorhandene GIDE-Karte an D0H (Konfiguration `em1024+mapper` plus GIDE).
 
+> **Überholt (2026-12-22):** Takt, `DIR` und `SAB` der 74HCT646 sind geändert, siehe `konzept_v2.md` 4.1; `gal/gide.pld` gilt.
+
 ### 8.1 Zusatzbausteine (+4 Gehaeuse)
 
 | Typ | Anzahl | Funktion |
@@ -335,6 +341,8 @@ Ein Takt fuer beide Register (`CLK646`): beim Lesen faengt #1 nebenbei den KD-Bu
 G7 aendert sich nur im JEDEC: `/OE11` wird ebenfalls Tri-State-Ausgang, der nur L treibt.
 
 ### 8.3 Platz
+
+> **Entscheidung 2026-12-22:** zweilagig wie alle K1520-Karten, notfalls mit Drahtbrücken; die Empfehlung "vierlagig" unten gilt nicht mehr.  Folgen: `konzept_v2.md`, offene Punkte Nr. 1.
 
 Rohflaeche der Gehaeuse (DIP, mit Lotaugenrand): 48 Gehaeuse = **etwa 164 cm2**; mit Verdrahtungszuschlag 1,6 bis 1,8 (Erfahrungswert, *Annahme*) **260 bis 300 cm2**.
 Karte 215 x 170 mm = 365 cm2, abzueglich Steckerleiste und IDE-Wanne/Batterie nutzbar **etwa 320 cm2**.  **Passt**, aber zweilagig eng; **Empfehlung vierlagig**

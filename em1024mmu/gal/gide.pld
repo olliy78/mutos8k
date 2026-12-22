@@ -1,0 +1,49 @@
+GAL22V10
+GIDE
+NIOSTB AB0  AB1  AB2  AB3   AB4   AB5  AB6 AB7  NRD     NWR    GND
+NC     NCS0 NCS1 NG2  NIOWR NIORD NG1  LH  SAB1 NGIDERD NRTCCS VCC
+
+; Block I (GIDE + RTC).  Base D0H; D5H = RTC 72421 (register number on AB8..11); D8H = 16 bit data in two steps (LH).
+; Clock = end of the I/O strobe; NIOSTB is silent during interrupt acknowledge, so LH cannot toggle there.
+; Data path: 74HCT646 #1 = KD <-> IDE D0..7, #2 = KD <-> IDE D8..15 (A side = KD, DIR = H: A -> B).
+; #1: enable NG1, DIR = NIORD, SAB = SAB1, SBA = L;  #2: enable NG2, DIR = /RD, SAB = L, SBA = H.
+; Both are clocked by the rising edge of LH = end of the first access to D8H (CAB of #1: low byte of a write word,
+; CBA of #2: high byte of a read word).
+
+/NCS0 = AB7*AB6*/AB5*AB4*AB3                    ; address only: valid before the strobes
+/NCS1 = AB7*AB6*/AB5*AB4*/AB3*AB2*AB1
+; D8 toggles, D9..DF clear, everything else keeps LH
+LH.R  = AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/LH
+      + /AB7*LH + /AB6*LH + AB5*LH + /AB4*LH + /AB3*LH
+; no disk access for the second read of a word; last term: NIORD ends only after the rising edge of LH (data hold)
+/NIORD = AB7*AB6*/AB5*AB4*AB3*AB2*/NIOSTB*/NRD
+       + AB7*AB6*/AB5*AB4*AB3*AB1*/NIOSTB*/NRD
+       + AB7*AB6*/AB5*AB4*AB3*AB0*/NIOSTB*/NRD
+       + AB7*AB6*/AB5*AB4*AB3*/LH*/NIOSTB*/NRD
+       + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB*/NRD
+       + AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/LH*/NIORD
+; no disk access for the first write of a word
+/NIOWR = AB7*AB6*/AB5*AB4*AB3*AB2*/NIOSTB*/NWR
+       + AB7*AB6*/AB5*AB4*AB3*AB1*/NIOSTB*/NWR
+       + AB7*AB6*/AB5*AB4*AB3*AB0*/NIOSTB*/NWR
+       + AB7*AB6*/AB5*AB4*AB3*LH*/NIOSTB*/NWR
+       + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB*/NWR
+; enables of the 646; the NIOWR terms keep the write data until the strobe has ended
+/NG1   = AB7*AB6*/AB5*AB4*AB3*AB2*/NIOSTB
+       + AB7*AB6*/AB5*AB4*AB3*AB1*/NIOSTB
+       + AB7*AB6*/AB5*AB4*AB3*AB0*/NIOSTB
+       + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB
+       + AB7*AB6*/AB5*AB4*AB3*/LH*/NIOSTB*/NRD
+       + AB7*AB6*/AB5*AB4*AB3*LH*/NIOSTB*/NWR
+       + /NIOWR
+/NG2   = AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*LH*/NIOSTB
+       + /NIOWR*/AB2*/AB1*/AB0
+; stored low byte only for the data register: a task file write with LH = 1 must pass directly
+SAB1   = LH*/AB2*/AB1*/AB0
+/NRTCCS = AB7*AB6*/AB5*AB4*/AB3*AB2*/AB1*AB0*/NIOSTB
+/NGIDERD = AB7*AB6*/AB5*AB4*AB3*/NIOSTB*/NRD     ; turns A11 towards the K1520 bus
+         + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB*/NRD
+         + AB7*AB6*/AB5*AB4*/AB3*AB2*AB0*/NIOSTB*/NRD
+
+DESCRIPTION
+EM1024/MMU: IDE interface (after Tilmann Reh) and real time clock.

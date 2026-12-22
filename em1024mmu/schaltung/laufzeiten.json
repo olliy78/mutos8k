@@ -1,0 +1,797 @@
+{
+ "quellen": {
+  "ATF": {
+   "hersteller": "Atmel/Microchip",
+   "dokument": "ATF22V10C(Q) 0735P-PLD-01/02",
+   "stelle": "p.4 AC Characteristics, -15",
+   "url": "https://ece-classes.usc.edu/ee459/library/datasheets/DOC0735.PDF"
+  },
+  "ABT245": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74ABT245B SCBS081L",
+   "stelle": "p.5 switching characteristics, CL=50pF",
+   "url": "https://www.ti.com/lit/gpn/SN74ABT245B"
+  },
+  "ACT74": {
+   "hersteller": "Texas Instruments",
+   "dokument": "CD74ACT74 SCHS321A",
+   "stelle": "p.5 4.6 timing, 4.7 switching, -40..85C",
+   "url": "https://www.ti.com/lit/gpn/cd74act74"
+  },
+  "HCT240": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74HCT240 SCLS174H",
+   "stelle": "p.5 4.5 switching, CL=50pF, 4.5V, -40..85C",
+   "url": "https://www.ti.com/lit/gpn/sn74hct240"
+  },
+  "HCT244": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74HCT244 SCLS175I",
+   "stelle": "p.7 5.8 switching, CL=50pF, 4.5V, -55..125C column",
+   "url": "https://www.ti.com/lit/gpn/sn74hct244"
+  },
+  "HCT573": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74HCT573 SCLS176G",
+   "stelle": "p.5 5.5 timing, 5.6 switching, CL=50pF, 4.5V",
+   "url": "https://www.ti.com/lit/gpn/sn74hct573"
+  },
+  "HCT574": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74HCT574 SCLS177H",
+   "stelle": "p.5 4.5 timing, 4.6 switching, CL=50pF, 4.5V",
+   "url": "https://www.ti.com/lit/gpn/sn74hct574"
+  },
+  "HCT273": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74HCT273 SCLS068H",
+   "stelle": "p.5-6 5.5 timing, 5.7 switching, 4.5V, -40..85C",
+   "url": "https://www.ti.com/lit/gpn/sn74hct273"
+  },
+  "HCT646": {
+   "hersteller": "Texas Instruments",
+   "dokument": "CD74HCT646 SCHS278B",
+   "stelle": "p.7 timing, p.9 switching, CL=50pF, 4.5V, -40..85C",
+   "url": "https://www.ti.com/lit/gpn/cd74hct646"
+  },
+  "SRAM15": {
+   "hersteller": "IDT",
+   "dokument": "71256SA DSC-2948/04, May 1997",
+   "stelle": "p.4 AC electrical characteristics, column 71256SA15",
+   "url": "https://www.farnell.com/datasheets/31613.pdf"
+  },
+  "AS6C": {
+   "hersteller": "Alliance Memory",
+   "dokument": "AS6C4008 AUG09 v1.4",
+   "stelle": "p.4 AC electrical characteristics, -55",
+   "url": "https://static.chipdip.ru/lib/388/DOC037388590.pdf"
+  },
+  "RTC": {
+   "hersteller": "Epson",
+   "dokument": "RTC-62421/62423 application manual (SIBLING of the RTC-72421)",
+   "stelle": "p.8 switching characteristics, ALE fixed at VDD",
+   "url": "https://www.mikrocontroller.net/attachment/49139/RTC-62421.pdf"
+  },
+  "PIO": {
+   "hersteller": "veb mikroelektronik",
+   "dokument": "U855D data sheet (a5120emu doc/trascripted/PIO_U855D.md, transcription)",
+   "stelle": "10.2 dynamic values",
+   "url": ""
+  },
+  "U8001": {
+   "hersteller": "veb mikroelektronik / Zilog values",
+   "dokument": "a5120emu doc/trascripted/CPU_U8001_8002.md (transcription)",
+   "stelle": "Tabelle 10.1 dynamische Kennwerte, numbers as there",
+   "url": ""
+  },
+  "ATA3": {
+   "hersteller": "T13",
+   "dokument": "ATA-3 revision 6",
+   "stelle": "Table 21, PIO mode 0",
+   "url": "https://www.pjrc.com/docs/specs/disk/ata3r6_10.html"
+  },
+  "TGL": {
+   "hersteller": "DDR standard",
+   "dokument": "TGL 37271/01 K1520 bus interface",
+   "stelle": "table 10, p.24-27 (read from the scan)",
+   "url": "a5120emu doc/original_docs/TGL_37271-01.pdf"
+  },
+  "ACT573": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74ACT573 SCAS538G",
+   "stelle": "timing requirements, switching characteristics, SN74ACT573 -40..85C, CL=50pF",
+   "url": "https://www.ti.com/lit/gpn/sn74act573"
+  }
+ },
+ "bauteile": {
+  "ATF22V10C-15": {
+   "pd": {
+    "min": 3,
+    "max": 15,
+    "quelle": "ATF"
+   },
+   "co": {
+    "min": 2,
+    "max": 8,
+    "quelle": "ATF"
+   },
+   "ea": {
+    "min": 3,
+    "max": 15,
+    "quelle": "ATF"
+   },
+   "er": {
+    "min": 3,
+    "max": 15,
+    "quelle": "ATF"
+   },
+   "su": {
+    "wert": 10,
+    "quelle": "ATF"
+   },
+   "h": {
+    "wert": 0,
+    "quelle": "ATF"
+   }
+  },
+  "74ABT245": {
+   "pd": {
+    "min": 1,
+    "max": 3.9,
+    "quelle": "ABT245"
+   },
+   "ea": {
+    "min": 1.9,
+    "max": 6.2,
+    "quelle": "ABT245"
+   },
+   "er": {
+    "min": 1.5,
+    "max": 5.9,
+    "quelle": "ABT245"
+   }
+  },
+  "74ACT74": {
+   "co": {
+    "min": 2.5,
+    "max": 8.6,
+    "quelle": "ACT74"
+   },
+   "sr": {
+    "min": 3.0,
+    "max": 11.4,
+    "quelle": "ACT74"
+   },
+   "su": {
+    "wert": 3.5,
+    "quelle": "ACT74"
+   },
+   "h": {
+    "wert": 0,
+    "quelle": "ACT74"
+   }
+  },
+  "74HCT240": {
+   "pd": {
+    "min": 0,
+    "max": 32,
+    "quelle": "HCT240",
+    "notiz": "no minimum given"
+   },
+   "ea": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT240"
+   },
+   "er": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT240"
+   }
+  },
+  "74HCT244": {
+   "pd": {
+    "min": 0,
+    "max": 42,
+    "quelle": "HCT244",
+    "notiz": "no minimum given"
+   },
+   "ea": {
+    "min": 0,
+    "max": 53,
+    "quelle": "HCT244"
+   },
+   "er": {
+    "min": 0,
+    "max": 53,
+    "quelle": "HCT244"
+   }
+  },
+  "74HCT573": {
+   "pd": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT573"
+   },
+   "le": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT573"
+   },
+   "ea": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT573"
+   },
+   "er": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT573"
+   },
+   "su": {
+    "wert": 13,
+    "quelle": "HCT573"
+   },
+   "h": {
+    "wert": 5,
+    "quelle": "HCT573"
+   }
+  },
+  "74HCT574": {
+   "co": {
+    "min": 0,
+    "max": 45,
+    "quelle": "HCT574"
+   },
+   "ea": {
+    "min": 0,
+    "max": 38,
+    "quelle": "HCT574"
+   },
+   "er": {
+    "min": 0,
+    "max": 38,
+    "quelle": "HCT574"
+   },
+   "su": {
+    "wert": 25,
+    "quelle": "HCT574"
+   },
+   "h": {
+    "wert": 5,
+    "quelle": "HCT574"
+   }
+  },
+  "74HCT273": {
+   "co": {
+    "min": 0,
+    "max": 42,
+    "quelle": "HCT273"
+   },
+   "mr": {
+    "min": 0,
+    "max": 42,
+    "quelle": "HCT273"
+   },
+   "su": {
+    "wert": 25,
+    "quelle": "HCT273"
+   },
+   "h": {
+    "wert": 0,
+    "quelle": "HCT273"
+   }
+  },
+  "74HCT646": {
+   "pd": {
+    "min": 0,
+    "max": 46,
+    "quelle": "HCT646"
+   },
+   "co": {
+    "min": 0,
+    "max": 55,
+    "quelle": "HCT646"
+   },
+   "sel": {
+    "min": 0,
+    "max": 58,
+    "quelle": "HCT646"
+   },
+   "ea": {
+    "min": 0,
+    "max": 56,
+    "quelle": "HCT646"
+   },
+   "er": {
+    "min": 0,
+    "max": 44,
+    "quelle": "HCT646"
+   },
+   "su": {
+    "wert": 15,
+    "quelle": "HCT646"
+   },
+   "h": {
+    "wert": 5,
+    "quelle": "HCT646"
+   }
+  },
+  "71256SA15": {
+   "aa": {
+    "min": 0,
+    "max": 15,
+    "quelle": "SRAM15"
+   },
+   "ace": {
+    "min": 0,
+    "max": 15,
+    "quelle": "SRAM15"
+   },
+   "oe": {
+    "min": 0,
+    "max": 7,
+    "quelle": "SRAM15"
+   },
+   "ohz": {
+    "min": 0,
+    "max": 6,
+    "quelle": "SRAM15"
+   },
+   "wp": {
+    "wert": 10,
+    "quelle": "SRAM15"
+   },
+   "dw": {
+    "wert": 7,
+    "quelle": "SRAM15"
+   },
+   "dh": {
+    "wert": 0,
+    "quelle": "SRAM15"
+   },
+   "as": {
+    "wert": 0,
+    "quelle": "SRAM15"
+   }
+  },
+  "AS6C4008-55": {
+   "aa": {
+    "min": 10,
+    "max": 55,
+    "quelle": "AS6C",
+    "notiz": "min = output hold tOH"
+   },
+   "ace": {
+    "min": 10,
+    "max": 55,
+    "quelle": "AS6C"
+   },
+   "oe": {
+    "min": 5,
+    "max": 30,
+    "quelle": "AS6C"
+   },
+   "ohz": {
+    "min": 0,
+    "max": 20,
+    "quelle": "AS6C"
+   },
+   "wp": {
+    "wert": 45,
+    "quelle": "AS6C"
+   },
+   "dw": {
+    "wert": 25,
+    "quelle": "AS6C"
+   },
+   "dh": {
+    "wert": 0,
+    "quelle": "AS6C"
+   },
+   "as": {
+    "wert": 0,
+    "quelle": "AS6C"
+   }
+  },
+  "RTC72421": {
+   "rd": {
+    "min": 0,
+    "max": 120,
+    "quelle": "RTC",
+    "notiz": "sibling part"
+   },
+   "er": {
+    "min": 0,
+    "max": 45,
+    "quelle": "RTC",
+    "notiz": "sibling part"
+   },
+   "ds": {
+    "wert": 100,
+    "quelle": "RTC",
+    "notiz": "sibling part"
+   },
+   "dh": {
+    "wert": 10,
+    "quelle": "RTC",
+    "notiz": "sibling part"
+   },
+   "ar": {
+    "wert": 20,
+    "quelle": "RTC",
+    "notiz": "sibling part"
+   },
+   "ww": {
+    "wert": 120,
+    "quelle": "RTC",
+    "notiz": "sibling part"
+   }
+  },
+  "U855": {
+   "rd": {
+    "min": 0,
+    "max": 440,
+    "quelle": "PIO"
+   },
+   "rdz": {
+    "min": 0,
+    "max": 170,
+    "quelle": "PIO"
+   },
+   "inta": {
+    "min": 0,
+    "max": 350,
+    "quelle": "PIO"
+   },
+   "pd": {
+    "min": 0,
+    "max": 210,
+    "quelle": "PIO"
+   },
+   "m1_ieo": {
+    "min": 0,
+    "max": 310,
+    "quelle": "PIO"
+   },
+   "iei_ieo": {
+    "min": 0,
+    "max": 220,
+    "quelle": "PIO"
+   },
+   "cs_su": {
+    "wert": 280,
+    "notiz": "to CLK rising",
+    "quelle": "PIO"
+   },
+   "iorq_su": {
+    "wert": 250,
+    "notiz": "to CLK rising",
+    "quelle": "PIO"
+   },
+   "rd_su": {
+    "wert": 240,
+    "notiz": "to CLK rising",
+    "quelle": "PIO"
+   }
+  },
+  "74ACT573": {
+   "pd": {
+    "min": 2,
+    "max": 12,
+    "quelle": "ACT573"
+   },
+   "le": {
+    "min": 2,
+    "max": 12,
+    "quelle": "ACT573"
+   },
+   "ea": {
+    "min": 1.5,
+    "max": 11,
+    "quelle": "ACT573"
+   },
+   "er": {
+    "min": 1,
+    "max": 12.5,
+    "quelle": "ACT573"
+   },
+   "su": {
+    "wert": 3.5,
+    "quelle": "ACT573"
+   },
+   "h": {
+    "wert": 0,
+    "quelle": "ACT573"
+   }
+  }
+ },
+ "bus": {
+  "u8001": {
+   "tcc": {
+    "wert": 250,
+    "quelle": "U8001"
+   },
+   "twch": {
+    "wert": 105,
+    "quelle": "U8001"
+   },
+   "tdC_A": {
+    "wert": 100,
+    "quelle": "U8001",
+    "notiz": "no.9"
+   },
+   "tdC_S": {
+    "wert": 110,
+    "quelle": "U8001",
+    "notiz": "no.47"
+   },
+   "tdC_SN": {
+    "wert": 130,
+    "quelle": "U8001",
+    "notiz": "no.6"
+   },
+   "tdA_DR": {
+    "wert": 475,
+    "quelle": "U8001",
+    "notiz": "no.11"
+   },
+   "tsDR": {
+    "wert": 30,
+    "quelle": "U8001",
+    "notiz": "no.12"
+   },
+   "tdC_MRf": {
+    "wert": 80,
+    "quelle": "U8001",
+    "notiz": "no.18"
+   },
+   "tdA_DSR": {
+    "wert": 180,
+    "quelle": "U8001",
+    "notiz": "no.36"
+   },
+   "tdC_ASf": {
+    "wert": 80,
+    "quelle": "U8001",
+    "notiz": "no.24"
+   },
+   "tdC_ASr": {
+    "wert": 90,
+    "quelle": "U8001",
+    "notiz": "no.26"
+   },
+   "tdDSR_DR": {
+    "wert": 205,
+    "quelle": "U8001",
+    "notiz": "no.33"
+   },
+   "tdC_DSf": {
+    "wert": 70,
+    "quelle": "U8001",
+    "notiz": "no.34"
+   },
+   "tdDS_DW": {
+    "wert": 75,
+    "quelle": "U8001",
+    "notiz": "no.35"
+   },
+   "tdAS_A": {
+    "wert": 70,
+    "quelle": "U8001",
+    "notiz": "no.30"
+   },
+   "tdDS_A": {
+    "wert": 80,
+    "quelle": "U8001",
+    "notiz": "no.13"
+   },
+   "tWDSW": {
+    "wert": 185,
+    "quelle": "U8001",
+    "notiz": "no.40"
+   },
+   "tdDSI_DR": {
+    "wert": 330,
+    "quelle": "U8001",
+    "notiz": "no.41"
+   },
+   "tdDSA_DR": {
+    "wert": 455,
+    "quelle": "U8001",
+    "notiz": "no.46"
+   },
+   "tsSEGT": {
+    "wert": 70,
+    "quelle": "U8001",
+    "notiz": "no.55"
+   },
+   "tsWAIT": {
+    "wert": 50,
+    "quelle": "U8001",
+    "notiz": "no.62"
+   },
+   "tdDW_DS": {
+    "wert": 295,
+    "quelle": "U8001",
+    "notiz": "no.16"
+   },
+   "tdDS_S": {
+    "wert": 80,
+    "quelle": "U8001",
+    "notiz": "no.69"
+   }
+  },
+  "ata": {
+   "t1": {
+    "wert": 70,
+    "quelle": "ATA3"
+   },
+   "t2": {
+    "wert": 165,
+    "quelle": "ATA3"
+   },
+   "t3": {
+    "wert": 60,
+    "quelle": "ATA3"
+   },
+   "t4": {
+    "wert": 30,
+    "quelle": "ATA3"
+   },
+   "t5": {
+    "wert": 50,
+    "quelle": "ATA3"
+   },
+   "t2_reg": {
+    "wert": 290,
+    "quelle": "ANNAHME",
+    "notiz": "8 bit register transfer; table not read"
+   },
+   "data_after_iord": {
+    "wert": 115,
+    "quelle": "ANNAHME",
+    "notiz": "device data valid this long after /IORD falls (t2 - t5 at minimum pulse width)"
+   }
+  },
+  "last": {
+   "pf_je_pin": {
+    "wert": 8,
+    "quelle": "ANNAHME",
+    "notiz": "input or I/O pin load (ATF22V10C: CIN max 8 pF)"
+   },
+   "pf_leiter": {
+    "wert": 20,
+    "quelle": "ANNAHME",
+    "notiz": "board trace"
+   },
+   "pf_datenblatt": {
+    "wert": 50,
+    "quelle": "ANNAHME",
+    "notiz": "load of the data sheet values"
+   },
+   "ns_je_pf": {
+    "wert": 0.1,
+    "quelle": "ANNAHME",
+    "notiz": "derating above the data sheet load"
+   }
+  },
+  "bus880": {
+   "tcp": {
+    "wert": 407,
+    "quelle": "TGL",
+    "notiz": "clock period"
+   },
+   "tD_AD": {
+    "wert": 230,
+    "quelle": "TGL",
+    "notiz": "address valid after CLK rising"
+   },
+   "tam": {
+    "wert": 95,
+    "quelle": "TGL",
+    "notiz": "address before /MREQ"
+   },
+   "taIO": {
+    "wert": 300,
+    "quelle": "TGL",
+    "notiz": "address before /IORQ"
+   },
+   "tscp_r": {
+    "wert": 75,
+    "quelle": "TGL",
+    "notiz": "data before CLK rising, M1"
+   },
+   "tscp_f": {
+    "wert": 85,
+    "quelle": "TGL",
+    "notiz": "data before CLK falling, other cycles"
+   },
+   "tdm": {
+    "wert": 160,
+    "quelle": "TGL",
+    "notiz": "data before /WR, memory"
+   },
+   "tdIO": {
+    "wert": 20,
+    "quelle": "TGL",
+    "notiz": "data before /WR, I/O"
+   },
+   "tdWR": {
+    "wert": 120,
+    "quelle": "TGL",
+    "notiz": "data after /WR"
+   },
+   "tMRf_f": {
+    "wert": 160,
+    "quelle": "TGL",
+    "notiz": "/MREQ low after CLK falling"
+   },
+   "tIOf_r": {
+    "wert": 120,
+    "quelle": "TGL",
+    "notiz": "/IORQ low after CLK rising"
+   },
+   "tIOf_f": {
+    "wert": 170,
+    "quelle": "TGL",
+    "notiz": "/IORQ low after CLK falling (acknowledge)"
+   },
+   "tRDf_r": {
+    "wert": 120,
+    "quelle": "TGL",
+    "notiz": "/RD low after CLK rising (I/O)"
+   },
+   "tRDf_f": {
+    "wert": 190,
+    "quelle": "TGL",
+    "notiz": "/RD low after CLK falling"
+   },
+   "tRDr_f": {
+    "wert": 180,
+    "quelle": "TGL",
+    "notiz": "/RD, /IORQ high after CLK falling"
+   },
+   "tWRf_r": {
+    "wert": 140,
+    "quelle": "TGL",
+    "notiz": "/WR low after CLK rising (I/O)"
+   },
+   "tWRf_f": {
+    "wert": 150,
+    "quelle": "TGL",
+    "notiz": "/WR low after CLK falling"
+   },
+   "tW_WR": {
+    "wert": 350,
+    "quelle": "TGL",
+    "notiz": "/WR width"
+   },
+   "tM1f": {
+    "wert": 190,
+    "quelle": "TGL",
+    "notiz": "/M1 low after CLK rising"
+   },
+   "tDM1": {
+    "wert": 325,
+    "quelle": "TGL",
+    "notiz": "/M1 -> /IEO of the interrupting card"
+   },
+   "tsIEI": {
+    "wert": 155,
+    "quelle": "TGL",
+    "notiz": "/IEI before /IORQ at the last card"
+   },
+   "tsMEMDI": {
+    "wert": 30,
+    "quelle": "TGL",
+    "notiz": "/MEMDI before /MREQ, only if the memory or the RDY circuit needs it"
+   },
+   "tsRDY": {
+    "wert": 165,
+    "quelle": "TGL",
+    "notiz": "/RDY before the CLK edge that samples /WAIT"
+   }
+  }
+ }
+}

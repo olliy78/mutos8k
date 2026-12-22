@@ -1,0 +1,21 @@
+GAL22V10
+STATUS
+ST0 ST1  ST2   ST3    NDS    RW     LA7    M8   RESET16 NC     NC     GND
+NC  MEMC INSTR NWRA33 NRDA36 NVIACK NINTCL NSPW NSPR    NSEGCL NRES16 VCC
+
+; Block Z (U8001).  Status decoder.  All terms with /M8: the status lines float while the U8001 has given up the bus.
+
+MEMC    = /M8*ST3*/ST2 + /M8*ST3*/ST1            ; status 8..13
+INSTR   = /M8*ST3*ST2*/ST1                       ; 12, 13
+/NWRA33 = /M8*/ST3*/ST2*ST1*/ST0*/NDS*/RW*LA7    ; standard I/O write: A33 and A35
+/NRDA36 = /M8*/ST3*/ST2*ST1*/ST0*/NDS*RW*LA7     ; standard I/O read: status-8 on BD8..15 ...
+        + /M8*/ST3*ST2*ST1*ST0*/NDS              ; ... and in the VI acknowledge together with the vector
+/NVIACK = /M8*/ST3*ST2*ST1*ST0*/NDS              ; A34 on BD0..7
+/NINTCL = /M8*/ST3*ST2*ST1*ST0*/NDS + RESET16
+/NSPW   = /M8*/ST3*/ST2*ST1*ST0*/NDS*/RW         ; special I/O write: clock of the mapper register (74HCT273)
+/NSPR   = /M8*/ST3*/ST2*ST1*ST0*/NDS*RW          ; special I/O read: fault latch
+/NSEGCL = /M8*/ST3*ST2*/ST1*/ST0*/NDS + RESET16
+/NRES16 = RESET16                                ; clears A33, the mapper register; sets the 8/16 flip-flop
+
+DESCRIPTION
+EM1024/MMU: U8001 status decoder.

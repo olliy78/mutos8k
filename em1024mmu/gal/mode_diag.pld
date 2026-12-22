@@ -1,0 +1,20 @@
+GAL22V10
+MODEDIAG
+NDS ST0  ST1   ST2    ST3 M8   A33B3 MO NTRQ8 NBUSAK RESET16 GND
+DGO TREN NA29R NBUSRQ NC  NNVI NC    PH NC    NC     NWAITD  VCC
+
+; Block Z (U8001), bring-up version of MODE: step mode instead of the single step counter.  Same pins.
+; Every change of DGO (latch B0H bit 2) lets the U8001 finish exactly one bus cycle; until the next change it stands in
+; WAIT with address, status and data on the bus.  PH = value of DGO at the end of the last cycle.
+; NWAITD goes to WAIT through a flip-flop clocked by CLK (release is asynchronous to the U8001).
+
+PH.R   = DGO
+NWAITD = DGO*/PH + /DGO*PH
+NNVI   = VCC                                    ; no counter
+
+TREN    = /MO
+/NBUSRQ = /MO*/NTRQ8
+/NA29R  = /RESET16*MO + /RESET16*NBUSAK + /RESET16*NTRQ8
+
+DESCRIPTION
+EM1024/MMU: mode control, step mode for bring-up.

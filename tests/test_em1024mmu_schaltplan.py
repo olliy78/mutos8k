@@ -1,0 +1,892 @@
+"""EM1024/MMU: the net list of the schematic (em1024mmu/schaltung/em1024mmu.net), simulated as a complete board.
+
+The bus masters work on PIN NUMBERS (K1520 connector after TGL 37271/01 table 11, U8001 after the Zilog manual, IDE header),
+not on net names; so exchanged pins, wrong directions and wrong polarities show up.  Unit delay per chip, no real timing.
+"""
+import pathlib
+import random
+import re
+import subprocess
+import sys
+
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools" / "em1024"))
+import gal  # noqa: E402
+import netzliste  # noqa: E402
+import schaltplan  # noqa: E402
+
+# ---- independent pin tables of the bus masters
+X1 = {**{f"D{i}": p for i, p in enumerate(("C7", "A7", "C6", "A6", "C5", "A5", "C4", "A4"))},
+      **{f"A{i}": ("A" if i % 2 == 0 else "C") + str(19 - i // 2 if i < 8 else 18 - i // 2) for i in range(16)},
+      "WR": "A8", "RD": "C8", "MREQ": "A9", "MEMDI": "C9", "IEO": "A10", "IEI": "C10", "RESET": "A20", "TAKT": "A21", "IODI": "A22",
+      "INT": "C23", "IORQ": "C24", "RFSH": "A25", "RDY": "C25", "M1": "A26"}
+CPU = {"AD": (1, 38, 39, 40, 43, 41, 44, 45, 48, 2, 3, 4, 5, 6, 10, 9), "SN": (26, 25, 37, 24, 42, 46, 47), "ST": (23, 22, 21, 20),
+       "AS": 34, "DS": 19, "MREQ": 18, "RW": 30, "NS": 31, "BW": 32, "BUSACK": 29, "MO": 17, "VI": 12, "NVI": 13, "SEGT": 14, "WAIT": 28,
+       "BUSREQ": 27, "RESET": 16, "CLK": 35, "MI": 8, "STOP": 7}
+IDE_D = (17, 15, 13, 11, 9, 7, 5, 3, 4, 6, 8, 10, 12, 14, 16, 18)
+
+
+class Conflict(Exception):
+    pass
+
+
+class Sim:
+    def __init__(self, board=None, mode="mode", mdi_crossed=False):
+        self.b = board or netzliste.bau()
+        self.net = {(r, p): n for r, q in self.b.parts.items() for p, n in q.nets.items() if n is not None}
+        self.v = {n: True for n in self.b.nets()}
+        self.v.update({netzliste.GND: False})
+        self.st, self.ext, self.weak = {}, {}, {}
+        self.join, self.gals = {}, {}
+        for r, q in self.b.parts.items():
+            t = q.typ.name
+            if t in ("74x74",):
+                self.st[r] = [False, False]
+            elif t in ("74x573", "74x574", "74x273"):
+                self.st[r] = [False] * 8
+            elif t == "74HCT646":
+                self.st[r] = [[False] * 8, [False] * 8]
+            elif t in ("AS6C4008", "SRAM28", "RTC72421"):
+                self.st[r] = {}
+            elif t == "U855":
+                self.st[r] = {"B": 0xFF}
+            elif t.startswith("GAL_"):
+                name = self.b.gals[r]
+                self.gals[r] = g = gal.lade(mode if name == "mode" else name)
+                self.st[r] = g.regs()
+            elif t == "RN9":
+                for p in range(2, 10):
+                    self.weak[self.net[r, str(p)]] = q.nets["1"] == netzliste.VCC
+            elif t == "R" and not q.value.startswith("33"):
+                for a, c in (("1", "2"), ("2", "1")):
+                    if q.nets[a] in (netzliste.VCC, netzliste.GND):
+                        self.weak[q.nets[c]] = q.nets[a] == netzliste.VCC
+        for name in ("RDY", "MEMDI", "INT"):                     # open collector lines: pull-ups in the computer
+            if self.b.parts["X1"].nets[X1[name]]:
+                self.weak[self.b.parts["X1"].nets[X1[name]]] = True
+        # series resistors and the default jumpers are wires
+        wires = [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name == "R" and q.value == "33"]
+        wires += [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name in ("JP2", "JP3") and q.value not in ("IEI-IEO", "IDE pin 20")]
+        jp = next(q for q in self.b.parts.values() if q.typ.name == "JP2x2")
+        wires += [(jp.nets["1"], jp.nets["3" if mdi_crossed else "2"]), (jp.nets["2" if mdi_crossed else "3"], jp.nets["4"])]
+        root = {}
+
+        def find(x):
+            while root.get(x, x) != x:
+                x = root[x]
+            return x
+        for a, c in wires:
+            root[find(a)] = find(c)
+        self.net = {k: find(n) for k, n in self.net.items()}
+        self.weak = {find(k): w for k, w in self.weak.items()}
+        self.find = find
+        self.v = {find(n): w for n, w in self.v.items()}
+        self.ide = {}
+        self.busy = []
+        self.nets_of = {r: tuple(dict.fromkeys(self.net[r, p] for p in q.nets if (r, p) in self.net)) for r, q in self.b.parts.items()
+                        if not (q.typ.name in ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
+        self.ver, self.memo = {r: 0 for r in self.nets_of}, {}
+        self.settle()
+
+    # --- levels at pins
+    def pin(self, ref, p):
+        n = self.net.get((ref, str(p)))
+        return self.v[n] if n else None
+
+    def x1(self, name):
+        return self.pin("X1", X1[name])
+
+    def cpu(self, p):
+        return self.pin(self.cpuref, p)
+
+    @property
+    def cpuref(self):
+        return next(r for r, q in self.b.parts.items() if q.typ.name == "Z8001")
+
+    def drive(self, ref, levels):
+        for p, lv in levels.items():
+            k = (ref, str(p))
+            if lv is None:
+                self.ext.pop(k, None)
+            else:
+                self.ext[k] = bool(lv)
+
+    # --- one evaluation of all parts on the levels v: list of (ref, pin, level)
+    def _out(self, v):
+        res = []
+        for r, nets in self.nets_of.items():
+            key = (self.ver[r], [v[n] for n in nets])
+            if r not in self.memo or self.memo[r][0] != key or r == "X3":
+                self.memo[r] = (key, self._part(v, r, self.b.parts[r]))
+            res += self.memo[r][1]
+        return res
+
+    def _part(self, v, r, q):
+        out = []
+        t, num = q.typ.name, q.typ.num
+        if True:
+
+            def i(name, _r=r, _n=num):
+                n = self.net.get((_r, _n.get(name) or name))
+                return v[n] if n else True
+
+            def o(name, lv, _r=r, _n=num):
+                out.append((_r, _n.get(name) or name, lv))
+            s = self.st.get(r)
+            if t == "74x245" and not i("/OE"):
+                a, c = ("A", "B") if i("DIR") else ("B", "A")
+                for k in range(8):
+                    o(f"{c}{k}", i(f"{a}{k}"))
+            elif t in ("74x244", "74x240"):
+                for h in "12":
+                    if not i(f"/{h}OE"):
+                        for k in range(4):
+                            o(f"{h}Y{k}", i(f"{h}A{k}") != (t == "74x240"))
+            elif t == "74x573" and not i("/OE"):
+                for k in range(8):
+                    o(f"Q{k}", i(f"D{k}") if i("LE") else s[k])
+            elif t == "74x574" and not i("/OE"):
+                for k in range(8):
+                    o(f"Q{k}", s[k])
+            elif t == "74x273":
+                for k in range(8):
+                    o(f"Q{k}", s[k] and i("/MR"))
+            elif t == "74x74":
+                for k in "12":
+                    se, re = not i(f"/{k}S"), not i(f"/{k}R")
+                    q1 = True if se else False if re else s[int(k) - 1]
+                    o(f"{k}Q", q1)
+                    o(f"/{k}Q", True if se and re else not q1)
+            elif t == "74HCT646" and not i("/OE"):
+                a, c, sel, reg = ("A", "B", "SAB", 0) if i("DIR") else ("B", "A", "SBA", 1)
+                for k in range(8):
+                    o(f"{c}{k}", s[reg][k] if i(sel) else i(f"{a}{k}"))
+            elif t in ("AS6C4008", "SRAM28"):
+                if not i("/CE") and not i("/OE") and i("/WE"):
+                    w = s.get(self._adr(r, q, v), 0xFF)
+                    for k in range(8):
+                        o(f"DQ{k}", bool(w >> k & 1))
+            elif t == "RTC72421":
+                if not i("/CS0") and i("CS1") and not i("/RD"):
+                    w = s.get(sum(i(f"A{k}") << k for k in range(4)), 0)
+                    for k in range(4):
+                        o(f"D{k}", bool(w >> k & 1))
+            elif t == "U855":
+                for k in range(8):
+                    if k != 7:
+                        o(f"PB{k}", bool(s["B"] >> k & 1))
+                if not i("/CE") and not i("/IORQ") and not i("/RD") and i("/M1") and not i("C/D"):
+                    for k in range(8):
+                        o(f"D{k}", i(("PB" if i("B/A") else "PA") + str(k)))
+                o("IEO", i("IEI"))
+            elif t == "IDE40":
+                cs = 0 if not i("37") else 1 if not i("38") else None
+                if cs is not None and not i("25"):
+                    w = self.ide.get((cs, i("35") | i("33") << 1 | i("36") << 2), 0)
+                    if callable(w):
+                        w = w(False)
+                    for k in range(16):
+                        o(str(IDE_D[k]), bool(w >> k & 1))
+            elif t.startswith("GAL_"):
+                g = self.gals[r]
+                for p, (lv, en) in g.comb(self._gv(r, g, v), s).items():
+                    if en and (r, str(p)) in self.net:
+                        out.append((r, str(p), lv))
+        return out
+
+    def _gv(self, r, g, v):
+        w = {p: v[self.net[r, str(p)]] if (r, str(p)) in self.net else True for p in range(1, 24) if p != 12}
+        # internal nodes without a wire: value from the outputs
+        w.update(g.feedback(self.st[r]))
+        for _ in range(3):
+            for p, (lv, _e) in g.comb(w, self.st[r]).items():
+                if (r, str(p)) not in self.net:
+                    w[p] = lv
+            w.update(g.feedback(self.st[r]))
+        return w
+
+    def _adr(self, r, q, v):
+        n = 19 if q.typ.name == "AS6C4008" else 13
+        return sum(v[self.net[r, q.typ.num[f"A{k}"]]] << k for k in range(n))
+
+    def _step(self):
+        strong = {}
+        for r, p, lv in self._out(self.v) + [(r, p, lv) for (r, p), lv in self.ext.items()]:
+            n = self.net.get((r, p))
+            if n:
+                strong.setdefault(n, []).append((lv, f"{r}.{p}"))
+        new = {n: self.weak.get(n, old) for n, old in self.v.items()}      # bus keeper where nothing pulls
+        new[netzliste.VCC], new[netzliste.GND] = True, False
+        self.busy = []
+        for n, d in strong.items():
+            levels = {lv for lv, _ in d}
+            if len(levels) > 1 or (n in (netzliste.VCC, netzliste.GND) and levels != {n == netzliste.VCC}):
+                self.busy.append((n, d))
+            new[n] = all(lv for lv, _ in d) if n not in (netzliste.VCC, netzliste.GND) else new[n]
+        return new
+
+    def _edges(self, old, new):
+        changed = {n for n, lv in new.items() if old[n] != lv}
+        for r, nets in self.nets_of.items():
+            q = self.b.parts[r]
+            t, num, s = q.typ.name, q.typ.num, self.st.get(r)
+            if s is None or changed.isdisjoint(nets):
+                continue
+            before = repr(s) if t not in ("AS6C4008", "SRAM28") else None
+
+            def g(vv, name, _r=r, _n=num):
+                n = self.net.get((_r, _n.get(name) or name))
+                return vv[n] if n else True
+
+            def rise(name):
+                return not g(old, name) and g(new, name)
+            if t == "74x573":
+                if g(old, "LE"):
+                    self.st[r] = [g(old, f"D{k}") for k in range(8)]
+            elif t in ("74x574", "74x273"):
+                if t == "74x273" and not g(new, "/MR"):
+                    self.st[r] = [False] * 8
+                elif rise("CLK"):
+                    self.st[r] = [g(old, f"D{k}") for k in range(8)]
+            elif t == "74x74":
+                for k in "12":
+                    if not g(new, f"/{k}S"):
+                        s[int(k) - 1] = True
+                    elif not g(new, f"/{k}R"):
+                        s[int(k) - 1] = False
+                    elif rise(f"{k}C"):
+                        s[int(k) - 1] = g(old, f"{k}D")
+            elif t == "74HCT646":
+                for x, (clk, side) in enumerate((("CPAB", "A"), ("CPBA", "B"))):
+                    if rise(clk):
+                        s[x] = [g(old, f"{side}{k}") for k in range(8)]
+            elif t in ("AS6C4008", "SRAM28"):
+                if not g(old, "/CE") and not g(old, "/WE") and (g(new, "/CE") or g(new, "/WE")):
+                    s[self._adr(r, q, old)] = sum(g(old, f"DQ{k}") << k for k in range(8))
+            elif t == "RTC72421":
+                if not g(old, "/CS0") and not g(old, "/WR") and (g(new, "/CS0") or g(new, "/WR")):
+                    s[sum(g(old, f"A{k}") << k for k in range(4))] = sum(g(old, f"D{k}") << k for k in range(4))
+            elif t == "U855":
+                # simplified: a data write to port B reaches the pins (mode 3, outputs); no write strobe at the U855: /RD = H
+                if not g(old, "/CE") and not g(old, "/IORQ") and g(old, "/RD") and g(new, "/IORQ") and g(old, "/M1") and g(old, "B/A") and not g(old, "C/D"):
+                    s["B"] = sum(g(old, f"D{k}") << k for k in range(8))
+            elif t.startswith("GAL_"):
+                gg = self.gals[r]
+                if s and not old[self.net[r, "1"]] and new[self.net[r, "1"]]:
+                    self.st[r] = gg.clock(self._gv(r, gg, old), s)
+            self.ver[r] += before is None or repr(self.st[r]) != before
+        x = "X3"
+        if not self._l(old, x, 23) and self._l(new, x, 23):
+            cs = 0 if not self._l(old, x, 37) else 1 if not self._l(old, x, 38) else None
+            a = self._l(old, x, 35) | self._l(old, x, 33) << 1 | self._l(old, x, 36) << 2
+            self.ide[cs, a] = sum(self._l(old, x, p) << k for k, p in enumerate(IDE_D))
+
+    def _l(self, v, ref, p):
+        return v[self.net[ref, str(p)]]
+
+    def settle(self, check=True):
+        same = 0
+        for _ in range(200):
+            st = sum(self.ver.values())
+            new = self._step()
+            self._edges(self.v, new)
+            done = new == self.v and st == sum(self.ver.values())
+            self.v = new
+            same = same + 1 if done else 0
+            if same == 2:
+                break
+        else:
+            raise Conflict("does not settle")
+        if check and self.busy:
+            raise Conflict(str(self.busy))
+
+    # ---------------------------------------------------------------- U880 (pins of X1)
+    IDLE = dict(WR=1, RD=1, MREQ=1, IORQ=1, M1=1, RFSH=1, RESET=1, TAKT=1, IODI=1, IEI=0)
+
+    def u880(self, **k):
+        self.drive("X1", {X1[n]: lv for n, lv in k.items()})
+        self.settle()
+
+    def _bus(self, req, adr, data=None):
+        self.u880(**{f"A{i}": adr >> i & 1 for i in range(16)})
+        w = {} if data is None else {f"D{i}": data >> i & 1 for i in range(8)}
+        self.u880(**w)
+        self.u880(**{req: 0, "WR" if data is not None else "RD": 0})
+        got = sum(self.x1(f"D{i}") << i for i in range(8))
+        self.rdy = not self.x1("RDY")
+        self.u880(**{"WR" if data is not None else "RD": 1, req: 1})
+        self.u880(**{f"D{i}": None for i in range(8)})
+        return got
+
+    def out(self, port, data, b=0):
+        self._bus("IORQ", port | b << 8, data)
+
+    def inp(self, port, b=0):
+        return self._bus("IORQ", port | b << 8)
+
+    def poke(self, adr, data):
+        self._bus("MREQ", adr, data)
+
+    def peek(self, adr):
+        return self._bus("MREQ", adr)
+
+    def m1(self):
+        self.u880(M1=0)
+        self.u880(M1=1)
+
+    # ---------------------------------------------------------------- U8001 (pin numbers)
+    def z(self, st, seg, adr, data=None, byte=False, normal=False, mreq=True):
+        """One bus cycle; returns the 16 bit read, checks nothing.  data None = read."""
+        r, rd = self.cpuref, data is None
+        c = CPU
+        lv = {p: st >> i & 1 for i, p in enumerate(c["ST"])}
+        lv.update({p: seg >> i & 1 for i, p in enumerate(c["SN"])})
+        lv.update({p: adr >> i & 1 for i, p in enumerate(c["AD"])})
+        lv.update({c["RW"]: rd, c["NS"]: normal, c["BW"]: byte, c["DS"]: 1, c["MREQ"]: 1, c["AS"]: 0})
+        self.drive(r, lv)
+        self.settle()
+        self.drive(r, {c["AS"]: 1})
+        self.settle()
+        self.drive(r, {c["MREQ"]: not mreq})
+        self.settle()
+        self.clk()
+        ad = {p: None if rd else data >> i & 1 for i, p in enumerate(c["AD"])}
+        self.drive(r, ad)
+        self.settle()
+        self.drive(r, {c["DS"]: 0})
+        self.settle()
+        got = sum(self.pin(r, p) << i for i, p in enumerate(c["AD"]))
+        self.drive(r, {c["DS"]: 1})
+        self.settle()
+        self.drive(r, {c["MREQ"]: 1})
+        self.settle()
+        self.clk()
+        return got
+
+    def clk(self):
+        """One full CPU clock from the oscillator pin."""
+        osc = next(r for r, q in self.b.parts.items() if q.typ.name == "OSC14")
+        for _ in range(4):
+            for lv in (1, 0):
+                self.drive(osc, {8: lv})
+                self.settle()
+
+    def mapreg(self, v):
+        self.z(3, 0, 0, v, mreq=False)
+
+    def start16(self):
+        """RESET16 = 0, /TRQ8 = 1: the U8001 gets the card."""
+        c = CPU
+        self.drive(self.cpuref, {c["BUSACK"]: 1, c["MO"]: 1, c["DS"]: 1, c["AS"]: 1, c["MREQ"]: 1, c["RW"]: 1, c["NS"]: 0, c["BW"]: 0,
+                                 **{p: 0 for k in ("ST", "SN", "AD") for p in c[k]}})
+        self.out(0xA9, 0b11101011)
+        for _ in range(3):
+            self.clk()
+
+    def stop16(self):
+        self.drive(self.cpuref, {p: None for k in CPU.values() for p in (k if isinstance(k, tuple) else (k,))})
+        self.out(0xA9, 0b11111011)
+        self.m1()
+
+
+@pytest.fixture
+def s():
+    x = Sim()
+    x.u880(**Sim.IDLE)
+    x.u880(RESET=0)
+    x.u880(RESET=1)
+    x.m1()
+    x.clk()
+    return x
+
+
+def window(s, seg, adr):
+    """Open page adr >> 12 of the U880 for the board cell (seg, adr): the attributes are written inverted (0 = enabled)."""
+    page = 0x4 | (adr >> 12 & 3)
+    s.out(0xB0, seg >> 2)
+    s.out(0xAF, (~adr >> 14 & 3) << 2, b=page << 4)
+    s.out(0xA9, 0b11111000 | seg & 3)
+    return page << 12 | (adr & 0xFFF)
+
+
+def test_parts_and_nets():
+    b = netzliste.bau()
+    ics = [p for p in b.parts.values() if p.ref[0] == "U"]
+    assert [sum(p.block == k for p in ics) for k in "KZI"] == [18, 25, 4]
+    assert all(len(v) > 1 for v in b.nets().values())
+    assert {n for n in b.gals.values()} == {p.stem for p in gal.GAL.glob("*.pld")} - {"mode_diag"}
+    run, diag = gal.lade("mode"), gal.lade("mode_diag")          # same socket: a wire on the board has the same name in both
+    for p, (x, y) in enumerate(zip(run.pins, diag.pins), 1):
+        assert x == y or "NC" in (x, y) or {x, y} & netzliste.GAL_OPEN, p
+
+
+def test_every_input_has_a_source_and_no_two_outputs_meet():
+    b = netzliste.bau()
+    for net, pins in b.nets().items():
+        types = [b.parts[r].typ.pins[p][1] for r, p in pins]
+        assert types.count("output") <= 1, net
+        if "output" in types:
+            assert "tri_state" not in types, net
+        if "input" in types and net not in (netzliste.VCC, netzliste.GND):
+            assert set(types) - {"input"}, net
+
+
+# ---- parts without a function in the simulation: compared with tables written from the data sheets and the bus standards
+ATA = {1: "NRST", 20: "IDE20", 21: "DMARQ", 23: "NIOWR", 25: "NIORD", 27: "IORDY", 29: "NDMACK", 31: None, 32: None, 33: "AB1", 34: None,
+       35: "AB0", 36: "AB2", 37: "NCS0", 38: "NCS1", 39: "NDASP", **{p: f"IDED{i}" for i, p in enumerate(IDE_D)},
+       **{p: "GND" for p in (2, 19, 22, 24, 26, 28, 30, 40)}}
+RESISTORS = [("33", "CLKQ", "CLK"), ("1k", "+5V", "IORDY"), ("5k6", "DMARQ", "GND"), ("10k", "+5V", "NDMACK"), ("10k", "IDED7", "GND"),
+             *[("33", f"IDB{i}", f"IDED{i}") for i in range(16)],
+             *[("1k5", "+5V", "LED_" + n) for n in ("5V", "8BIT", "RUN", "INT", "SEGT", "HDD")], ("2k7", "+5V", "LED_RAMEIN"),
+             ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU"), ("470", "+5V", "LED_CASE")]
+PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS NDS NMREQ16 RW NWAIT16 NSEGT NMDI NIODI".split()
+         + [f"BD{i}" for i in range(16)],
+         ("10k", "GND"): "INT16 NS TREN LA0 LA12 LA13 LA14 LA15".split(), ("4k7", "+5V"): [f"KD{i}" for i in range(8)]}
+DIODES = [("GND", "LED_5V"), ("M8LED", "LED_8BIT"), ("NRAMEN", "LED_RAMEIN"), ("GND", "LED_TEST"), ("NLEDRUN", "LED_RUN"), ("NVIREQ", "LED_INT"),
+          ("GND", "LED_MMU"), ("NSEGT", "LED_SEGT"), ("NDASP", "LED_HDD"), ("VRTC", "+5V"), ("VRTC", "VBAT")]          # (cathode, anode)
+JUMPERS = [("X1_NIEI", "NIEI", "X2_NIEI1"), ("X1_NIEO", "NIEO", "X2_NIEO1"), ("X1_NIEI", "X1_NIEO"), ("X2_NIEI1", "X2_NIEO1"), ("X1_NBAI", "X1_NBAO"),
+           ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20")]
+
+
+def _of(b, *types):
+    return [p for p in b.parts.values() if p.typ.name in types]
+
+
+def _nets(p):
+    return tuple(p.nets[k] for k in sorted(p.nets, key=int))
+
+
+def test_supply_of_every_part():
+    b = netzliste.bau()
+    for p in _of(b, "C", "CP"):
+        assert _nets(p) == ({"C601": "IDE5V", "C602": "IDE12V"}.get(p.ref, "+5V"), "GND"), p.ref     # CP: pin 1 = plus
+    blocked = [p.text for p in _of(b, "C")]
+    for p in b.parts.values():
+        for n, (name, kind) in p.typ.pins.items():
+            if kind == "power_in":
+                assert p.nets[n] == ("GND" if name == "GND" else "VRTC" if p.typ.name == "RTC72421" else "+5V"), (p.ref, n)
+        assert p.ref[0] != "U" or p.ref in blocked, p.ref        # one 100 nF for each chip
+
+
+def test_passive_parts():
+    b = netzliste.bau()
+    assert sorted((p.value, *sorted(_nets(p))) for p in _of(b, "R")) == sorted((v, *sorted(n)) for v, *n in RESISTORS)
+    pulls = {}
+    for p in _of(b, "RN9"):
+        common, *rest = _nets(p)
+        pulls.setdefault((p.value, common), []).extend(rest)
+    assert {k: sorted(v) for k, v in pulls.items()} == {k: sorted(v) for k, v in PULLS.items()}
+    assert sorted(_nets(p) for p in _of(b, "D", "LED")) == sorted(DIODES)
+    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP2x2")) == sorted(JUMPERS)
+    assert [_nets(p) for p in _of(b, "BAT")] == [("VBAT", "GND")]
+    assert sorted((p.value, *_nets(p)) for p in _of(b, "TP")) == [("+5V", "+5V"), ("CLK", "CLK"), ("GND", "GND"), ("GND", "GND"), ("NRST", "NRST")]
+
+
+def test_plugs():
+    b = netzliste.bau()
+    assert {int(p): n for p, n in b.parts["X3"].nets.items()} == ATA
+    low = {"WR", "RD", "MREQ", "IORQ", "M1", "RFSH", "RESET", "RDY"}
+    want = {p: f"DB{n[1:]}" if n[0] == "D" else f"AB{n[1:]}" if n[0] == "A" else "NRST" if n == "RESET" else "N" + n if n in low
+            else n if n == "TAKT" else "X1_N" + n for n, p in X1.items()}
+    want.update({"C27": "X1_NBAI", "A27": "X1_NBAO", "A29": "+5V", "C29": "+5V", "A28": "P12V", "C28": "P12V", **{p: "GND" for p in ("A1", "A2", "C1", "C2", "C21", "C22")}})
+    assert {p: n for p, n in b.parts["X1"].nets.items() if n} == want
+    assert {p: n for p, n in b.parts["X2"].nets.items() if n} == {
+        "A1": "+5V", "C1": "+5V", "A17": "X2_A17", "C17": "X2_C17", "C26": "X2_NIEI1", "A26": "X2_NIEO1", **{p: "GND" for p in ("A28", "A29", "C28", "C29")}}
+
+
+def test_drive_supply():
+    """Plug X4 as on a 3.5 inch floppy drive; both voltages only behind their fuse, F602 alone switches +12 V."""
+    b = netzliste.bau()
+    at = {n: sorted(v) for n, v in b.nets().items()}
+    assert _nets(b.parts["X4"]) == ("IDE5V", "GND", "GND", "IDE12V")
+    assert _nets(b.parts["F601"]) == ("+5V", "IDE5V") and _nets(b.parts["F602"]) == ("P12V", "IDE12V")
+    assert at["P12V"] == [("F602", "1"), ("X1", "A28"), ("X1", "C28")]
+    assert at["IDE12V"] == [("C602", "1"), ("F602", "2"), ("X4", "4")]
+    assert at["IDE5V"] == [("C601", "1"), ("F601", "2"), ("JP601", "1"), ("X4", "1")]
+    assert {r: b.parts[r].value for r in ("F601", "F602", "C601", "C602")} == {"F601": "T2A", "F602": "T2A", "C601": "47u/16V", "C602": "47u/25V"}
+    assert _nets(b.parts["X5"]) == ("LED_CASE", "NDASP")         # anode, cathode of the LED at the cabinet
+    assert all("Horizontal" in b.parts[r].typ.fp for r in ("X3", "X4", "X5", "D701"))
+
+
+def test_straps():
+    """Inputs with a fixed level, and the register number of the clock chip: a wrong strap can work by chance in the simulation."""
+    b = netzliste.bau()
+    for ref, want in {"U203": {"A14/NC": "GND", "A13/CS2": "+5V", "/CE": "GND", "/OE": "GND", **{f"A{k}": "GND" for k in range(4, 13)}},
+                      "U505": {"A14/NC": "GND", "A13/CS2": "+5V", "/CE": "GND"}, "U506": {"A14/NC": "GND", "A13/CS2": "+5V", "/CE": "GND"},
+                      "U602": {"SBA": "GND", "CPBA": "GND"}, "U603": {"CPAB": "GND", "SAB": "GND", "SBA": "+5V"},
+                      "U401": {"/NMI": "+5V", "/STOP": "NSTOP", "CLK": "CLK", "/MI": "NTRQ8"},
+                      "U604": {"ALE": "+5V", "CS1": "+5V", **{f"A{k}": f"AB{8 + k}" for k in range(4)},
+                               **{f"D{k}": f"KD{k}" for k in range(4)}}}.items():
+        p = b.parts[ref]
+        assert {n: p.nets[p.typ.num[n]] for n in want} == want, ref
+
+
+def test_segment_modes_and_stop(s):
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)
+    for seg in range(4):
+        s.z(8, seg, 0x40, 0x1110 + seg)
+    for seg in range(4):                                         # mode 0: segment = A33 bits 5, 6
+        s.z(2, 0, 0x80, seg << 5, mreq=False)
+        assert s.z(8, 3 - seg, 0x40) == 0x1110 + seg
+    for b6 in (0x80, 0xA0):                                      # mode 1: segment = N/S, INSTR; A33 bit 5 has no effect
+        s.z(2, 0, 0x80, b6, mreq=False)
+        for normal in (False, True):
+            for st in (8, 12):
+                assert s.z(st, 0, 0x40, normal=normal) == 0x1110 + 2 * normal + (st == 12)
+    assert s.cpu(CPU["STOP"])
+    s.out(0xA9, 0b11100011)
+    assert not s.cpu(CPU["STOP"])
+
+
+@pytest.mark.parametrize("crossed", [False, True])
+def test_memory_disable_chain(crossed):
+    """/MDI from the Koppelbus switches the window off and is passed on as /MDO; JP109 exchanges the two contacts."""
+    s = Sim(mdi_crossed=crossed)
+    s.u880(**Sim.IDLE)
+    s.u880(RESET=0)
+    s.u880(RESET=1)
+    s.m1()
+    s.clk()
+    mdi, mdo = ("C17", "A17") if crossed else ("A17", "C17")
+    a = window(s, 0, 0x123)
+    s.poke(a, 0x5A)
+    s.u880(**{f"A{i}": a >> i & 1 for i in range(16)})
+    assert not s.x1("MEMDI") and not s.pin("X2", mdo)            # window open: RAM of the computer off, next card off
+    s.drive("X2", {mdi: 0})
+    s.poke(a, 0xA5)
+    assert not s.rdy and s.x1("MEMDI") and not s.pin("X2", mdo)
+    s.drive("X2", {mdi: 1})
+    s.settle()
+    assert s.peek(a) == 0x5A and s.rdy
+    s.u880(**{f"A{i}": 0 for i in range(16)})
+    s.out(0xA9, 0b11111100)                                      # /RAMEN = 1: no window
+    assert s.x1("MEMDI") and s.pin("X2", mdo)
+
+
+def test_u880_window_reaches_every_segment(s):
+    rnd, cells = random.Random(1), {}
+    for seg in range(16):
+        for bit in (0, 1, seg % 12, 12 + seg % 4):
+            cells[seg, 1 << bit ^ rnd.randrange(2)] = rnd.randrange(256)
+    for a in [0] + [1 << k for k in range(1, 20)]:               # both chips: a stuck or missing address line folds two of these cells
+        for k in (0, 1):
+            cells[a >> 16, a & 0xFFFF | k] = len(cells)
+    for (seg, adr), v in cells.items():
+        a = window(s, seg, adr)
+        s.poke(a, v)
+        assert s.rdy and not s.x1("MEMDI")
+    for (seg, adr), v in cells.items():
+        assert s.peek(window(s, seg, adr)) == v, (seg, hex(adr))
+    ram = [r for r, q in s.b.parts.items() if q.typ.name == "AS6C4008"]
+    assert sum(len(s.st[r]) for r in ram) == len(cells)          # no two cells share a place
+
+
+def test_attributes_protect_and_read_back(s):
+    for page in range(16):
+        s.out(0xAF, page, b=page << 4)
+    for page in range(16):
+        assert s.inp(0xAF, b=page << 4) == 0xF0 | page ^ 0xF
+    a = window(s, 0, 0x123)
+    s.poke(a, 0x5A)
+    s.out(0xAF, 0b1110, b=a >> 8)                                # page enabled, WE off
+    s.poke(a, 0xA5)
+    assert s.peek(a) == 0x5A
+
+
+def test_latch_b0(s):
+    for v in (0, 1, 2, 3):
+        s.out(0xB0, v)
+        assert s.inp(0xB0) == 0xFC | v
+    s.out(0xB0, 0x80)
+    assert s.v["TESTLED"]
+
+
+def test_both_processors_see_the_same_cells(s):
+    rnd, cells = random.Random(2), {}
+    for seg in range(16):
+        for _ in range(3):
+            cells[seg, rnd.randrange(65536)] = rnd.randrange(256)
+    for (seg, adr), v in cells.items():
+        s.poke(window(s, seg, adr), v)
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)                         # A33: segment mode 2
+    for (seg, adr), v in cells.items():
+        got = s.z(8, seg, adr, byte=True)
+        assert (got if adr & 1 else got >> 8) & 0xFF == v
+    words = {(seg, rnd.randrange(32768) * 2): rnd.randrange(65536) for seg in range(16)}
+    for (seg, adr), w in words.items():
+        s.z(8, seg, adr, w)
+        s.z(8, seg, adr ^ 0x8000 | 1, 0xEEEE, byte=True)        # a byte write must leave the neighbour alone
+    for (seg, adr), w in words.items():
+        assert s.z(8, seg, adr) == w
+    s.stop16()
+    for (seg, adr), w in words.items():
+        assert s.peek(window(s, seg, adr)) == w >> 8 and s.peek(window(s, seg, adr + 1)) == w & 0xFF
+
+
+def test_status_vector_and_interrupts(s):
+    s.start16()
+    s.out(0xAC, 0xC3)
+    assert s.cpu(CPU["VI"])
+    s.out(0xAD, 0x5A)
+    assert not s.cpu(CPU["VI"]) and not s.inp(0xA8) & 8
+    assert s.z(2, 0, 0x80, mreq=False) >> 8 == 0xC3
+    assert s.z(7, 0, 0, mreq=False) == 0xC35A
+    assert s.cpu(CPU["VI"]) and s.inp(0xA8) & 8
+    for v in [1 << i for i in range(8)] + [0xFF ^ 1 << i for i in range(8)]:
+        s.out(0xAC, v)
+        s.out(0xAD, v ^ 0xFF)
+        assert s.z(2, 0, 0x80, mreq=False) >> 8 == v
+        assert s.z(7, 0, 0, mreq=False) == v << 8 | v ^ 0xFF
+        s.z(2, 0, 0x80, v << 8, mreq=False)
+        assert s.inp(0xAE) == v
+    for v in (0x01, 0x02, 0x04, 0x10, 0x00, 0x17, 0x16, 0x15, 0x13, 0x07):
+        s.z(2, 0, 0x80, 0x9600 | v, mreq=False)
+        assert s.inp(0xAE) == 0x96
+        assert s.inp(0xA8) == v | 8 | 0x00                       # A3 = /VI = 1; system mode, 16 bit, TREN = 0
+    s.z(9, 0, 0x100, 0, normal=True)
+    assert s.inp(0xA8) & 0x20
+
+
+def test_mode_switch(s):
+    assert s.inp(0xA8) & 0x40
+    s.start16()
+    assert not s.inp(0xA8) & 0x40 and s.cpu(CPU["RESET"])
+    s.out(0xA9, 0b11001011)                                      # /TRQ8 = 0
+    assert not s.cpu(CPU["MI"]) and s.cpu(CPU["BUSREQ"])
+    s.drive(s.cpuref, {CPU["MO"]: 0})
+    s.settle()
+    assert not s.cpu(CPU["BUSREQ"]) and s.inp(0xA8) & 0x80
+    s.drive(s.cpuref, {CPU["BUSACK"]: 0, **{p: None for k in ("AD", "ST", "SN") for p in CPU[k]},
+                       **{CPU[k]: None for k in ("AS", "DS", "MREQ", "RW", "NS", "BW")}})
+    s.settle()
+    s.m1()
+    assert s.inp(0xA8) & 0x40
+
+
+def test_mapper_and_protection(s):
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)
+    rnd = random.Random(3)
+    entries = {}
+    for ctx in (0, 5, 15):
+        s.mapreg(ctx)
+        for ins in (0, 1):
+            for seg, page in ((0, 0), (3, 9), (9, 15)):
+                phys = rnd.randrange(1, 256)
+                entries[ctx, ins, seg, page] = phys
+                s.z(8, 0x40 | seg, page << 12 | ins << 11, phys << 8 | 0x03)
+                assert s.z(8, 0x40 | seg, page << 12 | ins << 11) == phys << 8 | 0x03
+    for w in [1 << i for i in range(16)] + [0xFFFF ^ 1 << i for i in range(16)]:                # every bit of both tables, unused ones too
+        s.z(8, 0x41, 0x7000, w)
+        s.z(8, 0x42, 0x8000, w ^ 0xFFFF)
+        assert s.z(8, 0x41, 0x7000) == w
+    index = [0] + [1 << i for i in range(13)]                    # context, I/D, segment, page: every line of the table memories
+    for k in (0, 1):
+        for i, n in enumerate(index):
+            s.mapreg(n >> 9)
+            a = 0x40 | n >> 4 & 15, (n & 15) << 12 | (n >> 8 & 1) << 11
+            if not k:
+                s.z(8, *a, i * 0x1111 ^ 0x00FF)
+            else:
+                assert s.z(8, *a) == i * 0x1111 ^ 0x00FF
+    for (ctx, ins, seg, page), phys in entries.items():
+        s.mapreg(ctx)
+        s.z(8, 0x40 | seg, page << 12 | ins << 11, phys << 8 | 0x03)
+    for (ctx, ins, seg, page), phys in entries.items():
+        w = rnd.randrange(65536)
+        s.mapreg(ctx)
+        s.z(8, phys >> 4, (phys & 15) << 12 | 0x246, w)          # system mode: unmapped
+        s.mapreg(0x50 | ctx)
+        assert s.z(12 if ins else 8, seg, page << 12 | 0x246, normal=True) == w
+        assert s.cpu(CPU["SEGT"])
+    ctx, ins, seg, page = 5, 0, 3, 9
+    phys = entries[ctx, ins, seg, page]
+    s.mapreg(ctx)
+    s.z(8, 0x40 | seg, page << 12, phys << 8 | 0x01)             # valid, not writable
+    s.z(8, phys >> 4, (phys & 15) << 12, 0x1111)
+    s.mapreg(0x50 | ctx)
+    s.z(8, seg, page << 12, 0x2222, normal=True)
+    assert not s.cpu(CPU["SEGT"]) and s.inp(0xB0) == 0xF4       # bit 3 = /SEGT
+    assert s.z(3, 0, 0, mreq=False) == 1 << 11 | 0 << 9 | 1 << 8 | seg << 4 | page
+    s.z(4, 0, 0, mreq=False)
+    assert s.cpu(CPU["SEGT"])
+    assert s.z(8, phys >> 4, (phys & 15) << 12) == 0x1111       # the write was suppressed
+
+
+def test_fault_word(s):
+    """Every bit of the fault word: one violation for each address line, with changing protection, direction and space."""
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)
+    for i, n in enumerate([0, 255] + [1 << k for k in range(8)] + [255 ^ 1 << k for k in range(8)]):
+        seg, page, prot, rd, ins = n >> 4, n & 15, (0, 1, 2, 4, 5, 6)[i % 6], i // 6 % 2, i // 2 % 2
+        rd = rd and not prot & 1                                 # reading a valid page is no violation
+        s.mapreg(0)
+        s.z(8, 0x40 | seg, page << 12 | ins << 11, 0x1200 | prot)
+        s.mapreg(0x50)
+        s.z(12 if ins else 8, seg, page << 12, None if rd else 0x5555, normal=True)
+        assert not s.cpu(CPU["SEGT"]), i
+        assert s.z(3, 0, 0, mreq=False) == prot << 11 | ins << 10 | bool(rd) << 9 | 1 << 8 | n, i
+        s.z(4, 0, 0, mreq=False)
+        assert s.cpu(CPU["SEGT"])
+    s.mapreg(0)
+    for page, prot in ((1, 0), (2, 0), (3, 7)):
+        s.z(8, 0x40, page << 12, 0x1200 | prot)
+    s.mapreg(0x50)
+    for page, latched in ((1, 1), (2, 2), (3, 2)):               # the last violation wins, a pure warning does not reload while SEGT waits
+        s.z(8, 0, page << 12, normal=True)
+        assert not s.cpu(CPU["SEGT"]) and s.z(3, 0, 0, mreq=False) & 0xFF == latched
+
+
+def test_step_mode_wait():
+    s = Sim(mode="mode_diag")
+    s.u880(**Sim.IDLE)
+    s.u880(RESET=0)
+    s.u880(RESET=1)
+    s.m1()
+    s.start16()
+    r = s.cpuref
+    s.drive(r, {**{p: 8 >> i & 1 for i, p in enumerate(CPU["ST"])}, CPU["DS"]: 0, **{p: None for p in CPU["AD"]}})
+    s.settle()
+    s.clk()
+    assert not s.cpu(CPU["WAIT"]) and not s.inp(0xB0) & 4
+    s.out(0xB0, 4)
+    s.clk()
+    assert s.cpu(CPU["WAIT"])
+
+
+def test_gide_and_rtc(s):
+    for r in range(16):
+        s.out(0xD5, r ^ 0xA, b=r)
+    for r in range(16):
+        assert s.inp(0xD5, b=r) & 15 == r ^ 0xA
+    for reg in range(1, 8):
+        s.out(0xD8 + reg, 0x30 + reg)
+        assert s.ide[0, reg] & 0xFF == 0x30 + reg
+        assert s.inp(0xD8 + reg) == 0x30 + reg
+    s.out(0xD6, 0x77)
+    assert s.ide[1, 6] & 0xFF == 0x77
+    for w in [0x1234] + [1 << i for i in range(16)]:
+        s.ide[0, 0] = w
+        assert (s.inp(0xD8), s.inp(0xD8)) == (w & 0xFF, w >> 8)
+        s.out(0xD8, ~w & 0xFF)
+        s.out(0xD8, ~w >> 8 & 0xFF)
+        assert s.ide[0, 0] == ~w & 0xFFFF
+
+
+def test_board_is_silent_on_foreign_ports(s):
+    for port in range(256):
+        if port >> 3 == 0xA8 >> 3 or port == 0xB0 or port >> 4 == 0xD:
+            continue
+        s.u880(**{f"D{i}": 0 for i in range(8)})                 # a foreign card drives the bus
+        assert s.inp(port) is not None
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_simulation_finds_swapped_wires(seed):
+    """Effectiveness: exchange two signal pins of one chip; at least one of the tests above must fail."""
+    rnd = random.Random(seed)
+    b = netzliste.bau()
+    p = rnd.choice([q for q in b.parts.values() if q.typ.name in ("74x245", "74x573", "74x574", "74x273", "74HCT646")])
+    x, y = rnd.sample([k for k, n in p.nets.items() if n not in (None, "+5V", "GND")], 2)
+    p.nets[x], p.nets[y] = p.nets[y], p.nets[x]
+    checks = [test_segment_modes_and_stop, test_u880_window_reaches_every_segment, test_latch_b0, test_status_vector_and_interrupts, test_gide_and_rtc,
+              test_both_processors_see_the_same_cells, test_mapper_and_protection]
+    for c in checks:
+        try:
+            t = Sim(b)
+            t.u880(**Sim.IDLE)
+            t.u880(RESET=0)
+            t.u880(RESET=1)
+            t.m1()
+            t.clk()
+            c(t)
+        except (AssertionError, Conflict, KeyError):
+            return
+    pytest.fail(f"{p.ref} {p.text}: pins {x}, {y} exchanged, not noticed")
+
+
+def test_schematic_files_are_up_to_date():
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/em1024/schaltplan.py"), "pruefen"], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_gal_pins_match_the_sources():
+    b = netzliste.bau()
+    netzliste.pruefe_gals(b)
+    assert sorted(b.gals.values()) == sorted({p.stem for p in gal.GAL.glob("*.pld")} - {"mode_diag"})
+    for ref, name in b.gals.items():
+        assert b.parts[ref].typ.name == "GAL_" + name.upper()
+
+
+def _node(ref, pin):
+    return r'\n      \(node \(ref "%s"\) \(pin "%s"\)[^\n]*?\)\)(?=\)*\n)' % (ref, pin)
+
+
+def _break(old, new, count=1):
+    def f(text):
+        out, n = re.subn(old, new, text, count=count)
+        assert n, old
+        return out
+    return f
+
+
+def _move(ref, pin, net):
+    """Put a node into another net as well."""
+    def f(text):
+        node = re.search(_node(ref, pin), text)[0]
+        return _break(r'\(net \(code "\d+"\) \(name "%s"\) \(class "Default"\)' % net, lambda m: m[0] + node)(text)
+    return f
+
+
+def _gal_direction(text):
+    """Output of the port decoder declared as input, in the libpart and in the node."""
+    i = text.index('(libpart (lib "em1024") (part "GAL_IODEC")')
+    text = text[:i] + _break(r'(\(num "14"\) \(name "[^"]*"\) \(type )"\w+"', r'\1"input"')(text[i:])
+    return _break(r'(\(ref "U101"\) \(pin "14"\) \(pinfunction "[^"]*"\)) \(pintype "[^"]*"\)', r'\1 (pintype "input")')(text)
+
+
+BAD = {
+    "unknown part": (_break(r'\(ref "U103"\) \(pin "2"\)', '(ref "U999") (pin "2")'), "unknown part U999"),
+    "unknown pin": (_break(r'\(ref "U103"\) \(pin "2"\)', '(ref "U103") (pin "99")'), "U103 .*has no pin 99"),
+    "pin in two nets": (_move("U103", "2", "KD0"), "U103 pin 2 is in two nets"),
+    "pin in no net": (_break(_node("U103", "2"), ""), r"U103 \(74x245\): pin 2 in no net"),
+    "duplicate reference": (_break(r'\(comp \(ref "U103"\)', '(comp (ref "U101")'), "U101: duplicate reference"),
+    "missing libpart": (_break(r'\(libsource \(lib "em1024"\) \(part "74x245"\)', '(libsource (lib "em1024") (part "74x999")'),
+                        "U103: libpart 74x999 missing"),
+    "misspelled net": (_break(r'\(name "TAKT"\)', '(name "TAKT_")(class "x"))(net (name "TAKT")'), "net TAKT"),
+    "swapped pin numbers": (_break(r'\(ref "U103"\) \(pin "2"\)', '(ref "U103") (pin "3")'), "U103 pin 3 is A1, the node says A0"),
+    "GAL net": (_break(r'\(name "DIR11"\) \(class', '(name "DIR12") (class'), r"U102 pin \d+ \(kctl.pld: DIR11\): net DIR12, expected DIR11"),
+    "GAL direction": (_gal_direction, "U101 pin 14 .*pin type input"),
+    "syntax": (lambda t: t[:-3], "never closed"),
+}
+
+
+@pytest.mark.parametrize("case", BAD)
+def test_bad_netlist_is_rejected(case, tmp_path):
+    spoil, message = BAD[case]
+    text = spoil(netzliste.NETZ.read_text(encoding="ascii"))
+    bad = tmp_path / "bad.net"
+    bad.write_text(text, encoding="ascii")
+    with pytest.raises(netzliste.Error, match=message):
+        netzliste.bau(bad)
+
+
+def test_part_view():
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/em1024/netzliste.py"), "zeigen", "U103"], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.startswith("U103  74ABT245") and len(r.stdout.splitlines()) == 21
+    assert any(l.split() == ["19", "/OE", "input", "GND"] for l in r.stdout.splitlines())
+
+
+def test_netlist_stamps_link_to_the_schematic():
+    """The tstamps of the netlist are the symbol uuids of the generated schematic, so Pcbnew can match the footprints."""
+    text = netzliste.NETZ.read_text(encoding="ascii")
+    stamps = dict(re.findall(r'\(comp \(ref "([^"]+)"\).*?\(tstamps ((?:"[0-9a-f-]{36}" ?)+)\)\)', text, re.S))
+    assert set(stamps) == set(netzliste.bau().parts)
+    for ref, s in stamps.items():
+        got = s.replace('"', "").split()
+        assert sorted(got) == sorted(schaltplan.uid("part", ref, k) for k in range(1, len(got) + 1)), ref
