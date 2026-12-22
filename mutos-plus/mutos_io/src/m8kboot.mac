@@ -34,6 +34,7 @@
 	CSEG
 BDOS	EQU	5
 FCB	EQU	5CH		; (not used: own FCBs below, the command tail must stay intact)
+MAXCAP	EQU	4		; highest capability digit the embedded mutoscpa knows: raise it with the digit in kernel/plus/low.s
 TAIL	EQU	80H		; command line: length byte, then the text
 IMGSRC	EQU	0680H		; embedded image: file offset IMGSRC-100H, a record boundary (appended by build.py)
 IMGLEN	EQU	3968H		; length of the image (build.abbild()), 14696 bytes
@@ -68,7 +69,9 @@ START:	JP	INIT		; the patch block below must sit at file offset 128 (address 018
 ; The space between this jump and the patch block holds the kernel check (plan 54c K9.3/K9.4: GETID, CHKPAT and their data).
 ; It must end at 0180H: M80 takes a negative DEFS below as a step back and the patch block would overlay the code (build.py --check).
 ; --- GETID: the first piece of the kernel is at BUF: read the identification string at KENNAD (plan 54c K9.3), no search.  Kernel
-; text "MUTOS-PLUS <version> <capability digit>",0 : KCAP := the digit if the prefix and a NUL within 24 bytes are there, else 0.
+; text "MUTOS-PLUS <version> <capability digit>",0 .  No prefix: original kernel, KCAP stays 0.  Prefix there: KCAP := the digit;
+; the kernel is refused (TOONEW) if there is no NUL within the 24 bytes or the character before it is not 1..MAXCAP (a kernel
+; that needs more than the embedded mutoscpa knows, or a broken string; it must not pass as an original kernel).
 ; Called for the first piece only; C is preserved.  A file shorter than 0280H bytes would show stale buffer bytes (never a real kernel).
 GETID:	PUSH	BC
 	LD	HL,BUF+KENNAD
@@ -83,13 +86,14 @@ GIPRE:	LD	A,(DE)
 	LD	BC,13		; the rest of the 24 bytes: find the NUL
 	XOR	A
 	CPIR
-	JR	NZ,GIEND
+	JP	NZ,TOONEW
 	DEC	HL		; HL = NUL
 	DEC	HL
 	LD	A,(HL)		; last character before the NUL = capability digit
-	SUB	'0'
-	CP	10
-	JR	NC,GIEND
+	SUB	'1'
+	CP	MAXCAP		; '1'..MAXCAP -> 0..MAXCAP-1
+	JP	NC,TOONEW
+	INC	A
 	LD	(KCAP),A
 GIEND:	POP	BC
 	RET
@@ -229,31 +233,29 @@ INIT:	LD	HL,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call (the BIO
 	DEC	HL
 	DEC	HL
 	LD	(BIOSLO),HL
-	LD	HL,0		; MODEK, NEEDM, KCAP, PAT2, SWPOK := 0 (adjacent cells)
-	LD	(MODEK),HL
-	LD	(MODEK+2),HL
-	LD	(MODEK+3),HL
-	LD	A,(TAIL)	; command tail: any 'K' selects kernel-only mode
-	LD	B,A
-	LD	HL,TAIL+1
-TAILLP:	LD	A,B
-	OR	A
-	JR	Z,TAILEN
-	LD	A,(HL)
+	LD	HL,MODEK	; MODEK, NEEDM, KCAP, SWPOK, PAT2 := 0 (adjacent cells)
+	LD	BC,0500H
+CLRCEL:	LD	(HL),C
+	INC	HL
+	DJNZ	CLRCEL
+	LD	HL,TAIL		; command tail: any 'K' selects kernel-only mode
+	LD	B,(HL)		; length
+	INC	B
+	JR	TAILNX
+TAILLP:	LD	A,(HL)
 	AND	5FH		; upper case
 	CP	'K'
 	JR	NZ,TAILNX
 	LD	(MODEK),A	; nonzero = kernel only
 TAILNX:	INC	HL
-	DEC	B
-	JR	TAILLP
-TAILEN:	LD	SP,STACK
+	DJNZ	TAILLP
+	LD	SP,STACK
 	CALL	CHKCFG		; patch block valid? (before the first file access)
 	JP	NZ,BADCFG
 	CALL	CHKFMT		; only known disk types
 	JP	C,BADFMT
 	CALL	EMINIT
-	JP	C,NOEM
+	JR	C,NOEM2
 ; --- kernel: MUTOS.SYS in 4 KB pieces into EM segment 0 from 0000H ---------------------
 	LD	DE,CFGSYS
 	CALL	OPENF
@@ -286,7 +288,7 @@ KPIECE:	LD	HL,BUF
 	PUSH	BC
 	CALL	COPYEM		; C records at BUF -> EM address EMADR
 	POP	BC
-	JP	C,NOEM
+NOEM2:	JR	C,NOEM3	; chain to NOEM (saves bytes; the flags stay)
 	LD	HL,(EMADR)
 	LD	DE,1000H
 	ADD	HL,DE
@@ -312,7 +314,7 @@ KC2:	LD	HL,NEEDM	; the U8001 is in reset and the BDOS is intact
 	LD	A,1
 	LD	(SWPOK),A	; mutos-plus kernel: swapcfg follows the type of the root
 MKOK:	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in reset)
-	JP	C,NOEM
+NOEM3:	JP	C,NOEM
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
 	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is still intact:
 	CP	INTVEC/256	; report and return to CP/A instead of halting after the overwrite
@@ -396,6 +398,8 @@ BADFMT:	CALL	FAIL
 	DEFM	'UNKNOWN DISK TYPE IN PATCH BLOCK$'
 NOMARK:	CALL	FAIL
 	DEFM	'KERNEL CANNOT USE THIS FORMAT$'
+TOONEW:	CALL	FAIL
+	DEFM	'KERNEL TOO NEW$'	; also: identification string that is no usable one (GETID)
 BADI:	CALL	FAIL
 	DEFM	'I REGISTER IS NOT F7H$'
 FAIL:	POP	DE		; address of the text
@@ -487,14 +491,12 @@ FMTOK:	LD	A,(CFG+60)	; plan 51 P5: root unit; 0 = unit 2 (carry clear)
 	LD	HL,CFG+52
 	ADD	HL,DE
 	SUB	4
-	CP	4
-	JP	NC,BADCFG
-	LD	A,(HL)
-	OR	A
+	CP	4		; carry = 4..7
+	SBC	A,A		; 0FFH then, else 0
+	AND	(HL)		; 0 = out of range or no type; carry clear
 	JP	Z,BADCFG
 	LD	A,4		; the kernel must be able to take the root from the hard disk (both modes)
-	LD	(NEEDM),A
-	OR	A
+	LD	(NEEDM),A	; carry still clear from the AND above
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---
 ; Layout (plan 54a 2.1, plan 51, big endian): 'M8KC', version 1, 8 units, mc_res (root unit = patch block byte 60, flags = byte 51); per unit disk
@@ -577,10 +579,10 @@ OPENF:	LD	HL,FCBBUF
 	LDIR			; name; DE = FCBBUF+12
 	LD	H,D
 	LD	L,E
-	LD	B,24		; extent .. current record := 0
-OPCLR:	LD	(HL),0
-	INC	HL
-	DJNZ	OPCLR
+	LD	(HL),B		; extent .. current record (24 bytes) := 0 (B = 0 after LDIR)
+	INC	DE
+	LD	C,23
+	LDIR
 	LD	DE,FCBBUF
 	LD	C,15		; open file
 	CALL	BDOS

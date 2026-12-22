@@ -177,3 +177,7 @@ Alles *gemessen* im Emulator mit dem Kernel `plus-p5` (`speicher_seg0.md` §10e;
 * `nroff` braucht `-T1152`: `/usr/lib/term/tab37` fehlt schon auf der Originaldiskette.
 * `fsck -n` auf der eingehaengten Wurzel meldet `FREE INODE COUNT WRONG`.
 * CP/A haelt die Ausgabe nach einem vollen Bild bis zu einer Taste an; waehrend der Ausgabe getippte Zeichen koennen verloren gehen (mit Diskettenwurzel ebenso).
+
+## 8. Nachzuruestende Tests (2026-12-22)
+
+Gegenueber den Datendisketten (`test_plus_cpa_k63.py`, `k64.py`) fehlen fuer Typ 4: Schreiben bis `ENOSPC` mit Loeschen und Neufuellen, alle 5 120 Inodes belegt, `icheck -s`.

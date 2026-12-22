@@ -28,7 +28,7 @@ verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223
 
 ## 2. Naechste Schritte (Reihenfolge des Projektinhabers 2026-12-18)
 
-**Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt** bis auf Stufe 3 vor dem Merge), dann Punkt 4 (GIDE, P1 bis P5 erledigt; es folgen die Ablehnung zu neuer Kernel, §3, und P6), beide auf dem Zweig `plus-rtc-gide`;
+**Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt** bis auf Stufe 3 vor dem Merge), dann Punkt 4 (GIDE, P1 bis P5 erledigt; es folgen drei weitere Tests, `plan/51_festplatte.md` §8, und P6), beide auf dem Zweig `plus-rtc-gide`;
 Plan 65 L5/L6 danach.  Kernel des Zweigs: `mutos_1216.plus-p5` (sha256 `a1f3d4c1...`, Kennung `MUTOS-PLUS 1.0 4`, Reserve 5 938 B).
 
 1. **Plan 65 L5** (`cu`/`uucp` aus V7, `kermit`): vor dem Bau von `kermit` eine kleine V7-Fassung suchen und bewerten (Groesse, Lizenz) und den
@@ -47,11 +47,10 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 
 ## 3. Offene Entscheidungen
 
-* **Kernel neuer als Lader und `mutoscpa` -- entschieden (Projektinhaber, 2026-12-22):** ein zu neuer Kernel wird **abgelehnt**, bekannte aeltere duerfen
-  Sonderbehandlungen bekommen; der frueher erwogene Rueckfall im Kernel (Kennbyte) entfaellt.  Kein Altbestand: das alte `mutoscpa` wurde nie veroeffentlicht.
-  Umsetzung nach Plan 51 P5, vor P6: `M8KBOOT` liest die Faehigkeitsziffer schon (`GETID`, `KCAP`; BDOS noch intakt, Rueckkehr nach `A>`) und vergleicht sie
-  zusaetzlich mit der hoechsten, die das eingebettete `mutoscpa` kennt; eigene Meldung.  Dabei beheben: eine Kennung mit unbekanntem Zeichen statt der Ziffer
-  laesst `KCAP` = 0 und gilt heute als Original-Kernel, sie muss ebenfalls abgelehnt werden.  Regel: jede Aenderung am Protokoll Kernel/`mutoscpa` erhoeht die Ziffer.
+* **Kernel neuer als Lader und `mutoscpa` -- erledigt (Entscheidung des Projektinhabers und Umsetzung 2026-12-22):** `M8KBOOT` lehnt einen Kernel ab, dessen
+  Faehigkeitsziffer ueber `MAXCAP` (`m8kboot.mac`, jetzt 4) liegt oder dessen Kennung keine brauchbare Ziffer hat (`KERNEL TOO NEW`).  Bekannte aeltere duerfen
+  Sonderbehandlungen bekommen.  **Regel:** jede Aenderung am Protokoll Kernel/`mutoscpa` erhoeht die Ziffer in `low.s` **und** `MAXCAP`; ein Host-Test
+  (`tests/test_plus_cpa_version.py`) faengt den vergessenen Lader.
 * `kermit`-Fassung (L5).
 * TZ/Sommerzeit in `ctime`: zurueckgestellt (Plan 50).
 
@@ -66,6 +65,9 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
   Nur ein Stufe-1/2-Lauf zugleich.  Warten mit `timeout N tail --pid=<eigene PID>`, nie mit `pgrep`-Schleifen.
 * Jede BSS-Aenderung verschiebt die Lagekontrolle `f8lage`: der Bau meldet es (`gastbau.pruefen`), dann `KREG_PAD` neu waehlen
   (`gastbau.lage_kollision`) und den Waechter in `tests/test_plus_kregress.py` nachziehen.
+* **CP/A-Suite** (Projektinhaber 2026-12-22): parallel mit `python3 -I tools/plus/cpa_suite.py --work DIR [--auswahl kurz|voll]`.  `kurz` (Vorgabe) laesst die langen
+  Datendiskettentests `k63`/`k64` aus; **`voll` ist Pflicht** nach Aenderungen am Plattenweg (`mutoscpa`, Kernel `rk bio alloc iget nami rdwri sys3`) oder an den
+  Dateisystemwerkzeugen und vor Merge oder Auslieferung.  Die Zusammenfassung nennt Ausgelassenes.
 * Serielle Pruefungen: Echo ist bei voller Geschwindigkeit kein Beweis (V7 verwirft Echo bei voller Ausgabeschlange); Beweis ist `dd` in eine Datei
   und `cmp`.  Telnet zum Emulator nur mit BINARY-Aushandlung (sonst fehlen NUL-Bytes).  `getty` setzt `length 24` (Seitenanhalt); `stty length 0`.
 * Platz in `mutoscpa`: Segmente 9000H/9400H/A400H/B936H/BF40H/C8B6H; Empfangsringe C200H/C400H, Stapel ab C600H (gemessen 58 B tief, 694 B frei).

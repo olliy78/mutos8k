@@ -103,7 +103,7 @@ def _kern_mit(kap):
 @pytest.mark.parametrize("typen,kap,angenommen", [
     ((1, 1, 2, 1), None, True),     # original kernel: the loader tries to patch the swap area (nothing to patch in the filler)
     ((1, 1, 2, 1), 1, False),       # capability 1 does not move the swap area of a type 2 root
-    ((1, 1, 2, 1), 2, True), ((1, 1, 2, 1), 9, True),
+    ((1, 1, 2, 1), 2, True), ((1, 1, 2, 1), 4, True),
     ((1, 1, 3, 1), None, False), ((1, 1, 3, 1), 1, False), ((1, 1, 3, 1), 2, True),
     ((1, 1, 1, 2), None, True), ((1, 2, 1, 1), None, True),          # type 2 on a data unit: any kernel
     ((1, 1, 1, 3), None, False), ((1, 1, 1, 3), 1, True), ((1, 1, 1, 3), 2, True),
