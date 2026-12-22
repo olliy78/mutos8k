@@ -20,7 +20,7 @@ import pytest
 from test_plus_cpa_k5 import _konfig
 from test_plus_cpa_k61 import _kern
 from test_plus_cpa_k63 import _disktool, parse
-from test_plus_cpa_lader import (HDFRAGEN, KENN_ADR, LINIEN, UHRFRAGE, kennung, _block, _com, _com_von, _kernel, _lauf, _mit_block, _need, _neu_summe,
+from test_plus_cpa_lader import (HDFRAGEN, WURZELFRAGE, KENN_ADR, LINIEN, UHRFRAGE, kennung, _block, _com, _com_von, _kernel, _lauf, _mit_block, _need, _neu_summe,
                                  _release_adr, cpa)
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
@@ -198,7 +198,7 @@ def _tippen():
     schritt("4", "Invalid type")
     schritt("0", "Invalid type")          # plan 54c: there is no type 0
     schritt("3", HDFRAGEN[0])
-    for w in HDFRAGEN[1:] + ["Autostart"]:     # plan 51: the hard disk units
+    for w in HDFRAGEN[1:] + [WURZELFRAGE, "Autostart"]:     # plan 51: the hard disk units
         schritt("", w)
     z.append("screen")
     schritt("", LINIEN[0])

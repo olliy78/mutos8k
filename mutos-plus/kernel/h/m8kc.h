@@ -15,13 +15,15 @@ struct m8kc {
 	char		mc_mag[4];	/* +00 "M8KC" */
 	char		mc_ver;		/* +04 version, 1 */
 	char		mc_n;		/* +05 number of units */
-	int		mc_res;		/* +06 flags: bit 0 = use the real time clock (plan 50 R3, patch block byte 51); rest 0 */
+	int		mc_res;		/* +06 high byte: root unit on the hard disk, 4..7 (plan 51 P5, patch block byte 60), 0 = unit 2;
+					 *     low byte: bit 0 = use the real time clock (plan 50 R3, patch block byte 51); rest 0 */
 	struct m8kcu	mc_u[8];	/* +08 (mc_n entries: 8 since plan 51, older loaders 4) */
 };
 #define M8KC	((struct m8kc *)0xEB80)
 /* Identification string of a mutos-plus kernel (plan 54c K9.3): "MUTOS-PLUS <version> <capability digit>", NUL, 24 bytes at the fixed
  * address 023EH, in the text of low.s behind the vector table (file offset == address).  M8KBOOT reads it from the file, startup
- * prints it, uname reads it through /dev/kmem.  Capability: 1 = disk type 3 on any unit, 2 = also a root on type 2 or 3 (swapcfg). */
+ * prints it, uname reads it through /dev/kmem.  Capability: 1 = disk type 3 on any unit, 2 = also a root on type 2 or 3 (swapcfg),
+ * 3 = also block delivery of received characters (plan 65 L4), 4 = also a root on the hard disk (type 4, plan 51 P5). */
 #define M8KID	((char *)0x023E)
 /* Plan 57 F4: format request through the raw device: ioctl(fd, RKFMTIOC, &trk) = raw write at block RKFMT + trk (see rk.c) */
 #define RKFMT		0x4000

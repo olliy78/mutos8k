@@ -12,7 +12,7 @@ PLUS = pfade.ort("kernel", "plus")
 
 
 def _texte():
-    return open(os.path.join(PLUS, "mk1")).read() + open(os.path.join(PLUS, "Makefile")).read()
+    return open(os.path.join(PLUS, "mk1")).read() + open(os.path.join(PLUS, "mk2")).read() + open(os.path.join(PLUS, "Makefile")).read()
 
 
 def test_alle_cc_zeilen_werden_xcc_zeilen():

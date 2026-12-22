@@ -404,3 +404,11 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * **Kollisionslage F8 (§17) mit dem Emulator im Kernel:** die Lage haengt von Text+Daten und `bss.s` ab (`gastbau.lage_kollision`, Kette von `runout` und `inode[46]+2`).  Mit Text+Daten 9720 trifft die Kontrolle `f8lage`
   (Original-`wakeup`, +4 B, `KREG_PAD=0`) die Lage BSS 9724: beide in Kette 57; `plus-u3` selbst (BSS 9720) liegt ebenfalls in 57/57 -- und besteht nur wegen der Behebung in `wakeup`.  Gemessen: ohne Behebung `la_swap` Haenger (`work/u5/f8la`).
   Der Bau der Kontrolle prueft die Kollision (`FAILURE ... F8 cannot show`), damit eine tote Kontrolle auffaellt.  Einzelheiten `mutos-plus/doc/kregress.md` §14.
+
+## 19. Plan 51 P5: drei Quelldisketten (2026-12-22)
+
+* Die zwei Quelldisketten waren voll (449 und 447 von 450 Bloecken).  Neu ist `mutos-plus/kernel/asm/mk2`: `machdep`, `main`, `rk` (vorher `mk1`) und die Assemblerquellen (vorher `Makefile`).
+  Belegt sind jetzt 395 / 257 / 400 Bloecke.  Logs: `make1.log`, `make2.log`, `make3.log`; die Testdiskette des Fixpunkts ist die vierte.
+* **Umbau ohne Wirkung auf den Kernel** (*gemessen*): vor jeder Kernelaenderung ergab der Bau `plus-p3` bytegleich (`7c42cdb3...`).
+* **Fixpunkt** mit P5: K1 = K2 = `plus-p5` (`a1f3d4c1...`), `bewerten: no failure`.
+* `tools/plus/basis.py --plus` ruft nur noch `gastbau.py bauen` auf.

@@ -244,3 +244,15 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * **Quelldisketten des Gastbaus:** 449 und 447 von 450 Bloecken: die naechste Kernelaenderung (P5) braucht zuerst eine andere Aufteilung.
 * **`M8KBOOT`:** 1 B Code frei (Fehlertexte verdichtet, Wortlaut gleich).  `mutoscpa`: Segment 9400H bis A3CC, 52 B frei.  `M8KCFG.COM` genau 4 096 B.
 * Tabelle `M8KC` bei EB80: jetzt 40 von 128 B belegt.
+
+## 10e. Plan 51 P5: Wurzel auf der Festplatte (2026-12-22, `plus-p5`)
+
+**Gemessen** (Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-p5`, 36 352 B, sha256 `a1f3d4c1...`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-p5` | **36 146 B (8D32)** | **CF40** | **5 938 B** |
+
+* Zuwachs gegen `plus-p3`: Text + Daten **+104 B** (`swapcfg`), BSS unveraendert.
+* **Quelldisketten des Gastbaus:** jetzt drei, 395 / 257 / 400 von 450 Bloecken.
+* **Frei auf der U880-Seite:** `M8KBOOT` 5 B Code; `mutoscpa` 9 B (Segment 9000H) und 3 B (9400H); `M8KCFG.COM` 44 B.

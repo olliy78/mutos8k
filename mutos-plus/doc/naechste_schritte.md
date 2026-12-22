@@ -28,15 +28,15 @@ verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223
 
 ## 2. Naechste Schritte (Reihenfolge des Projektinhabers 2026-12-18)
 
-**Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt** bis auf Stufe 3 vor dem Merge), dann Punkt 4 (GIDE, P1 bis P4 erledigt), beide auf dem Zweig `plus-rtc-gide`;
-Plan 65 L5/L6 danach.  Kernel des Zweigs: `mutos_1216.plus-r3` (sha256 `26a43dc5...`, Reserve 6 090 B).
+**Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt** bis auf Stufe 3 vor dem Merge), dann Punkt 4 (GIDE, P1 bis P5 erledigt; es folgen die Ablehnung zu neuer Kernel, §3, und P6), beide auf dem Zweig `plus-rtc-gide`;
+Plan 65 L5/L6 danach.  Kernel des Zweigs: `mutos_1216.plus-p5` (sha256 `a1f3d4c1...`, Kennung `MUTOS-PLUS 1.0 4`, Reserve 5 938 B).
 
 1. **Plan 65 L5** (`cu`/`uucp` aus V7, `kermit`): vor dem Bau von `kermit` eine kleine V7-Fassung suchen und bewerten (Groesse, Lizenz) und den
    Projektinhaber entscheiden lassen.  `cu`/`uucp` gegen einen Host-Partner ueber X6 (Pruefstand `tools/plus/seriell_datei.py`, Telnet BINARY).
 2. **Plan 65 L6** (Abschluss): Doku (`seriell.md`, `abweichungen.md`, `cpa.md`, **`m8kcfg_bedienung.md`: neue Abfrage tty1-Handshake N/R fehlt noch**),
    Hardware-Pruefliste (IFSS, Wickelverbindung X8-X9), Stufe 3, `test_plus_cpa*`.
 3. **Plan 50 RTC** (Klasse "Uhr", BCD roh aus `mutos_io`, Umrechnung im Kernel, keine Zeitzonenumrechnung, `date` vierstellig).
-4. **Plan 51 GIDE** (P1 entschieden: Typ 4, 8 Einheiten, `/` + Swap, `/usr2`, `/mnt/rk0..3`; P2-P6, Booten von Platte ueber das Emulator-ROM).
+4. **Plan 51 GIDE** (P1 entschieden: Typ 4, 8 Einheiten, `/` + Swap, `/usr2`, `/mnt/rk0..3`; offen P6, Booten von Platte ueber das Emulator-ROM).
 5. **Plan 61 EM1024** ab M1.
 6. Plan 62 O5-O7 nur bei Platzbedarf.  **Platz:** Abstand zum geschaetzten Bedarf EM1024 + RTC + GIDE (6,5 KB) nur noch rund 0,6 KB; vorgemerkte
    Reduzierungen `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen, letzte Reserve).

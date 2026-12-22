@@ -344,15 +344,18 @@ def test_m8kcfg_vorhanden_und_ascii():
 LINIEN = ["Printer data bits", "Printer parity", "Printer stop bits", "tty1 baud rate", "tty1 data bits", "tty1 parity", "tty1 handshake", "tty2 baud rate", "tty2 data bits", "tty2 parity"]
 UHRFRAGE = "Use the real time clock"          # plan 50: asked after the line settings
 HDFRAGEN = ["Unit %d hard disk drive" % n for n in (4, 5, 6, 7)]      # plan 51: asked after the disk types
+WURZELFRAGE = "Root unit (2"                  # plan 51 P5: asked after the hard disk units
 
 
-def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 10, fmt=("",) * 4, uhr="", platte=("",) * 4):
+def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("",) * 10, fmt=("",) * 4, uhr="", platte=("",) * 4, wurzel="",
+            wurzelfehler=()):
     """Debugger lines that answer the M8KCFG prompts: each answer is typed after its prompt text shows up.
 
     `extra` = [(answer, text to wait for)] inserted before the kernel answer (re-asking after an invalid name).
     `units` = answers for the unit drives (K3), `auto` = answer for the autostart question, `linie` = the nine answers of
     plan 54 K4 and plan 65 L2 (printer data bits, parity, stop bits; tty1 baud, data bits, parity; tty2 baud, data bits, parity; fewer are padded with ""), `fmt` = the four formats (K6.6),
     `uhr` = answer for the real time clock question (plan 50), `platte` = the four drives of the hard disk units 4..7 (plan 51).
+    `wurzel` = answer for the root unit (plan 51 P5), `wurzelfehler` = answers refused before it.
     The last wait is for the save question; `save` ('Y'/'N') ends the dialog."""
     z = []
 
@@ -369,7 +372,11 @@ def _dialog(kern, drv, save, extra=(), units=("", "", "", ""), auto="", linie=("
     for n, f in enumerate(fmt):                         # plan 54a K6.6: four formats
         schritt(f, "Unit %d type" % (n + 1) if n < 3 else HDFRAGEN[0])
     for n, f in enumerate(platte):                      # plan 51: four hard disk drives
-        schritt(f, HDFRAGEN[n + 1] if n < 3 else "Autostart")
+        schritt(f, HDFRAGEN[n + 1] if n < 3 else WURZELFRAGE)
+    for a in wurzelfehler:                              # plan 51 P5: refused, asked again (the prompt is still on the screen)
+        z.append("keys " + a + "\\r")
+        z.append("g 20000000")
+    schritt(wurzel, "Autostart")
     schritt(auto, LINIEN[0])
     linie = tuple(linie) + ("",) * (len(LINIEN) - len(linie))
     for n, a in enumerate(linie):

@@ -490,12 +490,14 @@ PL_ABMELDEN:
 SWPLO1	EQU	250
 SWPLO2	EQU	352
 SWPLO3	EQU	1026
+SWPLO4	EQU	13952		; hard disk root (plan 51 P5): 16000 blocks, 2048 of them swap
 WURZEL_PRUEFEN:
 	LD A,0C9H		; RET: PLATTE comes back here instead of the main loop
 	LD (PL_ENDE),A
 WP_NEU:
 	LD IX,DCB0		; a request like one of the kernel: read 512 bytes of block 1, unit 2
-	LD (IX+7),02H
+	CALL WP_EINH		; the root unit: 2, or the hard disk unit of the patch block (plan 51 P5)
+	LD (IX+7),A
 	LD (IX+8),00H
 	LD (IX+14),02H
 	LD (IX+15),00H
@@ -535,26 +537,14 @@ WP_NEU:
 	SBC HL,BC
 	EX DE,HL
 	JR NC,WP_SCHLECHT	; s_isize >= s_fsize
-	LD HL,SWPLO1
-	LD A,(CFGTAB+17)	; plan 54c K9.4: 0 = the swap area of the kernel is not moved (original kernel, not patched): 250
-	OR A
-	JR Z,WP_GRENZE
-	LD A,(CFGTAB+7)		; disk type of unit 2 (1..3)
-	DEC A
-	JR Z,WP_GRENZE
-	LD HL,SWPLO2
-	DEC A
-	JR Z,WP_GRENZE
-	LD HL,SWPLO3
-WP_GRENZE:
+	CALL WP_LIMIT		; HL = first block of the swap area
 	OR A
 	SBC HL,BC
 	JR C,WP_GROSS
 	LD A,0C3H		; JP ENDE_WIEDER again
 	LD (PL_ENDE),A
 	CALL PL_ABMELDEN	; V_UNIT = 2: the first access of the kernel logs the disk in again
-	LD HL,T_WP_HINWEIS
-	JP PUTS
+	JP WP_HINWEIS
 WP_GROSS:
 	LD HL,T_WP_SWAP
 WP_SCHLECHT:
@@ -563,17 +553,32 @@ WP_SCHLECHT:
 	CALL PUTS
 	POP HL
 	CALL PUTS
-	LD A,(TAB_RK_LAUFWERK+2)
-	ADD A,'A'
-	LD (T_WP_LW),A
-	LD HL,T_WP_WECHSEL
-	CALL PUTS
+	CALL WP_FRAGE		; which drive (floppy: change the disk; hard disk: only try again)
 	CALL SIGNALTON
 	CALL KBD_FLUSH		; only a key typed from now on counts
 WP_TASTE:
 	CALL GETC
 	JR Z,WP_TASTE
 	JP WP_NEU
+; plan 51 P5: the request behind the reason.  A hard disk cannot be changed: it only names the drive.
+WP_FRAGE:
+	LD A,(CFGTAB+30)
+	OR A
+	JR NZ,WP_FHD
+	LD A,(TAB_RK_LAUFWERK+2)
+	ADD A,'A'
+	LD (T_WP_LW),A
+	LD HL,T_WP_WECHSEL
+	JP PUTS
+WP_FHD:	LD E,A
+	LD D,00H
+	LD HL,TAB_RK_CPA		; units 4..7 index TAB_RK_CPA directly
+	ADD HL,DE
+	LD A,(HL)
+	ADD A,'A'
+	LD (T_WP_PLW),A
+	LD HL,T_WP_PLATTE
+	JP PUTS
 ; texts (length byte first, PUTS)
 T_WP_KOPF:
 	DB	T_WP_LESEN-T_WP_KOPF-1
@@ -1183,7 +1188,13 @@ T_WP_HINWEIS:
 	DB	'Do not remove the root disk while MUTOS runs:',0DH,0AH
 	DB	'swapping would destroy the file system of another disk.',0DH,0AH
 T_WP_HINWEIS_E:
-	FILLFF	139-(T_WP_HINWEIS_E-T_WP_HINWEIS)
+T_WP_PLATTE:
+	DB	T_WP_PLATTE_E-T_WP_PLATTE-1
+	DB	0DH,0AH,'Check drive '
+T_WP_PLW:
+	DB	'F:, press a key.',0DH,0AH
+T_WP_PLATTE_E:
+	FILLFF	139-(T_WP_PLATTE_E-T_WP_HINWEIS)
 ; --- DISK (class 0): synchronous through the CP/A BIOS (plan 48 C3.3, doc/plus/cpa/c3_3_platte.md) ------
 ; The Z8000 asks for `count` bytes (IX+14 = high byte, IX+15 = low byte, a multiple of 128) of kernel
 ; block `bn` (IX+18 = high, IX+19 = low) of unit IX+7 (0..7), command IX+8 and 7FH = 1 write, else read;
@@ -2568,7 +2579,9 @@ PRN_CONTIN:
 ;   +19..21 tty2: WR3, WR4, WR5
 ;   plan 51, set by M8KBOOT (patch block bytes 52..59): CP/A drive of the hard disk units
 ;   +22..25 MUTOS unit 4..7: 0..15 = A:..P:, 0FFH = no such unit (default)
-;   +26..31 reserved
+;   +26..29 reserved (M8KBOOT copies the types of unit 4..7 here, unused)
+;   +30     plan 51 P5: root unit, 0 = unit 2 (default), 4..7 = hard disk unit (patch block byte 60)
+;   +31     reserved
 CFGTAB:
 	DB	0FFH,0FFH,0FFH,0FFH
 	DB	00H
@@ -2783,6 +2796,38 @@ CZ_LOOP:
 	INC HL
 	DJNZ CZ_LOOP
 	RET
+; plan 51 P5: parts of WURZEL_PRUEFEN (segment 9000H is full).  CFGTAB+30 = root unit: 0 = unit 2, 4..7 = hard disk.
+WP_EINH:
+	LD A,(CFGTAB+30)
+	OR A
+	RET NZ
+	LD A,02H
+	RET
+; WP_LIMIT: HL := first block of the swap area of the root (the file system must end there).  BC kept.
+WP_LIMIT:
+	LD HL,SWPLO4		; hard disk (M8KBOOT releases it only to a kernel that moves its swap area)
+	LD A,(CFGTAB+30)
+	OR A
+	RET NZ
+	LD HL,SWPLO1
+	LD A,(CFGTAB+17)	; plan 54c K9.4: 0 = the swap area of the kernel is not moved (original kernel, not patched): 250
+	OR A
+	RET Z
+	LD A,(CFGTAB+7)		; disk type of unit 2 (1..3)
+	DEC A
+	RET Z
+	LD HL,SWPLO2
+	DEC A
+	RET Z
+	LD HL,SWPLO3
+	RET
+; WP_HINWEIS: the notice not to remove the root disk (not for a hard disk)
+WP_HINWEIS:
+	LD A,(CFGTAB+30)
+	OR A
+	RET NZ
+	LD HL,T_WP_HINWEIS
+	JP PUTS
 SEG9400E:
 	REPT	(100H-(($-SEG9400) AND 0FFH)) AND 0FFH
 	DB	0FFH

@@ -1,0 +1,24 @@
+# part 2 (plan 51 P5: third source disk, the first two were full): three C files and the assembler sources; the rules are those
+# mk1 and Makefile had before.  Call in the guest between mk1 and Makefile:  cd /tmp; /mnt/vmake -f /mnt/mk2
+SRC = /mnt
+CFLAGS = -O -I$(SRC)
+
+objs2: machdep.o main.o rk.o low.o shim.o fpemu.o bss.o abs.o
+	cat /dev/null
+
+machdep.o: $(SRC)/machdep.c $(SRC)/param.h
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/machdep.c
+main.o: $(SRC)/main.c $(SRC)/param.h
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/main.c
+rk.o: $(SRC)/rk.c $(SRC)/param.h $(SRC)/m8kc.h
+	xcc -XQRCLNU -O -DPLUSCFG -Dusrseg=usegm -I$(SRC) -c $(SRC)/rk.c
+low.o: $(SRC)/low.s
+	as -u -o low.o $(SRC)/low.s
+shim.o: $(SRC)/shim.s
+	as -u -o shim.o $(SRC)/shim.s
+fpemu.o: $(SRC)/fpemu.s
+	as -u -o fpemu.o $(SRC)/fpemu.s
+bss.o: $(SRC)/bss.s
+	as -u -o bss.o $(SRC)/bss.s
+abs.o: $(SRC)/abs.s
+	as -u -o abs.o $(SRC)/abs.s

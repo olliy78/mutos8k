@@ -34,9 +34,9 @@ DISKS = 3
 
 
 def module_flags():
-    """-> {module: cc options without -c} of every C file in mk1 and Makefile (this also says whether the module runs through c2)."""
+    """-> {module: cc options without -c} of every C file in mk1, mk2 and Makefile (this also says whether the module runs through c2)."""
     res = {}
-    for datei in ("mk1", "Makefile"):
+    for datei in ("mk1", "mk2", "Makefile"):
         text = open(os.path.join(PLUS, datei)).read()
         for m in re.finditer(r"^\t(?:x?cc(?: -X\w*)?) (.*) -c \$\(SRC\)/(\w+)\.c$", text, re.M):
             res[m.group(2)] = m.group(1).replace("$(SRC)", "/mnt")

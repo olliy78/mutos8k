@@ -1,0 +1,355 @@
+#!/usr/bin/env python3
+"""Root and /usr2 file systems on the GIDE hard disk (plan 51 P5, mutos-plus only).
+
+Takes the contents of the existing MUTOS disks (root, cmd, usr, nroff), the V7 additions (v7erg1..3, under /v7 as their
+compiled-in paths want it) and the new programs of mutos-plus (date, ncheck, mkfs, fsck) and writes, into a COPY of a GIDE
+image of the emulator project:
+  unit 4 (CP/A drive F:)  the root file system, 13952 blocks, the blocks 13952..15999 behind it are the swap area
+  unit 5 (CP/A drive G:)  an empty file system for /usr2, 16000 blocks
+All other drives (E: with CP/A among them) stay as they are.  Result: a gzip-compressed image of 256 MB (not committed).
+The DiskTool has no profile of 13952 blocks, so the file systems are written here (V7 layout, filsys.h/ino.h/fblk.h:
+big endian, 512 byte blocks, daddr_t of 4 bytes, 3 byte addresses in the inode, hard links kept).  The guest programs
+date, ncheck and mkfs are built in the guest (tools/userspace/pipeline.py); `--programme DIR` keeps and reuses them.
+
+  python3 -I tools/disks/bau_wurzel_platte.py [--ziel mutos-plus/disks/gebaut/cpa/wurzel_platte.img.gz] [--programme DIR]
+      [--basis GIDE.img.gz] [--root F] [--usr2 G] [--ueberschreiben]
+
+Exit 77 without the emulator project or a source disk.
+"""
+import os  # noqa: E401
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "tools"))  # plan 66: pfade (tools/pfade.py)
+os.environ["MUTOS_SYSTEM"] = "plus"                     # before pfade: this tool builds mutos-plus
+import pfade  # noqa: E402
+import argparse
+import gzip
+import shutil
+import struct
+import subprocess
+import tempfile
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HIER)
+sys.path.insert(0, os.path.dirname(HIER))
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "plus"))
+import emu  # noqa: E402  (tools/emu.py)
+import bau_wurzel_wega as WW  # noqa: E402  (baum(): tree of a MUTOS disk through k1520disktool get)
+
+WURZEL = os.path.dirname(os.path.dirname(HIER))
+BSIZE = 512
+UNIT = 16000            # blocks of a hard disk unit (mutoscpa type 4)
+FSIZE = 13952           # root file system = swplo of the kernel for a hard disk root (kernel/c/rk.c, swapcfg)
+ISIZE = 642             # first data block: boot, super block, 640 blocks = 5120 inodes (as mkfs takes for 16000 blocks)
+NICFREE = 50
+MTIME = 536457600       # 1987-01-01
+QUELLEN = ("root", "cmd", "usr", "nroff")       # a5120_mutos8000_<name>_mfm.hfe
+NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs"}          # changed programs of mutos-plus, built in the guest
+IFDIR, IFREG, IFCHR, IFBLK = 0o040000, 0o100000, 0o020000, 0o060000
+SKIP = 77
+# the disk root mounts no floppy; /etc/mtab starts empty at every boot, /usr2 (unit 5) is mounted when it is there
+RC = b"cp /dev/null /etc/mtab\n/etc/mount /dev/rk5 /usr2\n"
+CHECKLIST = b"/dev/rk4\n/dev/rrk5\n"
+PROFILE = (b"PATH=:/mnt/bin:/usr/bin:/bin:/etc:/v7/bin:/mnt/etc:/tmp/bin:/mnt:/usr:/tmp\n"
+           b"export PATH\nstty length 23 width 80\ndate\n")
+
+
+class Fehler(Exception):
+    pass
+
+
+class Dateisystem:
+    """A V7 file system in memory.  Paths are relative ("usr/bin/cc"); parents must exist (mkdir first)."""
+
+    def __init__(self, fsize, isize=ISIZE):
+        self.fsize, self.isize = fsize, isize
+        self.d = bytearray(fsize * BSIZE)
+        self.naechster = isize                      # first unused data block (files are laid out in ascending order)
+        self.inodes = {}                            # number -> dict(mode, nlink, uid, gid, mtime, data | rdev)
+        self.verz = {}                              # number of a directory -> [(number, name)]
+        self.pfade = {}
+        self.ino = 1                                # inode 1 stays unused (counted as used, as mkfs does)
+        wurzel = self._neu(IFDIR | 0o755, 0, 0, MTIME)
+        self.pfade["."] = wurzel
+        self.verz[wurzel] = [(wurzel, "."), (wurzel, "..")]
+
+    def _neu(self, mode, uid, gid, mtime, data=b"", rdev=None):
+        self.ino += 1
+        if self.ino > (self.isize - 2) * 8:
+            raise Fehler("out of inodes")
+        self.inodes[self.ino] = dict(mode=mode, uid=uid, gid=gid, mtime=mtime, data=data, rdev=rdev, nlink=0)
+        return self.ino
+
+    def _eintragen(self, pfad, nr):
+        eltern, _, name = pfad.rpartition("/")
+        e = self.pfade[eltern or "."]
+        if len(name.encode("ascii")) > 14 or pfad in self.pfade:
+            raise Fehler("bad or double path %s" % pfad)
+        self.verz[e].append((nr, name))
+        self.pfade[pfad] = nr
+
+    def mkdir(self, pfad, mode=0o755, uid=0, gid=0, mtime=MTIME):
+        if pfad in self.pfade:
+            return
+        nr = self._neu(IFDIR | mode, uid, gid, mtime)
+        eltern = self.pfade[pfad.rpartition("/")[0] or "."]
+        self.verz[nr] = [(nr, "."), (eltern, "..")]
+        self._eintragen(pfad, nr)
+
+    def datei(self, pfad, daten, mode=0o644, uid=0, gid=0, mtime=MTIME):
+        """A regular file; an existing one gets the new contents and attributes."""
+        if pfad in self.pfade:
+            self.inodes[self.pfade[pfad]].update(mode=IFREG | mode, uid=uid, gid=gid, mtime=mtime, data=daten)
+            return
+        self._eintragen(pfad, self._neu(IFREG | mode, uid, gid, mtime, daten))
+
+    def knoten(self, pfad, art, major, minor, mode=0o664, uid=0, gid=1, mtime=MTIME):
+        """Device node, art 'b' or 'c'; an existing one is changed."""
+        typ = IFBLK if art == "b" else IFCHR
+        if pfad in self.pfade:
+            self.inodes[self.pfade[pfad]].update(mode=typ | mode, uid=uid, gid=gid, mtime=mtime, rdev=(major, minor))
+            return
+        self._eintragen(pfad, self._neu(typ | mode, uid, gid, mtime, rdev=(major, minor)))
+
+    def link(self, alt, neu):
+        nr = self.pfade[alt]
+        if self.inodes[nr]["mode"] & IFDIR == IFDIR:
+            raise Fehler("link to a directory: %s" % alt)
+        self._eintragen(neu, nr)
+
+    def _block(self):
+        if self.naechster >= self.fsize:
+            raise Fehler("file system full (%d blocks)" % self.fsize)
+        self.naechster += 1
+        return self.naechster - 1
+
+    def _schreiben(self, daten):
+        """Lay out the data blocks and indirect blocks of a file -> the 13 addresses."""
+        bloecke = []
+        for off in range(0, len(daten), BSIZE):
+            b = self._block()
+            stueck = daten[off:off + BSIZE]
+            self.d[b * BSIZE:b * BSIZE + len(stueck)] = stueck
+            bloecke.append(b)
+        adr = bloecke[:10] + [0] * (10 - min(10, len(bloecke))) + [0, 0, 0]
+        rest = bloecke[10:]
+
+        def indirekt(liste, stufe):
+            b = self._block()
+            je = 128 ** (stufe - 1)
+            eintraege = liste if stufe == 1 else [indirekt(liste[i:i + je], stufe - 1) for i in range(0, len(liste), je)]
+            struct.pack_into(">%dI" % len(eintraege), self.d, b * BSIZE, *eintraege)
+            return b
+        for stufe in (1, 2, 3):
+            if rest:
+                teil, rest = rest[:128 ** stufe], rest[128 ** stufe:]
+                adr[9 + stufe] = indirekt(teil, stufe)
+        return adr
+
+    def abschliessen(self, leer=()):
+        """Write directories, inodes, free list and super block.  leer: {directory path: free slots} -> empty entries
+        (lost+found for fsck).  -> the image bytes."""
+        leer = dict(leer)
+        for nr, eintraege in self.verz.items():
+            for n, name in eintraege:
+                self.inodes[n]["nlink"] += 1
+        for pfad, nr in self.pfade.items():
+            if nr in self.verz:
+                daten = b"".join(struct.pack(">H14s", n, name.encode("ascii")) for n, name in self.verz[nr])
+                daten += bytes(16 * leer.get(pfad, 0))
+                self.inodes[nr]["data"] = daten
+        for nr, i in sorted(self.inodes.items()):
+            if i["rdev"] is not None:
+                adr, groesse = [i["rdev"][0] << 8 | i["rdev"][1]] + [0] * 12, 0
+            else:
+                adr, groesse = self._schreiben(i["data"]), len(i["data"])
+            o = 2 * BSIZE + (nr - 1) * 64
+            struct.pack_into(">HHHHI", self.d, o, i["mode"], i["nlink"], i["uid"], i["gid"], groesse)
+            self.d[o + 12:o + 51] = b"".join(a.to_bytes(3, "big") for a in adr)
+            struct.pack_into(">III", self.d, o + 52, i["mtime"], i["mtime"], i["mtime"])
+        # free list: end mark 0, then the unused blocks from the top, so that the lowest block is handed out first
+        frei, nfree = [0] * NICFREE, 0
+        anzahl = 0
+        for b in [0] + list(range(self.fsize - 1, self.naechster - 1, -1)):
+            if nfree >= NICFREE:
+                struct.pack_into(">H%dI" % NICFREE, self.d, b * BSIZE, nfree, *frei)
+                nfree = 0
+            frei[nfree] = b
+            nfree += 1
+            anzahl += b != 0
+        sb = BSIZE
+        struct.pack_into(">HIH%dI" % NICFREE, self.d, sb, self.isize, self.fsize, nfree, *frei)
+        struct.pack_into(">I", self.d, sb + 0x19E, MTIME)
+        struct.pack_into(">IHHH", self.d, sb + 0x1A2, anzahl, (self.isize - 2) * 8 - self.ino, 3, 500)
+        self.frei = anzahl
+        return bytes(self.d)
+
+
+def lba(kopf, bn):
+    """Sector of block bn of the GIDE drive on head `kopf` (E: = 0, F: = 1 ...): 63 sectors per track, 16 heads."""
+    return ((bn // 32) * 16 + kopf) * 63 + bn % 32
+
+
+def schreiben(bild, lw, daten, bloecke=UNIT):
+    """Put the file system image `daten` on drive `lw` of the GIDE image (bytearray); the rest of the unit becomes 00H."""
+    kopf = ord(lw) - ord("E")
+    if not 0 <= kopf < 8:
+        raise Fehler("drive %s: is not on the hard disk (E:..L:)" % lw)
+    daten = daten.ljust(bloecke * BSIZE, b"\0")
+    for bn in range(bloecke):
+        o = lba(kopf, bn) * BSIZE
+        bild[o:o + BSIZE] = daten[bn * BSIZE:(bn + 1) * BSIZE]
+
+
+def _quelle(name):
+    p = emu.mutos_disk("a5120_mutos8000_%s_mfm.hfe" % name)
+    if not os.path.isfile(p):
+        raise FileNotFoundError(p)
+    return p
+
+
+def programme(ordner):
+    """-> {name: bytes} of the changed programs (built in the guest when `ordner` does not hold them yet)."""
+    aus = {}
+    for name in NEU:
+        fertig = os.path.join(ordner, name + ".bin")
+        if not os.path.isfile(fertig):
+            arbeit = os.path.join(ordner, "bau_" + name)
+            r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name,
+                                "--arbeit", arbeit], env=dict(os.environ, MUTOS_SYSTEM="plus"), capture_output=True, text=True, timeout=1800)
+            if r.returncode:
+                raise Fehler("pipeline bau %s: %s" % (name, (r.stdout + r.stderr)[-2000:]))
+            shutil.copyfile(os.path.join(arbeit, "bau", "neu.bin"), fertig)
+        with open(fertig, "rb") as f:
+            aus[name] = f.read()
+    return aus
+
+
+def fuellen(fs, neu, ausgabe=print):
+    """The complete system into the Dateisystem `fs`; neu = programme()."""
+    for d in ("bin", "dev", "etc", "tmp", "usr", "usr2", "mnt", "lost+found", "usr/adm"):
+        fs.mkdir(d, mode=0o777 if d == "tmp" else 0o755, gid=1)
+    for k in range(4):
+        fs.mkdir("mnt/rk%d" % k, gid=1)
+    with tempfile.TemporaryDirectory(prefix="wurzel_platte_") as tmp:
+        for name in QUELLEN:
+            kopie = os.path.join(tmp, name + ".hfe")
+            shutil.copyfile(_quelle(name), kopie)
+            praefix = "usr/" if name in ("usr", "nroff") else ""
+            baum = WW.baum(kopie, os.path.join(tmp, name))
+            n = 0
+            for pfad, (f, inhalt) in sorted(baum.items()):          # sorted: a directory before what is in it
+                if pfad == ".":
+                    continue
+                ziel = praefix + pfad
+                mode, uid, gid, mtime = int(f["mode"], 8) & 0o7777, int(f["uid"]), int(f["gid"]), int(f["mtime"])
+                if f["art"] == "d":
+                    fs.mkdir(ziel, mode, uid, gid, mtime)
+                    continue
+                if f["art"] != "-" and f["art"] not in "bc":
+                    raise Fehler("%s: %s of type %s is not handled" % (name, pfad, f["art"]))
+                if f["art"] == "-" and f.get("nlink") != "1":
+                    raise Fehler("%s: %s has %s links: the DiskTool does not carry hard links" % (name, pfad, f.get("nlink")))
+                if ziel in fs.pfade and name == "cmd":
+                    continue                                        # bin/cat, bin/ls: the programs of the root disk stay
+                if f["art"] == "-":
+                    fs.datei(ziel, inhalt, mode, uid, gid, mtime)
+                else:
+                    major, minor = (int(x) for x in f["rdev"].split(","))
+                    fs.knoten(ziel, f["art"], major, minor, mode, uid, gid, mtime)
+                n += 1
+            ausgabe("%s: %d files and nodes" % (name, n))
+    import bau_v7erg
+    fs.mkdir("v7")
+    n = 0
+    for nr in bau_v7erg.SCHEIBEN:
+        for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr)):
+            fs.mkdir("v7/" + os.path.dirname(pfad))
+            fs.datei("v7/" + pfad, daten, mode)
+            n += 1
+    ausgabe("v7erg1..3: %d files under /v7" % n)
+    for name, ziel in NEU.items():
+        fs.datei(ziel, neu[name], 0o755, 0, 1)
+    with open(pfade.ort("userspace", "ergaenzung", "fsck", "fertig", "fsck.bin"), "rb") as f:
+        fs.datei("etc/fsck", f.read(), 0o755, 0, 1)
+    # device nodes of the hard disk units; /dev/swap is the root unit (ps reads swapped processes through it)
+    for k in range(4, 8):
+        fs.knoten("dev/rk%d" % k, "b", 4, k)
+        fs.knoten("dev/rrk%d" % k, "c", 13, k)
+    fs.knoten("dev/swap", "b", 4, 4)
+    fs.datei("etc/rc", RC, 0o644, 0, 1)
+    fs.datei("etc/checklist", CHECKLIST, 0o644, 0, 1)
+    fs.datei("etc/mtab", bytes(256), 0o664, 0, 1)
+    fs.datei(".profile", PROFILE, 0o644, 0, 1)
+
+
+def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None):
+    """Build the GIDE image `ziel` -> dict(used=, free=, inodes=) of the root file system.  zusatz: further files of the root
+    {path: (bytes, mode)} (tests); missing directories are made."""
+    import cpa
+    basis = basis or cpa.GIDE_PLATTE
+    if not ziel.endswith(".gz"):
+        raise Fehler("the target must be a .img.gz file")
+    if lw_root == lw_usr2 or "E" in (lw_root, lw_usr2):
+        raise Fehler("root and /usr2 need two different drives other than E: (CP/A)")
+    os.makedirs(programm_ordner, exist_ok=True)
+    neu = programme(programm_ordner)
+    wurzel = Dateisystem(FSIZE)
+    fuellen(wurzel, neu, ausgabe)
+    for pfad, (daten, mode) in sorted((zusatz or {}).items()):
+        teile = pfad.split("/")
+        for i in range(1, len(teile)):
+            wurzel.mkdir("/".join(teile[:i]))
+        wurzel.datei(pfad, daten, mode)
+    abbild_wurzel = wurzel.abschliessen({"lost+found": 62})       # 2 + 62 entries: two blocks, room for fsck
+    usr2 = Dateisystem(UNIT)
+    usr2.mkdir("lost+found", gid=1)
+    abbild_usr2 = usr2.abschliessen({"lost+found": 62})
+    with gzip.open(basis, "rb") as f:
+        bild = bytearray(f.read())
+    schreiben(bild, lw_root, abbild_wurzel)                        # the swap area (13952..15999) is cleared
+    schreiben(bild, lw_usr2, abbild_usr2)
+    os.makedirs(os.path.dirname(os.path.abspath(ziel)), exist_ok=True)
+    with gzip.open(ziel + ".neu", "wb", compresslevel=1) as f:
+        f.write(bild)
+    os.replace(ziel + ".neu", ziel)
+    erg = dict(used=FSIZE - ISIZE - wurzel.frei, free=wurzel.frei, inodes=wurzel.ino)
+    ausgabe("%s: root on %s: (%d data blocks used, %d free, %d inodes of %d), /usr2 on %s: (%d free), swap %d..%d" % (
+        ziel, lw_root, erg["used"], erg["free"], erg["inodes"], (ISIZE - 2) * 8, lw_usr2, usr2.frei, FSIZE, UNIT - 1))
+    return erg
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--ziel", default=os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "cpa", "wurzel_platte.img.gz"))
+    ap.add_argument("--programme", help="folder for the guest-built date, ncheck, mkfs (default: a temporary one)")
+    ap.add_argument("--basis", help="GIDE image to start from (default: the one of the emulator project)")
+    ap.add_argument("--root", default="F", help="CP/A drive of unit 4")
+    ap.add_argument("--usr2", default="G", help="CP/A drive of unit 5")
+    ap.add_argument("--ueberschreiben", action="store_true")
+    a = ap.parse_args(argv)
+    if emu.fehlt():
+        print("SKIP: emulator project not found (set K1520EMU)")
+        return SKIP
+    if os.path.exists(a.ziel) and not a.ueberschreiben:
+        print("%s exists; use --ueberschreiben or another --ziel" % a.ziel)
+        return 1
+    tmp = None
+    if not a.programme:
+        tmp = tempfile.mkdtemp(prefix="wurzel_platte_p_")
+    try:
+        bauen(os.path.abspath(a.ziel), os.path.abspath(a.programme or tmp), a.basis, a.root.upper(), a.usr2.upper())
+    except FileNotFoundError as e:
+        print("SKIP: missing", e)
+        return SKIP
+    except (Fehler, WW.Fehler) as e:
+        print("FAILED:", e)
+        return 1
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

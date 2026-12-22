@@ -12,16 +12,6 @@ mutos_1216: lk
 	/mnt/dd if=lk ibs=16 skip=1 obs=512 | /mnt/dd of=mutos_1216 bs=512 conv=sync
 lk: $(OBJS)
 	ld -s -o lk $(OBJS)
-low.o: $(SRC)/low.s
-	as -u -o low.o $(SRC)/low.s
-shim.o: $(SRC)/shim.s
-	as -u -o shim.o $(SRC)/shim.s
-fpemu.o: $(SRC)/fpemu.s
-	as -u -o fpemu.o $(SRC)/fpemu.s
-bss.o: $(SRC)/bss.s
-	as -u -o bss.o $(SRC)/bss.s
-abs.o: $(SRC)/abs.s
-	as -u -o abs.o $(SRC)/abs.s
 slp.o: $(SRC)/slp.c $(SRC)/param.h
 	xcc -XQRLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/slp.c
 subr.o: $(SRC)/subr.c $(SRC)/param.h

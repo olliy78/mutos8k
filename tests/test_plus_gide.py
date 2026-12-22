@@ -140,7 +140,9 @@ def test_m8kcfg_platte(tmp_path):
         schritt(w)
     for w in ("f:", "G", "-"):
         schritt(w)
-    schritt("p", "Autostart")
+    from test_plus_cpa_lader import WURZELFRAGE
+    schritt("p", WURZELFRAGE)             # plan 51 P5: root unit, Return keeps
+    schritt("", "Autostart")
     schritt("", "Printer data bits")
     from test_plus_cpa_lader import LINIEN, UHRFRAGE
     for w in LINIEN[1:] + [UHRFRAGE, "Save? (Y/N)"]:

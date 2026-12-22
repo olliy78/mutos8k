@@ -56,7 +56,7 @@ def test_stufe0_verdorbene_varianten_stimmig():
     daten = (pfade.pfad("kernel", "plus", "daten.c")).read_text()
     assert re.search(r"^#ifndef KREG_PAD$", daten, re.M) and re.search(r"^#define KREG_PAD 0$", daten, re.M)
     assert re.search(r"^char lagepad\[4 \+ KREG_PAD\]", daten, re.M)
-    mk = (pfade.pfad("kernel", "plus", "mk1")).read_text() + (pfade.pfad("kernel", "plus", "Makefile")).read_text()
+    mk = (pfade.pfad("kernel", "plus", "mk1")).read_text() + (pfade.pfad("kernel", "plus", "mk2")).read_text() + (pfade.pfad("kernel", "plus", "Makefile")).read_text()
     assert gastbau.variante_anwenden(mk, "none") == mk
     for name, v in gastbau.VARIANTEN.items():
         neu = gastbau.variante_anwenden(mk, name)

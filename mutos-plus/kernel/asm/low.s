@@ -147,10 +147,10 @@ L0006:
 	WV _cf_x88a
 ! Kennzeichenkette (Plan 54c K9.3), feste Adresse 023E, 24 Bytes: MUTOS-PLUS Version Faehigkeit, NUL !
 ! Alles dahinter rueckt um 24 Bytes: die Codeadressen, die vorher als Zahlen im Text standen (03F2, 03F6, 0462, 0548, 0594: Fehler- und Rueckkehrziele), sind Marken !
-! Faehigkeit 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2 und 3 (swapcfg) !
+! Faehigkeit 1 = Typ 3 an jeder Einheit, 2 = dazu Wurzel auf Typ 2 und 3 (swapcfg), 3 = Empfang blockweise, 4 = dazu Wurzel auf der Festplatte !
 Lid:
 	BV %4D;BV %55;BV %54;BV %4F;BV %53;BV %2D;BV %50;BV %4C
-	BV %55;BV %53;BV %20;BV %31;BV %2E;BV %30;BV %20;BV %33
+	BV %55;BV %53;BV %20;BV %31;BV %2E;BV %30;BV %20;BV %34
 	BV %00;BV %00;BV %00;BV %00;BV %00;BV %00;BV %00;BV %00
 L023E:
 	push	@r15,#_trap

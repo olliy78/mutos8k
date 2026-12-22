@@ -14,13 +14,20 @@ Quelldisketten durch `tools/plus/basis.py`).  **Ab jetzt von Hand gepflegt**; `e
 | `daten.c` | initialisierte Daten des Kernels (P2.2; ersetzt `dn0.s`..`dn3.s`): `regloc[8]`, `max_proc = &proc[2]`, `icode[26]` + `szicode`, `cf_8c94` (4), `conptr = conlog`, `nlp` (1); Werte aus den `dn*.s`, Originaladressen im Kommentar.  `icode` als `char`-Array mit Bytewerten (Maschinencode) und Zeichen fuer `"/etc/init"` -- sauber ausdrueckbar, kein Sonderweg.  Linkreihenfolge wie vorher (hinter `sysent.o`, vor `bss.o`) | `dn0`..`dn3` des z8kdis-Auszugs |
 | `bss.s` | BSS als echter BSS-Abschnitt (`$SECTION BSS_B` ... `$SDEFAULT`, `G _name A[%n B]`; ab P1.4, vorher Nullen im Datenabschnitt); seit K6.1 ohne `_cfree` | z8kdis, Modul `bss`; plus `_nested` (unten) |
 | `abs.s` | die absoluten Symbole (seit Plan 61 M0b `_cfreeli` E536 ... `_mapbusy` E854, `_cfree` E860..EB70, dazu `_rkmbox` E802, `_nofault`/`_nofhdl`/`_fpcell` E846..E84A, `_absend` E856; vorher D266..D8A0; `_u` FC00), je Symbol `$ABS %adr` / `G` / `_name L` / `_name:` (ab P1.4; ersetzt das Objekt `abs.o` von `gesamtbau.nat_abs`) | Symbole und Werte des alten `abs.o` (`objformat.py nm`) |
-| `mk1` | Makefile fuer Diskette 1 (baut die erste Haelfte der C-Dateien `alloc`..`sig` und `sys3`) | `basis.aufteilen` |
-| `Makefile` | Makefile fuer Diskette 2 (Rest, `low/shim/abs/bss`, `daten.c`, bindet `lk`; Standardziel `mutos_1216` = `lk` ohne Kopf per zwei `dd`-Aufrufe, auf 512 B aufgefuellt) | `basis.aufteilen`, P1.4 |
+| `mk1` | Makefile fuer Diskette 1 (C-Dateien `alloc`..`sig`, `sys3`, `text` ohne die von `mk2`) | `basis.aufteilen` |
+| `mk2` | Makefile fuer Diskette 2 (`machdep`, `main`, `rk` und die Assemblerquellen `low shim fpemu bss abs`) | Plan 51 P5 |
+| `Makefile` | Makefile fuer Diskette 3 (Rest, `daten.c`, bindet `lk`; Standardziel `mutos_1216` = `lk` ohne Kopf per zwei `dd`-Aufrufe, auf 512 B aufgefuellt) | `basis.aufteilen`, P1.4 |
 
 Alle Dateien sind reines ASCII.  Der `as` kennt `! ... !`-Kommentare (`doc/werkzeugkette/as_dialekt.md`), die Quellen
 tragen aber (bis auf die Zeile zu `_nested`) keine; die Erklaerungen stehen hier.
 
-## Aufteilung auf zwei Quelldisketten
+## Aufteilung auf drei Quelldisketten (seit Plan 51 P5)
+
+Jede Diskette traegt Header, `make` und ihre Makedatei; welche Quelle wohin kommt, liest `tools/plus/gastbau.py` aus `mk1` (`objs1`), `mk2` (`objs2`) und `Makefile`.
+Im Gast nacheinander `(cd /tmp; /mnt/vmake -f /mnt/mk1)`, dann mit Diskettenwechsel `mk2` und `Makefile`.  Belegt 395 / 257 / 400 Bloecke, Grenze 450.
+Hinweise auf `mk1` in den aelteren Abschnitten unten gelten fuer `machdep`, `main` und `rk` jetzt in `mk2`.
+
+### Frueher: zwei Quelldisketten
 
 Die Quellen (292 KB) passen nicht auf eine Diskette (239 KB, `mutos-plus/doc/gastbau.md` §1).  Diskette 1 = Header + `make` + `mk1` + C-Dateien
 `alloc bio clock dev0 fio iget lp machdep main malloc nami pipe prf rdwri rk sig sys3`; Diskette 2 = Header + `make` + `Makefile` + `slp subr sys1 sys2

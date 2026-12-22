@@ -22,7 +22,7 @@ import gesamtbau as G   # noqa: E402
 
 
 def _makefiles():
-    return {n: (PLUS / n).read_text() for n in ("mk1", "Makefile")}
+    return {n: (PLUS / n).read_text() for n in ("mk1", "mk2", "Makefile")}
 
 
 def test_makefile_nennt_nur_vorhandene_quellen():
@@ -34,21 +34,21 @@ def test_makefile_nennt_nur_vorhandene_quellen():
 
 def test_jede_c_datei_des_baus_steht_im_makefile():
     mk = _makefiles()
-    # mk1 baut die erste Haelfte (objs1), das Makefile die uebrigen und bindet alle
-    objs1 = re.search(r"^objs1: (.*)$", mk["mk1"], re.M).group(1).split()
+    # mk1 (objs1) und mk2 (objs2) bauen die ersten Teile, das Makefile die uebrigen und bindet alle (Plan 51 P5: drei Quelldisketten)
+    vor = [re.search(r"^objs%d: (.*)$" % i, mk["mk%d" % i], re.M).group(1).split() for i in (1, 2)]
     objs = re.search(r"^OBJS = (.*)$", mk["Makefile"], re.M).group(1).split()
     for c in G.NAT_CDATEIEN:
         assert c + ".o" in objs, c + ".o wird nicht gelinkt"
-        in_mk1 = c + ".o" in objs1 and re.search(r"^%s\.o:" % re.escape(c), mk["mk1"], re.M)
-        in_mk = re.search(r"^%s\.o:" % re.escape(c), mk["Makefile"], re.M)
-        assert bool(in_mk1) != bool(in_mk), "%s.o: Regel in mk1 und Makefile zusammen %d mal" % (c, bool(in_mk1) + bool(in_mk))
+        regeln = sum(bool(c + ".o" in o and re.search(r"^%s\.o:" % re.escape(c), mk["mk%d" % i], re.M)) for i, o in enumerate(vor, 1))
+        regeln += bool(re.search(r"^%s\.o:" % re.escape(c), mk["Makefile"], re.M))
+        assert regeln == 1, "%s.o: %d Regeln in mk1, mk2 und Makefile zusammen" % (c, regeln)
     # jedes Objekt der Linkliste hat genau eine Quelle
     for o in objs:
         assert o[:-2] in G.NAT_CDATEIEN or (PLUS / (o[:-2] + ".s")).exists() or (PLUS / (o[:-2] + ".c")).exists(), o
 
 
 def test_kernel_plus_hat_alle_dateien_des_makefiles_und_keine_dn_mehr():
-    for n in ("low.s", "shim.s", "abs.s", "bss.s", "daten.c", "mk1", "Makefile"):
+    for n in ("low.s", "shim.s", "abs.s", "bss.s", "daten.c", "mk1", "mk2", "Makefile"):
         assert (PLUS / n).exists(), n
     assert not list(PLUS.glob("dn*.s"))
     assert not (PLUS / "abs.o").exists()
@@ -101,7 +101,7 @@ def test_v_funde_sind_erledigt():
 def test_k61_bauweg_und_cfree():
     """Plan 54a K6.1: rk.o is built with -DPLUSCFG and depends on m8kc.h; cfree lives in the free range behind the mailbox."""
     import gastbau
-    regel = re.search(r"^rk\.o: (.*)\n\t(.*)$", _makefiles()["mk1"], re.M)
+    regel = re.search(r"^rk\.o: (.*)\n\t(.*)$", _makefiles()["mk2"], re.M)
     assert "$(SRC)/m8kc.h" in regel.group(1) and "-DPLUSCFG" in regel.group(2)
     assert "_cfree\t" not in (PLUS / "bss.s").read_text()
     ureg = (pfade.pfad("kernel", "c", "ureg.c")).read_text()
@@ -174,8 +174,8 @@ def test_quelldisketten_haben_platzreserve(tmp_path, monkeypatch):
     try:
         for var in sorted(gastbau.VARIANTEN):           # contains "none"; any error of quellen() is a failure, not a skip
             gastbau.VARIANTE = var
-            d1, d2, _, _ = gastbau.quellen(str(tmp_path / var))
-            for i, d in enumerate((d1, d2), 1):
+            disks, _ = gastbau.quellen(str(tmp_path / var))
+            for i, d in enumerate(disks, 1):
                 assert blocks(d) <= 450, "variant %s: disk %d needs %d blocks (limit 450, measured overflow at 461)" % (var, i, blocks(d))
     finally:
         gastbau.VARIANTE = alt
@@ -203,7 +203,7 @@ def _profilfehler(mk_texte, heiss=HEISS):
 def test_kernelmodule_folgen_der_profilregel():
     mk = _makefiles()
     assert _profilfehler(mk.values()) == []
-    alle = set(re.findall(r"\$\(SRC\)/(\w+)\.c$", mk["mk1"] + "\n" + mk["Makefile"], re.M))
+    alle = set(re.findall(r"\$\(SRC\)/(\w+)\.c$", mk["mk1"] + "\n" + mk["mk2"] + "\n" + mk["Makefile"], re.M))
     assert HEISS <= alle and len(alle) >= 30          # the hot modules exist; the rule covers the whole kernel
     # the guard turns red for a new module built with plain cc, for a hot module with A4 and for a normal module without it
     assert _profilfehler(["\tcc -O -I$(SRC) -c $(SRC)/neu.c"]) and _profilfehler(["\txcc -XQRCLNU -O -c $(SRC)/clock.c"]) \

@@ -1,6 +1,6 @@
 # Plan 51: Festplatte (GIDE) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5) und P4 (§6) erledigt (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5), P4 (§6) und P5 (§7) erledigt, offen P6 (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
 
 ## 1. Ausgangslage
 
@@ -148,3 +148,32 @@ eine Datei mit doppelt indirekten Bloecken, 31 Bloecke frei.  Zeiten aus `date` 
 * **`mkfs` setzt `s_tfree` um eins zu hoch** (zaehlt die Endmarke der Freiliste mit; *gemessen*, Verhalten von V7): `fsck` meldet jedes frische Dateisystem mit `FREE BLK COUNT WRONG`.
 * `mkfs GERAET GROESSE` legt kein `lost+found` an; der Bau der Plattenwurzel muss es mit leeren Eintraegen anlegen.
 * *Aus der Quelle, nicht getestet:* `ncheck -s` schreibt ab etwa 100 Geraete- oder Set-UID-Dateien hinter `ilist`.
+
+## 7. Ergebnis P5 (2026-12-22)
+
+Alles *gemessen* im Emulator mit dem Kernel `plus-p5` (`speicher_seg0.md` §10e; `tests/test_plus_gide_wurzel.py`); an echter Hardware nichts.
+
+* **Weg der Wurzeleinheit:** `M8KCFG` fragt `Root unit (2 = floppy, 4-7)`; Patch-Block Byte 60 (0 = Einheit 2, 4..7 = Platteneinheit, nur mit Typ);
+  Tabelle `M8KC`: hoeheres Byte von `mc_res`; `mutoscpa`: `CFGTAB`+30.  `swapcfg` setzt dann `rootdev`, `swapdev` und `pipedev` auf diese Einheit, `swplo` 13952, `nswap` 2048.
+* **Faehigkeit 4** (`MUTOS-PLUS 1.0 4`): Wurzel auf der Platte.  Ein Kernel darunter wird abgewiesen (`KERNEL CANNOT USE THIS FORMAT`), eine ungueltige Wurzeleinheit
+  mit `PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)`.
+* **Abbild:** `python3 -I tools/disks/bau_wurzel_platte.py` schreibt `mutos-plus/disks/gebaut/cpa/wurzel_platte.img.gz` (nicht eingecheckt) in eine Kopie der GIDE-Platte des
+  Emulators, E: bleibt CP/A.  Inhalt der Einheit 4 (F:): Disketten root, cmd, usr, nroff an ihren V7-Pfaden, V7-Ergaenzungen unter `/v7`, Geraeteknoten `rk0`..`rk7`/`rrk0`..`rrk7`,
+  `/etc/rc` (leert `mtab`, haengt `/usr2` ein), `/etc/checklist` (§6), leere `/mnt/rk0`..`/mnt/rk3`, `lost+found`.  Belegt 2 360 Bloecke und 201 von 5 120 Inodes, frei 10 950 Bloecke.
+  Einheit 5 (G:): leeres `/usr2`, 15 355 Bloecke frei.
+* **Abnahme:** Start bis `login:` in 27,4 s Emulatorzeit, ohne Diskette in den MUTOS-Einheiten; `cc` eines kleinen Programms 21 s, `sort` von 4 000 Zeilen 97 s (Gastuhr); `make`, `nroff`, Pipes.
+  Swap: 10 Kinder zu 30 000 B richtig, ihre Daten stehen im Abbild nur in den Bloecken 14065..14711.  Vier Disketten neben Wurzel und `/usr2` (`/usr2` dazu aushaengen, `NMOUNT` = 5).
+  `fsck` der eingehaengten Wurzel endet mit `BOOT UNIX (NO SYNC!)`; nach dem Neustart ist sie sauber (schliesst die Luecke aus §6).
+* **`mkfs` (plus):** zaehlt die Endmarke der Freiliste nicht mehr mit; `fsck` meldet frische Dateisysteme nicht mehr.
+* **Regression:** kregress Stufe 1 (26 Tests) und 2 (63 Tests) ohne Abweichung, Selbstbau-Fixpunkt erreicht.  CP/A-Suite: 222 bestanden, 1 uebersprungen, 1 Fehler
+  (`test_wurzel_format1`): die zusaetzliche Zeile der `M8KCFG`-Zusammenfassung schob `Unit 2 drive` aus dem 24-Zeilen-Bild; `Root unit` steht seither neben `Autostart`.
+  Danach liefen nur die `M8KCFG`-Tests erneut (32 bestanden, 1 uebersprungen), die uebrige Suite nicht.
+
+**Grenzen und Hinweise:**
+
+* Wurzel auf den Einheiten 5..7 ist nur bis Lader und Tabelle geprueft, nicht bis `login:`.
+* Die Bedienmaske verlangt auch bei Plattenwurzel die Wurzeldiskette in `rk2` (kein Platz fuer einen zweiten Text): die Zeile ist dann ohne Bedeutung.
+* Von den geaenderten plus-Programmen liegen nur `date`, `ncheck`, `mkfs`, `fsck` auf der Platte; `sh`, `cc`, `dd`, `ed`, `libc` usw. sind die Originale.
+* `nroff` braucht `-T1152`: `/usr/lib/term/tab37` fehlt schon auf der Originaldiskette.
+* `fsck -n` auf der eingehaengten Wurzel meldet `FREE INODE COUNT WRONG`.
+* CP/A haelt die Ausgabe nach einem vollen Bild bis zu einer Taste an; waehrend der Ausgabe getippte Zeichen koennen verloren gehen (mit Diskettenwurzel ebenso).
