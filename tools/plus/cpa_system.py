@@ -45,6 +45,9 @@ OS_GROESSE = 16768
 VARIANTEN = {
     "vier": dict(konfig=KONFIG, typen={}, sha1=OS_SHA1, groesse=OS_GROESSE),
     "acht": dict(konfig=KONFIG_8Z, typen={"A": 877}, sha1="30f29b0ecfecd9a79a21d9914b3c01805ddaf0ec", groesse=16896),
+    # plan 51 P6 (startable hard disk): "vier" with the CP/A cold start command (macro coldcm of bios.mac) set; CP/A runs it once
+    # after power on / reset
+    "vier-m8k": dict(konfig=KONFIG, typen={}, kommando="M8KBOOT WAIT", sha1="2dc400f1445bd663a5481fd83d26fd3727658014", groesse=OS_GROESSE),
 }
 KOPIE = ("src", "config", "prebuilt", "tools", "additions", "diskdefs", "cpaFormates.cfg")
 
@@ -111,6 +114,8 @@ def _baue(arbeit, variante="vier"):
         b.save_config(cfg, cfgp)
         b.run_patch_mac(cfgp, VARIANTE, "patch")        # back into setup.mac
         _typen(wb, v["typen"])
+        if v.get("kommando"):
+            _kommando(wb, v["kommando"])
         b.build_os(cfg)
     finally:
         os.chdir(cwd)
@@ -132,6 +137,19 @@ def _typen(wb, typen):
         t, n = re.subn(r"(?im)^(disk%s[ \t]+equ[ \t]+)11580\b" % buchstabe, r"\g<1>%d" % code, t)
         if n != 1:
             raise RuntimeError("bios.mac: expected one 'disk%s equ 11580', found %d" % (buchstabe, n))
+    with open(p, "w", encoding="latin-1", newline="") as f:
+        f.write(t)
+
+
+def _kommando(wb, text):
+    """Set the cold start command of bios.mac in the copy: 'kltbef: db 0' (no command) -> "db 'TEXT',0".  The field keeps its
+    127 bytes (the macro fills up with `ds`).  Exactly one change is required."""
+    p = os.path.join(wb, "src", VARIANTE, "bios.mac")
+    with open(p, encoding="latin-1", newline="") as f:
+        t = f.read()
+    t, n = re.subn(r"(?m)^(kltbef:[ \t]+db[ \t]+)0\b", r"\g<1>'%s',0" % text, t)
+    if n != 1:
+        raise RuntimeError("bios.mac: expected one 'kltbef: db 0', found %d" % n)
     with open(p, "w", encoding="latin-1", newline="") as f:
         f.write(t)
 
@@ -237,11 +255,16 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("cmd", choices=("bauen", "pruefen"))
     ap.add_argument("--arbeit", required=True, help="work folder, e.g. /tmp/mplus/c2_2")
-    ap.add_argument("--variante", choices=("vier", "acht"), default="vier",
-                    help="vier = 4 x K5601 (default); acht = A: 8 inch MF3200 + B:/C: K5601 (plan 58; bauen only)")
+    ap.add_argument("--variante", choices=("vier", "acht", "vier-m8k"), default="vier",
+                    help="vier = 4 x K5601 (default); acht = A: 8 inch MF3200 + B:/C: K5601 (plan 58; bauen only); "
+                         "vier-m8k = vier, CP/A runs `M8KBOOT WAIT` at the cold start (plan 51 P6; @OS.COM only, bauen only)")
     a = ap.parse_args(argv)
     try:
         if a.cmd == "bauen":
+            if a.variante == "vier-m8k":
+                os_com(a.arbeit, a.variante)
+                print("built", os.path.join(os.path.abspath(a.arbeit), "wb", "build", "@os.com"))
+                return 0
             if a.variante == "acht":
                 print("built", systemdiskette_8z(a.arbeit))
                 return 0

@@ -49,7 +49,9 @@ def test_com_vorhanden_und_klein():
     assert re.search(r"^IMGSRC\s+EQU\s+0680H", q, re.M) and re.search(r"^IMGLEN\s+EQU\s+3968H", q, re.M) and IMGLEN == 0x3968
     assert IMGSRC + IMGLEN <= 0x4000, "the embedded image ends below the EM window"
     off = IMGSRC - 0x100
-    assert len(com) == (off + IMGLEN + 127) // 128 * 128 and not any(com[off + IMGLEN:])
+    rest = com[off + IMGLEN:]                            # plan 51 P6: the countdown of `M8KBOOT WAIT` behind the image
+    assert len(com) % 128 == 0 and rest.startswith(b"M8KWAIT1") and len(rest) <= 512
+    assert com[:3] == b"\xc3" + (IMGSRC + IMGLEN + 8).to_bytes(2, "little"), "START jumps into the countdown code"
     assert com[off] == 0xF3, "image starts with DI (mutoscpa at 9000H)"
 
 

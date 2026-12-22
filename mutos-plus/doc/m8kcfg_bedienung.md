@@ -10,6 +10,7 @@ Abweichungen in `mutos-plus/doc/abweichungen.md` (Zeilen K1-K8).  Alles *gemesse
    Return allein behaelt den Wert.  Ohne `M8KCFG` gelten die Standardwerte = bisheriges Verhalten.
 3. `M8KBOOT` aufrufen: laedt `MUTOS.SYS` in den EM, schiebt das eingebettete `mutoscpa`-Abbild nach 9000H und springt dorthin.
 4. Bedienmaske (oder Autostart), Wurzelpruefung (K8), dann startet der U8001.
+   **`M8KBOOT WAIT`** zaehlt vorher 5 s herunter (`MUTOS starts in 5 s, any key cancels`); eine beliebige Taste fuehrt nach CP/A zurueck, ohne dass etwas geladen wurde.  `WAIT` muss das erste Argument sein (`WAIT K`: danach nur der Kernel).
 5. Nach dem Herunterfahren geht der Rechner in HALT; ein Rueckweg nach CP/A besteht nur bei Ladefehlern.
 
 ## 2. Parameter von `M8KCFG` (Patch-Block, `cpa.md` §6)
@@ -60,16 +61,22 @@ Eine Einheit hat **einen festen Typ**; die eingelegte Diskette muss dazu passen 
 ## 4a. Wurzel auf der Festplatte (Plan 51 P5)
 
 1. Abbild bauen: `python3 -I tools/disks/bau_wurzel_platte.py` (Wurzel auf F:, `/usr2` auf G:).
-2. In `M8KCFG`: `Unit 4 hard disk drive` = `F`, `Unit 5 hard disk drive` = `G`, `Root unit` = `4`.  CP/A und `M8KBOOT` starten weiter von Diskette (P6 offen).
+2. In `M8KCFG`: `Unit 4 hard disk drive` = `F`, `Unit 5 hard disk drive` = `G`, `Root unit` = `4`.  CP/A und `M8KBOOT` starten bei diesem Abbild von Diskette; ohne Diskette: Abschnitt 4b.
 3. Die Wurzelpruefung liest dann Einheit 4 (Dateisystem hoechstens 13 952 Bloecke, dahinter 2 048 Bloecke Swap); bei einem Fehler nennt sie Grund und Laufwerk (`Check drive F:, press a key.`).
    Die Aufforderung der Bedienmaske, die Wurzeldiskette in `rk2` einzulegen, erscheint trotzdem und ist ohne Bedeutung.
 4. Disketten haengt man an `/mnt/rk0`..`/mnt/rk3` ein; fuer die vierte vorher `/etc/umount /dev/rk5` (hoechstens fuenf Dateisysteme).
+
+## 4b. Start ohne Diskette (Plan 51 P6, Emulator mit Lade-ROM UL4)
+
+1. Abbild bauen: `python3 -I tools/disks/bau_wurzel_platte.py --startfaehig --kernel DATEI`; `M8KBOOT` ist darin fertig eingestellt.
+2. Starten: `python3 -I tools/plus/start_platte.py`.  Der Emulator schreibt in das Abbild; vor dem Beenden `sync`.
+3. CP/A ruft `M8KBOOT WAIT` auf.  Ohne Taste kommt MUTOS bis `login:`, mit einer Taste `E>`.  Dort lassen sich mit `M8KCFG` die Einstellungen aendern (sie gelten auch fuer den naechsten Kaltstart) und MUTOS mit `M8KBOOT` starten.
+4. Neuer Kernel: Abbild neu bauen (`--ueberschreiben`, **loescht die Daten der Platte**) oder nur `MUTOS.SYS` auf E: ersetzen.
 
 ## 5. Bekannte Grenzen (gesamt)
 
 * Nichts an echter Hardware gemessen.
 * Das 8-Zoll-Laufwerk kennt nur die Typen 1 und 2 (Plan 58; Typ 2 im 8-Zoll-Laufwerk nicht gemessen, nur Typ 1).  Formatieren unter MUTOS: Abschnitt 6.
-* Der Lader verlangt die Bootdiskette in A: (Start von der Platte: Plan 51 P6).
 * Kernelgroesse: `MUTOS.SYS` hoechstens 471 Records (`OVER 58 KB`); das eingebettete Abbild kann nur noch wenige Bytes wachsen (`cpa.md` §9).
 * Emulatorprojekt (`a5120emu`): auf das neue `M8KBOOT.COM` noch nicht abgestimmt; `MUTOSIO.IMG` bleibt im Archiv (K7 offen).
 * Weitere Typ-3-Grenzen: `cpa.md` §10.3, §12.3.

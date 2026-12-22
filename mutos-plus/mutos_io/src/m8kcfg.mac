@@ -161,6 +161,7 @@ SUMUN:	PUSH	BC
 	LD	DE,T_CERR
 	JP	Z,DIE
 	LD	DE,T_OK
+	JP	DIE		; print "SAVED" and warm boot (SUMYN below is a subroutine)
 SUMYN:	LD	DE,T_YES	; A <> 0: "Yes", else "No"
 	OR	A
 	JR	NZ,SY1

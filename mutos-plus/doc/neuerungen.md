@@ -16,7 +16,8 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Konfigurationsprogramm `M8KCFG.COM`** (CP/A): Kerneldatei, Ladelaufwerk, CP/A-Laufwerk je MUTOS-Einheit, Diskettentyp je Einheit, Autostart, Drucker- und Leitungsparameter (Baudrate, Datenbits, Paritaet) | Einstellen ohne Neubau, im Dialog; Einstellungen liegen im Lader | fertig (Plan 54, Plan 65 L2) |
 | **Kennung des Kernels** (`MUTOS-PLUS 1.0 n`, `uname`) und Pruefung beim Laden: der Lader weist Kombinationen ab, die der Kernel nicht kann, und prueft die Wurzeldiskette vor dem Start | klare Fehlermeldung statt Absturz | fertig (Plan 54c/54b) |
 | **Echtzeituhr** (RTC 72421 der GIDE-Karte, in `M8KCFG` einschaltbar): Datum und Zeit beim Start aus der Uhr, `date` stellt die Uhr mit und kennt Jahre ab 2000 | richtige Dateizeiten ohne Eingabe | fertig im Emulator (Plan 50); das neue `date` kommt mit der naechsten Diskettenfassung |
-| **GIDE-Festplatte**: bis zu vier CP/A-Laufwerke zu 8 MB (16 000 Bloecke) als Blockgeraete `rk4`..`rk7`, in `M8KCFG` zuzuordnen, eines davon auch als **Wurzel mit 1 MB Swap** | vollstaendiges System ohne Diskettenwechsel, Platz fuer grosse Dateisysteme | fertig im Emulator (Plan 51 P2-P5); die Pruefwerkzeuge (`fsck`, `icheck`, `dcheck`, `ncheck`, `df`) arbeiten auf der vollen Einheit (P4); Plattenabbild aus `tools/disks/bau_wurzel_platte.py`; CP/A startet noch von Diskette, Start ohne Diskette folgt (P6) |
+| **GIDE-Festplatte**: bis zu vier CP/A-Laufwerke zu 8 MB (16 000 Bloecke) als Blockgeraete `rk4`..`rk7`, in `M8KCFG` zuzuordnen, eines davon auch als **Wurzel mit 1 MB Swap** | vollstaendiges System ohne Diskettenwechsel, Platz fuer grosse Dateisysteme | fertig im Emulator (Plan 51 P2-P6); die Pruefwerkzeuge (`fsck`, `icheck`, `dcheck`, `ncheck`, `df`) arbeiten auf der vollen Einheit (P4); Plattenabbild aus `tools/disks/bau_wurzel_platte.py` |
+| **Start ohne Diskette** von der GIDE-Festplatte: CP/A startet von der Platte und ruft `M8KBOOT WAIT` auf (5 s Countdown, eine Taste fuehrt nach CP/A) | Entwicklungssystem ohne Diskettenwechsel, vom Einschalten bis `login:` rund 22 s Maschinenzeit | fertig im Emulator (Plan 51 P6): `bau_wurzel_platte.py --startfaehig`, `start_platte.py` |
 
 ## 2. Disketten und Laufwerke
 
@@ -68,9 +69,9 @@ Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Reihenfolge: GIDE, dann EM1024.
+Als Naechstes: EM1024.
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
-| **GIDE-Festplatte**: Start ganz ohne Diskette im Emulator | Entwicklungssystem ohne Diskettenwechsel; Diskettensatz fuer die echte Maschine zu Meilensteinen | 51 |
+| **Diskettensatz** fuer die echte Maschine (ohne GIDE), zu Meilensteinen | die Neuerungen auf echter Hardware | 51 |
 | **EM1024** (1-MB-Speicherkarte, im Emulator) | mehr Prozesse im Speicher, weniger Swap, mehr Puffer | 61 |

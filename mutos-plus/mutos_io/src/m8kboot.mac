@@ -29,6 +29,11 @@
 ;   kernel): 40 bytes of table (8 units), the rest 0.  Therefore the kernel file must end at or below EB80H.
 ; All BDOS calls come first; only after the last one the BDOS is overwritten (LDIR; source and destination do not
 ; overlap, IMGSRC+IMGLEN <= 4000H < IMGDST).
+;   M8KBOOT WAIT   (plan 51 P6, the CP/A cold start command of a startable hard disk) first counts down 5 seconds; any key
+;                cancels and returns to CP/A with nothing loaded or changed.  WAIT counts only as the whole first argument;
+;                what follows it is handled as usual (`WAIT K` = count down, then kernel only).
+;                The code of the countdown does not fit in front of IMGSRC: it lies behind the image (block .PHASE at the end of
+;                this source; build.py moves it there), START jumps to it, and it goes on to INIT.
 ; Errors before that print a text through BDOS 9 and end with a warm boot.
 	.Z80
 	CSEG
@@ -65,7 +70,7 @@ PIOACT	EQU	0AAH
 PIOBCT	EQU	0ABH
 A22PRT	EQU	0AFH
 
-START:	JP	INIT		; the patch block below must sit at file offset 128 (address 0180H)
+START:	JP	WSTART		; the countdown of `WAIT`, then INIT; the patch block below must sit at file offset 128 (address 0180H)
 ; The space between this jump and the patch block holds the kernel check (plan 54c K9.3/K9.4: GETID, CHKPAT and their data).
 ; It must end at 0180H: M80 takes a negative DEFS below as a step back and the patch block would overlay the code (build.py --check).
 ; --- GETID: the first piece of the kernel is at BUF: read the identification string at KENNAD (plan 54c K9.3), no search.  Kernel
@@ -707,4 +712,86 @@ T_PFX:	DEFM	'M8KBOOT: '
 	DEFB	'$'
 T_CRLF:	DEFB	13,10,'$'
 T_KRUN:	DEFM	'KERNEL LOADED, U8001 STARTED$'
+; --- countdown of `M8KBOOT WAIT`, behind the embedded image (build.py: the marker M8KWAIT1 is where the code of the .COM ends).
+; It runs as CP/A loaded it, before the first file or EM access, on the stack of the CCP; a key returns with RET.  Console
+; status is BDOS 11 and not 6: CP/M keeps a key it saw during an output in a look-ahead buffer that function 6 does not see.
+	.PHASE	IMGSRC+IMGLEN
+	DEFM	'M8KWAIT1'
+WSTART:	LD	HL,TAIL+1	; command tail: blanks, then exactly the word WAIT ?
+	LD	A,(TAIL)
+	LD	B,A
+WSKIP:	LD	A,B
+	OR	A
+	JP	Z,INIT
+	LD	A,(HL)
+	CP	' '
+	JR	NZ,WCMP
+	INC	HL
+	DEC	B
+	JR	WSKIP
+WCMP:	LD	A,B
+	CP	4
+	JP	C,INIT
+	LD	DE,WWORD
+	LD	C,4
+WCHR:	LD	A,(DE)
+	CP	(HL)
+	JP	NZ,INIT
+	INC	DE
+	INC	HL
+	DEC	B
+	DEC	C
+	JR	NZ,WCHR
+	LD	A,B
+	OR	A
+	JR	Z,WGO
+	LD	A,(HL)
+	CP	' '
+	JP	NZ,INIT
+WGO:	LD	DE,T_WAIT
+	CALL	PRT9
+	LD	B,5		; seconds left
+WSEC:	PUSH	BC
+	LD	A,B
+	ADD	A,'0'
+	LD	(T_SEC+1),A
+	LD	DE,T_SEC
+	CALL	PRT9
+	POP	BC
+	LD	D,WPOLLS
+WPOLL:	PUSH	BC
+	PUSH	DE
+	LD	C,11		; console status
+	CALL	BDOS
+	POP	DE
+	POP	BC
+	OR	A
+	JR	NZ,WKEY
+	LD	HL,WDELAY	; 26 T states per round
+WDLY:	DEC	HL
+	LD	A,H
+	OR	L
+	JR	NZ,WDLY
+	DEC	D
+	JR	NZ,WPOLL
+	DJNZ	WSEC
+	LD	DE,T_CRLF
+	CALL	PRT9
+	JP	INIT
+WKEY:	LD	C,1		; take the key
+	CALL	BDOS
+	LD	DE,T_CANC
+	CALL	PRT9
+	RET			; to the CCP
+WPOLLS	EQU	100		; polls per second
+WDELAY	EQU	900
+WWORD:	DEFM	'WAIT'
+T_WAIT:	DEFB	13,10
+	DEFM	'M8KBOOT: MUTOS starts in 5 s, any key cancels:$'
+T_SEC:	DEFM	' 0$'
+T_CANC:	DEFB	13,10
+	DEFM	'M8KBOOT: cancelled'
+	DEFB	13,10
+	DEFM	'$'
+	.DEPHASE
 	END	START

@@ -5,7 +5,8 @@ build.py  -  Bau der CP/A-Fassung von mutos_io (Plan 48 C2.1)
 =============================================================
 
 Programme = alle src/*.mac (sortiert): m8kboot, m8kcfg -> <name>.com, sonst <name>.bin.
-m8kboot.com = Code (M80/LINKMT) + 00H bis Adresse IMGSRC + abbild() von mutoscpa, auf 128 B aufgefuellt (Plan 54 K7;
+m8kboot.com = Code (M80/LINKMT) + 00H bis Adresse IMGSRC + abbild() von mutoscpa + Warte-Teil (`M8KBOOT WAIT`, Plan 51 P6:
+der Block .PHASE am Ende der Quelle, im LINKMT-Ergebnis hinter dem Code, erkannt an WMARKE), auf 128 B aufgefuellt (Plan 54 K7;
 IMGSRC, IMGLEN, IMGDST stehen als EQU in src/m8kboot.mac und werden von hier gelesen und geprueft).
 Heute: src/mutoscpa.mac -> mutoscpa.bin (UDOS-Dateiabbild wie mutos_io/mutosio.bin).
 M80 + LINKMT ueber tools/cpm_bau.py (CPA_TOOLS=<pfad>).
@@ -50,6 +51,7 @@ def _programme():
 PROGRAMME = _programme()
 
 RECSIZ = 128
+WMARKE = b'M8KWAIT1'                    # start of the countdown code (plan 51 P6), placed behind the image
 FENSTER = 0x4000                        # start of the EM window of m8kboot: the embedded image must end below
 
 
@@ -62,6 +64,19 @@ def equ(name, quelle=None):
     return int(m.group(1), 16)
 
 
+def teile(code):
+    """(code in front of the image, countdown code behind it) of a LINKMT result or of a complete M8KBOOT.COM."""
+    platz, laenge = equ('IMGSRC') - 0x100, equ('IMGLEN')
+    if code[platz + laenge:platz + laenge + len(WMARKE)] == WMARKE:            # complete M8KBOOT.COM
+        return code[:platz], code[platz + laenge:]
+    i = code.find(WMARKE)
+    if i >= 0:                                                                 # LINKMT result
+        return code[:i], code[i:]
+    if len(code) == _gross(platz + laenge):                                    # M8KBOOT.COM of before plan 51 P6
+        return code[:platz], b''
+    return code, b''
+
+
 def einbetten(code, img):
     """M8KBOOT.COM = `code` (LINKMT result, or an existing M8KBOOT.COM whose image is replaced) + `img` at IMGSRC.
 
@@ -69,17 +84,16 @@ def einbetten(code, img):
     window or overlap its destination."""
     src, laenge, dst = equ('IMGSRC'), equ('IMGLEN'), equ('IMGDST')
     platz = src - 0x100
+    code, rest = teile(code)
     if len(code) > platz:
-        if len(code) != _gross(platz + laenge):
-            raise RuntimeError("m8kboot code is %d bytes, IMGSRC = %04XH leaves %d" % (len(code), src, platz))
-        code = code[:platz]                     # a complete M8KBOOT.COM: keep its code part
+        raise RuntimeError("m8kboot code is %d bytes, IMGSRC = %04XH leaves %d" % (len(code), src, platz))
     if src % RECSIZ:
         raise RuntimeError("IMGSRC %04XH is not on a 128-byte boundary" % src)
     if len(img) != laenge:
         raise RuntimeError("image is %d bytes, IMGLEN in m8kboot.mac is %04XH = %d (fix the EQU)" % (len(img), laenge, laenge))
     if src + laenge > FENSTER or src + laenge > dst:
         raise RuntimeError("image %04XH..%04XH reaches the window %04XH or its destination" % (src, src + laenge - 1, FENSTER))
-    com = code.ljust(platz, b'\0') + img
+    com = code.ljust(platz, b'\0') + img + rest
     return com.ljust(_gross(len(com)), b'\0')
 
 
@@ -101,8 +115,12 @@ def pruefe_einbettung(com=None, img=None):
     f = []
     if d[off:off + laenge] != img:
         f.append("m8kboot.com does not hold abbild() at file offset %d (rebuild)" % off)
-    if len(d) != _gross(off + laenge) or any(d[off + laenge:]):
-        f.append("m8kboot.com: length %d or fill behind the image wrong" % len(d))
+    rest = d[off + laenge:]
+    if len(d) % RECSIZ or not rest.startswith(WMARKE) or len(rest) > 512:
+        f.append("m8kboot.com: length %d or countdown code behind the image wrong" % len(d))
+    ziel = src + laenge + len(WMARKE)
+    if d[:3] != b'\xc3' + ziel.to_bytes(2, 'little'):
+        f.append("m8kboot.com does not start with JP %04XH (the countdown code)" % ziel)
     w = lambda v: v.to_bytes(2, 'little')
     zug = b'\x21' + w(src) + b'\x11' + w(dst) + b'\x01' + w(laenge) + b'\xed\xb0'     # LD HL / LD DE / LD BC / LDIR
     if d[:off].count(zug) != 1:
@@ -121,8 +139,8 @@ def _bau(p, build_dir, ziel):
     if p.name == 'm8kboot' and os.path.abspath(p.ordner) == HIER:
         with open(ziel, 'rb') as f:
             code = f.read()
-        if len(code) > equ('IMGSRC') - 0x100:
-            raise RuntimeError("m8kboot code is %d bytes, IMGSRC leaves %d" % (len(code), equ('IMGSRC') - 0x100))
+        if WMARKE not in code:
+            raise RuntimeError("m8kboot: the countdown code (%s) is missing in the LINKMT result" % WMARKE.decode())
         com = einbetten(code, abbild())
         with open(ziel, 'wb') as f:
             f.write(com)

@@ -1,6 +1,6 @@
 # Plan 51: Festplatte (GIDE) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5), P4 (§6) und P5 (§7) erledigt, offen P6 (§3c, **berichtigt die Groesse auf 16 000 Bloecke**).  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
+Stand 2026-12-22, Zweig `plus-rtc-gide`; P1 (§3c), P2/P3 (§5), P4 (§6), P5 (§7) und P6 (§9) erledigt (§3c **berichtigt die Groesse auf 16 000 Bloecke**); vor dem Merge fehlt noch kregress Stufe 3.  Hervorgegangen aus Plan 46 Teil B (auf `main` geloescht in `5738a8e`); setzt Plan 48 und Plan 49 voraus.  **Reihenfolge (2026-12-18):** nach Plan 50 (RTC), vor Plan 61 (EM1024).
 
 ## 1. Ausgangslage
 
@@ -95,7 +95,7 @@ bleibt 1, `mc_n` wird 8: ein aelterer Kernel begrenzt selbst auf Einheit < 4.  `
 | P3 | Kernel: Einheiten und Groessen fuer die Platte, Geraeteknoten | `mkfs` auf der Platte, einhaengen, schreiben, nach Neustart lesen |
 | P4 | Werkzeuge fuer 16 384 Bloecke: `fsck` auf voller Einheit pruefen; `icheck`, `dcheck`, `ncheck` anheben (Tabellengroessen; `ncheck` bleibt noetig, `fsck` nennt keine Namen); `df`, `mkfs`; `/etc/checklist` mit Plattenwurzel und `/usr2` (Plan 56 Frage 2) | Gast-Tests auf voller Platteneinheit, auch mit Schaeden (`clri`) fuer `fsck` |
 | P5 | Wurzel und Swap auf der Platte, Bau einer Plattenwurzel (`tools/disks`) | Boot mit Plattenwurzel, Arbeitstests, Swap unter Last |
-| P6 | Start ohne Diskette (Ziel, Emulator-ROM): CP/A von der Platte, Lader und Kernel auf C: | Kaltstart nur mit Platte bis `login:` |
+| P6 | Start ohne Diskette (Ziel, Emulator-ROM): CP/A von der Platte, Lader und Kernel auf E: (4-Floppy-Fassung) | Kaltstart nur mit Platte bis `login:` |
 
 Alle Aenderungen in `mutos-plus/doc/abweichungen.md`.  Emulatorarbeiten (z. B. DiskTool fuer MUTOS-Dateisysteme in GIDE-Laufwerken) gehoeren nach `a5120emu`.
 
@@ -178,6 +178,33 @@ Alles *gemessen* im Emulator mit dem Kernel `plus-p5` (`speicher_seg0.md` §10e;
 * `fsck -n` auf der eingehaengten Wurzel meldet `FREE INODE COUNT WRONG`.
 * CP/A haelt die Ausgabe nach einem vollen Bild bis zu einer Taste an; waehrend der Ausgabe getippte Zeichen koennen verloren gehen (mit Diskettenwurzel ebenso).
 
-## 8. Nachzuruestende Tests (2026-12-22)
+## 8. Grenztests auf Typ 4 (2026-12-22)
 
-Gegenueber den Datendisketten (`test_plus_cpa_k63.py`, `k64.py`) fehlen fuer Typ 4: Schreiben bis `ENOSPC` mit Loeschen und Neufuellen, alle 5 120 Inodes belegt, `icheck -s`.
+`tests/test_plus_gide_grenzen.py`, Gegenstueck zu `test_plus_cpa_k63.py`/`k64.py` der Datendisketten; *gemessen* im Emulator mit `plus-p5`.  Die fast vollen Dateisysteme schreibt der Host, der Gast macht das letzte Stueck.
+
+* **Volle Einheit** (Daten und Wurzel): Schreiben bis `ENOSPC`, loeschen, neu fuellen; aeltere Dateien unveraendert, Pruefwerkzeuge sauber.  Volle Wurzel mit Swap unter Last: keine Dateidaten im Swapbereich.
+* **Alle 5 120 Inodes belegt:** `creat`, `mkdir`, `mknod` enden mit `ENOSPC`, nach dem Loeschen geht es weiter.
+* **`icheck -s`** repariert die beschaedigte Freiliste (teilweise und ganz volle Einheit).  Das Original-`icheck` laesst `s_tfree` dabei um eins zu hoch, wie auf den Disketten.
+
+**Befund 1, behoben:** `bau_wurzel_platte.py` liess Inode 1 frei.  `mkfs` belegt ihn (`bflist`); der Kernel ueberspringt Nummern unter 2, findet einen freien Inode 1 aber immer wieder, und `ialloc()` lief endlos, sobald kein anderer Inode mehr frei war.
+Der Bau belegt ihn jetzt wie `mkfs`, der Kernel ist unveraendert (`test_inode1_frei`).  **Vorher gebaute Plattenabbilder neu bauen.**
+
+**Befund 2, bleibt (Verhalten von V7):** `wdir()` beachtet den Fehler von `writei()` nicht.  Braucht ein Verzeichnis auf einer vollen Platte einen neuen Block, scheitert das Anlegen richtig mit `ENOSPC`, der Inode bleibt aber ohne Namen belegt.
+`fsck` behebt es; festgehalten als erwarteter Fehlschlag (`test_verzeichnis_voll`, `xfail`).
+
+## 9. Ergebnis P6: Start ohne Diskette (2026-12-22)
+
+Alles *gemessen* im Emulator (Lade-ROM UL4, GIDE an D0H, Kernel `plus-p5`; `tests/test_plus_gide_start.py`); an echter Hardware nichts.
+
+* **Bau:** `python3 -I tools/disks/bau_wurzel_platte.py --startfaehig --kernel DATEI` -> `mutos-plus/disks/gebaut/cpa/wurzel_start.img.gz` (nicht eingecheckt, reproduzierbar).
+  E: traegt zusaetzlich `@OS.COM`, `M8KBOOT.COM` (Einheit 4 = F:, 5 = G:, Wurzel 4, Autostart), `M8KCFG.COM`, `MUTOS.SYS`; die Systemspuren schreibt `SYSWRCPA` im Gast.
+* **Start:** `python3 -I tools/plus/start_platte.py`.  Der Emulator **schreibt in das Abbild**; seine Einstellungen liegen daneben in `<Abbild>.yaml`, die eigene Emulatorkonfiguration bleibt unberuehrt.
+* **Ablauf:** CP/A (Variante `vier-m8k` in `tools/plus/cpa_system.py`) ruft beim Kaltstart `M8KBOOT WAIT` auf: 5 s Countdown, dann Start bis `login:`; eine beliebige Taste fuehrt nach `E>`.  Nach einem Warmstart kommt kein zweiter Countdown.
+* **Zeiten ab Einschalten (Maschinenzeit):** Countdown nach rund 12,9 s, `login:` nach rund 22 s; der Countdown dauert 5,09 s.
+* **Lage des Wartecodes:** vor dem Abbild ist kein Platz, er liegt hinter dem eingebetteten `mutoscpa` (Marke `M8KWAIT1`, `.PHASE` am Ende von `m8kboot.mac`); `build.py` setzt ihn dorthin und `--check` prueft ihn.
+  Er laeuft vor dem ersten Datei- und EM-Zugriff.  Tastenabfrage mit BDOS 11: Funktion 6 sieht eine Taste nicht, die CP/A schon gepuffert hat (*Angabe aus der Umsetzung*).
+* **Diskette in A: ohne System:** das ROM geht zur Platte weiter, MUTOS startet.  Eine nach dem Start eingelegte Diskette laesst sich als `rk0` einhaengen.
+
+**Nicht getestet:** Tastendruck in der Oberflaeche des Emulators, startfaehige CP/A-Diskette in A:, RESET (CP/A sollte den Befehl dann erneut ausfuehren, *Annahme*), Ladefehler waehrend des Kaltstartbefehls.
+
+**Pruefung vor dem Commit:** Start 11, Grenzen 8 und 1 erwarteter Fehlschlag, Wurzel 11, Lader und Version 28 bestanden; Host-Tests plus 641, `mutos8000` 262 bestanden; CP/A-Suite `kurz` 224 bestanden, 1 uebersprungen.  Kernel unveraendert, daher kein neuer kregress-Lauf.

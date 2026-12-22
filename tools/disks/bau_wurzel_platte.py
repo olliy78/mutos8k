@@ -11,8 +11,15 @@ The DiskTool has no profile of 13952 blocks, so the file systems are written her
 big endian, 512 byte blocks, daddr_t of 4 bytes, 3 byte addresses in the inode, hard links kept).  The guest programs
 date, ncheck and mkfs are built in the guest (tools/userspace/pipeline.py); `--programme DIR` keeps and reuses them.
 
-  python3 -I tools/disks/bau_wurzel_platte.py [--ziel mutos-plus/disks/gebaut/cpa/wurzel_platte.img.gz] [--programme DIR]
-      [--basis GIDE.img.gz] [--root F] [--usr2 G] [--ueberschreiben]
+  python3 -I tools/disks/bau_wurzel_platte.py [--ziel FILE.img.gz] [--programme DIR]
+      [--basis GIDE.img.gz] [--root F] [--usr2 G] [--startfaehig --kernel MUTOS.SYS] [--ueberschreiben]
+
+--startfaehig (plan 51 P6): the machine starts from the hard disk alone (lade ROM UL4, no floppy).  In addition to the file
+systems, E: gets @OS.COM (CP/A with four floppy drives), M8KBOOT.COM (units 4 = root drive, 5 = /usr2 drive, root unit 4,
+no operator mask), M8KCFG.COM and MUTOS.SYS, and SYSWRCPA (in the guest) writes CP/A into the system tracks of E:.  At the
+cold start CP/A runs `M8KBOOT WAIT`: 5 seconds countdown, then the boot to the login; a key leaves CP/A at E> (DIR, M8KCFG,
+M8KBOOT by hand).  Start: tools/plus/start_platte.py.
+The image is reproducible (same inputs -> same bytes).
 
 Exit 77 without the emulator project or a source disk.
 """
@@ -65,10 +72,13 @@ class Dateisystem:
         self.fsize, self.isize = fsize, isize
         self.d = bytearray(fsize * BSIZE)
         self.naechster = isize                      # first unused data block (files are laid out in ascending order)
-        self.inodes = {}                            # number -> dict(mode, nlink, uid, gid, mtime, data | rdev)
+        # number -> dict(mode, nlink, uid, gid, mtime, data | rdev).  Inode 1 is allocated as mkfs does it (bflist): a regular
+        # file without permissions, links and blocks (the bad block file).  A free inode 1 (mode 0) would be found again and
+        # again by the kernel's ialloc (it skips numbers below 2), which then hangs when no other inode is free.
+        self.inodes = {1: dict(mode=IFREG, uid=0, gid=0, mtime=MTIME, data=b"", rdev=None, nlink=0)}
         self.verz = {}                              # number of a directory -> [(number, name)]
         self.pfade = {}
-        self.ino = 1                                # inode 1 stays unused (counted as used, as mkfs does)
+        self.ino = 1                                # highest inode number in use
         wurzel = self._neu(IFDIR | 0o755, 0, 0, MTIME)
         self.pfade["."] = wurzel
         self.verz[wurzel] = [(wurzel, "."), (wurzel, "..")]
@@ -190,6 +200,12 @@ def lba(kopf, bn):
     return ((bn // 32) * 16 + kopf) * 63 + bn % 32
 
 
+def _speichern(ziel, bild):
+    """gzip without time and name in the header: the same contents give the same file."""
+    with open(ziel, "wb") as roh, gzip.GzipFile(filename="", mode="wb", compresslevel=1, fileobj=roh, mtime=0) as f:
+        f.write(bild)
+
+
 def schreiben(bild, lw, daten, bloecke=UNIT):
     """Put the file system image `daten` on drive `lw` of the GIDE image (bytearray); the rest of the unit becomes 00H."""
     kopf = ord(lw) - ord("E")
@@ -283,9 +299,74 @@ def fuellen(fs, neu, ausgabe=print):
     fs.datei(".profile", PROFILE, 0o644, 0, 1)
 
 
-def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None):
+def start_com(com, lw_root, lw_usr2):
+    """The patch block of M8KBOOT.COM for a start from the hard disk: unit 4 = lw_root, unit 5 = lw_usr2 (type 4), root unit 4,
+    autostart (no operator mask).  Offsets: mutos-plus/mutos_io/src/m8kboot.mac."""
+    i = com.find(b"M8KCFG")
+    if i < 0 or com.count(b"M8KCFG") != 1:
+        raise Fehler("M8KBOOT.COM: no patch block")
+    b = bytearray(com[i:i + 128])
+    b[35] = 1
+    for k, lw in enumerate((lw_root, lw_usr2)):
+        b[52 + k] = ord(lw) - ord("A")
+        b[56 + k] = 4
+    b[60] = 4
+    b[127] = -sum(b[:127]) % 256
+    return com[:i] + bytes(b) + com[i + 128:]
+
+
+def e_dateien(kernel, arbeit, lw_root="F", lw_usr2="G"):
+    """-> {name: bytes} of the files a startable image holds on E:.  kernel: file name of MUTOS.SYS."""
+    import cpa_disk
+    import cpa_system
+    b = cpa_disk._build()
+    with open(os.path.join(cpa_disk.CPA, "m8kboot.com"), "rb") as f:
+        com = f.read()
+    with open(os.path.join(cpa_disk.CPA, "m8kcfg.com"), "rb") as f:
+        cfg = f.read()
+    with open(kernel, "rb") as f:
+        kern = f.read()
+    return {"@OS.COM": cpa_system.os_com(os.path.join(arbeit, "os"), "vier-m8k"),
+            "M8KBOOT.COM": b.einbetten(start_com(com, lw_root, lw_usr2), b.abbild(None)),   # image = current mutoscpa.mac
+            "M8KCFG.COM": cfg, "MUTOS.SYS": kern}
+
+
+def startfaehig_machen(bild, dateien, arbeit):
+    """Put `dateien` on E: of the image file `bild` (changed in place) and write @OS.COM into the system tracks of E: with
+    SYSWRCPA in the guest: booted from a floppy, @OS.COM read from a second floppy B:."""
+    import cpa
+    import cpa_disk
+    import cpa_system
+    dt = emu.binary("k1520disktool")
+    for name, daten in dateien.items():
+        p = os.path.join(arbeit, name)
+        with open(p, "wb") as f:
+            f.write(daten)
+        subprocess.run([dt, "rm", bild, "lw0/" + name], capture_output=True)      # put does not overwrite
+        r = subprocess.run([dt, "put", bild, p, "--as", "lw0/" + name], capture_output=True, text=True)
+        if r.returncode:
+            raise Fehler("disktool put %s: %s" % (name, r.stdout + r.stderr))
+    boot = cpa_system.systemdiskette(os.path.join(arbeit, "os_a"))
+    quelle = cpa.diskette(arbeit, "b.hfe", cpa.GIDE_SYS, {"@OS.COM": dateien["@OS.COM"]})
+    zeilen = ['gscreen "A>" 300000000', "keys B:\\r", 'gscreen "B>" 300000000', "keys A:SYSWRCPA\\sE:\\r", "g 100000000",
+              "keys S", "g 50000000", "keys @OS.COM\\r", "g 100000000", "keys Y", "g 200000000", "screen", "q"]
+    skript = os.path.join(arbeit, "syswrcpa.dbg")
+    with open(skript, "w") as f:
+        f.write("\n".join(zeilen) + "\n")
+    r = subprocess.run([emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", bild,
+                        "--laufwerke", cpa_disk.LAUFWERKE, boot, "-b", quelle, "-x", skript],
+                       capture_output=True, text=True, errors="replace", timeout=900, stdin=subprocess.DEVNULL)
+    log = r.stdout + r.stderr
+    with open(os.path.join(arbeit, "syswrcpa.log"), "w") as f:
+        f.write(log)
+    if "fertig" not in cpa.schirm(log):
+        raise Fehler("SYSWRCPA did not report success:\n" + cpa.schirm(log))
+
+
+def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None, kernel=None):
     """Build the GIDE image `ziel` -> dict(used=, free=, inodes=) of the root file system.  zusatz: further files of the root
-    {path: (bytes, mode)} (tests); missing directories are made."""
+    {path: (bytes, mode)} (tests); missing directories are made.  kernel: file name of MUTOS.SYS -> the image is startable
+    (--startfaehig)."""
     import cpa
     basis = basis or cpa.GIDE_PLATTE
     if not ziel.endswith(".gz"):
@@ -310,9 +391,17 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
     schreiben(bild, lw_root, abbild_wurzel)                        # the swap area (13952..15999) is cleared
     schreiben(bild, lw_usr2, abbild_usr2)
     os.makedirs(os.path.dirname(os.path.abspath(ziel)), exist_ok=True)
-    with gzip.open(ziel + ".neu", "wb", compresslevel=1) as f:
-        f.write(bild)
-    os.replace(ziel + ".neu", ziel)
+    neu_bild = ziel[:-len(".img.gz")] + ".neu.img.gz"
+    _speichern(neu_bild, bild)
+    if kernel:
+        with tempfile.TemporaryDirectory(prefix="wurzel_start_") as tmp:
+            startfaehig_machen(neu_bild, e_dateien(kernel, tmp, lw_root, lw_usr2), tmp)
+        with gzip.open(neu_bild, "rb") as f:               # the emulator wrote its own gzip header: normalise
+            _speichern(neu_bild, f.read())
+        if os.path.exists(neu_bild + "~"):                  # backup the emulator kept when it wrote the image
+            os.remove(neu_bild + "~")
+        ausgabe("E: startable (cold start command `M8KBOOT WAIT`)")
+    os.replace(neu_bild, ziel)
     erg = dict(used=FSIZE - ISIZE - wurzel.frei, free=wurzel.frei, inodes=wurzel.ino)
     ausgabe("%s: root on %s: (%d data blocks used, %d free, %d inodes of %d), /usr2 on %s: (%d free), swap %d..%d" % (
         ziel, lw_root, erg["used"], erg["free"], erg["inodes"], (ISIZE - 2) * 8, lw_usr2, usr2.frei, FSIZE, UNIT - 1))
@@ -321,13 +410,19 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--ziel", default=os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "cpa", "wurzel_platte.img.gz"))
+    ap.add_argument("--ziel", help="default: mutos-plus/disks/gebaut/cpa/wurzel_platte.img.gz (wurzel_start.img.gz with --startfaehig)")
     ap.add_argument("--programme", help="folder for the guest-built date, ncheck, mkfs (default: a temporary one)")
     ap.add_argument("--basis", help="GIDE image to start from (default: the one of the emulator project)")
     ap.add_argument("--root", default="F", help="CP/A drive of unit 4")
     ap.add_argument("--usr2", default="G", help="CP/A drive of unit 5")
+    ap.add_argument("--startfaehig", action="store_true", help="the machine starts from this image alone (plan 51 P6)")
+    ap.add_argument("--kernel", help="with --startfaehig: the kernel file that becomes MUTOS.SYS")
     ap.add_argument("--ueberschreiben", action="store_true")
     a = ap.parse_args(argv)
+    if a.startfaehig != bool(a.kernel):
+        ap.error("--startfaehig and --kernel go together")
+    a.ziel = a.ziel or os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "cpa",
+                                    "wurzel_start.img.gz" if a.startfaehig else "wurzel_platte.img.gz")
     if emu.fehlt():
         print("SKIP: emulator project not found (set K1520EMU)")
         return SKIP
@@ -338,11 +433,11 @@ def main(argv=None):
     if not a.programme:
         tmp = tempfile.mkdtemp(prefix="wurzel_platte_p_")
     try:
-        bauen(os.path.abspath(a.ziel), os.path.abspath(a.programme or tmp), a.basis, a.root.upper(), a.usr2.upper())
+        bauen(os.path.abspath(a.ziel), os.path.abspath(a.programme or tmp), a.basis, a.root.upper(), a.usr2.upper(), kernel=a.kernel)
     except FileNotFoundError as e:
         print("SKIP: missing", e)
         return SKIP
-    except (Fehler, WW.Fehler) as e:
+    except (Fehler, WW.Fehler, RuntimeError) as e:
         print("FAILED:", e)
         return 1
     finally:
