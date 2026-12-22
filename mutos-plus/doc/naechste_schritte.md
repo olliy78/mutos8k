@@ -47,9 +47,11 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 
 ## 3. Offene Entscheidungen
 
-* **Rueckfall neuer Kernel / altes `mutoscpa`:** die Kombination haengt beim Start (nach der Entscheidung vom 2026-12-18 zulaessig).  Moeglich: `mutoscpa`
-  setzt vor dem Kernelstart ein Kennbyte im Kennungsbereich (023EH + ~20); fehlt es, bleibt der Kernel beim Einzelzeichenbetrieb.  Kosten *geschaetzt*
-  ~12 B Kerneltext, ~30 B `mutoscpa`, nichts in `M8KBOOT` (dort nur 2 B frei); braucht Stufe 1/2.  Empfehlung: einbauen.
+* **Kernel neuer als Lader und `mutoscpa` -- entschieden (Projektinhaber, 2026-12-22):** ein zu neuer Kernel wird **abgelehnt**, bekannte aeltere duerfen
+  Sonderbehandlungen bekommen; der frueher erwogene Rueckfall im Kernel (Kennbyte) entfaellt.  Kein Altbestand: das alte `mutoscpa` wurde nie veroeffentlicht.
+  Umsetzung nach Plan 51 P5, vor P6: `M8KBOOT` liest die Faehigkeitsziffer schon (`GETID`, `KCAP`; BDOS noch intakt, Rueckkehr nach `A>`) und vergleicht sie
+  zusaetzlich mit der hoechsten, die das eingebettete `mutoscpa` kennt; eigene Meldung.  Dabei beheben: eine Kennung mit unbekanntem Zeichen statt der Ziffer
+  laesst `KCAP` = 0 und gilt heute als Original-Kernel, sie muss ebenfalls abgelehnt werden.  Regel: jede Aenderung am Protokoll Kernel/`mutoscpa` erhoeht die Ziffer.
 * `kermit`-Fassung (L5).
 * TZ/Sommerzeit in `ctime`: zurueckgestellt (Plan 50).
 
