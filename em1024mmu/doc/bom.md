@@ -1,0 +1,94 @@
+# EM1024/MMU: Bauteile, Preise, Lieferanten (BOM)
+
+Stand: 2026-12-22, zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
+
+**Beleg:** A = Preis auf der Händlerseite gelesen; B = nur aus Suchergebnissen, Preis und Bestand können veraltet sein; C = Schätzung.  **Vor dem Bestellen jede Position beim Händler prüfen.**
+Preise in EUR der deutschen Händler enthalten 19 % MwSt.; Mouser und die USD-Preise sind netto.  Summen rechnen 1 USD = 1 EUR.  Versand, Zoll und Einfuhrumsatzsteuer fehlen.
+
+## Kosten
+
+| Umfang | etwa |
+|---|---|
+| Schaltkreise, Komplettsystem | 100 EUR |
+| Fassungen, passive Teile, Stecker | 25 EUR |
+| Leiterplatte (zweilagig, 5 Stück, grobe Schätzung) | 30 EUR |
+| **Komplettsystem (K Z I)** | **154 EUR** |
+| Z8001-System ohne GIDE/RTC (K Z) | 139 EUR |
+| GIDE, RTC, RAM-Disk (K I) | 101 EUR |
+| nur RAM-Disk (K) | 86 EUR |
+
+Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs aus alten Hauptplatinen etwa 8 EUR weniger, mit AS7C256C-15PCN etwa 38 EUR mehr.
+
+## Schaltkreise
+
+| Bauteil | Bauform | K | Z | I | Menge | Einzelpreis | Summe | Lieferant | Beleg | Alternative |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ATF22V10C-15PU (GAL) | DIP-24 schmal | 3 | 4 | 1 | 8 | 2,26 USD | 18,08 | [Newark](https://www.newark.com/microchip/atf22v10c-15pu/spld-logic-eepld-15ns-10-macrocells/dp/68T2462) | B | [Arrow](https://www.arrow.com/en/products/atf22v10c-15pu/microchip-technology.html) 2,04..2,34 USD, 902 St. |
+| Z8001 / UB8001 | DIP-48 |  | 1 |  | 1 | -- | -- | **vorhanden** | - | eBay: Z8001APS 10..30 USD, UB8001C 25 EUR + 15 EUR Versand |
+| PIO U855 / Z84C20 | DIP-40 | 1 |  |  | 1 | -- | -- | **vorhanden** | - | [MOS-Electronic](https://www.mos-electronic-shop.de/ub-855-d---z-80-b-pio--p-462.html) UB855D 4,20 EUR |
+| AS6C4008-55PCN | DIP-32 breit | 2 |  |  | 2 | 12,50 EUR | 25,00 | [Darisus](https://shop.darisusgmbh.de/en/Active-Components/Integrated-Circuit/Memories/Static-RAMs/Low-Power/AS6C4008-55PCN-SRAM-LLPower-5V-512kx8-55ns-DIP32::70833.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS6C4008-55PCN/4234586) 12,22 USD, 1592 St. (A) |
+| 71256SA15TPG oder Cache-SRAM, s. u. | DIP-28 schmal | 1 | 2 |  | 3 | 2,79 EUR | 8,37 | [Mouser](https://eu.mouser.com/Search/Refine?Keyword=IDT71256) | B | DigiKey 4,22 USD, 81 St.; AS7C256C-15PCN: [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS7C256C-15PCN/24420873) 15,40 USD, 2 St. (A) |
+| SN74ABT245BN | DIP-20 | 3 | 4 |  | 7 | 1,31 USD | 9,17 | [DigiKey](https://www.digikey.com/en/products/base-product/texas-instruments/296/74ABT245/3941) | B | Mouser, 1101 St. |
+| 74HCT244 | DIP-20 | 4 | 1 |  | 5 | 1,18 EUR | 5,90 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-244-p3355.html) | B | Mouser 1,40 USD |
+| 74HCT574 | DIP-20 |  | 5 |  | 5 | 2,10 EUR | 10,50 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-574-p3424.html) | A | Mouser etwa 1,48 USD |
+| 74HCT573 | DIP-20 | 1 | 2 |  | 3 | 1,21 EUR | 3,63 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-573-p3423.html) | A | Mouser etwa 1,16 USD |
+| 74HCT273 | DIP-20 | 1 | 2 |  | 3 | 0,80 EUR | 2,40 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-273-p3363.html) | B | Mouser 0,85 USD, 1527 St. |
+| 74HCT240 | DIP-20 | 1 |  |  | 1 | 0,88 EUR | 0,88 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-240-p3351.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74HCT240N/376810) 0,88 USD |
+| CD74ACT74E | DIP-14 | 1 | 3 |  | 4 | 0,83 EUR | 3,32 | [Mouser](https://eu.mouser.com/ProductDetail/Texas-Instruments/CD74ACT74E?qs=KaAwwOlwapulo9KBjJbamw%3D%3D) | B | -- |
+| 74HCT646 (Restbestand) | DIP-24 schmal |  |  | 2 | 2 | 2,06 EUR | 4,12 | [Neumerkel](https://neumerkel-shop.de/74-hct-646-ic-dip-24) | A | [Elektronik Lavpris](https://elektronik-lavpris.dk/p132176/74hct646-octal-bus-transceiver-latch-multiplexer-with-noninverting-three-state-out-dip-24/) 5 St. (A), Preis auf Anfrage; [Unicorn](https://unicornelectronics.com/IC/74HCT.html) 1,49 USD (A); Rochester CD74HCT646EN, 29 St., 0,84..1,36 USD (B); Bestand bei Unicorn unbekannt |
+| RTC 72421 | DIP-18 |  |  | 1 | 1 | 2,99 USD | 2,99 | [eBay](https://www.ebay.com/itm/363247937718) | B | [Radwell](https://www.radwell.com/Buy/EPSON/EPSON/RTC-72421A) 11..17 USD |
+| Oszillator 16 MHz, 5 V, HCMOS | DIP-14 |  | 1 |  | 1 | 5,26 EUR | 5,26 | [RS](https://de.rs-online.com/web/p/quarz-oszillatoren/7960514) | B | -- |
+
+## Fassungen, passive Teile, Mechanik
+
+Mengen sind Planungswerte bis zum Schaltplan.
+
+| Bauteil | Bauform | K | Z | I | Menge | Einzelpreis | Summe | Lieferant | Beleg |
+|---|---|---|---|---|---|---|---|---|---|
+| Fassung DIP-48 | breit |  | 1 |  | 1 | 2,99 EUR | 2,99 | [Reichelt GS 48P](https://www.reichelt.com/de/en/shop/product/ic_socket_48-pin_super_flat_turned_gold-plated-8226) | B |
+| Fassung DIP-40 | breit | 1 |  |  | 1 | 1,99 EUR | 1,99 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) | B |
+| Fassung DIP-32 | breit | 2 |  |  | 2 | 0,39 EUR | 0,78 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) A 32-LC-TT | A |
+| Fassung DIP-28 | schmal | 1 | 2 |  | 3 | 1,30 EUR | 3,90 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) | B |
+| Fassung DIP-24 | schmal | 3 | 4 | 3 | 10 | 0,12 EUR | 1,20 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) GS 24-S | A |
+| Fassung DIP-20 |  | 10 | 14 |  | 24 | 0,08 EUR | 1,92 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) GS 20 | A |
+| Fassung DIP-18 |  |  |  | 1 | 1 | 0,09 EUR | 0,09 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) GS 18 | A |
+| Fassung DIP-14 |  | 1 | 4 |  | 5 | 0,07 EUR | 0,35 | [Reichelt](https://www.reichelt.de/ic-sockel-c7429.html) GS 14 | A |
+| Kondensator 100 nF X7R | RM 5 | 20 | 26 | 4 | 50 | 0,05 EUR | 2,50 | [Reichelt X7R-5 100N](https://www.reichelt.com/de/en/shop/product/multilayer_capacitor_100_nf_50_100_v_x7r_10_rm_5_0-22865) | B |
+| Elko 47 uF / 16 V | radial | 2 |  | 1 | 3 | 0,10 EUR | 0,30 | Reichelt | C |
+| Widerstandsnetz 8 x 10 kOhm | SIL-9 | 3 | 2 |  | 5 | 0,12 EUR | 0,60 | [Reichelt SIL 9-8 10K](https://www.reichelt.com/de/en/resistor-network-8-res-9-pin-10-k-x2126--sil-9-8-10k-p18019.html) | B |
+| LED 3 mm, 2 mA |  | 4 | 4 | 1 | 9 | 0,15 EUR | 1,35 | [Reichelt LED 3MM 2MA](https://www.reichelt.com/de/en/led-3-mm-low-current-green-led-3mm-2ma-gn-p21624.html) | B |
+| Widerstand 1,5 kOhm (LED) |  | 4 | 4 | 1 | 9 | 0,10 EUR | 0,90 | Reichelt | C |
+| Widerstände IDE (16 x 33 Ohm, 1 k, 5,6 k, 10 k) |  |  |  | 19 | 19 | 0,10 EUR | 1,90 | Reichelt | C |
+| Schottky-Diode BAT43 | DO-35 |  |  | 2 | 2 | 0,05 EUR | 0,10 | [Reichelt BAT 43](https://www.reichelt.com/de/en/shop/product/schottky_diode_do35_30_v_0_2_a-4851) | B |
+| Batteriehalter CR2032, liegend | THT |  |  | 1 | 1 | 0,35 EUR | 0,35 | [Blinkyparts](https://shop.blinkyparts.com/de/Batteriehalter-fuer-CR2032-Batterien-THT-Ausfuehrung/blink231642) | A |
+| Batterie CR2032 |  |  |  | 1 | 1 | 0,44 EUR | 0,44 | [Reichelt](https://www.reichelt.com/de/en/shop/product/lithium_button_cell_battery_3_volt_210_mah_20_0x3_2_mm-26550) | B |
+| Wannenstecker 40-polig gerade | RM 2,54 |  |  | 1 | 1 | 1,99 EUR | 1,99 | [Reichelt, HAN 540 6324](https://www.reichelt.com/de/en/male-connector-40-pin-straight-han-540-6324-p175356.html) | B |
+| K1520-Steckverbinder 58-polig | RM 2,5 | 2 |  |  | 2 | -- | -- | **vorhanden** | - |
+| Stiftleiste (35 Stifte: Brücken, Messpunkte) | RM 2,54 | 1 |  |  | 1 | 1,00 EUR | 1,00 | Reichelt | C |
+| Leiterplatte 215 x 170 mm, 2 Lagen, 5 St. |  | 1 |  |  | 1 | 30,00 EUR | 30,00 | JLCPCB o. ä. | C |
+
+## Schnelle SRAMs (Abbildung, Schutz, Attributspeicher)
+
+Geplant sind drei schmale DIP-28-Fassungen, in die **32K x 8 und 8K x 8** passen, 5 V, höchstens 25 ns:
+
+| Pin | 32K x 8 | 8K x 8 | auf der Karte |
+|---|---|---|---|
+| 1 | A14 | frei | Masse |
+| 26 | A13 | CS2 (aktiv H) | **+5 V** |
+
+Die übrigen Anschlüsse sind gleich.  Der Mapperindex hat nur 13 Bit (A0..A12).  *Belegt:* Pin 1 und 26 des IDT7164 (8K x 8), aus Suchergebnissen zum Datenblatt.  *Aus Kenntnis:* Belegung 32K x 8.  Beide am Datenblatt prüfen.
+
+Möglich sind damit Cache-SRAMs alter 386/486-Hauptplatinen (nur 5-V-Typen, Ausbauware einzeln testen), 71256SA15TPG, IDT7164, CY7C185, AS7C256C-15PCN.
+
+## Bestellen
+
+1. **Zuerst:** 74HCT646 in DIP (drei Stück, einer Reserve), RTC 72421 und 71256SA15TPG (alle abgekündigt, nur Restbestand).  RTC von eBay möglichst doppelt; Fälschungen kommen vor.
+2. **Reichelt:** 74HCT-Reihe, Fassungen, passive Teile.
+3. **Mouser oder DigiKey:** GALs, 74ABT245, 74ACT74, schnelle SRAMs.  Den GAL-Preis dort habe ich nicht gelesen.
+4. **Darisus:** AS6C4008.  Erst ab Baustufe 4 nötig.
+5. **Leiterplatte** erst nach Schaltplan und Layout.
+
+**Vorgaben (2026-12-22):** Leiterplatte zweilagig, Drahtbrücken erlaubt; keine SMD-Bauteile; 74HCT646 in DIP aus Restbestand; Batteriehalter liegend.  Die Bauhöhe des Halters steht nicht auf der Händlerseite -- vor dem Layout nachmessen.
+Flacher geht es mit einer eingelöteten Zelle [CR 2032P-H](https://www.reichelt.de/lithium-knopfzelle-220-mah-printmon-liegend-cr-2032p-h-p24492.html) (3,2 mm, 1,50 EUR, A), dafür ohne einfachen Wechsel.
+
+Nicht enthalten: Programmiergerät für die GALs, IDE-Kabel, Platte oder DOM.

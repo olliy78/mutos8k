@@ -1,0 +1,25 @@
+GAL22V10
+IODEC
+NIOSTB AB0    AB1   AB2   AB3   AB4   AB5   AB6   AB7    NRD    NWR  GND
+NIODI  NCSPIO NWR36 NWR34 NRD35 NWR22 NRD22 NWRB0 NRDB0  CARDIO NRDY VCC
+
+; Block K (always fitted).  I/O decoder of the K1520 side: ports A8H..AFH and B0H (other bases: gal.py --em, --latch).
+; Names: leading N = active low.  NIOSTB comes from KCTL (IORQ without M1, qualified with RD or WR).
+; The PIO select is decoded from the address only (as A14/A16 of the original): the U855 needs CE early.
+
+/NCSPIO = AB7*/AB6*AB5*/AB4*AB3*/AB2*NIODI                         ; A8..AB
+/NWR36  = AB7*/AB6*AB5*/AB4*AB3*AB2*/AB1*/AB0*NIODI*/NIOSTB*/NWR   ; AC status-8
+/NWR34  = AB7*/AB6*AB5*/AB4*AB3*AB2*/AB1*AB0*NIODI*/NIOSTB*/NWR    ; AD vector-8
+/NRD35  = AB7*/AB6*AB5*/AB4*AB3*AB2*AB1*/AB0*NIODI*/NIOSTB*/NRD    ; AE status-16
+/NWR22  = AB7*/AB6*AB5*/AB4*AB3*AB2*AB1*AB0*NIODI*/NIOSTB*/NWR     ; AF attribute memory
+/NRD22  = AB7*/AB6*AB5*/AB4*AB3*AB2*AB1*AB0*NIODI*/NIOSTB*/NRD
+/NWRB0  = AB7*/AB6*AB5*AB4*/AB3*/AB2*/AB1*/AB0*NIODI*/NIOSTB*/NWR  ; B0 segment latch, step bit, test LED
+/NRDB0  = AB7*/AB6*AB5*AB4*/AB3*/AB2*/AB1*/AB0*NIODI*/NIOSTB*/NRD
+CARDIO  = AB7*/AB6*AB5*/AB4*AB3*NIODI*/NIOSTB
+        + AB7*/AB6*AB5*AB4*/AB3*/AB2*/AB1*/AB0*NIODI*/NIOSTB
+; open collector, wired with NRDY of KCTL (memory window)
+/NRDY.T = VCC
+NRDY.E  = CARDIO
+
+DESCRIPTION
+EM1024/MMU: port decoder of the U880 side.

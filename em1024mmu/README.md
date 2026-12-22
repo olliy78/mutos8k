@@ -3,6 +3,11 @@
 Teilprojekt: eine Speicherkarte EM1024 (1 MB) mit Speicherverwaltung für die A5120.16.  Die Hardware selbst emuliert
 das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und die Versuche im Gast.
 
+* [`doc/konzept_v2.md`](doc/konzept_v2.md) -- **aktueller Stand**: Bestückungsvarianten, Diagnose, GAL-Aufteilung, Inbetriebnahme
+* [`doc/stueckliste.md`](doc/stueckliste.md) -- Stückliste je Bestückungsblock
+* [`doc/bom.md`](doc/bom.md) -- Bauteile mit Preisen und Lieferanten
+* `gal/*.pld` -- Quellen der acht GALs (GALasm-Format; MODE in zwei Fassungen); `python3 -I tools/em1024/gal.py bauen --variante voll|z8001|gide|ram` erzeugt die `.jed` nach `gal/jed/VARIANTE/`, Prüfung `tests/test_em1024mmu_gal.py`
+* [`kicad/`](kicad/README.md) -- Schaltplan (KiCad 9), erzeugt von `tools/em1024/schaltplan.py`, Prüfung `tests/test_em1024mmu_schaltplan.py`
 * [`doc/mmu_studie.md`](doc/mmu_studie.md) -- Studie
 * [`doc/em1024_schaltung.md`](doc/em1024_schaltung.md) -- Schaltung
 * [`doc/em_steuerkarte_bauteile.md`](doc/em_steuerkarte_bauteile.md) -- Bauteile der Steuerkarte

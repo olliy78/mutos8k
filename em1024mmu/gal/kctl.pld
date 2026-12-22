@@ -1,0 +1,24 @@
+GAL22V10
+KCTL
+NIORQ NM1    NIEI  PIOIEO NRD  NWR    CARDIO NGIDERD M8  PEN    WEA   GND
+NRAMEN NIOSTB DIR11 NMREQ8 NWR8 NMEMDI NMDO   NRDY    NMREQ NRFSH NMDI  VCC
+
+; Block K (always fitted).  Bus cycles of the K1520: I/O strobe, direction of data bus driver A11, memory window of the U880.
+
+/NIOSTB = /NIORQ*NM1*/NRD + /NIORQ*NM1*/NWR     ; no pulse during interrupt acknowledge
+; A11 (74ABT245) is always enabled: the PIO must see every opcode fetch (RETI).  DIR11 = H: bus -> card.
+/DIR11  = CARDIO*/NRD
+        + /NGIDERD
+        + /NIORQ*/NM1*/NIEI*/PIOIEO             ; vector of our own PIO
+/NMREQ8 = M8*PEN*/NRAMEN*/NMREQ*NRFSH*NMDI
+/NWR8   = M8*PEN*/NRAMEN*/NMREQ*NRFSH*NMDI*/NWR*WEA
+; NMEMDI and NRDY are open collector: the output is constant L, only the enable switches
+/NMEMDI.T = VCC
+NMEMDI.E  = M8*PEN*/NRAMEN*NMDI
+/NRDY.T = VCC
+NRDY.E  = M8*PEN*/NRAMEN*/NMREQ*NRFSH*NMDI
+; priority chain: an incoming /MDI is passed on (A112/11, A311/10 of the original)
+/NMDO   = M8*PEN*/NRAMEN + /NMDI
+
+DESCRIPTION
+EM1024/MMU: K1520 bus control and U880 memory window.

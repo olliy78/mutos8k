@@ -1,0 +1,57 @@
+# EM1024/MMU: Schaltplan (KiCad 9)
+
+Stand: 2026-12-22, **Entwurf 0.1**, noch kein Layout.  Öffnen: `em1024mmu.kicad_pro`.
+
+**Nicht von Hand ändern.**  Alle Dateien hier außer dieser erzeugt `python3 -I tools/em1024/schaltplan.py schreiben` aus der Netzliste `tools/em1024/netzliste.py`;
+die GAL-Anschlüsse liest es aus `../gal/*.pld`.  Verbunden wird über Netznamen an kurzen Leitungsstücken, nicht über durchgezogene Linien.
+
+| Blatt | Inhalt | Bezugszeichen |
+|---|---|---|
+| `bus` | Stecker X1, X2, Brücken, IODEC, KCTL, Datentreiber A11 | 1xx |
+| `pio` | PIO, Attributspeicher, Latch B0H, 8/16- und INT-FF | 2xx |
+| `ram` | RAMCTL, 1 MB SRAM, U880-Adress- und Datentreiber | 3xx |
+| `cpu` | U8001, Takt, Adresslatch, STATUS, MODE, A33..A36 | 4xx |
+| `mapper` | SEGSEL, MAPCTL, Abbildung, Schutz, Fehlerlatch | 5xx |
+| `ide` | GIDE, 74HCT646, RTC, Batterie, IDE-Stecker | 6xx |
+| `power` | Widerstandsnetze, LEDs, Messstifte, Abblockkondensatoren | 7xx |
+
+Die Eigenschaft `Block` (K, Z, I) nennt den Bestückungsblock.
+
+## Prüfungen
+
+| Prüfung | Ergebnis 2026-12-22 |
+|---|---|
+| KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
+| von KiCad exportierte Netzliste gegen `netzliste.py` (`schaltplan.py netzliste FILE`) | 166 Teile, 306 Netze, gleich |
+| Gehäuse: vorhanden, Lötaugen = Symbolanschlüsse, keine SMD (`schaltplan.py gehaeuse FPDIR SYMDIR`) | alle 35 Bauteiltypen |
+| Anschlussnummern gegen KiCad-Symbole (74xx, AS6C4008, 62256, Oszillator) | gleich |
+| Simulation der ganzen Karte an den Steckerpins (`tests/test_em1024mmu_schaltplan.py`) | bestanden; 12 von 12 künstlich vertauschten Leitungspaaren gefunden |
+
+Die Simulation rechnet ohne echte Laufzeiten.  Das PIO-Modell ist vereinfacht (kein Interrupt, keine Betriebsarten).
+
+## Herkunft der Anschlussbelegungen
+
+* **X1:** TGL 37271/01 Tabelle 11, gleich mit dem Handbuch der EM256.  **X2:** Handbuch EM256 und K2526 (`/IEI1` C26, `/IEO1` A26).
+* **Z8001:** Zilog-Handbuch Anhang A, gleich mit dem Symbol aus `tgtakaoka/kicad-library`.  **U855:** RFT-kicad-library.
+* **74HCT646, RTC 72421, 71256:** Datenblätter.  **8K x 8 (IDT7164), Pin 26 = CS2, Pin 1 = NC:** nicht an einem Pinbild nachgeprüft.
+
+## Stecker EFS 58
+
+KiCad liefert keinen.  Fertig gibt es ihn in <https://github.com/boert/RFT-kicad-library> (Steckerleiste 304-58 TGL 29331/03).  Dort steht **keine Lizenz**, deshalb liegt hier ein
+eigenes Footprint `em1024.pretty/EFS_304-58_TGL29331-03` mit denselben Maßen: Raster 2,5 mm, Reihen a und c im Abstand 5 mm, Befestigungslöcher 2,7 mm im Abstand 82,5 mm, Bohrung 1,0 mm.
+Die TGL-Zeichnung selbst war nicht zu bekommen.  **Vor dem Layout am vorhandenen Stecker nachmessen** (Rasterlage, Stiftdicke, Reihe A näher am Steckergesicht).
+
+## Beim Schaltplan entschieden
+
+* 74HCT240 und Attribut-SRAM treiben beim Schreiben denselben Bus, `/OE` des SRAM liegt fest auf L: das SRAM schaltet bei `/WE` = L selbst ab.
+* Sechstes Widerstandsnetz, 4,7 kOhm an KD0..7: die nicht getriebenen Bits beim Rücklesen von AFH und B0H sollen 1 lesen (`FCH | Latch`).
+* 33 Ohm in der CLK-Leitung; Vorwiderstand der LED RAM EIN 2,7 kOhm, weil sie direkt am PIO-Ausgang hängt.
+* `CS1` der RTC liegt an +5 V: ohne Versorgung ist die Uhr gesperrt.
+* Brücken: JP101/JP102 Interruptkette 1 (1-2) oder 2 (2-3), JP103/JP104 die jeweils andere durchschleifen, JP105 `/BAI`-`/BAO`, JP106 `/INT`, JP107 `/MEMDI`, JP108 `/IODI`, JP109 `/MDI`-`/MDO`, JP601 5 V für DOM.
+
+## Offen
+
+1. JP109: `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen (Handbuch und Schaltplan widersprechen sich).
+2. Batteriehalter: Footprint ist Keystone 103 (bedrahtet, liegend); der in `bom.md` genannte Halter ist nicht dagegen geprüft.
+3. IDE-Stecker gerade wie in `bom.md`: mit aufgestecktem Kabel höher als der Rest, Steckplatzabstand prüfen; sonst abgewinkelt (`IDC-Header_2x20_P2.54mm_Horizontal`).
+4. Laufzeiten, `RDY` bei GIDE und `/IORQ`-Verlängerung wie `../doc/konzept_v2.md` Abschnitt 6.

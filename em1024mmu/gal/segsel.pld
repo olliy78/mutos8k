@@ -1,0 +1,20 @@
+GAL22V10
+SEGSEL
+A33B5 A33B6  A33B7 INSTR  NS  SN0 SN1  SN2 SN3 SN6 M8   GND
+MEMC  NOEBYP SG0   MAPACT WIN SG1 IDX8 SG2 SG3 LA11 MAPEN VCC
+
+; Block Z (U8001).  Segment switch (A42) with the four segment bits of the EM1024; class of the memory cycle.
+; Mode 0 (A33B7=0): A33 bits 5, 6;  mode 1 (B7=1, B6=0): INSTR, N/S;  mode 2 (11): SN0..SN3.
+; Table window: always SN0..SN3, I/D bit from A11.
+
+WIN    = MEMC*/NS*SN6                           ; table window, independent of MAPEN
+MAPACT = MEMC*NS*MAPEN                          ; mapped cycle
+IDX8   = WIN*LA11 + /WIN*INSTR                  ; I/D bit of the mapper index
+SG0 = WIN*SN0 + /WIN*/A33B7*A33B5 + /WIN*A33B7*/A33B6*INSTR + /WIN*A33B7*A33B6*SN0
+SG1 = WIN*SN1 + /WIN*/A33B7*A33B6 + /WIN*A33B7*/A33B6*NS    + /WIN*A33B7*A33B6*SN1
+SG2 = WIN*SN2 + A33B7*A33B6*SN2
+SG3 = WIN*SN3 + A33B7*A33B6*SN3
+/NOEBYP = /M8*/MAPACT*/WIN                      ; 74HCT244 LA12..15, SG0..3 -> MA12..19
+
+DESCRIPTION
+EM1024/MMU: segment switch, mapper bypass, cycle classification.

@@ -1,0 +1,21 @@
+GAL22V10
+RAMCTL
+SEL16 NDS  RW   BW   LA0  NMREQ8 AB0   NRD   NWR8   NM1    NRST    GND
+NC    NCEH NCEL NOEM NWEM NOEDH  NOEDL DIRAD NPIOM1 A29CLK NLEDRUN VCC
+
+; Block K (always fitted).  Main memory control for both processors.  Even address = high byte (BD8..15).
+; SEL16 (MAPCTL) = memory cycle of the U8001 that really goes to the main memory.
+
+/NCEH  = SEL16*BW*/LA0 + SEL16*/BW + /NMREQ8*/AB0
+/NCEL  = SEL16*BW*LA0  + SEL16*/BW + /NMREQ8*AB0
+/NOEM  = SEL16*RW*/NDS + /NMREQ8*/NRD
+/NWEM  = SEL16*/RW*/NDS + /NMREQ8*/NWR8
+/NOEDH = /NMREQ8*/AB0                           ; U880 data drivers, direction = /RD
+/NOEDL = /NMREQ8*AB0
+/DIRAD = /NDS*RW                                ; AD buffers: towards the U8001 only while it reads
+/NPIOM1 = /NM1 + /NRST                          ; M1 without RD/IORQ resets the U855
+A29CLK  = /NM1 + /NRST
+/NLEDRUN = SEL16                                ; LED "RUN"
+
+DESCRIPTION
+EM1024/MMU: main memory control.

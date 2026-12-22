@@ -1,0 +1,33 @@
+GAL22V10
+MODE
+NDS ST0  ST1   ST2    ST3 M8   A33B3 MO NTRQ8  NBUSAK RESET16 GND
+DGO TREN NA29R NBUSRQ Q2  NNVI Q1    Q0 ZAEHLT CNT    NWAITD  VCC
+
+; Block Z (U8001), working version (bring-up version: mode_diag.pld, same pins).
+; 8/16 bit mode control and single step counter (A53/A54); clock = end of every U8001 cycle.
+; NNVI is counter bit 3.  The bits are stored inverted: after power on the counter reads 15, no NVI.
+; Load value 11 (X12 of the original, measured) at the end of the NVI acknowledge (LOAD = /M8, status 6).
+; /LOAD is written out as M8 + ST3 + /ST2 + /ST1 + ST0.
+
+CNT = /M8*ST3*/ST2*/ST1*ST0*ZAEHLT              ; stack cycle (status 9) while counting
+    + /M8*ST3*/ST2*/ST1*ST0*A33B3               ; A33 bit 3 releases at once, as A54 does
+
+/Q0.R = CNT*Q0
+      + /CNT*/Q0*M8 + /CNT*/Q0*ST3 + /CNT*/Q0*/ST2 + /CNT*/Q0*/ST1 + /CNT*/Q0*ST0
+/Q1.R = CNT*Q1*/Q0 + CNT*/Q1*Q0
+      + /CNT*/Q1*M8 + /CNT*/Q1*ST3 + /CNT*/Q1*/ST2 + /CNT*/Q1*/ST1 + /CNT*/Q1*ST0
+/Q2.R = /M8*/ST3*ST2*ST1*/ST0
+      + CNT*Q2*/Q1*/Q0 + CNT*/Q2*Q1 + CNT*/Q2*Q0
+      + /CNT*/Q2
+/NNVI.R = CNT*NNVI*/Q2*/Q1*/Q0 + CNT*/NNVI*Q2 + CNT*/NNVI*Q1 + CNT*/NNVI*Q0
+      + /CNT*/NNVI*M8 + /CNT*/NNVI*ST3 + /CNT*/NNVI*/ST2 + /CNT*/NNVI*/ST1 + /CNT*/NNVI*ST0
+ZAEHLT.R = A33B3
+      + ZAEHLT*M8 + ZAEHLT*ST3 + ZAEHLT*/ST2 + ZAEHLT*/ST1 + ZAEHLT*ST0
+
+TREN    = /MO
+/NBUSRQ = /MO*/NTRQ8
+/NA29R  = /RESET16*MO + /RESET16*NBUSAK + /RESET16*NTRQ8
+NWAITD  = VCC                                   ; no step mode, DGO ignored
+
+DESCRIPTION
+EM1024/MMU: mode control, single step counter.
