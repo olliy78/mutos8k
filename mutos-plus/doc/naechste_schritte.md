@@ -36,7 +36,7 @@ Annahmen des Plans nicht mehr stimmen (Tabellenwort belegt, kaum Platz in `mutos
 |---|---|
 | kregress Stufe 1 / Stufe 2 | 26 / 63 Tests, 0 Abweichungen |
 | Bau auf Festplatte gegen `--diskette` | bytegleich |
-| Hosttests beide Systeme | gruen bis auf den Test aus §3 (`em1024mmu`) |
+| Hosttests beide Systeme | gruen; `test_em1024mmu_netzgleich` erst nach dem Hereinholen von `origin/main` (`4a5eb99`) |
 | `test_plus_swapexec.py` (F9) | mit `plus-p6` 3 bestanden, mit `plus-p5` 2 rot wie verlangt |
 | kregress Stufe 3 mit Lagekontrolle | Kandidat 100, vier Lagevarianten je 44 Tests, 0 Abweichungen; Kontrolle `f8lage` rot wie verlangt (`kregress.md`, letzter Abschnitt) |
 | CP/A-Suite `voll` | 58 Minuten; 229 bestanden, 1 uebersprungen (`k65`: alter Kernel K6.2c fehlt), 1 rot (`f1`): der Emulatorbau scheiterte, weil eine andere Sitzung ab 12:09 die EM-Karte in `../a5120emu` aenderte.  Die in dieser Zeit laufenden Module `f1 k66 l2 lader` auf einem festen Emulatorstand (`cae5092b`) wiederholt: 46 bestanden, 0 Fehler.  Damit jeder Test gruen |
@@ -54,8 +54,6 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 ## 3. Offene Punkte
 
 * **Echte Hardware:** nichts geprueft.  Serielle Leitungen: `seriell.md` §4.
-* **Test `test_em1024mmu_netzgleich.py::test_generated_files_are_up_to_date` ist rot** (2026-12-23), nicht durch MUTOS-plus: im Emulatorprojekt liegen erzeugte
-  Dateien eines neueren, noch nicht committeten Standes von `em1024mmu/` aus `../mutos8k`.  Wird gruen, wenn dieser Stand auf `main` ist und hier hereingeholt wurde.
 * **Nicht untersucht:** warum `uucp` (172 B/s) und `gkermit` (270 bis 370 B/s) weit unter den 960 B/s der Leitung bleiben; der Emulator ist nicht voellig
   deterministisch (0,3 %, `em1024.md` §2).
 * `time` rechnet user/sys mit 60 Hz statt 50 Hz (`em1024.md` §2.3), nicht behoben.
