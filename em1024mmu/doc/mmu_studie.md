@@ -122,6 +122,9 @@ SRAM-Datenwort (16 Bit)   = physische Seite (8 Bit fuer 1 MB / 4 KB; 12 Bit lies
 
 * **Nur im Normalbetrieb wirksam**; Systembetrieb (N/S = System) geht unveraendert durch Modus 2 -> der Kernel sieht weiter Segment 0 und erreicht jedes
   physische Segment wie heute ueber das Segmentwort (`fubyte`, `copyseg`).  Mapper aus = heutiges Verhalten bitgleich; ein ungeaenderter MUTOS-Kernel laeuft.
+  *Nachtrag 2026-12-23 (Plan 61):* zusaetzlich wird im Systembetrieb das Befehlsholen in Segment 0 abgebildet (Code/Daten-Trennung des Kernels; Zusatzterm in `gal/segsel.pld`,
+  Pflichten `em1024_schaltung.md` 7.1).  Daten- und Stapelzugriffe des Kernels bleiben unabgebildet; bei `MAPEN = 0` und damit fuer das originale MUTOS aendert sich nichts.
+  "Nur im Normalbetrieb wirksam" und "Systembetrieb = unveraendert" hier und in den folgenden Abschnitten sind insoweit ueberholt.
 * Fehler (V = 0, oder Schreiben bei W = 0): Schreibimpuls zum Speicher unterdruecken, `SEGT` an den U8001 (auf der neuen Platine verdrahten -- auf der
   A5120.16 fest H), Fehleradresse und Status in ein Leseregister latchen (wie VTR/VOFF des Z8010).  Der Kernel hat den Trapfall 9 im V7-Gerippe schon (`speicher.md` §5.9).
 * Laden der Tabelle: der Kernel schreibt die Eintraege ueber ein E/A-Fenster (Adresse + Datum) oder blendet das SRAM im Systembetrieb in Segment 0 ein.
@@ -331,6 +334,7 @@ neuen Platine unveraendert.
    -- und bei `MAPEN = 1` im Systembetrieb -- gehen Segment und A15..A12 **unveraendert** an den Speicher.  Das SRAM ist nach dem Einschalten undefiniert (Pflichten der Software: `em1024_schaltung.md` 7.1); deshalb darf es im
    Aus-Zustand **nicht** im Pfad liegen (keine Identitaetstabelle noetig, die originale Software nie laden wuerde).  Umsetzung: SRAM-Ausgaenge und ein 74HCT244 teilen sich die
    physischen Seitenleitungen; `/OE` des einen ist das Komplement des anderen.
+   *Nachtrag 2026-12-23:* bei `MAPEN = 1` geht im Systembetrieb das Befehlsholen in Segment 0 durch den Mapper (Plan 61); fuer `MAPEN = 0` gilt der Satz unveraendert.
 2. **Hinter der Segmentweiche, vor dem 8/16-Umschalter A41.**  Der Mapper nimmt die von der Segmentweiche gebildete Segmentnummer (Modus 0, 1 oder 2) und sitzt nur im
    16-Bit-Pfad.  Damit bleiben Modus 0/1 (BIOS-Selbsttests, CP/A-Treiber) und das U880-Fenster (`mutos_io`, Ein-/Auslagern per Mailbox) unberuehrt.
 3. **Eigene E/A-Adresse ohne Ueberschneidung.**  Heute schreibt **jede** U8001-E/A-Adresse mit AD7 = 1 die Register A33 und A35 (`a5120_16.md` §7.3).  Das Kontextregister braucht
@@ -808,6 +812,7 @@ legt die Registerschnittstelle fest, nach der die Platine gebaut wird.
 * **Wie muss die Hardware aussehen?**  Empfohlen: Abbildungs-SRAM (4-KB-Seiten, Kontextregister, I/D aus Status, V/W/X-Bits, Schreibunterdrueckung, `SEGT`,
   Fehlerregister) als zuschaltbare Betriebsart der Segmentweiche, nur im Normalbetrieb wirksam.  Die P8000-Loesung (3 x Z8010 + NBR) ist moeglich (Bauteile aus
   Restbestand), braucht aber mehr Zusatzlogik und Kernelaufwand und ist fuer MUTOS nicht leistungsfaehiger.
+  *Nachtrag 2026-12-23:* der Mapper bildet inzwischen auch das Befehlsholen des Systembetriebs in Segment 0 ab (4.7, Plan 61).
 
 ## 8. Offen
 

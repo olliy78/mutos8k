@@ -8,7 +8,8 @@ M8    SG3 IDX8 MAPACT SG1 LA11 SG2 SG0   NOEBYP MAPEN WIN   VCC
 ; Table window: always SN0..SN3, I/D bit from A11.
 
 WIN    = MEMC*/NS*SN6                           ; table window, independent of MAPEN
-MAPACT = MEMC*NS*MAPEN                          ; mapped cycle
+MAPACT = MEMC*NS*MAPEN + MEMC*/NS*MAPEN*INSTR*/SN6*/SN3*/SN2*/SN1*/SN0
+; mapped cycle: normal mode, and system mode instruction fetch from segment 0 (kernel code/data split)
 IDX8   = WIN*LA11 + /WIN*INSTR                  ; I/D bit of the mapper index
 SG0 = WIN*SN0 + /WIN*/A33B7*A33B5 + /WIN*A33B7*/A33B6*INSTR + /WIN*A33B7*A33B6*SN0
 SG1 = WIN*SN1 + /WIN*/A33B7*A33B6 + /WIN*A33B7*/A33B6*NS    + /WIN*A33B7*A33B6*SN1

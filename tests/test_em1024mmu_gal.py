@@ -176,7 +176,7 @@ def test_u8001_cycles(reg, rw):
         count += 1
         mem, instr = 8 <= st <= 13, st in (12, 13)
         win = mem and not ns and bool(sn & 0x40)
-        act = mem and bool(ns) and mapen
+        act = mem and mapen and (bool(ns) or (instr and not sn & 0x4F))  # system mode: instruction fetch of segment 0
         # segment as em.cpp segment16()
         if a33 < 4:
             seg = a33 & 3
@@ -214,6 +214,21 @@ def test_u8001_cycles(reg, rw):
         if ram and rw:
             assert (d["BD8-15"], d["BD0-7"]) == (["RAM"] if hi else [], ["RAM"] if lo else [])
     assert count > 3000
+
+
+@pytest.mark.parametrize("reg", (0x00, 0x10))
+def test_mapped_cycles_in_every_segment(reg):
+    """Kernel code/data split: in system mode only the instruction fetch of segment 0 is mapped, in every segment mode.
+    SN0..SN3 and SN6 count, SN4 and SN5 are not wired; normal mode maps everything.  Nothing without MAPEN."""
+    n = z_net()
+    set_mapper(n, reg)
+    mapen = bool(reg & 0x10)
+    for st, ns, sn, a33 in itertools.product(range(8, 14), (0, 1), range(128), (0, 6)):
+        v = cycle(n, st, 1, ns, sn=sn, A33B6=a33 >> 1 & 1, A33B7=a33 >> 2 & 1)
+        act = mapen and (bool(ns) or (st >= 12 and sn & 0x4F == 0))
+        assert (v["MAPACT"], not v["NOEBYP"]) == (act, not act and not v["WIN"]), (st, ns, sn, a33)
+        if act:
+            assert v["IDX8"] == (st >= 12)
 
 
 def test_only_ad7_selects_a33():

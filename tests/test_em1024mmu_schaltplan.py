@@ -843,6 +843,28 @@ def test_mapper_and_protection(s):
     assert s.z(8, phys >> 4, (phys & 15) << 12) == 0x1111       # the write was suppressed
 
 
+def test_system_instruction_fetch_of_segment_0_is_mapped(s):
+    """Kernel code/data split: with MAPEN the system fetches segment 0 from the frame in the I entry; data, other segments stay."""
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)
+    s.mapreg(0)
+    s.z(8, 0x40, 0x3000 | 0x800, 0xF3 << 8 | 0x03)                # (I, segment 0, page 3) -> segment 15, page 3
+    s.z(8, 0x40, 0x3000, 0x57 << 8 | 0x03)                       # (D, segment 0, page 3): must not be used in system mode
+    s.z(8, 0x41, 0x3000 | 0x800, 0x57 << 8 | 0x03)               # (I, segment 1, page 3): neither
+    for seg, word in ((0, 0x0D0D), (1, 0x0101), (5, 0x5757), (15, 0xF3F3)):
+        s.z(8, seg, 0x3246, word)
+    s.mapreg(0x50)
+    for st in (12, 13):
+        assert s.z(st, 0, 0x3246) == 0xF3F3
+        assert s.z(st, 1, 0x3246) == 0x0101
+    assert s.z(8, 0, 0x3246) == 0x0D0D and s.z(9, 0, 0x3246) == 0x0D0D
+    s.z(8, 0, 0x3246, 0x1234)                                    # system data goes to segment 0, not to the code frame
+    assert s.z(8, 0, 0x3246) == 0x1234 and s.z(12, 0, 0x3246) == 0xF3F3
+    assert s.cpu(CPU["SEGT"])
+    s.mapreg(0)                                                  # MAPEN off: the fetch reads segment 0 again
+    assert s.z(12, 0, 0x3246) == 0x1234
+
+
 def test_fault_word(s):
     """Every bit of the fault word: one violation for each address line, with changing protection, direction and space."""
     s.start16()
