@@ -321,6 +321,16 @@ register struct inode *ip;
 		 */
 
 		estabur(0, ds, 0, 0, 2);
+#ifdef PLUSCFG
+		/*
+		 * mutos-plus: enter the new data size BEFORE the file is read.
+		 * readi() sleeps, the process can be swapped out meanwhile, and
+		 * xswap()/swap() save u_dsize clicks only; with the old size the
+		 * part of the new image above it is lost.  The original has this
+		 * error (V7 swaps p_size, already expanded).
+		 */
+		u.u_dsize = ds;
+#endif
 		u.u_base = 0;
 		if (u.u_ex[0] & 0x100) {
 			u.u_offset = (unsigned)u.u_ex[14] + 0x28;

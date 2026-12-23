@@ -495,7 +495,9 @@ def schritte_profil(p, wurzel):
     disk = dict(p["dateien"])
     disk.update(skripte(p))
     dd = marke_befehl(wurzel)
-    schritte = [("sh", "sh /mnt/vor.sh;sync;cat /tmp/m1", "@@M1"), ("versatz",),
+    # length 0: the tty driver stops the output after a screen page until a key is typed (seriell.md 2.3 no. 2); the job
+    # numbers of many background processes fill a page and the run would look like a hang
+    schritte = [("sh", "stty length 0;sh /mnt/vor.sh;sync;cat /tmp/m1", "@@M1"), ("versatz",),
                 ("sh", "%s;%s;sync;%s;cat /tmp/m2" % (dd, ";".join(p["last"]) if p["direkt"] else
                                                      "/mnt/time sh /mnt/last.sh 2>time.out", dd), "@@M2"),
                 ("sh", "sh /mnt/nach.sh;sync;cat /tmp/m3", "@@M3")]

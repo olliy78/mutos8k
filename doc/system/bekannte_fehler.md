@@ -89,6 +89,19 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **In `mutos8000/`:** bleibt (gehoert zum Original).
 * **Behoben in `mutos-plus/`:** `wakeup` beginnt nach jedem `setrun` wieder am Kopf der Kette (wie 4BSD, `goto restart`), nur mit `-DPLUSCFG` (`slp.o`).
 
+### F9 Kernel `getxfile()` (`exec`): Auslagern waehrend des Einlesens zerstoert das neue Programm
+
+* **Ort:** `mutos8000/kernel/c/sys1.c`, `getxfile()`: `readi(ip)` steht vor `u.u_dsize = ds`.
+* **Fehler:** `readi()` schlaeft.  Wird der Prozess dabei ausgelagert, sichern `xswap()`/`swap()` nur `u_dsize` Klicks, also die **alte** Datengroesse; der schon
+  gelesene Teil des neuen Programms darueber geht verloren, nach dem Einlagern steht dort fremder Speicherinhalt.  V7 lagert `p_size` aus, das `expand()` vorher
+  vergroessert hat; der Fehler entstand mit dem MUTOS-Umbau auf feste Segmente.
+* **Folge:** das Programm laeuft mit falschem Code oder falschen Daten weiter: Signal (`Fatal error in ...`), Endlosschleife oder **still falsche Ergebnisse**.
+* **Bedingung:** mehr Prozesse als die drei Anwendersegmente und ein `exec`, dessen Programm groesser ist als das alte Abbild.  Im Alltag selten, weil auf Diskette der Swap frueh voll ist.
+* **Sichtbar geworden:** Plan 61 M1, vier gleichzeitige `cc` mit Swap auf der Festplatte.  *Gemessen* (Programm mit 58 KB Daten, zehnmal `exec` unter Swaplast, prueft sich selbst):
+  `plus-p5` auf der Platte 10 von 10 falsch, Originalkernel auf Diskette (kleinere Variante) 10 von 10 falsch, `plus-p6` 10 von 10 richtig.
+* **In `mutos8000/`:** bleibt (Bytegleichheit).
+* **Behebung (`mutos-plus`):** `u.u_dsize = ds` schon vor dem Lesen; `tests/test_plus_swapexec.py`.
+
 ## 2. Gleiches Schadensbild, aber Fehler der Rekonstruktion (behoben)
 
 Zur Abgrenzung -- diese Faelle sahen aus wie F1, lagen aber an uns:
