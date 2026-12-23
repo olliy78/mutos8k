@@ -38,10 +38,10 @@ Annahmen des Plans nicht mehr stimmen (Tabellenwort belegt, kaum Platz in `mutos
 | Bau auf Festplatte gegen `--diskette` | bytegleich |
 | Hosttests beide Systeme | gruen bis auf den Test aus §3 (`em1024mmu`) |
 | `test_plus_swapexec.py` (F9) | mit `plus-p6` 3 bestanden, mit `plus-p5` 2 rot wie verlangt |
-| kregress Stufe 3 mit Lagekontrolle | **laeuft** (2026-12-23, `work/p6/st3.log`) |
-| CP/A-Suite `voll` | **steht aus**, nach Stufe 3 (letzter Lauf 2026-12-22 mit `plus-p5`: 230 bestanden) |
+| kregress Stufe 3 mit Lagekontrolle | Kandidat 100, vier Lagevarianten je 44 Tests, 0 Abweichungen; Kontrolle `f8lage` rot wie verlangt (`kregress.md`, letzter Abschnitt) |
+| CP/A-Suite `voll` | **laeuft** (2026-12-23, `work/p6/suite.log`; letzter Lauf 2026-12-22 mit `plus-p5`: 230 bestanden) |
 
-Solange die beiden letzten Zeilen offen sind, bleibt `plus-p5` der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) und der Zweig ungemergt.
+Solange die letzte Zeile offen ist, bleibt `plus-p5` der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) und der Zweig ungemergt.
 
 ## 2. Naechste Schritte
 
