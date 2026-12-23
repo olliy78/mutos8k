@@ -1,6 +1,6 @@
 # Zwischenstand Platine 215 x 200 mm (2026-12-22)
 
-Erste vollständig verlegte Anordnung, **kein Fertigungsstand**.
+Erste vollständig verlegte Anordnung, **kein Fertigungsstand**.  Wird nicht weiterentwickelt: aktueller Stand ist `../layout170/`.
 
 * `anordnung.json`: Ergebnis der Suche (`tools/em1024/bestueckung.py suche`): Lage und Drehung aller Teile, getauschte Pins.
 * `em1024.kicad_pcb`: daraus mit `tools/em1024/leiterplatte.py` erzeugt und mit Freerouting 2.6.0 verlegt.  Masse wurde wie ein Signal verlegt; die Masseflächen sind
