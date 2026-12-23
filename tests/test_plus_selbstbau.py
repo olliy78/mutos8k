@@ -2,7 +2,8 @@
 
 Schnell (immer): `kernel/plus` und die beiden Makefiles passen zusammen, keine `dn*.s` mehr, die festen Adressen aus P2.3 sind Verweise,
 alles ASCII, die V-Funde in `doc/plus/feste_adressen.md` sind als erledigt markiert, `bewerten` erkennt gute und schlechte Ausgaben.
-Lang (nur mit K1520_PLUS=1; Gast im Emulator, ~1 Stunde, im Hintergrund starten): Fixpunkt des Selbstbaus, `gastbau.py fixpunkt`:
+Lang (nur mit K1520_PLUS=1; Gast im Emulator, je Weg ~1 Stunde, im Hintergrund starten): Fixpunkt des Selbstbaus, `gastbau.py fixpunkt`,
+auf der Festplatte (Vorgabe, Plan 67) und mit --diskette:
     K1520_PLUS=1 python3 -m pytest -q tests/test_plus_selbstbau.py -k lang
 """
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
@@ -147,8 +148,9 @@ def test_bewerten_trennt_gut_und_schlecht():
 
 @pytest.mark.gast
 @pytest.mark.skipif(os.environ.get("K1520_PLUS") != "1", reason="langer Gastlauf (K1520_PLUS=1)")
-def test_lang_fixpunkt_des_selbstbaus(tmp_path):
-    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "fixpunkt", "--arbeit", str(tmp_path)],
+@pytest.mark.parametrize("weg", [[], ["--diskette"]], ids=["platte", "diskette"])
+def test_lang_fixpunkt_des_selbstbaus(tmp_path, weg):
+    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "fixpunkt", "--arbeit", str(tmp_path)] + weg,
                        cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = r.stdout.decode("latin-1")
     if r.returncode == 77:

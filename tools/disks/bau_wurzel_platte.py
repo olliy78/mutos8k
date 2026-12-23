@@ -285,7 +285,8 @@ def fuellen(fs, neu, ausgabe=print):
             n += 1
     ausgabe("v7erg1..3: %d files under /v7" % n)
     for name, ziel in NEU.items():
-        fs.datei(ziel, neu[name], 0o755, 0, 1)
+        if name in neu:                                     # else the original of the MUTOS disks stays
+            fs.datei(ziel, neu[name], 0o755, 0, 1)
     with open(pfade.ort("userspace", "ergaenzung", "fsck", "fertig", "fsck.bin"), "rb") as f:
         fs.datei("etc/fsck", f.read(), 0o755, 0, 1)
     # device nodes of the hard disk units; /dev/swap is the root unit (ps reads swapped processes through it)
@@ -366,15 +367,17 @@ def startfaehig_machen(bild, dateien, arbeit):
 def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None, kernel=None):
     """Build the GIDE image `ziel` -> dict(used=, free=, inodes=) of the root file system.  zusatz: further files of the root
     {path: (bytes, mode)} (tests); missing directories are made.  kernel: file name of MUTOS.SYS -> the image is startable
-    (--startfaehig)."""
+    (--startfaehig).  programm_ordner None: without the changed programs of NEU (nothing is built in the guest)."""
     import cpa
     basis = basis or cpa.GIDE_PLATTE
     if not ziel.endswith(".gz"):
         raise Fehler("the target must be a .img.gz file")
     if lw_root == lw_usr2 or "E" in (lw_root, lw_usr2):
         raise Fehler("root and /usr2 need two different drives other than E: (CP/A)")
-    os.makedirs(programm_ordner, exist_ok=True)
-    neu = programme(programm_ordner)
+    neu = {}
+    if programm_ordner is not None:
+        os.makedirs(programm_ordner, exist_ok=True)
+        neu = programme(programm_ordner)
     wurzel = Dateisystem(FSIZE)
     fuellen(wurzel, neu, ausgabe)
     for pfad, (daten, mode) in sorted((zusatz or {}).items()):

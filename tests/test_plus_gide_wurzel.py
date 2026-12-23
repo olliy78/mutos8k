@@ -37,7 +37,8 @@ from test_plus_gide_platte import _abbild, _lba
 from test_plus_gide_werkzeuge import FS
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
-import cpa_lauf  # noqa: E402
+import cpa_lauf  # noqa: E402  (tools/plus)
+import hdrun  # noqa: E402
 import emu  # noqa: E402  (tools)
 import gast_as  # noqa: E402  (tools/kernel)
 
@@ -109,19 +110,10 @@ class Lauf:
         z += self.zeilen
         for befehl in nach:
             z += ["keys %s\\r" % befehl, "g 100000000"]
-        z += ["g 60000000", "screen", "q"]
-        dbg = os.path.join(arbeit, "lauf.dbg")
-        with open(dbg, "w") as f:
-            f.write("\n".join(z) + "\n")
+        z += ["g 60000000", "screen"]
         platte = os.path.join(arbeit, "platte.img.gz")
         shutil.copyfile(bild, platte)
-        log = os.path.join(arbeit, "lauf.log")
-        cmd = [emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
-               "--laufwerke", cpa_disk.LAUFWERKE, boot, "-x", dbg]
-        with open(log, "w") as lf:
-            h = cpa_lauf.lauf_ueberwacht(cmd, lf, log, wanduhr)
-        with open(log, errors="replace") as f:
-            text = f.read()
+        text, h = hdrun.emulate(arbeit, z, platte, boot, wanduhr)          # plan 67: shared with tools/plus/hdrun.py
         assert not h, (h, cpa.schirm(text))
         return text, cpa.schirm(text), FS(platte, 1), platte
 

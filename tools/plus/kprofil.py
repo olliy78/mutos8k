@@ -142,7 +142,7 @@ def main(argv=None):
         ap.error("--arbeit required")
     anwenden(a.profil, os.path.abspath(a.arbeit))
     import gastbau
-    return gastbau.main(["bauen", "--arbeit", a.arbeit] + rest)
+    return gastbau.main(["bauen", "--diskette", "--arbeit", a.arbeit] + rest)     # the profile is a usr disk: floppy build
 
 
 if __name__ == "__main__":

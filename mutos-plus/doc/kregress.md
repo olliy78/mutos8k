@@ -720,6 +720,8 @@ Alle neun Varianten sind gefunden: sechs in Stufe 1 (`pipew`, `iput`, `kill`, `s
 
 ### 11.2 BAU
 
+**Seit Plan 67 (2026-12-23) laufen BAU und die LAGE-Baue auf der Festplatte**; vor einem Merge mit Kernel- oder Bauaenderung zusaetzlich ein Bau mit `--diskette`, byteweise verglichen (`gastbau.md` §20).
+
 Job `bau` = `gastbau.py fixpunkt --arbeit DIR/bau/fix` (aufgerufen, nicht kopiert; Wanduhrfrist 7200 s).  Regel `bau`: `FIXPUNKT: ja` **und** K1 (aus den eingecheckten Quellen gebaut) == Kandidat (sha256).
 Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  **Das ist zugleich der Nachweis, dass `mutos-plus/kernel/asm/daten.c` mit `fdpad[184 + KREG_PAD]` den Kernel ohne Schalter bytegleich laesst** (sha256 `fb5e0d402c64d7c5...`; ebenso `gastbau.py bauen --var pad0` = `fb5e0d40...`).
 

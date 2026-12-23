@@ -27,8 +27,8 @@ from test_plus_gide_platte import _abbild, _lba
 from test_plus_gide_wurzel import BAU, Lauf, ergebnis, programme, sauber, zyklen, HZ  # noqa: F401  (programme: fixture)
 from test_plus_gide_werkzeuge import FS
 
-import cpa_disk  # noqa: E402  (tools/plus)
-import cpa_lauf  # noqa: E402
+import cpa_lauf  # noqa: E402  (tools/plus)
+import hdrun  # noqa: E402
 import emu  # noqa: E402
 
 import start_platte  # noqa: E402  (tools/plus)
@@ -114,16 +114,8 @@ def _schritte_diskette(lf):
 
 def lauf(arbeit, bild, zeilen, scheiben=(), name="lauf", wanduhr=3600):
     """Cold start of the machine with the image `bild` (changed in place) and without floppies unless `scheiben` names them."""
-    dbg = os.path.join(arbeit, name + ".dbg")
-    with open(dbg, "w") as f:
-        f.write("\n".join(list(zeilen) + ["q"]) + "\n")
-    log = os.path.join(arbeit, name + ".log")
-    cmd = [emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", bild,
-           "--laufwerke", cpa_disk.LAUFWERKE] + list(scheiben) + ["-x", dbg]
-    with open(log, "w") as lf:
-        h = cpa_lauf.lauf_ueberwacht(cmd, lf, log, wanduhr)
-    with open(log, errors="replace") as f:
-        text = f.read()
+    assert len(scheiben) <= 1
+    text, h = hdrun.emulate(arbeit, zeilen, bild, scheiben[0] if scheiben else None, wanduhr, name)
     assert not h, (h, cpa.schirm(text))
     return text
 
