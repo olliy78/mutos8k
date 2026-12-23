@@ -28,6 +28,8 @@ RING2	EQU	0C400H
 ; Stack (plan 48 C3.2): grows down from INITSP through STKBOT..INITSP-1 (0F80H bytes, painted with E5H at the start)
 INITSP	EQU	SEG4_BASE
 STKBOT	EQU	0C600H	; plan 65 L4: the two receive rings lie below (stack depth measured 58 B in operation, 694 B stay)
+; plan 61 M2: mc_nseg of the configuration table of M8KBOOT (kernel/h/m8kc.h, table at EB80H, +28H); EM address in segment 0
+MC_NSEG	EQU	0EBA8H
 ; CP/A interrupt vector table (register I = F7H, checked at the start): vector slot address = INTVEC + vector byte
 INTVEC	EQU	0F700H
 ; Copy of the 14-byte request message in the data segment: +0 class, +1 unit
@@ -87,7 +89,7 @@ SEG9000:
 	EI			; the BIOS interrupts (5 ms/1 s timers, clock) run from here on
 	CALL MASKE
 	CALL WURZEL_PRUEFEN	; plan 54b K8: no kernel start without a root disk that leaves room for swap
-	CALL INIT
+	CALL INIT_NSEG		; INIT, then the memory size probe (plan 61 M2), U8001 still in reset
 	LD A,2CH		; releases RESET16: the kernel in the EM starts
 	OUT (0A9H),A
 	XOR A
@@ -1053,17 +1055,18 @@ EM_PARAMETER:
 	LD E,(IX+2)
 	LD A,(IX+11)
 	RET
-; EM_BUS: Segment A (0-3) waehlen, /TRQ8 aktiv (OUT A9H = 48H+n) und warten, bis der
-; U880 den Bus hat (IN A8H Bit 6)
+; EM_BUS: select segment A (0..15), activate /TRQ8 (OUT A9H = 48H+(n AND 3), bits 2/3 to the latch at B0H) and wait until
+; the U880 has the bus (IN A8H bit 6).  Segment >= 16 is fatal ('S').  Changes A and flags only.  The body that does not
+; fit here lies in EM_SEG (segment B936H); the addresses behind this routine do not move (plan 61 M2).
 EM_BUS:
-	AND 03H
-	OR 48H
+	CALL EM_SEG
 	OUT (0A9H),A
 EB_WARTEN:
 	IN A,(0A8H)
 	BIT 6,A
 	RET NZ
 	JR EB_WARTEN
+	DB 00H			; one byte left over from the old routine
 ; --- Warteschlangen (Ringe QUEUE_*: +0 Schreib-, +1 Leseindex, Daten ab +4 bis 2BH) ---
 ; QUEUE_PUSH: Zeichen A in den Ring HL
 QUEUE_PUSH:
@@ -2025,7 +2028,7 @@ GC_ENDE:
 	POP BC
 	RET
 ; FEHLERHALT: fatal error, A = code character: 'W' WBOOT not BIOS start + 3, 'I' register I not F7H,
-; 'B' busy DCB hit by a second request, 'L' disk request longer than 1000H.
+; 'B' busy DCB hit by a second request, 'L' disk request longer than 1000H, 'S' EM segment number 16 or more.
 ; Message, interrupts off, endless halt.  (Replaces RST 38H, which leads to a CP/A warm start.)
 FEHLERHALT:
 	DI
@@ -3760,6 +3763,62 @@ FZ_PF2:		JR	FZ_FC
 		LD	(FZ_SPIN+1),A
 		HALT
 ; ==== FMTRK END ====
+; ---- plan 61 M2: EM1024 (16 segments).  EM_SEG and the memory size probe lie here: no room at their callers ------------
+; EM_SEG: A = segment 0..15: bits 2/3 -> latch B0H (bit 0 = SG2P, bit 1 = SG3P; no such port on an EM256, the OUT is
+; lost), returns A = 48H + (segment AND 3) for port A9H.  Written on EVERY access, segment 0 too: the latch keeps its value.
+; Segment >= 16 is fatal.  Changes A and flags.
+EM_SEG:
+	CP 16
+	JR NC,ES_FEHLER
+	PUSH AF
+	RRCA
+	RRCA
+	AND 03H
+	OUT (0B0H),A
+	POP AF
+	AND 03H
+	OR 48H
+	RET
+ES_FEHLER:
+	LD A,'S'
+	JP FEHLERHALT
+; INIT_NSEG: INIT, then the mirror test of the EM window: MC_NSEG := 16 (EM1024) or 4 (EM256).  It goes through EM_SEG,
+; so 16 says: this U880 code reaches segment 4 apart from segment 0 (the kernel may use mc_nseg segments only; a loader
+; without this test leaves 0 = 4).  The cell is the word itself: on EM256 the write to segment 4 lands in it (mirror),
+; nothing else is touched.  The U8001 is held in reset (A9H = 38H + n, not 48H + n of EM_BUS, which would release it).
+; The latch is 0 again afterwards.
+INIT_NSEG:
+	CALL INIT
+	DI
+	LD HL,MC_NSEG
+	CALL SEITE_ABBILDEN	; HL = window address
+	XOR A
+	CALL MT_BUS
+	LD (HL),0AAH
+	LD A,4
+	CALL MT_BUS
+	LD (HL),55H
+	XOR A
+	CALL MT_BUS
+	LD A,(HL)
+	CP 0AAH
+	LD A,16
+	JR Z,MT_ABLAGE
+	LD A,4
+MT_ABLAGE:
+	LD (HL),00H		; int, big endian
+	INC HL
+	LD (HL),A
+	LD A,3CH		; EM RAM off again (as M8KBOOT left it), U8001 still in reset
+	OUT (0A9H),A
+	EI
+	RET
+; MT_BUS: as EM_BUS, but with the U8001 in reset (48H xor 70H = 38H)
+MT_BUS:
+	CALL EM_SEG
+	XOR 70H
+	OUT (0A9H),A
+	JP EB_WARTEN
 SEGB936E:
 	REPT	(100H-(($-SEGB936) AND 0FFH)) AND 0FFH
 	DB	0FFH
