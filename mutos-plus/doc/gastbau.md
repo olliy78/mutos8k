@@ -1,4 +1,4 @@
-# Gastbau des Kernels (Branch `mutos-plus`)
+# Gastbau des Kernels (MUTOS-plus)
 
 Plan: `doc/plan/47_mutos_plus.md` §7.  Arbeitsordner der Messungen: `/tmp/mplus/<schritt>/`.
 

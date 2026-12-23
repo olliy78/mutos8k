@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Make a KiCad board from a placement (best.json of bestueckung.py).  Needs the pcbnew module of KiCad 9.
 
-  leiterplatte.py BEST.json FPDIR OUT.kicad_pcb [--luftlinien] [--dsn] [--oval]
+  leiterplatte.py BEST.json FPDIR OUT.kicad_pcb [--luftlinien] [--dsn] [--oval] [--caps] [--gnd=MM]
 
-Outline, cut-out, extraction holes, all parts with their nets.  --oval: narrow pads for DIL parts.  --dsn also writes the file for the autorouter.  --luftlinien draws the shortest connections on layer User.1 (for pictures only).
+Outline, cut-out, extraction holes, all parts with their nets.  --oval: narrow pads for DIL parts.  --gnd: width of the ground tracks (0.6).
+--caps lays a fixed ground track under every IC, from its blocking capacitor to its ground pin.  --dsn also writes the file for the autorouter.  --luftlinien draws the shortest connections on layer User.1 (for pictures only).
 """
 import json
 import pathlib
@@ -57,8 +58,9 @@ def sperrstreifen(board, d):
     """No copper at the side edges, on both layers: the board sits in metal guide rails."""
     w, s, (c0, c1, t) = bestueckung.WIDTH, bestueckung.SIDE_FREE, bestueckung.CUTOUT
     # the router does not know the distance to the edge, so the cut-out gets a strip of 0.6 mm as well
-    for name, x0, y0, x1 in (("guide rail", 0, 0, s), ("guide rail", w - s, 0, w), ("cut-out", c0 - .6, d - t - .6, c1 + .6)):
-        z = rechteck(board, x0, y0, x1, d, (pcbnew.F_Cu, pcbnew.B_Cu))
+    # the router keeps only the clearance of the net class (0.2 mm) from the rear edge; the strip makes it 0.5
+    for name, x0, y0, x1, y1 in (("guide rail", 0, 0, s, d), ("guide rail", w - s, 0, w, d), ("cut-out", c0 - .6, d - t - .6, c1 + .6, d), ("rear edge", s, 0, w - s, .32)):
+        z = rechteck(board, x0, y0, x1, y1, (pcbnew.F_Cu, pcbnew.B_Cu))
         z.SetIsRuleArea(True)
         z.SetZoneName(name)
         z.SetDoNotAllowTracks(True)
@@ -77,7 +79,7 @@ def masseflaechen(board, d):
         z.SetMinThickness(pcbnew.FromMM(0.25))
 
 
-def regeln(board):
+def regeln(board, gnd=0.6):
     """Net classes: signals 0.25 mm, supply 0.6 mm, clearance 0.2 mm."""
     s = board.GetDesignSettings()
     s.m_CopperEdgeClearance = pcbnew.FromMM(0.5)
@@ -92,7 +94,7 @@ def regeln(board):
         n.SetNetclassPatternAssignment(name, "Power")
     ground = pcbnew.NETCLASS("Ground")                  # a class of its own, so that the router can leave it to the planes
     ground.SetClearance(pcbnew.FromMM(0.2))
-    ground.SetTrackWidth(pcbnew.FromMM(0.4))
+    ground.SetTrackWidth(pcbnew.FromMM(gnd))
     ground.SetViaDiameter(pcbnew.FromMM(0.8))
     ground.SetViaDrill(pcbnew.FromMM(0.4))
     n.SetNetclass("Ground", ground)
@@ -133,7 +135,40 @@ def ovale_augen(f, name):
             pad.SetSize(mm(2.0, 1.3) if ":DIP-" in name else mm(1.3, 2.0))
 
 
-def baue(best, fpdir, luftlinien=False, oval=False):
+def stuetzwege(board, schaltung, width=0.8):
+    """Ground from the blocking capacitor to the ground pin of its IC: between the pin rows, on the component side, locked for the router.
+    Without it the way through the planes can be ten times as long and the capacitor is of no use."""
+    pads = {(f.GetReference(), p.GetNumber()): p for f in board.GetFootprints() for p in f.Pads()}
+    done = []
+    for u, caps in bestueckung.abblock(schaltung).items():
+        p = schaltung.parts[u]
+        gnd = [n for n, q in p.nets.items() if q == "GND" and p.typ.pins[n][0] == "GND"]
+        c = next((pads[c, n] for c in caps[:1] for n in ("1", "2") if pads[c, n].GetNetname() == "GND"), None)
+        if p.typ.name in ("Z8001", "U855") or c is None or not gnd:
+            continue
+        a, e = c.GetPosition(), pads[u, gnd[-1]].GetPosition()
+        n1, n2 = sorted((n for v, n in pads if v == u), key=int)[:2]
+        r = pads[u, n2].GetPosition() - pads[u, n1].GetPosition()       # along the pin row
+        k = pcbnew.VECTOR2I(a.x, e.y) if abs(r.y) > abs(r.x) else pcbnew.VECTOR2I(e.x, a.y)
+        way = [(a, k), (k, e)]
+        reach = pcbnew.FromMM(width / 2 + 0.8 + 0.2)
+        if any(pcbnew.SEG(s, t).Distance(q.GetPosition()) < reach for q in pads.values() if q.GetNetname() != "GND" for s, t in way):
+            continue
+        for s, t in way:
+            if s != t:
+                w = pcbnew.PCB_TRACK(board)
+                w.SetStart(s)
+                w.SetEnd(t)
+                w.SetLayer(pcbnew.F_Cu)
+                w.SetWidth(pcbnew.FromMM(width))
+                w.SetNet(board.FindNet("GND"))
+                w.SetLocked(True)
+                board.Add(w)
+        done.append(u)
+    return done
+
+
+def baue(best, fpdir, luftlinien=False, oval=False, caps=False, gnd=0.6):
     schaltung, board = netzliste.bau(), pcbnew.BOARD()
     for r, ch in best["pins"].items():
         schaltung.parts[r].nets.update(ch)
@@ -164,7 +199,9 @@ def baue(best, fpdir, luftlinien=False, oval=False):
                 q = pad.GetPosition()
                 points.setdefault(net, []).append((pcbnew.ToMM(q.x), pcbnew.ToMM(q.y)))
         board.Add(f)
-    regeln(board)
+    regeln(board, gnd)
+    if caps:
+        print("ground tracks under", *stuetzwege(board, schaltung), file=sys.stderr)
     sperrstreifen(board, best["tiefe"])
     masseflaechen(board, best["tiefe"])
     if luftlinien:
@@ -178,7 +215,8 @@ def baue(best, fpdir, luftlinien=False, oval=False):
 def main():
     flags = [a for a in sys.argv[1:] if a.startswith("--")]
     best, fpdir, out = [a for a in sys.argv[1:] if not a.startswith("--")]
-    board = baue(json.loads(pathlib.Path(best).read_text()), fpdir, "--luftlinien" in flags, "--oval" in flags)
+    board = baue(json.loads(pathlib.Path(best).read_text()), fpdir, "--luftlinien" in flags, "--oval" in flags, "--caps" in flags,
+                 next((float(a[6:]) for a in flags if a.startswith("--gnd=")), 0.6))
     pcbnew.SaveBoard(out, board)
     if "--dsn" in flags and not pcbnew.ExportSpecctraDSN(board, str(pathlib.Path(out).with_suffix(".dsn"))):
         sys.exit("DSN export failed")

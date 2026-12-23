@@ -2,7 +2,7 @@
 
 > **Hinweis (2026-11-03): Dieses Protokoll ist der Stand der K7-Arbeiten (2026-10-27/28) und wurde nicht umgeschrieben.**  Seine Deutung "alle Abweichungen sind Eigenheiten eines aelteren Kernel-`c2`"
 > hat sich fuer viele Funktionen als falsch erwiesen: die Herkunftsanalyse (`doc/herkunft/`) fand die Quellform (V7-/Hippe-Text), mit der die Funktionen **bytegleich** wurden.  Betroffene Stellen sind unten mit
-> **[UEBERHOLT]** und Verweis markiert.  Aktueller Stand: `doc/herkunft/README.md` (191 von 227 Funktionen bytegleich aus C, Gesamtbau BYTEGLEICH).
+> **[UEBERHOLT]** und Verweis markiert.  Aktueller Stand: `doc/herkunft/README.md` Abschnitt 5 (alle 230 Funktionen bytegleich aus C); auch die Liste der 25 "nahen" Funktionen unten ist damit ueberholt.
 >
 > **Durch die Quellform bytegleich geworden (vorher dem alten `c2` oder offener Quellform zugeschrieben)** -- Fundstelle in `doc/herkunft/`:
 > `bcopy` (`subr.md`, subr 6/7); `iomove` (`rdwri.md`); `iupdat` (`iget.md`); `swtch`, `newproc`, `swapin` (`slp.md`); `core`, `procxmt` (`sig.md`; ein Quelltextfehler der Dekompilierung, kein `c2`-Effekt);

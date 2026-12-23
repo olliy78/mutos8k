@@ -1,7 +1,7 @@
 # mutos-plus/mutos_io -- CP/A-Fassung von mutos_io (Plan 48)
 
 Zweck: `mutos_io` (U880-Seite von MUTOS 8000) unter CP/A statt UDOS (Plan 48, `doc/plan/48_mutos_io_cpa.md`).
-Branch `mutos-plus`; `mutos8000/mutos_io/src/`, `mutos8000/mutos_io/build.py`, `mutos8000/mutos_io/mutosio.bin` gehoeren zu `main` und bleiben unberuehrt.
+`mutos8000/mutos_io/src/`, `mutos8000/mutos_io/build.py`, `mutos8000/mutos_io/mutosio.bin` gehoeren zur bytegleichen Rekonstruktion und bleiben unberuehrt.
 
 * `src/mutoscpa.mac` -- CP/A-Fassung, hervorgegangen aus `mutos8000/mutos_io/src/mutosio.mac` (C2.1 bytegleiche Kopie, C3.1 Namen statt Zahlen,
   ab C3.2 umgebaut: Start, Stapel C8B6H, BIOS-Sprungleiste, Vektoren in der CP/A-Tabelle F700H, Ausgabe ueber CONOUT; ab C3.3 Plattenweg synchron ueber die

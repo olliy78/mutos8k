@@ -3,7 +3,10 @@
 Ein Baubuch im Stil von "Linux from Scratch": Wer es der Reihe nach durcharbeitet, kommt vom Diskettensatz zu einem
 **selbstgebauten MUTOS 8000** -- alle 55 Programme der Systemdisketten und der Kernel `mutos_1216` entstehen **im Gast**
 (also unter MUTOS selbst) und sind **byteidentisch** mit den Originalen.  Der Kernel kommt danach ohne Hilfe des Wirts
-auf die UDOS-Ladediskette und bootet.
+auf die UDOS-Ladediskette und bootet.  Zuletzt entstehen die Systemdisketten selbst aus leeren Disketten (Kapitel 9).
+
+Hintergrund: [Projektueberblick](../../README.md), [Geschichte von MUTOS 8000](../herkunft/geschichte.md).  Das Buch baut das **Original** nach; das
+weiterentwickelte System ist [MUTOS-plus](../../mutos-plus/README.md).
 
 Jedes Kapitel erklaert zuerst, **warum**, dann **wie**.  Jeder Schritt nennt: die Disketten und ihre Laufwerke, die
 genauen Befehle, die erwartete Ausgabe, die gemessene Dauer und die Pruefung.

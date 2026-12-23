@@ -1,5 +1,8 @@
 # MUTOS-Kernel: Befund K0 (2026-10-27)
 
+> **Protokoll des ersten Befunds, nicht umgeschrieben.**  Die unter "Offen" genannten Fragen sind beantwortet: Der Kernel stammt aus der V7-Linie und nicht aus WEGA
+> (`../herkunft/README.md`), und die MUTOS-Werkzeuge bauen ihn bytegleich (`../from_scratch/README.md`).  Speichermodell und Prozesswechsel: `../herkunft/speicher.md`.
+
 Gemessen an den Disketten-Archiven (`mutos8000/disks/original/…_best_{usr,cc1,cc2,bin}.zip`), der WEGA-3.1-Platte und `OlliL/P8000`.
 
 ## Werkzeuge auf den MUTOS-Disketten

@@ -3,6 +3,8 @@
 Stand: 2026-12-22, zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 **Beleg:** A = Preis auf der Händlerseite gelesen; B = nur aus Suchergebnissen, Preis und Bestand können veraltet sein; C = Schätzung.  **Vor dem Bestellen jede Position beim Händler prüfen.**
+Bestelllisten für drei Karten und der Vergleich mit LCSC (lohnt nicht): `bestellung.md`.
+
 Preise in EUR der deutschen Händler enthalten 19 % MwSt.; Mouser und die USD-Preise sind netto.  Summen rechnen 1 USD = 1 EUR.  Versand, Zoll und Einfuhrumsatzsteuer fehlen.
 
 ## Kosten

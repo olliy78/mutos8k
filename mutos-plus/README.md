@@ -5,6 +5,16 @@ größere Datenträger, Echtzeituhr, Festplatte, EM1024, serielle Leitungen, V7-
 (Gasttests, Kernel-Regressionssatz Plan 60), nicht die Bytegleichheit.  Jede Abweichung vom Original steht in
 [`doc/abweichungen.md`](doc/abweichungen.md), der Gesamtplan in [`doc/plan/47_mutos_plus.md`](doc/plan/47_mutos_plus.md).
 
+EM1024 ist geplant, das Übrige läuft im Emulator, auch Festplatte und Echtzeituhr; auf echter Hardware ist nichts gemessen.
+
+| Einstieg | Dokument |
+|---|---|
+| Was ist neu gegenüber MUTOS 8000? | [`doc/neuerungen.md`](doc/neuerungen.md) |
+| Lader und Laufwerke einstellen (`M8KCFG`) | [`doc/m8kcfg_bedienung.md`](doc/m8kcfg_bedienung.md) |
+| Kernel im Gast bauen | [`doc/gastbau.md`](doc/gastbau.md) |
+| Stand und nächste Schritte | [`doc/naechste_schritte.md`](doc/naechste_schritte.md) |
+| Das Original: Überblick, Baubuch, Geschichte | [`../README.md`](../README.md), [MUTOS 8000 from Scratch](../doc/from_scratch/README.md), [Geschichte](../doc/herkunft/geschichte.md) |
+
 ## Was hier liegt -- und was nicht
 
 Hier liegt nur, was plus gegenüber [`../mutos8000/`](../mutos8000) **ändert oder neu hat** (Plan 66):

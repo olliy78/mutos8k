@@ -1,6 +1,6 @@
 # Entwurf 42: Herkunft des MUTOS-Codes -- Vergleich mit UNIX V7 und UNIX System III
 
-Stand 2026-11-03.  Status: **Kernel-Herkunftsanalyse abgeschlossen (H0-H6, H8).**  *Nachtrag 2026-11-15:* Userspace (H7) fuer die Disketten `root` und `cmd` erledigt (Plan 44), Rest offen.  Ergebnis: `doc/herkunft/README.md`; Statustabelle in Abschnitt 4a.
+Stand 2026-11-03.  Status: **Kernel-Herkunftsanalyse abgeschlossen (H0-H6, H8).**  *Nachtrag 2026-12-22:* Userspace (H7) und Werkzeugkette erledigt (Plaene 44, 52, 59).  Ergebnis: `doc/herkunft/README.md`; Statustabelle in Abschnitt 4a.
 (Ursprungsstand 2026-10-30: Plan, nur Quellen beschafft; der Text der Abschnitte 1-7 ist der Plan und wurde nicht umgeschrieben.)
 
 ## 1. Ziel

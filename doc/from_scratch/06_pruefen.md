@@ -108,7 +108,7 @@ nehmen.  Ergebnis (W9b, gemessen): **`xccalle` 55/55 BYTE-IDENTICAL** mit allen 
 3. **`crt0.o`, `mcrt0.o` sind seit W8c G** (200/548 B, `wk_w8c.md`; vorher je 2 Byte anders: Wert der Abschnittssymbole `BSS_B`/`crt0_s_d` bzw. `mcrt0_s_d`, Original = Gesamtgroesse, Gast-`as` = 0).  Die Regel steckt nur in der `as`-Variante `asx` und ist eine **ANNAHME**: endet ein Modul in einem benannten `$SECTION`, tragen seine Abschnittssymbole (Typ 0x1E) Text+Daten+BSS; sonst 0 (wie in allen 140 `libc`-Gliedern).  Belegt ist sie nur durch diese zwei Objekte; ein weiteres Objekt des aelteren `as` oder die Original-`crt0.s` wuerde sie bestaetigen oder widerlegen.  Der Standard-`as` ist unveraendert und bleibt bytegleich (55/55).
 4. **`popen`, `system`**: der Gast-`cc` liefert sie ohne Regel R130 um 2 Byte falsch; in der `libc.a` B ueber das Host-Modell (`mbau`/`ssau`)
    gebaut (`system` G, `popen` E).  Fuer die 55 Programme belanglos (die `S`-Glieder werden nicht neu gebaut).
-5. **Lauf-Einheit**: ein einzelner Aufruf `alles` mit 55/55 plus Kernel in einem Zug ist **nicht** gefahren worden (7, 8.4).
+5. **Lauf-Einheit** (erledigt): ein einzelner Aufruf `alles` mit 55/55 plus Kernel in einem Zug ist seit 2026-12-12 gemessen (7.4, 9.13).
 6. **`ecvt`/`atof` als C unuebersetzbar** (Gast-`c1` stirbt mit SIGILL); seit W8b stehen sie als Compilerausgabe-Form (`mutos8000/userspace/libc/ecvt.s`, `atof.s`) und sind G.
 
 Weitere Offene Punkte der Berichte: 8.4.
