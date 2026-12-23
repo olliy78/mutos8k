@@ -1,6 +1,6 @@
 # Plan 50: Echtzeituhr (RTC 72421) fuer MUTOS
 
-Stand 2026-12-22, Zweig `plus-rtc-gide`; **R1-R4 erledigt** (§5, §6); Stufe 3 gruen (2026-12-22, `kregress.md`); offen: echte Hardware.  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (Projektinhaber, 2026-12-22):** vorgezogen vor Plan 65 L5/L6, danach Plan 51 (GIDE).
+Stand 2026-12-22, auf `main` (frueher Zweig `plus-rtc-gide`); **R1-R4 erledigt** (§5, §6); Stufe 3 gruen (2026-12-22, `kregress.md`); offen: echte Hardware.  Setzt Plan 48 voraus (nur die U880-Seite erreicht die K1520-Ports).  **Reihenfolge (Projektinhaber, 2026-12-22):** vorgezogen vor Plan 65 L5/L6, danach Plan 51 (GIDE).
 
 ## 1. Ziel
 

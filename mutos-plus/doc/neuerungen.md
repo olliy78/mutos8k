@@ -59,6 +59,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | `printf` ohne Gleitkommaanteil in Programmen, die ihn nicht brauchen (V7-Mechanismus `fltused`) | rund 1,4 KB kleinere Programme | fertig (Plan 63) |
 | libc: `sbrk`-Ueberlauf, `modf`/`frexp`/`ldexp`, `ecvt`/`gcvt` (Pufferueberlauf, dreistellige Exponenten) | korrekte Ergebnisse statt Absturz | fertig, auf den Disketten mit Plan 53 B6 |
 | **`libm`** (V7: Winkel-, Exponential-, Logarithmus-, Wurzel-, Bessel-Funktionen) | mathematische Programme | fertig, auf den Disketten mit Plan 53 B6 |
+| **`exec` unter Swaplast**: ein Programm, das waehrend des Ladens ausgelagert wurde, lief bisher beschaedigt weiter (Fehler des Originals, F9) | verlaessliche Ergebnisse bei vielen Prozessen | fertig (`plus-p6`) |
 | Speichermangel wird gemeldet statt Absturz (dd, sh, ed, diff, find, lex, adb u. a.) | verlaessliche Fehlermeldungen | fertig (Plan 53 B2a) |
 
 ## 6. Programme (aus V7 und dem V7-Addendaband ergaenzt)
@@ -70,7 +71,7 @@ Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Reihenfolge: Bau auf der Festplatte (Plan 67), serielle Programme (Plan 65 L5/L6), EM1024.
+Als Naechstes: EM1024 (Plan 61, ab M2).
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
