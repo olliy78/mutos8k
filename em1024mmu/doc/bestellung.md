@@ -63,7 +63,8 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | Menge | Bedarf | Artikel | Bestellbezeichnung / Link | Einzel | Summe | Beleg |
 |---|---|---|---|---|---|---|
 | 25 | 24 | ATF22V10C-15PU | [ATF22V10C-15PU](https://www.digikey.de/en/products/detail/microchip-technology/ATF22V10C-15PU/1008580), 2332 am Lager, Staffel ab 25 | 2,25 | 56,25 | A |
-| 22 | 21 | SN74ABT245BN | SN74ABT245BN | 1,56 | 34,32 | B |
+| 16 | 15 | SN74ABT245BN | SN74ABT245BN | 1,56 | 24,96 | B |
+| 7 | 6 | SN74HCT245N (U507, U508) | SN74HCT245N | 0,94 | 6,58 | B |
 | 13 | 12 | CD74ACT74E | CD74ACT74E | 0,99 | 12,87 | B |
 | 4 | 3 | SN74ACT573N | SN74ACT573N (DigiKey nur 1 St. am Lager, sonst Mouser) | 1,87 | 7,48 | A |
 | 10 | 9 | 71256SA15TPG (32K×8, schmal) | 71256SA15TPG, 81 St. am Lager laut Suche | 5,02 | 50,20 | B |
@@ -71,7 +72,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 3 | 3 | TE 171826-4 abgewinkelt | 171826-4 | 1,00 | 3,00 | C |
 | 6 | 6 | Sicherungshalter Schurter OGN 0031.8201 mit Abdeckung | 0031.8201 | 1,50 | 9,00 | C |
 
-**Zwischensumme etwa 177 EUR.**
+**Zwischensumme etwa 174 EUR.**
 
 ## 3. Einzelquellen
 
@@ -83,7 +84,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 
 **Zwischensumme etwa 101 EUR.**
 
-**Gesamt etwa 426 EUR** (ohne Versand und Leiterplatte).
+**Gesamt etwa 423 EUR** (ohne Versand und Leiterplatte).
 
 ## Vor dem Absenden
 

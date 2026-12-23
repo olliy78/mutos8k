@@ -12,11 +12,11 @@ Preise in EUR der deutschen Händler enthalten 19 % MwSt.; Mouser und die USD-Pr
 | Umfang | etwa |
 |---|---|
 | Schaltkreise, Komplettsystem | 100 EUR |
-| Fassungen, passive Teile, Stecker | 25 EUR |
+| Fassungen, passive Teile, Stecker | 30 EUR |
 | Leiterplatte (zweilagig, 5 Stück, grobe Schätzung) | 30 EUR |
-| **Komplettsystem (K Z I)** | **154 EUR** |
+| **Komplettsystem (K Z I)** | **158 EUR** |
 | Z8001-System ohne GIDE/RTC (K Z) | 139 EUR |
-| GIDE, RTC, RAM-Disk (K I) | 101 EUR |
+| GIDE, RTC, RAM-Disk (K I) | 106 EUR |
 | nur RAM-Disk (K) | 86 EUR |
 
 Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs aus alten Hauptplatinen etwa 8 EUR weniger, mit AS7C256C-15PCN etwa 38 EUR mehr.
@@ -30,7 +30,8 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 | PIO U855 / Z84C20 | DIP-40 | 1 |  |  | 1 | -- | -- | **vorhanden** | - | [MOS-Electronic](https://www.mos-electronic-shop.de/ub-855-d---z-80-b-pio--p-462.html) UB855D 4,20 EUR |
 | AS6C4008-55PCN | DIP-32 breit | 2 |  |  | 2 | 12,50 EUR | 25,00 | [Darisus](https://shop.darisusgmbh.de/en/Active-Components/Integrated-Circuit/Memories/Static-RAMs/Low-Power/AS6C4008-55PCN-SRAM-LLPower-5V-512kx8-55ns-DIP32::70833.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS6C4008-55PCN/4234586) 12,22 USD, 1592 St. (A) |
 | 71256SA15TPG oder Cache-SRAM, s. u. | DIP-28 schmal | 1 | 2 |  | 3 | 2,79 EUR | 8,37 | [Mouser](https://eu.mouser.com/Search/Refine?Keyword=IDT71256) | B | DigiKey 4,22 USD, 81 St.; AS7C256C-15PCN: [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS7C256C-15PCN/24420873) 15,40 USD, 2 St. (A) |
-| SN74ABT245BN | DIP-20 | 3 | 4 |  | 7 | 1,31 USD | 9,17 | [DigiKey](https://www.digikey.com/en/products/base-product/texas-instruments/296/74ABT245/3941) | B | Mouser, 1101 St. |
+| SN74HCT245N (U507, U508) | DIP-20 |  | 2 |  | 2 | 0,94 EUR | 1,88 | [DigiKey](https://www.digikey.it/en/products/detail/texas-instruments/SN74HCT245N/277258) | B | [RS](https://de.rs-online.com/web/p/bus-transceiver/0526228) 0,585 EUR netto, Stange zu 20 |
+| SN74ABT245BN | DIP-20 | 3 | 2 |  | 5 | 1,31 USD | 6,55 | [DigiKey](https://www.digikey.com/en/products/base-product/texas-instruments/296/74ABT245/3941) | B | Mouser, 1101 St. |
 | 74HCT244 | DIP-20 | 4 | 1 |  | 5 | 1,18 EUR | 5,90 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-244-p3355.html) | B | Mouser 1,40 USD |
 | 74HCT574 | DIP-20 |  | 5 |  | 5 | 2,10 EUR | 10,50 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-574-p3424.html) | A | Mouser etwa 1,48 USD |
 | SN74ACT573N | DIP-20 | 1 |  |  | 1 | 1,20 EUR | 1,20 | [DigiKey](https://www.digikey.de/en/products/detail/texas-instruments/SN74ACT573N/375878) | B | CD74ACT573E, 1,80 EUR; Zeiten vorher vergleichen |
@@ -44,7 +45,7 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 
 ## Fassungen, passive Teile, Mechanik
 
-Mengen sind Planungswerte bis zum Schaltplan.
+Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
 
 | Bauteil | Bauform | K | Z | I | Menge | Einzelpreis | Summe | Lieferant | Beleg |
 |---|---|---|---|---|---|---|---|---|---|
@@ -60,8 +61,9 @@ Mengen sind Planungswerte bis zum Schaltplan.
 | Elko 47 uF / 16 V | radial | 2 |  | 1 | 3 | 0,10 EUR | 0,30 | Reichelt | C |
 | Widerstandsnetz 8 x 10 kOhm | SIL-9 | 3 | 2 |  | 5 | 0,12 EUR | 0,60 | [Reichelt SIL 9-8 10K](https://www.reichelt.com/de/en/resistor-network-8-res-9-pin-10-k-x2126--sil-9-8-10k-p18019.html) | B |
 | LED 3 mm, 2 mA |  | 4 | 4 | 1 | 9 | 0,15 EUR | 1,35 | [Reichelt LED 3MM 2MA](https://www.reichelt.com/de/en/led-3-mm-low-current-green-led-3mm-2ma-gn-p21624.html) | B |
-| Widerstand 1,5 kOhm (LED) |  | 4 | 4 | 1 | 9 | 0,10 EUR | 0,90 | Reichelt | C |
-| Widerstände IDE (16 x 33 Ohm, 1 k, 5,6 k, 10 k) |  |  |  | 19 | 19 | 0,10 EUR | 1,90 | Reichelt | C |
+| Widerstand 1,5 kOhm (LED) |  | 4 | 4 |  | 8 | 0,10 EUR | 0,80 | Reichelt | C |
+| Widerstand 2,7 kOhm (LED RAM EIN), Widerstandsnetz 8 x 4,7 kOhm SIL-9 (KD) |  | 2 |  |  | 2 | 0,15 EUR | 0,30 | Reichelt | C |
+| Widerstände IDE (17 x 33 Ohm, 1 k, 5,6 k, 2 x 10 k) |  |  |  | 21 | 21 | 0,10 EUR | 2,10 | Reichelt | C |
 | Schottky-Diode BAT43 | DO-35 |  |  | 2 | 2 | 0,05 EUR | 0,10 | [Reichelt BAT 43](https://www.reichelt.com/de/en/shop/product/schottky_diode_do35_30_v_0_2_a-4851) | B |
 | Batteriehalter CR2032, liegend | THT |  |  | 1 | 1 | 0,35 EUR | 0,35 | [Blinkyparts](https://shop.blinkyparts.com/de/Batteriehalter-fuer-CR2032-Batterien-THT-Ausfuehrung/blink231642) | A |
 | Batterie CR2032 |  |  |  | 1 | 1 | 0,44 EUR | 0,44 | [Reichelt](https://www.reichelt.com/de/en/shop/product/lithium_button_cell_battery_3_volt_210_mah_20_0x3_2_mm-26550) | B |

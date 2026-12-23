@@ -27,13 +27,15 @@ def run(ground):
     items, holes, ban = [], [], []
     for f in b.GetFootprints():
         for p in f.Pads():
-            q = p.GetPosition(); h = p.GetDrillSize(); x, y = un(q.x), un(q.y); holes.append((x, y, un(max(h.x, h.y)) / 2)); npth = p.GetAttribute() == P.PAD_ATTRIB_NPTH
+            q = p.GetPosition(); h = p.GetDrillSize(); x, y = un(q.x), un(q.y); smd = p.GetAttribute() == P.PAD_ATTRIB_SMD; lay = (2 if p.IsOnLayer(P.B_Cu) else 1) if smd else 3
+            if not smd: holes.append((x, y, un(max(h.x, h.y)) / 2))
+            npth = p.GetAttribute() == P.PAD_ATTRIB_NPTH
             s = p.GetSize(); a, w = un(s.x), un(s.y); r = min(a, w) / 2; n = p.GetNetCode() if not npth and p.GetNetCode() > 0 else -1
             ang = p.GetOrientation().AsRadians(); dx, dy = (max(0, a / 2 - r), 0) if a >= w else (0, w / 2 - r)
             ux, uy = dx * math.cos(ang) + dy * math.sin(ang), -dx * math.sin(ang) + dy * math.cos(ang)
             if n < 0 or p.GetShape() not in (P.PAD_SHAPE_CIRCLE, P.PAD_SHAPE_OVAL): r2 = r * (1.42 if p.GetShape() not in (P.PAD_SHAPE_CIRCLE, P.PAD_SHAPE_OVAL) else 1)
             else: r2 = r
-            items.append((n, 3, x - ux, y - uy, x + ux, y + uy, r2, gid(("p", f.GetReference(), p.GetNumber())) if ground and n == gnd else -1, r))
+            items.append((n, lay, x - ux, y - uy, x + ux, y + uy, r2, gid(("p", f.GetReference(), p.GetNumber())) if ground and n == gnd else -1, r))
     for i, t in enumerate(b.GetTracks()):
         n = t.GetNetCode()
         if t.Type() == P.PCB_VIA_T:

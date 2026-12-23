@@ -96,6 +96,19 @@ def test_the_page_latch_must_be_a_fast_type():
     assert next(e for e in laufzeit.rechne(d, b) if e.id == "K-MEMDI").urteil == "NEGATIVE"
 
 
+def test_the_table_buffers_are_74hct245():
+    """U507/U508: slower edges than the 74ABT245 on purpose (long ground paths); only the table window pays for it."""
+    def rechne(typ):
+        b = laufzeit.netzliste.bau()
+        assert {b.parts[ref].value for ref in ("U507", "U508")} == {"74HCT245"}
+        for ref in ("U507", "U508"):
+            b.parts[ref].value = typ
+        return {e.id: e for e in laufzeit.rechne(daten(), b)}
+    abt, hct = rechne("74ABT245"), rechne("74HCT245")
+    assert min(e.reserve for e in hct.values()) > 5
+    assert {i for i in abt if abs(abt[i].reserve - hct[i].reserve) > 0.05} == {"Z-TAB-RD", "Z-TAB-RD-DS", "Z-TAB-WR-DW", "Z-OVL-TAB"}
+
+
 def test_a_driver_that_stays_on_until_new_data_arrives_is_found():
     slow = {e.id: e for e in laufzeit.rechne(daten(lambda d: (d["bauteile"]["U855"]["rdz"].update(max=230),
                                                               d["bauteile"]["AS6C4008-55"]["ohz"].update(max=70))))}

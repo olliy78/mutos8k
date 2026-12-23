@@ -111,7 +111,7 @@ def _start(sim):
 
 # board tests that take the fixture s, and those that build their own board
 MIT_S = ("test_segment_modes_and_stop", "test_u880_window_reaches_every_segment", "test_attributes_protect_and_read_back",
-         "test_latch_b0", "test_both_processors_see_the_same_cells", "test_status_vector_and_interrupts", "test_mode_switch",
+         "test_latch_b0", "test_single_step_counter", "test_both_processors_see_the_same_cells", "test_status_vector_and_interrupts", "test_mode_switch",
          "test_mapper_and_protection", "test_fault_word", "test_gide_and_rtc", "test_board_is_silent_on_foreign_ports")
 OHNE_S = (("test_memory_disable_chain", (False,)), ("test_memory_disable_chain", (True,)), ("test_step_mode_wait", ()))
 

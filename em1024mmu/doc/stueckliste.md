@@ -12,7 +12,8 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | U855 / Z84C20 | DIP-40 | 1 | | | **1** | Steuer-PIO |
 | AS6C4008-55 | DIP-32 breit | 2 | | | **2** | Hauptspeicher 2 x 512 KB |
 | SRAM 32K x 8 oder 8K x 8, <= 25 ns, 5 V (71256SA15, AS7C256C-15, Cache-SRAM) | DIP-28 schmal | 1 | 2 | | **3** | K: Attributspeicher; Z: Abbildung, Schutz |
-| 74ABT245 | DIP-20 | 3 | 4 | | **7** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer, 2 x Tabellenfenster |
+| 74ABT245 | DIP-20 | 3 | 2 | | **5** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer |
+| 74HCT245 | DIP-20 | | 2 | | **2** | 2 x Tabellenfenster (U507, U508) |
 | 74HCT244 | DIP-20 | 4 | 1 | | **5** | K: 3 x U880-Adressen, Rücklesen Attribut und B0H; Z: Durchreiche |
 | 74HCT574 | DIP-20 | | 5 | | **5** | A34 Vektor, A35 Status-16, A36 Status-8, 2 x Fehlerlatch |
 | 74ACT573 | DIP-20 | 1 | | | **1** | K: Seitenlatch U202; kein HCT, sonst kommt `/MEMDI` zu spät |
@@ -24,6 +25,9 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | RTC 72421 | DIP-18 | | | 1 | **1** | Uhr mit eingebautem Quarz |
 | Quarzoszillator 16 MHz, 5 V | DIP-14/8 | | 1 | | **1** | Takt U8001 |
 | **Summe** | | **18** | **25** | **4** | **47** | |
+
+**Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74HCT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
+und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
 
 ## Fassungen (empfohlen: alle)
 

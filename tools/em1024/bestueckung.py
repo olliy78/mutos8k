@@ -129,7 +129,8 @@ def gruppen(board):
             merged.setdefault((n, p.block, p.value, k["1"]), []).extend((0, 0, [(r, str(i))]) for i in range(2, 10))
         elif n in ("AS6C4008", "SRAM28"):
             # pins 1 and 26 of a 28 pin SRAM stay: they differ between 8K and 32K types
-            adr = [x for x, (nm, _) in t.pins.items() if re.fullmatch(r"A\d+", nm)]
+            # pins 1 and 30 of the main RAM too: they differ between 512K and 128K types (solder bridge JP301)
+            adr = [x for x, (nm, _) in t.pins.items() if re.fullmatch(r"A\d+", nm) and not (n == "AS6C4008" and x in ("1", "30"))]
             merged[(n, r, "address")] = [(0, 0, [(r, x)]) for x in adr]
             merged[(n, r, "data")] = [(0, 0, [(r, x)]) for x, (nm, _) in t.pins.items() if nm.startswith("DQ")]
         elif r in board.gals:

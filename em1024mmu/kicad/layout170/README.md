@@ -6,9 +6,9 @@ Aktueller Stand des Layouts, **noch kein Fertigungsstand**.
 * `em1024.kicad_pcb`: daraus mit `tools/em1024/leiterplatte.py` erzeugt und mit Freerouting 2.6.0 verlegt.  Masse wurde wie ein Signal verlegt, 0,6 mm breit; die
   Masseflächen sind ungefüllt gespeichert (in KiCad mit `B` füllen).
 * `em1024_versorgung.kicad_pcb`: **damit weiterarbeiten.**  Dieselbe Platine mit nachbearbeiteter Versorgung: Bahnen verbreitert (bis 2 mm), +5 V mit drei Querverbindungen
-  zum Gitter geschlossen, 949 zusätzliche Massedurchkontaktierungen, Drahtbrücken W401 bis W403, Flächen gefüllt.  Skripte: `tools/em1024/layout/`.
+  zum Gitter geschlossen, zusätzliche Massedurchkontaktierungen, Drahtbrücken W401 bis W403, Flächen gefüllt.  Skripte: `tools/em1024/layout/`.
 
-*Gemessen* (KiCad-Regelprüfung von `em1024_versorgung.kicad_pcb`): 0 offene Verbindungen, keine Abstandsfehler, 1479 Durchkontaktierungen, 17 Pins mit zu wenigen Stegen
+*Gemessen* (KiCad-Regelprüfung von `em1024_versorgung.kicad_pcb`): 0 offene Verbindungen, keine Abstandsfehler, 16 Pins mit zu wenigen Stegen
 zur Massefläche.
 
 *Gerechnet* (Kupfer 35 µm; **Ströme angenommen**, nicht aus Datenblättern: U8001 300 mA, GAL je 90 mA, PIO 100 mA, RAM je 50 mA, übrige ICs je 10 mA, Laufwerk 500 mA):
@@ -25,7 +25,15 @@ Wie die Platine entstanden ist: [`../../doc/layout_verfahren.md`](../../doc/layo
 Sie verkürzen die längsten Massewege der Kondensatoren (*gerechnet*, `messen.py`): C702 127 -> 37, C720 121 -> 54, C713 113 -> 57 mm, Masseabfall 18 -> 12 mV.
 Für das Lötauge an C702 sind `NRD` und `DGO` dort neu verlegt.  Als Leiterbahn geht es nicht, siehe `../../doc/layout_verfahren.md`.
 
-**Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  358 Texte, 5 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
+**Lötbrücke JP301, Größe des Haupt-RAMs (2026-12-23):** auf der Lötseite zwischen U302 und U303.  1-2 geschlossen (Auslieferung, dünne Bahn): 2 x 512K x 8 (AS6C4008), 1 MB.
+Auftrennen und 2-3 schließen: 2 x 128K x 8 (AS6C1008), 256 KB, die Segmente spiegeln ab 4; mit 512K-RAMs arbeitet die Karte in dieser Stellung auch.
+Die Typen unterscheiden sich nur an Pin 1 (A18 / frei) und Pin 30 (A17 / CE2, Datenblatt AS6C1008).  Dort liegen jetzt `MA19` und `RA17` = `MA18` über JP301; diese Pins nicht mehr tauschen (`bestueckung.py` lässt sie stehen).
+Falsche Stellung: 128K-RAMs bleiben in den Segmenten 0 bis 3 stumm, kein Ausgang treibt gegen einen anderen (*simuliert*, `tests/test_em1024mmu_schaltplan.py`).
+W403 läuft knapp über den Rand von JP301: JP301 zuerst löten oder den Draht zur Seite legen.
+Dafür sind 13 Signale um die RAMs örtlich neu verlegt (einmaliges Skript, nicht im Baum), die Platine ist also nicht mehr allein aus `anordnung.json` und einem Routerlauf entstanden; `em1024.kicad_pcb` hat dieselben Bahnen.
+Abfall auf +5 V und Laufzeiten sind unverändert (106 mV, knappste Reserve `K-INTA` 5,4 ns).
+
+**Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  359 Texte, 5 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
 Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
 
 Offene Punkte: [`../../doc/offen.md`](../../doc/offen.md) (Abschnitt C: Massewege, X4, W403).
