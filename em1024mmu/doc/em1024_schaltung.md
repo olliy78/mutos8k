@@ -278,11 +278,11 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 | **Fehlerwort** | Bit 0 VALID, 1 WRITE, 2 I, 3 NOV, 4 NOW, 5 WARN, 6 SEGT ansteht; Index mit Kontext | Rohbits: unteres Byte `SG3..0 | A15..A12`, oberes Byte `1, R/W, I, PV, PW, PX, 0, 0` | **Abweichung** -- Kodierung im Kernel statt in Gattern; Kontext kennt der Kernel |
 | **Welcher Verstoss bleibt** | der erste bis zur Quittung | der **letzte** vor der Quittung (574 taktet bei jedem Verstoss), **aber** eine reine X-Warnung ueberschreibt nicht, solange SEGT ansteht (`SEGTQ` an G6, kein Zusatzbaustein; Befund aus dem Modellabgleich: sonst koennte eine Warnung einen unterdrueckten Zugriff verdecken und der Kernel faelschlich nur den Stapel vergroessern) | **Abweichung** -- "erster gewinnt" braucht ein Sperrgatter mit SEGT-Rueckfuehrung (G6 hat keinen Eingang frei).  Fuer die Kernelzwecke gleichwertig; Modell anpassen oder ein Gatter mehr |
 | Unterdruecktes Lesen | liefert FFFFH | Bus schwebt (BD-Netze ziehen auf H, *wahrscheinlich* FFFFH) | **gleichwertig**, Software darf sich nicht darauf verlassen (steht so im Entwurf 52) |
-| Power-on-Muster FF/00 | Modell | undefiniert | **gleichwertig** (Entwurf 52: nicht verlassen) |
+| Mapper-SRAMs nach Netz-Ein | Muster FF/00 | **Zufallswerte** | **Abweichung, die Software trifft** -- siehe 7.1 |
 | A34-Inhalt bei RESET16 | geloescht | 574 ohne Loeschen, nur INT-FF geloescht | **nicht beobachtbar** (VI-Quittung nur nach neuem Schreiben) |
 | Einzelbefehlszaehler | Vorlast bei Quittung, Zaehlen bei Stapelzyklen | G2 synchron | **gleich** im Ergebnis; Zeitpunkt des Ladens s. G2 |
 | Refresh / `RU` | nicht modelliert (offener Punkt) | entfaellt in Variante E | **erledigt** fuer diese Fassung; offen nur fuer die Zweikartenfassung |
-| B0H lesen `FCH | Latch` | ja | 244 Teil 2: Bits 0,1 Latch, Bits 2,3 = VCC; 4..7 offener Bus (FFH) | **gleich**, sofern der K1520-Bus offen H liest (Emulator: offener Bus FFH) |
+| B0H lesen `FCH | Latch` | ja | 244 Teil 2: Bits 0,1 Latch, Bit 2 `/WAIT`, Bit 3 `/SEGT` (seit Konzept v2); 4..7 offener Bus (FFH) | **gleich in Bit 0,1**; Bit 2 und 3 liest der Emulator immer als 1, Software maskiert sie |
 
 **Ergebnis:** die Registerschnittstelle, das Tabellenfenster, die Abbildung und der Schutz des Modells sind **mit acht GALs ohne Zusatzaufwand baubar**.  Drei Modellannahmen
 sind fuer die Platine zu teuer und sollten im Modell auf die Schaltung zurueckgenommen werden, bevor der Kernel (Stufe M1) darauf aufbaut:
@@ -291,6 +291,39 @@ sind fuer die Platine zu teuer und sollten im Modell auf die Schaltung zurueckge
 3. der letzte Verstoss vor der Quittung bleibt im Latch.
 
 **Erledigt (2026-12-18):** das Modell ist angepasst (`k1520emu` `3e672d08`, `664b916d`, gemergt `d404d222`); dazu die Regel "reine X-Warnung laedt den Latch nicht, solange SEGT ansteht" (G6).
+
+### 7.1 Zustand nach dem Einschalten und nach einem Reset (*aus der Schaltung abgelesen, 2026-12-23*)
+
+**Die Speicher der Karte enthalten nach dem Einschalten Zufallswerte, und ein Reset loescht sie nicht.**  Der Emulator ist hier gutmuetiger: er fuellt sie bei Netz-Ein mit festen Werten.
+Ein vergessener Eintrag faellt deshalb im Emulator nicht auf und fuehrt auf der Karte zu Fehlern, die bei jedem Einschalten anders aussehen.
+
+| Baustein | nach Netz-Ein | nach Reset | Emulator bei Netz-Ein |
+|---|---|---|---|
+| **U505 Abbildung, U506 Schutz** (Mapper) | **zufaellig** | **bleibt** | Seite `FFH`, Schutz `00H` |
+| U302, U303 Hauptspeicher | zufaellig | bleibt | `FFH` |
+| U203 Attributspeicher A22 | zufaellig | bleibt | alle Seiten gesperrt |
+| U510, U511 Fehlerlatch (`SIN`) | zufaellig bis zum ersten Verstoss | bleibt | `0000H` |
+| U412 Vektor A34, U413 Status-16 A35, U414 Status-8 A36 | zufaellig bis zum ersten Schreiben | bleibt | nicht verlassen (A35: 0) |
+| U503 Mapperregister, U411 Steuerregister A33 | 0 (RESET16) | 0, sobald RESET16 aktiv ist | gleich |
+| U206 Segmentlatch B0H | 0, wenn beim Einschalten `/RESET` kommt | 0 (`/RESET`) | gleich |
+| U509 SEGT, U207 INT, 8/16-Betrieb | kein Trap, keine Anforderung, 8-Bit-Betrieb (RESET16) | ebenso | gleich |
+
+"Reset" ist `/RESET` am K1520-Bus.  Er setzt die PIO zurueck, ihr Port B wird hochohmig, und RN702 zieht RESET16 auf aktiv; so entsteht RESET16 auch nach Netz-Ein.
+Schreibt nur die Software RESET16 (Port A9H Bit 4), bleibt B0H stehen.
+
+**Pflichten der Software**
+
+1. **Tabelle vor `MAPEN` fuellen**, fuer jeden Kontext, bevor er benutzt wird: alle 256 Eintraege (16 Segmente x 16 Seiten) **fuer I und fuer D**, nicht benutzte ausdruecklich als ungueltig (V = 0).
+   Alle 16 Kontexte sind 8192 Eintraege.  Wortzugriffe schreiben Seite und Schutz zusammen; ein Bytezugriff laesst die andere Haelfte zufaellig.
+2. **Nach jedem Start fuellen, auch nach einem Warmstart:** dann stehen dort die Eintraege des vorigen Kernels.  Sie sehen gueltig aus und zeigen auf falsche Seiten.
+3. **`PROTEN` = 0 schuetzt nicht vor Zufallswerten:** abgebildet wird trotzdem, dann sind auch Zugriffe ueber ungueltige Eintraege wirksam und koennen den Kernel ueberschreiben.
+4. **Fehlerwort nur nach einem SEGT-Trap auswerten.**  Vorher ist auch das feste Bit 15 kein Kennzeichen fuer einen Verstoss.
+5. **A22 vor `/RAMEN` beschreiben**, alle 16 Seiten, sonst blendet der U880 zufaellige Seiten ein.  Bis dahin haelt RN701 `/RAMEN` auf H.
+6. **Gesperrtes Lesen** liefert einen unbestimmten Wert, vermutlich `FFFFH`; B0H nur in Bit 0 und 1 auswerten.
+7. Die Uhr (U604) hat ohne Batterie ebenfalls keinen gueltigen Inhalt.
+
+**Pruefen:** Der Emulator mit festem Muster kann diese Fehler nicht zeigen.  Ein Test muss die Tabelle vor dem Kernelstart mit Unsinn fuellen (gueltige Eintraege auf falsche Seiten),
+von Hand ueber das Tabellenfenster oder mit einem Schalter im Emulator (*vorgeschlagen, noch nicht gebaut*).
 
 ## 8. Erweiterung: GIDE und RTC auf derselben Karte (Planung 2026-12-18, *Entwurf*)
 

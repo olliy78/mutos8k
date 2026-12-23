@@ -37,6 +37,10 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
+**Der Emulator v0.4.0 mit `--em em1024+mapper` genügt dafür:** die Karte `EM` ist seitdem im Verhalten unverändert, und N3/N4 fanden keine ungeklärte Abweichung zur Schaltung.
+**Aber:** Mapper- und Schutztabelle stehen auf der Karte nach dem Einschalten auf Zufallswerten und überstehen einen Reset; der Emulator zeigt das nicht.  Was der Kernel deshalb tun muss: **`em1024_schaltung.md` 7.1**.
+GIDE und Uhr sind noch nicht gegen die Schaltung verglichen (N5).
+
 Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt 8.  Im Emulator entwickelbar, unabhängig von der Platine.
 
 ## E. Aufräumen
@@ -67,7 +71,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
     An U508 sind das Datenleitungen, für die der 74HCT245 die Flanken verlangsamt; U411 ist ein 74HCT273 und schaltet nur beim Schreiben von A33.
   * Eine SPICE-Simulation der ganzen Karte ist nicht vorgesehen; einzelne Leitungen bei Bedarf mit ngspice und IBIS-Modellen.
 * **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1477 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3490 + 6 Löcher,
-  kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 17 Masse-Lötaugen mit nur einem Steg zur Fläche
+  kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 16 Masse-Lötaugen mit nur einem Steg zur Fläche
   (`starved_thermal`); sie sind verbunden.
 * **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.

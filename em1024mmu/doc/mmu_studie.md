@@ -328,7 +328,7 @@ neuen Platine unveraendert.
 **Ja, unter vier Bedingungen** (*abgeleitet*):
 
 1. **Aus nach dem Ruecksetzen = Durchreichen.**  Ein Freigabebit `MAPEN` im Kontextregister wird von RESET16 geloescht (74HCT273 mit `/MR`, wie A33).  Bei `MAPEN = 0`
-   -- und bei `MAPEN = 1` im Systembetrieb -- gehen Segment und A15..A12 **unveraendert** an den Speicher.  Das SRAM ist nach dem Einschalten undefiniert; deshalb darf es im
+   -- und bei `MAPEN = 1` im Systembetrieb -- gehen Segment und A15..A12 **unveraendert** an den Speicher.  Das SRAM ist nach dem Einschalten undefiniert (Pflichten der Software: `em1024_schaltung.md` 7.1); deshalb darf es im
    Aus-Zustand **nicht** im Pfad liegen (keine Identitaetstabelle noetig, die originale Software nie laden wuerde).  Umsetzung: SRAM-Ausgaenge und ein 74HCT244 teilen sich die
    physischen Seitenleitungen; `/OE` des einen ist das Komplement des anderen.
 2. **Hinter der Segmentweiche, vor dem 8/16-Umschalter A41.**  Der Mapper nimmt die von der Segmentweiche gebildete Segmentnummer (Modus 0, 1 oder 2) und sitzt nur im

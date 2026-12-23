@@ -100,7 +100,7 @@ Das Prüfprogramm (Arbeitsname `EMTEST`, CP/A auf dem U880) hat je Stufe einen M
 | 6 | Oszillator, Teiler | Takt am CPU-Sockel messen (Oszilloskop oder Logikprüfstift) | -- |
 | 7 | Block Z ohne Mapper-SRAMs, mit `mode_diag` | Schrittbetrieb ab Reset, dann kleine Programme schrittweise; danach `mode` und frei laufend; **Oszilloskop M-D** | RUN |
 | 8 | -- | Status 8/16, VI, INT-16, NVI, Bus abgeben und zurück, drei Segmentmodi, Byte/Wort (`em16abl`, `em256ful`) | INT |
-| 9 | Abbildungs-SRAM, Tabellentreiber | Tabellenfenster als Speicher prüfen, dann abbilden: I/D, 16 Kontexte | MMU |
+| 9 | Abbildungs-SRAM, Tabellentreiber | Tabellenfenster als Speicher prüfen, **alle 8192 Einträge beschreiben** (nach dem Einschalten zufällig, `em1024_schaltung.md` 7.1), dann abbilden: I/D, 16 Kontexte | MMU |
 | 10 | Schutz-SRAM, Fehlerlatch | V, W, X einzeln verletzen, Fehlerwort und Trap prüfen | SEGT |
 | 11 | -- | MUTOS 8000 im Original, danach MUTOS-plus.  **Z8001-Variante und Komplettsystem fertig** | alle |
 
