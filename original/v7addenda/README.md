@@ -8,6 +8,6 @@ Unveraendert entpackt (ohne Eigentuemer/Rechte) aus dem TUHS-Archiv:
   `lpr/` und `lpd.8` (Druckwarteschlange), `lp.c` (Druckertreiber aus PWB), `awk/` (neue Fassung), `f77/`, `c2/`, `fgrep.c`, `malloc.c`,
   `tmac.r`, `dev/` (Bandtreiber `ht.c`, `tm.c`), dazu Fehlerhinweise zu V7.
 * Bell-Laboratories-Material der V7-Verteilung: Caldera-Lizenz wie `original/unix-v7/` (siehe `LICENSE`).
-* Nur im Branch `mutos-plus` (Ergaenzungen ohne MUTOS-Original, Plan 56).
+* Benutzt nur von `mutos-plus/` (Ergaenzungen ohne MUTOS-Original, Plan 56).
 
 Dateien hier **nie** aendern.

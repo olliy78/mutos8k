@@ -1,4 +1,11 @@
-# Userspace von MUTOS 8000 (Plan 42 H7, Plan 43)
+# Userspace von MUTOS 8000 (Plan 42 H7, Plaene 44, 52, 59)
+
+**Stand 2026-12-15: abgeschlossen.**  Alle **55 Programme** der Disketten `root` (11), `cmd` (34), `bin` (3) und `usr` (7) sowie `libc.a`, `crt0.o` und `mcrt0.o` werden im Gast
+**bytegleich** gebaut, ohne Zwischenschritt auf dem Host (`w9c.py alles`, `w9d.py libc`).  Nicht rekonstruiert ist `nroff`.  Bauanleitung: [MUTOS 8000 from Scratch](../from_scratch/README.md).
+
+Die Abschnitte unten sind in der Reihenfolge der Arbeit entstanden und tragen ihr Messdatum.  Bis Anfang Dezember lief der Bau mit einem **c2-Modell auf dem Host**; seither
+uebernehmen `xcc` und die Varianten `c2x` dieselben Regeln im Gast (Plan 52 §5c und §6a).  Die Vorbehalte zur Aussagekraft gelten unveraendert: Die Regeln bilden einen
+fehlenden c2-Stand nach und belegen nicht, wie er arbeitete.
 
 Ziel: die Programme der Disketten (`root`: init, sh, cat, date, ls, stty, sync, login, getty, mount, umount ...; `cmd`, `bin`, `usr`)
 so zurueckbauen, dass der MUTOS-`cc -O` im Emulator-Gast aus unserer Quelle das Original wieder erzeugt (V7-Text, wo er genuegt).
@@ -21,19 +28,22 @@ so zurueckbauen, dass der MUTOS-`cc -O` im Emulator-Gast aus unserer Quelle das 
 | `cmd_s5.md` | `bin`-Diskette, Stufe 5: mt, tar (ganzdatei bytegleich), adb (A, spaeter G mit Plan 59); c2-Regel R92 nur fuer tar |
 | `wk_w0.md` | Werkzeugkette (Plan 52) W0: Triage cc ld as cpp c0 c1 c2, libc.a, crt0 |
 | `wk_w13.md` | Werkzeugkette W1/W3: cc, ld (ganzdatei bytegleich), c2-Regeln R93-R100 nur fuer cc/ld; Stufenbau in drei Gastbefehlen |
-| `wk_w2.md` | Werkzeugkette W2: cpp (A, 13 Restbloecke Codeanordnung); Gast-yacc erzeugt die cpp-Tabellen wortgleich; c2-Regeln R101-R112 nur fuer cpp |
+| `wk_w2.md` | Werkzeugkette W2: cpp (damals A, 13 Restbloecke Codeanordnung; G seit W10am2); Gast-yacc erzeugt die cpp-Tabellen wortgleich; c2-Regeln R101-R112 nur fuer cpp |
 | `wk_w4.md` | Werkzeugkette W4: c0 (ganzdatei bytegleich), c2-Regeln R130-R133 nur fuer c0; Gleitkommaglieder fltpr/ecvt in libc_alt |
-| `wk_w8.md` | Werkzeugkette W8: `libc.a` je Glied (140: 111 G, 24 E, 5 A), `crt0.o`/`mcrt0.o` E; Quellen `mutos8000/userspace/libc/` |
-| `wk_w5.md` | Werkzeugkette W5: c2 (c20.c und rmove befehlsgleich; 6 c21-Funktionen weichen in der Blockanordnung ab) |
+| `wk_w8.md`, `wk_w8b.md`, `wk_w8c.md` | Werkzeugkette W8: `libc.a` (erst 111 von 140 Gliedern G, seit W8b ganz bytegleich), `crt0.o`/`mcrt0.o` (bytegleich seit W8c, Annahme-Regel); Quellen `mutos8000/userspace/libc/` |
+| `wk_w5.md` | Werkzeugkette W5: c2 (damals 6 c21-Funktionen mit anderer Blockanordnung; G seit W10aq, `wk_w10aq.md`) |
 | `wk_w5e.md` | c2-Gegenprobe: echter ausgelieferter c2 im Gast gegen das Regelmodell, 52 Programme; Werkzeuge `c2gegen.py`, `c2layout.py` |
 | `wk_w10c.md` | c2: Ursache der zerstueckelten Ausgabe (libc_alt-Anker `__sibuf`/`__sobuf` im 20 Byte kuerzeren Bau), Behebung in `c2.members.zusatz`; Gegenprobe offen |
-| `wk_w6.md` | Werkzeugkette W6: c1 (in Arbeit) -- Codetabellen bytegleich (`table.s`, `tools/userspace/cvopt_z8k.py`), Linkreihenfolge `link.txt` |
-| `erg_e0.md`, `erg_e1a.md`, `erg_e1b.md` | Ergaenzungen aus V7 (Plan 45): Rahmen `erg.py`, 17 Programme |
+| `wk_w7a.md` .. `wk_w7w.md` | Werkzeugkette W7: as (kein V7; G seit W7w) |
+| `wk_w9a.md` .. `wk_w9d.md` | Selbsthosting: Bau des ganzen Systems im Gast, Systemdisketten aus leeren Rohlingen |
+| `wk_a0.md` .. `wk_a5.md` | adb (Plan 59, G) |
+| `wk_w6.md`, `wk_w6n.md` | Werkzeugkette W6: c1 (G seit W6n) -- Codetabellen bytegleich (`table.s`, `tools/userspace/cvopt_z8k.py`), Linkreihenfolge `link.txt` |
+| `erg_e0.md`; in `mutos-plus/doc/userspace/`: `erg_e1a.md`, `erg_e1b.md` | Ergaenzungen aus V7 (Plan 45): Rahmen `erg.py`, 17 Programme |
 | `cmd_s3a.md` | `cmd`-Diskette: df, rm, mv, od, who, cmp (ganzdatei bytegleich), c2-Regeln R60-R64, `C2_AUS` fuer df/rm/od |
 | `exp_ldi.md` | Experiment: getrennte I&D (`ld -i`, E811) startet im MUTOS-Kernel nicht; Folge fuer yacc (SMALL bleibt). Branch `us-exp-ldi` (nicht gemergt) |
-| `erg_e3a.md`, `erg_e3b.md`, `erg_e3c.md` | Ergaenzungen aus V7: yacc (verkleinert, SMALL), vmake (V7 make); tsort ranlib dc expr egrep bc; sed m4 lex |
-| `erg_e6.md` | Ergaenzungsdisketten v7erg1/v7erg2 (Mount `/v7`), Pfadumstellung, Abnahme |
-| `erg_e2a.md`, `erg_e2b.md` | Ergaenzungen aus V7 (Plan 45): grep fgrep tr join du file; sort find diff diffh |
+| `erg_e3a.md`; in `mutos-plus/doc/userspace/`: `erg_e3b.md`, `erg_e3c.md`, `erg_e3d.md` | Ergaenzungen aus V7: yacc (verkleinert, SMALL), vmake (V7 make); tsort ranlib dc expr egrep bc; sed m4 lex |
+| `mutos-plus/doc/userspace/erg_e6.md` | Ergaenzungsdisketten v7erg1/v7erg2 (Mount `/v7`), Pfadumstellung, Abnahme |
+| `mutos-plus/doc/userspace/`: `erg_e2a.md`, `erg_e2b.md` | Ergaenzungen aus V7 (Plan 45): grep fgrep tr join du file; sort find diff diffh |
 | `libc_alt.md` | Rueckbau-libc der Originalprogramme (ohne Gleitkomma), Glied x Programm, c2-Regeln R20-R26/R31 |
 | `../werkzeugkette/` | `cc`/`as`/`ld`-Befunde, a.out-Format, `libc_signaturen.txt` |
 | `../plan/42_unix_herkunft.md`, `../plan/43_c_nachbau.md` | Plaene (H7 = Userspace) |
@@ -194,6 +204,9 @@ Werkzeugaenderungen: `libc_alt` nimmt das Datenglied `ctype_` mit, wenn `doscan`
 
 ## Herkunft der Quellen: Werkzeugkette (Plan 52, gemessen 2026-11-17)
 
+**Heutiger Stand:** alle sieben Programme `cc cpp c0 c1 c2 as ld`, dazu `libc.a`, `crt0.o` und `mcrt0.o`, sind **G**: `cpp` (`wk_w10am2.md`), `c2` (`wk_w10aq.md`), `c1` (`wk_w6n.md`),
+`as` (`wk_w7w.md`), `libc.a` (`wk_w8b.md`), `crt0.o`/`mcrt0.o` (`wk_w8c.md`).  Die Spalten "c2" und "Ergebnis" zeigen den Stand vom November.  Herkunftsvergleich mit WEGA-`lcc`: `../werkzeugkette/w11_herkunft.md`.
+
 | Programm | Datei (B) | Quelle | c2 | Ergebnis |
 |----------|-----------|--------|----|----------|
 | cc | 6536 | V7 `cc.c`; `main` mit MUTOS-Pfaden (`/usr/lib`, `/usr/bin`), Optionen auf `S o O p E P c D I U C` gekuerzt, weitere markierte Abweichungen (`wk_w13.md`) | R93-R96 (2-7 Stellen, nur `cc`) | G |
@@ -220,11 +233,11 @@ Gemessen mit `tools/userspace/c2gegen.py` (c1-Ausgabe im Gast, echter c2 darauf,
 
 ## Ergaenzungen aus V7 (Plan 45) -- keine Originale
 
-*Nur im Branch `mutos-plus`* (seit 2026-12-07; auf `main` bleibt allein `yacc` als Werkzeug fuer `cpy.c`/`as_y.c`).
+*Nur in `mutos-plus/`.*  In `mutos8000/` liegen allein die Bauhilfen `yacc` (fuer `cpy.c`/`as_y.c`) und `chgrp` (fuer die Systemdisketten); auf den Disketten sind sie nicht.
 
 Programme, die auf den MUTOS-Disketten **fehlen**, aus den V7-Quellen (nur V7, nichts aus System III).  Es gibt keine Originalreferenz, deshalb keine Bytegleichheit:
 Beweis ist der Bau mit dem unveraenderten Gast-`cc -O -s` plus ein Gast-Test gegen eine Erwartung (`erg.py alles NAME`, Ergebnis B = baut und Test gleich).
-Rahmen und Vertrag: `doc/plan/45_v7_ergaenzungen.md` Abschnitt 7, `erg_e0.md`.
+Rahmen und Vertrag: `mutos-plus/doc/plan/45_v7_ergaenzungen.md` Abschnitt 7, `erg_e0.md`.
 
 | Gruppe | Programme (Ergebnis B) | Abweichungen vom V7-Text | Doku |
 |--------|------------------------|--------------------------|------|
@@ -237,7 +250,7 @@ Rahmen und Vertrag: `doc/plan/45_v7_ergaenzungen.md` Abschnitt 7, `erg_e0.md`.
 | E3b | vmake (V7 make) | `files.c`: `<dir.h>`, `A_MAGIC2` auf `A_MAGIC1`; `gram.y` unveraendert, `gram.c` im Gast mit dem MUTOS-yacc erzeugt (`tools/userspace/vmake_gram.py`) | `erg_e3b.md` |
 | E3c | tsort, ranlib, dc, expr, egrep, bc | ranlib: `A_MAGIC2` ergaenzt; dc: `dc.c` in drei Dateien geteilt (Ganzes: Zyklusgrenze bzw. `symbol table overflow` in `as`), `#define interdata` und `register int cc` in `cond()` (`char` ohne Vorzeichen), ohne `-O`; bc: `execvp("dc")`-Rueckfall (Gast hat `dc` nicht in `/bin`, `/usr/bin`), ohne `-O` (`c2` bricht ab); expr, egrep, bc: `.c` aus unveraendertem `.y` mit dem Gast-yacc (`tools/userspace/erg_yacc.py`) | `erg_e3c.md` |
 | E3d | sed, m4, lex | sed: keine; m4: `getchr()` liest zurueckgestellte Zeichen vorzeichenerweitert (`ipget()`, `char` ohne Vorzeichen), `m4y.c` mit dem Gast-yacc; lex: `-DSMALL`, `once.c` als `once.h`, `ncform` aus dem Arbeitsverzeichnis (usr-Platte voll), `parser.c` mit dem Gast-yacc, ohne `-O` (Bau mit `-O` nach 18e9 Zyklen abgebrochen) | `erg_e3d.md` |
-| Plan 56 | fsck, lpr, lpd (V7-Addenda-Band); su, newgrp, chgrp, wall, write, update, makekey, crypt, col, deroff, tabs, cb, diff3, checkeq, quot; fgrep und sed auf Addenda-Stand | fsck: in drei Dateien geteilt, Kopfdateien flach, `MAXDATA` fuer `U8000`, `s_dinfo` -> `s_m`/`s_n`, Rohlesen hoechstens 8 Bloecke; lpd: `<dir.h>`; tabs: Verzoegerungen in den MUTOS-Feldern `sg_*dly`; quot: Superblock als ganzer Block, 64 Inodes je Lesen, ein `long`-Ausdruck geteilt; sed: Addenda-Korrektur in `compile()` | `../plan/56_v7_vollstaendig.md` |
+| Plan 56 | fsck, lpr, lpd (V7-Addenda-Band); su, newgrp, chgrp, wall, write, update, makekey, crypt, col, deroff, tabs, cb, diff3, checkeq, quot; fgrep und sed auf Addenda-Stand | fsck: in drei Dateien geteilt, Kopfdateien flach, `MAXDATA` fuer `U8000`, `s_dinfo` -> `s_m`/`s_n`, Rohlesen hoechstens 8 Bloecke; lpd: `<dir.h>`; tabs: Verzoegerungen in den MUTOS-Feldern `sg_*dly`; quot: Superblock als ganzer Block, 64 Inodes je Lesen, ein `long`-Ausdruck geteilt; sed: Addenda-Korrektur in `compile()` | `mutos-plus/doc/plan/56_v7_vollstaendig.md` |
 
 Gemessen (Agentenberichte, danach einzeln vom Hauptagenten wiederholt): alle 29 B im Gast (E0 bis E3b).  E3c (2026-11-16): 6 weitere B, nach dem Merge auf `main` wiederholt (`erg.py alles` yacc tsort ranlib dc expr egrep bc tty grep: alle B), zusammen 35.  E3d (2026-11-16): sed, m4, lex B, nach dem Merge auf `main` wiederholt (sed m4 lex bc expr: alle B), zusammen **38**.  **E6 (2026-11-17):** zwei Disketten `v7erg1`/`v7erg2` (Bau `tools/disks/bau_alle.py --v7erg`, Abnahme `tools/userspace/erg_abnahme.py`), im Gast unter `/v7` eingehaengt; feste Pfade von `yacc`, `lex`, `bc`, `diff` auf `/v7/lib` bzw. `/v7/bin` umgestellt (der `execvp`-Behelf in `bc` entfaellt), Testrahmen haengt die Testplatte unter `/v7` ein.  Nach dem Merge auf `main` gemessen: tty yacc lex bc diff diffh dc ranlib B, `cc` bytegleich, Abnahme beider Disketten gleich.  `lib.b` (fuer `bc -l`) fehlt in `original/unix-v7` und stammt unveraendert aus `original/hippe-v7/usr/lib/lib.b`.  `lex` im Gast als ganze Kette getestet (lex, cc mit libl-Quellen, Scanner); sed-Eigenheiten von V7 (Marken bis Zeilenende, `sflag` nur durch `t` zurueckgesetzt, `l` zeigt Tab als `>` BS `-`) in `erg_e3d.md`.  Rahmen: `erg.json`-Schluessel `werkzeuge` (Hilfsprogramme auf `/mnt`, z. B. `dc` fuer `bc`, `ar` fuer `ranlib`).  Grenzen: Erwartungen stammen von GNU-/util-linux-Werkzeugen, nur fuer Faelle, in denen V7 und
 GNU gleich arbeiten.  `tty` ist nur ohne Terminal getestet, `time` und `nice` nur Aufruf und Exitstatus (nicht Werte/Wirkung), `look` ohne `/usr/dict/words`.

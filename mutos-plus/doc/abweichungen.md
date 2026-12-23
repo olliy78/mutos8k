@@ -1,6 +1,6 @@
-# Abweichungen vom Original (Branch `mutos-plus`)
+# Abweichungen vom Original (MUTOS-plus)
 
-Jede Aenderung in diesem Branch, die vom Original MUTOS 8000 abweicht.  Regeln: `doc/plan/47_mutos_plus.md` Abschnitt 2.
+Jede Aenderung in `mutos-plus/`, die vom Original MUTOS 8000 abweicht.  Regeln: `doc/plan/47_mutos_plus.md` Abschnitt 2.
 Spalten: was geaendert ist, warum, Stelle, wie geprueft (*gemessen* mit Lauf/Test oder *abgeleitet*).
 
 | # | Abweichung | Grund | Stelle | Pruefung |

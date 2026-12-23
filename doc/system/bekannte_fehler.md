@@ -6,9 +6,9 @@ Gemeint sind Fehler, die **im Original stecken**, dort aber nicht wirken, weil d
 Laufzeitumgebung sie verdeckt.  Sie werden sichtbar, sobald sich Anordnung oder Compilerregeln aendern (anderer `c2`-Stand,
 neue Variablen, Bau auf dem Host).
 
-* Auf **`main`** (bytegleiche Rekonstruktion) bleiben sie **absichtlich erhalten** -- sie gehoeren zum Original.  Code, der
+* In **`mutos8000/`** (bytegleiche Rekonstruktion) bleiben sie **absichtlich erhalten** -- sie gehoeren zum Original.  Code, der
   daneben neu entsteht (z. B. `c2x`), wird um sie herum gebaut.
-* Auf **`mutos-plus`** werden sie behoben (Plan 53), damit alles mit einem einheitlichen Compiler-Regelsatz funktional gebaut
+* In **`mutos-plus/`** werden sie behoben (Plan 53), damit alles mit einem einheitlichen Compiler-Regelsatz funktional gebaut
   werden kann.
 
 Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
@@ -24,7 +24,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **Im Original verdeckt:** das Wort hinter `ophash` gehoert einem Nachbarn, dem der Zeiger nicht schadet.
 * **Sichtbar geworden:** W10p/W10q (`doc/userspace/wk_w10q.md`).  In `c2x` lag die neue BSS-Variable `xfl` dort; sie wurde
   ohne Schalter mit `0x4BB6` ueberschrieben, und R4 war eingeschaltet (nur 9/65 Module gleich dem ausgelieferten `c2`).
-* **Umgehung auf `main`:** `xfl` in den initialisierten Daten (`int xfl = 0;`), der Ueberlauf bleibt.
+* **Umgehung in `mutos8000/`:** `xfl` in den initialisierten Daten (`int xfl = 0;`), der Ueberlauf bleibt.
 * **Behebung (`mutos-plus`):** `>=` statt `>`.  Der Fehler stammt aus V7 selbst (auch PDP-11-`c2`).
 
 ### F2 `c2`: Lesen ueber Nullzeiger in `retopt()` und `iterate()`
@@ -51,7 +51,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
   `tools/kernel/c2_modell.py` K6.
 * **Fehler:** Kein Fehler im C-Text, sondern im **Compiler**: der alte `c2` laesst das Laden `ld r2,t_xstate` weg und rechnet
   mit einem fremden Inhalt von `r2`.  Der Original-Kernel kippt `XPAGE` deshalb nicht zuverlaessig.
-* **Auf `main`:** der bytegleiche Kernelbau reproduziert den Fehler absichtlich (K6).
+* **In `mutos8000/`:** der bytegleiche Kernelbau reproduziert den Fehler absichtlich (K6).
 * **Behebung (`mutos-plus`):** Kernel ohne K6 bauen; `c2x` bekommt dafuer keinen Schalter, der den Fehler einschaltet,
   ausser fuer den bytegleichen Nachweis.
 
@@ -68,7 +68,7 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **Ort:** `addsob()` (`mutos8000/userspace/c2/c21.c`, Zeile `if (p->refc < p1->ref->refc) continue;`); V7 hat dieselbe Zeile (`original/unix-v7/usr/src/cmd/c/c21.c`, ~255).
 * **Befund (Quelltext gelesen, *nicht im Gast gemessen*):** Instruktionsknoten bekommen `refc` in `input()` nie gesetzt (c20.c, Zweige `default`/`CBR`/`JBR`: `op`, `subop`, `labno`, `code`); `refcount()` setzt nur `refc` der Marken (`LABEL`). In V7 nummeriert `jumpsw()` vorher alle Knoten (`p->refc = ++t`); im MUTOS-c2 wird `jumpsw()` nie aufgerufen (c20.c "no jumpsw()"; Kommentar c21.c "nothing calls it"). Folge: `p->refc` des `dec`-Knotens ist der **Rest des Heaps** aus der vorigen Funktion (`alloc()` nullt nicht, `lasta = firstr` je Funktion), verglichen mit dem Referenzzaehler der Zielmarke. Nur Knoten, die nach einer Nummerierung angelegt werden (`insertl`, R34), setzen `refc = 0` selbst.
 * **Folge (*Annahme*, passt zu W10x):** jede Aenderung der Heap-Belegung (z.B. gemeinsame Zeichenketten in `copy()`) kippt die djnz-Entscheidung; dd/ed/tar verloren so je eine `djnz`-Zeile (W10w/W10x), obwohl die Bedingungen von `addsob` sonst nichts vergleichen. Die Ausgabe des ausgelieferten c2 ist hier eine Funktion der Heap-Lage.
-* **Behandlung:** auf `main` muss es **bleiben** (Bytegleichheit; der Heap-Inhalt ist Teil des Originalverhaltens). Auf `mutos-plus`: `p->refc = 0` bzw. echte Knotennummerierung (V7 `jumpsw`-Schritt) in `input()` setzen -- das aendert dann die djnz-Entscheidung gegenueber dem Original und ist dort bewusst zu pruefen.
+* **Behandlung:** in `mutos8000/` muss es **bleiben** (Bytegleichheit; der Heap-Inhalt ist Teil des Originalverhaltens). In `mutos-plus/`: `p->refc = 0` bzw. echte Knotennummerierung (V7 `jumpsw`-Schritt) in `input()` setzen -- das aendert dann die djnz-Entscheidung gegenueber dem Original und ist dort bewusst zu pruefen.
 * **Nicht geprueft:** ob weitere Knotenfelder unbelegt gelesen werden (`ref` wird nur nach `op <= JSW` gelesen, stichprobenhaft).
 
 ### F7 Kernel `smount`/`sumount`: Puffer ueberleben `umount` (Diskettenwechsel liefert alten Superblock)
@@ -77,8 +77,8 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **Fehler:** Nach `umount`, Diskettenwechsel und `mount` kommen Superblock und weitere Bloecke aus dem Puffercache, solange sie nicht verdraengt sind (`NBUF` = 20).  Freiliste und Inodes der alten Diskette koennen dann auf die neue geschrieben werden.
 * **Im Original verdeckt:** wenige andere Blockzugriffe zwischen `umount` und `mount` verdraengen die Puffer (*Annahme*).
 * **Gemessen (2026-12-08, Branch `mutos-plus`, ueber CP/A):** mit einem Kernel, dessen `bio.c`/`sys3.c` unveraendert sind (K6.1, sha256 `537b2648...`), sah `mount` nach zwei Wechseln dreimal die erste Diskette; eine falsche Diskette liess sich einhaengen und wurde beschrieben (`tests/test_plus_cpa_k62c.py` und `mutos-plus/doc/cpa.md` auf `mutos-plus`, Commit `cdf44c7`).  *Nicht gemessen:* der ausgelieferte `mutos_1216` und der UDOS-Weg (*abgeleitet* aus dem gleichen Quelltext).
-* **Auf `main`:** bleibt (gehoert zum Original).  **Bedienung:** nach einem Diskettenwechsel vor `mount` neu starten oder viel anderes lesen.
-* **Behoben auf `mutos-plus`:** `binval(dev)` (`bio.c`) in `smount` vor dem `bread`, nur mit `-DPLUSCFG`.
+* **In `mutos8000/`:** bleibt (gehoert zum Original).  **Bedienung:** nach einem Diskettenwechsel vor `mount` neu starten oder viel anderes lesen.
+* **Behoben in `mutos-plus/`:** `binval(dev)` (`bio.c`) in `smount` vor dem `bread`, nur mit `-DPLUSCFG`.
 
 ### F8 Kernel `wakeup()`: verschachteltes `wakeup(&runout)` zerschneidet `runq` (lauffaehige Prozesse gehen verloren)
 
@@ -86,8 +86,8 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **Fehler:** `wakeup(chan)` laeuft die Hash-Kette `slpque[HASH(chan)]` mit Vorgaenger `q` ab und ruft fuer jeden Treffer `setrun(p)`.  Ist `p` ausgelagert und schlaeft der Swapper auf `runout`, ruft `setrun` selbst `wakeup(&runout)`.  Liegt `&runout` in **derselben** Kette, nimmt dieses innere `wakeup` den Swapper heraus und haengt ihn in `runq` -- ist der Swapper gerade `q`, schreibt das aeussere `wakeup` beim naechsten Treffer `q->p_link = p->p_link` in den `runq`-Zeiger des Swappers: alle in `runq` hinter ihm stehenden Prozesse (`SRUN`, im Speicher) sind abgehaengt und werden nie mehr ausgewaehlt.  Das System steht im Leerlauf.
 * **Im Original verdeckt:** es braucht eine Hash-Kollision (`HASH(x) = (x >> 5) & 077`) zwischen `&runout` und dem Kanal, auf dem ein ausgelagerter Prozess schlaeft, und einen schlafenden Swapper davor in der Kette.  Im ausgelieferten `mutos_1216` liegt `runout` bei `8DD8` (Kette 46); dieselbe Kette hat der Pipe-Kanal `ip+2` des Inode-Eintrags 46 (`9DC8`) -- *abgeleitet* aus den Adressen, im Original nicht ausgeloest.
 * **Gemessen (2026-12-10, Branch `mutos-plus`, ueber CP/A):** der Swap-Lasttest (`tests/test_plus_cpa_k65.py::test_wurzel_format*`) haengt reproduzierbar, sobald die BSS so liegt, dass `runout` und der Pipe-Kanal der wartenden Kinder kollidieren (dort Kette 63); Schreibueberwachung auf `runq`, `slpque` und `p_link` zeigt genau die beschriebene Folge (`mutos-plus/doc/gastbau.md` §17 auf `mutos-plus`).
-* **Auf `main`:** bleibt (gehoert zum Original).
-* **Behoben auf `mutos-plus`:** `wakeup` beginnt nach jedem `setrun` wieder am Kopf der Kette (wie 4BSD, `goto restart`), nur mit `-DPLUSCFG` (`slp.o`).
+* **In `mutos8000/`:** bleibt (gehoert zum Original).
+* **Behoben in `mutos-plus/`:** `wakeup` beginnt nach jedem `setrun` wieder am Kopf der Kette (wie 4BSD, `goto restart`), nur mit `-DPLUSCFG` (`slp.o`).
 
 ## 2. Gleiches Schadensbild, aber Fehler der Rekonstruktion (behoben)
 

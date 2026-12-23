@@ -8,7 +8,8 @@ Am Ende dieses Buchs hast du
   rekonstruierten Quellen gebaut, und jedes ist byteidentisch mit seinem Original;
 * den **Kernel** `mutos_1216` im Gast gebaut (36352 Byte, 0 Byte ungleich), ebenfalls ohne Schritt auf dem Wirt zwischen Quelle
   und `ld`-Ergebnis;
-* diesen Kernel **ohne Wirt** (mit dem UDOS-Programm `MKERN`) auf die UDOS-Ladediskette gebracht und davon gebootet.
+* diesen Kernel **ohne Wirt** (mit dem UDOS-Programm `MKERN`) auf die UDOS-Ladediskette gebracht und davon gebootet;
+* einen eigenen Satz **Systemdisketten** aus leeren Disketten angelegt (Kapitel 9).
 
 Der Weg ist der von Plan 52 (Werkzeugkette) und dem Selbsthosting-Beweis W9; die Berichte stehen in Kapitel 8.5.
 
@@ -40,8 +41,7 @@ Das **Henne-Ei-Problem** ist damit offen benannt: die ersten Programme werden vo
 gebaut.  Dass die *im Gast gebauten* Werkzeuge dasselbe leisten, ist der Selbsthosting-Beweis W9a/W9b: Disketten, deren
 `cc cpp c0 c1 c2 as ld ar nm size strip` und 11 Root-Programme die im Gast gebauten Binaries sind, bauen **dasselbe**
 (Kernel 230/230 Funktionen, `xccalle` 55/55) -- *gemessen*, aber mit vom **Wirt** getauschten Disketten (`w9.py bau`,
-Kapitel 6.5).  Das Zurueckschreiben der Ergebnisse auf Systemdisketten **im Gast** ist in den Berichten ausdruecklich eine
-*Annahme*, nicht gelaufen (Kapitel 8.4).
+Kapitel 6.5).  Dasselbe gilt mit Systemdisketten, die **im Gast** aus leeren Disketten entstanden sind (*gemessen*, Kapitel 9).
 
 Zwei Dinge bleiben bewusst Originale: der **Boot-Pfad** (U880-Seite `mutos_io`, Ladediskette) und -- fuer die Programme des Buchs -- die **`libc.a`** auf `usr`
 (Glieder, die `libc_alt0.a` per `ar x` von dort uebernimmt, Kapitel 5.3); die eigene `libc.a` von Kapitel 9 ist seit W8b bytegleich.

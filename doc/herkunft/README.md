@@ -1,6 +1,18 @@
-# Woher stammt der MUTOS-8000-Kernel?  Gesamtbericht der Herkunftsanalyse
+# Woher stammt der Code von MUTOS 8000?  Gesamtbericht der Herkunftsanalyse
 
-Stand 2026-11-03 (Abschluss AP H8).  Plan: `doc/plan/42_unix_herkunft.md`.  Dieses Dokument fasst die Ergebnisse fuer Leser zusammen, die die Einzelprotokolle
+**Kurzfassung (Stand 2026-12-22)**
+
+* **Kernel:** UNIX V7, nicht System III (sicher).  Naechster bekannter Verwandter ist die Hippe-Sammlung im TUHS-Archiv; direkte Ableitung wahrscheinlich,
+  gemeinsame Vorlage moeglich (Abschnitt 4.2).
+* **Eigenanteil:** Speicher ohne MMU, Z8001-Kontext, Mailbox-Treiber und U880-Seite (Abschnitt 4.3).
+* **Programme:** ueberwiegend V7-Text; Ausnahmen in Abschnitt 4.5.
+* **Werkzeugkette:** `cc`, `c0`, `c1`, `ld` V7; `cpp` V7 mit System-III-Korrekturen; `c2` wahrscheinlich mit WEGA-`lcc` gemeinsame Z8000-Vorlage; `as` kein V7
+  (Abschnitt 4.6).
+* **Beweisstand:** Kernel, 55 Programme und `libc.a` bauen im Gast bytegleich (Abschnitt 5).
+
+Geschichte und Ueberlieferung des Systems: [`geschichte.md`](geschichte.md).
+
+Die Kernelanalyse (Abschnitte 1 bis 4.4) hat den Stand 2026-11-03 (Abschluss AP H8); Userspace, Werkzeugkette und Beweisstand sind vom 2026-12-22.  Plan: `doc/plan/42_unix_herkunft.md`.  Dieses Dokument fasst die Ergebnisse fuer Leser zusammen, die die Einzelprotokolle
 nicht kennen; die Belege stehen in den verlinkten Detaildokumenten.  Aussagen sind **gemessen** (Befehl bzw. Lauf in der Detaildatei), **angenommen** oder
 **vermutet**, wo es dasteht; die Einstufung *sicher / wahrscheinlich / vermutet* ist ein Urteil auf Basis der Messung, kein Beweis.
 `uebersicht.md` bleibt das zeitlich geordnete Arbeitsprotokoll (Abschnitt 1 dort enthaelt teils ueberholte Zwischenstaende, vorne gekennzeichnet).
@@ -20,9 +32,10 @@ ueberliefert; der Kernel `mutos_1216` wurde aus dem Binaerabbild rekonstruiert (
 | Quelle | Ort | Rolle |
 |---|---|---|
 | UNIX V7, Bell Labs 1979 (Spencer-Tarball, TUHS) | `original/unix-v7/` | Grundlage des Vergleichs; eingecheckt (Caldera-Lizenz) |
+| Addenda-Band zu V7, Bell Labs 1980 (TUHS) | `original/v7addenda/` | Quelle fuer Ergaenzungen in MUTOS-plus, nicht Teil des Kernelvergleichs |
 | UNIX System III (GitHub-Spiegel, PDP-11 und VAX) | `original/sys3/` | Gegenprobe "V7 oder System III?"; eingecheckt auf Entscheidung des Projektinhabers; Echtheit des Spiegels nicht gegen ein TUHS-Original geprueft |
 | TUHS-Sammlung `Research/Torsten_Hippe_v7` ("Hippe-Sammlung") | `original/hippe-v7/` | naechster bekannter Verwandter des Kernels; eingecheckt |
-| WEGA (P8000, Z8001; rueckuebersetzter Kernel, `libc`) | nur Referenz, nicht kopiert (`original/wega/README.md`) | Vergleich fuer Z8001-Teile und Benutzerseite der Systemaufrufe |
+| WEGA (P8000, Z8001; rueckuebersetzter Kernel, `libc`, `lcc`) | nur Referenz, nicht kopiert (`original/wega/README.md`) | Vergleich fuer Z8001-Teile, Benutzerseite der Systemaufrufe und Werkzeugkette |
 | weitere TUHS-Baeume (UNSW-Baender, Nijmegen-V7, V7M, 2.8-2.11BSD, 3BSD, 4.1BSD, 32V, PWB, Ultrix-11, LSX, Mini-UNIX u. a., zusammen 27 durchsuchte Baeume) | nur im Scratchpad der Arbeitssitzungen, nicht im Repository | Gegenprobe zur Abstammung (`fremd.md` Abschnitte 2 und 8, `speicher.md` Abschnitt 6) |
 
 **"Hippe" bezeichnet in der gesamten Doku nur die Sammlung, nicht den Urheber.**  Die Sammlung wurde im Maerz 1995 von einem Studenten aus nicht naeher bekannten
@@ -87,10 +100,46 @@ Der Eigenanteil liegt in der Anpassung an die A5120.16-Hardware, nicht im Betrie
 
 ### 4.4 Robotron-Umfeld (Hypothese)
 
-Literaturlage, keine Messung am Code: MUTOS entstand Anfang der 80er Jahre als Portierung von UNIX auf den K1630 (**MUTOS1600**, "kompatibel zu UNIX Version 7"); MUTOS8000 wurde daraus abgeleitet.
+Literaturlage, keine Messung am Code: MUTOS entstand Anfang der 80er Jahre als Portierung von UNIX auf den K1630 (**MUTOS1600**, "kompatibel zu UNIX Version 7"); MUTOS8000 wurde daraus abgeleitet
+und entstand in Zusammenarbeit des Buchungsmaschinenwerks mit dem EAW und der Akademie der Wissenschaften ([`geschichte.md`](geschichte.md)).
 Passend waere ein PDP-11-V7-Derivat in der Naehe der Sammlung als Zwischenstufe.  Quellen von MUTOS1600 sind nicht bekannt; die Frage ist ohne sie nicht pruefbar (`fremd.md` Abschnitt 9).
 
-## 5. Stand der Quellen: Rundlauf und Gesamtbau (gemessen, 2026-11-03)
+### 4.5 Programme der Disketten (gemessen an der Quelle, die die Originalbytes ergibt)
+
+Tabellen je Programm: [`../userspace/README.md`](../userspace/README.md).
+
+| Gruppe | Programme |
+|---|---|
+| V7-Text unveraendert oder nur mit angepassten Includes | `sync cat mount umount date ls echo pwd mkdir rmdir chmod chown kill cp ln wc od who cmp mv dd passwd pr ar mknod clri` |
+| V7 mit belegten Abweichungen | `init login sh ed size nm strip rm df dcheck ncheck icheck mkfs` |
+| V7 mit eigenem Z8000-Teil | `adb` (Disassembler `opset` neu; alle uebrigen Module V7) |
+| V7-Geruest, sonst rekonstruiert | `pstat` |
+| nicht V7, Entsprechung in der Hippe-Sammlung | `getty` (Struktur wie `getty.c.old`), `stty` (gleiches Programm wie das dortige Binary) |
+| Text von System III | `tar` (8 markierte Abweichungen; ein gemeinsames V7-`tar` als Vorlage ist *Annahme*) |
+| nicht V7, aus dem Binary rekonstruiert | `hex convert mt ps` |
+
+Der Bibliotheksteil der Programme stammt meist aus dem Originalabbild (`libc_alt`) und belegt keine Herkunft.
+
+### 4.6 Werkzeugkette (gemessen 2026-12-17, [`../werkzeugkette/w11_herkunft.md`](../werkzeugkette/w11_herkunft.md))
+
+| Teil | Befund |
+|---|---|
+| `cc`, `c0`, `c1`, `ld`, `ar` | V7-Linie, fuer den Z8000 angepasst (`ar` unveraendert); Compiler und Linker unabhaengig vom WEGA-`lcc` |
+| `cpp` | V7 mit drei Korrekturen, die auch System III hat |
+| `c2` | V7-Geruest; Befehlstabelle und Opcode-Kopf sprechen fuer eine **gemeinsame Z8000-Vorlage** mit dem `lpopt` von WEGA-`lcc` (wahrscheinlich, nicht bewiesen; Urheber unbekannt) |
+| `as` | kein V7; Sprache Zilog PLZ/ASM, Parser mit `yacc`, Scanner von Hand geschrieben |
+| Systemaufruf-Huellen der `libc` | befehlsweise wie in der WEGA-`libc` (Abschnitt 4.3) |
+
+Der Satz "System III ist an MUTOS nicht beteiligt" (4.1) gilt fuer den **Kernel**.  Im Userspace gibt es mit `cpp` und `tar` zwei Beruehrungspunkte.
+
+## 5. Stand der Quellen: Rundlauf und Gesamtbau
+
+**Heutiger Stand (gemessen 2026-12-12, `w9c.py alles`):** Im Gast entstehen ohne Host-Schritt **55 von 55 Programmen** und der **ganze Kernel** (230 von 230 Funktionen aus C)
+bytegleich, und der Kernel bootet.  `libc.a` ist seit 2026-12-12, `crt0.o`/`mcrt0.o` seit 2026-12-15 bytegleich.  Den Weg beschreibt
+**[MUTOS 8000 from Scratch](../from_scratch/README.md)**.  Die Abweichungen des alten `c2` bildet dabei `xcc` mit den Varianten `c2x` nach; das c2-Modell auf dem Host ist nicht mehr noetig.
+
+Die folgende Aufstellung zeigt, was der **ausgelieferte** Compiler ohne diese Regeln erreicht (gemessen 2026-11-03/04).
+
 
 Gesamtbau `--uebersetzen --stufe 1 --boot`: **218 von 230 Funktionen bytegleich aus C** (Stand 2026-11-04 nach Arbeitspaket 0 von Plan 43: +`schar`, `max`, `lpsgtty` neu als Funktionen, +`namei`, `writei`, `lpxfer`, `core`, `setregs` jetzt gleich), `Gesamt: BYTEGLEICH (0 Byte ungleich)`, 36 352 Byte, Boot bis `#`, Arbeitstests ok.
 Die restlichen 12 sind "nahe" Funktionen (unten); `dev0.c` ist seit 2026-11-04 vollstaendig bytegleich (Rundlauf ohne `-O`: `OHNE_O=1 SOLL=doc/herkunft/daten/rundlauf_soll_dev0.txt tools/herkunft/rundlauf.sh WORKDIR dev0`).  `gesamtbau.py --arbeit DIR --status` listet sie mit Status und gleicht die Zaehlung mit `rundlauf_soll.txt` ab (Exit 1 bei Abweichung).
@@ -123,18 +172,23 @@ Die Funktionen, deren Abweichung sich als Quellform erwies, sind bytegleich; die
 ## 6. Offene Punkte
 
 * **Abstammung** direkt oder ueber gemeinsame Vorlage (4.2): weitere Staende der Linie (Vrije/Calgary, Hippe vor 1986), Kerneldatum von MUTOS, Hinweise der Beteiligten.
-* **Userspace (H7)** *(Nachtrag 2026-11-18)*: Wurzel-, `cmd`- und `bin`-Diskette erledigt -- **47 Programme** ganzdatei bytegleich aus C (Plan 44; `adb` nicht rekonstruiert), Herkunft je Programm in `doc/userspace/README.md`.  Werkzeugkette (Plan 52): `cc`, `ld`, `c0` bytegleich, `c2` 98 % befehlsgleich, `cpp` mit 13 Restbloecken, `c1` in Arbeit, `as` offen; `libc.a` je Glied 111 von 140 bytegleich (`wk_w8.md`).  Die c2-Gegenprobe zeigt: die Originale wurden mit einem aelteren c2-Stand gebaut als dem ausgelieferten (`wk_w5e.md`).  Dazu 38 V7-Ergaenzungen (Plan 45, keine Originale).  Die WEGA-`libc`-Uebereinstimmung ist nur fuer die Systemaufruf-Huellen gemessen.
+* **Userspace (H7)**: erledigt (Abschnitte 4.5, 4.6 und 5).  Die Uebereinstimmung mit der WEGA-`libc` ist nur fuer die Systemaufruf-Huellen gemessen.
 * **Schutz Prozess gegen Kernel**, Stapelueberlauf und das Verhalten nichtsegmentierter Zugriffe im Gast: nicht gemessen (`speicher.md` Abschnitt 10).
 * **Mailbox**: Wiederholungs-/Fehlerpfade, Vektorzuordnung und die Floppy-Kette (`fd*`, nie ausgefuehrt) ungemessen; Z8001-Einzelschritt (NVI) und Paritaetsbits offen (`z8001_kontext.md`).
   *Stand AP H9 (`gastversuche.md`):* Vektorzuordnung, `rk`-Fehlerpfad (Status C2/C5, 3 Wiederholungen) und Floppy-Kette (F7, kein Haenger) gemessen; Einzelschritt: Mechanismus gemessen, aber ohne Befehlsfortschritt im Emulator (Verdacht Abtastzeitpunkt NVI nach `IRET`).  Weiter offen: Status `0xC8`, `lp`-/`fd`-Wiederholungen, Paritaetsbits, Speicherschutz/privilegierte Befehle/Stapelueberlauf (V1-V3, Abschnitt dort).
-* **Nahe Funktionen** *(Nachtrag 2026-11-15: ueberholt)*: von 25 auf 12 gesunken, alle 12 mit gemessener `c2`-Ursache und mit dem c2-Modell bytegleich (Abschnitt 5, Plan 43 §14/§15).  Offen nur die Gegenprobe "Regeln K1-K6 ungebunden auf alle Module" (Plan 43 §15.1).
-* **Echtheit des System-III-Spiegels** gegen ein TUHS-Original; V7-Patches/Addenda sind nicht in `original/` (nur im Scratchpad geladen).
+* **Aelterer Compilerstand**: der `c2` und der `as`, mit denen die Originale gebaut wurden, fehlen.  Ihre Eigenheiten sind nur als Regeln nachgebildet (Kernel K1-K6 an zwoelf Funktionen gebunden, Plan 43 §15.1).
+* **Herkunft der Z8000-Teile** in `c2` und `as`: ohne Zilog-Quellen nicht zu klaeren.
+* **`nroff`**: nicht rekonstruiert, Herkunft nicht untersucht.
+* **Echtheit des System-III-Spiegels** gegen ein TUHS-Original.
 * **MUTOS1600**-Quellen und Zilog-ZEUS: nicht gefunden.
 
 ## 7. Wegweiser zu den Detaildokumenten
 
 | Thema | Dokument |
 |---|---|
+| Geschichte, MUTOS-Familie, ueberlieferte Disketten | `geschichte.md` |
+| Programme und Bibliothek | `../userspace/README.md` |
+| Werkzeugkette, Vergleich mit WEGA-`lcc` | `../werkzeugkette/w11_herkunft.md` |
 | Protokoll H2-H8, Matrix Modul x Quelle, Trennmerkmale V7/System III | `uebersicht.md` |
 | Fremdherkunft, Hippe-Sammlung, Gegenprobe Abstammung, MUTOS1600 | `fremd.md` |
 | Speicherverwaltung ohne MMU | `speicher.md` |

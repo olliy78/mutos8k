@@ -1,4 +1,4 @@
-# mutos-plus/kernel/asm -- Quellen des Selbstbaus (Branch `mutos-plus`)
+# mutos-plus/kernel/asm -- Quellen des Selbstbaus (MUTOS-plus)
 
 Plan 47 P1.3.  Diese Dateien sind die **nicht-C-Teile** des natuerlichen Kernelbaus (`tools/kernel/gesamtbau.py`, `nat_quellen`);
 die C-Quellen und Header liegen weiter in `mutos-plus/kernel/c`, `mutos-plus/kernel/conf`, `mutos-plus/kernel/h`.  Erzeugt am 2026-11-16 **einmalig** aus dem

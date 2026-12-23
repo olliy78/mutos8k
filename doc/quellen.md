@@ -32,12 +32,14 @@ Die **fertigen** Disketten (`mutos8000/disks/gebaut/`) werden nicht eingecheckt;
 ## Externe Quellen
 
 * **WEGA / P8000**: https://github.com/OlliL/P8000 (`WEGA/src/uts` -- rueckuebersetzter Kernel, Z8001).
-  Naechster Verwandter mit Quellen; nur Orientierung, nicht kopiert (`original/wega/README.md`).  Vergleichsstand: Commit `626fc77fb083b31392ccafb0d125bbc2c8127d4a` (2026-10-30), `WEGA/src/uts` (Kernel) und `WEGA/src/lib/libc/sys/` (Systemaufruf-Huellen, SCCS 1983); Ergebnisse `doc/herkunft/z8001_kontext.md`, `speicher.md`.
+  Naechster Verwandter auf dem Z8001 (dem Kerneltext steht die Hippe-Sammlung naeher); nur Orientierung, nicht kopiert (`original/wega/README.md`).  Vergleichsstand: Commit `626fc77fb083b31392ccafb0d125bbc2c8127d4a` (2026-10-30), `WEGA/src/uts` (Kernel) und `WEGA/src/lib/libc/sys/` (Systemaufruf-Huellen, SCCS 1983); Ergebnisse `doc/herkunft/z8001_kontext.md`, `speicher.md`.  Dazu die Werkzeugkette `WEGA/contrib/lcc`: `doc/werkzeugkette/w11_herkunft.md`.
 * **UNIX V7** (Bell Labs 1979, Caldera-Lizenz): TUHS-Archiv, https://www.tuhs.org (Unix Heritage Society).
   Liegt seit 2026-10-30 unveraendert unter `original/unix-v7/` (Herkunft, Pruefsumme: `original/unix-v7/README.md`).
+* **Addenda-Band zu UNIX V7** (Bell Labs, 2.12.1980; TUHS): unter `original/v7addenda/`, Quelle fuer Ergaenzungen in MUTOS-plus (Herkunft, Pruefsumme: `original/v7addenda/README.md`).
 * **TUHS-Sammlung `Torsten_Hippe_v7`** (zusammengestellt 1995 aus unbekannten Quellen; der Sammler ist nicht Urheber): unter `original/hippe-v7/` (Herkunft, Pruefsumme, Lizenzlage: `original/hippe-v7/README.md`).  Naechster bekannter Verwandter des MUTOS-Kernels.
-* **Weitere TUHS-Baeume** (UNSW-Baender, Nijmegen-V7, V7M, V7-Patches/Addenda, Bostic-V7-Band, 2.8-2.11BSD, 3BSD, 4.1BSD, 32V, PWB, Ultrix-11, LSX, Mini-UNIX u. a.): nur zur Gegenprobe in den Arbeitssitzungen geladen und **nicht** im Repository;
+* **Weitere TUHS-Baeume** (UNSW-Baender, Nijmegen-V7, V7M, V7-Patches, Bostic-V7-Band, 2.8-2.11BSD, 3BSD, 4.1BSD, 32V, PWB, Ultrix-11, LSX, Mini-UNIX u. a.): nur zur Gegenprobe in den Arbeitssitzungen geladen und **nicht** im Repository;
   URL, Pfad im Archiv und SHA-256 je Baum stehen in `doc/herkunft/fremd.md` (Abschnitte 2 und 8) und `doc/herkunft/speicher.md` (Abschnitt 6).  Das Scratchpad ist fluechtig; zum Nachpruefen die Archive erneut laden und die Pruefsummen vergleichen.
 * **Lizenzlage** der eingecheckten Fremdquellen: Abschnitt "Third-party sources" in [`LICENSE`](../LICENSE).
 * **UNIX System III** (USG 1980): GitHub-Spiegel `Krush206/unix-system-III`, unter `original/sys3/` (eingecheckt auf Entscheidung des Projektinhabers; `original/sys3/README.md`).
+* **Geschichte von MUTOS** (Literatur, nicht nachgeprueft): robotrontechnik.de, Seiten zu MUTOS, K1600 und A5120; ausgewertet in `doc/herkunft/geschichte.md`.
 * Schaltplaene/Geraeteunterlagen: tiffe.de (siehe `k1520emu: doc/design/16_k8915.md`, `17_a5120_16.md`).
