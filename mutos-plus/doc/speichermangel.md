@@ -76,6 +76,9 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | erg/find | `mutos-plus/userspace/ergaenzung/find/find.c:231` | `sbrk` | ja (Schritt 3) | wie 230 (eine Pruefung fuer beide) |
 | erg/fsck | `mutos-plus/userspace/ergaenzung/fsck/fsck1.c:54` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks |
 | erg/fsck | `mutos-plus/userspace/ergaenzung/fsck/fsck1.c:57` | `sbrk` | ja | Schleife verkleinert `memsize` um 1 KB bis es klappt; darunter `Can't get memory`, Abbruch |
+| erg/gkermit | `mutos-plus/userspace/ergaenzung/gkermit/gwart.c:268` | `malloc` | nein | `gwart.c` ist nur die Quelle des Generators von `gproto.c` und wird nicht gebaut (GPL, unveraendert) |
+| erg/gkermit | `mutos-plus/userspace/ergaenzung/gkermit/gwart.c:604` | `malloc` | nein | wie Zeile 268: nicht gebaut |
+| erg/gkermit | `mutos-plus/userspace/ergaenzung/gkermit/gwart.c:622` | `malloc` | nein | wie Zeile 268: nicht gebaut |
 | erg/lex | `mutos-plus/userspace/ergaenzung/lex/lmain.c:193` | `calloc` | ja (Schritt 3) | `myalloc` gibt 0 zurueck (Warnung `OOPS`); alle Aufrufer in `get1core`..`get3core`, `parser.y` (`%t`-Baum) und `sub2.c` pruefen mit `error("Too little core ...")`; einzige Luecke war `%k` (`parser.y:298`, jetzt `Too little core for size classes`) |
 | erg/m4 | `mutos-plus/userspace/ergaenzung/m4/m4.c:498` | `malloc` | ja | `m4: no space for alloc`, `exit(1)` |
 | erg/m4 | `mutos-plus/userspace/ergaenzung/m4/m4.c:539` | `malloc` | ja | wie 498 |

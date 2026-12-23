@@ -38,10 +38,22 @@ def test_packen_und_hochladen_verweigert_ungeprueften_satz(tmp_path, capsys):
     with zipfile.ZipFile(zp) as z:
         namen = set(z.namelist())
         summen = z.read("SHA256SUMS").decode()
-    assert {"LIESMICH.txt", "SHA256SUMS"} <= namen and len(namen) == 2 + len(release.SAETZE["mf3200"][2])
+    assert {"LIESMICH.txt", "SHA256SUMS"} <= namen and len(namen) == 2 + len(release.SAETZE["mf3200"][2]) + len(release.gpl_quellen(release.SAETZE["mf3200"][2]))
     assert summen.count("\n") == len(release.SAETZE["mf3200"][2])
     try:
         release.hochladen("t", str(ziel), wirklich=False)
         raise AssertionError("must refuse a set without build commit")
     except SystemExit as e:
         assert "refusing" in str(e)
+
+
+def test_gpl_quellen_gehen_mit_v7erg4():
+    """GPL 2 section 3: a set with bin/gkermit carries its complete source and licence; a set without v7erg4 does not."""
+    for satz, (_, _, teile) in release.SAETZE.items():
+        namen = {n for n, _ in release.gpl_quellen(teile)}
+        if any("v7erg4" in f for f, _ in teile):
+            assert {"quellen/gkermit/" + n for n in ("COPYING", "HERKUNFT", "erg.json", "gkermit.c", "gkermit.h", "gcmdline.c", "gunixio.c",
+                                                     "gproto.c", "gproto.w", "gwart.c")} <= namen, satz
+            assert not any("/fertig/" in n for n in namen)
+        else:
+            assert not namen, satz

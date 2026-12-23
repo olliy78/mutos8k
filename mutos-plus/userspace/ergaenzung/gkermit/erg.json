@@ -1,0 +1,11 @@
+{
+ "header": ["setjmp.h"],
+ "module": [
+  "gkermit.c",
+  "gcmdline.c",
+  "gunixio.c",
+  "gproto.c"
+ ],
+ "flags": "-O -s -DMUTOS -DBSD",
+ "quelle": "G-Kermit 2.01, https://www.kermitproject.org/ftp/kermit/archives/gku201.tar.gz (GPL-2.0-or-later, see HERKUNFT)"
+}

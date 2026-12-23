@@ -52,6 +52,7 @@ LIBDATEIEN = {
     "lib.b": "bc/lib.b",                # V7 usr/lib/lib.b (copy from original/hippe-v7/usr/lib/lib.b, not in original/unix-v7)
     "diffh": ("bin", "diffh"),
     "libl.a": None,
+    "gkermit.gpl": "gkermit/COPYING",   # licence of bin/gkermit (GPL), goes with the binary (plan 65 L5)
 }
 LIBL_QUELLEN = ("main.c", "yywrap.c", "yyless.c", "reject.c")      # V7 lex/lib (allprint.c only with LEXDEBUG)
 LIBL_ORDNER = "original/unix-v7/usr/src/cmd/lex/lib/"

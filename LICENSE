@@ -62,6 +62,12 @@ that.  Files under original/ are kept unchanged for research and comparison.
   files are included for research and comparison purposes on the decision of
   the project owner.
 
+* mutos-plus/userspace/ergaenzung/gkermit/ -- G-Kermit 2.01 (The Kermit
+  Project), modified for MUTOS.  GNU General Public License, version 2 or
+  later (COPYING in that directory; origin and changes: HERKUNFT).  The GPL
+  covers this directory and the program built from it only; nothing else in
+  this repository is linked with it.
+
 * original/wega/ -- contains only a reference note (README); no WEGA source is
   copied into this repository.
 
