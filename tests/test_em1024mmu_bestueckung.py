@@ -1,4 +1,5 @@
 """EM1024/MMU: the exchange rules of the placement search.  Exchanged pins must never change the function of the board."""
+import json
 import pathlib
 import re
 import sys
@@ -66,10 +67,16 @@ def test_silent_gal_outputs_move_to_an_open_pin_with_enough_terms():
     slots = next(s for t, s in GROUPS if t.endswith("U410 output"))
     old = {"U410": dict(board.parts["U410"].nets)}
     nets = board.parts["U410"].nets
-    nets["23"], nets["22"] = nets["22"], nets["23"]     # NWAITD (1 term) to pin 22, CNT (2 terms) to pin 23
+    name = {n: k for k, n in enumerate(gal.lade("mode").pins, 1)}
+
+    def tausche(a, b):
+        nets[a], nets[b] = nets[b], nets[a]
+    wait, cnt = str(name["NWAITD"]), str(name["CNT"])
+    tausche(wait, cnt)                                  # 1 term and 2 terms
     new = bestueckung.mitgenommen(slots, old, board)
     assert sorted(n for n, _, _ in new) == sorted(n for n, _, _ in slots) and all(n <= c for n, c, _ in new)
-    nets["18"], nets["14"] = nets["14"], nets["18"]     # NNVI needs 9 terms, pin 14 has 8
+    tausche(wait, cnt)
+    tausche(str(name["NNVI"]), next(p for p in ("14", "23") if nets[p] and p != str(name["NNVI"])))      # NNVI needs 9 terms, these pins have 8
     with pytest.raises(netzliste.Error, match="do not fit"):
         bestueckung.mitgenommen(slots, old, board)
 
@@ -95,3 +102,26 @@ def test_rear_parts_stand_out_but_their_pads_stay_on_the_board():
     """Pad row nearest to the edge: 2.54 mm behind pin 1 for the two rows of X3, pin 1 itself for the others.  0.5 mm copper to edge, pads up to 1.8 mm wide."""
     near = {r: y - (2.54 if r == "X3" else 0.0) for r, (_, y) in bestueckung.REAR_Y.items()}
     assert all(y >= 0.5 + 0.9 for y in near.values())
+
+
+def test_tied_inputs_keep_their_level_when_they_are_exchanged():
+    """The search knows supply pins only as "no net"; 16 inputs of the first 170 mm board were left open that way."""
+    board = netzliste.bau()
+    slots = [ps for t, s in GROUPS if t.startswith("74x574") for _, _, ps in s if ps[0][0] == "U511"]
+    tied = next(ps for ps in slots if board.parts["U511"].nets[ps[0][1]] == "+5V")
+    other = next(ps for ps in slots if board.parts["U511"].nets[ps[0][1]] not in bestueckung.POWER)
+    old = {r: dict(p.nets) for r, p in board.parts.items()}
+    bare = {"U511": {}}
+    for (_, x), (_, y) in zip(tied, other):             # as the search writes it: the level is lost
+        bare["U511"][x], bare["U511"][y] = (None if old["U511"][k] in bestueckung.POWER else old["U511"][k] for k in (y, x))
+    full = bestueckung.vollstaendig(bare, board)["U511"]
+    assert full[other[0][1]] == "+5V" and full[tied[0][1]] == old["U511"][other[0][1]]
+
+
+@pytest.mark.parametrize("layout", ["layout170", "layout200"])
+def test_a_placement_leaves_no_input_open(layout):
+    board, best = netzliste.bau(), json.loads((bestueckung.KICAD / layout / "anordnung.json").read_text())
+    before = {(r, n) for r, p in board.parts.items() for n, (_, ty) in p.typ.pins.items() if ty == "input" and p.nets[n] is None}
+    for r, ch in best["pins"].items():
+        board.parts[r].nets.update(ch)
+    assert {(r, n) for r, p in board.parts.items() for n, (_, ty) in p.typ.pins.items() if ty == "input" and p.nets[n] is None and r[0] == "U"} == before

@@ -1,7 +1,7 @@
 GAL22V10
 RAMCTL
-SEL16 NDS  RW   BW   LA0  NMREQ8 AB0   NRD   NWR8   NM1    NRST    GND
-NC    NCEH NCEL NOEM NWEM NOEDH  NOEDL DIRAD NPIOM1 A29CLK NLEDRUN VCC
+SEL16 NRD  NDS  AB0  NMREQ8 NWR8  NRST  LA0   BW     NC      NM1    GND
+RW    NWEM NCEH NOEM NCEL   NOEDH NOEDL DIRAD A29CLK NLEDRUN NPIOM1 VCC
 
 ; Block K (always fitted).  Main memory control for both processors.  Even address = high byte (BD8..15).
 ; SEL16 (MAPCTL) = memory cycle of the U8001 that really goes to the main memory.

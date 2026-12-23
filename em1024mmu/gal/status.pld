@@ -1,7 +1,7 @@
 GAL22V10
 STATUS
-ST0 ST1  ST2   ST3    NDS    RW     LA7    M8   RESET16 NC     NC     GND
-NC  MEMC INSTR NWRA33 NRDA36 NVIACK NINTCL NSPW NSPR    NSEGCL NRES16 VCC
+RESET16 ST2  ST1  ST3    ST0   NDS    NC     NC   M8     LA7    NC     GND
+RW      NSPW NSPR NRES16 INSTR NWRA33 NINTCL MEMC NVIACK NSEGCL NRDA36 VCC
 
 ; Block Z (U8001).  Status decoder.  All terms with /M8: the status lines float while the U8001 has given up the bus.
 

@@ -179,6 +179,31 @@ def mitgenommen(slots, old, board):
     return out
 
 
+def vollstaendig(pins, board):
+    """Supply levels of an exchange.  The search knows GND and +5 V only as "no net"; an input tied to one of them must keep its level
+    at its new place.  pins = {ref: {pin: net or None}} (only changes), board = the circuit before; returns every exchangeable pin,
+    changed or not, so that a placement stays valid when the circuit takes over other pins later."""
+    new = {r: {**{n: None if v in POWER else v for n, v in p.nets.items()}, **pins.get(r, {})} for r, p in board.parts.items()}
+    out = {}
+    for text, slots in gruppen(board):
+        old = [tuple(board.parts[r].nets[n] for r, n in ps) for _, _, ps in slots]
+        rest = list(range(len(slots)))
+        bare = [tuple(None if v in POWER else v for v in o) for o in old]
+        now = [tuple(None if new[r][n] in POWER else new[r][n] for r, n in ps) for _, _, ps in slots]
+        # first the slots that kept their content, then the others
+        for same in (True, False):
+            for i, (_, _, ps) in enumerate(slots):
+                if (bare[i] == now[i]) != same:
+                    continue
+                k = i if same else next((k for k in rest if bare[k] == now[i]), None)
+                if k is None:
+                    raise netzliste.Error(f"{text}: {now[i]} is not a content of this group")
+                rest.remove(k)
+                for (r, n), v in zip(ps, old[k]):
+                    out.setdefault(r, {})[n] = v
+    return out
+
+
 class Aufgabe:
     def __init__(self, board, fpdir, tiefe, start=None, gruppen_name="none", soft=0.0):
         """start = result to begin with; its exchanged pins are put into the board, the result then counts from the original netlist."""
@@ -346,10 +371,8 @@ class Aufgabe:
             del teile[r]
         changed = {}
         for r, d in pins.items():
-            old = self.original[r]
-            c = {n: v for n, v in d.items() if v != old[n] and not (v is None and old[n] in POWER)}
-            if c:
-                changed[r] = c
+            changed[r] = {n: v for n, v in d.items() if v != self.original[r][n]}
+        changed = vollstaendig(changed, netzliste.bau())
         return dict(tiefe=self.tiefe, gruppen=blocks, parts=teile, pins=changed, **res)
 
 

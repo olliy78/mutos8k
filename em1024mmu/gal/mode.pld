@@ -1,7 +1,7 @@
 GAL22V10
 MODE
-NDS ST0  ST1   ST2    ST3 M8   A33B3 MO NTRQ8  NBUSAK RESET16 GND
-DGO TREN NA29R NBUSRQ Q2  NNVI Q1    Q0 ZAEHLT CNT    NWAITD  VCC
+NDS ST1    ST2  DGO ST0    ST3    NBUSAK MO A33B3 RESET16 NTRQ8 GND
+M8  NWAITD NNVI Q2  NBUSRQ ZAEHLT Q1     Q0 NA29R TREN    CNT   VCC
 
 ; Block Z (U8001), working version (bring-up version: mode_diag.pld, same pins).
 ; 8/16 bit mode control and single step counter (A53/A54); clock = end of every U8001 cycle.

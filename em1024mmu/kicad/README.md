@@ -1,6 +1,6 @@
 # EM1024/MMU: Schaltplan (KiCad 9)
 
-Stand: 2026-12-22, **Entwurf 0.1**, noch kein Layout.  Öffnen: `em1024mmu.kicad_pro`.
+Stand: 2026-12-23, **Entwurf 0.1**.  Platine: [`layout170/`](layout170/README.md), Verfahren: [`../doc/layout_verfahren.md`](../doc/layout_verfahren.md).  Öffnen: `em1024mmu.kicad_pro`.
 
 **Nicht von Hand ändern.**  Alle Dateien hier außer dieser erzeugt `python3 -I tools/em1024/schaltplan.py schreiben` aus der Netzliste [`../schaltung/em1024mmu.net`](../schaltung/em1024mmu.net)
 (KiCad-Format, einzige Quelle der Schaltung) und den Plätzen der Bausteine in `../schaltung/anordnung.json`; die Leitungen legt `tools/em1024/leitweg.py`.
@@ -22,9 +22,12 @@ aller Schaltkreise stehen mit ihren Kondensatoren auf Blatt `power`.  Nur dort s
 
 Die Eigenschaft `Block` (K, Z, I) nennt den Bestückungsblock.
 
+Die Platine hat gleichwertige Pins getauscht (`tools/em1024/tausch.py`).  Treiber, Register und RAMs sind deshalb in der Reihenfolge der **Signale** gezeichnet, nicht der Pinnummern;
+ein getauschter Baustein hat ein eigenes Symbol (`74x245_U103`).
+
 ## Prüfungen
 
-| Prüfung | Ergebnis 2026-12-22 |
+| Prüfung | Ergebnis 2026-12-23 |
 |---|---|
 | KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
 | von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 172 Teile, 310 Netze, gleich |

@@ -29,7 +29,7 @@ mutos8000/userspace/libc_alt/*/*.s
 # fuse maps of the EM1024/MMU board, made by tools/em1024/gal.py bauen
 em1024mmu/gal/jed/
 # KiCad: local state of the editor
-em1024mmu/kicad/*.kicad_prl
-em1024mmu/kicad/*-backups/
-em1024mmu/kicad/fp-info-cache
-em1024mmu/kicad/*.lck
+em1024mmu/kicad/**/*.kicad_prl
+em1024mmu/kicad/**/*-backups/
+em1024mmu/kicad/**/fp-info-cache
+em1024mmu/kicad/**/*.lck

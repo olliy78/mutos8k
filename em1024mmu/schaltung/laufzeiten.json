@@ -670,6 +670,16 @@
     "quelle": "ANNAHME",
     "notiz": "load of the data sheet values"
    },
+   "pf_je_mm": {
+    "wert": 0.08,
+    "quelle": "ANNAHME",
+    "notiz": "0.25 mm trace, 1.6 mm board, broken ground plane; used with --leitungen instead of pf_leiter"
+   },
+   "ns_je_mm": {
+    "wert": 0.007,
+    "quelle": "ANNAHME",
+    "notiz": "signal speed on the board, used with --leitungen"
+   },
    "ns_je_pf": {
     "wert": 0.1,
     "quelle": "ANNAHME",

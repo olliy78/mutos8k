@@ -28,7 +28,7 @@ import netzliste  # noqa: E402
 
 ZIEL = pathlib.Path(__file__).resolve().parents[2] / "em1024mmu" / "kicad"
 PROJ, LIB = "em1024mmu", "em1024"
-DATE, REV = "2026-12-22", "0.1 draft"
+DATE, REV = "2026-12-23", "0.1 draft"
 P = 2.54
 PAPER = {"A3": (420, 297), "A2": (594, 420), "A1": (841, 594)}
 
@@ -66,6 +66,7 @@ class Unit:
     def __init__(self, shape, left=(), right=(), top=(), bottom=(), names=None, w=0, long=0):
         self.shape, self.names, self.pins, self.long = shape, names or {}, {}, long
         left, right = list(left), list(right)
+        self.args = (left, right, top, bottom, names, w, long)
         if shape == "box":
             rows = max(len(left), len(right))
             wl, wr = (max([len(self.names[p].strip("/")) for p in side if p] or [0]) for side in (left, right))
@@ -137,7 +138,62 @@ def plain(net):
     return "/" + n[1:] if n[0] == "N" and n != "NC" else n
 
 
+GROUP = {"LA": 0, "SG": 1, "IDX": 2, "CTX": 3}         # order of the signals at the mapper RAMs
+DATA = re.compile(r"[12]?[ADQBY]\d|A\d+|DQ\d")
+
+
+def rank(net):
+    """Sort key of a signal: buses in their order, open and supply pins at the end."""
+    if net is None or net in POWER:
+        return (2, 0, [str(net)])
+    if net in ("PV", "PW", "PX"):                       # bits 0..2 of the bus PD
+        return (0, 9, ["PD", "PVPWPX".index(net) // 2, ""])
+    m = re.fullmatch(r"([A-Z]+)\d+P?", net)
+    return (0 if bus_of(net) or net == "IDX8" else 1, GROUP.get(m[1], 9) if m else 9, natural(net))
+
+
+def in_order(p, left, right):
+    """The pin rows of a driver, latch or RAM in the order of the signals, not of the pin numbers: the layout exchanges equivalent pins.
+    Gaps, control pins and the fixed address pins of the RAMs keep their row."""
+    t, left, right = p.typ, list(left), list(right)
+
+    def rows(side):
+        return [i for i, n in enumerate(side) if n and DATA.fullmatch(t.pins[n][0])]
+    a, b = rows(left), rows(right)
+    if t.name == "RN9":
+        gap = None in right
+        nums = sorted((n for n in right if n), key=lambda n: (p.nets[n] in POWER or p.nets[n] is None, bus_of(p.nets[n]) is not None, rank(p.nets[n])))
+        if gap:                                         # RN703: the piece of bus needs a row above its first pin
+            nums.insert(next(i for i, n in enumerate(nums) if bus_of(p.nets[n])), None)
+        return left, nums
+    if t.name in ("SRAM28", "AS6C4008"):
+        for side, at in ((left, a), (right, b)):
+            for i, n in zip(at, sorted((side[i] for i in at), key=lambda n: rank(p.nets[n]))):
+                side[i] = n
+    elif len(a) == len(b):
+        pairs = [(left[i], right[k]) for i, k in zip(a, b)]
+        lead = next((k for k in (0, 1) if all(bus_of(p.nets[q[k]]) for q in pairs)), 0)
+        pairs.sort(key=lambda q: (rank(p.nets[q[lead]]), rank(p.nets[q[1 - lead]])))
+        for i, k, q in zip(a, b, pairs):
+            left[i], right[k] = q
+    return left, right
+
+
 def layout(p):
+    """Drawing units of a part and the name of its library symbol; a part with exchanged pins gets a symbol of its own."""
+    units, name = _layout(p)
+    if p.typ.name not in ("74x245", "74x244", "74x573", "74x574", "74x273", "74HCT646", "SRAM28", "AS6C4008", "RN9"):
+        return units, name
+    changed = False
+    for k, u in units.items():
+        if u.shape == "box":
+            left, right = in_order(p, *u.args[:2])
+            if (left, right) != u.args[:2]:
+                units[k], changed = Unit("box", left, right, *u.args[2:]), True
+    return units, f"{name}_{p.ref}" if changed else name
+
+
+def _layout(p):
     """Drawing units of a part, {unit number: Unit}, and the name of the library symbol."""
     t, nm = p.typ, {n: a for n, (a, _) in p.typ.pins.items()}
     pw = {"top": [n for n, _, _ in t.top], "bottom": [n for n, _, _ in t.bottom]}
