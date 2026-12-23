@@ -191,6 +191,8 @@ def baue(best, fpdir, luftlinien=False, oval=False, caps=False, gnd=0.6):
         f.SetValue(p.value)
         x, y, deg = best["parts"][r]
         f.SetPosition(mm(x, y))
+        if p.typ.fp.startswith("Jumper:SolderJumper"):   # solder bridges are on the solder side
+            f.Flip(mm(x, y), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
         f.SetOrientationDegrees(deg)
         for pad in f.Pads():
             net = p.nets.get(pad.GetNumber())

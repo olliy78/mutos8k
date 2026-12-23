@@ -25,6 +25,9 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | Quarzoszillator 16 MHz, 5 V | DIP-14/8 | | 1 | | **1** | Takt U8001 |
 | **Summe** | | **18** | **25** | **4** | **47** | |
 
+**Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74ABT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
+und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
+
 ## Fassungen (empfohlen: alle)
 
 | Fassung | K | Z | I | Summe |
