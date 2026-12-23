@@ -80,3 +80,16 @@ Reihenfolge: L0 -> L1 (unabhaengig von L2 und spart Platz in Segment 0 fuer Plan
 | L3 | erledigt: `/dev/tty2` und getty-Zeile (`tools/disks/wurzel_tty2.py`), gleichzeitige Anmeldung und Arbeitstest auf Konsole, tty1, tty2, Drucker druckt | 2026-12-18 | `8f8d2a9` |
 | L4 | erledigt: Empfang blockweise (Faehigkeit 3, `MUTOS-PLUS 1.0 3`): Kernel stellt je offener Leitung eine Empfangsanforderung (bis 64 Zeichen), mutoscpa antwortet mit dem Ringinhalt (Ringe 511 Zeichen); Rueckdruck durch Zurueckhalten der Anforderung (TTYHOG/2 bzw. /5); 8 Bit im Rohbetrieb; RTS/CTS auf tty1 (RTS faellt bei 384 Zeichen im Ring, steigt bei 128), Auswahl in `M8KCFG`.  Gemessen: Buendel 64/200/448 Zeichen ohne Verlust auf tty1/tty2; 64 KB mit allen Bytewerten bitgleich Gast->Host (~650 B/s, 6 von 6) und Host->Gast (~175 B/s, begrenzt durch `dd bs=1`); Fehler im eigenen RTS-Schreiben (WR5 nicht unter DI, verlorene Sendebytes) gefunden und behoben (`seriell.md` §2.7).  Kernel 35 016 B Text+Daten (+338), BSS +156, Reserve **7 102 B**.  Originalkernel mit neuem mutoscpa: Einzelzeichenbetrieb wie bisher; neuer Kernel mit altem mutoscpa haengt (zulaessig nach Entscheidung 2026-12-18, Rueckfall offen). Stufe 2 (63): gleich nach Maskierung der Adressspalten fuer Referenz plus (`dab28c6`); CP/A-Suite mit dem L4-Kernel 223 bestanden (2:47 h, nach Nachtrag des neuen mutoscpa-Segments BF40 in `test_plus_cpa_quelle`); Stufe 3 (`--lage-kontrolle`, 4 985 s): 100 Tests und pad2/16/64/256 je 44 Tests ohne Abweichung; Kontrolle `f8lage` nach L4 auf `KREG_PAD=20` umgestellt (Ketten 7/6 bei Versatz 0), Nachlauf rot wie verlangt (`la_swap` haengt, `work/l4v/s3f8`) | 2026-12-19 | `1234337`..`72dff2f`, `dab28c6`, `6ee0873`, `2b45774` |
 | L5-L6 | offen | | |
+
+## 7. L5: Kandidaten fuer `kermit` (Recherche 2026-12-23, noch nichts geladen oder gebaut)
+
+Angaben der Projektseite `kermitproject.org` (`gkermit.html`, `ek.html`, `archive.html`, `licensing.html`), nicht selbst gemessen:
+
+| Fassung | Lizenz | Groesse | C-Dialekt | Bewertung |
+|---------|--------|---------|-----------|-----------|
+| **G-Kermit 2.01** (2021; Grundlage 1.00 von 1999) | GPL | Programm 40 KB auf PDP-11 mit 2.11BSD, auch **ohne** getrennten Befehls- und Datenraum (`bsd211`, `-DSMALL`); Quelle 211 KB als tar | ANSI-Teile in `#ifdef __STDC__`; Namen in 7 Zeichen eindeutig | fertiges Programm (`-s`, `-r`, `-g`); 2.01 scheiterte auf V7 an `malloc.h`/`stdlib.h`, dagegen gibt es `NOSTDLIB`; ein Erfolg auf V7 ist nicht berichtet |
+| **E-Kermit 1.8** (2021) | BSD, 3 Klauseln | Objekt rund 15 KB auf Intel | ANSI, muss nach K&R umgeschrieben werden | nur Protokollkern; Bedienung und Leitungsteil selbst schreiben |
+| **Kermit 3.0** (1984) | BSD, 3 Klauseln (Sammelaussage fuer das Archiv) | eine Quelldatei; Groesse nicht genannt | fuer 4.1 bis 4.3BSD, *Annahme*: K&R | alt, kurze Pakete; am naechsten an V7 |
+| C-Kermit 4E (1989) | BSD (wie oben) | nicht ermittelt | auch fuer V7 gelistet | *Annahme*: braucht getrennten Befehls- und Datenraum, zu gross |
+
+**Empfehlung:** G-Kermit, wenn die GPL im Baum recht ist (eigener Ordner mit Lizenztext; es wird nichts dagegen gelinkt); sonst Kermit 3.0.  Entscheidung des Projektinhabers **offen**.
