@@ -303,8 +303,8 @@ sind fuer die Platine zu teuer und sollten im Modell auf die Schaltung zurueckge
 
 ### 7.1 Zustand nach dem Einschalten und nach einem Reset (*aus der Schaltung abgelesen, 2026-12-23*)
 
-**Die Speicher der Karte enthalten nach dem Einschalten Zufallswerte, und ein Reset loescht sie nicht.**  Der Emulator ist hier gutmuetiger: er fuellt sie bei Netz-Ein mit festen Werten.
-Ein vergessener Eintrag faellt deshalb im Emulator nicht auf und fuehrt auf der Karte zu Fehlern, die bei jedem Einschalten anders aussehen.
+**Die Speicher der Karte enthalten nach dem Einschalten Zufallswerte, und ein Reset loescht sie nicht.**  Der Emulator ist hier gutmuetiger: er fuellt sie bei Netz-Ein mit festen Werten, ausser mit `--em-zufall SAAT` (a5120emu `main` ab `98299c4f`; gleiche Zahl = gleiche Werte).
+Ein vergessener Eintrag faellt deshalb im Emulator ohne diesen Schalter nicht auf und fuehrt auf der Karte zu Fehlern, die bei jedem Einschalten anders aussehen.
 
 | Baustein | nach Netz-Ein | nach Reset | Emulator bei Netz-Ein |
 |---|---|---|---|
@@ -336,8 +336,8 @@ Schreibt nur die Software RESET16 (Port A9H Bit 4), bleibt B0H stehen.
 7. **Gesperrtes Lesen** liefert einen unbestimmten Wert, vermutlich `FFFFH`; B0H nur in Bit 0 und 1 auswerten.
 8. Die Uhr (U604) hat ohne Batterie ebenfalls keinen gueltigen Inhalt.
 
-**Pruefen:** Der Emulator mit festem Muster kann diese Fehler nicht zeigen.  Ein Test muss die Tabelle vor dem Kernelstart mit Unsinn fuellen (gueltige Eintraege auf falsche Seiten),
-von Hand ueber das Tabellenfenster oder mit einem Schalter im Emulator (*vorgeschlagen, noch nicht gebaut*).
+**Pruefen:** Der Emulator mit festem Muster kann diese Fehler nicht zeigen.  Dafuer `--em-zufall SAAT` benutzen
+(`k1520dbg`, `boot_trace`; Python und Konfigurationstext `em_zufall`) und jeden Kernel mit mehreren Startzahlen starten.
 
 ## 8. Erweiterung: GIDE und RTC auf derselben Karte (Planung 2026-12-18, *Entwurf*)
 

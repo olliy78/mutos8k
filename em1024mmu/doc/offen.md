@@ -41,7 +41,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 Der Emulator v0.4.0 kann das noch nicht (Erweiterung: Plan 61, T2); die Vergleiche N3/N4 liefen mit der alten Gleichung.
 
 Für alles Übrige gilt: die Karte `EM` ist seit v0.4.0 (`--em em1024+mapper`) im Verhalten unverändert, und N3/N4 fanden keine ungeklärte Abweichung zur Schaltung.
-**Aber:** Mapper- und Schutztabelle stehen auf der Karte nach dem Einschalten auf Zufallswerten und überstehen einen Reset; der Emulator zeigt das nicht.  Was der Kernel deshalb tun muss: **`em1024_schaltung.md` 7.1**.
+**Aber:** Mapper- und Schutztabelle stehen auf der Karte nach dem Einschalten auf Zufallswerten und überstehen einen Reset; der Emulator zeigt das nur mit `--em-zufall SAAT` (a5120emu `main` ab `98299c4f`, nicht in v0.4.0). Kernel mit mehreren Startzahlen testen.  Was der Kernel deshalb tun muss: **`em1024_schaltung.md` 7.1**.
 GIDE und Uhr sind noch nicht gegen die Schaltung verglichen (N5).
 
 Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt 8.  Im Emulator entwickelbar, unabhängig von der Platine.
