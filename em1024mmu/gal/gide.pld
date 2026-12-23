@@ -1,7 +1,7 @@
 GAL22V10
 GIDE
-NIOSTB AB0  AB1  AB2  AB3   AB4   AB5  AB6 AB7  NRD     NWR    GND
-NC     NCS0 NCS1 NG2  NIOWR NIORD NG1  LH  SAB1 NGIDERD NRTCCS VCC
+NIOSTB NWR   AB6  AB7  AB3 NRD  AB5 AB4   AB0 AB1     AB2    GND
+NC     NIOWR NCS1 NCS0 NG2 SAB1 LH  NIORD NG1 NGIDERD NRTCCS VCC
 
 ; Block I (GIDE + RTC).  Base D0H; D5H = RTC 72421 (register number on AB8..11); D8H = 16 bit data in two steps (LH).
 ; Clock = end of the I/O strobe; NIOSTB is silent during interrupt acknowledge, so LH cannot toggle there.

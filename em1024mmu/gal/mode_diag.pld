@@ -1,7 +1,7 @@
 GAL22V10
 MODEDIAG
-NDS ST0  ST1   ST2    ST3 M8   A33B3 MO NTRQ8 NBUSAK RESET16 GND
-DGO TREN NA29R NBUSRQ NC  NNVI NC    PH NC    NC     NWAITD  VCC
+NDS ST1    ST2  DGO ST0    ST3 NBUSAK MO A33B3 RESET16 NTRQ8 GND
+M8  NWAITD NNVI NC  NBUSRQ NC  NC     PH NA29R TREN    NC    VCC
 
 ; Block Z (U8001), bring-up version of MODE: step mode instead of the single step counter.  Same pins.
 ; Every change of DGO (latch B0H bit 2) lets the U8001 finish exactly one bus cycle; until the next change it stands in

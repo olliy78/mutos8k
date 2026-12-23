@@ -65,7 +65,9 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | K1520-Steckverbinder 58-polig, X2 Koppelbus (ohne ihn ist die zweite Interruptkette am Steckplatz unterbrochen) | K | 1 |
 | Stiftleisten 2,54 mm für Wickelbrücken: `/INT`, Interruptketten, `/MDI`-`/MDO`, `/MEMDI`, `/BAI`-`/BAO`, `/IODI` | K | etwa 30 Stifte |
 | Messstifte: Masse (2), 5 V, CLK, `/RESET` | K, Z | 5 |
-| Leiterplatte 215 x 170 mm, zweilagig, notfalls mit Drahtbrücken | K | 1 |
+| Leiterplatte 215 x 170 mm, zweilagig | K | 1 |
+| Drahtbrücke W401 auf der Lötseite: Schaltlitze oder Draht 0,5 mm², isoliert, 19 mm (+5 V, U401 Pin 11 nach C721/C746) | Z | 1 |
+| Drahtbrücken W402 und W403, ebenso, 30 und 47 mm (Masse, C702 Pin 2 nach U102 Pin 12 und C720 Pin 2 nach U303 Pin 16) | K | 2 |
 
 ## Beim Beschaffen beachten
 

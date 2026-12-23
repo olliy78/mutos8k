@@ -102,6 +102,14 @@ def test_a_driver_that_stays_on_until_new_data_arrives_is_found():
     assert slow["K-OVL-PIO"].urteil == slow["Z-OVL-BD"].urteil == "NEGATIVE"
 
 
+def test_the_pio_values_hold_for_the_load_of_its_own_data_sheet():
+    """U855D: CL = 100 pF, all others 50 pF.  With 50 pF for the PIO a loaded net costs up to 5 ns more."""
+    mm = {"KD0": 1000.0}
+    good = {e.id: e for e in laufzeit.rechne(daten(), leitungen=mm)}["K-INTA"]
+    bad = {e.id: e for e in laufzeit.rechne(daten(lambda d: d["quellen"]["PIO"].pop("pf")), leitungen=mm)}["K-INTA"]
+    assert bad.arrive - good.arrive == pytest.approx(5.0)
+
+
 def test_assumptions_are_listed():
     namen = {(g, n) for g, n, _, _ in daten().annahmen()}
     assert {("RTC72421", "rd"), ("bus.ata", "data_after_iord"), ("bus.last", "pf_leiter")} <= namen

@@ -11,7 +11,7 @@ Erste vollständig verlegte Anordnung, **kein Fertigungsstand**.  Wird nicht wei
 Offen:
 
 1. Drei Abstandsmeldungen (kleinster Wert 0,147 statt 0,2 mm), alle an einer Stelle: +5 V neben dem unbenutzten Pin 18 der PIO.  28 Pins mit zu wenigen Stegen zur Massefläche.
-2. **Die getauschten Pins stehen noch nicht in der Netzliste, im Schaltplan und in den GAL-Quellen.**  Platine und Schaltplan passen also noch nicht zusammen; Simulation und
-   Laufzeitrechnung gelten für den Stand ohne Tausch.
+2. **Nicht fertigen: 13 Eingänge, die an GND oder +5 V gehören, haben keinen Anschluss** (`../../doc/layout_verfahren.md` Abschnitt 5; `anordnung.json` ist berichtigt, die Platine nicht).
+   Die Pins passen außerdem nicht zum Schaltplan, der jetzt den Stand von `../layout170/` hat.
 3. Die Stecker und LEDs der Rückkante sitzen hier noch wie vor der Vorgabe „Gehäuse dürfen überstehen" (`../../doc/konzept_v2.md` Abschnitt 7).
 4. Footprint von X4 vorläufig, siehe `../README.md`.

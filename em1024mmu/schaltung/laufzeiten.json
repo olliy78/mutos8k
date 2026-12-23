@@ -75,8 +75,9 @@
   "PIO": {
    "hersteller": "veb mikroelektronik",
    "dokument": "U855D data sheet (a5120emu doc/trascripted/PIO_U855D.md, transcription)",
-   "stelle": "10.2 dynamic values",
-   "url": ""
+   "stelle": "10.2 dynamic values, CL=100pF",
+   "url": "",
+   "pf": 100
   },
   "U8001": {
    "hersteller": "veb mikroelektronik / Zilog values",
@@ -669,6 +670,16 @@
     "wert": 50,
     "quelle": "ANNAHME",
     "notiz": "load of the data sheet values"
+   },
+   "pf_je_mm": {
+    "wert": 0.08,
+    "quelle": "ANNAHME",
+    "notiz": "0.25 mm trace, 1.6 mm board, broken ground plane; used with --leitungen instead of pf_leiter"
+   },
+   "ns_je_mm": {
+    "wert": 0.007,
+    "quelle": "ANNAHME",
+    "notiz": "signal speed on the board, used with --leitungen"
    },
    "ns_je_pf": {
     "wert": 0.1,

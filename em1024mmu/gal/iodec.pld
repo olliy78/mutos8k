@@ -1,7 +1,7 @@
 GAL22V10
 IODEC
-NIOSTB AB0    AB1   AB2   AB3   AB4   AB5   AB6   AB7    NRD    NWR  GND
-NIODI  NCSPIO NWR36 NWR34 NRD35 NWR22 NRD22 NWRB0 NRDB0  CARDIO NRDY VCC
+NIODI AB6    NWR   AB5   NIOSTB AB1   AB3   AB2   AB7   NRD  AB0    GND
+AB4   NCSPIO NRD35 NWR36 NRD22  NWR34 NRDB0 NWRB0 NWR22 NRDY CARDIO VCC
 
 ; Block K (always fitted).  I/O decoder of the K1520 side: ports A8H..AFH and B0H (other bases: gal.py --em, --latch).
 ; Names: leading N = active low.  NIOSTB comes from KCTL (IORQ without M1, qualified with RD or WR).

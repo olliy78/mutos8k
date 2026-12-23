@@ -1,6 +1,6 @@
 # EM1024/MMU: Schaltplan (KiCad 9)
 
-Stand: 2026-12-22, **Entwurf 0.1**, noch kein Layout.  Öffnen: `em1024mmu.kicad_pro`.
+Stand: 2026-12-23, **Entwurf 0.1**.  Platine: [`layout170/`](layout170/README.md), Verfahren: [`../doc/layout_verfahren.md`](../doc/layout_verfahren.md).  Öffnen: `em1024mmu.kicad_pro`.
 
 **Nicht von Hand ändern.**  Alle Dateien hier außer dieser erzeugt `python3 -I tools/em1024/schaltplan.py schreiben` aus der Netzliste [`../schaltung/em1024mmu.net`](../schaltung/em1024mmu.net)
 (KiCad-Format, einzige Quelle der Schaltung) und den Plätzen der Bausteine in `../schaltung/anordnung.json`; die Leitungen legt `tools/em1024/leitweg.py`.
@@ -22,9 +22,12 @@ aller Schaltkreise stehen mit ihren Kondensatoren auf Blatt `power`.  Nur dort s
 
 Die Eigenschaft `Block` (K, Z, I) nennt den Bestückungsblock.
 
+Die Platine hat gleichwertige Pins getauscht (`tools/em1024/tausch.py`).  Treiber, Register und RAMs sind deshalb in der Reihenfolge der **Signale** gezeichnet, nicht der Pinnummern;
+ein getauschter Baustein hat ein eigenes Symbol (`74x245_U103`).
+
 ## Prüfungen
 
-| Prüfung | Ergebnis 2026-12-22 |
+| Prüfung | Ergebnis 2026-12-23 |
 |---|---|
 | KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
 | von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 172 Teile, 310 Netze, gleich |
@@ -46,7 +49,7 @@ Die Simulation rechnet ohne echte Laufzeiten.  Das PIO-Modell ist vereinfacht (k
 KiCad liefert keinen.  Fertig gibt es ihn in <https://github.com/boert/RFT-kicad-library> (Steckerleiste 304-58 TGL 29331/03).  Dort steht **keine Lizenz**, deshalb liegt hier ein
 eigenes Footprint `em1024.pretty/EFS_304-58_TGL29331-03` mit denselben Maßen: Raster 2,5 mm, Reihen a und c im Abstand 5 mm, Befestigungslöcher 2,7 mm im Abstand 82,5 mm, Bohrung 1,0 mm.
 Die TGL-Zeichnung selbst war nicht zu bekommen.  An der Originalkarte nachgemessen (2026-12-22): Lochabstand 82,5, Loch bis Steckkante 5, Loch bis zum ersten und letzten Stift 6,25 mm; das Footprint stimmt darin überein.
-Ebenfalls gemessen: Loch bis zur ersten Stiftreihe 7,5, Reihenabstand 5, Stiftdicke 0,7 mm.  Reihe A liegt näher am Steckergesicht (TGL 37271/01 Bild 12); Gegenprobe mit dem Durchgangsprüfer vor der Bestellung: `../doc/konzept_v2.md` Abschnitt 7.
+Ebenfalls gemessen: Loch bis zur ersten Stiftreihe 7,5, Reihenabstand 5, Stiftdicke 0,7 mm.  Reihe A liegt näher am Steckergesicht (TGL 37271/01 Bild 12); vom Inhaber bestätigt.
 
 ## Beim Schaltplan entschieden
 
@@ -58,7 +61,4 @@ Ebenfalls gemessen: Loch bis zur ersten Stiftreihe 7,5, Reihenabstand 5, Stiftdi
 
 ## Offen
 
-1. JP109: `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen (Handbuch und Schaltplan widersprechen sich).
-2. Batteriehalter: Footprint ist Keystone 103 (bedrahtet, liegend); der in `bom.md` genannte Halter ist nicht dagegen geprüft.
-3. Footprint des Laufwerksanschlusses X4 (`TE_171826-4`) ist vorläufig: vor dem Layout nach der Zeichnung des Herstellers berichtigen.
-4. Laufzeiten, `RDY` bei GIDE und `/IORQ`-Verlängerung wie `../doc/konzept_v2.md` Abschnitt 6.
+Siehe [`../doc/offen.md`](../doc/offen.md).  Den Schaltplan betreffen dort JP109, der Batteriehalter und Stift 1 von X4.
