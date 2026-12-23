@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Error injection for the shadow run (emulator, doc/design/53 §9): does it notice a spoiled board?
+"""Error injection for the shadow run (emulator, doc/design/53 section 9): does it notice a spoiled board?
 
   schattenprobe.py [--anzahl N] [--saat S] [--parallel P]
 
@@ -23,7 +23,7 @@ import emu  # noqa: E402
 import gleich  # noqa: E402
 import netzliste  # noqa: E402
 
-PROGRAMME = ("em_netz_schatten_em16", "em_netz_schatten_mapper", "em_netz_schatten_em", "em_netz_mapperprogramm")
+PROGRAMME = ("em_netz_schatten_em16", "em_netz_schatten_mapper", "em_netz_schatten_em", "em_netz_mapperprogramm", "em_netz_gide")
 
 
 def link_zeilen(build):

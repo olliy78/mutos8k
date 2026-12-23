@@ -1,0 +1,3857 @@
+	TITLE	'EMTEST - diagnostic of the EM1024/MMU board'
+	.Z80
+;
+; emtest.mac - diagnostic program under CP/A (U880) for building the
+; EM1024/MMU board and its variants (em1024mmu/doc/konzept_v2.md).
+;
+;   EMTEST [RAM|GIDE|Z8001|EM256|VOLL] [1..10|A|D|E|S n] [/N] [/S]
+;
+;   1..10  one build stage     A  all stages of the variant   D  endurance run
+;   E      detect              S  step mode (mode_diag.jed), program 1..6
+;   /N     no questions, no page stops     /S  short memory tests
+;
+; The logic of the card is defined by em1024mmu/gal/*.pld and the netlist
+; em1024mmu/schaltung/em1024mmu.net.  The U8001 side is src/fwmain.s (automatic
+; tests) and src/st*.s (step programs); build.py embeds them.
+;
+; Memory use of the U880: the program stays below 7000H, the card window is
+; 7000H..AFFFH (pages 7..A; cell offset 0..3FFFH of a 16 KB quadrant:
+; 8000H = 0000H, 9000H = 1000H, A000H = 2000H, 7000H = 3000H).
+;
+; M80 keeps only 6 characters of a symbol in the object file, so labels are
+; short.
+;
+BDOS	EQU	0005H
+
+PA	EQU	0A8H		; PIO port A data (all inputs)
+PB	EQU	0A9H		; PIO port B data
+PAC	EQU	0AAH		; PIO port A control
+PBC	EQU	0ABH		; PIO port B control
+ST8	EQU	0ACH		; status-8 A36 (write)
+VEK	EQU	0ADH		; vector A34 (write -> VI)
+ST16	EQU	0AEH		; status-16 A35 (read)
+ATT	EQU	0AFH		; attribute memory A22 (page = B with OUT (C),A)
+LATCH	EQU	0B0H		; segment bits 2,3 / DGO / test LED
+RTCP	EQU	0D5H		; RTC, register number on AB8..11
+IDED	EQU	0D8H		; IDE data (two accesses: low, high)
+IDEER	EQU	0D9H
+IDESC	EQU	0DAH
+IDESN	EQU	0DBH
+IDECL	EQU	0DCH
+IDECH	EQU	0DDH
+IDEDH	EQU	0DEH
+IDEST	EQU	0DFH
+
+PSG	EQU	03H		; port B: SG0P, SG1P
+PNRAM	EQU	04H		; /RAMEN
+PNSTP	EQU	08H		; /STOP
+PRES	EQU	10H		; RESET16
+PNTRQ	EQU	20H		; /TRQ8
+PIDLE	EQU	PNSTP+PRES+PNTRQ+PNRAM
+PWIN	EQU	PNSTP+PRES+PNTRQ
+PRUN	EQU	PNSTP+PNTRQ+PNRAM
+PREQ	EQU	PNSTP+PNRAM
+
+LDGO	EQU	04H		; latch B0H
+LLED	EQU	80H
+
+ATTOFF	EQU	07H		; page off
+ATTQ0	EQU	0CH		; page on, writable, quadrant 0
+
+MB	EQU	9800H		; mailbox (cell 1800H of segment 0)
+FWB	EQU	8000H		; cell 0 of segment 0
+PAGLEN	EQU	22
+
+; variants
+VRAM	EQU	0
+VGIDE	EQU	1
+VZ8	EQU	2
+V256	EQU	3
+VVOLL	EQU	4
+
+; =============================================================================
+START:	LD	(OLDSP),SP
+	LD	SP,STACK
+	LD	DE,MBAN
+	CALL	PUTS
+	LD	HL,(0006H)	; the card window must lie below the BDOS
+	LD	A,H
+	CP	0B0H
+	JP	C,NOTPA
+	CALL	PARSE
+	CALL	PINIT
+	LD	A,(VAR)
+	CP	0FFH
+	JR	NZ,ST1
+	CALL	ASKVAR
+ST1:	CALL	SETVAR
+	LD	A,(CMD)
+	OR	A
+	JP	Z,MENU
+	CALL	DOCMD
+	JP	EXIT
+
+NOTPA:	LD	DE,MNOTPA
+	CALL	PUTS
+EXIT:	CALL	CLEAN
+	LD	DE,MEND
+	CALL	PUTS
+	LD	SP,(OLDSP)
+	RET
+
+; -----------------------------------------------------------------------------
+; command line
+; -----------------------------------------------------------------------------
+PARSE:	LD	HL,0080H
+	LD	B,(HL)		; length
+	INC	HL
+PA1:	CALL	TOKEN		; -> TOK, B = rest
+	LD	A,(TOKN)
+	OR	A
+	RET	Z
+	PUSH	HL
+	PUSH	BC
+	CALL	PATOK
+	POP	BC
+	POP	HL
+	JR	PA1
+
+TOKEN:	XOR	A
+	LD	(TOKN),A
+	LD	DE,TOK
+	LD	C,7
+	LD	A,0
+	LD	(TOK),A
+TK1:	LD	A,B
+	OR	A
+	RET	Z
+	LD	A,(HL)
+	CP	' '
+	JR	NZ,TK2
+	INC	HL
+	DEC	B
+	JR	TK1
+TK2:	LD	A,B
+	OR	A
+	RET	Z
+	LD	A,(HL)
+	CP	' '
+	RET	Z
+	INC	HL
+	DEC	B
+	DEC	C
+	JR	Z,TK2B
+	LD	(DE),A
+	INC	DE
+	LD	A,(TOKN)
+	INC	A
+	LD	(TOKN),A
+	JR	TK2
+TK2B:	INC	C
+	JR	TK2
+
+PATOK:	LD	A,(TOK)
+	CP	'/'
+	JR	NZ,PT2
+	LD	A,(TOK+1)
+	CP	'N'
+	JR	NZ,PT1
+	LD	A,1
+	LD	(QUIET),A
+	RET
+PT1:	CP	'S'
+	JP	NZ,USAGE
+	LD	A,1
+	LD	(FAST),A
+	RET
+PT2:	LD	A,(CMD)		; "S n": the program number follows
+	CP	'S'
+	JR	NZ,PT3
+	LD	A,(TOK)
+	SUB	'0'
+	LD	(SNUM),A
+	RET
+PT3:	LD	A,(TOKN)
+	CP	1
+	JR	NZ,PT5
+	LD	A,(TOK)
+	CP	'A'
+	JR	Z,PT4
+	CP	'D'
+	JR	Z,PT4
+	CP	'E'
+	JR	Z,PT4
+	CP	'S'
+	JR	Z,PT4
+	SUB	'1'
+	CP	9
+	JP	NC,USAGE
+	INC	A
+	LD	(SNUM),A
+	LD	A,'1'
+PT4:	LD	(CMD),A
+	RET
+PT5:	LD	A,(TOK)
+	CP	'1'
+	JR	NZ,PT6
+	LD	A,(TOK+1)
+	CP	'0'
+	JP	NZ,USAGE
+	LD	A,10
+	LD	(SNUM),A
+	LD	A,'1'
+	LD	(CMD),A
+	RET
+PT6:	LD	B,VRAM		; variant names, distinguished by the first two letters
+	CP	'R'
+	JR	Z,PT7
+	LD	B,VGIDE
+	CP	'G'
+	JR	Z,PT7
+	LD	B,VZ8
+	CP	'Z'
+	JR	Z,PT7
+	LD	B,V256
+	CP	'E'
+	JR	Z,PT7
+	LD	B,VVOLL
+	CP	'V'
+	JP	NZ,USAGE
+PT7:	LD	A,B
+	LD	(VAR),A
+	RET
+
+USAGE:	LD	DE,MUSAGE
+	CALL	PUTS
+	JP	EXIT
+
+ASKVAR:	LD	DE,MVASK
+	CALL	PUTS
+AV1:	CALL	GETKEY
+	SUB	'1'
+	CP	5
+	JR	NC,AV1
+	LD	(VAR),A
+	JP	CRLF
+
+; flags of the variant (VAR) -> HASCPU, HASMAP, HASIDE, NSEG, STAGES
+SETVAR:	LD	A,(VAR)
+	LD	E,A
+	LD	D,0
+	LD	L,A
+	LD	H,0
+	ADD	HL,HL
+	ADD	HL,HL
+	ADD	HL,HL
+	LD	BC,VTAB
+	ADD	HL,BC
+	LD	DE,HASCPU
+	LD	BC,8
+	LDIR
+	RET
+;	HASCPU HASMAP HASIDE NSEG  stage mask (bit n-1)  name index
+VTAB:	DB	0,0,0,16
+	DW	000FH,VN0
+	DB	0,0,1,16
+	DW	001FH,VN1
+	DB	1,1,0,16
+	DW	03EFH,VN2
+	DB	1,0,0,4
+	DW	00EFH,VN3
+	DB	1,1,1,16
+	DW	03FFH,VN4
+
+; -----------------------------------------------------------------------------
+; menu
+; -----------------------------------------------------------------------------
+MENU:	CALL	CLEAN
+	XOR	A
+	LD	(LINES),A
+	LD	DE,MMENU1
+	CALL	PUTS
+	LD	DE,(VNAME)
+	CALL	PUTS
+	LD	DE,MMENU2
+	CALL	PUTS
+	CALL	GETKEY
+	CALL	UPPER
+	PUSH	AF
+	CALL	PUTC
+	CALL	CRLF
+	XOR	A
+	LD	(LINES),A
+	POP	AF
+	CP	'Q'
+	JP	Z,EXIT
+	CP	'V'
+	JR	NZ,MN1
+	CALL	ASKVAR
+	CALL	SETVAR
+	JR	MENU
+MN1:	CP	'O'
+	JR	NZ,MN2
+	CALL	SCOPE
+	JR	MENU
+MN2:	CP	'0'		; 0 = stage 10
+	JR	NZ,MN3
+	LD	A,10
+	JR	MN4
+MN3:	CP	'1'
+	JR	C,MN5
+	CP	':'
+	JR	NC,MN5
+	SUB	'0'
+MN4:	LD	(SNUM),A
+	LD	A,'1'
+	LD	(CMD),A
+	JR	MN7
+MN5:	CP	'S'
+	JR	NZ,MN6
+	LD	(CMD),A
+	LD	DE,MSASK
+	CALL	PUTS
+	CALL	GETKEY
+	SUB	'0'
+	LD	(SNUM),A
+	CALL	CRLF
+	JR	MN7
+MN6:	CP	'A'
+	JR	Z,MN6A
+	CP	'D'
+	JR	Z,MN6A
+	CP	'E'
+	JP	NZ,MENU
+MN6A:	LD	(CMD),A
+MN7:	CALL	DOCMD
+	LD	DE,MKEY
+	CALL	PUTS
+	CALL	GETKEY
+	CALL	CRLF
+	JP	MENU
+
+DOCMD:	LD	A,(CMD)
+	CP	'1'
+	JP	Z,ONE
+	CP	'A'
+	JP	Z,ALL
+	CP	'D'
+	JP	Z,ENDUR
+	CP	'E'
+	JP	Z,DETECT
+	CP	'S'
+	JP	Z,STEPM
+	RET
+
+; -----------------------------------------------------------------------------
+; stage dispatcher
+; -----------------------------------------------------------------------------
+; A = stage 1..10.  Z = the variant has it.
+INVAR:	LD	B,A
+	LD	HL,(STAGES)
+IV1:	DEC	B
+	JR	Z,IV2
+	SRL	H
+	RR	L
+	JR	IV1
+IV2:	BIT	0,L
+	JR	Z,IV3
+	XOR	A
+	RET
+IV3:	OR	0FFH
+	RET
+
+; RUNSTG - run stage (SNUM).  A = 0 ok, 1 failed (NZ).
+RUNSTG:	LD	(STGSP),SP
+	CALL	HDR
+	LD	A,(SNUM)
+	DEC	A
+	ADD	A,A
+	LD	E,A
+	LD	D,0
+	LD	HL,SGTAB
+	ADD	HL,DE
+	LD	A,(HL)
+	INC	HL
+	LD	H,(HL)
+	LD	L,A
+	LD	DE,RS9
+	PUSH	DE
+	JP	(HL)
+RS9:	CALL	CLEAN
+	XOR	A
+	RET
+SGTAB:	DW	STG1,STG2,STG3,STG4,STG5,STG6,STG7,STG8,STG9,STG10
+
+HDR:	LD	DE,MSTG
+	CALL	PUTS
+	LD	A,(SNUM)
+	LD	L,A
+	LD	H,0
+	CALL	PDEC
+	LD	A,' '
+	CALL	PUTC
+	LD	A,(SNUM)
+	DEC	A
+	ADD	A,A
+	LD	E,A
+	LD	D,0
+	LD	HL,SNTAB
+	ADD	HL,DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	CALL	PUTS
+	JP	CRLF
+
+ONE:	LD	A,(SNUM)
+	CALL	INVAR
+	JR	NZ,ONE2
+	CALL	CONFRM
+	RET	NZ
+	CALL	RUNSTG
+	LD	DE,MSOK
+	JR	Z,ONE1
+	LD	DE,MSFAIL
+ONE1:	JP	PUTS
+ONE2:	LD	DE,MNOTIN
+	JP	PUTS
+
+; destroying the memory: ask once.  NZ = refused.
+CONFRM:	LD	A,(SNUM)
+	CP	4
+	JR	Z,CF1
+	CP	7
+	JR	C,CF2
+CF1:	LD	A,(QUIET)
+	OR	A
+	JR	NZ,CF2
+	LD	A,(OKDEST)
+	OR	A
+	JR	NZ,CF2
+	LD	DE,MDEST
+	CALL	PUTS
+	CALL	GETKEY
+	CALL	UPPER
+	PUSH	AF
+	CALL	PUTC
+	CALL	CRLF
+	POP	AF
+	CP	'J'
+	RET	NZ
+	LD	A,1
+	LD	(OKDEST),A
+CF2:	XOR	A
+	RET
+
+ALL:	LD	A,4
+	LD	(SNUM),A
+	CALL	CONFRM
+	RET	NZ
+	LD	A,1
+	LD	(SNUM),A
+AL1:	LD	A,(SNUM)
+	CALL	INVAR
+	JR	NZ,AL2
+	CALL	RUNSTG
+	JR	NZ,AL9
+AL2:	LD	HL,SNUM
+	INC	(HL)
+	LD	A,(HL)
+	CP	11
+	JR	C,AL1
+	LD	DE,MAOK
+	CALL	PUTS
+	LD	DE,(VNAME)
+	CALL	PUTS
+	LD	HL,(SKIPS)
+	LD	DE,MASKIP
+	LD	A,H
+	OR	L
+	JR	Z,AL3
+	CALL	PUTS
+	LD	HL,(SKIPS)
+	CALL	PDEC
+AL3:	JP	CRLF
+AL9:	LD	DE,MAFAIL
+	CALL	PUTS
+	LD	A,(SNUM)
+	LD	L,A
+	LD	H,0
+	CALL	PDEC
+	JP	CRLF
+
+; endurance: all stages of the variant without questions until a key is hit
+ENDUR:	LD	A,4
+	LD	(SNUM),A
+	CALL	CONFRM
+	RET	NZ
+	LD	A,(QUIET)
+	LD	(OLDQ),A
+	LD	A,1
+	LD	(QUIET),A
+	LD	HL,0
+	LD	(PASS),HL
+	LD	(ERRS),HL
+EN1:	LD	A,1
+	LD	(SNUM),A
+EN2:	LD	A,(SNUM)
+	CALL	INVAR
+	JR	NZ,EN3
+	CALL	RUNSTG
+	JR	Z,EN3
+	LD	HL,(ERRS)
+	INC	HL
+	LD	(ERRS),HL
+EN3:	CALL	POLL
+	OR	A
+	JR	NZ,EN9
+	LD	HL,SNUM
+	INC	(HL)
+	LD	A,(HL)
+	CP	11
+	JR	C,EN2
+	LD	HL,(PASS)
+	INC	HL
+	LD	(PASS),HL
+	CALL	ENSUM
+	JR	EN1
+EN9:	LD	A,(OLDQ)
+	LD	(QUIET),A
+	LD	DE,MDEND
+	CALL	PUTS
+ENSUM:	LD	DE,MPASS
+	CALL	PUTS
+	LD	HL,(PASS)
+	CALL	PDEC
+	LD	DE,MERRS
+	CALL	PUTS
+	LD	HL,(ERRS)
+	CALL	PDEC
+	JP	CRLF
+
+; =============================================================================
+; failure handling
+; =============================================================================
+; FAILV - a value differs: expected/found/place in ESOLL, EIST, ESEG:EOFF;
+;         DE = suspected parts.  Ends the stage.
+FAILV:	PUSH	DE
+	LD	DE,MFEHL
+	CALL	PUTS
+	LD	DE,MSOLL
+	CALL	PUTS
+	LD	HL,(ESOLL)
+	CALL	PHEX4
+	LD	DE,MIST
+	CALL	PUTS
+	LD	HL,(EIST)
+	CALL	PHEX4
+	LD	DE,MBITS
+	CALL	PUTS
+	LD	HL,(ESOLL)
+	LD	DE,(EIST)
+	LD	A,H
+	XOR	D
+	LD	H,A
+	LD	A,L
+	XOR	E
+	LD	L,A
+	CALL	PHEX4
+	LD	DE,MBEI
+	CALL	PUTS
+	LD	A,(ESEG)
+	CALL	PHEX2
+	LD	A,':'
+	CALL	PUTC
+	LD	HL,(EOFF)
+	CALL	PHEX4
+	CALL	CRLF
+	JR	FAILS
+; FAILM - DE = suspected parts, no values
+FAILM:	PUSH	DE
+	LD	DE,MFEHL
+	CALL	PUTS
+FAILS:	LD	DE,MVERD
+	CALL	PUTS
+	POP	DE
+	CALL	PUTS
+	CALL	CRLF
+	CALL	CLEAN
+	LD	SP,(STGSP)
+	LD	A,1
+	OR	A
+	RET
+
+; CHKA - A = found, E = expected; place preset in EOFF; HL = suspect text
+CHKA:	CP	E
+	RET	Z
+	LD	(EIST),A
+	LD	A,E
+	LD	(ESOLL),A
+	XOR	A
+	LD	(EIST+1),A
+	LD	(ESOLL+1),A
+	EX	DE,HL
+	JP	FAILV
+; CHKW - HL = found, DE = expected, BC = suspect text
+CHKW:	LD	(EIST),HL
+	LD	(ESOLL),DE
+	OR	A
+	SBC	HL,DE
+	RET	Z
+	LD	D,B
+	LD	E,C
+	JP	FAILV
+
+NOLOC:	LD	HL,0
+	LD	(EOFF),HL
+	XOR	A
+	LD	(ESEG),A
+	RET
+
+; step title / result
+STEP:	CALL	PUTS		; DE = title
+	RET
+OKAY:	LD	DE,MOK
+	JP	PUTS
+
+; ASK - DE = question.  J = ok, N = failure (stage ends), U = not checked.
+ASK:	CALL	PUTS
+	LD	A,(QUIET)
+	OR	A
+	JR	NZ,ASK8
+	LD	DE,MJNU
+	CALL	PUTS
+ASK1:	CALL	GETKEY
+	CALL	UPPER
+	CP	'J'
+	JR	Z,ASK7
+	CP	'U'
+	JR	Z,ASK8
+	CP	'N'
+	JR	NZ,ASK1
+	CALL	PUTC
+	CALL	CRLF
+	LD	DE,MVLED
+	JP	FAILM
+ASK7:	CALL	PUTC
+	CALL	CRLF
+	RET
+ASK8:	LD	HL,(SKIPS)
+	INC	HL
+	LD	(SKIPS),HL
+	LD	DE,MNG
+	JP	PUTS
+
+; =============================================================================
+; PIO, latch, window
+; =============================================================================
+PINIT:	LD	A,PIDLE		; output register first: RESET16 must not fall
+	CALL	SETPB
+	LD	A,0CFH		; port B: bit control
+	OUT	(PBC),A
+	LD	A,80H		; B7 (/PE) input
+	OUT	(PBC),A
+	LD	A,07H		; no interrupt
+	OUT	(PBC),A
+	LD	A,PIDLE
+	OUT	(PB),A
+	LD	A,0CFH		; port A: bit control, all inputs
+	OUT	(PAC),A
+	LD	A,0FFH
+	OUT	(PAC),A
+	LD	A,07H
+	OUT	(PAC),A
+	RET
+
+SETPB:	LD	(PBV),A
+	OUT	(PB),A
+	RET
+
+SETL:	LD	(LATV),A
+	OUT	(LATCH),A
+	RET
+
+; all pages off
+PGOFF:	LD	BC,ATT
+PG1:	LD	A,ATTOFF
+	OUT	(C),A
+	LD	A,B
+	ADD	A,10H
+	LD	B,A
+	JR	NC,PG1
+	LD	A,0FFH
+	LD	(CURQ),A
+	RET
+
+; A = quadrant 0..3: pages 7..A show it, /RAMEN = 0
+WINON:	LD	(CURQ),A
+	ADD	A,A
+	ADD	A,A
+	LD	E,A
+	LD	A,ATTQ0
+	SUB	E
+	LD	BC,7000H+ATT
+	LD	E,4
+WO1:	OUT	(C),A
+	PUSH	AF
+	LD	A,B
+	ADD	A,10H
+	LD	B,A
+	POP	AF
+	DEC	E
+	JR	NZ,WO1
+	LD	A,(PBV)
+	AND	0FFH-PNRAM
+	JP	SETPB
+
+WINOFF:	CALL	PGOFF
+	LD	A,(PBV)
+	OR	PNRAM
+	JP	SETPB
+
+; A = segment 0..15: SG0P/SG1P (PIO) and SG2P/SG3P (latch B0H)
+SEL:	LD	(CURSEG),A
+	PUSH	BC
+	LD	B,A
+	AND	PSG
+	LD	C,A
+	LD	A,(PBV)
+	AND	0FFH-PSG
+	OR	C
+	CALL	SETPB
+	LD	A,(NSEG)
+	CP	16
+	JR	NZ,SEL9
+	LD	A,B
+	RRCA
+	RRCA
+	AND	PSG
+	LD	C,A
+	LD	A,(LATV)
+	AND	0FFH-PSG
+	OR	C
+	CALL	SETL
+SEL9:	POP	BC
+	RET
+
+; HL = offset in the segment -> HL = window address (quadrant switched)
+CELL:	LD	A,H
+	RLCA
+	RLCA
+	AND	3
+	PUSH	BC
+	PUSH	DE
+	LD	B,A
+	LD	A,(CURQ)
+	CP	B
+	JR	Z,CE1
+	LD	A,B
+	CALL	WINON
+CE1:	LD	A,H
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	AND	3
+	LD	E,A
+	LD	D,0
+	PUSH	HL
+	LD	HL,CBASE
+	ADD	HL,DE
+	LD	B,(HL)
+	POP	HL
+	LD	A,H
+	AND	0FH
+	OR	B
+	LD	H,A
+	POP	DE
+	POP	BC
+	RET
+CBASE:	DB	80H,90H,0A0H,70H
+
+; CLEAN - quiet state: U8001 in reset, no PIO interrupt, pages off, latch 0
+CLEAN:	LD	A,07H
+	OUT	(PAC),A
+	LD	A,PIDLE
+	CALL	SETPB
+	CALL	VFREE
+	CALL	PGOFF
+	XOR	A
+	JP	SETL
+
+; =============================================================================
+; interrupt vector of the PIO
+; =============================================================================
+; free entry (0000) in the table at I*256, searched from the top.  NZ = none.
+VFIND:	LD	A,I
+	LD	H,A
+	LD	L,0FEH
+	LD	B,128
+VF1:	LD	A,(HL)
+	INC	HL
+	OR	(HL)
+	DEC	HL
+	JR	Z,VF2
+	DEC	L
+	DEC	L
+	DJNZ	VF1
+	OR	0FFH
+	RET
+VF2:	LD	A,L
+	LD	(VECT),A
+	LD	(VECTAD),HL
+	DI
+	LD	DE,ISR
+	LD	(HL),E
+	INC	HL
+	LD	(HL),D
+	EI
+	XOR	A
+	RET
+
+VFREE:	LD	HL,(VECTAD)
+	LD	A,H
+	OR	L
+	RET	Z
+	DI
+	LD	(HL),0
+	INC	HL
+	LD	(HL),0
+	EI
+	LD	HL,0
+	LD	(VECTAD),HL
+	RET
+
+ISR:	PUSH	AF
+	PUSH	HL
+	IN	A,(PA)
+	LD	(ISRPA),A
+	LD	HL,ISRCNT
+	INC	(HL)
+	LD	A,07H		; one interrupt per arming
+	OUT	(PAC),A
+	POP	HL
+	POP	AF
+	EI
+	RETI
+
+; wait (about 0.3 s) until ISRCNT = E.  NZ = not reached.
+WISR:	LD	BC,4000H
+WI1:	LD	A,(ISRCNT)
+	CP	E
+	RET	Z
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,WI1
+	OR	0FFH
+	RET
+
+; =============================================================================
+; stage 1: port decoder, data driver A11, latch B0H, read back, test LED
+; =============================================================================
+STG1:	CALL	NOLOC
+	XOR	A
+	CALL	SETL
+	LD	A,(VAR)
+	CP	V256
+	JR	NZ,S10
+	IN	A,(LATCH)
+	CP	0FFH
+	JR	NZ,S10
+	LD	DE,M1NOB0
+	JP	PUTS
+S10:	LD	DE,M11
+	CALL	STEP
+	IN	A,(LATCH)
+	LD	E,0F8H		; 7..4 open (1), /SEGT = 1, segment bits 0
+	LD	HL,V1RD
+	AND	0FBH		; bit 2 = /WAIT, step 1.3
+	CALL	CHKA
+	CALL	OKAY
+
+	LD	DE,M12
+	CALL	STEP
+	LD	D,0
+S12:	LD	A,D
+	CALL	SETL
+	IN	A,(LATCH)
+	AND	0FBH
+	PUSH	AF
+	LD	A,D
+	OR	0F8H
+	LD	E,A
+	POP	AF
+	LD	HL,V1LAT
+	PUSH	DE
+	CALL	CHKA
+	POP	DE
+	LD	A,D		; again with the other latch bits set
+	OR	0F8H
+	CALL	SETL
+	IN	A,(LATCH)
+	AND	0FBH
+	LD	HL,V1LAT
+	PUSH	DE
+	CALL	CHKA
+	POP	DE
+	INC	D
+	LD	A,D
+	CP	4
+	JR	C,S12
+	XOR	A
+	CALL	SETL
+	CALL	OKAY
+
+	CALL	MODEID
+
+	LD	DE,M14
+	CALL	STEP
+	LD	A,LLED
+	CALL	SETL
+	LD	DE,M14A
+	CALL	ASK
+	XOR	A
+	CALL	SETL
+	LD	DE,M14B
+	JP	ASK
+
+; which program is in the socket MODE?  B0H bit 2 reads /WAIT.
+MODEID:	LD	DE,M13
+	CALL	STEP
+	CALL	MODERD		; -> A = 0 mode, 1 mode_diag, 2 stuck
+	CP	2
+	JR	Z,MI8
+	OR	A
+	JR	Z,MI1
+	LD	A,(HASCPU)
+	OR	A
+	JR	Z,MI8
+	LD	DE,M13D
+	JP	PUTS
+MI1:	LD	A,(HASCPU)
+	OR	A
+	LD	DE,M13M
+	JP	NZ,PUTS
+	JP	OKAY
+MI8:	LD	DE,V1WAIT
+	JP	FAILM
+
+; A = 0: /WAIT reads 1 with DGO = 0 and 1 (mode.jed, or no MODE socket);
+;     1: it follows DGO (mode_diag.jed); 2: always 0
+MODERD:	XOR	A
+	CALL	SETL
+	CALL	DELAY
+	IN	A,(LATCH)
+	AND	LDGO
+	LD	B,A
+	LD	A,LDGO
+	CALL	SETL
+	CALL	DELAY
+	IN	A,(LATCH)
+	AND	LDGO
+	LD	C,A
+	XOR	A
+	CALL	SETL
+	LD	A,B
+	AND	C
+	JR	NZ,MR1
+	LD	A,B
+	OR	C
+	JR	NZ,MR2
+	LD	A,2
+	LD	(DIAG),A
+	RET
+MR1:	XOR	A
+	LD	(DIAG),A
+	RET
+MR2:	LD	A,1
+	LD	(DIAG),A
+	RET
+
+DELAY:	PUSH	BC
+	LD	B,40
+DL1:	DJNZ	DL1
+	POP	BC
+	RET
+
+; =============================================================================
+; stage 2: PIO
+; =============================================================================
+STG2:	CALL	NOLOC
+	CALL	PINIT
+	CALL	PGOFF
+	LD	DE,M21
+	CALL	STEP
+	LD	HL,PBPAT
+S21:	LD	A,(HL)
+	CP	0FFH
+	JR	Z,S22
+	INC	HL
+	OUT	(PB),A
+	LD	E,A
+	SET	7,E		; /PE pulled high
+	IN	A,(PB)
+	PUSH	HL
+	LD	HL,V2PB
+	CALL	CHKA
+	POP	HL
+	JR	S21
+PBPAT:	DB	10H,11H,12H,14H,18H,30H,50H,7FH,15H,3AH,PIDLE,0FFH
+S22:	LD	A,PIDLE
+	CALL	SETPB
+	CALL	OKAY
+
+	LD	DE,M22
+	CALL	STEP
+	LD	A,(HASCPU)
+	OR	A
+	JR	Z,S22A
+	IN	A,(PA)		; U8001 in reset: A33 = 0, no VI, 8 bit mode
+	AND	0DFH		; N/S is undefined in reset
+	LD	E,48H
+	LD	HL,V2PA
+	CALL	CHKA
+	JR	S23
+S22A:	IN	A,(PA)		; no block Z: bits 0..3 have no source
+	AND	0F0H
+	LD	E,40H
+	LD	HL,V2PAR
+	CALL	CHKA
+S23:	CALL	OKAY
+
+	LD	DE,M23
+	CALL	STEP
+	XOR	A
+	LD	(ISRCNT),A
+	CALL	VFIND
+	JR	Z,S23A
+	LD	DE,MNOVEC
+	CALL	PUTS
+	JR	S24
+S23A:	LD	A,(VECT)
+	OUT	(PAC),A
+	CALL	ARM4
+	LD	E,1
+	CALL	WISR
+	JR	Z,S23B
+	LD	DE,V2INT
+	JP	FAILM
+S23B:	CALL	ARM4		; the second one needs the RETI seen by the PIO
+	LD	E,2
+	CALL	WISR
+	JR	Z,S23C
+	LD	DE,V2RETI
+	JP	FAILM
+S23C:	CALL	VFREE
+	CALL	OKAY
+S24:	LD	DE,M24
+	CALL	STEP
+	LD	A,PIDLE-PNRAM
+	CALL	SETPB
+	LD	DE,M24A
+	CALL	ASK
+	LD	A,PIDLE
+	JP	SETPB
+
+; port A interrupt on bit 4 (INT-16, low at rest): first "active high"
+; (condition false), then "active low" (condition becomes true)
+ARM4:	LD	A,0B7H
+	OUT	(PAC),A
+	LD	A,0EFH
+	OUT	(PAC),A
+	LD	A,97H
+	OUT	(PAC),A
+	LD	A,0EFH
+	OUT	(PAC),A
+	RET
+
+; =============================================================================
+; stage 3: attribute memory with page latch, 8/16 flip-flop
+; =============================================================================
+STG3:	CALL	NOLOC
+	CALL	PINIT
+	LD	DE,M31
+	CALL	STEP
+	LD	D,0		; page
+S31:	LD	E,0		; value
+S31A:	CALL	ATTWR
+	CALL	ATTRD		; A = read back
+	PUSH	AF
+	LD	A,E
+	CPL
+	AND	0FH
+	LD	C,A
+	LD	L,D
+	LD	H,0
+	LD	(EOFF),HL
+	POP	AF
+	PUSH	DE
+	LD	E,C
+	LD	HL,V3DAT
+	CALL	CHKA
+	POP	DE
+	INC	E
+	LD	A,E
+	CP	16
+	JR	C,S31A
+	INC	D
+	LD	A,D
+	CP	16
+	JR	C,S31
+	CALL	OKAY
+
+	LD	DE,M32
+	CALL	STEP
+	LD	L,0		; XOR mask of the pattern
+S32:	LD	D,0
+S32A:	LD	A,D
+	XOR	L
+	LD	E,A
+	CALL	ATTWR
+	INC	D
+	LD	A,D
+	CP	16
+	JR	C,S32A
+	LD	D,0
+S32B:	LD	A,D
+	XOR	L
+	CPL
+	AND	0FH
+	LD	E,A
+	PUSH	HL
+	LD	L,D
+	LD	H,0
+	LD	(EOFF),HL
+	CALL	ATTRD
+	LD	HL,V3ADR
+	CALL	CHKA
+	POP	HL
+	INC	D
+	LD	A,D
+	CP	16
+	JR	C,S32B
+	LD	A,L
+	CP	0FH
+	LD	L,0FH
+	JR	NZ,S32
+	CALL	PGOFF
+	CALL	OKAY
+
+	LD	DE,M33
+	CALL	STEP
+	CALL	NOLOC
+	IN	A,(PA)
+	AND	40H
+	LD	E,40H
+	LD	HL,V3M8
+	CALL	CHKA
+	CALL	OKAY
+	LD	DE,M34
+	JP	ASK
+
+ATTWR:	LD	A,D		; D = page, E = value
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	LD	B,A
+	LD	C,ATT
+	LD	A,E
+	AND	0FH
+	OUT	(C),A
+	RET
+ATTRD:	LD	A,D
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	LD	B,A
+	LD	C,ATT
+	IN	A,(C)
+	AND	0FH
+	RET
+
+; =============================================================================
+; stage 4: main memory seen by the U880
+; =============================================================================
+STG4:	CALL	NOLOC
+	CALL	PINIT
+	CALL	PGOFF
+	LD	DE,M41
+	CALL	STEP
+	XOR	A
+	CALL	SEL
+	LD	HL,0AA55H
+	LD	(FWB),HL	; K1520 memory, the card is off
+	LD	HL,(FWB)
+	LD	DE,0AA55H
+	LD	BC,V4HOST
+	CALL	CHKW
+	XOR	A
+	CALL	WINON
+	LD	HL,2211H
+	LD	(FWB),HL	; the card
+	LD	HL,(FWB)
+	LD	DE,2211H
+	LD	BC,V4WIN
+	CALL	CHKW
+	CALL	WINOFF
+	LD	HL,(FWB)
+	LD	DE,0AA55H
+	LD	BC,V4MEMD
+	CALL	CHKW
+	XOR	A
+	CALL	WINON
+	LD	HL,(FWB)
+	LD	DE,2211H
+	LD	BC,V4KEEP
+	CALL	CHKW
+	CALL	OKAY
+
+	LD	DE,M42
+	CALL	STEP
+	LD	BC,8000H+ATT
+	LD	A,ATTQ0+2	; same page without WE
+	OUT	(C),A
+	LD	HL,9999H
+	LD	(FWB),HL
+	LD	A,ATTQ0
+	OUT	(C),A
+	LD	HL,(FWB)
+	LD	DE,2211H
+	LD	BC,V4WE
+	CALL	CHKW
+	CALL	OKAY
+
+	LD	DE,M43
+	CALL	STEP
+	LD	A,0
+	CALL	DATLN		; segment 0
+	LD	A,(NSEG)
+	DEC	A
+	CALL	DATLN		; last segment
+	CALL	OKAY
+
+	LD	DE,M44
+	CALL	STEP
+	XOR	A
+	CALL	SEL
+	LD	HL,0		; mask 0000: walking one; FFFF: walking zero
+	CALL	ADRLN
+	LD	HL,0FFFFH
+	CALL	ADRLN
+	CALL	OKAY
+
+	LD	DE,M45
+	CALL	STEP
+	CALL	SEGLN
+	CALL	OKAY
+
+	LD	DE,M46
+	CALL	STEP
+	CALL	PATT
+	CALL	OKAY
+
+	LD	A,(FAST)
+	OR	A
+	JR	Z,S47
+	LD	DE,M47S
+	JP	PUTS
+S47:	LD	DE,M47
+	CALL	STEP
+	CALL	MARCH
+	JP	OKAY
+
+; A = segment: walking one and zero through the cells 0 (even) and 1 (odd)
+DATLN:	LD	(ESEG),A
+	CALL	SEL
+	LD	HL,0
+DLN1:	LD	(EOFF),HL
+	PUSH	HL
+	CALL	CELL
+	LD	B,8
+	LD	C,1
+DLN2:	LD	A,C
+	CALL	DLN3
+	LD	A,C
+	CPL
+	CALL	DLN3
+	RLC	C
+	DJNZ	DLN2
+	POP	HL
+	INC	HL
+	LD	A,L
+	CP	2
+	JR	C,DLN1
+	RET
+DLN3:	LD	(HL),A
+	LD	E,A
+	LD	A,(HL)
+	CP	E
+	RET	Z
+	PUSH	HL
+	LD	HL,V4DE
+	LD	D,A
+	LD	A,(EOFF)
+	OR	A
+	LD	A,D
+	JR	Z,DLN4
+	LD	HL,V4DO
+DLN4:	CALL	CHKA
+	POP	HL
+	RET
+
+; HL = mask.  Cells 0^m and (1 SHL k)^m, k = 0..15, get different bytes.
+ADRLN:	LD	(MASK),HL
+	LD	B,0		; k = 16 means: the base cell
+AD1:	CALL	ADCELL		; B -> HL = offset
+	PUSH	HL
+	CALL	CELL
+	LD	A,B
+	ADD	A,11H
+	LD	(HL),A
+	POP	HL
+	INC	B
+	LD	A,B
+	CP	17
+	JR	C,AD1
+	LD	B,0
+AD2:	CALL	ADCELL
+	LD	(EOFF),HL
+	CALL	CELL
+	LD	A,B
+	ADD	A,11H
+	LD	E,A
+	LD	A,(HL)
+	CP	E
+	JR	Z,AD3
+	LD	(EIST),A
+	LD	A,E
+	LD	(ESOLL),A
+	XOR	A
+	LD	(EIST+1),A
+	LD	(ESOLL+1),A
+	CALL	ADSUSP
+	JP	FAILV
+AD3:	INC	B
+	LD	A,B
+	CP	17
+	JR	C,AD2
+	RET
+; the value found names the other cell -> the address line that does not work
+ADSUSP:	LD	A,(EIST)
+	SUB	11H
+	CP	17
+	JR	NC,AS1
+	CP	16		; aliased with the base cell: the other one counts
+	JR	NZ,AS0
+	LD	A,B
+AS0:	CP	16
+	JR	NC,AS1
+	LD	B,A
+AS1:	LD	DE,MADR
+	CALL	PUTS
+	LD	L,B
+	LD	H,0
+	CALL	PDEC
+	LD	A,B
+	LD	DE,V4A0
+	OR	A
+	RET	Z
+	LD	DE,V4AL
+	CP	14
+	RET	C
+	LD	DE,V4AH
+	RET
+ADCELL:	LD	HL,0
+	LD	A,B
+	CP	16
+	JR	Z,AC3
+	INC	HL
+	OR	A
+	JR	Z,AC3
+AC1:	ADD	HL,HL
+	DEC	A
+	JR	NZ,AC1
+AC3:	LD	A,(MASK)
+	XOR	L
+	LD	L,A
+	LD	A,(MASK+1)
+	XOR	H
+	LD	H,A
+	RET
+
+; every segment gets its number into the cells 0, 1 and 8000H
+SEGLN:	LD	B,0
+SL1:	LD	A,B
+	CALL	SEL
+	LD	HL,0
+	CALL	CELL
+	LD	(HL),B
+	INC	HL
+	LD	A,B
+	CPL
+	LD	(HL),A
+	LD	HL,8000H
+	CALL	CELL
+	LD	A,B
+	ADD	A,40H
+	LD	(HL),A
+	INC	B
+	LD	A,(NSEG)
+	CP	B
+	JR	NZ,SL1
+	LD	B,0
+SL2:	LD	A,B
+	LD	(ESEG),A
+	CALL	SEL
+	LD	HL,0
+	LD	(EOFF),HL
+	CALL	CELL
+	LD	E,B
+	LD	A,(HL)
+	CALL	SLCHK
+	INC	HL
+	LD	A,B
+	CPL
+	LD	E,A
+	LD	A,(HL)
+	LD	HL,V4SEG
+	CALL	CHKA
+	LD	HL,8000H
+	LD	(EOFF),HL
+	CALL	CELL
+	LD	A,B
+	ADD	A,40H
+	LD	E,A
+	LD	A,(HL)
+	LD	HL,V4SEG
+	CALL	CHKA
+	INC	B
+	LD	A,(NSEG)
+	CP	B
+	JR	NZ,SL2
+	RET
+SLCHK:	CP	E
+	RET	Z
+	PUSH	AF		; cell of segment B holds the number A: they alias
+	PUSH	DE
+	XOR	E
+	LD	D,0		; lowest differing segment line
+SLC1:	RRCA
+	JR	C,SLC2
+	INC	D
+	JR	SLC1
+SLC2:	LD	A,D
+	LD	(SGBIT),A
+	LD	DE,MSEGL
+	CALL	PUTS
+	LD	A,(SGBIT)
+	LD	L,A
+	LD	H,0
+	CALL	PDEC
+	POP	DE
+	POP	AF
+	LD	HL,V4SEG
+	JP	CHKA
+
+; all cells of all segments: value from the address, then inverted
+PATT:	XOR	A
+	LD	(INV),A
+PT0:	LD	HL,PWR
+	CALL	UPALL
+	LD	HL,PRD
+	CALL	UPALL
+	LD	A,(INV)
+	CPL
+	LD	(INV),A
+	OR	A
+	JR	NZ,PT0
+	RET
+; chunk routines: HL = window address of the chunk, E = pattern of the chunk
+PWR:	CALL	PSEED
+	LD	C,16
+PW1:	LD	B,0
+PW2:	LD	A,L
+	XOR	H
+	XOR	E
+	LD	(HL),A
+	INC	HL
+	DJNZ	PW2
+	DEC	C
+	JR	NZ,PW1
+	RET
+PRD:	CALL	PSEED
+	LD	C,16
+PR1:	LD	B,0
+PR2:	LD	A,L
+	XOR	H
+	XOR	E
+	XOR	(HL)
+	JR	NZ,PR8
+PR3:	INC	HL
+	DJNZ	PR2
+	DEC	C
+	JR	NZ,PR1
+	RET
+PR8:	LD	A,L
+	XOR	H
+	XOR	E
+	JP	MEMBAD
+PSEED:	LD	A,(CHUNK)	; distinct for all chunks together with H
+	LD	E,A
+	LD	A,(INV)
+	XOR	E
+	LD	E,A
+	RET
+
+; A = expected byte, HL = window address: report and end
+MEMBAD:	LD	(ESOLL),A
+	LD	A,(HL)
+	LD	(EIST),A
+	XOR	A
+	LD	(ESOLL+1),A
+	LD	(EIST+1),A
+	LD	A,(CHUNK)
+	LD	B,A
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	AND	0FH
+	LD	(ESEG),A
+	LD	A,B		; offset = chunk in segment * 1000H + low part
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	LD	B,A
+	LD	A,H
+	AND	0FH
+	OR	B
+	LD	H,A
+	LD	(EOFF),HL
+	LD	DE,V4EVEN
+	BIT	0,L
+	JP	Z,FAILV
+	LD	DE,V4ODD
+	JP	FAILV
+
+; set the window to chunk A (segment*16 + 4 KB chunk) -> HL = its address
+SETCHK:	LD	(CHUNK),A
+	LD	B,A
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	AND	0FH
+	CALL	SEL
+	LD	A,B
+	AND	0FH
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	LD	H,A
+	LD	L,0
+	LD	A,B		; progress: one dot per segment
+	AND	0FH
+	CALL	Z,DOT
+	JP	CELL
+
+DOT:	PUSH	HL
+	PUSH	BC
+	LD	A,'.'
+	CALL	PUTC
+	CALL	ESCCHK
+	POP	BC
+	POP	HL
+	RET
+
+NCHK:	LD	A,(NSEG)	; A = number of chunks - 1
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	DEC	A
+	RET
+
+; UPALL - call HL for every chunk, ascending
+UPALL:	LD	(CHPROC),HL
+	LD	A,0FFH
+	LD	(CURQ),A
+	LD	A,0
+UP1:	PUSH	AF
+	CALL	SETCHK
+	LD	DE,UP2
+	PUSH	DE
+	LD	DE,(CHPROC)
+	PUSH	DE
+	RET
+UP2:	CALL	NCHK
+	LD	B,A
+	POP	AF
+	CP	B
+	JP	Z,CRLF
+	INC	A
+	JR	UP1
+
+DNALL:	LD	(CHPROC),HL
+	LD	A,0FFH
+	LD	(CURQ),A
+	CALL	NCHK
+DN1:	PUSH	AF
+	CALL	SETCHK
+	LD	DE,DN2
+	PUSH	DE
+	LD	DE,(CHPROC)
+	PUSH	DE
+	RET
+DN2:	POP	AF
+	OR	A
+	JR	Z,DN3
+	DEC	A
+	JR	DN1
+DN3:	JP	CRLF
+
+; March C-: up w0; up r0 w1; up r1 w0; down r0 w1; down r1 w0; up r0
+MARCH:	CALL	CRLF
+	LD	HL,MW0
+	CALL	UPALL
+	LD	DE,00FFH	; D = expected, E = new
+	LD	(MPAT),DE
+	LD	HL,MURW
+	CALL	UPALL
+	LD	DE,0FF00H
+	LD	(MPAT),DE
+	LD	HL,MURW
+	CALL	UPALL
+	LD	DE,00FFH
+	LD	(MPAT),DE
+	LD	HL,MDRW
+	CALL	DNALL
+	LD	DE,0FF00H
+	LD	(MPAT),DE
+	LD	HL,MDRW
+	CALL	DNALL
+	LD	HL,MR0
+	JP	UPALL
+MW0:	LD	C,16
+	XOR	A
+W01:	LD	B,0
+W02:	LD	(HL),A
+	INC	HL
+	DJNZ	W02
+	DEC	C
+	JR	NZ,W01
+	RET
+MURW:	LD	DE,(MPAT)
+	LD	C,16
+MU1:	LD	B,0
+MU2:	LD	A,(HL)
+	CP	D
+	JR	NZ,MBADD
+	LD	(HL),E
+	INC	HL
+	DJNZ	MU2
+	DEC	C
+	JR	NZ,MU1
+	RET
+MDRW:	LD	DE,00FFFH
+	ADD	HL,DE
+	LD	DE,(MPAT)
+	LD	C,16
+MD1:	LD	B,0
+MD2:	LD	A,(HL)
+	CP	D
+	JR	NZ,MBADD
+	LD	(HL),E
+	DEC	HL
+	DJNZ	MD2
+	DEC	C
+	JR	NZ,MD1
+	RET
+MBADD:	LD	A,D
+	JP	MEMBAD
+MR0:	LD	C,16
+R01:	LD	B,0
+R02:	LD	A,(HL)
+	OR	A
+	JP	NZ,MEMBAD
+	INC	HL
+	DJNZ	R02
+	DEC	C
+	JR	NZ,R01
+	RET
+
+; =============================================================================
+; stage 5: RTC and IDE, read only
+; =============================================================================
+STG5:	CALL	NOLOC
+	LD	DE,M51
+	CALL	STEP
+	CALL	RTCRD		; -> RTCB[0..15], A = and of all
+	CP	0FH
+	JR	NZ,S51
+	LD	DE,V5NORT
+	JP	FAILM
+S51:	LD	HL,RTCB
+	LD	DE,RTMAX
+	LD	B,13
+S51A:	LD	A,(DE)		; DB mask, maximum
+	AND	(HL)
+	LD	(HL),A
+	INC	DE
+	LD	A,(DE)
+	CP	(HL)
+	JR	NC,S51B
+	LD	A,13
+	SUB	B
+	LD	L,A
+	LD	H,0
+	LD	(EOFF),HL
+	LD	DE,V5DIG
+	JP	FAILM
+S51B:	INC	DE
+	INC	HL
+	DJNZ	S51A
+	CALL	OKAY
+	CALL	RTCSHW
+	LD	DE,M52
+	CALL	STEP
+	CALL	RTCRD
+	LD	A,(RTCB)
+	LD	E,A		; seconds digit now
+	LD	D,120		; about 3 s
+S52:	LD	BC,800H
+S52A:	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,S52A
+	LD	BC,RTCP
+	IN	A,(C)
+	AND	0FH
+	CP	E
+	JR	NZ,S52B
+	DEC	D
+	JR	NZ,S52
+	LD	DE,V5STOP
+	JP	FAILM
+S52B:	CALL	OKAY
+
+	LD	DE,M53
+	CALL	STEP
+	LD	A,0A0H		; device 0
+	OUT	(IDEDH),A
+	CALL	IDEBSY
+	LD	HL,IDEPAT
+S53:	LD	A,(HL)
+	OR	A
+	JR	Z,S54
+	INC	HL
+	LD	E,A
+	CPL
+	LD	D,A
+	LD	A,E
+	OUT	(IDESC),A
+	LD	A,D
+	OUT	(IDESN),A
+	LD	A,E
+	OUT	(IDECL),A
+	LD	A,D
+	OUT	(IDECH),A
+	PUSH	HL
+	IN	A,(IDESC)
+	LD	HL,V5REG
+	CALL	CHKA
+	IN	A,(IDESN)
+	PUSH	DE
+	LD	E,D
+	LD	HL,V5REG
+	CALL	CHKA
+	POP	DE
+	IN	A,(IDECL)
+	LD	HL,V5REG
+	CALL	CHKA
+	IN	A,(IDECH)
+	LD	E,D
+	LD	HL,V5REG
+	CALL	CHKA
+	POP	HL
+	JR	S53
+IDEPAT:	DB	55H,0AAH,01H,02H,04H,08H,10H,20H,40H,80H,0
+S54:	CALL	OKAY
+
+	LD	DE,M54		; IDENTIFY
+	CALL	STEP
+	LD	A,0ECH
+	LD	HL,SECT
+	CALL	IDERD
+	CALL	OKAY
+	LD	DE,MMODEL
+	CALL	PUTS
+	LD	HL,SECT+54	; words 27..46, high byte first
+	LD	B,20
+S54A:	INC	HL
+	LD	A,(HL)
+	CALL	PRCH
+	DEC	HL
+	LD	A,(HL)
+	CALL	PRCH
+	INC	HL
+	INC	HL
+	DJNZ	S54A
+	CALL	CRLF
+
+	LD	DE,M55		; sector 0 twice, the same bytes
+	CALL	STEP
+	CALL	RDSEC0
+	LD	HL,SECT2
+	CALL	RDS
+	LD	HL,SECT
+	LD	DE,SECT2
+	LD	BC,512
+S55:	LD	A,(DE)
+	CP	(HL)
+	JR	Z,S55A
+	LD	(EIST),A
+	LD	A,(HL)
+	LD	(ESOLL),A
+	LD	HL,512
+	OR	A
+	SBC	HL,BC
+	LD	(EOFF),HL
+	LD	DE,V5SEC
+	JP	FAILV
+S55A:	INC	HL
+	INC	DE
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,S55
+	CALL	OKAY
+	LD	A,(QUIET)
+	OR	A
+	JR	NZ,S56
+	LD	B,64
+S55B:	PUSH	BC
+	LD	HL,SECT2
+	CALL	RDS
+	POP	BC
+	DJNZ	S55B
+S56:	LD	DE,M56
+	JP	ASK
+
+RDSEC0:	LD	HL,SECT
+RDS:	PUSH	HL
+	LD	A,0E0H		; LBA, device 0
+	OUT	(IDEDH),A
+	LD	A,1
+	OUT	(IDESC),A
+	XOR	A
+	OUT	(IDESN),A
+	OUT	(IDECL),A
+	OUT	(IDECH),A
+	POP	HL
+	LD	A,20H		; READ SECTORS - the program issues no write command
+
+; A = command, HL = 512 byte buffer
+IDERD:	PUSH	HL
+	PUSH	AF
+	CALL	IDEBSY
+	POP	AF
+	OUT	(IDEST),A
+	CALL	IDEBSY
+	POP	HL
+	LD	E,A		; status
+	AND	09H		; DRQ, ERR
+	CP	08H
+	JR	Z,ID1
+	LD	A,E
+	LD	E,58H
+	LD	HL,V5DRQ
+	JP	CHKA
+ID1:	LD	B,0		; 256 words, low byte first
+ID2:	IN	A,(IDED)
+	LD	(HL),A
+	INC	HL
+	IN	A,(IDED)
+	LD	(HL),A
+	INC	HL
+	DJNZ	ID2
+	CALL	IDEBSY
+	BIT	3,A
+	RET	Z
+	LD	DE,V5LH
+	JP	FAILM
+
+; wait until BSY = 0 (about 8 s) -> A = status
+IDEBSY:	LD	HL,0
+	LD	D,8
+IB1:	IN	A,(IDEST)
+	BIT	7,A
+	RET	Z
+	DEC	HL
+	LD	A,H
+	OR	L
+	JR	NZ,IB1
+	CALL	ESCCHK
+	DEC	D
+	JR	NZ,IB1
+	LD	DE,V5BSY
+	JP	FAILM
+
+RTCRD:	LD	HL,RTCB
+	LD	B,0
+	LD	D,0FH
+RT1:	LD	C,RTCP
+	IN	A,(C)
+	AND	0FH
+	LD	(HL),A
+	AND	D
+	LD	D,A
+	INC	HL
+	INC	B
+	BIT	4,B
+	JR	Z,RT1
+	LD	A,D
+	RET
+; per register: mask of the used bits, largest digit
+RTMAX:	DB	0FH,9, 07H,5, 0FH,9, 07H,5, 0FH,9, 03H,2, 0FH,9, 03H,3
+	DB	0FH,9, 01H,1, 0FH,9, 0FH,9, 07H,6
+RTCSHW:	LD	DE,MTIME
+	CALL	PUTS
+	LD	HL,RTCB+11	; yy-mm-dd hh:mm:ss
+	CALL	RT2
+	LD	A,'-'
+	CALL	PUTC
+	CALL	RT2
+	LD	A,'-'
+	CALL	PUTC
+	CALL	RT2
+	LD	A,' '
+	CALL	PUTC
+	CALL	RT2
+	LD	A,':'
+	CALL	PUTC
+	CALL	RT2
+	LD	A,':'
+	CALL	PUTC
+	CALL	RT2
+	JP	CRLF
+RT2:	LD	A,(HL)
+	CALL	PHEX1
+	DEC	HL
+	LD	A,(HL)
+	CALL	PHEX1
+	DEC	HL
+	RET
+
+; =============================================================================
+; stage 6: oscillator and divider (no software test without the CPU)
+; =============================================================================
+STG6:	LD	DE,M6TXT
+	CALL	PUTS
+	LD	DE,M6ASK
+	JP	ASK
+
+; =============================================================================
+; U8001: load, run, wait, verdict
+; =============================================================================
+; copy the image to segment A (cell 0) and compare
+LOADS:	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	XOR	A
+	CALL	WINON
+	LD	HL,FWIMG
+	LD	DE,FWB
+	LD	BC,FWIMGE-FWIMG
+	LDIR
+	LD	HL,FWIMG
+	LD	DE,FWB
+	LD	BC,FWIMGE-FWIMG
+LS1:	LD	A,(DE)
+	CP	(HL)
+	JR	Z,LS2
+	LD	(EIST),A
+	LD	A,(HL)
+	LD	(ESOLL),A
+	LD	(EOFF),DE
+	LD	DE,VLOAD
+	JP	FAILV
+LS2:	INC	HL
+	INC	DE
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,LS1
+	RET
+
+; segment 0, window on, mailbox clear
+LOAD:	LD	A,PIDLE
+	CALL	SETPB
+	XOR	A
+	CALL	LOADS
+	LD	HL,MB
+	LD	BC,0100H
+CL1:	LD	(HL),0
+	INC	HL
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,CL1
+	RET
+
+; mailbox word access (big endian): HL = address, DE = value
+MBWR:	LD	(HL),D
+	INC	HL
+	LD	(HL),E
+	RET
+MBRD:	LD	D,(HL)
+	INC	HL
+	LD	E,(HL)
+	EX	DE,HL
+	RET
+
+; A = command (mailbox already loaded): release the reset
+GO:	LD	(CMDNO),A
+	LD	L,A
+	LD	H,0
+	EX	DE,HL
+	LD	HL,MB
+	CALL	MBWR
+GO1:	CALL	WINOFF
+	LD	A,PRUN
+	JP	SETPB
+
+; one bus cycle further, when mode_diag is in the socket
+AUTOST:	LD	A,(DIAG)
+	CP	1
+	RET	NZ
+	LD	A,(LATV)
+	XOR	LDGO
+	JP	SETL
+
+; request the 8 bit mode and wait for it; B = timeout in units of about 0.7 s
+WAITDN:	LD	A,PREQ
+	CALL	SETPB
+WD0:	LD	DE,4000H
+WD1:	CALL	AUTOST
+	IN	A,(PA)
+	BIT	6,A
+	JR	NZ,WD9
+	DEC	DE
+	LD	A,E
+	OR	A
+	CALL	Z,ESCCHK
+	LD	A,D
+	OR	E
+	JR	NZ,WD1
+	DJNZ	WD0
+	JP	HUNG
+WD9:	RET
+
+; the U8001 did not give the bus back: say what can be seen
+HUNG:	LD	DE,MHUNG
+	CALL	PUTS
+	IN	A,(PA)
+	CALL	PHEX2
+	LD	DE,MHUNG2
+	CALL	PUTS
+	IN	A,(ST16)
+	CALL	PHEX2
+	LD	A,PIDLE
+	CALL	SETPB
+	XOR	A
+	CALL	SEL
+	XOR	A
+	CALL	WINON
+	LD	DE,MHUNG3
+	CALL	PUTS
+	LD	HL,MB+10H
+	CALL	MBRD
+	PUSH	HL
+	CALL	PHEX4
+	LD	DE,MHUNG4
+	CALL	PUTS
+	LD	HL,MB+12H
+	CALL	MBRD
+	CALL	PHEX4
+	LD	DE,MHUNG5
+	CALL	PUTS
+	LD	HL,MB+16H
+	CALL	MBRD
+	CALL	PHEX4
+	CALL	CRLF
+	POP	HL
+	LD	DE,0A55AH
+	OR	A
+	SBC	HL,DE
+	LD	DE,VHUNG0	; never started
+	JP	NZ,FAILM
+	LD	DE,VHUNG1
+	JP	FAILM
+
+; after WAITDN: window on, check the mailbox
+VERD:	XOR	A
+	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	XOR	A
+	CALL	WINON
+	LD	HL,MB+10H
+	CALL	MBRD
+	LD	DE,0A55AH
+	LD	BC,VHUNG0
+	CALL	CHKW
+	LD	HL,MB+16H
+	CALL	MBRD
+	LD	DE,0
+	LD	BC,VTRAP
+	CALL	CHKW
+	LD	HL,MB+12H
+	CALL	MBRD
+	LD	A,L
+	CP	1
+	RET	Z
+	LD	DE,MFEHL
+	CALL	PUTS
+	LD	DE,MFCNT
+	CALL	PUTS
+	LD	HL,MB+68H
+	CALL	MBRD
+	CALL	PHEX4
+	LD	DE,MFSUB
+	CALL	PUTS
+	LD	HL,MB+6AH
+	CALL	MBRD
+	CALL	PHEX4
+	LD	DE,MFPL
+	CALL	PUTS
+	LD	HL,MB+60H
+	CALL	MBRD
+	CALL	PHEX4
+	LD	A,'/'
+	CALL	PUTC
+	LD	HL,MB+62H
+	CALL	MBRD
+	CALL	PHEX4
+	CALL	CRLF
+	LD	DE,MSOLL
+	CALL	PUTS
+	LD	HL,MB+64H
+	CALL	MBRD
+	PUSH	HL
+	CALL	PHEX4
+	LD	DE,MIST
+	CALL	PUTS
+	LD	HL,MB+66H
+	CALL	MBRD
+	PUSH	HL
+	CALL	PHEX4
+	LD	DE,MBITS
+	CALL	PUTS
+	POP	DE
+	POP	HL
+	LD	A,H
+	XOR	D
+	LD	H,A
+	LD	A,L
+	XOR	E
+	LD	L,A
+	CALL	PHEX4
+	CALL	CRLF
+	LD	A,(CMDNO)
+	SUB	3
+	ADD	A,A
+	LD	E,A
+	LD	D,0
+	LD	HL,CMDSUS
+	ADD	HL,DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	PUSH	DE
+	JP	FAILS
+; suspects of the commands 3..17
+CMDSUS:	DW	VSEGM,VFETCH,VBYTES,VBYTES,VBYTES,VBYTES,VMARCH,VBYTES
+	DW	VBYTES,VBYTES,VBYTES,VWIN,VMAP,VPROT,VMRST
+
+; A = command, B = timeout: load, start, wait, check
+RUN:	LD	C,A
+	PUSH	BC
+	CALL	LOAD
+	POP	BC
+RUNL:	PUSH	BC		; image and parameters are in place
+	LD	A,C
+	CALL	GO
+	POP	BC
+	CALL	WAITDN
+	JP	VERD
+
+; compare mailbox result at offset A with DE, BC = suspect
+CMPRES:	LD	H,98H
+	LD	L,A
+	PUSH	DE
+	PUSH	BC
+	LD	(EOFF),HL
+	CALL	MBRD
+	POP	BC
+	POP	DE
+	JP	CHKW
+
+; =============================================================================
+; stage 7: U8001 starts, registers, A33/A35, status-8
+; =============================================================================
+NEEDCP:	CALL	PINIT
+	CALL	MODERD
+	CP	2
+	RET	NZ
+	LD	DE,V1WAIT
+	JP	FAILM
+NEEDMO:	CALL	NEEDCP
+	LD	A,(DIAG)
+	OR	A
+	RET	Z
+	LD	DE,VDIAG
+	JP	FAILM
+
+STG7:	CALL	NOLOC
+	CALL	NEEDCP
+	LD	A,(DIAG)
+	OR	A
+	LD	DE,M13M
+	JR	Z,S70
+	LD	DE,M13D
+S70:	CALL	PUTS
+	LD	DE,M71
+	CALL	STEP
+	CALL	LOAD
+	LD	A,PIDLE
+	CALL	SETPB
+	IN	A,(PA)
+	AND	40H
+	LD	E,40H
+	LD	HL,V7FF
+	CALL	CHKA
+	CALL	WINOFF
+	LD	A,PRUN
+	CALL	SETPB
+	IN	A,(PA)
+	AND	40H
+	LD	E,0
+	LD	HL,V7FF
+	CALL	CHKA
+	LD	A,PIDLE
+	CALL	SETPB
+	IN	A,(PA)
+	AND	40H
+	LD	E,40H
+	LD	HL,V7FF
+	CALL	CHKA
+	CALL	OKAY
+
+	LD	DE,M72
+	CALL	STEP
+	LD	BC,0800H+1
+	LD	A,C
+	CALL	RUN
+	LD	A,20H
+	CALL	RESHI
+	LD	E,0C0H
+	LD	HL,V7FCW
+	CALL	CHKA
+	LD	A,22H
+	LD	DE,13BAH
+	LD	BC,V7ALU
+	CALL	CMPRES
+	LD	A,24H
+	LD	DE,000AH
+	LD	BC,V7ALU
+	CALL	CMPRES
+	LD	A,26H
+	LD	DE,0AD1EH
+	LD	BC,V7ALU
+	CALL	CMPRES
+	LD	A,28H
+	LD	DE,3FFFH
+	LD	BC,V7ALU
+	CALL	CMPRES
+	CALL	OKAY
+
+	LD	DE,M73
+	CALL	STEP
+	LD	HL,IOPAT
+S73:	LD	A,(HL)		; A33, A35
+	CP	0FFH
+	JR	Z,S74
+	INC	HL
+	LD	E,A
+	LD	A,(HL)
+	INC	HL
+	LD	D,A
+	PUSH	HL
+	PUSH	DE
+	CALL	LOAD
+	POP	DE
+	PUSH	DE
+	LD	HL,MB+2
+	CALL	MBWR
+	LD	BC,0800H+2
+	CALL	RUNL
+	POP	DE
+	PUSH	DE
+	LD	A,E		; A33 bits 0..2 and 4 (INT-16) at port A
+	AND	17H
+	LD	E,A
+	IN	A,(PA)
+	AND	17H
+	LD	HL,V7A33
+	CALL	CHKA
+	POP	DE
+	IN	A,(ST16)
+	LD	E,D
+	LD	HL,V7A35
+	CALL	CHKA
+	LD	A,PIDLE
+	CALL	SETPB
+	IN	A,(PA)		; RESET16 clears A33
+	AND	17H
+	LD	E,0
+	LD	HL,V7CLR
+	CALL	CHKA
+	POP	HL
+	JR	S73
+IOPAT:	DB	01H,00H, 02H,0FFH-1, 04H,0A5H, 10H,5AH, 07H,01H, 00H,02H
+	DB	05H,04H, 02H,08H, 11H,10H, 03H,20H, 06H,40H, 00H,80H, 0FFH
+S74:	CALL	OKAY
+
+	LD	DE,M74
+	CALL	STEP
+	LD	HL,S8PAT
+	LD	B,12
+S75:	LD	A,(HL)
+	INC	HL
+	PUSH	HL
+	PUSH	BC
+	PUSH	AF
+	OUT	(ST8),A
+	LD	BC,0800H+2
+	LD	A,C
+	CALL	RUN
+	LD	A,20H
+	CALL	RESHI
+	POP	DE		; D = the value written
+	LD	E,D
+	LD	HL,V7S8
+	CALL	CHKA
+	POP	BC
+	POP	HL
+	DJNZ	S75
+	JR	S76
+S8PAT:	DB	00H,55H,0AAH,01H,02H,04H,08H,10H,20H,40H,80H,0FFH
+S76:	CALL	OKAY
+
+	LD	DE,M75
+	CALL	STEP
+	CALL	LOAD
+	LD	A,12
+	CALL	GO
+	LD	DE,M75A
+	CALL	ASK
+	LD	B,8
+	CALL	WAITDN
+	CALL	VERD
+	LD	A,(DIAG)
+	OR	A
+	RET	Z
+	LD	DE,M7DIAG
+	JP	PUTS
+
+; A = mailbox offset -> A = high byte of the word there
+RESHI:	LD	H,98H
+	LD	L,A
+	LD	(EOFF),HL
+	LD	A,(HL)
+	RET
+
+; =============================================================================
+; stage 8: interrupts, bus hand over, segment modes, memory from the U8001
+; =============================================================================
+STG8:	CALL	NOLOC
+	CALL	NEEDMO
+	LD	DE,M81
+	CALL	STEP
+	CALL	LOAD
+	LD	A,5
+	CALL	GO
+	LD	A,5AH
+	OUT	(ST8),A
+	LD	A,04H
+	OUT	(VEK),A
+	CALL	WVI
+	LD	A,0A5H
+	OUT	(ST8),A
+	LD	A,06H
+	OUT	(VEK),A
+	CALL	WVI
+	LD	B,8
+	CALL	WAITDN
+	CALL	VERD
+	LD	A,20H
+	LD	DE,2
+	LD	BC,V8VI
+	CALL	CMPRES
+	LD	A,22H
+	LD	DE,5A04H
+	LD	BC,V8VI
+	CALL	CMPRES
+	LD	A,24H
+	LD	DE,0A506H
+	LD	BC,V8VI
+	CALL	CMPRES
+	CALL	OKAY
+
+	LD	DE,M82
+	CALL	STEP
+	CALL	LOAD
+	XOR	A
+	LD	(ISRCNT),A
+	CALL	VFIND
+	JR	Z,S82
+	LD	DE,MNOVEC
+	CALL	PUTS
+	JR	S83
+S82:	LD	A,(VECT)
+	OUT	(PAC),A
+	LD	A,0B7H
+	OUT	(PAC),A
+	LD	A,0EFH
+	OUT	(PAC),A
+	LD	A,6
+	CALL	GO
+	LD	E,1
+	CALL	WISR
+	JR	Z,S82A
+	LD	DE,V8INT
+	JP	FAILM
+S82A:	CALL	VFREE
+	LD	B,8
+	CALL	WAITDN
+	CALL	VERD
+	LD	A,(ISRPA)
+	AND	10H
+	LD	E,10H
+	LD	HL,V8INT
+	CALL	CHKA
+	CALL	OKAY
+
+S83:	LD	DE,M83
+	CALL	STEP
+	LD	BC,0800H+7
+	LD	A,C
+	CALL	RUN
+	LD	A,20H		; stack accesses until NVI: preload 11 -> 4
+	LD	DE,4
+	LD	BC,V8NVI
+	CALL	CMPRES
+	LD	A,22H
+	LD	DE,1
+	LD	BC,V8NVI
+	CALL	CMPRES
+	LD	A,24H
+	LD	DE,2
+	LD	BC,V8NVI
+	CALL	CMPRES
+	CALL	OKAY
+
+	LD	DE,M84
+	CALL	STEP
+	CALL	LOAD
+	LD	A,8
+	CALL	GO
+	CALL	MOVES
+	LD	E,1
+	LD	HL,V8STOP
+	CALL	CHKA
+	LD	A,PRUN-PNSTP
+	CALL	SETPB
+	CALL	DELAY
+	CALL	MOVES
+	LD	E,0
+	LD	HL,V8STOP
+	CALL	CHKA
+	LD	A,PRUN
+	CALL	SETPB
+	CALL	MOVES
+	LD	E,1
+	LD	HL,V8STOP
+	CALL	CHKA
+	LD	B,8
+	CALL	WAITDN
+	CALL	VERD
+	CALL	OKAY
+
+	LD	DE,M85
+	CALL	STEP
+	LD	B,50
+S85:	PUSH	BC
+	LD	BC,0800H+1
+	LD	A,C
+	CALL	RUN
+	POP	BC
+	DJNZ	S85
+	CALL	OKAY
+
+	LD	DE,M86
+	CALL	STEP
+	CALL	SEGTST
+	CALL	OKAY
+
+	LD	DE,M87
+	CALL	STEP
+	CALL	LOAD
+	CALL	PNSEG
+	LD	BC,0800H+4
+	CALL	RUNL
+	CALL	OKAY
+
+	LD	DE,M88
+	CALL	STEP
+	CALL	LOAD
+	CALL	PNSEG
+	LD	BC,0800H+10
+	CALL	RUNL
+	CALL	OKAY
+
+	LD	DE,M89
+	CALL	STEP
+	LD	HL,0000H
+	CALL	MEM16
+	LD	A,(FAST)
+	OR	A
+	LD	HL,5555H
+	CALL	Z,MEM16
+	CALL	OKAY
+
+	LD	DE,M8A
+	CALL	STEP
+	CALL	LOAD
+	LD	A,12
+	CALL	GO
+	CALL	DELAY
+	LD	A,06H		; VI disabled: the request stays, LED INT on
+	OUT	(VEK),A
+	IN	A,(PA)
+	AND	08H
+	LD	E,0
+	LD	HL,V8VI
+	CALL	CHKA
+	LD	DE,M8AQ
+	CALL	ASK
+	LD	B,8
+	CALL	WAITDN
+	CALL	VERD
+	LD	A,PIDLE
+	CALL	SETPB
+	IN	A,(PA)		; RESET16: VI gone, A33 clear, 8 bit mode, no TREN
+	AND	0DFH
+	LD	E,48H
+	LD	HL,V8RES
+	CALL	CHKA
+	JP	OKAY
+
+PNSEG:	LD	A,(NSEG)
+	LD	E,A
+	LD	D,0
+	LD	HL,MB+2
+	JP	MBWR
+
+; does status-16 change?  A = 1 yes
+MOVES:	IN	A,(ST16)
+	LD	D,A
+	CALL	DELAY
+	IN	A,(ST16)
+	CP	D
+	LD	A,0
+	RET	Z
+	INC	A
+	RET
+
+WVI:	LD	BC,0
+WV1:	IN	A,(PA)
+	AND	08H
+	RET	NZ
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,WV1
+	LD	DE,V8VI
+	JP	FAILM
+
+; March C- from the U8001 over all segments, HL = background
+MEM16:	PUSH	HL
+	CALL	LOAD
+	POP	DE
+	LD	HL,MB+8
+	CALL	MBWR
+	LD	DE,0		; first segment
+	LD	HL,MB+2
+	CALL	MBWR
+	LD	A,(NSEG)
+	DEC	A
+	LD	E,A
+	LD	A,(FAST)
+	OR	A
+	JR	Z,ME1
+	LD	E,1
+ME1:	LD	D,0
+	LD	HL,MB+4
+	CALL	MBWR
+	LD	DE,2000H	; segment 0: behind code, mailbox and stack
+	LD	HL,MB+6
+	CALL	MBWR
+	LD	BC,0FF00H+9
+	JP	RUNL
+
+; three modes of the segment switch: the image in segments 0..3
+SEGTST:	LD	A,PIDLE
+	CALL	SETPB
+	LD	A,(NSEG)
+	DEC	A
+SG1:	PUSH	AF
+	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	LD	HL,1E00H	; marks: clear, then %B0s0 in segment s
+	CALL	CELL
+	LD	B,20H
+SG2:	LD	(HL),0
+	INC	HL
+	DJNZ	SG2
+	LD	HL,1E10H
+	CALL	CELL
+	LD	(HL),0B0H
+	INC	HL
+	POP	AF
+	PUSH	AF
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	LD	(HL),A
+	POP	AF
+	SUB	1
+	JR	NC,SG1
+	LD	A,3
+SG3:	PUSH	AF
+	CALL	LOADS
+	POP	AF
+	SUB	1
+	JR	NC,SG3
+	XOR	A
+	CALL	SEL
+	LD	HL,MB
+	LD	B,0
+SG4:	LD	(HL),0
+	INC	HL
+	DJNZ	SG4
+	CALL	PNSEG
+	LD	BC,0800H+3
+	CALL	RUNL
+	LD	A,20H
+	LD	DE,0B000H
+	LD	BC,VSEGM
+	CALL	CMPRES
+	LD	A,22H
+	LD	DE,0B010H
+	LD	BC,VSEGM
+	CALL	CMPRES
+	LD	A,24H
+	LD	DE,0B020H
+	LD	BC,VSEGM
+	CALL	CMPRES
+	LD	A,26H
+	LD	DE,0B030H
+	LD	BC,VSEGM
+	CALL	CMPRES
+	LD	A,1		; mode 0
+	LD	HL,1E00H
+	LD	DE,0A001H
+	CALL	SEGW
+	LD	A,2
+	LD	HL,1E00H
+	LD	DE,0A002H
+	CALL	SEGW
+	LD	A,3
+	LD	HL,1E00H
+	LD	DE,0A003H
+	CALL	SEGW
+	LD	A,2		; mode 1: normal data
+	LD	HL,1E02H
+	LD	DE,0B222H
+	CALL	SEGW
+	LD	A,1		; mode 2
+SG5:	PUSH	AF
+	LD	E,A
+	LD	D,0C0H
+	LD	HL,1E04H
+	CALL	SEGW
+	POP	AF
+	INC	A
+	LD	HL,NSEG
+	CP	(HL)
+	JR	C,SG5
+	LD	A,(NSEG)
+	CP	4
+	RET	NZ
+	LD	A,1
+	LD	HL,1E06H
+	LD	DE,0C005H
+; A = segment, HL = offset, DE = expected word (big endian)
+SEGW:	LD	(ESEG),A
+	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	LD	(EOFF),HL
+	CALL	CELL
+	PUSH	DE
+	CALL	MBRD
+	POP	DE
+	LD	BC,VSEGM
+	JP	CHKW
+
+; =============================================================================
+; stage 9: mapper
+; =============================================================================
+STG9:	CALL	NOLOC
+	CALL	NEEDMO
+	LD	DE,M91
+	CALL	STEP
+	LD	BC,4000H+14
+	LD	A,C
+	CALL	RUN
+	CALL	OKAY
+	LD	DE,M92
+	CALL	STEP
+	LD	BC,4000H+15
+	LD	A,C
+	CALL	RUN
+	CALL	OKAY
+	LD	DE,M93
+	CALL	STEP
+	LD	BC,0800H+13
+	LD	A,C
+	CALL	RUN
+	LD	A,PIDLE		; RESET16
+	CALL	SETPB
+	CALL	DELAY
+	LD	BC,0800H+17
+	LD	A,C
+	CALL	RUN
+	CALL	OKAY
+	LD	DE,M94
+	CALL	STEP
+	LD	BC,0800H+13
+	LD	A,C
+	CALL	RUN		; MAPEN stays while the U8001 has given up the bus
+	LD	DE,M94Q
+	JP	ASK
+
+; =============================================================================
+; stage 10: protection
+; =============================================================================
+STG10:	CALL	NOLOC
+	CALL	NEEDMO
+	LD	DE,M101
+	CALL	STEP
+	LD	BC,1000H+16
+	LD	A,C
+	CALL	RUN
+	CALL	OKAY
+	LD	DE,M102
+	JP	PUTS
+
+; =============================================================================
+; detection
+; =============================================================================
+DETECT:	LD	(STGSP),SP
+	CALL	PINIT
+	LD	DE,MDB0
+	CALL	PUTS
+	XOR	A
+	CALL	SETL
+	IN	A,(LATCH)
+	PUSH	AF
+	CALL	PHEX2
+	POP	AF
+	AND	0F3H
+	CP	0F0H
+	LD	DE,MDNEIN
+	JR	NZ,DT1
+	LD	DE,MDJA
+DT1:	CALL	PUTS
+	LD	DE,MDATT	; attribute memory answers?
+	CALL	PUTS
+	LD	DE,5005H	; page 5, value 5
+	CALL	ATTWR
+	CALL	ATTRD
+	CP	0AH
+	LD	DE,MDNEIN
+	JR	NZ,DT2
+	LD	E,0AH
+	LD	D,50H
+	CALL	ATTWR
+	CALL	ATTRD
+	CP	05H
+	LD	DE,MDNEIN
+	JR	NZ,DT2
+	LD	DE,MDJA
+DT2:	CALL	PUTS
+	CALL	PGOFF
+	LD	DE,MDPIO
+	CALL	PUTS
+	LD	A,15H
+	OUT	(PB),A
+	IN	A,(PB)
+	CP	95H
+	LD	DE,MDNEIN
+	JR	NZ,DT3
+	LD	DE,MDJA
+DT3:	CALL	PUTS
+	LD	A,PIDLE
+	CALL	SETPB
+	LD	DE,MDCPU
+	CALL	PUTS
+	CALL	TRYCPU		; Z = the U8001 ran the test program
+	LD	DE,MDNEIN
+	JR	NZ,DT4
+	LD	DE,MDJA
+DT4:	CALL	PUTS
+	LD	DE,MDIDE
+	CALL	PUTS
+	IN	A,(IDEST)
+	PUSH	AF
+	CALL	PHEX2
+	POP	AF
+	CP	0FFH
+	LD	DE,MDNEIN
+	JR	Z,DT5
+	LD	DE,MDJA
+DT5:	CALL	PUTS
+	CALL	CLEAN
+	LD	DE,MDHINT
+	JP	PUTS
+
+TRYCPU:	CALL	MODERD
+	XOR	A
+	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	XOR	A
+	CALL	WINON
+	LD	HL,FWIMG
+	LD	DE,FWB
+	LD	BC,FWIMGE-FWIMG
+	LDIR
+	LD	HL,MB
+	LD	DE,1
+	CALL	MBWR
+	LD	HL,MB+10H
+	LD	(HL),0
+	INC	HL
+	LD	(HL),0
+	CALL	GO1
+	LD	A,PREQ
+	CALL	SETPB
+	LD	BC,8000H
+TC1:	CALL	AUTOST
+	IN	A,(PA)
+	BIT	6,A
+	JR	NZ,TC2
+	DEC	BC
+	LD	A,B
+	OR	C
+	JR	NZ,TC1
+TC2:	LD	A,PIDLE
+	CALL	SETPB
+	XOR	A
+	CALL	WINON
+	LD	HL,MB+10H
+	CALL	MBRD
+	LD	DE,0A55AH
+	OR	A
+	SBC	HL,DE
+	RET
+
+; =============================================================================
+; step mode (mode_diag.jed)
+; =============================================================================
+STEPM:	LD	(STGSP),SP
+	LD	A,(HASCPU)
+	OR	A
+	JR	NZ,SM0
+	LD	DE,MNOTIN
+	JP	PUTS
+SM0:	LD	A,(SNUM)
+	DEC	A
+	CP	6
+	JP	NC,USAGE
+	CP	5
+	JR	NZ,SM0A
+	LD	A,(HASMAP)
+	OR	A
+	LD	DE,MNOTIN
+	JP	Z,PUTS
+SM0A:	CALL	PINIT
+	CALL	MODERD
+	CP	1
+	JR	Z,SM1
+	LD	DE,VNODIA
+	JP	FAILM
+SM1:	LD	A,(SNUM)
+	DEC	A
+	ADD	A,A
+	LD	E,A
+	LD	D,0
+	LD	HL,STPTAB
+	ADD	HL,DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	EX	DE,HL		; HL -> DW image, length, title; DB count, loop
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	INC	HL
+	LD	(SIMG),DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	INC	HL
+	LD	(SLEN),DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	INC	HL
+	PUSH	HL
+	CALL	PUTS		; title
+	CALL	CRLF
+	POP	HL
+	LD	A,(HL)
+	LD	(SCNT),A
+	INC	HL
+	LD	A,(HL)
+	LD	(SLOOP),A
+	INC	HL
+	LD	(SCYC),HL
+	LD	DE,PINTXT
+	CALL	PUTS
+	LD	A,5AH		; status-8 for program 4
+	OUT	(ST8),A
+	XOR	A
+	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	XOR	A
+	CALL	WINON
+	LD	HL,(SIMG)
+	LD	DE,FWB
+	LD	BC,(SLEN)
+	LDIR
+	LD	HL,0A100H	; result cell %2100 of program 6
+	LD	(HL),0
+	INC	HL
+	LD	(HL),0
+	CALL	DGOSYN
+	XOR	A
+	LD	(SIDX),A
+	CALL	GO1		; RESET16 = 0
+	LD	DE,MSHELP
+	CALL	PUTS
+	CALL	DELAY
+	IN	A,(PA)
+	AND	40H
+	LD	E,0
+	LD	HL,V7FF
+	CALL	CHKA
+SM2:	CALL	DELAY
+	IN	A,(LATCH)
+	AND	LDGO
+	JR	Z,SM3
+	LD	DE,VNOSTP
+	JP	FAILM
+SM3:	CALL	SHOWC
+SM4:	CALL	GETKEY
+	CALL	UPPER
+	CP	' '
+	JR	Z,SM5
+	CP	'R'
+	JR	Z,SM7
+	CP	'P'
+	JR	NZ,SM4A
+	LD	DE,PINTXT
+	CALL	PUTS
+	JR	SM4
+SM4A:	CP	'X'
+	JR	Z,SM9
+	CP	1BH
+	JR	NZ,SM4
+SM9:	LD	A,PIDLE
+	CALL	SETPB
+	LD	DE,MSABRT
+	JP	PUTS
+SM5:	LD	A,(LATV)	; one bus cycle
+	XOR	LDGO
+	CALL	SETL
+	LD	HL,SIDX
+	INC	(HL)
+	LD	A,(SCNT)
+	CP	(HL)
+	JR	NZ,SM2
+	LD	A,(SLOOP)	; the program loops
+	LD	(HL),A
+	LD	HL,SCNT
+	CP	(HL)
+	JR	NZ,SM6
+	LD	DE,MSEND
+	CALL	PUTS
+	LD	A,(SCNT)
+	DEC	A
+	LD	(SIDX),A
+	JR	SM4
+SM6:	LD	DE,MSLOOP
+	CALL	PUTS
+	JR	SM2
+SM7:	LD	A,1
+	LD	(DIAG),A
+	LD	B,4		; run to the end: MSET
+	CALL	WAITDN
+	LD	A,0FFH
+	LD	(CURQ),A
+	XOR	A
+	CALL	SEL
+	XOR	A
+	CALL	WINON
+	LD	DE,MSDONE
+	CALL	PUTS
+	LD	A,(SNUM)
+	CP	6
+	JP	NZ,SM8
+	LD	DE,MSFW
+	CALL	PUTS
+	LD	HL,0A100H	; cell %2100: the fault word the handler stored
+	CALL	MBRD
+	PUSH	HL
+	CALL	PHEX4
+	CALL	CRLF
+	POP	HL
+	LD	DE,0302H	; read, PV = PW = PX = 0, logical page 02
+	LD	BC,VPROT
+	CALL	CHKW
+SM8:	LD	A,PIDLE
+	CALL	SETPB
+	JP	OKAY
+
+; The flip-flop PH of mode_diag keeps its value through reset and power on:
+; choose DGO so that /WAIT is low (the first cycle must not run on its own).
+DGOSYN:	XOR	A
+	CALL	SETL
+	CALL	DELAY
+	IN	A,(LATCH)
+	AND	LDGO
+	RET	Z
+	LD	A,LDGO
+	JP	SETL
+
+; show the cycle SIDX
+SHOWC:	LD	A,(SIDX)
+	LD	L,A
+	LD	H,0
+	LD	E,L
+	LD	D,H
+	ADD	HL,HL
+	ADD	HL,DE
+	ADD	HL,HL
+	ADD	HL,DE		; * 7
+	LD	DE,(SCYC)
+	ADD	HL,DE
+	LD	DE,CYC
+	LD	BC,7
+	LDIR
+	LD	DE,MCYC
+	CALL	PUTS
+	LD	A,(SIDX)
+	INC	A
+	LD	L,A
+	LD	H,0
+	CALL	PDEC
+	LD	DE,MST
+	CALL	PUTS
+	LD	A,(CYC)		; status name and bits
+	LD	HL,STN
+	CALL	PSTN
+	LD	A,(CYC)
+	CALL	PBIN4
+	LD	DE,MRW
+	CALL	PUTS
+	LD	A,(CYC+1)
+	AND	1
+	CALL	PHL
+	LD	DE,MBW
+	CALL	PUTS
+	LD	A,(CYC+1)
+	AND	2
+	CALL	PHL
+	LD	DE,MNS
+	CALL	PUTS
+	LD	A,(CYC+1)
+	AND	4
+	CALL	PHL
+	LD	DE,MMREQ
+	CALL	PUTS
+	LD	A,(CYC)		; /MREQ low in memory cycles only
+	CP	8
+	LD	A,0
+	JR	NC,SH1
+	INC	A
+SH1:	CALL	PHL
+	LD	DE,MDSWT
+	CALL	PUTS
+	LD	A,(CYC+2)
+	CALL	PHEX2
+	LD	DE,MADRS
+	CALL	PUTS
+	LD	HL,(CYC+3)
+	CALL	PHEX4
+	LD	DE,MDAT
+	CALL	PUTS
+	LD	A,(CYC+1)
+	BIT	4,A
+	JR	Z,SH2
+	LD	DE,MXX
+	CALL	PUTS
+	JR	SH3
+SH2:	LD	A,(CYC+6)
+	CALL	PHEX2
+SH3:	LD	A,(CYC+1)
+	BIT	3,A
+	JR	Z,SH4
+	LD	DE,MXX
+	CALL	PUTS
+	JR	SH5
+SH4:	LD	A,(CYC+5)
+	CALL	PHEX2
+SH5:	LD	A,(CYC+1)
+	BIT	0,A
+	LD	DE,MDRCPU
+	JR	Z,SH6
+	LD	DE,MDRMEM
+SH6:	CALL	PUTS
+	LD	DE,MPIOA	; what the U880 can see itself
+	CALL	PUTS
+	IN	A,(PA)
+	CALL	PHEX2
+	LD	DE,MB0V
+	CALL	PUTS
+	IN	A,(LATCH)
+	CALL	PHEX2
+	LD	DE,MAEH
+	CALL	PUTS
+	IN	A,(ST16)
+	CALL	PHEX2
+	CALL	CRLF
+	LD	A,(CYC+1)
+	AND	80H
+	RET	Z
+	LD	DE,MVIOL
+	CALL	PUTS
+	IN	A,(LATCH)
+	AND	08H
+	LD	E,0
+	LD	HL,VSEGT
+	CALL	CHKA
+	LD	DE,MVIOLQ
+	JP	ASK
+
+PHL:	OR	A		; A <> 0 -> 'H'
+	LD	A,'L'
+	JR	Z,PHL1
+	LD	A,'H'
+PHL1:	JP	PUTC
+PBIN4:	LD	B,4
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+	ADD	A,A
+PB1:	ADD	A,A
+	PUSH	AF
+	LD	A,'0'
+	ADC	A,0
+	CALL	PUTC
+	POP	AF
+	DJNZ	PB1
+	RET
+; A = status code, HL = table of (code, name$)
+PSTN:	LD	B,A
+PS1:	LD	A,(HL)
+	INC	HL
+	CP	0FFH
+	JR	Z,PS2
+	CP	B
+	JR	Z,PS2
+PS3:	LD	A,(HL)
+	INC	HL
+	CP	'$'
+	JR	NZ,PS3
+	JR	PS1
+PS2:	EX	DE,HL
+	JP	PUTS
+STN:	DB	0DH,'IF1 (Befehl 1. Wort)  $'
+	DB	0CH,'IFn (Befehlswort)     $'
+	DB	08H,'Datenspeicher         $'
+	DB	09H,'Stapelspeicher        $'
+	DB	02H,'Standard-E/A          $'
+	DB	03H,'Spezial-E/A           $'
+	DB	0FFH,'?                     $'
+
+; =============================================================================
+; oscilloscope loops M-A..M-D (konzept_v2.md 3.3)
+; =============================================================================
+SCOPE:	LD	(STGSP),SP
+	LD	DE,MSCOPE
+	CALL	PUTS
+	CALL	GETKEY
+	CALL	UPPER
+	PUSH	AF
+	CALL	PUTC
+	CALL	CRLF
+	CALL	PINIT
+	POP	AF
+	CP	'A'
+	JR	Z,MA
+	CP	'B'
+	JR	Z,MBL
+	CP	'C'
+	JP	Z,MC
+	CP	'D'
+	JP	Z,MDL
+	RET
+MA:	LD	DE,MMA
+	CALL	PUTS
+MA1:	LD	B,0
+MA2:	LD	A,PIDLE		; bit 0 of the data read alternates
+	OUT	(PB),A
+	IN	A,(PB)
+	LD	A,PIDLE+PSG
+	OUT	(PB),A
+	IN	A,(PB)
+	DJNZ	MA2
+	CALL	POLL
+	OR	A
+	JR	Z,MA1
+	LD	A,PIDLE
+	JP	SETPB
+SCPREP:	XOR	A
+	CALL	SEL
+	LD	A,0FFH
+	LD	(CURQ),A
+	XOR	A
+	CALL	WINON
+	LD	HL,0FF00H
+	LD	(FWB),HL
+	RET
+MBL:	LD	DE,MMB
+	CALL	PUTS
+	CALL	SCPREP
+MB1:	LD	B,0
+MB2:	LD	A,(FWB)
+	LD	A,(FWB+1)
+	DJNZ	MB2
+	CALL	POLL
+	OR	A
+	JR	Z,MB1
+	JP	CLEAN
+MC:	LD	DE,MMC
+	CALL	PUTS
+	CALL	SCPREP
+MC1:	LD	B,0
+MC2:	LD	A,(FWB)		; AB15 = 1: card
+	LD	A,(0100H)	; AB15 = 0: K1520
+	DJNZ	MC2
+	CALL	POLL
+	OR	A
+	JR	Z,MC1
+	JP	CLEAN
+MDL:	LD	DE,MMD
+	CALL	PUTS
+	LD	A,(HASCPU)
+	OR	A
+	LD	DE,MNOTIN
+	JP	Z,PUTS
+	CALL	NEEDMO
+	CALL	LOAD
+	LD	A,55H
+	OUT	(ST8),A
+	LD	A,11
+	CALL	GO
+MD9:	CALL	POLL
+	OR	A
+	JR	Z,MD9
+	LD	B,8
+	CALL	WAITDN
+	CALL	VERD
+	JP	CLEAN
+
+; =============================================================================
+; console
+; =============================================================================
+PUTC:	PUSH	HL
+	PUSH	DE
+	PUSH	BC
+	PUSH	AF
+	LD	E,A
+	LD	C,2
+	CALL	BDOS
+	POP	AF
+	CP	0AH
+	JR	NZ,PC9
+	LD	A,(QUIET)
+	OR	A
+	JR	NZ,PC8
+	LD	HL,LINES
+	INC	(HL)
+	LD	A,(HL)
+	CP	PAGLEN
+	JR	C,PC8
+	LD	(HL),0
+	LD	DE,MKEY
+	LD	C,9
+	CALL	BDOS
+PC1:	LD	C,6
+	LD	E,0FFH
+	CALL	BDOS
+	OR	A
+	JR	Z,PC1
+	LD	DE,MDEL
+	LD	C,9
+	CALL	BDOS
+PC8:	LD	A,0AH
+PC9:	POP	BC
+	POP	DE
+	POP	HL
+	RET
+
+PUTS:	LD	A,(DE)
+	CP	'$'
+	RET	Z
+	CALL	PUTC
+	INC	DE
+	JR	PUTS
+
+PRCH:	CP	' '
+	JR	C,PR0
+	CP	7FH
+	JP	C,PUTC
+PR0:	LD	A,'.'
+	JP	PUTC
+
+CRLF:	LD	A,0DH
+	CALL	PUTC
+	LD	A,0AH
+	JP	PUTC
+
+PHEX4:	LD	A,H
+	CALL	PHEX2
+	LD	A,L
+PHEX2:	PUSH	AF
+	RRCA
+	RRCA
+	RRCA
+	RRCA
+	CALL	PHEX1
+	POP	AF
+PHEX1:	AND	0FH
+	ADD	A,90H
+	DAA
+	ADC	A,40H
+	DAA
+	JP	PUTC
+
+PDEC:	LD	DE,DECTAB	; HL, without leading zeros
+	LD	C,0
+PD1:	LD	A,(DE)
+	LD	(DW1),A
+	INC	DE
+	LD	A,(DE)
+	LD	(DW1+1),A
+	INC	DE
+	PUSH	DE
+	LD	DE,(DW1)
+	LD	B,'0'-1
+PD2:	INC	B
+	OR	A
+	SBC	HL,DE
+	JR	NC,PD2
+	ADD	HL,DE
+	POP	DE
+	LD	A,B
+	CP	'0'
+	JR	NZ,PD3
+	LD	A,C
+	OR	A
+	JR	Z,PD4
+	LD	A,B
+PD3:	LD	C,1
+	CALL	PUTC
+PD4:	LD	A,(DW1)
+	CP	10
+	JR	NZ,PD1
+	LD	A,L
+	ADD	A,'0'
+	JP	PUTC
+DECTAB:	DW	10000,1000,100,10
+
+POLL:	PUSH	BC		; A = key or 0
+	PUSH	DE
+	PUSH	HL
+	LD	C,6
+	LD	E,0FFH
+	CALL	BDOS
+	POP	HL
+	POP	DE
+	POP	BC
+	RET
+
+GETKEY:	CALL	POLL
+	OR	A
+	JR	Z,GETKEY
+	PUSH	AF
+	XOR	A
+	LD	(LINES),A
+	POP	AF
+	RET
+
+UPPER:	CP	'a'
+	RET	C
+	CP	'z'+1
+	RET	NC
+	SUB	20H
+	RET
+
+; ESC ends the running stage
+ESCCHK:	CALL	POLL
+	CP	1BH
+	RET	NZ
+	LD	DE,MESC
+	CALL	PUTS
+	CALL	CLEAN
+	LD	SP,(STGSP)
+	LD	A,1
+	OR	A
+	RET
+
+; =============================================================================
+; texts
+; =============================================================================
+MBAN:	DB	'EMTEST 1.0 - Diagnose EM1024/MMU und Varianten',13,10
+	DB	'$'
+MNOTPA:	DB	'TPA zu klein: das BDOS muss ueber B000H liegen',13,10
+	DB	'$'
+MEND:	DB	'EMTEST beendet',13,10
+	DB	'$'
+MUSAGE:	DB	'EMTEST [RAM|GIDE|Z8001|EM256|VOLL] [1..10|A|D|E|S ','n] [/N] [/S]'
+	DB	13,10,'$'
+MVASK:	DB	'Variante / Aufbaustand der Karte:',13,10
+	DB	'  1 RAM    Speicher ohne CPU (Stufen 1-4)',13,10
+	DB	'  2 GIDE   RAM + GIDE/RTC (1-5)',13,10
+	DB	'  3 Z8001  RAM + CPU + Mapper (1-4, 6-10)',13,10
+	DB	'  4 EM256  4 Segmente, ohne Mapper (1-4, 6-8)',13,10
+	DB	'  5 VOLL   alles bestueckt (1-10)',13,10
+	DB	'$'
+VN0:	DB	'RAM','$'
+VN1:	DB	'GIDE','$'
+VN2:	DB	'Z8001','$'
+VN3:	DB	'EM256','$'
+VN4:	DB	'VOLL','$'
+MMENU1:	DB	13,10,'--- EMTEST --- Variante: '
+	DB	'$'
+MMENU2:	DB	13,10,'  1 Portdecoder, B0H, LED TEST      2 PIO, LED RAM'
+	DB	' EIN',13,10
+	DB	'  3 Attributspeicher, LED 8-BIT     4 Hauptspeiche','r (U880)'
+	DB	13,10,'  5 GIDE und RTC (nur lesen)        6 Takt (Messun'
+	DB	'g)',13,10
+	DB	'  7 U8001 Start, Register           8 Interrupt, S','egmente, Speicher (U8001)'
+	DB	13,10,'  9 Mapper                          0 Speicherschu'
+	DB	'tz (Stufe 10)',13,10
+	DB	'  A alle Stufen der Variante        D Dauerlauf',13,10
+	DB	'  E Variante erkennen               S Einzelschrit','t (mode_diag)'
+	DB	13,10,'  O Oszilloskop-Schleifen           V Variante wae'
+	DB	'hlen      Q Ende',13,10
+	DB	'Wahl: ','$'
+MSASK:	DB	'Schrittprogramm 1 Reset/Holen 2 Adressen 3 Bytes 4',' E/A 5 Stapel 6 SEGT: '
+	DB	'$'
+MKEY:	DB	'-- Taste --','$'
+MDEL:	DB	13,'           '
+	DB	13,'$'
+MSTG:	DB	13,10,'=== Stufe '
+	DB	'$'
+SN0:	DB	'Portdecoder, Datentreiber, Register B0H','$'
+SN1:	DB	'PIO','$'
+SN2:	DB	'Attributspeicher und 8/16-Umschaltung','$'
+SN3:	DB	'Hauptspeicher von der U880-Seite','$'
+SN4:	DB	'GIDE und RTC','$'
+SN5:	DB	'Takterzeugung','$'
+SN6:	DB	'U8001: Start, Register, A33/A35, Status-8','$'
+SN7:	DB	'Interrupts, Busuebergabe, Speicher vom U8001','$'
+SN8:	DB	'Mapper (Block Z)','$'
+SN9:	DB	'Speicherschutz','$'
+MSOK:	DB	'Stufe bestanden',13,10
+	DB	'$'
+MSFAIL:	DB	'Stufe NICHT bestanden',13,10
+	DB	'$'
+MNOTIN:	DB	'Diese Stufe/Funktion gibt es in der gewaehlten Var','iante nicht'
+	DB	13,10,'$'
+MDEST:	DB	'Der Speichertest loescht die Karte (RAM-Disk). Wei','ter (J/N)? '
+	DB	'$'
+MAOK:	DB	13,10,'*** ALLE Stufen bestanden, Variante '
+	DB	'$'
+MASKIP:	DB	', nicht beurteilte Sichtpruefungen: ','$'
+MAFAIL:	DB	13,10,'*** ABBRUCH: Fehler in Stufe '
+	DB	'$'
+MDEND:	DB	'Dauerlauf beendet. ','$'
+MPASS:	DB	'Durchlaeufe: ','$'
+MERRS:	DB	'  fehlerhafte Stufen: ','$'
+MFEHL:	DB	'FEHLER  ','$'
+MSOLL:	DB	'Soll ','$'
+MIST:	DB	'  Ist ','$'
+MBITS:	DB	'  Bits ','$'
+MBEI:	DB	'  bei ','$'
+MVERD:	DB	13,10,'Verdacht: '
+	DB	'$'
+MOK:	DB	' ok',13,10
+	DB	'$'
+MJNU:	DB	' (J/N/U=unklar) ','$'
+MNG:	DB	' nicht beurteilt',13,10
+	DB	'$'
+MVLED:	DB	'Sichtpruefung negativ: LED, Vorwiderstand, Treiber',' der LED'
+	DB	'$'
+M1NOB0:	DB	'B0H liest FFH: mit IODEC der EM256 gibt es kein B0','H (kein Fehler)'
+	DB	13,10,'$'
+M11:	DB	'1.1 B0H lesen','$'
+V1RD:	DB	'Karte/Stecker, IODEC (Ports A8H-BFH), Datentreiber',' A11, RN706'
+	DB	'$'
+M12:	DB	'1.2 Register B0H: SG2P/SG3P schreiben und lesen','$'
+V1LAT:	DB	'IODEC (WRB0/RDB0), Register U501, Ruecklesetreiber',' B0H'
+	DB	'$'
+M13:	DB	'1.3 GAL im Sockel MODE (B0H Bit 2)','$'
+M13D:	DB	' mode_diag.jed (Einzelschritt)',13,10
+	DB	'$'
+M13M:	DB	' mode.jed (oder Sockel leer)',13,10
+	DB	'$'
+V1WAIT:	DB	'/WAIT haengt oder mode_diag ohne CPU-Variante: MOD','E-GAL, B0H Bit 2'
+	DB	'$'
+M14:	DB	'1.4 LED TEST',13,10
+	DB	'$'
+M14A:	DB	'Leuchtet die LED TEST (D704)?','$'
+M14B:	DB	'Ist sie jetzt aus?','$'
+M21:	DB	'2.1 PIO Port B: Ausgaberegister','$'
+V2PB:	DB	'PIO A2x, /PE-Pullup, Leitungen am Port B','$'
+M22:	DB	'2.2 PIO Port A: Ruhepegel','$'
+V2PA:	DB	'PIO A: /VI (U207), M8 (A29), INT16/TREN (A33, Pull','downs)'
+	DB	'$'
+V2PAR:	DB	'PIO A: Pegel der Bits 4..7 ohne Block Z (Pullups/P','ulldowns)'
+	DB	'$'
+M23:	DB	'2.3 PIO-Interrupt (IM2) und RETI','$'
+MNOVEC:	DB	'  kein freier Platz in der Vektortabelle: nicht ge','prueft'
+	DB	13,10,'$'
+V2INT:	DB	'PIO: /INT, IEI/IEO (Verdrahtung X1), Daten beim IN','TA (A11, DIR11)'
+	DB	'$'
+V2RETI:	DB	'PIO sieht RETI nicht: A11/DIR11 (IEI), /M1 an der ','PIO'
+	DB	'$'
+M24:	DB	'2.4 LED RAM EIN',13,10
+	DB	'$'
+M24A:	DB	'Leuchtet die LED RAM EIN (D703)?','$'
+M31:	DB	'3.1 Attributspeicher: 16 Seiten x 16 Werte','$'
+V3DAT:	DB	'Attribut-RAM U201, Treiber, Portdecoder AFH','$'
+M32:	DB	'3.2 Seitenadresse (Latch AB12..15)','$'
+V3ADR:	DB	'Seitenlatch U202 / Multiplexer U203','$'
+M33:	DB	'3.3 8/16-Flipflop steht auf 8 Bit','$'
+V3M8:	DB	'A29 (U207), RESET16, PIO A6','$'
+M34:	DB	'Leuchtet die LED 8-BIT (D702)?','$'
+M41:	DB	'4.1 Fenster, /RAMEN, MEMDI','$'
+V4HOST:	DB	'K1520-Speicher hinter der Karte nicht lesbar: /PEN',', MEMDI'
+	DB	'$'
+V4WIN:	DB	'kein Speicher im Fenster: DRAM, RAS/CAS, Treiber U','302-U305'
+	DB	'$'
+V4MEMD:	DB	'Karte verdeckt den Rechnerspeicher trotz abgeschal','teter Seite'
+	DB	'$'
+V4KEEP:	DB	'Inhalt nach Abschalten verloren: Refresh, Attribut',' /A14-8'
+	DB	'$'
+M42:	DB	'4.2 Schreibschutz der Seite (/WE)','$'
+V4WE:	DB	'/WE-Attribut wirkt nicht: Attribut-RAM, Speicherst','euerung'
+	DB	'$'
+M43:	DB	'4.3 Datenleitungen (wandernde 1 und 0, gerade/unge','rade)'
+	DB	'$'
+V4DE:	DB	'gerade Adresse: Datentreiber U302/U303, DRAM-Daten','bit'
+	DB	'$'
+V4DO:	DB	'ungerade Adresse: Datentreiber U304/U305, DRAM-Dat','enbit'
+	DB	'$'
+M44:	DB	'4.4 Adressleitungen','$'
+MADR:	DB	'Adressleitung A','$'
+V4A0:	DB	'  A0: Bytewahl (/LDS /UDS)','$'
+V4AL:	DB	'  A1..A13: Adresstreiber U306-U308, DRAM-Multiplex','er'
+	DB	'$'
+V4AH:	DB	'  A14/A15: Attributspeicher /A14-8, /A15-8','$'
+M45:	DB	'4.5 Segmentleitungen','$'
+V4SEG:	DB	'SG-Leitung: PIO B0/B1, B0H Bit 0/1, U306-U308, DRA','M-Bank'
+	DB	'$'
+MSEGL:	DB	'Segmente fallen zusammen, unterste Leitung SG','$'
+M46:	DB	'4.6 alle Zellen: Adressmuster und invertiert','$'
+V4EVEN:	DB	'DRAM-Bank gerade Adressen / Refresh','$'
+V4ODD:	DB	'DRAM-Bank ungerade Adressen / Refresh','$'
+M47S:	DB	'4.7 March-Test uebersprungen (/S)',13,10
+	DB	'$'
+M47:	DB	'4.7 March C- ueber den ganzen Speicher (ein Punkt ','je Segment)'
+	DB	'$'
+M51:	DB	'5.1 RTC 72421 lesen','$'
+V5NORT:	DB	'alle Register FH: keine RTC, D5H-Dekoder, IODEC','$'
+V5DIG:	DB	'RTC: Ziffer ausserhalb des Bereichs (nicht gestell','t oder Datenbit)'
+	DB	'$'
+M52:	DB	'5.2 RTC laeuft','$'
+V5STOP:	DB	'RTC steht: Quarz/Batterie, STOP-Bit','$'
+M53:	DB	'5.3 IDE Task-File-Register','$'
+V5REG:	DB	'IDE: kein Laufwerk, Kabel, Treiber, D6H-DFH-Dekode','r'
+	DB	'$'
+M54:	DB	'5.4 IDENTIFY DEVICE','$'
+MMODEL:	DB	'  Laufwerk: ','$'
+M55:	DB	'5.5 Sektor 0 zweimal lesen','$'
+V5SEC:	DB	'IDE-Datenpfad: LH-Umschaltung, Latch, Kabel','$'
+M56:	DB	'Hat die LED HDD (D709) geflackert?','$'
+V5DRQ:	DB	'IDE: kein DRQ oder Fehlerstatus','$'
+V5LH:	DB	'IDE: DRQ steht nach 512 Byte noch: LH-Flipflop, /I','ORD'
+	DB	'$'
+V5BSY:	DB	'IDE bleibt BSY: Laufwerk, /IORD /IOWR, Pulldown D7','$'
+MTIME:	DB	'  RTC: ','$'
+M6TXT:	DB	'Mit Oszilloskop messen: Quarzoszillator 16 MHz (U4','02),'
+	DB	13,10,'Takt CLK der U8001 am CPU-Sockel Pin 35: 4 MHz, Ta'
+	DB	'stverhaeltnis 1:1',13,10
+	DB	'$'
+M6ASK:	DB	'Sind beide Takte vorhanden und richtig?','$'
+VLOAD:	DB	'Kopierter Code nicht lesbar: erst Stufe 4','$'
+MHUNG:	DB	'U8001 gibt den Bus nicht zurueck.  PIO A=','$'
+MHUNG2:	DB	'  A35=','$'
+MHUNG3:	DB	13,10,'Mailbox: Marke '
+	DB	'$'
+MHUNG4:	DB	'  Status ','$'
+MHUNG5:	DB	'  Trap ','$'
+VHUNG0:	DB	'U8001 laeuft nicht an: CLK, /RESET, /BUSREQ, /WAIT',', MODE, Adresslatch'
+	DB	'$'
+VHUNG1:	DB	'gestartet, aber keine Rueckgabe: MREQ/MO/MI, TREN,',' BUSAK, A29, /STOP'
+	DB	'$'
+VTRAP:	DB	'unerwarteter Trap (Ist = PSA-Offset): Befehlsholen',', Daten, Status'
+	DB	'$'
+MFCNT:	DB	'Fehler gezaehlt: ','$'
+MFSUB:	DB	'  Teilschritt ','$'
+MFPL:	DB	'  Ort ','$'
+VSEGM:	DB	'Segmentweiche (U409/SEGSEL), A33 Bit 5..7, SN0..SN','3'
+	DB	'$'
+VFETCH:	DB	'Befehlsholen aus Segment: SN-Leitungen, Segmentwei','che, Status'
+	DB	'$'
+VBYTES:	DB	'Bytewahl /LDS /UDS, B/W, AD0, Datentreiber U8001-S','eite'
+	DB	'$'
+VMARCH:	DB	'Speicher von der U8001-Seite: Adresslatch U407/U40','8, Refresh, Timing'
+	DB	'$'
+VWIN:	DB	'Mapper-RAM U505/U506, Treiber, MAPCTL (Ort = Tabel','lenindex)'
+	DB	'$'
+VMAP:	DB	'Abbildung: MAPCTL, MAPSEL, Indexleitungen (Ort = K','ontext/Seite)'
+	DB	'$'
+VPROT:	DB	'Schutz: MAPCTL, SEGT-Flipflop, Fehlerlatch U510/U5','11 (Ort = Fall)'
+	DB	'$'
+VMRST:	DB	'RESET16 loescht das Mapperregister nicht (74HCT273',' /MR)'
+	DB	'$'
+VDIAG:	DB	'mode_diag im Sockel: diese Stufe braucht mode.jed','$'
+M71:	DB	'7.1 8/16-Umschaltung (PIO A6)','$'
+V7FF:	DB	'A29 (U207), RESET16, A29CLK','$'
+M72:	DB	'7.2 Programm laeuft: FCW, Rechnen, Register','$'
+V7FCW:	DB	'FCW: nicht segmentiert/System: Reset-Vektor, AD-Le','itungen, CPU Z8001'
+	DB	'$'
+V7ALU:	DB	'Rechenergebnis falsch: CPU, AD-Leitungen, Speicher','zugriffe'
+	DB	'$'
+M73:	DB	'7.3 A33 und A35 (OUT der U8001)','$'
+V7A33:	DB	'A33 (Standard-E/A, AD7), PIO A0..A2/A4','$'
+V7A35:	DB	'A35, Port AEH','$'
+V7CLR:	DB	'A33 wird durch RESET16 nicht geloescht','$'
+M74:	DB	'7.4 Status-8 (Port ACH, IN der U8001)','$'
+V7S8:	DB	'A36, IN-Pfad auf AD8..15','$'
+M75:	DB	'7.5 LED RUN',13,10
+	DB	'$'
+M75A:	DB	'Leuchtet die LED RUN (D705)?','$'
+M7DIAG:	DB	'Hinweis: mode_diag steckt. Stufen 8-10 brauchen mo','de.jed.'
+	DB	13,10,'$'
+M81:	DB	'8.1 Vektorinterrupt vom U880','$'
+V8VI:	DB	'A34, /VI-Flipflop (U207), VI-Quittung, Status-8','$'
+M82:	DB	'8.2 INT-16 zum U880','$'
+V8INT:	DB	'A33 Bit 4, PIO A4, PIO-Interrupt','$'
+M83:	DB	'8.3 Schrittzaehler A53 -> NVI','$'
+V8NVI:	DB	'A53/A54, Status 9 (Stapel), NVI','$'
+M84:	DB	'8.4 /STOP','$'
+V8STOP:	DB	'/STOP (PIO B3) an U401','$'
+M85:	DB	'8.5 50 Busuebergaben','$'
+M86:	DB	'8.6 Segmentweiche: drei Betriebsarten','$'
+M87:	DB	'8.7 Befehlsholen aus allen Segmenten','$'
+M88:	DB	'8.8 Wort- und Bytezugriffe in allen Segmenten','$'
+M89:	DB	'8.9 March C- vom U8001 ueber alle Segmente','$'
+M8A:	DB	'8.10 LED INT und RESET16',13,10
+	DB	'$'
+M8AQ:	DB	'Leuchtet die LED INT (D706)?','$'
+V8RES:	DB	'RESET16 stellt nicht den Grundzustand her','$'
+M91:	DB	'9.1 Tabellenfenster als Speicher (Daten, Index, 81','92 Eintraege)'
+	DB	'$'
+M92:	DB	'9.2 Abbildung: 16 Kontexte x 256 Seiten, I/D, Syst','emmodus'
+	DB	'$'
+M93:	DB	'9.3 RESET16 loescht das Mapperregister','$'
+M94:	DB	'9.4 LED MMU',13,10
+	DB	'$'
+M94Q:	DB	'Leuchtet die LED MMU (D707)?','$'
+M101:	DB	'10.1 V, W, X: erlaubt ohne Trap, verboten mit Trap',' und Fehlerwort'
+	DB	'$'
+M102:	DB	'Hinweis: LED SEGT nur im Einzelschritt sicher zu s','ehen (S 6)'
+	DB	13,10,'$'
+MDB0:	DB	'Erkennung (nur ein Vorschlag):',13,10
+	DB	'  B0H = ','$'
+MDNEIN:	DB	'  -> nein',13,10
+	DB	'$'
+MDJA:	DB	'  -> ja',13,10
+	DB	'$'
+MDATT:	DB	'  Attributspeicher ','$'
+MDPIO:	DB	'  PIO              ','$'
+MDCPU:	DB	'  U8001 laeuft     ','$'
+MDIDE:	DB	'  IDE-Status DFH = ','$'
+MDHINT:	DB	'Fehlende Antworten sind erst im passenden Aufbaust','and ein Fehler.'
+	DB	13,10,'$'
+VNODIA:	DB	'Einzelschritt braucht mode_diag.jed im Sockel MODE','$'
+MSHELP:	DB	'Leertaste = ein Buszyklus, R = bis zum Ende, P = P','ins, X = Abbruch'
+	DB	13,10,'(die echte CPU kann zusaetzliche Holzyklen einschi'
+	DB	'eben)',13,10
+	DB	'$'
+VNOSTP:	DB	'/WAIT bleibt H: U8001 steht nicht (mode_diag, U401',' /WAIT)'
+	DB	'$'
+MSABRT:	DB	'abgebrochen',13,10
+	DB	'$'
+MSEND:	DB	'Ende der Tabelle (R = U8001 zu Ende laufen lassen,',' X = Abbruch)'
+	DB	13,10,'$'
+MSLOOP:	DB	'-- Schleife von vorn --',13,10
+	DB	'$'
+MSDONE:	DB	'U8001 hat den Bus zurueckgegeben',13,10
+	DB	'$'
+MSFW:	DB	'Fehlerwort: ','$'
+MCYC:	DB	'Zyklus ','$'
+MST:	DB	': ','$'
+MRW:	DB	13,10,'  R/W='
+	DB	'$'
+MBW:	DB	' B/W=','$'
+MNS:	DB	' N/S=','$'
+MMREQ:	DB	' /MREQ=','$'
+MDSWT:	DB	' /DS=L /WAIT=L   SN=','$'
+MADRS:	DB	' Adr=','$'
+MDAT:	DB	' AD=','$'
+MXX:	DB	'XX','$'
+MDRCPU:	DB	' (CPU treibt)','$'
+MDRMEM:	DB	' (CPU liest)','$'
+MPIOA:	DB	13,10,'  U880 sieht: PIO A='
+	DB	'$'
+MB0V:	DB	' B0H=','$'
+MAEH:	DB	' AEH=','$'
+MVIOL:	DB	'  verbotener Zugriff: /SEGT jetzt L','$'
+VSEGT:	DB	'SEGT-Flipflop, MAPCTL VIOLM (B0H Bit 3)','$'
+MVIOLQ:	DB	13,10,'Leuchtet die LED SEGT (D708)?'
+	DB	'$'
+MSCOPE:	DB	'Schleife A (Port B) B (Speicher lesen) C (AB15) D ','(U8001): '
+	DB	'$'
+MMA:	DB	'M-A: PIO Port B abwechselnd 3CH/3FH schreiben und ','lesen. Taste = Ende'
+	DB	13,10,'$'
+MMB:	DB	'M-B: Speicherzellen mit 00H und FFH lesen. Taste =',' Ende'
+	DB	13,10,'$'
+MMC:	DB	'M-C: abwechselnd Karte (8000H) und Rechner (0100H)','. Taste = Ende'
+	DB	13,10,'$'
+MMD:	DB	'M-D: U8001 liest 0000H/FFFFH und Status-8. Taste =',' Ende'
+	DB	13,10,'$'
+MESC:	DB	13,10,'Abbruch mit ESC'
+	DB	13,10,'$'
+SNTAB:	DW	SN0,SN1,SN2,SN3,SN4,SN5,SN6,SN7,SN8,SN9
+
+; =============================================================================
+; generated: U8001 images, step tables, pin list
+; =============================================================================
+;%INCLUDE fwmain.inc
+;%INCLUDE st1.inc
+;%INCLUDE st2.inc
+;%INCLUDE st3.inc
+;%INCLUDE st4.inc
+;%INCLUDE st5.inc
+;%INCLUDE st6.inc
+;%INCLUDE steps.inc
+;%INCLUDE pins.inc
+
+; =============================================================================
+; variables
+; =============================================================================
+OLDSP:	DW	0
+STGSP:	DW	0
+VAR:	DB	0FFH
+CMD:	DB	0
+SNUM:	DB	0
+QUIET:	DB	0
+OLDQ:	DB	0
+FAST:	DB	0
+OKDEST:	DB	0
+HASCPU:	DB	0		; keep these 8 bytes together (VTAB)
+HASMAP:	DB	0
+HASIDE:	DB	0
+NSEG:	DB	0
+STAGES:	DW	0
+VNAME:	DW	0
+TOK:	DS	8
+TOKN:	DB	0
+PBV:	DB	PIDLE
+LATV:	DB	0
+CURQ:	DB	0FFH
+CURSEG:	DB	0
+CHUNK:	DB	0
+CHPROC:	DW	0
+MPAT:	DW	0
+INV:	DB	0
+MASK:	DW	0
+SGBIT:	DB	0
+DIAG:	DB	0
+CMDNO:	DB	0
+LINES:	DB	0
+SKIPS:	DW	0
+PASS:	DW	0
+ERRS:	DW	0
+DW1:	DW	0
+ESOLL:	DW	0
+EIST:	DW	0
+EOFF:	DW	0
+ESEG:	DB	0
+VECT:	DB	0
+VECTAD:	DW	0
+ISRCNT:	DB	0
+ISRPA:	DB	0
+SIMG:	DW	0
+SLEN:	DW	0
+SCNT:	DB	0
+SLOOP:	DB	0
+SCYC:	DW	0
+SIDX:	DB	0
+CYC:	DS	7
+RTCB:	DS	16
+SECT:	DS	512
+SECT2:	DS	512
+	DS	256
+STACK:
+ENDPRG:
+	END	START
