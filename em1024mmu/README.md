@@ -15,6 +15,10 @@ das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und di
 * [`doc/mmu_studie.md`](doc/mmu_studie.md) -- Studie
 * [`doc/em1024_schaltung.md`](doc/em1024_schaltung.md) -- Schaltung
 * [`doc/em_steuerkarte_bauteile.md`](doc/em_steuerkarte_bauteile.md) -- Bauteile der Steuerkarte
+* [`doc/emtest.md`](doc/emtest.md) -- **EMTEST**, Diagnoseprogramm unter CP/A für Aufbau und Abnahme der Karte, bevor MUTOS darauf bootet:
+  `EMTEST [RAM|GIDE|Z8001|EM256|VOLL] [1..10|A|D|E|S n] [/N] [/S]` (ohne Angaben Menü); Stufen nach `konzept_v2.md` 3.3, `S n` =
+  Einzelschritt mit `mode_diag`.  Bau `emtest/build.py [--check]`, Lauf im Emulator `tools/em1024/emtest_lauf.py`,
+  Prüfung `tests/test_em1024mmu_emtest.py`
 * `versuche/` -- Gastversuche (logisch `versuche/plus_em1024`, Werkzeug `tools/plus/em1024_m0.py`)
 
 Die Nutzung der EM1024 durch den Kernel (Plan 61) gehört zu MUTOS-plus: [`../mutos-plus/doc/em1024.md`](../mutos-plus/doc/em1024.md).

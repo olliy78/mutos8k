@@ -33,3 +33,4 @@ em1024mmu/kicad/**/*.kicad_prl
 em1024mmu/kicad/**/*-backups/
 em1024mmu/kicad/**/fp-info-cache
 em1024mmu/kicad/**/*.lck
+em1024mmu/emtest/build/

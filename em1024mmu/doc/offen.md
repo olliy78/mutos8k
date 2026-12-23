@@ -23,6 +23,15 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 2. **Laufzeitrechnung:** 14 Werte sind Annahmen (`laufzeit.py annahmen`: Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
    Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`): 56 Prüfungen, keine negativ.
 
+**Befunde aus EMTEST** (2026-12-23, aus GAL-Quellen und Netzliste gelesen, nicht an Hardware; `emtest.md`):
+
+* **Vor der Bestellung prüfen:** `SG0P`/`SG1P` (PIO B an U306) haben keinen Widerstand (`konzept_v2.md` 5); nach Reset schweben die Treibereingänge, bis die PIO programmiert ist.
+* `mode_diag`: das Flipflop `PH` übersteht Reset.  Ist beim Start `DGO` ungleich `PH`, läuft der erste Zyklus ungebremst.  EMTEST gleicht es aus.
+* B0H Bit 2 = 0 heißt nicht „CPU steht“: mit `mode_diag` folgt das Bit nur `DGO` und `PH`.  Bit 3 (`/SEGT`) ist praktisch nur im Schrittbetrieb lesbar.
+* Ohne Block Z ist nach dieser Lesart auch PIO A Bit 3 (`/VI`) unbestimmt, nicht nur Bit 0 bis 2.
+* Die Schleife M-A (00H/FFH von der PIO lesen) geht mit Port B nicht; EMTEST wechselt nur `KD0`/`KD1`.
+* `em1024_schaltung.md` §7 ist bei den B0H-Lesebits veraltet.
+
 ## B. Vor der Bestellung, beim Inhaber
 
 1. **RTC 72421 und 74HCT646 (DIP)** aus Restbestand sichern, bevor die Platine bestellt wird.

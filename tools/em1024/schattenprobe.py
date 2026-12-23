@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Error injection for the shadow run (emulator, doc/design/53 §9): does it notice a spoiled board?
+"""Error injection for the shadow run (emulator, doc/design/53 section 9): does it notice a spoiled board?
 
   schattenprobe.py [--anzahl N] [--saat S] [--parallel P]
 
