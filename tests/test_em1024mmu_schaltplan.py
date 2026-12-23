@@ -33,8 +33,14 @@ class Conflict(Exception):
 
 
 class Sim:
-    def __init__(self, board=None, mode="mode", mdi_crossed=False):
+    def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=()):
+        """ohne = parts not fitted; draehte = [(part, pin, pin)] wires in their sockets"""
+        self.ram128 = ram128                                     # AS6C1008 in the RAM sockets: pin 1 (A18) open, pin 30 (A17) = CE2
         self.b = board or netzliste.bau()
+        bruecken = [(self.b.parts[r].nets[p], self.b.parts[r].nets[q]) for r, p, q in draehte]
+        for r in ohne:
+            self.b.parts.pop(r)
+            self.b.gals.pop(r, None)
         self.net = {(r, p): n for r, q in self.b.parts.items() for p, n in q.nets.items() if n is not None}
         self.v = {n: True for n in self.b.nets()}
         self.v.update({netzliste.GND: False})
@@ -54,7 +60,7 @@ class Sim:
                 self.st[r] = {"B": 0xFF}
             elif t.startswith("GAL_"):
                 name = self.b.gals[r]
-                self.gals[r] = g = gal.lade(mode if name == "mode" else name)
+                self.gals[r] = g = gal.lade(mode if name == "mode" else name, variante)
                 self.st[r] = g.regs()
             elif t == "RN9":
                 for p in range(2, 10):
@@ -69,8 +75,11 @@ class Sim:
         # series resistors and the default jumpers are wires
         wires = [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name == "R" and q.value == "33"]
         wires += [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name in ("JP2", "JP3") and q.value not in ("IEI-IEO", "IDE pin 20")]
+        q = self.b.parts["JP301"]                                # RAM size: 1-2 for 512K x 8, 2-3 for 128K x 8
+        wires += [(q.nets["2"], q.nets["1" if (jp301 or ("2-3" if ram128 else "1-2")) == "1-2" else "3"])]      # the supply keeps its name
         jp = next(q for q in self.b.parts.values() if q.typ.name == "JP2x2")
         wires += [(jp.nets["1"], jp.nets["3" if mdi_crossed else "2"]), (jp.nets["2" if mdi_crossed else "3"], jp.nets["4"])]
+        wires += bruecken
         root = {}
 
         def find(x):
@@ -164,7 +173,7 @@ class Sim:
                 for k in range(8):
                     o(f"{c}{k}", s[reg][k] if i(sel) else i(f"{a}{k}"))
             elif t in ("AS6C4008", "SRAM28"):
-                if not i("/CE") and not i("/OE") and i("/WE"):
+                if not i("/CE") and not i("/OE") and i("/WE") and self._ce2(r, q, v):
                     w = s.get(self._adr(r, q, v), 0xFF)
                     for k in range(8):
                         o(f"DQ{k}", bool(w >> k & 1))
@@ -207,8 +216,11 @@ class Sim:
             w.update(g.feedback(self.st[r]))
         return w
 
+    def _ce2(self, r, q, v):
+        return q.typ.name != "AS6C4008" or not self.ram128 or v[self.net[r, "30"]]
+
     def _adr(self, r, q, v):
-        n = 19 if q.typ.name == "AS6C4008" else 13
+        n = (17 if self.ram128 else 19) if q.typ.name == "AS6C4008" else 13
         return sum(v[self.net[r, q.typ.num[f"A{k}"]]] << k for k in range(n))
 
     def _step(self):
@@ -263,7 +275,7 @@ class Sim:
                     if rise(clk):
                         s[x] = [g(old, f"{side}{k}") for k in range(8)]
             elif t in ("AS6C4008", "SRAM28"):
-                if not g(old, "/CE") and not g(old, "/WE") and (g(new, "/CE") or g(new, "/WE")):
+                if not g(old, "/CE") and not g(old, "/WE") and (g(new, "/CE") or g(new, "/WE")) and self._ce2(r, q, old):
                     s[self._adr(r, q, old)] = sum(g(old, f"DQ{k}") << k for k in range(8))
             elif t == "RTC72421":
                 if not g(old, "/CS0") and not g(old, "/WR") and (g(new, "/CS0") or g(new, "/WR")):
@@ -278,6 +290,8 @@ class Sim:
                     self.st[r] = gg.clock(self._gv(r, gg, old), s)
             self.ver[r] += before is None or repr(self.st[r]) != before
         x = "X3"
+        if x not in self.b.parts:
+            return
         if not self._l(old, x, 23) and self._l(new, x, 23):
             cs = 0 if not self._l(old, x, 37) else 1 if not self._l(old, x, 38) else None
             a = self._l(old, x, 35) | self._l(old, x, 33) << 1 | self._l(old, x, 36) << 2
@@ -447,7 +461,7 @@ PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS
 DIODES = [("GND", "LED_5V"), ("M8LED", "LED_8BIT"), ("NRAMEN", "LED_RAMEIN"), ("GND", "LED_TEST"), ("NLEDRUN", "LED_RUN"), ("NVIREQ", "LED_INT"),
           ("GND", "LED_MMU"), ("NSEGT", "LED_SEGT"), ("NDASP", "LED_HDD"), ("VRTC", "+5V"), ("VRTC", "VBAT")]          # (cathode, anode)
 JUMPERS = [("X1_NIEI", "NIEI", "X2_NIEI1"), ("X1_NIEO", "NIEO", "X2_NIEO1"), ("X1_NIEI", "X1_NIEO"), ("X2_NIEI1", "X2_NIEO1"), ("X1_NBAI", "X1_NBAO"),
-           ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20")]
+           ("MA18", "RA17", "+5V"), ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20")]
 
 
 def _of(b, *types):
@@ -479,7 +493,7 @@ def test_passive_parts():
         pulls.setdefault((p.value, common), []).extend(rest)
     assert {k: sorted(v) for k, v in pulls.items()} == {k: sorted(v) for k, v in PULLS.items()}
     assert sorted(_nets(p) for p in _of(b, "D", "LED")) == sorted(DIODES)
-    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP2x2")) == sorted(JUMPERS)
+    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP3S", "JP2x2")) == sorted(JUMPERS)
     assert [_nets(p) for p in _of(b, "BAT")] == [("VBAT", "GND")]
     assert sorted((p.value, *_nets(p)) for p in _of(b, "TP")) == [("+5V", "+5V"), ("CLK", "CLK"), ("GND", "GND"), ("GND", "GND"), ("NRST", "NRST")]
 
@@ -582,6 +596,98 @@ def test_u880_window_reaches_every_segment(s):
         assert s.peek(window(s, seg, adr)) == v, (seg, hex(adr))
     ram = [r for r, q in s.b.parts.items() if q.typ.name == "AS6C4008"]
     assert sum(len(s.st[r]) for r in ram) == len(cells)          # no two cells share a place
+
+
+def bereit(x):
+    x.u880(**Sim.IDLE)
+    x.u880(RESET=0)
+    x.u880(RESET=1)
+    x.m1()
+    x.clk()
+    return x
+
+
+@pytest.mark.parametrize("ram128", (True, False))
+def test_256k_with_the_solder_bridge_at_5v(ram128):
+    """JP301 2-3: two 128K x 8 give 256 KB and segments above 3 mirror; both processors see the same cells.  512K x 8 work there too."""
+    s, rnd = bereit(Sim(ram128=ram128, jp301="2-3")), random.Random(3)
+    cells = {(a >> 16, a & 0xFFFF | k): None for a in [0] + [1 << b for b in range(1, 18)] for k in (0, 1)}
+    cells.update({(seg, rnd.randrange(65536)): None for seg in range(4) for _ in range(4)})
+    for n, c in enumerate(cells):
+        cells[c] = n * 37 + 11 & 0xFF
+        s.poke(window(s, *c), cells[c])
+    assert all(s.peek(window(s, *c)) == v for c, v in cells.items())
+    if ram128:
+        assert all(s.peek(window(s, seg + 4 * k, adr)) == v for (seg, adr), v in list(cells.items())[::9] for k in (1, 2, 3))
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)                         # A33: segment mode 2
+    for (seg, adr), v in cells.items():
+        got = s.z(8, seg, adr, byte=True)
+        assert (got if adr & 1 else got >> 8) & 0xFF == v
+
+
+def test_128k_with_the_wrong_bridge_is_silent():
+    """JP301 1-2 with 128K x 8: the RAMs are off in the segments 0..3, nothing drives against anything."""
+    s = bereit(Sim(ram128=True, jp301="1-2"))
+    s.poke(window(s, 0, 0x100), 0x5A)
+    s.peek(window(s, 0, 0x100))
+    assert not s.busy and not s.st["U302"] and not s.st["U303"]
+
+
+# em1024mmu/doc/em256.md: what stays empty, and the wires in the sockets of U502 and U504
+EM256_OHNE = [r for r in ("U502 U503 U504 U505 U506 U507 U508 U509 U510 U511 U601 U602 U603 U604 X3 X4 X5 F601 F602 JP601 BT601 C601 C602 D601 D602 "
+                          "R707 D707 R709 D709").split()] + [f"R{k}" for k in range(601, 622)] + [f"C{k}" for k in (*range(736, 746), 747, 748, 749, 750)]
+EM256_DRAHT = [("U502", "19", "22")] + [("U504", str(p), str(20 - p)) for p in range(2, 10)]
+
+
+def test_em256_parts_and_wires():
+    b = netzliste.bau()
+    assert [(b.parts[r].nets[p], b.parts[r].nets[q]) for r, p, q in EM256_DRAHT[:1]] == [("MEMC", "SEL16")]
+    joined = {frozenset((b.parts[r].nets[p], b.parts[r].nets[q])) for r, p, q in EM256_DRAHT[1:]}
+    assert joined == {frozenset(x) for x in [(f"LA{k}", f"MA{k}") for k in range(12, 16)] + [(f"SG{k}", f"MA{16 + k}") for k in range(4)]}
+    assert sum(r[0] == "U" and r not in EM256_OHNE for r in b.parts) == 33
+    assert {r for r, p in b.parts.items() if p.block == "I"} <= set(EM256_OHNE)
+    # an input of a fitted part without a source: only signals with a pull-up, a wire, or ignored by the GAL
+    left = {n: [(r, b.parts[r].typ.pins[p][1]) for r, p in pins if r not in EM256_OHNE] for n, pins in b.nets().items()}
+    source = {"output", "tri_state", "bidirectional", "passive", "power_in"}
+    open_ = {n for n, q in left.items() if any(t == "input" for _, t in q) and not any(t in source for _, t in q)}
+    assert open_ == {"MAPEN", "SEL16", "NGIDERD"}
+
+
+@pytest.mark.parametrize("ram128,jp301", ((True, "2-3"), (False, "2-3"), (False, "1-2")))
+@pytest.mark.parametrize("u504", (False, True))
+def test_em256(ram128, jp301, u504):
+    """The card without MMU, wires (or the chip) in U504: 256 KB for both processors, no table window, no port B0H, no bus conflict."""
+    ohne = [r for r in EM256_OHNE if not (u504 and r == "U504")]
+    s = bereit(Sim(ram128=ram128, jp301=jp301, variante="em256", ohne=ohne, draehte=[d for d in EM256_DRAHT if not (u504 and d[0] == "U504")]))
+    rnd = random.Random(5)
+    cells = {(a >> 16, a & 0xFFFF | k): None for a in [0] + [1 << b for b in range(1, 18)] for k in (0, 1)}
+    for n, c in enumerate(cells):
+        cells[c] = n * 41 + 7 & 0xFF
+        s.poke(window(s, *c), cells[c])
+    assert all(s.peek(window(s, seg + 4 * rnd.randrange(4), adr)) == v for (seg, adr), v in cells.items())    # B0H has no effect
+    for v in (0x00, 0xA5, 0xFF):                                # nobody drives: the open bus keeps the last level (full card: FCH | latch)
+        s.out(0xB0, v)
+        assert s.inp(0xB0) == v and not s.rdy
+    s.inp(0xA9)
+    assert s.rdy
+    s.start16()
+    s.mapreg(0x5F)                                              # there is no mapper register
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)                         # segment mode 2
+    for (seg, adr), v in cells.items():
+        got = s.z(8, seg | rnd.choice((0, 4, 8, 0x40, 0x4C)), adr, byte=True, normal=rnd.random() < .5)
+        assert (got if adr & 1 else got >> 8) & 0xFF == v       # segment bits 2, 3 and 6 count for nothing
+    for seg in range(4):
+        s.z(8, seg | 0x40, 0x2340, 0x1110 + seg)                # written where the MMU has its table window
+    for seg in range(4):                                         # mode 0
+        s.z(2, 0, 0x80, seg << 5, mreq=False)
+        assert s.z(8, 3 - seg, 0x2340) == 0x1110 + seg
+    s.z(2, 0, 0x80, 0x80, mreq=False)                           # mode 1
+    for normal in (False, True):
+        for st in (8, 12):
+            assert s.z(st, 0, 0x2340, normal=normal) == 0x1110 + 2 * normal + (st == 12)
+    s.stop16()
+    assert [s.peek(window(s, seg, 0x2341)) for seg in range(4)] == [0x10, 0x11, 0x12, 0x13]
 
 
 def test_attributes_protect_and_read_back(s):

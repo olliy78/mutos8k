@@ -1,0 +1,30 @@
+G-Kermit 2.01, The Kermit Project, 2021-11-15: BSD.
+Usage:  gkermit [ options ]
+Options:
+ -r      Receive files
+ -s fn   Send files
+ -g fn   Get files from server
+ -a fn   As-name for single file
+ -i      Image (binary) mode transfer
+ -T      Text mode transfer
+ -P      Path/filename conversion disabled
+ -w      Write over existing files with same name
+ -K      Keep incompletely received files
+ -p x    Parity: x = o[dd],e[ven],m[ark],s[pace],n[one]
+ -e n    Receive packet-length (40-1024)
+ -b n    Timeout (sec, 0 = none)
+ -x      Force Xon/Xoff (--x = Don't force Xon/Xoff)
+ -S      Disable streaming
+ -X      External protocol
+ -q      Quiet (suppress messages)
+ -d [fn] Debug to ./debug.log [or specified file]
+ -h      Help (this message)
+Web:   http://www.kermitproject.org/gkermit.html
+Email: kermit@kermitproject.edu
+
+
+Fatal: file not found or not accessible
+
+Fatal: Unsupported packet length
+
+Fatal: conflicting actions

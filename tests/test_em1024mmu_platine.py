@@ -85,6 +85,24 @@ def test_timing_holds_with_the_real_length_of_the_traces():
     assert any(r.reserve < f.reserve for f, r in zip(flat, real))
 
 
+def test_timing_of_the_em256_with_wires_in_two_sockets():
+    """em256: wires for U504 and U502 have no delay; the unmapped cycles of the U8001 get earlier and none gets negative."""
+    ids = ("Z-RD", "Z-RD-DS", "Z-WR-ADR", "Z-PROT-CE")
+    mm = json.loads((LAYOUT / "leitungen.json").read_text())
+    full = {e.id: e.reserve for e in laufzeit.rechne(leitungen=mm)}
+    d, board = laufzeit.lade(), netzliste.bau()
+    for ref in ("U502", "U504"):
+        part = board.parts[ref]
+        werte = json.loads(json.dumps(d.teil(part)[1]))
+        for w in werte.values():
+            w.update({k: 0 for k in ("min", "max", "wert") if k in w})
+        d.parts[f"DRAHT-{ref}"] = werte
+        part.value = f"DRAHT-{ref}"
+    wires = {e.id: e.reserve for e in laufzeit.rechne(d, board, leitungen=mm)}
+    assert all(wires[i] >= full[i] >= 0 for i in ids)
+    assert wires["Z-RD"] > full["Z-RD"] + 10
+
+
 def drucktexte(path):
     """{side: [text]} of the printed texts, and of the references that are still printed by KiCad itself."""
     text, out = path.read_text(encoding="utf-8"), {"F.SilkS": [], "B.SilkS": [], "B.Cu": [], "B.Mask": []}

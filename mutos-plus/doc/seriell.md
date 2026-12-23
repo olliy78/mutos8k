@@ -289,6 +289,27 @@ Aufrufe: `cu dir -l /dev/tty1` (Ende mit `~.`; `-z`: `~%put` schliesst mit ^Z st
 * `pk0.c:342` prueft ein `malloc` nicht (wie V7).
 * **Nicht geprueft:** echte Hardware, ein fremdes `uucp` als Gegenstelle, `uux` mit zurueckgeschickter Ausgabe; `mail` gibt es nicht.
 
+### 3.4 `gkermit` (G-Kermit 2.01, 2026-12-23)
+
+Portiert aus dem Archiv der Kermit-Projektseite (Entscheidung des Projektinhabers 2026-12-23), Ordner `mutos-plus/userspace/ergaenzung/gkermit/`, Diskette `v7erg4`.
+**Lizenz GPL-2.0-or-later, nur fuer diesen Ordner** (`COPYING`, `HERKUNFT` mit allen Aenderungen); Release-Zips mit `v7erg4` enthalten die Quellen.
+29 554 B; Text, Daten und BSS zusammen 35 858 B.
+
+`gkermit` ist nur Gegenstelle: am PC mit einem Terminalprogramm mit Kermit (z. B. C-Kermit) ueber tty1/tty2 anmelden, die Leitung steht auf **8N1**.
+
+| Richtung | auf MUTOS | auf der Gegenseite |
+|---|---|---|
+| zu MUTOS | `gkermit -r` | `kermit -s datei ...` bzw. `gkermit -s datei ...` |
+| von MUTOS | `gkermit -s datei ...` | `gkermit -r` bzw. Empfang im Terminalprogramm |
+
+* Zwischen zwei Unix-Seiten wird binaer uebertragen, sonst `-i` angeben.  Eine vorhandene Datei wird zu `name.~1~`; `-w` ueberschreibt.
+* **Pakete:** Empfang hoechstens 480 Zeichen (auf der Leitung 489), damit ein Paket in den Empfangsring (511) passt; deshalb auch tty2 ohne RTS moeglich.  Kein Streaming.
+* **Durchsatz (*gemessen*, 9600 8N1, Maschinenzeit):** tty1 315 B/s zu MUTOS, 371 B/s von MUTOS (24 832 B); tty2 235 bis 273 bzw. 294 B/s (8 448 B).  Die Leitung kann 960 B/s; Ursache nicht untersucht.
+* **Geprueft** (`tests/test_plus_gkermit.py`, Gegenstelle: unveraendertes G-Kermit auf dem Host): Text- und Binaerdateien bitgleich in beide Richtungen, mehrere Dateien,
+  tty2, Leitungsfehler mit Wiederholung, Abbruch der Gegenstelle (Fehlerstatus nach rund 100 s, `stty` unveraendert), vorhandene Zieldatei, lange Namen.
+* **Nicht geprueft:** C-Kermit als Gegenstelle, echte Hardware, `-p` (7 Bit), `-T`, `-g`, `-a`, `-K`, volle Platte.  `-x` (XON/XOFF) wirkt im Rohbetrieb nicht.
+* **Bei einer fremden Gegenstelle:** ein ueberlanger Dateiname wird wie im Original nicht auf Pufferlaenge geprueft.
+
 ## 4. Pruefliste fuer die echte A5120.16 (Plan 65 L6; bisher ist **alles nur im Emulator** gemessen)
 
 | Nr. | Pruefen | Erwartung / Abhilfe |
@@ -301,4 +322,5 @@ Aufrufe: `cu dir -l /dev/tty1` (Ende mit `~.`; `-z`: `~%put` schliesst mit ^Z st
 | 6 | Konsole, tty1, tty2 und Drucker zugleich | wie `tests/test_plus_cpa_l3.py` |
 | 7 | 64-KB-Datei mit allen Bytewerten in beide Richtungen ueber tty1 (8N1, `R`) | bitgleich; Gegenstelle ohne XON/XOFF einstellen |
 | 8 | `cu dir -l /dev/tty1`, `~%put`, `~%take` | wie §3.2 |
-| 9 | `uucp` mit einem zweiten Rechner | wie §3.2; mit einem fremden `uucp` ungeprueft |
+| 9 | `gkermit` gegen C-Kermit auf dem PC, beide Richtungen, tty1 und tty2 | wie §3.4 |
+| 10 | `uucp` mit einem zweiten Rechner | wie §3.2; mit einem fremden `uucp` ungeprueft |

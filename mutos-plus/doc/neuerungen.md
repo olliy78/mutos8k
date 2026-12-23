@@ -47,7 +47,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Hoeherer Datendurchsatz im Empfangsweg**: grosse Empfangsringe (511 Zeichen) und Uebergabe mehrerer Zeichen je Nachricht an den Kernel statt eines Zeichens; Rueckstau bis zur Anwendung | lange Eingaben und Dateiuebertragungen gehen nicht mehr verloren (Original: Verlust ab ~60 Zeichen am Stueck, hoechstens 400..550 Zeichen/s weitergegeben bei 960 Zeichen/s auf der Leitung); gemessen: 64 KB bitgleich in beide Richtungen | fertig (Plan 65 L4) |
 | **8-Bit-Betrieb und RTS/CTS** auf tty1 (8N1 waehlbar in `M8KCFG`, Voreinstellung bleibt 7O1) | Binaerdaten, Hardware-Flusssteuerung | fertig (Plan 65 L4) |
 | **`cu` und `uucp`** (V7; Einrichtung `seriell.md` §3) | Terminal und Dateiuebertragung zu anderen Rechnern | fertig (Plan 65 L5), im Emulator geprueft |
-| `kermit` | Austausch mit Rechnern ohne `uucp` | geplant (Plan 65 L5) |
+| **`gkermit`** (G-Kermit 2.01, GPL; `seriell.md` §3.4) | gesicherte Dateiuebertragung zum PC | fertig (Plan 65 L5), im Emulator geprueft |
 
 ## 5. Werkzeugkette
 
@@ -59,18 +59,19 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | `printf` ohne Gleitkommaanteil in Programmen, die ihn nicht brauchen (V7-Mechanismus `fltused`) | rund 1,4 KB kleinere Programme | fertig (Plan 63) |
 | libc: `sbrk`-Ueberlauf, `modf`/`frexp`/`ldexp`, `ecvt`/`gcvt` (Pufferueberlauf, dreistellige Exponenten) | korrekte Ergebnisse statt Absturz | fertig, auf den Disketten mit Plan 53 B6 |
 | **`libm`** (V7: Winkel-, Exponential-, Logarithmus-, Wurzel-, Bessel-Funktionen) | mathematische Programme | fertig, auf den Disketten mit Plan 53 B6 |
+| **`exec` unter Swaplast**: ein Programm, das waehrend des Ladens ausgelagert wurde, lief bisher beschaedigt weiter (Fehler des Originals, F9) | verlaessliche Ergebnisse bei vielen Prozessen | fertig (`plus-p6`) |
 | Speichermangel wird gemeldet statt Absturz (dd, sh, ed, diff, find, lex, adb u. a.) | verlaessliche Fehlermeldungen | fertig (Plan 53 B2a) |
 
 ## 6. Programme (aus V7 und dem V7-Addendaband ergaenzt)
 
-Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`; `cu`, `uucp`: `v7erg4`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,
+Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`; `cu`, `uucp`, `gkermit`: `v7erg4`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,
 `find du quot file sum cal bc dc expr test time touch sleep tsort deroff col cb tabs checkeq crypt makekey`, `su newgrp chgrp mesg wall write tty nice yes basename`,
 `lpr lpd` (Druckerwarteschlange), **`fsck`** (Addendaband), `update`; Eigenentwuerfe `format`, `uname`.
 Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Reihenfolge: Bau auf der Festplatte (Plan 67), serielle Programme (Plan 65 L5/L6), EM1024.
+Als Naechstes: EM1024 (Plan 61, ab M2).
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|

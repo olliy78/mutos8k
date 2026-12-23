@@ -27,6 +27,7 @@ def test_exported_files_match_the_circuit(gerber):
 
 @pytest.mark.parametrize("muster, alt, neu", [
     ("*-F_Cu.gtl", "%TO.N,GND*%", "%TO.N,+5V*%"),
+    ("*-B_Cu.gbl", "%TO.P,JP301,3*%", "%TO.P,JP301,9*%"),
     ("*-PTH.drl", "\nG05\nT1\n", "\nG05\nT1\nX100.0Y-100.0\n"),
 ])
 def test_spoiled_files_are_noticed(gerber, tmp_path, muster, alt, neu):

@@ -15,7 +15,7 @@ def draehte(board, jp109_gekreuzt=False):
     """Pairs of nets joined by a 33 ohm resistor or by a jumper in its default position."""
     out = [(p.nets["1"], p.nets["2"]) for p in board.parts.values() if p.typ.name == "R" and p.value == "33"]
     out += [(p.nets["1"], p.nets["2"]) for p in board.parts.values()
-            if p.typ.name in ("JP2", "JP3") and p.value not in ("IEI-IEO", "IDE pin 20")]
+            if p.typ.name in ("JP2", "JP3", "JP3S") and p.value not in ("IEI-IEO", "IDE pin 20")]
     for p in board.parts.values():
         if p.typ.name == "JP2x2":
             a, b = ("3", "2") if jp109_gekreuzt else ("2", "3")

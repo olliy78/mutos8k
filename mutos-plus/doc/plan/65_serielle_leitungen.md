@@ -1,6 +1,6 @@
 # Plan 65: Serielle Leitungen -- Terminal, Rechnerkopplung, Abschalten unbenutzter Treiber (`mutos-plus`)
 
-Stand 2026-12-17.  Gilt nur im Branch `mutos-plus` (Plan 47 §2: Codeaenderung erlaubt, jede mit Test, der ohne sie rot ist; Kernel: Plan 60 Stufen 1-3).
+**Stand 2026-12-23: L0 bis L6 erledigt (§6); offen nur die Pruefung an echter Hardware (`seriell.md` §4).**  Auftrag 2026-12-17.  Gilt nur fuer `mutos-plus` (Plan 47 §2: Codeaenderung erlaubt, jede mit Test, der ohne sie rot ist; Kernel: Plan 60 Stufen 1-3).
 
 ## 1. Auftrag (Projektinhaber 2026-12-17)
 
@@ -79,10 +79,10 @@ Reihenfolge: L0 -> L1 (unabhaengig von L2 und spart Platz in Segment 0 fuer Plan
 | L2 | erledigt: tty2 auf Kanal B, `M8KCFG` Bytes 47..50 (belegte Laenge 51), Beweis ueber X5/X6 mit Telnet; Befunde `seriell.md` §2.3 (Eingabering 40 Zeichen, Ausgabe "stockt" nach ~1000 Byte = Seitenanhalt `length` 24 des Treibers, kein Fehler (seriell.md §2.3)) | 2026-12-18 | `02e1919`, `a297b95`; CP/A-Suite 216/1 uebersprungen (`test_plus_cpa*`, 2:25 h) |
 | L3 | erledigt: `/dev/tty2` und getty-Zeile (`tools/disks/wurzel_tty2.py`), gleichzeitige Anmeldung und Arbeitstest auf Konsole, tty1, tty2, Drucker druckt | 2026-12-18 | `8f8d2a9` |
 | L4 | erledigt: Empfang blockweise (Faehigkeit 3, `MUTOS-PLUS 1.0 3`): Kernel stellt je offener Leitung eine Empfangsanforderung (bis 64 Zeichen), mutoscpa antwortet mit dem Ringinhalt (Ringe 511 Zeichen); Rueckdruck durch Zurueckhalten der Anforderung (TTYHOG/2 bzw. /5); 8 Bit im Rohbetrieb; RTS/CTS auf tty1 (RTS faellt bei 384 Zeichen im Ring, steigt bei 128), Auswahl in `M8KCFG`.  Gemessen: Buendel 64/200/448 Zeichen ohne Verlust auf tty1/tty2; 64 KB mit allen Bytewerten bitgleich Gast->Host (~650 B/s, 6 von 6) und Host->Gast (~175 B/s, begrenzt durch `dd bs=1`); Fehler im eigenen RTS-Schreiben (WR5 nicht unter DI, verlorene Sendebytes) gefunden und behoben (`seriell.md` §2.7).  Kernel 35 016 B Text+Daten (+338), BSS +156, Reserve **7 102 B**.  Originalkernel mit neuem mutoscpa: Einzelzeichenbetrieb wie bisher; neuer Kernel mit altem mutoscpa haengt (zulaessig nach Entscheidung 2026-12-18, Rueckfall offen). Stufe 2 (63): gleich nach Maskierung der Adressspalten fuer Referenz plus (`dab28c6`); CP/A-Suite mit dem L4-Kernel 223 bestanden (2:47 h, nach Nachtrag des neuen mutoscpa-Segments BF40 in `test_plus_cpa_quelle`); Stufe 3 (`--lage-kontrolle`, 4 985 s): 100 Tests und pad2/16/64/256 je 44 Tests ohne Abweichung; Kontrolle `f8lage` nach L4 auf `KREG_PAD=20` umgestellt (Ketten 7/6 bei Versatz 0), Nachlauf rot wie verlangt (`la_swap` haengt, `work/l4v/s3f8`) | 2026-12-19 | `1234337`..`72dff2f`, `dab28c6`, `6ee0873`, `2b45774` |
-| L5 | `cu`, `uucp` erledigt: aus V7 gebaut, `cu` gegen Host-Partner, `uucp` zwischen zwei Emulatoren bitgleich, Fehlerfaelle; Diskette `v7erg4`; Bedienung und Grenzen `seriell.md` §3.  **`kermit` offen** (Entscheidung, §7) | 2026-12-23 | in plus-plattenbau |
-| L6 | erledigt: Doku (`seriell.md` §3/§4, `m8kcfg_bedienung.md` tty1-Handshake, `cpa.md` Block und `CFGTAB`), Hardware-Pruefliste `seriell.md` §4.  Stufe 3 und CP/A-Suite `voll` (230 bestanden) vom 2026-12-22 gelten weiter: Kernel und `mutos_io` sind seither unveraendert (`git diff 2789f92` leer).  Hardware selbst nicht geprueft | 2026-12-23 | in plus-plattenbau |
+| L5 | `cu`, `uucp` erledigt: aus V7 gebaut, `cu` gegen Host-Partner, `uucp` zwischen zwei Emulatoren bitgleich, Fehlerfaelle; Diskette `v7erg4`; Bedienung und Grenzen `seriell.md` §3.  `gkermit` (G-Kermit 2.01, GPL) portiert, `seriell.md` §3.4 | 2026-12-23 | `d5e2739`, `5344f47` |
+| L6 | erledigt: Doku (`seriell.md` §3/§4, `m8kcfg_bedienung.md` tty1-Handshake, `cpa.md` Block und `CFGTAB`), Hardware-Pruefliste `seriell.md` §4.  Stufe 3 und CP/A-Suite `voll` (230 bestanden) vom 2026-12-22 gelten weiter: Kernel und `mutos_io` sind seither unveraendert (`git diff 2789f92` leer).  Hardware selbst nicht geprueft | 2026-12-23 | `081958d` |
 
-## 7. L5: Kandidaten fuer `kermit` (Recherche 2026-12-23, noch nichts geladen oder gebaut)
+## 7. L5: Kandidaten fuer `kermit` (Recherche 2026-12-23, vor der Entscheidung)
 
 Angaben der Projektseite `kermitproject.org` (`gkermit.html`, `ek.html`, `archive.html`, `licensing.html`), nicht selbst gemessen:
 
@@ -93,4 +93,4 @@ Angaben der Projektseite `kermitproject.org` (`gkermit.html`, `ek.html`, `archiv
 | **Kermit 3.0** (1984) | BSD, 3 Klauseln (Sammelaussage fuer das Archiv) | eine Quelldatei; Groesse nicht genannt | fuer 4.1 bis 4.3BSD, *Annahme*: K&R | alt, kurze Pakete; am naechsten an V7 |
 | C-Kermit 4E (1989) | BSD (wie oben) | nicht ermittelt | auch fuer V7 gelistet | *Annahme*: braucht getrennten Befehls- und Datenraum, zu gross |
 
-**Empfehlung:** G-Kermit, wenn die GPL im Baum recht ist (eigener Ordner mit Lizenztext; es wird nichts dagegen gelinkt); sonst Kermit 3.0.  Entscheidung des Projektinhabers **offen**.
+**Empfehlung:** G-Kermit, wenn die GPL im Baum recht ist (eigener Ordner mit Lizenztext; es wird nichts dagegen gelinkt); sonst Kermit 3.0.  **Entschieden 2026-12-23: G-Kermit 2.01**, umgesetzt (`seriell.md` §3.4).

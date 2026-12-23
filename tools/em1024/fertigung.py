@@ -126,7 +126,9 @@ def pruefe(g):
     if len(loch) != len(pth):
         fehler.append(f"{len(pth) - len(loch)} plated holes drilled twice")
     fehler += [f"drill {d} mm at {o} too small" for o, d in loch.items() if d < BOHRUNG]
-    soll = {(ref, str(pin)): net for ref, p in netzliste.bau().parts.items() for pin, net in p.nets.items()}
+    parts = netzliste.bau().parts
+    soll = {(ref, str(pin)): net for ref, p in parts.items() for pin, net in p.nets.items()}
+    loetseite = {ref for ref, p in parts.items() if p.typ.fp.startswith("Jumper:SolderJumper")}    # flat pads, solder side only
     ist_rest = collections.Counter()
     for lage in ("F_Cu", "B_Cu"):
         objekte, punkte = lies_gerber(datei(f"*-{lage}.g?l"))
@@ -134,7 +136,10 @@ def pruefe(g):
         gesehen = {}
         for x, y, s, ref, pin, net in objekte:
             o = ort(x, y)
-            if o not in loch:
+            if ref in loetseite:
+                if lage != "B_Cu" or o in loch:
+                    fehler.append(f"{lage}: solder bridge pad {ref}.{pin} on the wrong side or drilled")
+            elif o not in loch:
                 fehler.append(f"{lage}: pad {ref}.{pin} at {o} without a hole")
             elif (s - loch[o]) / 2 < RING - 1e-6:
                 fehler.append(f"{lage}: ring {(s - loch[o]) / 2:.3f} mm at {o} {ref}.{pin}")
@@ -146,6 +151,8 @@ def pruefe(g):
         for o in set(loch) - {ort(x, y) for x, y, *_ in objekte}:
             fehler.append(f"{lage}: hole at {o} without copper")
         for (ref, pin), net in soll.items():
+            if (ref, pin) not in gesehen and ref in loetseite and lage == "F_Cu":
+                continue
             if (ref, pin) not in gesehen:
                 fehler.append(f"{lage}: {ref}.{pin} missing")
             elif net and netzliste.plain(gesehen[ref, pin]) != netzliste.plain(net):
@@ -162,7 +169,8 @@ def pruefe(g):
     masse = tuple(round(max(p[i] for p in rand) - min(p[i] for p in rand), 3) for i in (0, 1))
     if masse != GROESSE:
         fehler.append(f"board size {masse}")
-    return fehler, (f"{len(soll)} pins on both layers, {len(pth)} plated and {len(npth)} plain holes, "
+    flach = sum(ref in loetseite for ref, _ in soll)
+    return fehler, (f"{len(soll) - flach} pins on both layers, {flach} pads on the solder side only, {len(pth)} plated and {len(npth)} plain holes, "
                     f"drills {', '.join(f'{d:g}' for d in sorted({*loch.values(), *(d for *_, d in npth)}))} mm, board {masse[0]:g} x {masse[1]:g} mm")
 
 

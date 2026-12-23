@@ -3,7 +3,8 @@
 
   gal.py bauen [--variante V] [--em A8] [--latch B0] [--gide D0] [--nach DIR]
         write the fuse maps of one fitting variant (default voll, em1024mmu/gal/jed/VARIANTE/, not committed)
-        voll = everything, z8001 = without GIDE/RTC, gide = RAM disk + GIDE/RTC, ram = RAM disk only
+        voll = everything, z8001 = without GIDE/RTC, gide = RAM disk + GIDE/RTC, ram = RAM disk only,
+        em256 = z8001 without MMU, looks like the original EM256 (em1024mmu/doc/em256.md)
         --em: base of the EM ports (multiple of 8), --latch: port of the segment latch (multiple of 8), --gide: multiple of 16
   gal.py netze  list every net with its driving and reading GAL pins
 
@@ -35,7 +36,13 @@ VARIANTEN = {
     "z8001": (_KERN + _CPU, _OHNE_GIDE),
     "gide": (_KERN + ("gide",), _OHNE_CPU),
     "ram": (_KERN, {**_OHNE_CPU, **_OHNE_GIDE}),
+    # U502..U511 not fitted, wires in the sockets of U502 and U504; segment = two bits, no table window
+    "em256": (_KERN + tuple(n for n in _CPU if n != "mapctl"), {**_OHNE_GIDE, "segsel": {"MAPEN": False, "SN2": False, "SN3": False, "SN6": False}}),
 }
+# Further changes of a variant.  FREIGABE: outputs that get an enable {GAL: {output: (signal, level)}}: the wires in place of U504 join
+# SG0..3 with MA16..19, which the U880 drives while M8 = H.  OHNE_LATCH: port B0H does not exist, software takes it for an EM1024.
+FREIGABE = {"em256": {"segsel": {f"SG{i}": ("M8", False) for i in range(4)}}}
+OHNE_LATCH = {"em256"}
 BASEN = {"em": 0xA8, "latch": 0xB0, "gide": 0xD0}      # as written in the sources
 
 
@@ -240,7 +247,16 @@ def lade(name, variante="voll", basen=None):
     namen, fest = VARIANTEN[variante]
     if name not in namen:
         raise Error(f"{name} is not fitted in variant {variante}")
-    return Pld(GAL / f"{name}.pld", basen, fest.get(name))
+    g = Pld(GAL / f"{name}.pld", basen, fest.get(name))
+    for out, (signal, level) in FREIGABE.get(variante, {}).get(name, {}).items():
+        if g.pin[out] in g.oe:
+            raise Error(f"{name}: {out} has an enable already")
+        g.oe[g.pin[out]] = {g.pin[signal]: level}
+    if name == "iodec" and variante in OHNE_LATCH:
+        latch = {**BASEN, **(basen or {})}["latch"]
+        adr = {g.pin[f"AB{i}"]: bool(latch >> i & 1) for i in range(3, 8)}
+        g.out = {p: (k, h, [x for x in terms if not adr.items() <= x.items()]) for p, (k, h, terms) in g.out.items()}
+    return g
 
 
 def holds(term, v):

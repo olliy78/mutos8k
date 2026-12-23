@@ -79,6 +79,11 @@ def test_variant_ignores_missing_signals(variant, name):
         v = {p: rnd.random() < .5 for p in range(1, 25)}
         reg = {p: v[p] == o[1] for p, o in g.out.items() if o[0] == "R"}
         want = full.comb({**v, **fixed}, reg)
+        if variant == "em256" and name == "segsel":     # wires instead of U504: SG0..3 leave the bus to the U880
+            want = {p: (lv, en and not (v[g.pin["M8"]] and g.pins[p - 1][:2] == "SG")) for p, (lv, en) in want.items()}
+        if variant == "em256" and name == "iodec" and sum(v[g.pin[f"AB{i}"]] << i for i in range(8)) == 0xB0:
+            # nothing selected; the enable of NRDY reads the level at the pin CARDIO, here a random one
+            want = {p: x if g.pins[p - 1] == "NRDY" else (g.pins[p - 1] != "CARDIO", True) for p, x in want.items()}
         assert g.comb(v, reg) == want and full.clock({**v, **fixed}, reg) == g.clock(v, reg)
         got = j.comb(v, reg)
         assert {p: got[p][1] and got[p] for p in want} == {p: want[p][1] and want[p] for p in want}

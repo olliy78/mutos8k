@@ -1,0 +1,2 @@
+Rauchtest ohne Leitung: Aufruffehler; Erwartung aus dem Quelltext, mit dem Gastlauf verglichen (2026-12-23).
+Die Uebertragung ueber die seriellen Leitungen prueft tests/test_plus_gkermit.py.

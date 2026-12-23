@@ -15,10 +15,12 @@ Stand: 2026-12-23 (acht statt elf GALs, Platine fertig, noch nicht gebaut).  Off
 |---|---|---|---|---|
 | Komplettsystem | K Z I | 8 | **47** | `voll` |
 | Z8001-System ohne GIDE/RTC | K Z | 7 | **43** | `z8001` |
+| EM256: Z8001 ohne MMU, 256 KB | K, Teil von Z | 6 | **33** | `em256` |
 | GIDE, RTC, RAM-Disk | K I | 4 | **22** | `gide` |
 | nur RAM-Disk | K | 3 | **18** | `ram` |
 
-Eine Variante mit U8001, aber ohne MMU, gibt es nicht (Entscheidung 2026-12-22).
+**Variante `em256`** (2026-12-23, ersetzt die Entscheidung vom 2026-12-22 gegen eine Variante ohne MMU): U502 bis U511 entfallen, Drähte in den Fassungen U502 und U504,
+eigene Programme für SEGSEL und IODEC, RAM-Größe über Lötbrücke JP301.  Bauanleitung: **`em256.md`**.
 
 * Block K: U855, 74ACT74 (8/16-FF, INT-FF), 3 x 74ABT245, 3 x 74HCT244, 2 x AS6C4008, schnelles SRAM, 74ACT573, 74HCT240, 74HCT244 (Rücklesen), 74HCT273 (B0H), 3 GAL.
 * Block Z: Z8001, Oszillator, 3 x 74ACT74 (Teiler; RESET- und WAIT-Synchronisation; VT, SEGT), 2 x 74ABT245, 2 x 74HCT245 (Tabellenfenster), 2 x 74HCT573, 2 x 74HCT273 (A33, Mapperregister), 5 x 74HCT574, 74HCT244, 2 x schnelles SRAM, 4 GAL.
@@ -115,13 +117,14 @@ Stufe 5 braucht nur Stufe 1 und darf auch zuletzt kommen.  Das Prüfprogramm ent
 
 Ein Zwischenpegel bei M-A, M-B oder M-D heißt, dass zwei Sender gegeneinander arbeiten.  Dann muss die Richtungsumschaltung verzögert werden, bevor weiter bestückt wird.
 
-### 3.4 Wege der vier Varianten
+### 3.4 Wege der fünf Varianten
 
 | Variante | Stufen | Abnahme der fertigen Karte |
 |---|---|---|
 | nur RAM-Disk (`ram`) | 0, 1, 2, 3, 4 | RAM-Disk unter CP/A: formatieren, kopieren, vergleichen; Inhalt übersteht die Reset-Taste |
 | GIDE, RTC, RAM-Disk (`gide`) | 0, 1, 2, 3, 4, 5 | wie `ram`; dazu CP/A von GIDE starten, Uhr nach Aus/Ein, je einmal mit CF-Karte, DOM und Festplatte |
 | Z8001 ohne GIDE/RTC (`z8001`) | 0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11 | MUTOS 8000 von Diskette, danach MUTOS-plus |
+| EM256 (`em256`) | 0, 1, 2, 3, 4, 6, 7, 8, 11 | `em256adr`, `em256ful`, `em16abl`, MUTOS 8000 von Diskette; Abweichungen in `em256.md` Abschnitt 5 |
 | Komplettsystem (`voll`) | 0 bis 11 | wie `gide` und `z8001`, danach beides gleichzeitig (Plattenzugriffe, während der U8001 rechnet) |
 
 **Der GAL-Satz wächst mit.**  KCTL und RAMCTL rechnen in jeder Variante nur mit den bestückten Blöcken.  Mit dem Programm `voll` läsen sie während des Aufbaus offene Eingänge

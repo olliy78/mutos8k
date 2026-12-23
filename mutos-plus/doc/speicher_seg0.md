@@ -256,3 +256,7 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * Zuwachs gegen `plus-p3`: Text + Daten **+104 B** (`swapcfg`), BSS unveraendert.
 * **Quelldisketten des Gastbaus:** jetzt drei, 395 / 257 / 400 von 450 Bloecken.
 * **Frei auf der U880-Seite:** `M8KBOOT` 5 B Code (nach der Versionspruefung vom selben Tag 1 B, vor dem Patch-Block 0 B); `mutoscpa` 9 B (Segment 9000H) und 3 B (9400H); `M8KCFG.COM` 44 B.
+
+## 10f. Kernel `plus-p6` (Fehler F9, 2026-12-23)
+
+*Gemessen:* 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926`, BSS-Ende CF44, **Reserve 5 934 B** (`plus-p5`: 5 938 B).  Plattenbau = Diskettenbau, bytegleich.

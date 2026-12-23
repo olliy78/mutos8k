@@ -860,3 +860,7 @@ Schaltern und jedem Paket.  Gegen die Referenz `original` wird die Spalte weiter
 * **`last_xcc` war nicht gelaufen:** in einem frischen Worktree fehlen die nicht eingecheckten Gastbauten `mutos-plus/userspace/cc/work/bau/xcc_c2_s.bin` und `mutos-plus/userspace/c2/work/bau/{c2x,c2xc1,c2xed}_c2.bin`; aus dem Haupt-Checkout kopiert (Quellen gleich).
   Danach `date` 961 von 5 758 Byte gleich, weil die plus-Fassung (Plan 50 R4) gebaut wurde: `XCC_ORIGINAL` enthaelt jetzt auch `date`.  Ergebnis 11 von 11 Programmen bytegleich.
 * **Kontrolle `f8lage` blieb gruen:** Text+Daten ohne Auffuellung jetzt 8D36, mit `KREG_PAD=28` Ketten 43/42.  `KREG_PAD=40` (Fenster 34..48, Ketten 43/43): `la_swap` **Haenger** (1,0 Mrd. Takte ohne Marke), Kontrolle rot wie verlangt; `plus-p5` im selben Lauf gleich.
+
+**Stufe 3 auf `plus-p6` (Behebung F9, 2026-12-23, `work/p6/st3.log`, 4 855 s, *gemessen*):** Kandidat `plus-p6` (sha256 `c6597215...`) 100 Tests, `pad2 pad16 pad64 pad256`
+je 44 Tests, **0 Abweichungen** (Selbstbau-Fixpunkt eingeschlossen).  Kontrolle `f8lage`: `la_swap` **Haenger**, `la_swapps`/`la_swapreq` nicht gelaufen, rot wie verlangt;
+`KREG_PAD=40` gilt weiter.

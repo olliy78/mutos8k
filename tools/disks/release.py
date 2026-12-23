@@ -46,7 +46,7 @@ def _daten(suf):
         ("nroff", "Daten: nroff"),
         ("v7erg1", "V7-Ergaenzungen 1 (Mount /v7)"), ("v7erg2", "V7-Ergaenzungen 2 (Mount /v7)"),
         ("v7erg3", "V7-Ergaenzungen 3: fsck, lpr/lpd ... (Mount /v7, Plan 56)"),
-        ("v7erg4", "V7-Ergaenzungen 4: cu, uucp ueber die seriellen Leitungen (Mount /v7, Plan 65 L5)"))]
+        ("v7erg4", "V7-Ergaenzungen 4: cu, uucp, G-Kermit ueber die seriellen Leitungen (Mount /v7, Plan 65 L5)"))]
 
 
 # set name -> (title, drives, [(file, role)], origin of the files: "gebaut" or "original")
@@ -87,6 +87,20 @@ def neu_bauen(ordner):
                        check=True)
 
 
+def gpl_quellen(teile):
+    """[(name in the zip, path)]: complete source of the GPL programs on the disks of a set (GPL 2 section 3a: it goes with the binary)."""
+    if not any("v7erg4" in f for f, _ in teile):
+        return []
+    d = os.path.join(REPO, "mutos-plus", "userspace", "ergaenzung", "gkermit")      # independent of MUTOS_SYSTEM
+    r = []
+    for w, ordner, namen in os.walk(d):
+        ordner[:] = sorted(o for o in ordner if o == "test")
+        r += [("quellen/gkermit/" + os.path.relpath(os.path.join(w, n), d), os.path.join(w, n)) for n in sorted(namen)]
+    if not any(n.endswith("/COPYING") for n, _ in r):
+        raise SystemExit("source of gkermit missing: " + d)
+    return r
+
+
 def packen(saetze, quelle, ziel, herkunft):
     """One zip per set; returns the zip paths."""
     os.makedirs(ziel, exist_ok=True)
@@ -104,11 +118,15 @@ def packen(saetze, quelle, ziel, herkunft):
                     "Die Disketten eines Satzes gehoeren zusammen (Ladediskette, Wurzel und Daten im selben Aufzeichnungsverfahren).\n"
                     "Bau: tools/disks/bau_alle.py und bau_alle.py --v7erg; Beschreibung tools/disks/README.md.\n"
                     % (s, titel, laufwerke, herkunft, "".join("  %-50s %s\n" % (n, r) for n, _, r in dateien)))
+        if gpl_quellen(teile):
+            liesmich += "\nbin/gkermit auf v7erg4 steht unter der GNU GPL (Version 2 oder neuer): Quellen, Lizenztext (COPYING) und Aenderungen (HERKUNFT) in quellen/gkermit/.\n"
         zp = os.path.join(ziel, "mutos8k_%s.zip" % s)
         with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             z.writestr("LIESMICH.txt", liesmich)
             z.writestr("SHA256SUMS", summen)
             for n, p, _ in dateien:
+                z.write(p, n)
+            for n, p in gpl_quellen(teile):
                 z.write(p, n)
         print("%s: %d disks, %d B" % (zp, len(dateien), os.path.getsize(zp)))
         pfade.append(zp)

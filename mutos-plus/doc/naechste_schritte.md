@@ -1,69 +1,82 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe, 2026-12-19; Umbau Plan 66 nachgetragen 2026-12-21)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-23)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
-hier nur Ueberblick, Reihenfolge und offene Entscheidungen.  Was MUTOS-plus fuer den Anwender anders macht: `mutos-plus/doc/neuerungen.md`.
+hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anwender anders macht: `neuerungen.md`; jede Abweichung: `abweichungen.md`.
 
 ## 1. Stand
 
-**Umbau Plan 66 (2026-12-21):** Es gibt keinen Zweig `mutos-plus` mehr.  MUTOS-plus liegt auf `main` im Ordner `mutos-plus/` (nur Abweichungen
-vom Original, Unveraendertes aus `mutos8000/`); Werkzeuge waehlen das System ueber `MUTOS_SYSTEM=plus` (Skripte unter `tools/plus/` von selbst),
-`doc/plan/66_umstrukturierung.md`.  Der letzte Stand des alten Zweigs ist das Tag `vor-umbau-plus` (`de71937`).  Abnahme nach dem Umbau:
-Gastbau ergibt wieder `plus-l4kopt` (sha256 `6e38118d...`), kregress Stufe 3 mit Lagekontrolle gruen, `mutoscpa --check` gruen; die CP/A-Suite
-lief nicht erneut (kein Code geaendert).  Push nur auf Auftrag.
+**Naechstes Paket: Plan 61 M2** (Projektinhaber 2026-12-23: M2 und die folgenden in einer neuen Sitzung).  Vorher `em1024.md` §3 lesen: dort steht, welche
+Annahmen des Plans nicht mehr stimmen (Tabellenwort belegt, kaum Platz in `mutoscpa` und `M8KBOOT`).
 
-**Standardkernel:** `mutos-plus/disks/gebaut/mutos_1216.plus-l4kopt` (nicht eingecheckt; `gastbau.py bauen --arbeit DIR` erzeugt ihn neu, sha256 `6e38118d...`,
-35 328 B).  Text + Daten 35 016 B, BSS-Ende CAB4, fester Block ab E672, Plattenpostfach E838, **Reserve 7 102 B** (`speicher_seg0.md` §10b).
-Kennung `MUTOS-PLUS 1.0 3` (Faehigkeit 3 = Empfang blockweise).  Der vorige Kernel `plus-l1kopt` (Faehigkeit 2) bleibt fuer die Gegenproben mit
-altem `mutoscpa` (`K1520_PLUS_KERNEL_ALT`).
+| Was | Wert |
+|---|---|
+| Zweig | `plus-plattenbau` (Worktree `/home/olliy/projects/mutos8k-plus`), geht nach `main` zurueck |
+| Kernel | `mutos-plus/disks/gebaut/mutos_1216.plus-p6` (nicht eingecheckt; `tools/plus/gastbau.py bauen --arbeit DIR` erzeugt ihn), 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926` |
+| Kennung | `MUTOS-PLUS 1.0 4` (4 = Wurzel auf der Festplatte); `MAXCAP` im Lader 4 |
+| Segment 0 | BSS-Ende CF44, fester Block ab E672, Postfach E838, **Reserve 5 934 B** (`speicher_seg0.md` §10f) |
+| Gegenproben | `plus-l1kopt` (Faehigkeit 2) als `K1520_PLUS_KERNEL_ALT`; `plus-p5` = letzter Stand **mit** dem Fehler F9 |
 
-**Gasttests:** `MUTOS_SYSTEM=plus K1520_PLUS=1 K1520EMU=/home/olliy/projects/a5120emu K1520_PLUS_KERNEL=.../mutos-plus/disks/gebaut/mutos_1216.plus-l4kopt
-K1520_PLUS_KERNEL_ALT=.../mutos-plus/disks/gebaut/mutos_1216.plus-l1kopt`; ohne diese Variablen ueberspringen die Gasttests.
+### 1.1 Abgeschlossen am 2026-12-22 und 2026-12-23
 
-**Letzte Abnahme (2026-12-19, Kernel `plus-l4kopt`):** Stufe 0 597 bestanden; Stufe 2 gleich; Stufe 3 mit Lagekontrolle gleich, `f8lage` rot wie
-verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223 bestanden (2:47 h).
+| Paket | Ergebnis | Doku | Commit |
+|---|---|---|---|
+| Plan 50 RTC | Uhr wird beim Start gelesen und mit `date` gestellt | `plan/50_rtc.md` | auf `main` |
+| Plan 51 GIDE P1-P6 | Wurzel, Swap und `/usr2` auf der Festplatte, Start ohne Diskette | `plan/51_festplatte.md`, `m8kcfg_bedienung.md` §4a/4b | auf `main` (`2789f92`) |
+| Plan 67 H1-H3 | Kernelbau auf der Festplatte ist Vorgabe | `gastbau.md` §20, `plan/67_bau_auf_festplatte.md` | `b021714` |
+| Plan 67 H4/H5 | Programmbau mit `--hd`; bestehende Tests bewusst nicht umgestellt | Plan 67 §7, §8 | `2834ba6` |
+| Plan 65 L5 | `cu`, `uucp` (V7), Diskette `v7erg4` | `seriell.md` §3 | `d5e2739` |
+| Plan 65 L5 | `gkermit` (G-Kermit 2.01, **GPL nur fuer den Ordner**), Quellen gehen ins Release-Zip | `seriell.md` §3.4, `HERKUNFT` im Ordner | `5344f47` |
+| Plan 65 L6 | Doku, Pruefliste fuer die echte Maschine | `seriell.md` §4 | `081958d` |
+| Plan 61 M1 | `tools/plus/messung.py`, Basislinie auf 256 KB | `em1024.md` §2 | `20aeea8` |
+| **Fehler F9** | `exec` unter Swaplast zerstoerte das neue Programm (steckt im Original); behoben mit `plus-p6` | `doc/system/bekannte_fehler.md` F9 | `926ad9d` |
 
-**Erledigt seit der letzten Uebergabe (2026-12-15):** Plan 64 U2-U6 (Gleitkomma-Emulator im Kernel, `libm`); Plan 62 O0-O4 und O8 (Quelleinsparungen,
-`c2xkopt`, Profilregel fuer neue Module); Plan 65 L0-L4 (Schalter FDDRV/NLP/NTTY, tty2 auf Kanal B, `getty` auf tty1/tty2, schneller Empfangsweg,
-8 Bit, RTS/CTS); drei kleine Fehler (`c1` long-Schiebung, `ecvt`, Host-Test); Entscheidungen zu Plan 50, 51, 56 (in den Plaenen eingetragen).
+### 1.2 Abnahme von `plus-p6`
 
-## 2. Naechste Schritte (Reihenfolge des Projektinhabers 2026-12-18)
+| Pruefung | Ergebnis |
+|---|---|
+| kregress Stufe 1 / Stufe 2 | 26 / 63 Tests, 0 Abweichungen |
+| Bau auf Festplatte gegen `--diskette` | bytegleich |
+| Hosttests beide Systeme | gruen; `test_em1024mmu_netzgleich` erst nach dem Hereinholen von `origin/main` (`4a5eb99`) |
+| `test_plus_swapexec.py` (F9) | mit `plus-p6` 3 bestanden, mit `plus-p5` 2 rot wie verlangt |
+| kregress Stufe 3 mit Lagekontrolle | Kandidat 100, vier Lagevarianten je 44 Tests, 0 Abweichungen; Kontrolle `f8lage` rot wie verlangt (`kregress.md`, letzter Abschnitt) |
+| CP/A-Suite `voll` | 58 Minuten; 229 bestanden, 1 uebersprungen (`k65`: alter Kernel K6.2c fehlt), 1 rot (`f1`): der Emulatorbau scheiterte, weil eine andere Sitzung ab 12:09 die EM-Karte in `../a5120emu` aenderte.  Die in dieser Zeit laufenden Module `f1 k66 l2 lader` auf einem festen Emulatorstand (`cae5092b`) wiederholt: 46 bestanden, 0 Fehler.  Damit jeder Test gruen |
 
-**Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt**), dann Punkt 4 (GIDE, **P1 bis P6 erledigt**), beide vom Zweig `plus-rtc-gide` nach `main` uebernommen;
-**Plan 67** ist **erledigt** (Bau auf der Festplatte: Kernel als Vorgabe, Programme mit `--hd`; `plan/67_bau_auf_festplatte.md`; Auftrag 2026-12-22), Plan 65 bis auf `kermit` ebenfalls, jetzt Plan 61.  Kernel: `mutos_1216.plus-p5` (sha256 `a1f3d4c1...`, Kennung `MUTOS-PLUS 1.0 4`, Reserve 5 938 B).
-**Abnahme vor dem Merge (2026-12-22):** kregress Stufe 3 gruen (`kregress.md`, letzter Abschnitt); CP/A-Suite `voll` 230 bestanden, 0 Fehler, 1 uebersprungen
-(`k65`: alter Kernel K6.2c nicht vorhanden).  An echter Hardware nichts geprueft.
+Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
-1. **Plan 65 L5:** `cu`/`uucp` **erledigt** (`seriell.md` §3, Pruefstand `tools/plus/uucp_lauf.py`, Diskette `v7erg4`).  `kermit`: Kandidaten bewertet
-   (Plan 65 §7), Entscheidung des Projektinhabers offen.
-2. **Plan 65 L6: erledigt** (2026-12-23; Pruefliste fuer die Hardware: `seriell.md` §4).
-3. **Plan 50 RTC** (Klasse "Uhr", BCD roh aus `mutos_io`, Umrechnung im Kernel, keine Zeitzonenumrechnung, `date` vierstellig).
-4. **Plan 51 GIDE** (P1 entschieden: Typ 4, 8 Einheiten, `/` + Swap, `/usr2`, `/mnt/rk0..3`; erledigt, Start ohne Diskette: `m8kcfg_bedienung.md` §4b).
-5. **Plan 61 EM1024** ab M1.
-6. Plan 62 O5-O7 nur bei Platzbedarf.  **Platz:** Abstand zum geschaetzten Bedarf EM1024 + RTC + GIDE (6,5 KB) nur noch rund 0,6 KB; vorgemerkte
-   Reduzierungen `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen, letzte Reserve).
+## 2. Naechste Schritte
 
-Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
-`test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste, Plan 55 (`man`).  Diskettensatz fuer die echte A5120.16 (ohne GIDE)
-an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
+1. **Plan 61 EM1024, M2 bis M10** (`plan/61_em1024.md`, Vorarbeit `em1024.md` §3).
+2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
+   `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
+3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).
+4. Diskettensatz fuer die echte A5120.16 (ohne GIDE) an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 
-## 3. Offene Entscheidungen
+## 3. Offene Punkte
 
-* **Kernel neuer als Lader und `mutoscpa` -- erledigt (Entscheidung des Projektinhabers und Umsetzung 2026-12-22):** `M8KBOOT` lehnt einen Kernel ab, dessen
-  Faehigkeitsziffer ueber `MAXCAP` (`m8kboot.mac`, jetzt 4) liegt oder dessen Kennung keine brauchbare Ziffer hat (`KERNEL TOO NEW`).  Bekannte aeltere duerfen
-  Sonderbehandlungen bekommen.  **Regel:** jede Aenderung am Protokoll Kernel/`mutoscpa` erhoeht die Ziffer in `low.s` **und** `MAXCAP`; ein Host-Test
-  (`tests/test_plus_cpa_version.py`) faengt den vergessenen Lader.
-* `kermit`-Fassung (L5).
+* **Echte Hardware:** nichts geprueft.  Serielle Leitungen: `seriell.md` §4.
+* **Nicht untersucht:** warum `uucp` (172 B/s) und `gkermit` (270 bis 370 B/s) weit unter den 960 B/s der Leitung bleiben; der Emulator ist nicht voellig
+  deterministisch (0,3 %, `em1024.md` §2).
+* `time` rechnet user/sys mit 60 Hz statt 50 Hz (`em1024.md` §2.3), nicht behoben.
+* Mehr als 26 Hintergrundprozesse einer Shell: Prozesstabelle voll, die V7-Shell wartet endlos (`em1024.md` §2.2).
+* `/home` hat nur noch rund 17 GB frei: Images der Laeufe unter `work/` nach der Auswertung loeschen.
 * TZ/Sommerzeit in `ctime`: zurueckgestellt (Plan 50).
+* **Regel Kernel/Lader:** jede Aenderung am Protokoll Kernel/`mutoscpa` erhoeht die Ziffer in `low.s` **und** `MAXCAP` (`m8kboot.mac`); Waechter `tests/test_plus_cpa_version.py`.
 
 ## 4. Arbeitsweise (gilt weiter)
 
-* Sonnet-5.5-Agenten je Paket, auch mehrere zugleich (getrennte Dateien bzw. eigener Worktree unter `work/`, Commit nur mit eigenen Pfaden); ich pruefe
-  jedes Ergebnis selbst nach (eigener Gastbau, Stufen, Suite) und uebernehme per cherry-pick.  Agenten **zwischendurch dokumentieren und committen lassen**
-  (Auftrag des Projektinhabers 2026-12-18), nicht stundenlang sammeln.  Bei Rate-Limit mit SendMessage fortsetzen.
-* Kein Push ohne Auftrag.  Arbeit auf `main` oder auf kurzen Vorhabenzweigen, die nach `main` zurueckgehen (Plan 66).  Korrekturen der
-  Rekonstruktion gehoeren nach `mutos8000/`.  Nicht `git add -A`, kein stash/reset.
-* Kernelstaende: nach jeder Aenderung Stufe 1, vor dem Commit Stufe 2, vor Merge/Auslieferung Stufe 3 allein auf dem Rechner (`kregress.md`).
-  Nur ein Stufe-1/2-Lauf zugleich.  Warten mit `timeout N tail --pid=<eigene PID>`, nie mit `pgrep`-Schleifen.
+* **Arbeitsteilung (Projektinhaber 2026-12-22):** implementieren und testen macht ein Sonnet-5.6-Agent, dokumentieren und committen die Hauptsitzung; sie prueft
+  jedes Ergebnis nach.  Die Pakete laufen nacheinander selbstaendig durch.  Mehrere Agenten nur auf getrennten Dateien.  Agenten committen nicht.
+* **Push nur auf Auftrag.**  `git push origin HEAD:main` als Fast-Forward; `../mutos8k` (dort ist `main` ausgecheckt, eine andere Sitzung arbeitet darin) nicht anfassen.
+  Korrekturen der Rekonstruktion gehoeren nach `mutos8000/`.  Nicht `git add -A`, kein stash/reset; `logs/` nicht committen.
+* **Umgebung der Gasttests** (ohne sie ueberspringen sie): `MUTOS_SYSTEM=plus K1520_PLUS=1 K1520EMU=/home/olliy/projects/a5120emu
+  K1520_PLUS_KERNEL=<absolut>/mutos-plus/disks/gebaut/mutos_1216.plus-p6 K1520_PLUS_KERNEL_ALT=<absolut>/mutos-plus/disks/gebaut/mutos_1216.plus-l1kopt`.
+  In diesem Worktree fertig in `work/version/env.sh` (nicht eingecheckt).
+* **Emulator waehrend langer Laeufe festhalten:** `emu.py` baut `../a5120emu` in jedem Testprozess nach; aendert dort jemand Quellen, scheitern Tests oder laufen mit
+  gemischtem Stand.  Abhilfe: `git -C ../a5120emu archive <commit> | tar -x -C work/uebergabe/emu`, dort `tools/dev.sh build` (rund 6 Minuten), dann `K1520EMU` darauf setzen.
+* **Hosttests aufteilen:** Dateien mit `--ignore` der uebrigen auswaehlen, nicht als Argumente nennen; ausdruecklich genannte Dateien umgehen den Systemfilter in `conftest.py`.
+* **Kernelstaende:** nach jeder Aenderung Stufe 1, vor dem Commit Stufe 2, vor Merge oder Auslieferung Stufe 3 **allein auf dem Rechner** (`kregress.md`) und einmal
+  der Bau mit `--diskette` im Bytevergleich.  Nur ein Stufe-1/2-Lauf zugleich.  Warten mit `timeout N tail --pid=<eigene PID>`, nie mit `pgrep`-Schleifen.
+* **Nach dem Merge eines neuen Kernels** den Baukernel nachziehen: `hdrun.BAUKERNEL`, dazu `messung.PLUS_KERNEL` und die Hilfetexte in `gastbau.py`.
 * Jede BSS-Aenderung verschiebt die Lagekontrolle `f8lage`: der Bau meldet es (`gastbau.pruefen`), dann `KREG_PAD` neu waehlen
   (`gastbau.lage_kollision`) und den Waechter in `tests/test_plus_kregress.py` nachziehen.
 * **CP/A-Suite** (Projektinhaber 2026-12-22): parallel mit `python3 -I tools/plus/cpa_suite.py --work DIR [--auswahl kurz|voll]`.  `kurz` (Vorgabe) laesst die langen
@@ -71,4 +84,4 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
   Dateisystemwerkzeugen und vor Merge oder Auslieferung.  Die Zusammenfassung nennt Ausgelassenes.
 * Serielle Pruefungen: Echo ist bei voller Geschwindigkeit kein Beweis (V7 verwirft Echo bei voller Ausgabeschlange); Beweis ist `dd` in eine Datei
   und `cmp`.  Telnet zum Emulator nur mit BINARY-Aushandlung (sonst fehlen NUL-Bytes).  `getty` setzt `length 24` (Seitenanhalt); `stty length 0`.
-* Platz in `mutoscpa`: Segmente 9000H/9400H/A400H/B936H/BF40H/C8B6H; Empfangsringe C200H/C400H, Stapel ab C600H (gemessen 58 B tief, 694 B frei).
+* Platz in `mutoscpa` und `M8KBOOT`: `em1024.md` §3.2 (gemessen 2026-12-23).

@@ -1,0 +1,33 @@
+Herkunft des Ordners mutos-plus/userspace/ergaenzung/gkermit/
+
+Programm:  G-Kermit 2.01 (The Kermit Project, 2021-11-15; Frank da Cruz)
+URL:       https://www.kermitproject.org/ftp/kermit/archives/gku201.tar.gz
+sha256:    19f9ac00d7b230d0a841928a25676269363c2925afc23e62704cde516fc1abbd
+Lizenz:    GPL-2.0-or-later (GNU General Public License, Version 2 oder neuer; Text in COPYING, unveraendert)
+Geltung:   Die GPL gilt NUR fuer diesen Ordner.  Er wird als eigenes Programm gebaut; gegen ihn wird nichts gelinkt, und aus ihm
+           darf kein Quelltext in andere Teile des Projekts (BSD-Lizenz) uebernommen werden.
+
+Uebernommen: gkermit.c gcmdline.c gunixio.c gproto.c gkermit.h COPYING; dazu als Quelle von gproto.c die Dateien
+gproto.w und gwart.c (nicht Teil des Baus: erg.json "module").  Nicht uebernommen: README, ANNOUNCE, gkermit.nr, makefile
+(alle im Archiv).
+
+Eigene Aenderungen (2026-12-23, Kommentar "mutos-plus:", Uebersetzung mit -DMUTOS -DBSD; ohne -DMUTOS verhaelt sich der Text
+wie das Original, ausgenommen die mit (immer) markierten, wirkungsgleichen Punkte):
+
+gkermit.h
+  * (immer) Name des Include-Waechters: _GKERMIT_H und _GKERMIT_C sind in 8 Zeichen gleich (Kopfdatei waere leer).
+  * (immer) eingerueckte Praeprozessorzeilen in Spalte 1 (V7-cpp).
+  * ohne errno.h, malloc.h, string.h, stdlib.h; getenv() deklariert; ULONG = unsigned (16 Bit reichen fuer die CRC).
+  * Puffer: MAXSP 1024, MAXRP 1024, DEFRP 480, MAXRECORD 512, TINBUFSIZ 256, MAXPATHLEN 255 (statt SMALL: 4000/4000/1000).
+gunixio.c
+  * ohne errno.h und fcntl(); gepuffertes read() (raw: wartet nur auf das erste Zeichen).  Damit kein Streaming.
+  * Leitung: TIOCGETA/TIOCSETA statt gtty/stty; RAW und ANYP, kein ECHO/CRMOD/XTABS/LCASE/TANDEM/CBREAK, Breite und
+    Seitenlaenge 0; beim Ende der alte Zustand.
+  * ttflui(): liest die Eingabe weg (TIOCNRD) statt TIOCFLUSH, das auch die Ausgabe (Error-Paket) verwirft.
+  * SIGTERM stellt die Leitung wieder her; eine angefangene Datei wird beim Abbruch geloescht (ausser -K), wie README Abschnitt 5.
+  * Namen: empfangene Namen auf 14 Zeichen gekuerzt; Sicherungsname NAME.~n~ kuerzt den Namen, nicht den Zusatz.
+  * zcloso(): Schreibfehler (Platte voll) wird gemeldet.
+  * (immer) zchko(): Dateigroesse in long (eine Datei mit 65534 Byte galt sonst als Verzeichnis).
+gproto.c, gproto.w
+  * (immer) streamon() in strmon() umbenannt: in 7 Zeichen gleich streamok.
+gcmdline.c, gwart.c, COPYING: unveraendert.
