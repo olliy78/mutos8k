@@ -310,12 +310,35 @@ def pruefe_formatsegment():
     return f
 
 
+def pruefe_speicherangabe(marke=None):
+    """Plan 61 M2: MC_NSEG of mutoscpa.mac is the address of mc_nseg of kernel/h/m8kc.h (TABADR of m8kboot.mac + 8 + 8 units x 4);
+    the segments of mutoscpa.mac end below what follows them (M80 .PHASE overlaps them silently).  Error texts."""
+    f = []
+    m = marken() if marke is None else marke
+    h = open(pfade.ort('kernel', 'h', 'm8kc.h', system='plus'), encoding='ascii').read()
+    s = re.search(r'struct m8kc \{(.*?)\n\};', h, re.S)
+    feld = [x for x in re.findall(r'^\t(?:struct m8kcu|char|unsigned|int)\s+(\w+)', s.group(1) if s else '', re.M)]
+    if feld[-2:] != ['mc_u', 'mc_nseg']:
+        return ["struct m8kc of m8kc.h does not end with mc_u, mc_nseg"]
+    soll = equ('TABADR') + 8 + 8 * 4
+    if m.get('MC_NSEG') != soll:
+        f.append("MC_NSEG of mutoscpa.mac is %r, mc_nseg of m8kc.h lies at %04XH" % (m.get('MC_NSEG'), soll))
+    q = open(os.path.join(HIER, 'src', 'mutoscpa.mac'), 'r', encoding='ascii').read()
+    wert = lambda n: int(re.search(r'^%s\s+EQU\s+0?([0-9A-F]+)H' % n, q, re.M).group(1), 16)
+    grenzen = {'SEG9000E': wert('SEG2_BASE'), 'SEG9400E': wert('SEG3_BASE'), 'SEGA400E': wert('V_NACHR'),
+               'SEGB936E': wert('SEG6_BASE'), 'SEGBF40E': wert('RING1')}
+    for name, grenze in grenzen.items():
+        if name not in m or m[name] > grenze:
+            f.append("segment end %s = %r reaches beyond %04XH" % (name, m.get(name), grenze))
+    return f
+
+
 if __name__ == '__main__':
     a = sys.argv[1:]
     if a[:1] == ['--check']:
         if not cpm_bau.werkzeugkette_da():
             sys.exit(cpm_bau.hauptprogramm(PROGRAMME, __doc__))    # prints the skip message, exit 77
-        fehler = pruefe_lader_anordnung() + pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung() + pruefe_formatsegment() + pruefe_kennung(os.environ.get('K1520_PLUS_KERNEL'))
+        fehler = pruefe_lader_anordnung() + pruefe_patchblock() + pruefe_cfgtab() + pruefe_einbettung() + pruefe_formatsegment() + pruefe_speicherangabe() + pruefe_kennung(os.environ.get('K1520_PLUS_KERNEL'))
         for t in fehler:
             print("FEHLER:", t, file=sys.stderr)
         if fehler:

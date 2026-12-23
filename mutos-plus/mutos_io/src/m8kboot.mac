@@ -26,7 +26,7 @@
 ;   stack lie outside the window (the TPA is not touched by the window mapping).
 ; Configuration table (plan 54 K5, layout plan 54a 2.1): in both modes, after the kernel and before anything starts the
 ;   U8001, one 128-byte record is written to EM segment 0, EB80H..EBFFH (free range D586H..EC00H, never touched by the
-;   kernel): 40 bytes of table (8 units), the rest 0.  Therefore the kernel file must end at or below EB80H.
+;   kernel): 40 bytes of table (8 units), the rest 0 (mutoscpa adds mc_nseg at +28H, plan 61 M2).  Therefore the kernel file must end at or below EB80H.
 ; All BDOS calls come first; only after the last one the BDOS is overwritten (LDIR; source and destination do not
 ; overlap, IMGSRC+IMGLEN <= 4000H < IMGDST).
 ;   M8KBOOT WAIT   (plan 51 P6, the CP/A cold start command of a startable hard disk) first counts down 5 seconds; any key

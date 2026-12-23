@@ -2,7 +2,7 @@
 
 Guest (`gast`): (a) the loader writes exactly one 128-byte record (table + zeros) and the kernel, nothing else in EM segment 0
 (the segment is filled with a pattern first); (b) boot + work tests over CP/A leave EB80H..EBFFH untouched, a raw watchpoint
-sees no write after the loader's own 128 writes and one read of
+sees no write after the loader's own 128 writes and the 4 of the memory probe of mutoscpa (plan 61 M2), one read of
 the record (fork of process 0 copies segment 0); a kernel with the identification string (K6.1, since K9.3) additionally reads the 24 bytes of the table.  (b) with the natural mutos-plus kernel needs K1520_PLUS_KERNEL=<file>.
 """
 import os
@@ -138,7 +138,10 @@ def test_bereich_bleibt_unberuehrt(tmp_path, monkeypatch, welcher):
     assert cpa_lauf.boot(arbeit, kern), "work tests failed"
     soll = _soll()
     assert open(os.path.join(arbeit, "vor.bin"), "rb").read() == soll
-    assert open(os.path.join(arbeit, "nach.bin"), "rb").read() == soll
+    # plan 61 M2: before the kernel start mutoscpa probes the memory size in mc_nseg (+28H) and leaves it there (em256: 4)
+    nach = bytearray(soll)
+    nach[0x28:0x2A] = (4).to_bytes(2, "big")
+    assert open(os.path.join(arbeit, "nach.bin"), "rb").read() == bytes(nach)
     log = open(os.path.join(arbeit, "boot", "lauf.log"), errors="replace").read()
     assert "(roh: U8001 und U880)" in log, "watchpoint not accepted"
     # watch lines: "[wp16] <time> WR em:0D600=4D  <who>" / "[wr16] ... RD ..."
@@ -147,11 +150,15 @@ def test_bereich_bleibt_unberuehrt(tmp_path, monkeypatch, welcher):
     lesen = [ln for ln in treffer if " RD " in ln]
     pcs = sorted({m.group(1) for ln in lesen for m in [re.search(r"U8001 PC=(\S+)", ln)] if m})
     print("watch hits: %d writes, %d reads, read PCs %s" % (len(schreiben), len(lesen), pcs))
-    assert len(schreiben) == SATZ and all("U880 " in ln for ln in schreiben), \
-        "expected only the 128 writes of M8KBOOT: %r" % schreiben[SATZ:SATZ + 5]
+    # M8KBOOT writes the record; the probe of mutoscpa writes AAH, 55H (through segment 4, the mirror on EM256) and the result
+    assert len(schreiben) == SATZ + 4 and all("U880 " in ln for ln in schreiben), \
+        "expected only the 128 writes of M8KBOOT and 4 of the memory probe: %r" % schreiben[SATZ:]
     # one read of the whole record: newproc() of process 0 copies the kernel segment (proc[0].p_addr = 0, 256 clicks) with copyseg.
     # A mutos-plus kernel (identification string, plan 54a K6.1) also reads the 24 bytes of the table in rkblks, once per disk request.
-    assert all("U8001" in ln for ln in lesen), "a read by the U880: %r" % [ln for ln in lesen if "U8001" not in ln][:5]
+    probe = [ln for ln in lesen if "U880 " in ln]          # the one read back of the memory probe
+    assert len(probe) == 1, probe
+    lesen = [ln for ln in lesen if ln not in probe]
+    assert all("U8001" in ln for ln in lesen), "a read by another: %r" % [ln for ln in lesen if "U8001" not in ln][:5]
     stellen = [(int(re.search(r"em:0?([0-9A-F]{4})\)?=", ln).group(1), 16), re.search(r"U8001 PC=(\S+)", ln).group(1)) for ln in lesen]
     kopie = {pc for a, pc in stellen if a >= TAB + 24}
     assert len(kopie) == 1, kopie
