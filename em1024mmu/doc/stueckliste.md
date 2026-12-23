@@ -12,7 +12,8 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | U855 / Z84C20 | DIP-40 | 1 | | | **1** | Steuer-PIO |
 | AS6C4008-55 | DIP-32 breit | 2 | | | **2** | Hauptspeicher 2 x 512 KB |
 | SRAM 32K x 8 oder 8K x 8, <= 25 ns, 5 V (71256SA15, AS7C256C-15, Cache-SRAM) | DIP-28 schmal | 1 | 2 | | **3** | K: Attributspeicher; Z: Abbildung, Schutz |
-| 74ABT245 | DIP-20 | 3 | 4 | | **7** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer, 2 x Tabellenfenster |
+| 74ABT245 | DIP-20 | 3 | 2 | | **5** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer |
+| 74HCT245 | DIP-20 | | 2 | | **2** | 2 x Tabellenfenster (U507, U508) |
 | 74HCT244 | DIP-20 | 4 | 1 | | **5** | K: 3 x U880-Adressen, Rücklesen Attribut und B0H; Z: Durchreiche |
 | 74HCT574 | DIP-20 | | 5 | | **5** | A34 Vektor, A35 Status-16, A36 Status-8, 2 x Fehlerlatch |
 | 74ACT573 | DIP-20 | 1 | | | **1** | K: Seitenlatch U202; kein HCT, sonst kommt `/MEMDI` zu spät |

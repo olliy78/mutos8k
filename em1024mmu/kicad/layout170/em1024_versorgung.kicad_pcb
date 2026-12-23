@@ -22409,7 +22409,7 @@
 				)
 			)
 		)
-		(property "Value" "74ABT245"
+		(property "Value" "74HCT245"
 			(at 3.81 25.19 0)
 			(layer "F.Fab")
 			(uuid "ca87e8f2-ccde-4965-ac19-a0c8caa0fb04")
@@ -22589,7 +22589,7 @@
 			(layer "F.Fab")
 			(uuid "89a29014-0d27-4117-9be2-d992c8d82889")
 		)
-		(fp_text user "74ABT245"
+		(fp_text user "74HCT245"
 			(at 3.944688 11.364049 90)
 			(unlocked yes)
 			(layer "F.SilkS")
@@ -40601,7 +40601,7 @@
 				)
 			)
 		)
-		(property "Value" "74ABT245"
+		(property "Value" "74HCT245"
 			(at 3.81 25.19 0)
 			(layer "F.Fab")
 			(uuid "3688883c-fcee-472a-a2da-d771e125edb6")
@@ -40781,7 +40781,7 @@
 			(layer "F.Fab")
 			(uuid "9c6b6f73-73e9-4d53-97f6-de2299fcb8db")
 		)
-		(fp_text user "74ABT245"
+		(fp_text user "74HCT245"
 			(at 3.944688 11.364049 90)
 			(unlocked yes)
 			(layer "F.SilkS")

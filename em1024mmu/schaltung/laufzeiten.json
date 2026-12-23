@@ -18,6 +18,12 @@
    "stelle": "p.5 4.6 timing, 4.7 switching, -40..85C",
    "url": "https://www.ti.com/lit/gpn/cd74act74"
   },
+  "HCT245": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74HCT245 SCLS020H",
+   "stelle": "p.6 6.6 switching, CL=50pF, 4.5V, SN74 column; no minimum given",
+   "url": "https://www.ti.com/lit/gpn/sn74hct245"
+  },
   "HCT240": {
    "hersteller": "Texas Instruments",
    "dokument": "SN74HCT240 SCLS174H",
@@ -150,6 +156,23 @@
     "min": 1.5,
     "max": 5.9,
     "quelle": "ABT245"
+   }
+  },
+  "74HCT245": {
+   "pd": {
+    "min": 0,
+    "max": 28,
+    "quelle": "HCT245"
+   },
+   "ea": {
+    "min": 0,
+    "max": 58,
+    "quelle": "HCT245"
+   },
+   "er": {
+    "min": 0,
+    "max": 50,
+    "quelle": "HCT245"
    }
   },
   "74ACT74": {
@@ -611,6 +634,11 @@
     "wert": 50,
     "quelle": "U8001",
     "notiz": "no.62"
+   },
+   "tWDSW": {
+    "wert": 185,
+    "quelle": "U8001",
+    "notiz": "no.40"
    },
    "tdDW_DS": {
     "wert": 295,

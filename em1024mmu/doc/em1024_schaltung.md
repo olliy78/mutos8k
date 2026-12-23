@@ -61,17 +61,17 @@ Z8001-Signale: `R/W` (H = Lesen), `B/W` (H = Byte), `N/S` (H = Normalbetrieb), S
 | 18 | 74HCT273 | 1 | Segmentlatch B0H (SG2P, SG3P; /MR = K1520-RESET) | EM1024 |
 | 19 | AS7C256C-15 | 1 | Abbildungs-SRAM (Index 13 Bit -> Seite P12..P19) | Mapper |
 | 20 | AS7C256C-15 | 1 | Schutz-SRAM (V, W, X) -- *Option* | Mapper |
-| 21 | 74ABT245 | 2 | Tabellenfenster: BD8-15 <-> Abbildungs-SRAM, BD0-7 <-> Schutz-SRAM (zweiter nur mit Schutz) | Mapper |
+| 21 | 74HCT245 | 2 | Tabellenfenster: BD8-15 <-> Abbildungs-SRAM, BD0-7 <-> Schutz-SRAM (zweiter nur mit Schutz) | Mapper |
 | 22 | 74HCT244 | 1 | Durchreiche LA12..15, SG0..3 -> MA12..19 (unabgebildet) | Mapper |
 | 23 | 74HCT574 | 2 | Fehlerlatch (Seite/Segment, Art des Verstosses), OE = `SIN` -- *Option* | Mapper |
 | 24 | ATF22V10C-15 | 8 | G1..G8 (Abschnitt 4) | 23 Gatter, 4 x 8205, 74253, A53, A54, A19 ... |
 
-**Typen: 14** -- Z8001, U855, Oszillator, 74ACT74, 74ABT245, 74HCT573, 74HCT244, 74HCT273, 74HCT574, 74HCT240, 74LS03, AS6C4008, AS7C256C-15, ATF22V10C.
+**Typen: 15** -- Z8001, U855, Oszillator, 74ACT74, 74ABT245, 74HCT245, 74HCT573, 74HCT244, 74HCT273, 74HCT574, 74HCT240, 74LS03, AS6C4008, AS7C256C-15, ATF22V10C.
 **Berichtigung gegen `mmu_studie.md` 4.9 (dort "etwa 39"):** die Detailplanung braucht 44 mit Schutz -- die AD-Puffer bleiben (Last am NMOS-U8001, s. 6),
 der Fehlerlatch (2), der zweite Tabellen-245 und ein vierter 74ACT74 (Abtast-FF fuer SEGT, Abschnitt 6) kamen in der Schaetzung nicht vor.  Ohne Schutz-Option (Schutz-SRAM, Tabellen-245 Nr. 2, Fehlerlatch 2 x, ein 74ACT74) 39.
 
 Widerstandsnetze: Pull-ups an PIO-B-Ausgaengen wie Original (R4), an `/MDI`, `/TRQ8`, `RESET16`; 10-kOhm-Netze an LA0..15 und BD0..15 (schwebende CMOS-Eingaenge im 8-Bit-Betrieb,
-wenn Latch und Puffer hochohmig sind).  Die ATF22V10C haben Pin-Keeper (*laut Datenblatt pruefen*).
+wenn Latch und Puffer hochohmig sind).  Die ATF22V10C haben Pin-Keeper (Datenblatt 0735U Kap. 8).
 
 ## 3. Datenwege
 

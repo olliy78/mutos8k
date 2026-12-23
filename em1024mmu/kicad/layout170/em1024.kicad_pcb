@@ -20331,7 +20331,7 @@
 				)
 			)
 		)
-		(property "Value" "74ABT245"
+		(property "Value" "74HCT245"
 			(at 3.81 25.19 0)
 			(layer "F.Fab")
 			(uuid "ca87e8f2-ccde-4965-ac19-a0c8caa0fb04")
@@ -37119,7 +37119,7 @@
 				)
 			)
 		)
-		(property "Value" "74ABT245"
+		(property "Value" "74HCT245"
 			(at 3.81 25.19 0)
 			(layer "F.Fab")
 			(uuid "3688883c-fcee-472a-a2da-d771e125edb6")

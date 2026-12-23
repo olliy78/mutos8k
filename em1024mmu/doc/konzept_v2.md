@@ -21,7 +21,7 @@ Stand: 2026-12-23 (acht statt elf GALs, Platine fertig, noch nicht gebaut).  Off
 Eine Variante mit U8001, aber ohne MMU, gibt es nicht (Entscheidung 2026-12-22).
 
 * Block K: U855, 74ACT74 (8/16-FF, INT-FF), 3 x 74ABT245, 3 x 74HCT244, 2 x AS6C4008, schnelles SRAM, 74ACT573, 74HCT240, 74HCT244 (Rücklesen), 74HCT273 (B0H), 3 GAL.
-* Block Z: Z8001, Oszillator, 3 x 74ACT74 (Teiler; RESET- und WAIT-Synchronisation; VT, SEGT), 4 x 74ABT245, 2 x 74HCT573, 2 x 74HCT273 (A33, Mapperregister), 5 x 74HCT574, 74HCT244, 2 x schnelles SRAM, 4 GAL.
+* Block Z: Z8001, Oszillator, 3 x 74ACT74 (Teiler; RESET- und WAIT-Synchronisation; VT, SEGT), 2 x 74ABT245, 2 x 74HCT245 (Tabellenfenster), 2 x 74HCT573, 2 x 74HCT273 (A33, Mapperregister), 5 x 74HCT574, 74HCT244, 2 x schnelles SRAM, 4 GAL.
 * Die vier Inverter der zweiten Hälfte des 74HCT240 sind belegt: `AS` -> Latchfreigabe, `M8` -> `/OE` der U880-Adresstreiber, `/IEI` -> PIO, `IEO` der PIO -> Bus.
 * Die drei schnellen SRAMs sitzen in schmalen DIP-28-Fassungen für 32K x 8 **und** 8K x 8 (bis 25 ns): Pin 26 fest an +5 V, Pin 1 an Masse, benutzt werden A0..A12 (Entscheidung 2026-12-22, `bom.md`).
 * Die RAM-Disk benutzt dieselben Ports wie die EM256.
@@ -40,7 +40,7 @@ Gelesen am Scan `062-9005/Schaltung_02.jpg` bzw. in `doc/referenz/a5120_16.md` 7
 4. **IEI/IEO, `/IODI`, PIO-Reset** (`/M1` aus `/M1` und `/RST`) fehlten.
 5. **GIDE-Byteumschalter `LH`** konnte bei einer Interruptquittung kippen (offener Punkt 8.4 Nr. 4).  Der Takt ist jetzt `NIOSTB`, der bei Quittungen ruht.
 6. **Haltezeit beim Plattenlesen** (offener Punkt 8.4 Nr. 3): `/IORD` endet jetzt erst nach der Übernahmeflanke (`LH` steigend).
-7. **74LS03 entfällt:** `RDY` und `/MEMDI` treiben KCTL und IODEC als offene Senke (Ausgang fest L, nur die Freigabe schaltet).  *Annahme:* 16 mA des ATF22V10C reichen wie beim 7403 -- Datenblatt prüfen.
+7. **74LS03 entfällt:** `RDY` und `/MEMDI` treiben KCTL und IODEC als offene Senke (Ausgang fest L, nur die Freigabe schaltet).  16 mA des ATF22V10C reichen (Datenblatt, `offen.md`).
 
 ## 3. Diagnose
 
@@ -214,7 +214,7 @@ Ausweichlösung ohne 646, falls keine zu bekommen sind: 74ABT245, 2 x 74HCT574, 
 
 ## 5. Widerstände
 
-GAL-Eingänge fehlender Blöcke brauchen keine Widerstände, weil das GAL-Programm der Variante sie ignoriert.  *Annahme:* die ATF22V10C halten offene Eingänge selbst auf einem Pegel (Datenblatt prüfen).
+GAL-Eingänge fehlender Blöcke brauchen keine Widerstände, weil das GAL-Programm der Variante sie ignoriert.  Die ATF22V10C halten offene Eingänge selbst auf einem (beliebigen) Pegel (Pin-Keeper, `offen.md`).
 Es bleiben:
 
 | Leitungen | Pegel | Grund |
@@ -242,11 +242,11 @@ Es bleiben:
 1. **Platz** (*erledigt:* die Platine 215 x 170 mm ist verlegt): 47 Gehäuse; `em1024_schaltung.md` 8.3 schätzt für 48 rund 260 bis 300 von 320 cm2.  Vor dem Schaltplan eine Platzierungsprobe machen.
    **Zweilagig** (Entscheidung 2026-12-22), Drahtbrücken sind erlaubt.  Ohne Masselage gilt deshalb für das Layout: Masse und +5 V als breites, engmaschiges Gitter auf beiden Seiten,
    100 nF direkt an jedem Schaltkreis, CLK und die Schreibimpulse kurz und neben Masse.  Drahtbrücken nur für langsame Signale und Versorgung, nicht für CLK, `/DS`, `/WE`.
-   Die schnellen 74ABT245 und 74ACT74 sind zweilagig das größte Störrisiko; beim Nachrechnen der Laufzeiten prüfen, wo 74HCT245 und 74HCT74 reichen (gleiche Anschlüsse).
-2. **IORQ-Verlängerung A19:** das Original verlängert `/IORQ` für die PIO bis zur nächsten Taktflanke.  Zweck und Notwendigkeit am U855-Datenblatt klären.
+   Die schnellen 74ABT245 und 74ACT74 sind zweilagig das größte Störrisiko; U507 und U508 sind deshalb 74HCT245 (2026-12-23, `offen.md`).
+2. **IORQ-Verlängerung A19** (*erledigt:* nicht nötig, `offen.md`, „Geklärt“).
 3. **`RDY` bei GIDE-Zugriffen** (wie 8.4 Nr. 5): geklärt 2026-12-23, nicht nötig (`offen.md`, „Geklärt“).
-4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` (`schaltung/laufzeiten.json`): 54 Prüfungen, alle mit Reserve.  U880-Seite nach TGL 37271/01 Tabelle 10, gültig am Stecker X1;
-   U8001, PIO und Logik nach Datenblatt; 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast).  Pfadregeln noch nicht gegengelesen.
+4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` (`schaltung/laufzeiten.json`): 56 Prüfungen, alle mit Reserve.  U880-Seite nach TGL 37271/01 Tabelle 10, gültig am Stecker X1;
+   U8001, PIO und Logik nach Datenblatt; 14 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast).  Pfadregeln noch nicht gegengelesen.
    * **`/MEMDI`** muss nach der Norm 65 ns nach der Adresse anliegen (gefordert nur, „falls es vom Speichertyp oder der RDY-Auswerteschaltung gefordert wird").  Mit einem 74HCT573 als Seitenlatch U202 wären es 74 ns;
      U202 ist deshalb ein **74ACT573** (42 ns, Reserve 23 ns).  Kein HCT-Typ als Ersatz.
    * **Knapp:** Vektor bei der Interruptquittung 5,4 ns mit den Leitungslängen der 170-mm-Platine (die Norm lässt der Karte 365 ns, die PIO braucht allein 350; betrifft jede K1520-Karte mit U855), Schutzverletzung bis zur Abtastung 26 ns.
@@ -254,7 +254,7 @@ Es bleiben:
    * **Busüberlappung beim Richtungswechsel:** nach jedem Lesezugriff dreht der Bustreiber um, bevor der alte Sender aus ist.  Bis neue Daten kommen, steht auf der anderen Seite noch derselbe Wert, beide treiben also denselben Pegel.
      Geprüft wird deshalb, dass der alte Sender **vor den nächsten Daten** aus ist: Reserve 28 bis 178 ns.  *Annahme:* die Leitung hält den Wert so lange (kräftige Pull-ups im Rechner könnten ein L vorher kippen).
      Kontrolle mit dem Oszilloskop in den Stufen 2, 4 und 7.
-5. **`/WAIT`-Setzzeit** des U8001 am Datenblatt nachrechnen (das WAIT-FF wechselt mit CLK steigend, Abtastung T2 fallend).
+5. **`/WAIT`-Setzzeit** (*erledigt:* `Z-WAIT`, Reserve 66 ns).
 6. **Laufwerksanschluss TE 171826-4:** Bohrbild nach der Kundenzeichnung C-171826 Rev. R3 (4 Bohrungen 0,9 +0,1 im Raster 2,5; Körper 3,8 mm vor und 2,2 mm hinter den Stiften, Steckbereich weitere 7,5 mm).
    **Offen:** die Zeichnung nummeriert die Stifte nicht.  Vor dem ersten Laufwerk mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt; F602 so lange nicht einsetzen.  Leiterzüge für 5 V, 12 V und Masse bis zum Anschluss für 2 A auslegen, 12 V mit Abstand zu den Signalen.
 7. Die offenen Punkte 8.4 Nr. 1 und 2 gelten weiter: RTC 72421 und 74HCT646 (DIP) aus Restbestand beschaffen, vor der Bestellung der Platine.

@@ -881,7 +881,7 @@
       (sheetpath (names "/mapper/") (tstamps "/95a3b562-e071-570c-ac71-931e6b08dd86/"))
       (tstamps "5934d273-d976-597f-9372-7e1ad52df303"))
     (comp (ref "U507")
-      (value "74ABT245")
+      (value "74HCT245")
       (footprint "Package_DIP:DIP-20_W7.62mm_Socket")
       (description "octal bus transceiver, DIR = H: A to B")
       (fields
@@ -898,7 +898,7 @@
       (sheetpath (names "/mapper/") (tstamps "/95a3b562-e071-570c-ac71-931e6b08dd86/"))
       (tstamps "5f81b7b9-d28e-5c39-bb99-76c80db8acfc"))
     (comp (ref "U508")
-      (value "74ABT245")
+      (value "74HCT245")
       (footprint "Package_DIP:DIP-20_W7.62mm_Socket")
       (description "octal bus transceiver, DIR = H: A to B")
       (fields

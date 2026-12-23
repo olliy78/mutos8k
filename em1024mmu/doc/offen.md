@@ -6,24 +6,22 @@ Stand 2026-12-23.  **Einstieg für die weitere Arbeit**; die anderen Dokumente v
 
 Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
 
-* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 54 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
-* Nicht geprüft: Software auf der Verdrahtung, Hardware.  Bestellt ist nichts, Fertigungsdaten gibt es noch nicht.
+* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 56 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
+* Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4).
+* Nicht geprüft: GIDE und Uhr mit Software, Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
-* Netzmodell: Projekt `a5120emu`, Zweig `em1024-netzmodell`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N3 fertig (2026-12-23).
+* Netzmodell: Projekt `a5120emu`, Zweig `em1024-netzmodell`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N4 fertig (2026-12-23).
   N3 (Schatten neben der Karte `EM`, `test_em*.cpp` 50 Fälle ohne ungeklärte Abweichung) fand einen Schaltungsfehler: der Einzelbefehlszähler im GAL MODE stand nach dem Einschalten auf 15 statt 11
   (erster NVI nach 8 statt 4 Stapelzugriffen); behoben in `gal/mode.pld`, Platine und Netzliste unverändert.
+  N4 fand keinen Schaltungsfehler.  Wiederholen: `tools/em1024/schattenboot.py` (MUTOS, bis 1 h), `tools/em1024/schattenprobe.py` (Fehlerprobe, 54 von 60 bemerkt).
 
 ## A. Vor der Bestellung, am Rechner
 
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **Netzmodell N4:** Prüfprogramme `em256adr`, `em256ful`, `em16abl`, dann MUTOS 8000 bis zur Anmeldung; den Mapper prüft ein eigenes Z8001-Programm.
-2. **`/IORQ`-Verlängerung (A19 des Originals)** bis zur nächsten Taktflanke für die PIO: Zweck und Notwendigkeit am Datenblatt der U855D klären.
-3. **`/WAIT`-Setzzeit** des U8001 nachrechnen (das WAIT-Flipflop wechselt mit steigendem CLK, Abtastung in T2 mit fallendem).
-4. **Kennwerte ATF22V10C:** Reichen 16 mA für `RDY` und `/MEMDI` (offene Senke)?  Halten offene Eingänge ihren Pegel (Teilbestückung)?  Beides ist bisher Annahme.
-5. **Laufzeitrechnung:** 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand gegengelesen.
-6. **Störungen der schnellen Treiber:** prüfen, ob U507 und U508 74HCT245 statt 74ABT245 sein können (gleiche Anschlüsse).
-7. **Fertigungsdaten:** Gerber- und Bohrdateien erzeugen und prüfen; Summen und Preise in `bom.md` und `bestellung.md` abgleichen.
+1. **Netzmodell N5 und N6:** GIDE und Uhr an der Schaltung prüfen (dort liegen alle 6 Vertauschungen, die die Fehlerprobe noch nicht bemerkt), danach der Lauf mit Verzögerungen.
+2. **Laufzeitrechnung:** 14 Werte sind Annahmen (`laufzeit.py annahmen`: Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
+   Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`): 56 Prüfungen, keine negativ.
 
 ## B. Vor der Bestellung, beim Inhaber
 
@@ -35,7 +33,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 1. **JP109:** `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen, erst danach stecken (Handbuch und Schaltplan widersprechen sich).
 2. **X4:** Mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt.  F602 (+12 V) bis dahin nicht einsetzen.
 3. **W403:** Ein Lötauge liegt zwischen den Beinen von C720; Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
-4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 98 mm), Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
+4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 98 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
@@ -53,4 +51,22 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 * **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
   (Handbuch 6.6.1: BS-PIO A6); das Boot-ROM maskiert den Eingang (`K2526ROM.MAC`, Bitmaske 7FH) und schaltet keinen Interrupt ein, die CP/A-Quellen 890925 sprechen die BS-PIO nicht an.  Die `WAIT`-Bildung hängt nicht daran.
   Folge: TGL 37271/01 2.3.3 verlangt es für E/A-Einheiten, die Karte weicht dort ab wie Rehs GIDE; ein Testprogramm, das E/A-Tore über `RDY` sucht, fände die GIDE nicht.
+* **Keine `/IORQ`-Verlängerung für die PIO** (Original: A19).  Das Datenblatt der U855D verlangt `/IORQ` 250 ns vor der steigenden Taktflanke (`tsc(IR)`) und Haltezeit 0;
+  das erfüllt der `/IORQ` der CPU allein (`K-PIO-IORQ`, Reserve 37 ns).  *Vermutet:* wozu das Original verlängert, ist nicht geklärt; die PIO bei der Inbetriebnahme schreibend und lesend prüfen.
+* **`/WAIT`-Setzzeit:** 50 ns (U8001, Nr. 62), gerechnet als `Z-WAIT`, Reserve 66 ns.
+* **ATF22V10C** (Datenblatt Atmel 0735U, 2010): `VOL` 0,5 V bei 16 mA (kommerziell und industriell), mehr als beim Original (DL003, *aus der Baureihe:* 8 mA).  Alle Ein- und Ausgänge haben Pin-Keeper
+  (Kap. 8, Überschreiben mit typisch 40 µA).  Ein nie getriebener Eingang hält damit **irgendeinen** Pegel; das GAL-Programm der Teilbestückung darf ihn nicht auswerten.
+  Register stehen nach Netz-Ein auf 0 (Kap. 4.7), verlangt monotones Ansteigen der Versorgung von unter 0,7 V an.
+* **U507 und U508 sind 74HCT245** (Inhaber, 2026-12-23; nur Tabellenfenster): langsamere Flanken wegen der langen Massewege an U508.  Netzliste, Schaltplan, Platinendruck und Bestelllisten sind umgestellt.
+  Mit den Leitungslängen der Platine bleibt überall Reserve, am knappsten beim Abschalten nach dem Lesen (`Z-OVL-TAB` 14 ns, mit 74ABT245 58 ns).
+* **Analoger Überschlag** (`tools/em1024/analog.py`, 2026-12-23; geschätzte Anstiegszeiten, keine Simulation) für die 27 Takt-, Latch-, Schreib- und Resetleitungen:
+  * Übersprechen von parallelen Nachbarbahnen: höchstens 0,33 V (`NPIOM1`), bei 1,2 V typischem und 0,3 V garantiertem Störabstand.
+  * Reflexionen: vier Leitungen sind knapp elektrisch lang (`NWRA33` 165, `NWR36` 184, `NRES16` 197 mm bei Grenze 143; `VTQ` 108 bei 107), gerechnet mit der ganzen Netzlänge.  Mit dem Oszilloskop ansehen, keine Änderung.
+  * Masseprellen ist so **nicht** zu entscheiden: es hängt an der Induktivität des Massewegs, und die ist hier nur grob schätzbar.  Es verfälscht zuerst die Ausgänge des schaltenden Bausteins selbst und klingt ab.
+    An U508 sind das Datenleitungen, für die der 74HCT245 die Flanken verlangsamt; U411 ist ein 74HCT273 und schaltet nur beim Schreiben von A33.
+  * Eine SPICE-Simulation der ganzen Karte ist nicht vorgesehen; einzelne Leitungen bei Bedarf mit ngspice und IBIS-Modellen.
+* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1477 Anschlüsse auf beiden Lagen, 2962 + 6 Löcher,
+  kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 17 Masse-Lötaugen mit nur einem Steg zur Fläche
+  (`starved_thermal`); sie sind verbunden.
+* **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.

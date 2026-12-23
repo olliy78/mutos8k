@@ -427,6 +427,10 @@ def pruefungen(d, board):
       Const(ds_wr + w("U301", "pd", "min"), "earliest /DS + min GAL delay"), mapped)
     p("Z-TAB-WR-ADR", "U8001 table window write: table index before the table /WE", Pfad(adr, ["U505.A*", "U506.A*"]),
       Const(ds_wr + w("U502", "pd", "min"), "earliest /DS + min GAL delay"), lage(win, NDS=True, NE245M=True, NE245P=True))
+    p("Z-TAB-WR-DW", "U8001 table window write: /DS -> data at the table SRAM tDW before the end of /WE (t = 0 at /DS falling)",
+      Pfad({"NDS": 0}, ["U505.DQ*", "U506.DQ*"], add=w("U505", "dw"), text="tDW"),
+      Const(z("tWDSW") + w("U502", "pd", "min"), "width of /DS + min GAL delay"),
+      lage(win, frei=["NDS"], AS=False, RW=False, NCEH=True, NCEL=True, NOEM=True, NOEMAP=True, NOEPRO=True))
     mreq = lage(adr, NMREQ16=half + z("tdC_MRf"))
     p("Z-VIOL", "protection: VIOLM stable at VT before CLK rising of T2", Pfad(mreq, ["VIOLM"], add=w("U509", "su"), text="tsu"),
       Const(tcc, "CLK rising of T2"), lage(mapped, NDS=True))
@@ -460,6 +464,9 @@ def pruefungen(d, board):
     neu16 = Const(z("tdDS_A") + w("U405", "pd", "min"), "tdDS(A): the CPU drives AD again + min buffer")
     p("Z-OVL-BD", "U8001 read: memory releases BD before new data arrives through the buffer (t = 0 at /DS rising)",
       Pfad({"NDS": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"), neu16, lage(unmapped, frei=["NDS"], RW=True, AS=False))
+    p("Z-OVL-TAB", "U8001 table window read: table buffers release BD before new data arrives (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["NE245M", "NE245P"], add=max(w("U507", "er", "max"), w("U508", "er", "max")), text="tdis"), neu16,
+      lage(win, frei=["NDS"], RW=True, AS=False))
     p("Z-OVL-IO", "U8001 I/O read: register releases BD before new data arrives through the buffer (t = 0 at /DS rising)",
       Pfad({"NDS": 0}, ["NRDA36", "NSPR"], add=w("U414", "er", "max"), text="tdis"), neu16,
       lage(io16, frei=["NDS", "NSPR", "NRDA36"], RW=True))
