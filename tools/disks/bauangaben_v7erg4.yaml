@@ -1,0 +1,9 @@
+# Bauangaben der V7-Ergaenzungsdiskette v7erg4 (Plan 65 L5: cu und uucp; Mountpunkt /v7 mit bin/).  Gebaut von bau_v7erg.py.
+# Nur "schluessel: wert", ein Wert je Zeile; bin/lib sind Listen (Leerzeichen).
+# Einrichten im Gast: uucp uux uulog cu nach /usr/bin, uucico uuxqt uuclean nach /usr/lib/uucp, Spool /usr/spool/uucp.
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 48
+bloecke: 494
+bin: cu uucp uux uulog uuclean uuxqt uucico
+lib:

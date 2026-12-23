@@ -77,8 +77,8 @@ Die Disketten einer Laufwerksbestückung funktionieren nur zusammen, deshalb ist
 
 | Satz | Inhalt |
 |---|---|
-| `mf3200` | Ladediskette, Wurzel, Daten cmd/usr/bin/cc1/cc2/nroff, v7erg1/2 -- alle FM |
-| `k5601` | Ladediskette (+ `nur_a`), Wurzel, Daten, v7erg1/2 -- alle MFM |
+| `mf3200` | Ladediskette, Wurzel, Daten cmd/usr/bin/cc1/cc2/nroff, v7erg1..4 -- alle FM |
+| `k5601` | Ladediskette (+ `nur_a`), Wurzel, Daten, v7erg1..4 -- alle MFM |
 | `mf3200_k5601` | Ladediskette FM (+ `nur_a`), Wurzel und Daten MFM |
 | `disk_8x512` | Ladediskette `k5601_8x512`, `root_8x512`, `cmd_8x512`, Original-TD0 von cc1/cc2 |
 

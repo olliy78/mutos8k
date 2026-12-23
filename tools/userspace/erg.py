@@ -15,7 +15,7 @@ lex/fertig/libl.a works the same way (libl_bauen).  Without the emulator the too
 compares the sources only and says so.
 
 Program directory: userspace/ergaenzung/NAME/ with NAME.c (or several *.c / *.h), erg.json
-({"header": [...relative to original/unix-v7/usr/include], "dateien": [extra files of the folder without .c/.h suffix, optional], "werkzeuge": [helper programs for the test: ergaenzung program or bin/NAME of the cmd disk, optional], "flags": "-O -s", "quelle": "..."}) and test/
+("gemeinsam": "NAME2" = take modules/headers also from that program folder; {"header": [...relative to original/unix-v7/usr/include], "dateien": [extra files of the folder without .c/.h suffix, optional], "werkzeuge": [helper programs for the test: ergaenzung program or bin/NAME of the cmd disk, optional], "flags": "-O -s", "quelle": "..."}) and test/
 (befehle.sh, erwartet.txt, optional eingabe/*, herkunft.txt).  There is no original to compare with: the proof is
 "builds" plus "output equals the expectation".  Exit: 0 ok, 1 difference / no build, 77 emulator or disk missing.
 
@@ -79,20 +79,35 @@ def quellen(name):
     d = pfad(name)
     k = konfig(name)
     alle_c = sorted(f for f in os.listdir(d) if f.endswith(".c"))
+    orte = ordner_von(name)
     # erg.json "module": the .c files that are compiled (link order as listed); other .c files of the folder are
     # #included by them (lpd: daemon.c, daemon0.c) and lie next to the sources like headers
     cs = k.get("module") or alle_c
     if not cs:
         raise SystemExit("%s: no .c file" % name)
-    koepfe = {f: open(os.path.join(d, f), "rb").read() for f in os.listdir(d)
-              if f.endswith(".h") or (f.endswith(".c") and f not in cs)}
+    koepfe = {f: open(os.path.join(o, f), "rb").read() for o in reversed(orte) for f in os.listdir(o)
+              if f.endswith(".h") or (o == d and f.endswith(".c") and f not in cs)}
     for f in konfig(name).get("dateien", []):     # extra files of the program dir that are no .c/.h (yacc: dextern, files; V7 make: defs)
         koepfe[f] = open(os.path.join(d, f), "rb").read()
     for h in konfig(name)["header"]:
         koepfe[os.path.basename(h)] = open(os.path.join(U.REPO, V7INC + h), "rb").read()
     if cs == [name + ".c"]:
         return open(os.path.join(d, cs[0]), encoding="latin-1").read(), koepfe
-    return {f: open(os.path.join(d, f), encoding="latin-1").read() for f in cs}, koepfe
+    return {f: open(_finden(orte, f), encoding="latin-1").read() for f in cs}, koepfe
+
+
+def ordner_von(name):
+    """Source folders of a program: its own, then the one named by erg.json "gemeinsam" (modules and headers shared by
+    several programs, e.g. the uucp programs; module names of "module" are looked up in this order)."""
+    g = konfig(name).get("gemeinsam")
+    return [pfad(name)] + ([pfad(g)] if g else [])
+
+
+def _finden(orte, f):
+    for o in orte:
+        if os.path.isfile(os.path.join(o, f)):
+            return os.path.join(o, f)
+    raise SystemExit("module %s not found in %s" % (f, orte))
 
 
 def _hash(teile):
@@ -114,6 +129,11 @@ def quellhash(name):
     for f in sorted(os.listdir(d)):
         if f.endswith((".c", ".h")) or f in k.get("dateien", []):
             teile.append((f, open(os.path.join(d, f), "rb").read()))
+    if k.get("gemeinsam"):
+        orte = ordner_von(name)
+        for f in sorted(os.listdir(orte[1])):       # shared headers and the listed modules that come from there
+            if f.endswith(".h") or (f in k.get("module", []) and not os.path.isfile(os.path.join(d, f))):
+                teile.append((k["gemeinsam"] + "/" + f, open(os.path.join(orte[1], f), "rb").read()))
     for h in k["header"]:
         teile.append((V7INC + h, open(os.path.join(U.REPO, V7INC + h), "rb").read()))
     return _hash(teile)

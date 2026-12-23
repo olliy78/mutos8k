@@ -46,7 +46,8 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | Leitungsparameter beider Leitungen ueber `M8KCFG` | Anpassung an das Terminal ohne Neubau | fertig (Plan 65 L2) |
 | **Hoeherer Datendurchsatz im Empfangsweg**: grosse Empfangsringe (511 Zeichen) und Uebergabe mehrerer Zeichen je Nachricht an den Kernel statt eines Zeichens; Rueckstau bis zur Anwendung | lange Eingaben und Dateiuebertragungen gehen nicht mehr verloren (Original: Verlust ab ~60 Zeichen am Stueck, hoechstens 400..550 Zeichen/s weitergegeben bei 960 Zeichen/s auf der Leitung); gemessen: 64 KB bitgleich in beide Richtungen | fertig (Plan 65 L4) |
 | **8-Bit-Betrieb und RTS/CTS** auf tty1 (8N1 waehlbar in `M8KCFG`, Voreinstellung bleibt 7O1) | Binaerdaten, Hardware-Flusssteuerung | fertig (Plan 65 L4) |
-| Dateiuebertragung mit `cu`/`uucp` (V7) und `kermit` | Austausch mit anderen Rechnern | geplant (Plan 65 L5) |
+| **`cu` und `uucp`** (V7; Einrichtung `seriell.md` §3) | Terminal und Dateiuebertragung zu anderen Rechnern | fertig (Plan 65 L5), im Emulator geprueft |
+| `kermit` | Austausch mit Rechnern ohne `uucp` | geplant (Plan 65 L5) |
 
 ## 5. Werkzeugkette
 
@@ -62,7 +63,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 
 ## 6. Programme (aus V7 und dem V7-Addendaband ergaenzt)
 
-Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,
+Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`; `cu`, `uucp`: `v7erg4`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,
 `find du quot file sum cal bc dc expr test time touch sleep tsort deroff col cb tabs checkeq crypt makekey`, `su newgrp chgrp mesg wall write tty nice yes basename`,
 `lpr lpd` (Druckerwarteschlange), **`fsck`** (Addendaband), `update`; Eigenentwuerfe `format`, `uname`.
 Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.

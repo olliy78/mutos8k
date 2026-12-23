@@ -24,7 +24,7 @@ und dem V7-Addenda-Band (`original/v7addenda/`, Bell Laboratories 12/1980), nich
 | **A5 gross** | `awk` (Addenda), `tbl`, `neqn`, `spell`, `prep`, `ratfor`, `struct`, `prof`, `lint` | Groessenprobe (64 KB je Prozess, vgl. `yacc` SMALL) |
 | **A6 Spiele** | `arithmetic` `backgammon` `fish` `fortune` `hangman` `quiz` `wump`, Skript `words` | Daten (`fortunes`, `quiz.k`, `/usr/dict/words`) brauchen Platz |
 | **A7 Datensicherung** | `dump`, `dumpdir`, `restor` | Band ueber `mt`/Kernel-Bandtreiber |
-| entfaellt | `pcc`, `f77` (PDP-11-Code), `factor`/`primes` (PDP-Assembler), `iostat`, `tp`, `arcv`, `tc`, `tk`, `vpr`, `plot`, `graph`, `spline`, `standalone`, `osh`, `uucp`/`cu` (vorerst) | an PDP-11 oder fremde Geraete gebunden |
+| entfaellt | `pcc`, `f77` (PDP-11-Code), `factor`/`primes` (PDP-Assembler), `iostat`, `tp`, `arcv`, `tc`, `tk`, `vpr`, `plot`, `graph`, `spline`, `standalone`, `osh` (`uucp`/`cu`: gebaut mit Plan 65 L5, Diskette `v7erg4`) | an PDP-11 oder fremde Geraete gebunden |
 
 ## 3. Vorgehen je Programm
 

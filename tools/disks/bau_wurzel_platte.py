@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Root and /usr2 file systems on the GIDE hard disk (plan 51 P5, mutos-plus only).
 
-Takes the contents of the existing MUTOS disks (root, cmd, usr, nroff), the V7 additions (v7erg1..3, under /v7 as their
+Takes the contents of the existing MUTOS disks (root, cmd, usr, nroff), the V7 additions (v7erg1..4, under /v7 as their
 compiled-in paths want it) and the new programs of mutos-plus (date, ncheck, mkfs, fsck) and writes, into a COPY of a GIDE
 image of the emulator project:
   unit 4 (CP/A drive F:)  the root file system, 13952 blocks, the blocks 13952..15999 behind it are the swap area
@@ -283,7 +283,7 @@ def fuellen(fs, neu, ausgabe=print):
             fs.mkdir("v7/" + os.path.dirname(pfad))
             fs.datei("v7/" + pfad, daten, mode)
             n += 1
-    ausgabe("v7erg1..3: %d files under /v7" % n)
+    ausgabe("v7erg1..4: %d files under /v7" % n)
     for name, ziel in NEU.items():
         if name in neu:                                     # else the original of the MUTOS disks stays
             fs.datei(ziel, neu[name], 0o755, 0, 1)

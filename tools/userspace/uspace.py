@@ -395,7 +395,11 @@ def bau_plan(name, text, kopfdateien=(), flags="-O -s", asm=False, libs=(), xcc=
         befehle = [in_("%s %s%s -c -I%s %s/%s >>%s.err 2>&1" % (cc_von(f), cfl_von(f) if f.endswith(".c") else "",
                        xf(f) if f.endswith(".c") and "-O" in cfl_von(f).split() else "", mnt, mnt, f, name)) for f in cs]
         # rm *.o afterwards: the /tmp disk (ca. 250 KB) is too small for objects + all .s files + cc's temporaries (xec.s was lost)
-        befehle.append(in_("cc -s -o %s %s%s >>%s.err 2>&1;rm -f *.o" % (name, " ".join(f[:-2] + ".o" for f in cs), lib, name)))
+        link = "cc -s -o %s %s%s" % (name, " ".join(f[:-2] + ".o" for f in cs), lib)
+        if not platte and len(link) > 200:      # typed at the console: a canonical input line ends at 256 characters (uucico, 30 modules)
+            q = dict(q, **{"lk.sh": link + "\n"})
+            link = "sh %s/lk.sh" % mnt
+        befehle.append(in_("%s >>%s.err 2>&1;rm -f *.o" % (link, name)))
         sitzungen = [("", q, befehle, [name, name + ".err"])]
         gruppen = []
         if asm:

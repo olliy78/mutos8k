@@ -1,0 +1,8 @@
+{
+ "header": [],
+ "module": [
+  "cu.c"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/cu.c (changes: plan 65 L5, header of cu.c)"
+}

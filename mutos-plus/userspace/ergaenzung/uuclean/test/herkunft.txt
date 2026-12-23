@@ -1,0 +1,2 @@
+Rauchtest ohne Leitung (nur Wurzel- und usr-Diskette); Erwartung aus dem Quelltext hergeleitet, mit dem Gastlauf verglichen (2026-12-23).
+Die Funktion ueber die seriellen Leitungen prueft tests/test_plus_uucp.py.

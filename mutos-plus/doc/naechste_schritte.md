@@ -33,8 +33,8 @@ verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223
 **Abnahme vor dem Merge (2026-12-22):** kregress Stufe 3 gruen (`kregress.md`, letzter Abschnitt); CP/A-Suite `voll` 230 bestanden, 0 Fehler, 1 uebersprungen
 (`k65`: alter Kernel K6.2c nicht vorhanden).  An echter Hardware nichts geprueft.
 
-1. **Plan 65 L5** (`cu`/`uucp` aus V7, `kermit`): vor dem Bau von `kermit` eine kleine V7-Fassung suchen und bewerten (Groesse, Lizenz) und den
-   Projektinhaber entscheiden lassen.  `cu`/`uucp` gegen einen Host-Partner ueber X6 (Pruefstand `tools/plus/seriell_datei.py`, Telnet BINARY).
+1. **Plan 65 L5:** `cu`/`uucp` **erledigt** (`seriell.md` §3, Pruefstand `tools/plus/uucp_lauf.py`, Diskette `v7erg4`).  `kermit`: Kandidaten bewertet
+   (Plan 65 §7), Entscheidung des Projektinhabers offen.
 2. **Plan 65 L6** (Abschluss): Doku (`seriell.md`, `abweichungen.md`, `cpa.md`, **`m8kcfg_bedienung.md`: neue Abfrage tty1-Handshake N/R fehlt noch**),
    Hardware-Pruefliste (IFSS, Wickelverbindung X8-X9), Stufe 3, `test_plus_cpa*`.
 3. **Plan 50 RTC** (Klasse "Uhr", BCD roh aus `mutos_io`, Umrechnung im Kernel, keine Zeitzonenumrechnung, `date` vierstellig).
