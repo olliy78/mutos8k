@@ -363,7 +363,7 @@ Karte 215 x 170 mm = 365 cm2, abzueglich Steckerleiste und IDE-Wanne/Batterie nu
 3. **Haltezeit beim Lesen:** `/IORD` und `CLK646` enden im selben GAL-Durchlauf; die Platte haelt die Daten nach `/IORD` nur wenige ns (ATA t_DH >= 5 ns).  Im Schaltplan sicherstellen,
    dass der Takt **vor** `/IORD` steigt (z. B. `/IORD` zusaetzlich ueber das `/RD`-Ende verlaengern oder `CLK646` aus einem frueheren Signal) -- gegen Rehs `gide1.pds` pruefen.
 4. **Interruptquittung:** `LH` darf bei INTA (`/M1` und `/IORQ` aktiv, Adressbus = PC) nicht kippen; die Setzzeit von `/M1` vor `/IORQ` steigend am Z80-Datenblatt pruefen (wie bei Reh).
-5. **RDY bei GIDE-Zugriffen:** ob die K1520-Seite fuer die GIDE-Ports RDY erwartet (Reh-GIDE: kein RDY) -- am Emulatormodell/CP/A-BIOS pruefen; sonst `IORDY` von G7 um D0H..DFH erweitern.
+5. **RDY bei GIDE-Zugriffen:** geklaert 2026-12-23, nicht noetig (`offen.md`, "Geklaert").
 6. **Spaetere Option (nicht geplant):** direkter IDE-Zugriff des U8001 im 16-Bit-Weg (kein Umweg ueber `mutos_io`, kein Bytewechsel) -- kostet 2 Transceiver und Dekodierung, bricht
    das Modell "E/A nur ueber den U880" (Plan 48); erst bewerten, wenn Plan 51 laeuft und die Plattenleistung gemessen ist.
 

@@ -266,16 +266,17 @@ def test_mode_control(mode):
 
 
 def test_single_step_counter():
-    """Reference: em.cpp stapelZyklus / NVI acknowledge; load value 11 gives NVI after 4 stack accesses."""
+    """Reference: em.cpp stapelZyklus / NVI acknowledge; load value 11 gives NVI after 4 stack accesses, after power on
+    too (original, em16abl).  Pin Q2 is the inverse of counter bit 2."""
     n = z_net()
     assert n["NNVI"], "no NVI after power on"
     rnd = random.Random(5)
     ref, on, bit3 = None, None, 0
 
     def value():
-        return n["Q0"] + 2 * n["Q1"] + 4 * n["Q2"] + 8 * n["NNVI"]
+        return n["Q0"] + 2 * n["Q1"] + 4 * (not n["Q2"]) + 8 * n["NNVI"]
 
-    assert value() == 15
+    assert value() == 11
     cycle(n, 6, 1, 0)
     ref, on = 11, False
     for step in range(4000):

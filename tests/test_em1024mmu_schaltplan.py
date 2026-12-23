@@ -651,6 +651,26 @@ def test_status_vector_and_interrupts(s):
     assert s.inp(0xA8) & 0x20
 
 
+def test_single_step_counter(s):
+    """A53: after power on the counter holds its load value 11 (original, measured with em16abl), so the first NVI comes
+    with the fourth stack cycle after A33 bit 3 has released it."""
+    s.start16()
+    for _ in range(8):
+        s.z(9, 0, 0x0FF0, 0x1234)                                  # not released: stack cycles do not count
+    assert s.cpu(CPU["NVI"])
+    s.z(2, 0, 0x80, 0x0008, mreq=False)                            # release
+    s.z(2, 0, 0x80, 0x0000, mreq=False)                            # the release holds
+    for i in range(4):
+        assert s.cpu(CPU["NVI"]), i
+        s.z(9, 0, 0x0FF0, 0x1234)
+    assert not s.cpu(CPU["NVI"])
+    s.z(6, 0, 0, mreq=False)                                       # acknowledge: load and hold again
+    assert s.cpu(CPU["NVI"])
+    for _ in range(12):
+        s.z(9, 0, 0x0FF0, 0x1234)
+    assert s.cpu(CPU["NVI"])
+
+
 def test_mode_switch(s):
     assert s.inp(0xA8) & 0x40
     s.start16()

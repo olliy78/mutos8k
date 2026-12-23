@@ -244,7 +244,7 @@ Es bleiben:
    100 nF direkt an jedem Schaltkreis, CLK und die Schreibimpulse kurz und neben Masse.  Drahtbrücken nur für langsame Signale und Versorgung, nicht für CLK, `/DS`, `/WE`.
    Die schnellen 74ABT245 und 74ACT74 sind zweilagig das größte Störrisiko; beim Nachrechnen der Laufzeiten prüfen, wo 74HCT245 und 74HCT74 reichen (gleiche Anschlüsse).
 2. **IORQ-Verlängerung A19:** das Original verlängert `/IORQ` für die PIO bis zur nächsten Taktflanke.  Zweck und Notwendigkeit am U855-Datenblatt klären.
-3. **`RDY` bei GIDE-Zugriffen** (wie 8.4 Nr. 5): IODEC und KCTL sind voll, GIDE hat keinen Ausgang frei.  Wird es gebraucht, muss GIDE umgebaut werden -- vor dem Schaltplan klären.
+3. **`RDY` bei GIDE-Zugriffen** (wie 8.4 Nr. 5): geklärt 2026-12-23, nicht nötig (`offen.md`, „Geklärt“).
 4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` (`schaltung/laufzeiten.json`): 54 Prüfungen, alle mit Reserve.  U880-Seite nach TGL 37271/01 Tabelle 10, gültig am Stecker X1;
    U8001, PIO und Logik nach Datenblatt; 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast).  Pfadregeln noch nicht gegengelesen.
    * **`/MEMDI`** muss nach der Norm 65 ns nach der Adresse anliegen (gefordert nur, „falls es vom Speichertyp oder der RDY-Auswerteschaltung gefordert wird").  Mit einem 74HCT573 als Seitenlatch U202 wären es 74 ns;

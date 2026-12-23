@@ -9,22 +9,21 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 54 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Nicht geprüft: Software auf der Verdrahtung, Hardware.  Bestellt ist nichts, Fertigungsdaten gibt es noch nicht.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
-* Netzmodell: Projekt `a5120emu`, Zweig `em1024-netzmodell`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N2 fertig.
+* Netzmodell: Projekt `a5120emu`, Zweig `em1024-netzmodell`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N3 fertig (2026-12-23).
+  N3 (Schatten neben der Karte `EM`, `test_em*.cpp` 50 Fälle ohne ungeklärte Abweichung) fand einen Schaltungsfehler: der Einzelbefehlszähler im GAL MODE stand nach dem Einschalten auf 15 statt 11
+  (erster NVI nach 8 statt 4 Stapelzugriffen); behoben in `gal/mode.pld`, Platine und Netzliste unverändert.
 
 ## A. Vor der Bestellung, am Rechner
 
-Empfohlene Reihenfolge; A1 zuerst, weil es als einzige bekannte Frage die Schaltung ändern könnte.
+Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **`RDY` bei GIDE-Zugriffen:** Erwartet die K1520-Seite für die Ports D0H..DFH ein `RDY`?  Am Emulatormodell und am CP/A-BIOS prüfen (die GIDE von Reh hat keines).  IODEC und KCTL sind voll, GIDE hat keinen
-   Ausgang frei: wird es gebraucht, muss das GAL GIDE umgebaut werden und die Platine womöglich auch.
-2. **Netzmodell N3:** Adapter und Vergleich, das Modell läuft neben der emulierten Karte mit.
-3. **Netzmodell N4:** Prüfprogramme `em256adr`, `em256ful`, `em16abl`, dann MUTOS 8000 bis zur Anmeldung; den Mapper prüft ein eigenes Z8001-Programm.
-4. **`/IORQ`-Verlängerung (A19 des Originals)** bis zur nächsten Taktflanke für die PIO: Zweck und Notwendigkeit am Datenblatt der U855D klären.
-5. **`/WAIT`-Setzzeit** des U8001 nachrechnen (das WAIT-Flipflop wechselt mit steigendem CLK, Abtastung in T2 mit fallendem).
-6. **Kennwerte ATF22V10C:** Reichen 16 mA für `RDY` und `/MEMDI` (offene Senke)?  Halten offene Eingänge ihren Pegel (Teilbestückung)?  Beides ist bisher Annahme.
-7. **Laufzeitrechnung:** 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand gegengelesen.
-8. **Störungen der schnellen Treiber:** prüfen, ob U507 und U508 74HCT245 statt 74ABT245 sein können (gleiche Anschlüsse).
-9. **Fertigungsdaten:** Gerber- und Bohrdateien erzeugen und prüfen; Summen und Preise in `bom.md` und `bestellung.md` abgleichen.
+1. **Netzmodell N4:** Prüfprogramme `em256adr`, `em256ful`, `em16abl`, dann MUTOS 8000 bis zur Anmeldung; den Mapper prüft ein eigenes Z8001-Programm.
+2. **`/IORQ`-Verlängerung (A19 des Originals)** bis zur nächsten Taktflanke für die PIO: Zweck und Notwendigkeit am Datenblatt der U855D klären.
+3. **`/WAIT`-Setzzeit** des U8001 nachrechnen (das WAIT-Flipflop wechselt mit steigendem CLK, Abtastung in T2 mit fallendem).
+4. **Kennwerte ATF22V10C:** Reichen 16 mA für `RDY` und `/MEMDI` (offene Senke)?  Halten offene Eingänge ihren Pegel (Teilbestückung)?  Beides ist bisher Annahme.
+5. **Laufzeitrechnung:** 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand gegengelesen.
+6. **Störungen der schnellen Treiber:** prüfen, ob U507 und U508 74HCT245 statt 74ABT245 sein können (gleiche Anschlüsse).
+7. **Fertigungsdaten:** Gerber- und Bohrdateien erzeugen und prüfen; Summen und Preise in `bom.md` und `bestellung.md` abgleichen.
 
 ## B. Vor der Bestellung, beim Inhaber
 
@@ -51,4 +50,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 * **Reihen A und C an X1 und X2:** Reihe A ist die vordere Lötreihe, näher am Steckergesicht.  Vom Inhaber bestätigt, eine Gegenprobe steht nicht mehr aus (2026-12-23).
 * **Sicherungen** F601 und F602: T 2 A, so in Schaltung und Druck.
 * **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator, keine Variante ohne MMU.
+* **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
+  (Handbuch 6.6.1: BS-PIO A6); das Boot-ROM maskiert den Eingang (`K2526ROM.MAC`, Bitmaske 7FH) und schaltet keinen Interrupt ein, die CP/A-Quellen 890925 sprechen die BS-PIO nicht an.  Die `WAIT`-Bildung hängt nicht daran.
+  Folge: TGL 37271/01 2.3.3 verlangt es für E/A-Einheiten, die Karte weicht dort ab wie Rehs GIDE; ein Testprogramm, das E/A-Tore über `RDY` sucht, fände die GIDE nicht.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.
