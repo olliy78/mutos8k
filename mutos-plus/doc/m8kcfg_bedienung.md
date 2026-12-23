@@ -26,10 +26,11 @@ Abweichungen in `mutos-plus/doc/abweichungen.md` (Zeilen K1-K8).  Alles *gemesse
 | Root unit | Einheit mit Wurzel und Swap: `2` = Diskette, `4`..`7` = Platteneinheit, der oben ein Laufwerk zugeordnet ist (Abschnitt 4a); braucht einen Kernel mit Faehigkeit 4 | 2 | Plan 51 P5 |
 | Printer data bits / parity / stop bits | Leitung des Druckers (SIO A32 B) | 7O2 | K4 |
 | tty1 baud / data bits / parity | Leitung von tty1 (SIO A33 A, V.24, X6); Baudrate haengt an der Bruecke W1:7 der K8025 (*Annahme*) | 9600 7O1 | K4 |
+| tty1 handshake (N/R=RTS+CTS) | `R`: Hardware-Flusssteuerung an X6: der Sender wartet auf CTS, `mutoscpa` nimmt RTS bei 384 Zeichen im Empfangsring zurueck und setzt es bei 128 wieder.  Noetig fuer Dateien ueber `cu` (`seriell.md` §3.3); die Gegenstelle muss CTS (V.106), DSR (V.107) **und** DCD (V.109) liefern, sonst steht die Leitung (`/CTSA` = V106 und V107, `/DCDA` = V109 und V107; *abgeleitet* aus dem Emulatorentwurf).  tty2 (IFSS) hat keine Steuerleitungen, deshalb keine Frage.  Fuer Binaerdaten dazu 8 Datenbits, Paritaet `N` | `N` (aus) | Plan 65 L4 |
 | tty2 baud / data bits / parity | Leitung von tty2 (SIO A33 B, IFSS, X5; Terminal); Baudrate nur mit der Wickelverbindung X8-X9 (CTC A34 Kanal 1, Port 59H), sonst gilt der Takt der ZRE-CTC K0 (*Annahme* aus dem Emulatorentwurf; im Emulator ist `taktquelle` = CTC A34 K1 einzustellen, Messung `tests/test_plus_cpa_l2.py`) | 9600 7O1 | Plan 65 L2 |
 | Use the real time clock | `Y`: der `mutos-plus`-Kernel uebernimmt beim Start die Zeit der RTC 72421 (GIDE-Karte, Port D5H) unveraendert, und `date` stellt sie mit; `N`: Zeit aus dem Superblock der Wurzel, die RTC bleibt unberuehrt.  Der Original-Kernel beachtet die Einstellung nicht | aus | Plan 50 |
 
-Der Abbildname (Bytes 19..29) ist seit K7 reserviert; `MUTOSIO.IMG` wird nicht mehr gelesen.  Alte Bloecke (Laenge 31/40) bleiben gueltig, `M8KCFG` schreibt Laenge 47.
+Der Abbildname (Bytes 19..29) ist seit K7 reserviert; `MUTOSIO.IMG` wird nicht mehr gelesen.  Alte Bloecke (Laenge 31/40) bleiben gueltig, `M8KCFG` schreibt Laenge 51.
 
 ## 3. Diskettentypen und Kernel (K6, K9.2, `cpa.md` §10-§13, §16)
 
