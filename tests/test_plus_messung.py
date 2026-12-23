@@ -4,7 +4,7 @@
             guest `time`, grouping of repetitions, JSON
   guest     test_gast_zaehler: a load with a known number of raw block reads (dd from the raw root device) is counted
             exactly; the sampled table high water marks agree with the guest's own pstat.
-            (C1 = plus kernel only when its file exists: $K1520_PLUS_KERNEL or mutos-plus/disks/gebaut/mutos_1216.plus-p5.)
+            (C1 = plus kernel only when its file exists: $K1520_PLUS_KERNEL or mutos-plus/disks/gebaut/mutos_1216.plus-p6.)
 """
 import json
 import os

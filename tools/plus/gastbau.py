@@ -8,7 +8,7 @@ The host only CHECKS (lk header, end of BSS, kernel file length) and never chang
 
 bauen, alles and fixpunkt run on the GIDE hard disk by default (plan 67, tools/plus/hdrun.py; --platte says the same): all
 sources in /mnt of the root disk, ONE Makefile made of the rules of mk1, mk2 and Makefile, no disk change, the same tools
-(vmake, xcc, c2xkopt from the checked-in builds).  The guest runs on --baukernel (default: the checked mutos_1216.plus-p5, not
+(vmake, xcc, c2xkopt from the checked-in builds).  The guest runs on --baukernel (default: the checked mutos_1216.plus-p6, not
 committed), never on the kernel being built.  --diskette takes the floppy way described above (same bytes, measured): needed
 without that kernel or without the CP/M tool chain, for --k1 and for a compiler profile (MUTOS_USR_DISK).
 The Python function bauen() is the floppy build, bauen_platte() the one on the hard disk.
@@ -597,7 +597,7 @@ def main(argv=None):
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
-    ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p5)")
+    ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p6)")
     ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
     global MAKE, VARIANTE

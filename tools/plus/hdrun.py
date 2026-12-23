@@ -36,7 +36,7 @@ import gast_as  # noqa: E402
 import hdfs  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
-BAUKERNEL = os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "mutos_1216.plus-p5")    # checked build kernel (plan 67 sec. 4)
+BAUKERNEL = os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "mutos_1216.plus-p6")    # checked build kernel (plan 67 sec. 4)
 HZ = 2457600                        # emulator cycles per second (c-cyc of k1520dbg)
 END = "HDRUN-END"
 CAP = 40_000_000_000                # cycles the script may take

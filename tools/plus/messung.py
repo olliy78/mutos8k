@@ -43,7 +43,7 @@ for _p in (HIER, os.path.dirname(HIER), os.path.join(os.path.dirname(HIER), "dis
 import seg0karte  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
-PLUS_KERNEL = os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "mutos_1216.plus-p5")
+PLUS_KERNEL = os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "mutos_1216.plus-p6")
 ZEILE = 250                        # typed lines stay below the line limit of the guest tty (CANBSIZ 256)
 HZ = 2457600                       # machine cycles per second (c-cyc of k1520dbg)
 VORLAUF = 5_000_000                # idle cycles before the load is typed

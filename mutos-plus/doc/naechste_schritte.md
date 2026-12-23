@@ -39,9 +39,9 @@ Annahmen des Plans nicht mehr stimmen (Tabellenwort belegt, kaum Platz in `mutos
 | Hosttests beide Systeme | gruen bis auf den Test aus §3 (`em1024mmu`) |
 | `test_plus_swapexec.py` (F9) | mit `plus-p6` 3 bestanden, mit `plus-p5` 2 rot wie verlangt |
 | kregress Stufe 3 mit Lagekontrolle | Kandidat 100, vier Lagevarianten je 44 Tests, 0 Abweichungen; Kontrolle `f8lage` rot wie verlangt (`kregress.md`, letzter Abschnitt) |
-| CP/A-Suite `voll` | **laeuft** (2026-12-23, `work/p6/suite.log`; letzter Lauf 2026-12-22 mit `plus-p5`: 230 bestanden) |
+| CP/A-Suite `voll` | 58 Minuten; 229 bestanden, 1 uebersprungen (`k65`: alter Kernel K6.2c fehlt), 1 rot (`f1`): der Emulatorbau scheiterte, weil eine andere Sitzung ab 12:09 die EM-Karte in `../a5120emu` aenderte.  Die in dieser Zeit laufenden Module `f1 k66 l2 lader` auf einem festen Emulatorstand (`cae5092b`) wiederholt: 46 bestanden, 0 Fehler.  Damit jeder Test gruen |
 
-Solange die letzte Zeile offen ist, bleibt `plus-p5` der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) und der Zweig ungemergt.
+Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
@@ -73,6 +73,8 @@ Solange die letzte Zeile offen ist, bleibt `plus-p5` der Baukernel (`tools/plus/
 * **Umgebung der Gasttests** (ohne sie ueberspringen sie): `MUTOS_SYSTEM=plus K1520_PLUS=1 K1520EMU=/home/olliy/projects/a5120emu
   K1520_PLUS_KERNEL=<absolut>/mutos-plus/disks/gebaut/mutos_1216.plus-p6 K1520_PLUS_KERNEL_ALT=<absolut>/mutos-plus/disks/gebaut/mutos_1216.plus-l1kopt`.
   In diesem Worktree fertig in `work/version/env.sh` (nicht eingecheckt).
+* **Emulator waehrend langer Laeufe festhalten:** `emu.py` baut `../a5120emu` in jedem Testprozess nach; aendert dort jemand Quellen, scheitern Tests oder laufen mit
+  gemischtem Stand.  Abhilfe: `git -C ../a5120emu archive <commit> | tar -x -C work/uebergabe/emu`, dort `tools/dev.sh build` (rund 6 Minuten), dann `K1520EMU` darauf setzen.
 * **Hosttests aufteilen:** Dateien mit `--ignore` der uebrigen auswaehlen, nicht als Argumente nennen; ausdruecklich genannte Dateien umgehen den Systemfilter in `conftest.py`.
 * **Kernelstaende:** nach jeder Aenderung Stufe 1, vor dem Commit Stufe 2, vor Merge oder Auslieferung Stufe 3 **allein auf dem Rechner** (`kregress.md`) und einmal
   der Bau mit `--diskette` im Bytevergleich.  Nur ein Stufe-1/2-Lauf zugleich.  Warten mit `timeout N tail --pid=<eigene PID>`, nie mit `pgrep`-Schleifen.
