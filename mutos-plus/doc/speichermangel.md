@@ -86,6 +86,14 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | erg/tsort | `mutos-plus/userspace/ergaenzung/tsort/tsort.c:122` | `malloc` | ja | `error("too many items")` (Zeile 124 prueft `t==NULL`) |
 | erg/tsort | `mutos-plus/userspace/ergaenzung/tsort/tsort.c:123` | `malloc` | ja | wie 122 (Pruefung `i->nextnode==NULL`) |
 | erg/tsort | `mutos-plus/userspace/ergaenzung/tsort/tsort.c:61` | `malloc` | ja (Schritt 3) | `error("too many items")`; vorher `t->nextpred` auf NULL |
+| erg/uucico | `mutos-plus/userspace/ergaenzung/uucico/anlwrk.c:145` | `calloc` | ja | `return(FAIL)` |
+| erg/uucico | `mutos-plus/userspace/ergaenzung/uucico/gnsys.c:104` | `calloc` | ja | `return(n)`: das System fehlt in der Liste |
+| erg/uucico | `mutos-plus/userspace/ergaenzung/uucico/pk1.c:37` | `malloc` | ja | `pkopen` gibt NULL, `turnon` meldet Fehlschlag |
+| erg/uucico | `mutos-plus/userspace/ergaenzung/uucico/pkp.h:13` | `malloc` | teilweise | Makro `GETEPACK`: `pk1.c` bricht bei NULL ab, `pk0.c:342` (`pkwrite`) prueft nicht (V7, unveraendert) |
+| erg/uucp | `mutos-plus/userspace/ergaenzung/uucp/chkpth.c:100` | `calloc` | (Deklaration) | `extern char *calloc()`, kein Aufruf |
+| erg/uucp | `mutos-plus/userspace/ergaenzung/uucp/chkpth.c:114` | `calloc` | ja | `return(FAIL)` |
+| erg/uucp | `mutos-plus/userspace/ergaenzung/uucp/chkpth.c:143` | `calloc` | ja | `return(FAIL)` |
+| erg/uucp | `mutos-plus/userspace/ergaenzung/uucp/ulockf.c:82` | `calloc` | ja | `ASSERT`: Meldung im LOGFILE, Abbruch |
 | erg/vmake | `mutos-plus/userspace/ergaenzung/vmake/misc.c:142` | `calloc` | ja | `fatal("out of memory")` |
 | erg/vmake | `mutos-plus/userspace/ergaenzung/vmake/misc.c:88` | `calloc` | ja | `fatal("out of memory")` |
 | icheck | `mutos8000/userspace/icheck/icheck.c:145` | `malloc` | ja | `Not enough core; duplicates unchecked`: arbeitet ohne Doppelpruefung weiter (Rueckfall) |
@@ -104,7 +112,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 
 ## 3. Zusammenfassung je Programm
 
-Zahlen (aus der Tabelle): **78 Aufrufstellen**; **42 geprueft**, 2 "spaeter geprueft" (`dd`), 1 teilweise (`lex`), 1 "ja, aber" (`sort`), **27 nicht geprueft**, 5 reine `sbrk(0)`-Abfragen.
+Zahlen (aus der Tabelle): **86 Aufrufstellen**; **48 geprueft**, 2 "spaeter geprueft" (`dd`), 2 teilweise (`lex`, `uucico`), 1 Deklaration (`uucp`), 1 "ja, aber" (`sort`), **27 nicht geprueft**, 5 reine `sbrk(0)`-Abfragen.
 Von den 27 ungeprueften sind 6 folgenlos (Reserveblock `dummy`: `dc2.c:319`, `diff.c:132`, `diff.c:322`; `dd.c:270`; `c2` `c20.c:691`; `sort.c:242`), bleiben **21 mit Folge**.
 
 * **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:973`), `c2` (`c21.c:777`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).

@@ -28,12 +28,16 @@ verlangt (`kregress.md`, Nachtrag L4); CP/A-Suite `tests/test_plus_cpa_*.py` 223
 
 ## 2. Naechste Schritte (Reihenfolge des Projektinhabers 2026-12-18)
 
-1. **Plan 65 L5** (`cu`/`uucp` aus V7, `kermit`): vor dem Bau von `kermit` eine kleine V7-Fassung suchen und bewerten (Groesse, Lizenz) und den
-   Projektinhaber entscheiden lassen.  `cu`/`uucp` gegen einen Host-Partner ueber X6 (Pruefstand `tools/plus/seriell_datei.py`, Telnet BINARY).
-2. **Plan 65 L6** (Abschluss): Doku (`seriell.md`, `abweichungen.md`, `cpa.md`, **`m8kcfg_bedienung.md`: neue Abfrage tty1-Handshake N/R fehlt noch**),
-   Hardware-Pruefliste (IFSS, Wickelverbindung X8-X9), Stufe 3, `test_plus_cpa*`.
+**Geaendert 2026-12-22:** zuerst Punkt 3 (RTC, **erledigt**), dann Punkt 4 (GIDE, **P1 bis P6 erledigt**), beide vom Zweig `plus-rtc-gide` nach `main` uebernommen;
+**Plan 67** ist **erledigt** (Bau auf der Festplatte: Kernel als Vorgabe, Programme mit `--hd`; `plan/67_bau_auf_festplatte.md`; Auftrag 2026-12-22), Plan 65 bis auf `kermit` ebenfalls, jetzt Plan 61.  Kernel: `mutos_1216.plus-p5` (sha256 `a1f3d4c1...`, Kennung `MUTOS-PLUS 1.0 4`, Reserve 5 938 B).
+**Abnahme vor dem Merge (2026-12-22):** kregress Stufe 3 gruen (`kregress.md`, letzter Abschnitt); CP/A-Suite `voll` 230 bestanden, 0 Fehler, 1 uebersprungen
+(`k65`: alter Kernel K6.2c nicht vorhanden).  An echter Hardware nichts geprueft.
+
+1. **Plan 65 L5:** `cu`/`uucp` **erledigt** (`seriell.md` §3, Pruefstand `tools/plus/uucp_lauf.py`, Diskette `v7erg4`).  `kermit`: Kandidaten bewertet
+   (Plan 65 §7), Entscheidung des Projektinhabers offen.
+2. **Plan 65 L6: erledigt** (2026-12-23; Pruefliste fuer die Hardware: `seriell.md` §4).
 3. **Plan 50 RTC** (Klasse "Uhr", BCD roh aus `mutos_io`, Umrechnung im Kernel, keine Zeitzonenumrechnung, `date` vierstellig).
-4. **Plan 51 GIDE** (P1 entschieden: Typ 4, 8 Einheiten, `/` + Swap, `/usr2`, `/mnt/rk0..3`; P2-P6, Booten von Platte ueber das Emulator-ROM).
+4. **Plan 51 GIDE** (P1 entschieden: Typ 4, 8 Einheiten, `/` + Swap, `/usr2`, `/mnt/rk0..3`; erledigt, Start ohne Diskette: `m8kcfg_bedienung.md` §4b).
 5. **Plan 61 EM1024** ab M1.
 6. Plan 62 O5-O7 nur bei Platzbedarf.  **Platz:** Abstand zum geschaetzten Bedarf EM1024 + RTC + GIDE (6,5 KB) nur noch rund 0,6 KB; vorgemerkte
    Reduzierungen `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen, letzte Reserve).
@@ -44,9 +48,10 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 
 ## 3. Offene Entscheidungen
 
-* **Rueckfall neuer Kernel / altes `mutoscpa`:** die Kombination haengt beim Start (nach der Entscheidung vom 2026-12-18 zulaessig).  Moeglich: `mutoscpa`
-  setzt vor dem Kernelstart ein Kennbyte im Kennungsbereich (023EH + ~20); fehlt es, bleibt der Kernel beim Einzelzeichenbetrieb.  Kosten *geschaetzt*
-  ~12 B Kerneltext, ~30 B `mutoscpa`, nichts in `M8KBOOT` (dort nur 2 B frei); braucht Stufe 1/2.  Empfehlung: einbauen.
+* **Kernel neuer als Lader und `mutoscpa` -- erledigt (Entscheidung des Projektinhabers und Umsetzung 2026-12-22):** `M8KBOOT` lehnt einen Kernel ab, dessen
+  Faehigkeitsziffer ueber `MAXCAP` (`m8kboot.mac`, jetzt 4) liegt oder dessen Kennung keine brauchbare Ziffer hat (`KERNEL TOO NEW`).  Bekannte aeltere duerfen
+  Sonderbehandlungen bekommen.  **Regel:** jede Aenderung am Protokoll Kernel/`mutoscpa` erhoeht die Ziffer in `low.s` **und** `MAXCAP`; ein Host-Test
+  (`tests/test_plus_cpa_version.py`) faengt den vergessenen Lader.
 * `kermit`-Fassung (L5).
 * TZ/Sommerzeit in `ctime`: zurueckgestellt (Plan 50).
 
@@ -61,6 +66,9 @@ an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
   Nur ein Stufe-1/2-Lauf zugleich.  Warten mit `timeout N tail --pid=<eigene PID>`, nie mit `pgrep`-Schleifen.
 * Jede BSS-Aenderung verschiebt die Lagekontrolle `f8lage`: der Bau meldet es (`gastbau.pruefen`), dann `KREG_PAD` neu waehlen
   (`gastbau.lage_kollision`) und den Waechter in `tests/test_plus_kregress.py` nachziehen.
+* **CP/A-Suite** (Projektinhaber 2026-12-22): parallel mit `python3 -I tools/plus/cpa_suite.py --work DIR [--auswahl kurz|voll]`.  `kurz` (Vorgabe) laesst die langen
+  Datendiskettentests `k63`/`k64` aus; **`voll` ist Pflicht** nach Aenderungen am Plattenweg (`mutoscpa`, Kernel `rk bio alloc iget nami rdwri sys3`) oder an den
+  Dateisystemwerkzeugen und vor Merge oder Auslieferung.  Die Zusammenfassung nennt Ausgelassenes.
 * Serielle Pruefungen: Echo ist bei voller Geschwindigkeit kein Beweis (V7 verwirft Echo bei voller Ausgabeschlange); Beweis ist `dd` in eine Datei
   und `cmp`.  Telnet zum Emulator nur mit BINARY-Aushandlung (sonst fehlen NUL-Bytes).  `getty` setzt `length 24` (Seitenanhalt); `stty length 0`.
 * Platz in `mutoscpa`: Segmente 9000H/9400H/A400H/B936H/BF40H/C8B6H; Empfangsringe C200H/C400H, Stapel ab C600H (gemessen 58 B tief, 694 B frei).

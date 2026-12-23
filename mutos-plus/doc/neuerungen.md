@@ -1,6 +1,6 @@
 # MUTOS-plus: funktionale Neuerungen gegenueber MUTOS 8000
 
-Stand 2026-12-18.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
+Stand 2026-12-22.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
 Die technische Einzelliste aller Abweichungen mit Grund, Stelle und Pruefung steht in `mutos-plus/doc/abweichungen.md`; die Plaene in `doc/plan/`.
 
 Status: **fertig** = umgesetzt und durch Tests belegt (Emulator; an der echten Maschine nur, wo vermerkt); **in Arbeit**; **geplant**.
@@ -15,6 +15,9 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Start unter CP/A statt UDOS** (`M8KBOOT.COM` laedt U880-Seite und Kernel; die U880-Seite `mutoscpa` arbeitet ueber das CP/A-BIOS) | MUTOS startet von einer normalen CP/A-Diskette; CP/A-Werkzeuge (u. a. `FORMAT.COM`) und spaeter GIDE/RTC stehen zur Verfuegung | fertig (Plan 48) |
 | **Konfigurationsprogramm `M8KCFG.COM`** (CP/A): Kerneldatei, Ladelaufwerk, CP/A-Laufwerk je MUTOS-Einheit, Diskettentyp je Einheit, Autostart, Drucker- und Leitungsparameter (Baudrate, Datenbits, Paritaet) | Einstellen ohne Neubau, im Dialog; Einstellungen liegen im Lader | fertig (Plan 54, Plan 65 L2) |
 | **Kennung des Kernels** (`MUTOS-PLUS 1.0 n`, `uname`) und Pruefung beim Laden: der Lader weist Kombinationen ab, die der Kernel nicht kann, und prueft die Wurzeldiskette vor dem Start | klare Fehlermeldung statt Absturz | fertig (Plan 54c/54b) |
+| **Echtzeituhr** (RTC 72421 der GIDE-Karte, in `M8KCFG` einschaltbar): Datum und Zeit beim Start aus der Uhr, `date` stellt die Uhr mit und kennt Jahre ab 2000 | richtige Dateizeiten ohne Eingabe | fertig im Emulator (Plan 50); das neue `date` kommt mit der naechsten Diskettenfassung |
+| **GIDE-Festplatte**: bis zu vier CP/A-Laufwerke zu 8 MB (16 000 Bloecke) als Blockgeraete `rk4`..`rk7`, in `M8KCFG` zuzuordnen, eines davon auch als **Wurzel mit 1 MB Swap** | vollstaendiges System ohne Diskettenwechsel, Platz fuer grosse Dateisysteme | fertig im Emulator (Plan 51 P2-P6); die Pruefwerkzeuge (`fsck`, `icheck`, `dcheck`, `ncheck`, `df`) arbeiten auf der vollen Einheit (P4); Plattenabbild aus `tools/disks/bau_wurzel_platte.py` |
+| **Start ohne Diskette** von der GIDE-Festplatte: CP/A startet von der Platte und ruft `M8KBOOT WAIT` auf (5 s Countdown, eine Taste fuehrt nach CP/A) | Entwicklungssystem ohne Diskettenwechsel, vom Einschalten bis `login:` rund 22 s Maschinenzeit | fertig im Emulator (Plan 51 P6): `bau_wurzel_platte.py --startfaehig`, `start_platte.py` |
 
 ## 2. Disketten und Laufwerke
 
@@ -43,7 +46,8 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | Leitungsparameter beider Leitungen ueber `M8KCFG` | Anpassung an das Terminal ohne Neubau | fertig (Plan 65 L2) |
 | **Hoeherer Datendurchsatz im Empfangsweg**: grosse Empfangsringe (511 Zeichen) und Uebergabe mehrerer Zeichen je Nachricht an den Kernel statt eines Zeichens; Rueckstau bis zur Anwendung | lange Eingaben und Dateiuebertragungen gehen nicht mehr verloren (Original: Verlust ab ~60 Zeichen am Stueck, hoechstens 400..550 Zeichen/s weitergegeben bei 960 Zeichen/s auf der Leitung); gemessen: 64 KB bitgleich in beide Richtungen | fertig (Plan 65 L4) |
 | **8-Bit-Betrieb und RTS/CTS** auf tty1 (8N1 waehlbar in `M8KCFG`, Voreinstellung bleibt 7O1) | Binaerdaten, Hardware-Flusssteuerung | fertig (Plan 65 L4) |
-| Dateiuebertragung mit `cu`/`uucp` (V7) und `kermit` | Austausch mit anderen Rechnern | geplant (Plan 65 L5) |
+| **`cu` und `uucp`** (V7; Einrichtung `seriell.md` §3) | Terminal und Dateiuebertragung zu anderen Rechnern | fertig (Plan 65 L5), im Emulator geprueft |
+| `kermit` | Austausch mit Rechnern ohne `uucp` | geplant (Plan 65 L5) |
 
 ## 5. Werkzeugkette
 
@@ -59,17 +63,16 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 
 ## 6. Programme (aus V7 und dem V7-Addendaband ergaenzt)
 
-Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,
+Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`; `cu`, `uucp`: `v7erg4`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,
 `find du quot file sum cal bc dc expr test time touch sleep tsort deroff col cb tabs checkeq crypt makekey`, `su newgrp chgrp mesg wall write tty nice yes basename`,
 `lpr lpd` (Druckerwarteschlange), **`fsck`** (Addendaband), `update`; Eigenentwuerfe `format`, `uname`.
 Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Reihenfolge: RTC, dann GIDE, dann EM1024.
+Reihenfolge: Bau auf der Festplatte (Plan 67), serielle Programme (Plan 65 L5/L6), EM1024.
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
-| **Echtzeituhr** ueber CP/A (Datum/Zeit beim Start, `date` stellt die Uhr) | richtige Dateizeiten ohne Eingabe | 50 |
-| **GIDE-Festplatte**: Partitionen zu 8 MB als Blockgeraete (`/` mit Swap, `/usr2`, weitere frei), Start ohne Diskette im Emulator | Entwicklungssystem ohne Diskettenwechsel; Diskettensatz fuer die echte Maschine zu Meilensteinen | 51 |
+| **Diskettensatz** fuer die echte Maschine (ohne GIDE), zu Meilensteinen | die Neuerungen auf echter Hardware | 51 |
 | **EM1024** (1-MB-Speicherkarte, im Emulator) | mehr Prozesse im Speicher, weniger Swap, mehr Puffer | 61 |

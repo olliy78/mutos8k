@@ -144,7 +144,7 @@ class Leitung:
 
 
 class Gast:
-    def __init__(self, arbeit, kernel, dateien=None, taktquelle_tty2=1, taktquelle_tty1=1, io_quelle=None, com=None, em="em256", wurzel=None, drucker=False):
+    def __init__(self, arbeit, kernel, dateien=None, taktquelle_tty2=1, taktquelle_tty1=1, io_quelle=None, com=None, em="em256", wurzel=None, drucker=False, usr=None):
         self.k = binding()
         self.arbeit = os.path.abspath(arbeit)
         os.makedirs(self.arbeit, exist_ok=True)
@@ -157,6 +157,7 @@ class Gast:
         self.io_quelle, self.com, self.em = io_quelle, com, em
         self.drucker = drucker                       # also connect the printer line (index 2, SIO A32 B) to a Telnet server
         self.wurzel = wurzel                         # root disk image to use instead of the one of the emulator project (e.g. with /dev/tty2)
+        self.usr = usr                               # disk image for drive B (mounted on /usr) instead of the usr disk of the emulator project
         self.leitungen = []
         self.e = None
 
@@ -171,6 +172,8 @@ class Gast:
                       "D": os.path.join(a, "d0.hfe")}
         if self.wurzel:
             shutil.copyfile(self.wurzel, self.pfade["C"])
+        if self.usr:
+            shutil.copyfile(self.usr, self.pfade["B"])
         self.platte = platte
 
     def boot(self):

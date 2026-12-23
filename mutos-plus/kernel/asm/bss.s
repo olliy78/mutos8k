@@ -77,6 +77,10 @@ G	_slpque	A[%80 B]
 ! trap.c: int nested (was an unnamed common behind the BSS) !
 G	_nested	A[%2 B]
 ! Plan 57 F4: block device opens per unit (rkopen/rkclose, -DPLUSCFG) !
-G	_rkmnt	A[%4 B]
+G	_rkmnt	A[%8 B]
+! Plan 50 R3 (main.c, -DPLUSCFG): mailbox and digits of the real time clock, flag 'no answer' !
+G	_rtcmbx	A[%E B]
+G	_rtcbuf	A[%E B]
+G	_rtcoff	A[%2 B]
 $SDEFAULT
 end bss

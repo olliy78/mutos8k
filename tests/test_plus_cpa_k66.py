@@ -20,7 +20,7 @@ import pytest
 from test_plus_cpa_k5 import _konfig
 from test_plus_cpa_k61 import _kern
 from test_plus_cpa_k63 import _disktool, parse
-from test_plus_cpa_lader import (KENN_ADR, LINIEN, kennung, _block, _com, _com_von, _kernel, _lauf, _mit_block, _need, _neu_summe,
+from test_plus_cpa_lader import (HDFRAGEN, WURZELFRAGE, KENN_ADR, LINIEN, UHRFRAGE, kennung, _block, _com, _com_von, _kernel, _lauf, _mit_block, _need, _neu_summe,
                                  _release_adr, cpa)
 
 import cpa_disk  # noqa: E402  (tools/plus, on sys.path through test_plus_cpa_lader)
@@ -29,6 +29,9 @@ import gastlauf  # noqa: E402  (tools/plus)
 
 gast = pytest.mark.gast
 MELDUNG = "M8KBOOT: KERNEL CANNOT USE THIS FORMAT"
+ZU_NEU = "M8KBOOT: KERNEL TOO NEW"
+# prefix there but no usable digit: refused by the version check before the disk types are looked at
+UNBRAUCHBAR = ("ziffer_0", "ziffer_kein", "ohne_nul")
 TYP3 = ((1, 1, 1, 3), (0xFF,) * 4)
 
 
@@ -106,7 +109,7 @@ def _datei(muster, ab, laenge=3 * STUECK):
 GEFUNDEN = {
     "kap1": _datei(kennung(1), KENN_ADR),
     "kap2": _datei(kennung(2), KENN_ADR),
-    "kap9": _datei(kennung(9), KENN_ADR),
+    "kap4": _datei(kennung(4), KENN_ADR),
     "version_lang": _datei(kennung(2, b"1234567.89"), KENN_ADR),      # 23 characters + NUL: the whole field
     "ohne_polster": _datei(b"MUTOS-PLUS 1.0 2\0", KENN_ADR),         # the rest of the field is filler, not NUL
 }
@@ -160,7 +163,8 @@ def test_d_teiltreffer_abgelehnt(tmp_path):
     for n, (fall, s) in enumerate(zip(namen, schirme)):
         t = "\n".join(s).rstrip()
         nach = t[t.rfind("A>P%d K" % n):]
-        assert "A>P%d K" % n in t and MELDUNG in nach and re.search(r"A>\.?$", nach), (fall, t)
+        meldung = ZU_NEU if fall in UNBRAUCHBAR else MELDUNG
+        assert "A>P%d K" % n in t and meldung in nach and re.search(r"A>\.?$", nach), (fall, t)
 
 
 # -------------------------------------------------------------------------- (b) + (e) whole way
@@ -197,10 +201,12 @@ def _tippen():
     schritt("", "Unit 3 type")            # unit 2 (root): Return keeps 1
     schritt("4", "Invalid type")
     schritt("0", "Invalid type")          # plan 54c: there is no type 0
-    schritt("3", "Autostart")
+    schritt("3", HDFRAGEN[0])
+    for w in HDFRAGEN[1:] + [WURZELFRAGE, "Autostart"]:     # plan 51: the hard disk units
+        schritt("", w)
     z.append("screen")
     schritt("", LINIEN[0])
-    for w in LINIEN[1:] + ["Save? (Y/N)"]:
+    for w in LINIEN[1:] + [UHRFRAGE, "Save? (Y/N)"]:
         schritt("", w)
     z += ["screen", "keys Y", 'gscreen "M8KCFG: SAVED" 300000000', "g 6000000"]
     return z

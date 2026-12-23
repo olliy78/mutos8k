@@ -73,7 +73,11 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 | 44..46 | 3 | tty1 (SIO A33 Kanal A): Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | K4 |
 | 47 | 1 | tty2 (SIO A33 Kanal B, IFSS, X5): Zeitkonstante von CTC A34 Kanal 1 (Port 59H; Baud = 9600 / TC, nur mit X8-X9) | 01H (9600) | Plan 65 L2 |
 | 48..50 | 3 | tty2: Werte fuer WR3, WR4, WR5 | 41H, 45H, 28H (7O1) | Plan 65 L2 |
-| 51..126 | 76 | frei | 0 | |
+| 51 | 1 | Bit 0: Echtzeituhr verwenden | 0 | Plan 50 |
+| 52..55 | 4 | CP/A-Laufwerk der Platteneinheiten 4..7 | (keins) | Plan 51 P2 |
+| 56..59 | 4 | Typ der Einheiten 4..7 (0 oder 4) | 0 | Plan 51 P2 |
+| 60 | 1 | Einheit mit Wurzel und Swap | | Plan 51 P5 |
+| 61..126 | 66 | frei (51..60 zaehlen nicht zur belegten Laenge) | 0 | |
 | 127 | 1 | Pruefsumme (Summe aller 128 Byte = 0 mod 256) | | K1 |
 
 **Alte Bloecke (Laenge 31 bzw. 40):** bleiben gueltig; die fehlenden Felder gelten als Standardwerte.  `M8KBOOT` kopiert sie dann nicht (im Abbild stehen dieselben Standardwerte), `M8KCFG` fuellt sie beim Lesen ein und schreibt beim Speichern Laenge 51 (Plan 65 L2; bis dahin 47).
@@ -88,7 +92,12 @@ Block = 128 Byte bei Dateioffset 128 von `M8KBOOT.COM` (Adresse 0180H im Speiche
 | +9..11 | Drucker WR3, WR4, WR5 (K4) |
 | +12 | tty1 CTC-Zeitkonstante (K4) |
 | +13..15 | tty1 WR3, WR4, WR5 (K4) |
-| +16..31 | frei |
+| +16, +17 | Zellen, die `M8KBOOT` selbst setzt (Faehigkeit des Kernels, Swap-Kennzeichen) |
+| +18..21 | tty2: Zeitkonstante, WR3, WR4, WR5 (Plan 65 L2) |
+| +22..25 | CP/A-Laufwerk der Einheiten 4..7 (Plan 51 P2) |
+| +26..29 | Typ der Einheiten 4..7, nicht ausgewertet |
+| +30 | Einheit mit Wurzel und Swap: 0 = Einheit 2, 4..7 = Platte (Plan 51 P5) |
+| +31 | frei |
 
 **Wirkung in `mutoscpa`** (vor der Bedienmaske, `CFG_START`): eine Einheit mit Laufwerk 0..3 bekommt dieses Laufwerk fest (`TAB_RK_LAUFWERK[Einheit]`, `TAB_RK_CPA` bleibt die Identitaet A..D); ein Laufwerk, das schon eine niedrigere Einheit belegt, gilt fuer die spaetere Einheit als nicht festgelegt.  Die uebrigen Einheiten bekommen aufsteigend die uebrigen Laufwerke als Vorschlag (nichts festgelegt = Einheit n auf Laufwerk n, wie bisher).  Die Maske zeigt den Vorschlag, fragt nur die Spalten der freien Einheiten und liest fuer feste Spalten nichts ein (Tipp einer festen Einheit in einer freien Spalte -> `rk - duplikate`).  Alle vier fest und Autostart aus: die Maske zeigt nur die Zeile `change / ready (r)` (die Disketten muessen noch gewechselt werden) und wartet auf `r`.  Autostart = 1: keine Maske, kein Signalton, sofort Start des U8001 (der Vorschlag gilt; Laufwerk A: bleibt dann die Bootdiskette, also ist Einheit 0 `/tmp` nur mit festgelegtem anderen Laufwerk brauchbar).
 
@@ -113,10 +122,10 @@ WR4 D7-6 = 01 (Takt x16) bleibt fest; WR3 D0 (Empfaenger ein) und WR5 D3 (Sender
 * *Annahme:* Die Baudrate wirkt an echter Hardware nur, wenn die Bruecke W1:7 der K8025 den Kanal A der SIO A33 auf CTC A34 Kanal 2 legt (gezeichnet ist laut Emulatorquelle `core/cards/k8025/k8025.cpp` die ZRE-CTC Kanal 0).  `mutos_io` programmiert seit jeher 5AH.  Gemessen sind nur die Portausgaben.
 * **Plan 65 L2:** Kanal B der SIO A33 ist tty2 (IFSS, X5): Senden ueber 52H/53H mit eigenem Auftragszustand (`SIOB_SENDEN`, `SIOB_BYTE`, `ISR_SIO_B_TX`, `V_SIOB_*`; tty1 und tty2 koennen gleichzeitig senden), Empfang wie bisher (`ISR_SIO_B_RX`, Ring `QUEUE_TTY2`); `INIT_SIO` programmiert zusaetzlich CTC A34 Kanal 1 (Port 59H, `SIO_TC2`).  Die Einstellungen (Block-Bytes 47..50) kopiert `M8KBOOT` nach `CFGTAB+18..21` (`+16`/`+17` sind die Zellen von `M8KBOOT`), `CFG_SERIAL` in `TAB_SIO_B` (WR4 +4, WR5 +6, WR3 +8) und `SIO_TC2+1`.  *Bis Plan 65 L2:* Kanal B fest 7O1, `mutos_io`/`mutoscpa` sendeten tty2/tty3 ueber Kanal A.  tty3 (`TTY3_AUS`) sendet weiter ueber Kanal A (der Kernel spricht tty3 im Plus-Bau nicht mehr an).
 * **Platz (*gemessen* 2026-12-18, M80-Listing):** das Abbild ist unveraendert gross (7424 B Datei, 14 696 B Speicherabbild); der Code fuer Kanal B steht in der Luecke hinter `V_SIO_RUECK` (Fuellbytes 200 -> 36 B).  Segment 9000H endet vor 93EBH (frei **21 B**, davon `CFG_SERIAL` +16 B), Segment 9400H vor A3C1H (frei **63 B** wie vorher, zusaetzlich 36 B Fuellbytes hinter dem Kanal-B-Code), `M8KBOOT`-Code 057EH von 0580H (2 B Luft: `CFGLEN` 51 und ein zweites `LDIR`).
-* Der Eingang von tty1 wird wie bisher mit 7FH maskiert: 8 Datenbits machen den Empfang nicht 8-Bit-transparent.
+* Der Empfang von tty1 und tty2 wird seit Plan 65 L4 nach der Einstellung maskiert (7 Datenbits: 7FH, 8 Datenbits: gar nicht); mit 8 Datenbits und `stty raw` ist die Leitung 8-Bit-transparent (bis L4 immer 7FH).
 * `PRN_RXISR` maskiert das empfangene Zeichen mit 7FH vor dem Vergleich mit XOFF (13H), weil die SIO bei 7 Datenbits ohne bzw. mit gerader Paritaet Bit 7 = 1 liefert (*abgeleitet*; XON/XOFF nicht gemessen, im Emulator sendet keine Gegenseite).
 
-**`M8KCFG`:** nach der Autostart-Frage `Printer data bits (7/8)`, `Printer parity (N/O/E)`, `Printer stop bits (1/2)`, `tty1 baud rate (...)`, `tty1 data bits (7/8)`, `tty1 parity (N/O/E)`, `tty2 baud rate (...)`, `tty2 data bits (7/8)`, `tty2 parity (N/O/E)` (Plan 65 L2); Return behaelt, Gross-/Kleinschreibung egal, eine Antwort ausserhalb der Auswahl -> `Invalid answer` und erneute Frage.  Passt ein Registerbyte zu keiner Auswahl, zeigt die Frage `?`.  `M8KCFG.COM` 2944 B (Stand K4; seit K6.6 3200 B).
+**`M8KCFG`:** nach der Autostart-Frage `Printer data bits (7/8)`, `Printer parity (N/O/E)`, `Printer stop bits (1/2)`, `tty1 baud rate (...)`, `tty1 data bits (7/8)`, `tty1 parity (N/O/E)`, `tty1 handshake (N/R=RTS+CTS)` (Plan 65 L4: WR3 Bit 5, WR5 Bits 7 und 1), `tty2 baud rate (...)`, `tty2 data bits (7/8)`, `tty2 parity (N/O/E)` (Plan 65 L2); Return behaelt, Gross-/Kleinschreibung egal, eine Antwort ausserhalb der Auswahl -> `Invalid answer` und erneute Frage.  Passt ein Registerbyte zu keiner Auswahl, zeigt die Frage `?`.  `M8KCFG.COM` 2944 B (Stand K4; seit K6.6 3200 B).
 
 **Messwerte** (*gemessen* 2026-12-07, `tests/test_plus_cpa_k4.py`):
 * Standardblock: die 36 `OUT` der seriellen Initialisierung (Ports 50H-5BH, 5EH, 5FH) sind in Folge und Wert gleich dem Stand vor K4 (Commit `00a8564`); ebenso mit Bloecken der Laenge 31 und 40.

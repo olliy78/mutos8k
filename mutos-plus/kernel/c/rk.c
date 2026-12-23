@@ -15,7 +15,7 @@
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/rk.md.
  * Deviations: see the comments before each function; the mailbox protocol and rkstart are own.
  *           mutos-plus: with -DPLUSCFG the block limit is per unit (rkblks, kernel/h/m8kc.h, doc/plus/abweichungen.md K6.1)
- *           and swapcfg() moves the swap area for a type 2 or 3 root (K6.5, K9.2).
+ *           and swapcfg() moves the swap area for a type 2 or 3 root (K6.5, K9.2) or takes a root on the hard disk (plan 51 P5).
  *
  * Data: rktab 8E82 (layout as devtab, behind it: flag "command active" 8E8E, error counter 8E98), mailbox D532 (layout below),
  * rrkbuf CE94 (buffer for physio), usrseg 8DC0, cdevsw 8796.
@@ -53,7 +53,7 @@ extern struct rkmbx rkmbox;			/* plan 61 M0b: absolute symbol of kernel/plus/abs
 #define MBX	((struct rkmbx *)0xD532)
 #endif
 #ifdef PLUSCFG
-extern char rkmnt[4];			/* plan 57 F4: block device opens (mount, root) per unit, kept by rkopen/rkclose */
+extern char rkmnt[8];			/* plan 57 F4: block device opens (mount, root) per unit, kept by rkopen/rkclose */
 #endif
 
 /*
@@ -146,13 +146,19 @@ rkopen(dev)
 dev_t dev;
 {
 	int d, x;
+#ifdef PLUSCFG
+	unsigned rkblks();
+#endif
 
 	d = minor(dev);
-	if (d >= 4)
-		u.u_error = ENXIO;
 #ifdef PLUSCFG
+	if (d >= 8 || (d >= 4 && rkblks(d) == 0))	/* plan 51: 4..7 only with a table entry */
+		u.u_error = ENXIO;
 	else if (major(dev) == 4)
 		rkmnt[d]++;
+#else
+	if (d >= 4)
+		u.u_error = ENXIO;
 #endif
 }
 
@@ -163,8 +169,8 @@ dev_t dev;
 {
 	register i;
 #ifdef PLUSCFG
-	if (major(dev) == 4 && rkmnt[minor(dev) & 3] != 0)
-		rkmnt[minor(dev) & 3]--;
+	if (major(dev) == 4 && rkmnt[minor(dev) & 7] != 0)
+		rkmnt[minor(dev) & 7]--;
 #endif
 }
 
@@ -178,7 +184,7 @@ dev_t dev;
 
 /* The marker of the loader is the identification string at 023EH in low.s (plan 54c K9.3, kernel/h/m8kc.h M8KID). */
 
-/* block limit of a unit; 0x260 unless the loader left a valid table */
+/* block limit of a unit from the table; without a valid entry: 0x260 for the floppy units 0..3, 0 for 4..7 */
 unsigned
 rkblks(unit)
 int unit;
@@ -187,16 +193,19 @@ int unit;
 
 	p = M8KC;
 	if (p->mc_mag[0] == 'M' && p->mc_mag[1] == '8' && p->mc_mag[2] == 'K' && p->mc_mag[3] == 'C'
-	    && p->mc_ver == 1 && unit >= 0 && unit < p->mc_n && unit < 4
+	    && p->mc_ver == 1 && unit >= 0 && unit < p->mc_n && unit < 8
 	    && p->mc_u[unit].mu_blks != 0 && p->mc_u[unit].mu_blks <= 0x3FFF)
 		return (p->mc_u[unit].mu_blks);
-	return (0x260);
+	return (unit < 4 ? 0x260 : 0);
 }
 
 /*
  * Plans 54a 7 and 54c K9.2: the swap area lies on the root disk behind the file system, at a fixed place per disk type
  * (disk type m8kc.h mu_fmt: 1 = 26x128, 2 = 8x512 single sided, 3 = WEGA 9x512):
  * type 1 250/244 (conf.c), type 2 (608 blocks) 352/256, type 3 (1440 blocks) 1026/414.
+ * Plan 51 P5: a root on the hard disk.  The loader puts the root unit (4..7, patch block byte 60) into the high byte of mc_res;
+ * with a valid table entry of type 4 (16000 blocks) rootdev, swapdev and pipedev become that unit and the swap area is
+ * blocks 13952..15999.  All three are first used after startup() (iinit, sched, pipe).
  * Called by startup() BEFORE swapmap and swplo are used.  rkblks() returns 1440 only for a valid table, and 608 is its
  * default, so the type is taken from the table only when it is valid (magic and version); otherwise swplo/nswap of
  * conf.c stay (UDOS boot).
@@ -206,9 +215,18 @@ swapcfg()
 	register int unit;
 	register struct m8kc *p;
 
-	unit = minor(rootdev);
 	p = M8KC;
-	if (swapdev != rootdev || p->mc_mag[0] != 'M' || p->mc_ver != 1 || unit >= p->mc_n || unit >= 4)
+	if (p->mc_mag[0] != 'M' || p->mc_ver != 1)
+		return;
+	unit = (p->mc_res >> 8) & 0377;		/* root unit of the loader, 0 = as compiled */
+	if (unit >= 4 && unit < p->mc_n && p->mc_u[unit].mu_fmt == 4 && rkblks(unit) == 16000) {
+		rootdev = swapdev = pipedev = makedev(major(rootdev), unit);
+		swplo = 13952L;
+		nswap = 2048;
+		return;
+	}
+	unit = minor(rootdev);
+	if (swapdev != rootdev || unit >= p->mc_n || unit >= 4)
 		return;
 	if (p->mc_u[unit].mu_fmt == 3 && rkblks(unit) == 1440) {
 		swplo = 1026L;
@@ -227,7 +245,8 @@ swapcfg()
 rkfmt(bp)
 register struct buf *bp;
 {
-	if (bp->b_blkno < RKFMT || bp->b_blkno >= RKFMT + 256 || (bp->b_flags & B_READ) || rkmnt[minor(bp->b_dev) & 3] != 0)
+	if (bp->b_blkno < RKFMT || bp->b_blkno >= RKFMT + 256 || (bp->b_flags & B_READ)
+	    || minor(bp->b_dev) >= 4 || rkmnt[minor(bp->b_dev) & 7] != 0)	/* no formatting of a hard disk */
 		return (0);
 	return (1);
 }

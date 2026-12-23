@@ -126,7 +126,7 @@ def test_ohne_tabelle(tmp_path, monkeypatch):
     import gastbau
     proben = [(2, 400), (2, 607), (0, 608), (1, 608), (2, 608), (3, 608)]
     werte, bloecke, erg, log = _lauf(tmp_path, monkeypatch, proben, loeschen=True, tests=gastbau.TESTS)
-    assert re.search(r"EB80:?\s+00 00 00 00 01 04", log), "table signature not cleared"
+    assert re.search(r"EB80:?\s+00 00 00 00 01 08", log), "table signature not cleared"
     assert gastbau.auswerten(erg), "work tests failed"
     assert werte[(2, 400)] == (512, 0)
     assert werte[(2, 607)] == (-1, EIO), "inside the kernel limit; the 26 x 128 disk ends before (U880 error)"

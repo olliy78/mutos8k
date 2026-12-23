@@ -19,7 +19,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import cpa  # noqa: E402
-from test_plus_cpa_lader import LINIEN, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
+from test_plus_cpa_lader import HDFRAGEN, LINIEN, UHRFRAGE, WURZELFRAGE, _block, _cfg_lauf, _com, _com_von, _dialog, _need, _neu_summe  # noqa: E402
 from test_plus_cpa_k3 import _alter_block  # noqa: E402
 import test_plus_cpa_io as io  # noqa: E402
 
@@ -143,7 +143,7 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
     def schritt(antwort, warte):
         dlg.extend(["keys " + antwort + "\\r", 'gscreen "%s" 300000000' % warte, "g 3000000"])
     for w in ("Load drive", "Unit 0 drive", "Unit 1 drive", "Unit 2 drive", "Unit 3 drive", "Unit 0 type", "Unit 1 type",
-              "Unit 2 type", "Unit 3 type", "Autostart", LINIEN[0]):
+              "Unit 2 type", "Unit 3 type", *HDFRAGEN, WURZELFRAGE, "Autostart", LINIEN[0]):
         schritt("", w)
     schritt("9", "Invalid answer")          # no 9 data bits
     schritt("8", LINIEN[1])
@@ -156,6 +156,7 @@ def test_m8kcfg_tippen_und_booten(tmp_path):
     schritt("", LINIEN[7])                  # plan 65 L2: tty2 keeps its defaults
     schritt("", LINIEN[8])
     schritt("", LINIEN[9])
+    schritt("", UHRFRAGE)
     schritt("", "Save? (Y/N)")
     dlg += ["keys Y", 'gscreen "M8KCFG: SAVED" 300000000']
     log, plat = _cfg_lauf(arbeit, {"M8KBOOT.COM": _com()}, dlg, rw=True)

@@ -89,6 +89,8 @@ Folgerung fuer L2: Senden ueber **52H/53H** fuer Einheit 2 mit eigenem Auftragsb
 
 ### 1.7 Offene Punkte fuer die folgenden APs (nicht gemessen)
 
+*Stand L0; alle vier sind mit L1 bis L4 erledigt (Abschnitt 2).*
+
 1. **L2:** Kanal-B-Senden und -Tx-Interrupt (Abschnitt 1.3), Einstellung der Taktquelle im Emulator, `M8KCFG`-Felder fuer Kanal B; Platz in `mutoscpa` (Segment 9000H) messen; ob `QUEUE_TTY2` bei dem aktuellen Ring (40 Zeichen) fuer das Terminal reicht.
 2. **L3:** `/dev/tty2` und `getty`; Konsole bleibt `tty0` -- die Konsole (Einheit 0) geht ueber BIOS `CONOUT` (`KONSOLE_AUS`), nicht ueber die SIO.
 3. **L4:** `AND 7FH` in der Empfangs-ISR, 8 Bit in WR3/WR4/WR5, `tcstart` im Rohbetrieb ohne Maskierung, RTS-Halt oder Protokollfensterung, Durchsatz bei 9600 Bd gegen den Emulator (Zeichentakt) und gegen die U880-Auslastung.
@@ -222,7 +224,7 @@ Strecke, die mit mutoscpa und Kernel nichts zu tun haben und die jeder Test mit 
 
 **Ergebnis Richtung Gast -> Host (Phase A):** 65536 Byte, alle 256 Werte, **bitgleich**, 246 Mio. Zyklen = 100 s = **~650 Byte/s** (Leitung 960 Byte/s: der Kernel gibt die Ausgabe in Bloecken zu 80 Byte an mutoscpa).
 **Richtung Host -> Gast (Phase B):** alle 65536 Byte gesendet, die vier `dd`-Laeufe enden, `V_VERLUST` 0, Zaehler `V_CPUSH` = `V_CPOP` (mutoscpa verliert nichts, Kernel und `dd` bekommen alles);
-mit `dd bs=1` als Leser ~175 Byte/s (Leser-begrenzt, RTS haelt den Host an).  Der Vergleich mit `cmp` auf dem Gast ist noch nicht abgeschlossen (offener Punkt: ob die letzten Bytes einer Uebertragung ohne weitere Eingabe ankommen;
+mit `dd bs=1` als Leser ~175 Byte/s (Leser-begrenzt, RTS haelt den Host an).  *Nachtrag:* inzwischen erledigt, `tests/test_plus_cpa_l4.py` prueft beide Richtungen und 10 einzelne Bytes.  (Stand damals: Vergleich mit `cmp` offen, Frage: ob die letzten Bytes einer Uebertragung ohne weitere Eingabe ankommen;
 `EING_RZ` liefert den Ringinhalt auch bei weniger als 64 Zeichen sofort, das zeigen die Anmeldung (5 Zeichen) und die Buendel von 64 Zeichen; die Pruefung mit 10 Bytes folgt als Test).
 
 ### 2.7 Plan 65 L4: Fehler "Sendeauftrag bricht ab" beim RTS-Schreiben (gefunden und behoben, *gemessen* 2026-12-18)
@@ -237,3 +239,66 @@ Beweisfuehrung:
   ueber den Zeiger gewaehlte Register und sieht "Puffer nicht leer".  Behoben: die beiden `OUT` stehen unter `DI` (Zustand von IFF2 wird mit `LD A,I` gesichert und wiederhergestellt).
 * **Nach der Korrektur:** 6 Laeufe Phase A bitgleich, 65536 Byte in 100 s (~650 Byte/s), `V_TXERR` 0.
 
+## 3. `cu` und `uucp` (Plan 65 L5, 2026-12-23)
+
+Quellen aus V7 (`original/unix-v7/usr/src/cmd/cu.c`, `cmd/uucp/`), je Programm ein Ordner in `mutos-plus/userspace/ergaenzung/`; die gemeinsamen
+Module der uucp-Programme liegen in `uucp/` (`erg.json`: `"gemeinsam": "uucp"`).  Diskette `v7erg4`.  Kernel und `mutoscpa` unveraendert.
+
+| Programm | Datei (Byte) | Aufgabe |
+|---|---|---|
+| `cu` | 9 822 | Terminal zum anderen Rechner, Dateien mit `~%put` / `~%take` |
+| `uucp` | 22 726 | Kopierauftrag stellen |
+| `uux` | 24 580 | Befehl auf dem anderen Rechner beauftragen |
+| `uulog` | 15 760 | Protokoll zeigen |
+| `uucico` | 49 216 | die Uebertragung selbst (Text 41 554, Daten 7 642, BSS rund 4 500: rund 54 KB von 64 KB vor Halde und Stapel) |
+| `uuxqt` | 21 492 | angekommene Befehle ausfuehren |
+| `uuclean` | 8 410 | alte Auftraege loeschen |
+
+### 3.1 Einrichten
+
+1. Leitung in `M8KCFG` auf **8N1** stellen; fuer `cu` an tty1 zusaetzlich **RTS/CTS** (§3.3).
+2. `uucp uux uulog cu` nach `/usr/bin`, `uucico uuxqt uuclean` nach `/usr/lib/uucp`; `/bin/pwd` muss vorhanden sein.
+3. Verzeichnisse `/usr/spool/uucp`, `/usr/spool/uucp/.XQTDIR`, `/usr/spool/uucppublic` (im Test Modus 777).
+4. Dateien in `/usr/lib/uucp`:
+   * `MYNAME`: eigener Rechnername, hoechstens 7 Zeichen (fehlt sie: `mutos`).
+   * `L-devices`: `tty1 0 9600`
+   * `L.sys`: `zweit Any tty1 9600 tty1 ogin:--ogin: nuucp ssword: KENNWORT` -- das Kennwort steht im Klartext.  Im Test ist die Datei fuer
+     alle lesbar; ein Betrieb mit eigenem Besitzer und setuid-Programmen ist nicht geprueft.
+   * `USERFILE`: `nuucp, /usr/tmp /usr/spool/uucppublic` und eine zweite Zeile `, /usr/tmp /usr/spool/uucppublic` fuer die eigenen Benutzer.
+   * `L-dialcodes`: leer.
+5. Anrufender Rechner: `getty` auf der abgehenden Leitung in `/etc/ttys` abschalten (`02tty1`).  Angerufener Rechner: `getty` an, Konto
+   `nuucp` mit `/usr/lib/uucp/uucico` als Shell in `/etc/passwd`; fuer tty2 muss `/dev/tty2` vorhanden sein.
+
+Aufrufe: `cu dir -l /dev/tty1` (Ende mit `~.`; `-z`: `~%put` schliesst mit ^Z statt ^D ab, fuer eine MUTOS-Gegenstelle);
+`uucp -r text zweit!/usr/tmp`, danach `/usr/lib/uucp/uucico -r1 -szweit`; `uux 'zweit!lpr !/usr/tmp/datei'`; `uulog -szweit`.
+
+### 3.2 Ergebnisse (*gemessen*, `tests/test_plus_uucp.py`, Emulator)
+
+* `cu` an tty1 gegen einen Host-Partner: Zeichen in beide Richtungen, `~%put` (680 Byte) und `~%take` (2 160 Byte) bitgleich, `stty` vorher wie
+  nachher, keine Sperrdatei bleibt; fehlende und gesperrte Leitung geben eine klare Meldung.
+* `uucp` zwischen zwei Emulatoren (tty1 des einen an tty2 des anderen, 9600 8N1): Textdatei und Datei mit allen 256 Bytewerten bitgleich;
+  `uux` mit einem Ersatz-`lpr`; `uulog`.  6 046 Byte: 172 B/s in der Uebertragungsphase, 38 B/s mit Anmeldung.  Warum nicht schneller: nicht untersucht.
+* Falsches Kennwort (`HANDSHAKE TIMEOUT`) und stumme Gegenstelle (`FAILED`) stehen im `LOGFILE`, keine Sperrdatei bleibt.
+
+### 3.3 Grenzen
+
+* **`~%take` hat keine Fehlerpruefung und braucht Flusssteuerung:** `cu` schreibt auf die Platte, waehrend die Zeichen weiterlaufen; ohne RTS/CTS
+  gehen ab rund 600 Byte Zeichen verloren (*gemessen*).  An tty2 (IFSS, kein RTS) sind groessere `~%take` deshalb nicht sicher.  Fuer Dateien `uucp`
+  verwenden (Pakete mit Pruefsumme und Wiederholung).
+* Die Sperrdatei `LCK..ttyN` schuetzt nur, wenn `/usr/spool/uucp` vorhanden ist; `cu` raeumt eine liegengebliebene Sperre nicht selbst weg.
+* `pk0.c:342` prueft ein `malloc` nicht (wie V7).
+* **Nicht geprueft:** echte Hardware, ein fremdes `uucp` als Gegenstelle, `uux` mit zurueckgeschickter Ausgabe; `mail` gibt es nicht.
+
+## 4. Pruefliste fuer die echte A5120.16 (Plan 65 L6; bisher ist **alles nur im Emulator** gemessen)
+
+| Nr. | Pruefen | Erwartung / Abhilfe |
+|---|---|---|
+| 1 | Takt tty1: Bruecke W1:7 der K8025 | versetzt (CTC A34 Kanal 2): die Baudrate aus `M8KCFG` gilt; wie gezeichnet (ZRE-CTC K0): Takt vom BIOS (*Annahme*).  Zuerst nur 9600 pruefen, dann 4800 einstellen: aendert sich die Rate, wirkt die Bruecke |
+| 2 | Takt tty2: Wickelverbindung X8-X9 statt X7-X8 | wie Nr. 1, mit CTC A34 Kanal 1 |
+| 3 | Terminal an X5 (IFSS) | IFSS ist eine Stromschleife: Terminal mit IFSS oder Pegelwandler; **kein** V.24-Geraet direkt anschliessen |
+| 4 | tty1 an X6 ohne Handshake (`N`, 9600 7O1) | `login:`, Anmeldung, `ls -l /dev` vollstaendig (Seitenanhalt nach 24 Zeilen: eine Taste) |
+| 5 | tty1 mit RTS/CTS (`R`, 8N1) | Kabel fuehrt RTS/CTS gekreuzt sowie DSR und DCD (die Karte verknuepft CTS und DCD mit DSR, §1.2); kommt nichts, diese drei Leitungen am Stecker messen |
+| 6 | Konsole, tty1, tty2 und Drucker zugleich | wie `tests/test_plus_cpa_l3.py` |
+| 7 | 64-KB-Datei mit allen Bytewerten in beide Richtungen ueber tty1 (8N1, `R`) | bitgleich; Gegenstelle ohne XON/XOFF einstellen |
+| 8 | `cu dir -l /dev/tty1`, `~%put`, `~%take` | wie §3.2 |
+| 9 | `uucp` mit einem zweiten Rechner | wie §3.2; mit einem fremden `uucp` ungeprueft |

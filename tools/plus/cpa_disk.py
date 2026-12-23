@@ -37,7 +37,7 @@ import emu  # noqa: E402
 SKIP = 77
 REPO = emu.repo()
 CPA = pfade.ort("mutos_io", "cpa")
-DBG = pfade.ort("versuche", "dbg")
+DBG = pfade.ort("versuche", "plus_dbg")      # plan 66: mutos-plus/versuche/dbg
 KERNEL_LEN = 36352
 BIOS_4FLOPPY = 0xCA00
 LAUFWERKE = "K5601,K5601,K5601,K5601"

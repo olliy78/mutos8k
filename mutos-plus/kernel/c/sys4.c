@@ -89,6 +89,9 @@ stime()
 		for(ip = &inode[0]; ip < &inode[NINODE]; ip++)
 			ip->i_lrt = 0;
 		time = uap->time;
+#ifdef PLUSCFG
+		rtcstime(uap->time);	/* mutos-plus (plan 50 R3, main.c): the clock gets the new time, too */
+#endif
 	}
 }
 

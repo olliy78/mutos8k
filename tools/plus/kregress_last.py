@@ -30,15 +30,15 @@ import pfade  # noqa: E402  (tools/pfade.py, plan 66)
 XCC_TEIL = ("echo", "wc", "cat", "df", "size", "ls", "cmp", "dd", "date", "ar", "ed")
 
 
-# Programs whose source on mutos-plus differs from the original on purpose (plan 53 B2a step 3: dd.c `exit(1)`, ed.c `?MEM?` check).  The xcc check compares with
+# Programs whose source on mutos-plus differs from the original on purpose (plan 53 B2a step 3: dd.c `exit(1)`, ed.c `?MEM?` check; plan 50 R4: date.c years from 2000).  The xcc check compares with
 # the SHIPPED binaries byte for byte, so it builds the unchanged text (the state of `main`, copied to tests/data/xcc_original/; tests/test_plus_kregress.py
 # keeps the copies tied to the plus sources: they may differ only in the lines marked `mutos-plus`).
-XCC_ORIGINAL = {"dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c"}
+XCC_ORIGINAL = {"date": "tests/data/xcc_original/date.c", "dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c"}
 
 
 # Programs whose expected output (test/erwartet.txt) was recorded on the ORIGINAL kernel and which a mutos-plus kernel answers differently on purpose
 # (plan 60 section 2 rule 1): the output must be exactly this one (uname: identification string of the kernel, K9.3/K9.5; measured 2026-12-12).
-BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 3\na r=0\nfalsch r=2\n"}
+BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 4\na r=0\nfalsch r=2\n"}
 
 
 def kandidat_einsetzen(kernel_pfad, arbeit):

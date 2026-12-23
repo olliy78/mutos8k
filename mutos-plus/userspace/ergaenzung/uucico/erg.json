@@ -1,0 +1,44 @@
+{
+ "header": [
+  "setjmp.h",
+  "sys/dir.h"
+ ],
+ "gemeinsam": "uucp",
+ "module": [
+  "cico.c",
+  "cntrl.c",
+  "conn.c",
+  "pk0.c",
+  "pk1.c",
+  "gio.c",
+  "sdmail.c",
+  "pkon.c",
+  "cpmv.c",
+  "expfile.c",
+  "gename.c",
+  "getpwinfo.c",
+  "index.c",
+  "lastpart.c",
+  "prefix.c",
+  "shio.c",
+  "ulockf.c",
+  "xqt.c",
+  "anlwrk.c",
+  "chkpth.c",
+  "getargs.c",
+  "gnamef.c",
+  "gnsys.c",
+  "gnxseq.c",
+  "imsg.c",
+  "logent.c",
+  "sysacct.c",
+  "systat.c",
+  "uucpname.c",
+  "line.c"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/uucp/ (changes: plan 65 L5, marked 'mutos-plus' in the sources)",
+ "werkzeuge": [
+  "mkdir"
+ ]
+}

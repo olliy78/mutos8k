@@ -132,29 +132,6 @@ def grenze_pruefen(bss_s, ende):
     return cf, pos, cf is not None and cf <= BSS_GRENZE
 
 
-def disketten_aus_plus(plus):
-    """Rebuild the two source disks from the checked-in sources: kernel/plus (assembler, abs.o, mk1, Makefile),
-    kernel/c, kernel/conf, kernel/h and userspace/make.  -> (disk1, disk2, d1c, d2c)"""
-    def lies(pfad, binaer=True):
-        return open(pfad, "rb" if binaer else "r").read()
-    mk = pfade.ort("userspace", "make")
-    base = {"make": lies(os.path.join(mk, "make.bin")), "make.fileinfo": lies(os.path.join(mk, "make.bin.fileinfo"), False)}
-    for h in sorted(os.listdir(G.HQUELLEN)):
-        if h.endswith(".h"):
-            base[h] = lies(os.path.join(G.HQUELLEN, h))
-    mk1 = lies(os.path.join(plus, "mk1"), False)
-    d1c = re.search(r"^objs1: (.*)$", mk1, re.M).group(1).replace(".o", "").split()
-    disk1, disk2 = dict(base), dict(base)
-    disk1["mk1"] = mk1
-    disk2["Makefile"] = lies(os.path.join(plus, "Makefile"), False)
-    for c in G.NAT_CDATEIEN:
-        (disk1 if c in d1c else disk2)[c + ".c"] = lies(G.cpfad(c))
-    for n in sorted(os.listdir(plus)):      # abs.s, bss.s, low.s, shim.s, daten.c (P1.4: abs.o became abs.s; P2.2: dn*.s became daten.c)
-        if n not in ("README.md", "mk1", "Makefile"):
-            disk2[n] = lies(os.path.join(plus, n))
-    return disk1, disk2, d1c, [c for c in G.NAT_CDATEIEN if c not in d1c]
-
-
 def laenge(d):
     return sum(len(v if isinstance(v, bytes) else v.encode("latin-1")) for v in d.values())
 
@@ -172,12 +149,12 @@ def main(argv=None):
     except gast_as.Fehlt as e:
         print("skip: missing", e)
         return 77
-    if a.plus:
-        d1, d2, c1, c2 = disketten_aus_plus(pfade.ort("kernel", "plus"))
-    else:
-        welt = G.Welt(rundlauf_gast.kernel_holen(), os.path.join(a.arbeit, "obj"))
-        q, absnamen = G.nat_quellen(welt, a.arbeit)
-        d1, d2, c1, c2 = aufteilen(q)
+    if a.plus:      # the checked-in sources have three disks now (plan 51 P5): gastbau.py builds them
+        import gastbau
+        return gastbau.main(["bauen", "--arbeit", a.arbeit])
+    welt = G.Welt(rundlauf_gast.kernel_holen(), os.path.join(a.arbeit, "obj"))
+    q, absnamen = G.nat_quellen(welt, a.arbeit)
+    d1, d2, c1, c2 = aufteilen(q)
     for i, (d, c) in enumerate(((d1, c1), (d2, c2)), 1):
         print("disk %d: %d files, %d bytes (limit %d), C: %s" % (i, len(d), laenge(d), KAPAZITAET, " ".join(c)))
         if laenge(d) + 1024 * len(d) // 2 > KAPAZITAET:      # rough block rounding
@@ -190,7 +167,7 @@ def main(argv=None):
     befehle = ["(cd /tmp; /mnt/make -f /mnt/mk1) >/tmp/make1.log 2>&1", ("wechsel", 1),
                "(cd /tmp; /mnt/make -f /mnt/Makefile) >/tmp/make2.log 2>&1", "ls -l /tmp >/tmp/ls.log 2>&1", "df >/tmp/df.log 2>&1"]
     aus = {}
-    erg = gastlauf.lauf(os.path.join(a.arbeit, "gast_plus" if a.plus else "gast_nat2"), [d1, d2], befehle, ["make1.log", "make2.log", "ls.log", "df.log", "lk"],
+    erg = gastlauf.lauf(os.path.join(a.arbeit, "gast_nat2"), [d1, d2], befehle, ["make1.log", "make2.log", "ls.log", "df.log", "lk"],
                         ausfuehrbar=["make"], frist=a.frist, ausgabe=aus)
     print("guest run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
     for n in ("make1.log", "make2.log", "ls.log", "df.log"):

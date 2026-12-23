@@ -1,0 +1,30 @@
+{
+ "header": [
+  "setjmp.h",
+  "sys/dir.h"
+ ],
+ "module": [
+  "uucp.c",
+  "gwd.c",
+  "cpmv.c",
+  "expfile.c",
+  "gename.c",
+  "getpwinfo.c",
+  "index.c",
+  "lastpart.c",
+  "prefix.c",
+  "shio.c",
+  "ulockf.c",
+  "xqt.c",
+  "chkpth.c",
+  "getargs.c",
+  "logent.c",
+  "versys.c",
+  "uucpname.c"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/uucp/ (changes: plan 65 L5, marked 'mutos-plus' in the sources)",
+ "werkzeuge": [
+  "pwd"
+ ]
+}

@@ -2,7 +2,8 @@
 
 Schnell (immer): `kernel/plus` und die beiden Makefiles passen zusammen, keine `dn*.s` mehr, die festen Adressen aus P2.3 sind Verweise,
 alles ASCII, die V-Funde in `doc/plus/feste_adressen.md` sind als erledigt markiert, `bewerten` erkennt gute und schlechte Ausgaben.
-Lang (nur mit K1520_PLUS=1; Gast im Emulator, ~1 Stunde, im Hintergrund starten): Fixpunkt des Selbstbaus, `gastbau.py fixpunkt`:
+Lang (nur mit K1520_PLUS=1; Gast im Emulator, je Weg ~1 Stunde, im Hintergrund starten): Fixpunkt des Selbstbaus, `gastbau.py fixpunkt`,
+auf der Festplatte (Vorgabe, Plan 67) und mit --diskette:
     K1520_PLUS=1 python3 -m pytest -q tests/test_plus_selbstbau.py -k lang
 """
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
@@ -22,7 +23,7 @@ import gesamtbau as G   # noqa: E402
 
 
 def _makefiles():
-    return {n: (PLUS / n).read_text() for n in ("mk1", "Makefile")}
+    return {n: (PLUS / n).read_text() for n in ("mk1", "mk2", "Makefile")}
 
 
 def test_makefile_nennt_nur_vorhandene_quellen():
@@ -34,21 +35,21 @@ def test_makefile_nennt_nur_vorhandene_quellen():
 
 def test_jede_c_datei_des_baus_steht_im_makefile():
     mk = _makefiles()
-    # mk1 baut die erste Haelfte (objs1), das Makefile die uebrigen und bindet alle
-    objs1 = re.search(r"^objs1: (.*)$", mk["mk1"], re.M).group(1).split()
+    # mk1 (objs1) und mk2 (objs2) bauen die ersten Teile, das Makefile die uebrigen und bindet alle (Plan 51 P5: drei Quelldisketten)
+    vor = [re.search(r"^objs%d: (.*)$" % i, mk["mk%d" % i], re.M).group(1).split() for i in (1, 2)]
     objs = re.search(r"^OBJS = (.*)$", mk["Makefile"], re.M).group(1).split()
     for c in G.NAT_CDATEIEN:
         assert c + ".o" in objs, c + ".o wird nicht gelinkt"
-        in_mk1 = c + ".o" in objs1 and re.search(r"^%s\.o:" % re.escape(c), mk["mk1"], re.M)
-        in_mk = re.search(r"^%s\.o:" % re.escape(c), mk["Makefile"], re.M)
-        assert bool(in_mk1) != bool(in_mk), "%s.o: Regel in mk1 und Makefile zusammen %d mal" % (c, bool(in_mk1) + bool(in_mk))
+        regeln = sum(bool(c + ".o" in o and re.search(r"^%s\.o:" % re.escape(c), mk["mk%d" % i], re.M)) for i, o in enumerate(vor, 1))
+        regeln += bool(re.search(r"^%s\.o:" % re.escape(c), mk["Makefile"], re.M))
+        assert regeln == 1, "%s.o: %d Regeln in mk1, mk2 und Makefile zusammen" % (c, regeln)
     # jedes Objekt der Linkliste hat genau eine Quelle
     for o in objs:
         assert o[:-2] in G.NAT_CDATEIEN or (PLUS / (o[:-2] + ".s")).exists() or (PLUS / (o[:-2] + ".c")).exists(), o
 
 
 def test_kernel_plus_hat_alle_dateien_des_makefiles_und_keine_dn_mehr():
-    for n in ("low.s", "shim.s", "abs.s", "bss.s", "daten.c", "mk1", "Makefile"):
+    for n in ("low.s", "shim.s", "abs.s", "bss.s", "daten.c", "mk1", "mk2", "Makefile"):
         assert (PLUS / n).exists(), n
     assert not list(PLUS.glob("dn*.s"))
     assert not (PLUS / "abs.o").exists()
@@ -101,7 +102,7 @@ def test_v_funde_sind_erledigt():
 def test_k61_bauweg_und_cfree():
     """Plan 54a K6.1: rk.o is built with -DPLUSCFG and depends on m8kc.h; cfree lives in the free range behind the mailbox."""
     import gastbau
-    regel = re.search(r"^rk\.o: (.*)\n\t(.*)$", _makefiles()["mk1"], re.M)
+    regel = re.search(r"^rk\.o: (.*)\n\t(.*)$", _makefiles()["mk2"], re.M)
     assert "$(SRC)/m8kc.h" in regel.group(1) and "-DPLUSCFG" in regel.group(2)
     assert "_cfree\t" not in (PLUS / "bss.s").read_text()
     ureg = (pfade.pfad("kernel", "c", "ureg.c")).read_text()
@@ -147,8 +148,9 @@ def test_bewerten_trennt_gut_und_schlecht():
 
 @pytest.mark.gast
 @pytest.mark.skipif(os.environ.get("K1520_PLUS") != "1", reason="langer Gastlauf (K1520_PLUS=1)")
-def test_lang_fixpunkt_des_selbstbaus(tmp_path):
-    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "fixpunkt", "--arbeit", str(tmp_path)],
+@pytest.mark.parametrize("weg", [[], ["--diskette"]], ids=["platte", "diskette"])
+def test_lang_fixpunkt_des_selbstbaus(tmp_path, weg):
+    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "fixpunkt", "--arbeit", str(tmp_path)] + weg,
                        cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     out = r.stdout.decode("latin-1")
     if r.returncode == 77:
@@ -158,21 +160,24 @@ def test_lang_fixpunkt_des_selbstbaus(tmp_path):
     assert "bewerten: no failure" in out
 
 
-def test_quelldisketten_haben_platzreserve(tmp_path):
+def test_quelldisketten_haben_platzreserve(tmp_path, monkeypatch):
     """plan 62 O8: each guest source disk (gastbau.quellen) must keep a reserve.  Measured on the 26x128 MFM disk (k1520disktool put):
     disk 2 with 45 files and 460 data blocks of 512 bytes was still written, with 461 (slp.c +183 B for KREGV_F8) "no space left"
     (work/f8fix/none.log).  Limit 450 blocks = 10 blocks (5 KB) of growth; for every spoiled-kernel variant too (they change only make lines)."""
     import gastbau
     blocks = lambda d: sum((len(v if isinstance(v, bytes) else v.encode("latin-1")) + 511) // 512 for v in d.values())
+    try:
+        gastbau.gast_as.disktool()
+        programme = gastbau.make_programm()             # the same for every variant: built/checked once
+    except (gastbau.Fehler, OSError, RuntimeError) as e:  # no emulator / disktool
+        pytest.skip("gastbau.make_programm: %s" % e)
+    monkeypatch.setattr(gastbau, "make_programm", lambda: programme)
     alt = gastbau.VARIANTE
     try:
-        for var in ["none"] + sorted(gastbau.VARIANTEN):
+        for var in sorted(gastbau.VARIANTEN):           # contains "none"; any error of quellen() is a failure, not a skip
             gastbau.VARIANTE = var
-            try:
-                d1, d2, _, _ = gastbau.quellen(str(tmp_path / var))
-            except (gastbau.Fehler, OSError) as e:      # no emulator / disktool: the usr disk files cannot be read
-                pytest.skip("gastbau.quellen: %s" % e)
-            for i, d in enumerate((d1, d2), 1):
+            disks, _ = gastbau.quellen(str(tmp_path / var))
+            for i, d in enumerate(disks, 1):
                 assert blocks(d) <= 450, "variant %s: disk %d needs %d blocks (limit 450, measured overflow at 461)" % (var, i, blocks(d))
     finally:
         gastbau.VARIANTE = alt
@@ -200,7 +205,7 @@ def _profilfehler(mk_texte, heiss=HEISS):
 def test_kernelmodule_folgen_der_profilregel():
     mk = _makefiles()
     assert _profilfehler(mk.values()) == []
-    alle = set(re.findall(r"\$\(SRC\)/(\w+)\.c$", mk["mk1"] + "\n" + mk["Makefile"], re.M))
+    alle = set(re.findall(r"\$\(SRC\)/(\w+)\.c$", mk["mk1"] + "\n" + mk["mk2"] + "\n" + mk["Makefile"], re.M))
     assert HEISS <= alle and len(alle) >= 30          # the hot modules exist; the rule covers the whole kernel
     # the guard turns red for a new module built with plain cc, for a hot module with A4 and for a normal module without it
     assert _profilfehler(["\tcc -O -I$(SRC) -c $(SRC)/neu.c"]) and _profilfehler(["\txcc -XQRCLNU -O -c $(SRC)/clock.c"]) \

@@ -4,7 +4,7 @@
 ; Replaces the UDOS chain ACTIVATE / LOAD16 / mutos_io start by one CP/A command:
 ;   M8KBOOT      load MUTOS.SYS into the EM (segment 0, from 0000H), move the embedded image of
 ;                mutoscpa to 9000H and jump there.  The U8001 stays in reset; mutoscpa starts it.
-;                (A unit with disk type 3, or a root unit with type 3, needs a mutos-plus kernel: its identification string at 023EH, see GETID
+;                (A unit with disk type 3, a root unit with type 3 or a root on the hard disk needs a mutos-plus kernel: its identification string at 023EH, see GETID
 ;                and CHKFMT.  A root unit with type 2 and an original kernel (no string): swplo/nswap are patched in the copy, see CHKPAT.)
 ;   M8KBOOT K    kernel only: load MUTOS.SYS, then do what mutos_io INIT does (A22, PIO),
 ;                count INT-16 interrupts at ICOUNT and release the U8001 (OUT (0A9H),2CH).
@@ -26,14 +26,20 @@
 ;   stack lie outside the window (the TPA is not touched by the window mapping).
 ; Configuration table (plan 54 K5, layout plan 54a 2.1): in both modes, after the kernel and before anything starts the
 ;   U8001, one 128-byte record is written to EM segment 0, EB80H..EBFFH (free range D586H..EC00H, never touched by the
-;   kernel): 24 bytes of table, the rest 0.  Therefore the kernel file must end at or below EB80H.
+;   kernel): 40 bytes of table (8 units), the rest 0.  Therefore the kernel file must end at or below EB80H.
 ; All BDOS calls come first; only after the last one the BDOS is overwritten (LDIR; source and destination do not
 ; overlap, IMGSRC+IMGLEN <= 4000H < IMGDST).
+;   M8KBOOT WAIT   (plan 51 P6, the CP/A cold start command of a startable hard disk) first counts down 5 seconds; any key
+;                cancels and returns to CP/A with nothing loaded or changed.  WAIT counts only as the whole first argument;
+;                what follows it is handled as usual (`WAIT K` = count down, then kernel only).
+;                The code of the countdown does not fit in front of IMGSRC: it lies behind the image (block .PHASE at the end of
+;                this source; build.py moves it there), START jumps to it, and it goes on to INIT.
 ; Errors before that print a text through BDOS 9 and end with a warm boot.
 	.Z80
 	CSEG
 BDOS	EQU	5
 FCB	EQU	5CH		; (not used: own FCBs below, the command tail must stay intact)
+MAXCAP	EQU	4		; highest capability digit the embedded mutoscpa knows: raise it with the digit in kernel/plus/low.s
 TAIL	EQU	80H		; command line: length byte, then the text
 IMGSRC	EQU	0680H		; embedded image: file offset IMGSRC-100H, a record boundary (appended by build.py)
 IMGLEN	EQU	3968H		; length of the image (build.abbild()), 14696 bytes
@@ -50,10 +56,10 @@ BIOSLO	EQU	8002H		; BIOS start (WBOOT - 3)
 EMADR	EQU	8004H		; EM address of the next kernel piece
 KRTOT	EQU	8006H		; kernel records read so far
 MODEK	EQU	8008H		; nonzero = M8KBOOT K
-NEEDM	EQU	8009H		; capability the kernel must have: 1 = a unit has type 3, 2 = the root unit has type 3, 0 = none
+NEEDM	EQU	8009H		; capability the kernel must have: 1 = a unit has type 3, 2 = the root unit has type 3, 4 = root on the hard disk, 0 = none
 KCAP	EQU	800AH		; capability digit of the identification string of the kernel, 0 = no string (original kernel)
-PAT2	EQU	800BH		; nonzero = the root unit has type 2: an original kernel gets swplo/nswap patched (K9.4)
-SWPOK	EQU	800CH		; 1 = the swap area of the kernel follows the type of the root (mutos-plus kernel, or patched), else 250/244
+SWPOK	EQU	800BH		; 1 = the swap area of the kernel follows the type of the root (mutos-plus kernel, or patched), else 250/244
+PAT2	EQU	800CH		; nonzero = the root unit has type 2: an original kernel gets swplo/nswap patched (K9.4)
 FCBBUF	EQU	8010H		; own FCB, 36 bytes
 STACK	EQU	8200H
 BUF	EQU	8200H		; 4 KB buffer, 8200H..91FFH
@@ -64,11 +70,13 @@ PIOACT	EQU	0AAH
 PIOBCT	EQU	0ABH
 A22PRT	EQU	0AFH
 
-START:	JP	INIT		; the patch block below must sit at file offset 128 (address 0180H)
+START:	JP	WSTART		; the countdown of `WAIT`, then INIT; the patch block below must sit at file offset 128 (address 0180H)
 ; The space between this jump and the patch block holds the kernel check (plan 54c K9.3/K9.4: GETID, CHKPAT and their data).
 ; It must end at 0180H: M80 takes a negative DEFS below as a step back and the patch block would overlay the code (build.py --check).
 ; --- GETID: the first piece of the kernel is at BUF: read the identification string at KENNAD (plan 54c K9.3), no search.  Kernel
-; text "MUTOS-PLUS <version> <capability digit>",0 : KCAP := the digit if the prefix and a NUL within 24 bytes are there, else 0.
+; text "MUTOS-PLUS <version> <capability digit>",0 .  No prefix: original kernel, KCAP stays 0.  Prefix there: KCAP := the digit;
+; the kernel is refused (TOONEW) if there is no NUL within the 24 bytes or the character before it is not 1..MAXCAP (a kernel
+; that needs more than the embedded mutoscpa knows, or a broken string; it must not pass as an original kernel).
 ; Called for the first piece only; C is preserved.  A file shorter than 0280H bytes would show stale buffer bytes (never a real kernel).
 GETID:	PUSH	BC
 	LD	HL,BUF+KENNAD
@@ -83,13 +91,14 @@ GIPRE:	LD	A,(DE)
 	LD	BC,13		; the rest of the 24 bytes: find the NUL
 	XOR	A
 	CPIR
-	JR	NZ,GIEND
+	JP	NZ,TOONEW
 	DEC	HL		; HL = NUL
 	DEC	HL
 	LD	A,(HL)		; last character before the NUL = capability digit
-	SUB	'0'
-	CP	10
-	JR	NC,GIEND
+	SUB	'1'
+	CP	MAXCAP		; '1'..MAXCAP -> 0..MAXCAP-1
+	JP	NC,TOONEW
+	INC	A
 	LD	(KCAP),A
 GIEND:	POP	BC
 	RET
@@ -104,9 +113,9 @@ CHKPAT:	LD	A,(PAT2)
 	OR	A
 	RET	NZ
 	LD	HL,(EMADR)
-	LD	DE,8000H
-	OR	A
-	SBC	HL,DE
+	LD	A,H
+	SUB	80H
+	OR	L
 	RET	NZ		; only the piece at EM 8000H
 	LD	A,C
 	CP	18		; the piece must reach beyond the patch: (884H + 6 + 127) / 128 records
@@ -121,9 +130,9 @@ CPCMP:	LD	A,(DE)
 	INC	HL
 	INC	DE
 	DJNZ	CPCMP
-	LD	HL,SWNEW	; DE = SWNEW, ordered behind SWOLD
+	EX	DE,HL		; HL = SWNEW, which follows SWOLD
 	LD	DE,BUF+SWPADR-8000H
-	LD	BC,SWPLEN
+	LD	C,SWPLEN	; B = 0 after DJNZ
 	LDIR
 	LD	A,1
 	LD	(SWPOK),A
@@ -131,6 +140,9 @@ CPEND:	POP	BC
 	RET
 SWOLD:	DEFB	0,0,0,0FAH,0,0F4H	; swplo 250 (long), nswap 244
 SWNEW:	DEFB	0,0,01H,60H,01H,0	; swplo 352, nswap 256
+CFGSIG:	IRP	C,<'M','8','K','C','F','G'>	; reference of CHKCFG, stored inverted
+	DEFB	(NOT C) AND 0FFH
+	ENDM
 	DEFS	128-($-START)	; up to 0180H, a record boundary of the .COM
 ; --- patch block (plan 54 K1/K3): exactly 128 bytes at file offset 128 = one CP/M record -----------
 ; M8KCFG reads/changes/writes this record.  Layout (offsets in the block; table in doc/plus/cpa.md):
@@ -146,7 +158,14 @@ SWNEW:	DEFB	0,0,01H,60H,01H,0	; swplo 352, nswap 256
 ;   44..46 tty1 (SIO A33 A): WR3, WR4, WR5                                                             [K4]
 ;   47     tty2 (SIO A33 B, IFSS, X5): time constant of CTC 59H channel 1 (baud = 9600 / TC; only with the wire X8-X9)   [plan 65 L2]
 ;   48..50 tty2: WR3, WR4, WR5                                                                           [plan 65 L2]
-;   51..126  0 (room for later parameters)
+;   51     flags: bit 0 = the kernel uses the real time clock of the GIDE card (mc_res of the table; asked by M8KCFG)  [plan 50]
+;          (not counted in the used length: every older block has 0 here = off)
+;   52..55 CP/A drive of MUTOS unit 4..7 (hard disk, plan 51): 0..15 = A:..P:, only with a type      (asked by M8KCFG)
+;   56..59 disk type of unit 4..7: 0 = the unit does not exist, 4 = GIDE drive (16000 blocks); else refused
+;          (52..59 are not counted in the used length, as byte 51: 0 in every older block)
+;   60     root unit (plan 51 P5): 0 = unit 2 (floppy, as before); 4..7 = that hard disk unit, only if its type (byte 52+n) is not 0;
+;          else refused (asked by M8KCFG; not counted in the used length)
+;   61..126  0 (room for later parameters)
 ;   127    checksum: sum of all 128 bytes = 0 mod 256.
 ; Fields 31..39 exist only if the used length is >= 40, fields 40..46 only if it is >= 47, fields 47..50 only if it is >= 51; missing fields of an
 ; older block (length 31 or 40) count as the default values -- M8KBOOT then leaves the defaults of the image
@@ -202,49 +221,46 @@ CFGDRV:	CB	0		; load drive: 0 = current
 	CB	41H		; 48..50: tty2 WR3, WR4, WR5 (7 bit, odd parity, 1 stop bit)
 	CB	45H
 	CB	28H
-	REPT	76		; offsets 51..126
+	CB	0		; 51: flags, bit 0 = real time clock (default off)
+	REPT	4		; 52..55: CP/A drive of unit 4..7
+	CB	0
+	ENDM
+	REPT	4		; 56..59: disk type of unit 4..7 (0 = no such unit)
+	CB	0
+	ENDM
+	CB	0		; 60: root unit (0 = unit 2)
+	REPT	66		; offsets 61..126
 	CB	0
 	ENDM
 	DEFB	(0-CKSUM) AND 0FFH	; offset 127: checksum byte
-INIT:	LD	A,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call
-	LD	L,A		; (the BIOS overwrites 0001H/0002H during floppy transfers)
-	LD	A,(0002H)
-	LD	H,A
-	DEC	HL
+INIT:	LD	HL,(0001H)	; BIOS start = WBOOT - 3, read before any BDOS call (the BIOS overwrites
+	DEC	HL		; 0001H/0002H during floppy transfers)
 	DEC	HL
 	DEC	HL
 	LD	(BIOSLO),HL
-	XOR	A
-	LD	(MODEK),A
-	LD	HL,NEEDM	; NEEDM, KCAP, PAT2, SWPOK := 0 (adjacent cells)
-	LD	(HL),A
+	LD	HL,MODEK	; MODEK, NEEDM, KCAP, SWPOK, PAT2 := 0 (adjacent cells)
+	LD	BC,0500H
+CLRCEL:	LD	(HL),C
 	INC	HL
-	LD	(HL),A
-	INC	HL
-	LD	(HL),A
-	INC	HL
-	LD	(HL),A
-	LD	A,(TAIL)	; command tail: any 'K' selects kernel-only mode
-	LD	B,A
-	LD	HL,TAIL+1
-TAILLP:	LD	A,B
-	OR	A
-	JR	Z,TAILEN
-	LD	A,(HL)
+	DJNZ	CLRCEL
+	LD	HL,TAIL		; command tail: any 'K' selects kernel-only mode
+	LD	B,(HL)		; length
+	INC	B
+	JR	TAILNX
+TAILLP:	LD	A,(HL)
 	AND	5FH		; upper case
 	CP	'K'
 	JR	NZ,TAILNX
 	LD	(MODEK),A	; nonzero = kernel only
 TAILNX:	INC	HL
-	DEC	B
-	JR	TAILLP
-TAILEN:	LD	SP,STACK
+	DJNZ	TAILLP
+	LD	SP,STACK
 	CALL	CHKCFG		; patch block valid? (before the first file access)
 	JP	NZ,BADCFG
 	CALL	CHKFMT		; only known disk types
 	JP	C,BADFMT
 	CALL	EMINIT
-	JP	C,NOEM
+	JR	C,NOEM2
 ; --- kernel: MUTOS.SYS in 4 KB pieces into EM segment 0 from 0000H ---------------------
 	LD	DE,CFGSYS
 	CALL	OPENF
@@ -277,7 +293,7 @@ KPIECE:	LD	HL,BUF
 	PUSH	BC
 	CALL	COPYEM		; C records at BUF -> EM address EMADR
 	POP	BC
-	JP	C,NOEM
+NOEM2:	JR	C,NOEM3	; chain to NOEM (saves bytes; the flags stay)
 	LD	HL,(EMADR)
 	LD	DE,1000H
 	ADD	HL,DE
@@ -289,14 +305,13 @@ KDONE:	LD	HL,(KRTOT)
 	LD	A,H
 	OR	L
 	JP	Z,BIGSYS	; empty file
-	LD	A,(KCAP)	; plan 54c K9.3: a unit with type 3 (root: type 3) needs the capability of the kernel (both modes);
-	DEC	A
-	JR	NZ,KC2		; capability 1 does not move the swap area: not for a root on type 2
-	LD	A,(PAT2)
-	OR	A
-	JP	NZ,NOMARK
-KC2:	LD	A,(KCAP)
-	LD	HL,NEEDM	; the U8001 is in reset and the BDOS is intact
+	LD	A,(PAT2)	; plan 54c K9.3: a unit with type 3 (root: type 3, hard disk) needs the capability of the kernel (both
+	OR	A		; modes).  Capability 1 does not move the swap area: not for a root on type 2
+	LD	A,(KCAP)
+	JR	Z,KC2
+	CP	1
+	JP	Z,NOMARK
+KC2:	LD	HL,NEEDM	; the U8001 is in reset and the BDOS is intact
 	CP	(HL)
 	JP	C,NOMARK	; capability < required
 	OR	A
@@ -304,27 +319,29 @@ KC2:	LD	A,(KCAP)
 	LD	A,1
 	LD	(SWPOK),A	; mutos-plus kernel: swapcfg follows the type of the root
 MKOK:	CALL	WRTAB		; configuration table -> EM EB80H (both modes, U8001 still in reset)
-	JP	C,NOEM
+NOEM3:	JP	C,NOEM
 	CALL	EMOFF		; A22 pages 0FH again (the window 4000H-7FFFH is plain RAM)
+	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is still intact:
+	CP	INTVEC/256	; report and return to CP/A instead of halting after the overwrite
+	JP	NZ,BADI
 	LD	A,(MODEK)
 	OR	A
-	JP	NZ,KMODE
+	JR	NZ,KMODE
 ; --- full operation: check the position, move the embedded image to 9000H, start ---------------
 	LD	HL,IMGDST+IMGLEN	; end (exclusive)
 	LD	DE,(BIOSLO)
-	OR	A
-	SBC	HL,DE		; end - BIOS start
-	JR	C,POSOK
-	JR	Z,POSOK		; end == BIOS start still fits
-	JP	OVERBI
-POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is still intact:
-	CP	INTVEC/256	; report and return to CP/A instead of halting after the overwrite
-	JP	NZ,BADI
+	SCF
+	SBC	HL,DE		; end - BIOS start - 1: no carry = end beyond the BIOS start (end == start still fits)
+	JP	NC,OVERBI
 	DI			; last BDOS call is done: from here on the BDOS may be overwritten
 	LD	HL,IMGSRC
 	LD	DE,IMGDST
 	LD	BC,IMGLEN
 	LDIR			; no overlap; nothing below uses the stack or the work area
+	LD	HL,CFG+52	; plan 51: drive per unit 4..7 (FFH = none, set by WRTAB) -> CFGTAB+22..25;
+	LD	DE,CFGTAB+22	; block bytes 56..59 go to the unused +26..29, byte 60 (root unit) to CFGTAB+30
+	LD	BC,9
+	LDIR
 ; plan 54 K3/K4: hand the configuration to mutoscpa.  The patch block at 0180H is still there (only the BDOS and the
 ; end of the buffer are overwritten; this code and the block lie below IMGSRC).  A block with the used length < 40
 ; (plan 54 K1) has no such fields, one with length < 47 (K3) has no line parameters: the defaults compiled into
@@ -332,34 +349,28 @@ POSOK:	LD	A,I		; same check as mutoscpa FEHLERHALT 'I', but here the BDOS is sti
 	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,NOCFGT
-	LD	BC,CFGK3-31	; K3 fields only
+	LD	C,CFGK3-31	; K3 fields only (B = 0 after LDIR)
 	CP	CFGK4
 	JR	C,CPCFG
-	LD	BC,CFGK4-31	; K3 and K4 fields (bytes 31..46 -> CFGTAB+0..15)
+	LD	C,CFGK4-31	; K3 and K4 fields (bytes 31..46 -> CFGTAB+0..15)
 CPCFG:	LD	HL,CFG+31
 	LD	DE,CFGTAB
 	LDIR
 	CP	CFGLEN		; plan 65 L2: A is still the used length, HL = CFG+47 after the copy of the 16 K3/K4 bytes:
 	JR	C,NOCFGT	; the tty2 fields 47..50 go to CFGTAB+18..21 (+16/+17 are cells of M8KBOOT, set below)
-	LD	BC,CFGLEN-CFGK4
+	LD	C,CFGLEN-CFGK4
 	LD	DE,CFGTAB+18
 	LDIR
-NOCFGT:	LD	A,(KCAP)	; plan 54c K9.3/K9.4: kernel capability (0 = original) and "swap area follows the type" for mutoscpa
-	LD	(CFGTAB+16),A
-	LD	A,(SWPOK)
-	LD	(CFGTAB+17),A
+NOCFGT:	LD	HL,(KCAP)	; plan 54c K9.3/K9.4: kernel capability (0 = original) and "swap area follows the type" for mutoscpa
+	LD	(CFGTAB+16),HL
 	JP	9000H
 ; --- K mode: INT-16 counter ISR, release the U8001 --------------------------------------
-KMODE:	LD	A,I
-	CP	INTVEC/256
-	JP	NZ,BADI
-	LD	HL,0
+KMODE:	LD	HL,0
 	LD	(ICOUNT),HL
 	LD	HL,ISRCNT
 	LD	(INTVEC+0EAH),HL	; PIO A32 port A vector EAH (INT-16)
 	LD	DE,T_KRUN
-	LD	C,9
-	CALL	BDOS
+	CALL	SAY
 	DI
 	LD	A,2CH		; RESET16 := 0: the U8001 starts (FCW/PC from EM 0002H..0007H)
 	OUT	(PIOBDA),A
@@ -375,33 +386,40 @@ ISRCNT:	PUSH	AF
 	POP	AF
 	EI
 	RETI
-; --- errors (BDOS still intact: warm boot) --------------------------------------------------
-NOEM:	LD	DE,T_NOEM
-	JR	FAIL
-NOSYS:	LD	DE,T_NOSY
-	JR	FAIL
-BIGSYS:	LD	DE,T_BIGS
-	JR	FAIL
-OVERBI:	LD	DE,T_OVER
-	JR	FAIL
-RERR:	LD	DE,T_RERR
-	JR	FAIL
-BADCFG:	LD	DE,T_BADC
-	JR	FAIL
-BADFMT:	LD	DE,T_BADF
-	JR	FAIL
-NOMARK:	LD	DE,T_NOMK
-	JR	FAIL
-BADI:	LD	DE,T_BADI
-FAIL:	PUSH	DE
-	LD	DE,T_PFX
-	LD	C,9
-	CALL	BDOS		; "M8KBOOT: " in front of every message
-	POP	DE
-	LD	C,9
-	CALL	BDOS
+; --- errors (BDOS still intact: warm boot); the text follows the CALL --------------------------
+NOEM:	CALL	FAIL
+	DEFM	'NO EM$'
+NOSYS:	CALL	FAIL
+	DEFM	'MUTOS.SYS NOT FOUND$'
+BIGSYS:	CALL	FAIL
+	DEFM	'MUTOS.SYS EMPTY OR OVER 58 KB$'
+OVERBI:	CALL	FAIL
+	DEFM	'IMAGE REACHES INTO THE BIOS$'
+RERR:	CALL	FAIL
+	DEFM	'READ ERROR$'
+BADCFG:	CALL	FAIL
+	DEFM	'PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)$'
+BADFMT:	CALL	FAIL
+	DEFM	'UNKNOWN DISK TYPE IN PATCH BLOCK$'
+NOMARK:	CALL	FAIL
+	DEFM	'KERNEL CANNOT USE THIS FORMAT$'
+TOONEW:	CALL	FAIL
+	DEFM	'KERNEL TOO NEW$'	; also: identification string that is no usable one (GETID)
+BADI:	CALL	FAIL
+	DEFM	'I REGISTER IS NOT F7H$'
+FAIL:	POP	DE		; address of the text
+	CALL	SAY
 	CALL	EMOFF
 	JP	0
+; --- SAY: "M8KBOOT: ", the text at DE, CR LF -----------------------------------------------------
+SAY:	PUSH	DE
+	LD	DE,T_PFX
+	CALL	PRT9
+	POP	DE
+	CALL	PRT9
+	LD	DE,T_CRLF
+PRT9:	LD	C,9
+	JP	BDOS
 ; --- CHKCFG: Z = patch block valid (signature, version 1, used length 31..127, sum of 128 bytes = 0) ---
 CHKCFG:	LD	HL,CFG
 	LD	DE,CFGSIG
@@ -418,9 +436,8 @@ CKSIG:	LD	A,(DE)
 	RET	NZ
 	INC	HL
 	LD	A,(HL)		; used length: at least the fields of the oldest block, at most the block
-	CP	CFGMIN
-	JR	C,CKBAD
-	CP	128
+	SUB	CFGMIN
+	CP	128-CFGMIN
 	JR	NC,CKBAD
 	LD	HL,CFG
 	LD	B,128
@@ -432,14 +449,20 @@ CKSUM1:	ADD	A,(HL)
 	RET
 CKBAD:	OR	0FFH		; NZ
 	RET
-CFGSIG:	IRP	C,<'M','8','K','C','F','G'>
-	DEFB	(NOT C) AND 0FFH
-	ENDM
 ; --- CHKFMT: carry = a disk type in the block is unknown (1..3 are known).  A block without the field passes (type 1). ---
 ; NEEDM := 1 if a unit has type 3, 2 if the root unit (2) has type 3 (it stays 0 for a block without the field);
 ; PAT2 := nonzero if the root unit has type 2 (plan 54c K9.4: an original kernel gets its swap area patched).
 ; Type 2 on the root needs no capability here: a mutos-plus kernel (capability 2) moves the swap area itself.
-CHKFMT:	LD	A,(CFG+7)
+; Units 4..7 (plan 51, checked for every block): type 0 (no unit) or 4.
+CHKFMT:	LD	HL,CFG+56
+	LD	B,4
+FMTHD:	LD	A,(HL)
+	AND	0FBH		; 0 and 4 give 0
+	SCF
+	RET	NZ
+	INC	HL
+	DJNZ	FMTHD
+	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,FMTOK
 	LD	HL,CFG+36
@@ -457,67 +480,100 @@ FMTLP:	LD	A,(HL)
 	DJNZ	FMTLP
 	RRCA			; 0 or 2 -> 0 or 1
 	LD	(NEEDM),A
-	LD	A,(CFG+38)	; type of unit 2 (root and swap, rootdev 0402)
+	LD	A,(CFG+38)	; type of unit 2 (root and swap with rootdev 0402): 2 or 3
 	CP	2
-	JR	NZ,FMTRT3
-	LD	(PAT2),A
-	JR	FMTOK
-FMTRT3:	CP	3
-	JR	NZ,FMTOK
+	JR	C,FMTOK
+	LD	HL,PAT2
+	JR	Z,FMTSET
+	LD	L,NEEDM AND 0FFH	; same page as PAT2
 	LD	A,2
-	LD	(NEEDM),A
-FMTOK:	OR	A
+FMTSET:	LD	(HL),A
+FMTOK:	LD	A,(CFG+60)	; plan 51 P5: root unit; 0 = unit 2 (carry clear)
+	OR	A
+	RET	Z
+	LD	E,A		; 4..7 with a type (the types 4..7 were checked above to be 0 or 4)
+	LD	D,0
+	LD	HL,CFG+52
+	ADD	HL,DE
+	SUB	4
+	CP	4		; carry = 4..7
+	SBC	A,A		; 0FFH then, else 0
+	AND	(HL)		; 0 = out of range or no type; carry clear
+	JP	Z,BADCFG
+	LD	A,4		; the kernel must be able to take the root from the hard disk (both modes)
+	LD	(NEEDM),A	; carry still clear from the AND above
 	RET
 ; --- WRTAB: build the table record in BUF (free after the kernel) and copy it to EM TABADR; carry = EM timeout ---
-; Layout (plan 54a 2.1, big endian): 'M8KC', version 1, 4 units, 2 x 0; per unit disk type, CP/A drive (0FFH = the
-; operator mask asks), block count (word: types 1 and 2 = 608, type 3 = 1440; never 0).  A block with used length < 40
-; has no such fields: type 1, drive 0FFH.
-WRTAB:	LD	HL,BUF		; clear the whole record
-	LD	DE,BUF+1
-	LD	BC,RECSIZ-1
-	LD	(HL),0
-	LDIR
-	LD	HL,TABHDR
+; Layout (plan 54a 2.1, plan 51, big endian): 'M8KC', version 1, 8 units, mc_res (root unit = patch block byte 60, flags = byte 51); per unit disk
+; type, CP/A drive (0FFH = units 0..3: the operator mask asks; 4..7: none), block count (word: types 1 and 2 = 608, type 3 = 1440,
+; type 4 = 16000, type 0 = 0).  A block with used length < 40 has no fields for units 0..3: type 1, drive 0FFH.
+; Side effect: patch block bytes 52..55 (in memory) become the drives of units 4..7, 0FFH for a unit that does not exist.
+WRTAB:	LD	HL,TABHDR
 	LD	DE,BUF
 	LD	BC,6
 	LDIR
-	LD	HL,BUF+8	; HL = entry, DE = drive field of the unit in the block
-	LD	DE,CFG+31
+	LD	A,(CFG+60)	; mc_res, high byte: the root unit (plan 51 P5, 0 = unit 2)
+	LD	(DE),A
+	INC	DE
+	LD	A,(CFG+51)	; low byte: the flags of the patch block (bit 0 = real time clock, plan 50; 0 in every
+	LD	(DE),A		; block written before)
+	INC	DE
+	LD	H,D		; clear the rest of the record: the entries start at BUF+8
+	LD	L,E
+	INC	DE
+	LD	(HL),B		; B = 0 after LDIR
+	LD	C,RECSIZ-9
+	LDIR
+	LD	HL,BUF+8	; HL = entry, IX = drive field of the unit in the block
+	LD	IX,CFG+31
 	LD	B,4
-WRUNIT:	PUSH	BC
-	LD	BC,01FFH	; B = type 1, C = drive not fixed (old block)
+WRUNIT:	LD	DE,01FFH	; D = type 1, E = drive not fixed (old block)
 	LD	A,(CFG+7)
 	CP	CFGK3
 	JR	C,WRENT
-	PUSH	HL
-	LD	HL,5		; disk type of the same unit: 5 bytes behind the drive
-	ADD	HL,DE
-	LD	B,(HL)
-	POP	HL
-	LD	A,(DE)
-	LD	C,A
-WRENT:	LD	(HL),B
-	INC	HL
-	LD	(HL),C
-	INC	HL
-	LD	A,B
-	CP	3
-	LD	BC,608		; types 1 and 2
-	JR	NZ,WRBLK
-	LD	BC,1440		; type 3 (CHKFMT: no other type)
-WRBLK:	LD	(HL),B		; big endian
-	INC	HL
-	LD	(HL),C
-	INC	HL
-	INC	DE
-	POP	BC
+	LD	D,(IX+5)	; disk type of the same unit: 5 bytes behind the drive
+	LD	E,(IX+0)
+WRENT:	CALL	WRPUT
 	DJNZ	WRUNIT
+	LD	IX,CFG+52	; units 4..7: drive here, type 4 bytes behind it
+	LD	B,4
+WRHD:	LD	DE,00FFH	; no such unit: type 0, no drive
+	LD	A,(IX+4)
+	OR	A
+	JR	Z,WRHD1
+	LD	D,A
+	LD	E,(IX+0)
+WRHD1:	LD	(IX+0),E	; for mutoscpa (copied to CFGTAB after the move)
+	CALL	WRPUT
+	DJNZ	WRHD
 	LD	HL,TABADR
 	LD	(EMADR),HL
 	LD	C,1		; one record
-	JP	COPYEM
+	JR	COPYEM
+; WRPUT: one table entry at HL (D = type, E = drive; the block count follows from the type); IX + 1, B kept
+WRPUT:	LD	(HL),D
+	INC	HL
+	LD	(HL),E
+	INC	HL
+	INC	IX
+	LD	A,D
+	LD	DE,0
+	OR	A
+	JR	Z,WRBLK		; no unit
+	LD	DE,16000
+	CP	4
+	JR	Z,WRBLK
+	LD	DE,1440
+	CP	3
+	JR	Z,WRBLK
+	LD	DE,608		; types 1 and 2
+WRBLK:	LD	(HL),D		; big endian
+	INC	HL
+	LD	(HL),E
+	INC	HL
+	RET
 TABHDR:	DEFM	'M8KC'
-	DEFB	1,4		; version, number of units
+	DEFB	1,8		; version, number of units
 ; --- OPENF: DE = file name (11 bytes); open through a fresh FCB; Z = not found ----------------
 OPENF:	LD	HL,FCBBUF
 	LD	A,(CFGDRV)	; load drive from the patch block (0 = current drive)
@@ -528,10 +584,10 @@ OPENF:	LD	HL,FCBBUF
 	LDIR			; name; DE = FCBBUF+12
 	LD	H,D
 	LD	L,E
-	LD	B,24		; extent .. current record := 0
-OPCLR:	LD	(HL),0
-	INC	HL
-	DJNZ	OPCLR
+	LD	(HL),B		; extent .. current record (24 bytes) := 0 (B = 0 after LDIR)
+	INC	DE
+	LD	C,23
+	LDIR
 	LD	DE,FCBBUF
 	LD	C,15		; open file
 	CALL	BDOS
@@ -602,15 +658,10 @@ COPYEM:	LD	H,C		; BC = C * 128 (C <= 32)
 	CALL	WAIT8
 	JR	C,CPFAIL
 	LDIR
-	LD	A,3CH		; EM RAM off again
-	OUT	(PIOBDA),A
-	EI
 	OR	A
-	RET
-CPFAIL:	LD	A,3CH
+CPFAIL:	LD	A,3CH		; EM RAM off again (carry: timeout)
 	OUT	(PIOBDA),A
 	EI
-	SCF
 	RET
 ; --- WAIT8: wait for PIO A bit 6 (8-bit mode); carry = timeout (no EM card) -----------------------
 WAIT8:	PUSH	BC
@@ -629,64 +680,118 @@ W8OK:	POP	BC
 	OR	A
 	RET
 ; --- EMOFF / EMINIT: A22 pages 0FH (disabled); EMINIT also PIO A32 and the EM presence test -----
-EMOFF:	LD	E,10H
-	LD	BC,00AFH
+EMOFF:	LD	BC,00AFH
 EMOFL:	LD	A,0FH
 	OUT	(C),A
-	LD	A,10H
+	INC	A		; 10H
 	ADD	A,B
 	LD	B,A
-	DEC	E
-	JR	NZ,EMOFL
+	JR	NZ,EMOFL	; 16 pages: B wraps to 0
 	RET
 EMINIT:	CALL	EMOFF
-	LD	C,PIOACT
-	LD	B,05H
+	LD	BC,0500H+PIOACT
 	LD	HL,TABPIA
 	OTIR
-	LD	C,PIOBCT
-	LD	B,05H
-	LD	HL,TABPIB
+	LD	BC,0500H+PIOBCT	; HL is at TABPIB, which follows TABPIA
 	OTIR
 	LD	A,38H		; mode change: without an EM card bit 6 never shows up
 	OUT	(PIOBDA),A
 	IN	A,(PIOBDA)	; read-back of the output bits 0..6 (bit 7 = /PE input): an empty bus gives FFH
 	AND	7FH
 	CP	38H
-	JR	Z,EMPRES
-	LD	A,3CH
-	OUT	(PIOBDA),A
 	SCF
-	RET
-EMPRES:	CALL	WAIT8
-	PUSH	AF
-	LD	A,3CH
+	JR	NZ,EMPRES	; no card: carry
+	CALL	WAIT8
+EMPRES:	LD	A,3CH		; carry kept
 	OUT	(PIOBDA),A
-	POP	AF
 	RET
 TABPIA:	DEFB	0EAH,0CFH,0FFH,0B7H,0EFH	; as TAB_PIO_A of mutos_io
 TABPIB:	DEFB	0ECH,0CFH,80H,97H,7FH		; as TAB_PIO_B
 ; --- data ----------------------------------------------------------------------------------------
 T_PFX:	DEFM	'M8KBOOT: '
 	DEFB	'$'
-T_NOMK:	DEFM	'KERNEL CANNOT USE THIS FORMAT'
-	DEFB	13,10,'$'
-T_NOEM:	DEFM	'NO EM'
-	DEFB	13,10,'$'
-T_NOSY:	DEFM	'MUTOS.SYS NOT FOUND'
-	DEFB	13,10,'$'
-T_BIGS:	DEFM	'MUTOS.SYS EMPTY OR OVER 58 KB'
-	DEFB	13,10,'$'
-T_OVER:	DEFM	'IMAGE REACHES INTO THE BIOS'
-	DEFB	13,10,'$'
-T_RERR:	DEFM	'READ ERROR'
-	DEFB	13,10,'$'
-T_BADC:	DEFM	'PATCH BLOCK INVALID (REBUILD OR RECONFIGURE)'
-	DEFB	13,10,'$'
-T_BADF:	DEFM	'UNKNOWN DISK TYPE IN PATCH BLOCK'
-	DEFB	13,10,'$'
-T_BADI:	DEFM	'I REGISTER IS NOT F7H'
-	DEFB	13,10,'$'
-T_KRUN:	DEFM	'M8KBOOT: KERNEL LOADED, U8001 STARTED'
-	DEFB	13,10,'$'
+T_CRLF:	DEFB	13,10,'$'
+T_KRUN:	DEFM	'KERNEL LOADED, U8001 STARTED$'
+; --- countdown of `M8KBOOT WAIT`, behind the embedded image (build.py: the marker M8KWAIT1 is where the code of the .COM ends).
+; It runs as CP/A loaded it, before the first file or EM access, on the stack of the CCP; a key returns with RET.  Console
+; status is BDOS 11 and not 6: CP/M keeps a key it saw during an output in a look-ahead buffer that function 6 does not see.
+	.PHASE	IMGSRC+IMGLEN
+	DEFM	'M8KWAIT1'
+WSTART:	LD	HL,TAIL+1	; command tail: blanks, then exactly the word WAIT ?
+	LD	A,(TAIL)
+	LD	B,A
+WSKIP:	LD	A,B
+	OR	A
+	JP	Z,INIT
+	LD	A,(HL)
+	CP	' '
+	JR	NZ,WCMP
+	INC	HL
+	DEC	B
+	JR	WSKIP
+WCMP:	LD	A,B
+	CP	4
+	JP	C,INIT
+	LD	DE,WWORD
+	LD	C,4
+WCHR:	LD	A,(DE)
+	CP	(HL)
+	JP	NZ,INIT
+	INC	DE
+	INC	HL
+	DEC	B
+	DEC	C
+	JR	NZ,WCHR
+	LD	A,B
+	OR	A
+	JR	Z,WGO
+	LD	A,(HL)
+	CP	' '
+	JP	NZ,INIT
+WGO:	LD	DE,T_WAIT
+	CALL	PRT9
+	LD	B,5		; seconds left
+WSEC:	PUSH	BC
+	LD	A,B
+	ADD	A,'0'
+	LD	(T_SEC+1),A
+	LD	DE,T_SEC
+	CALL	PRT9
+	POP	BC
+	LD	D,WPOLLS
+WPOLL:	PUSH	BC
+	PUSH	DE
+	LD	C,11		; console status
+	CALL	BDOS
+	POP	DE
+	POP	BC
+	OR	A
+	JR	NZ,WKEY
+	LD	HL,WDELAY	; 26 T states per round
+WDLY:	DEC	HL
+	LD	A,H
+	OR	L
+	JR	NZ,WDLY
+	DEC	D
+	JR	NZ,WPOLL
+	DJNZ	WSEC
+	LD	DE,T_CRLF
+	CALL	PRT9
+	JP	INIT
+WKEY:	LD	C,1		; take the key
+	CALL	BDOS
+	LD	DE,T_CANC
+	CALL	PRT9
+	RET			; to the CCP
+WPOLLS	EQU	100		; polls per second
+WDELAY	EQU	900
+WWORD:	DEFM	'WAIT'
+T_WAIT:	DEFB	13,10
+	DEFM	'M8KBOOT: MUTOS starts in 5 s, any key cancels:$'
+T_SEC:	DEFM	' 0$'
+T_CANC:	DEFB	13,10
+	DEFM	'M8KBOOT: cancelled'
+	DEFB	13,10
+	DEFM	'$'
+	.DEPHASE
 	END	START

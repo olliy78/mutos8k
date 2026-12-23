@@ -95,7 +95,7 @@ long a;
 
 main()
 {
-	char tab[24], name[20], id[25];
+	char tab[40], name[20], id[25];
 	struct stat st;
 	struct { unsigned short s_isize; long s_fsize; } *sb;
 	int fd, i, k, n, fmt[4], blks[4], rootfmt;
@@ -106,11 +106,11 @@ main()
 	unsigned isize;
 
 	/* the loader table at EB80: "M8KC", version 1, number of units, then per unit: format, CP/A drive, number of blocks */
-	n = kread(0xEB80L, tab, 24);
-	chk("cfg_read", n, 24);
+	n = kread(0xEB80L, tab, 40);
+	chk("cfg_read", n, 40);
 	chk("cfg_magic", mcmp(tab, "M8KC", 4), 0);
 	chk("cfg_version", tab[4], 1);
-	chk("cfg_units", tab[5], 4);
+	chk("cfg_units", tab[5], 8);
 	for (i = 0; i < 4; i++) {
 		fmt[i] = tab[8 + 4 * i];
 		blks[i] = ((tab[10 + 4 * i] & 0377) << 8) | (tab[11 + 4 * i] & 0377);

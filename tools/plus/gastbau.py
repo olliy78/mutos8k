@@ -1,11 +1,22 @@
 """Plan 47 P1.4/P1.5: build the MUTOS kernel entirely in the guest (no host step between source and kernel).
 
-Sources: kernel/plus (assembler, abs.s, bss.s, mk1, Makefile), kernel/c, kernel/conf, kernel/h, userspace/make.  They go onto two
-source disks (the sources do not fit on one, doc/plus/gastbau.md 1); the guest builds with `make -f /mnt/mk1`, the disk is changed
-(gastlauf.lauf), `make -f /mnt/Makefile` builds the rest, links `lk` and cuts the kernel file `mutos_1216` with two dd calls.
+Sources: kernel/plus (assembler, abs.s, bss.s, mk1, mk2, Makefile), kernel/c, kernel/conf, kernel/h, userspace/make.  They go onto
+three source disks (the sources do not fit on fewer with the required reserve, doc/plus/gastbau.md 1); the guest builds with
+`make -f /mnt/mk1`, the disk is changed (gastlauf.lauf), then the same with mk2 and Makefile; the last one links `lk` and cuts the
+kernel file `mutos_1216` with two dd calls.
 The host only CHECKS (lk header, end of BSS, kernel file length) and never changes a byte.
 
+bauen, alles and fixpunkt run on the GIDE hard disk by default (plan 67, tools/plus/hdrun.py; --platte says the same): all
+sources in /mnt of the root disk, ONE Makefile made of the rules of mk1, mk2 and Makefile, no disk change, the same tools
+(vmake, xcc, c2xkopt from the checked-in builds).  The guest runs on --baukernel (default: the checked mutos_1216.plus-p5, not
+committed), never on the kernel being built.  --diskette takes the floppy way described above (same bytes, measured): needed
+without that kernel or without the CP/M tool chain, for --k1 and for a compiler profile (MUTOS_USR_DISK).
+The Python function bauen() is the floppy build, bauen_platte() the one on the hard disk.
+
   python3 -I tools/plus/gastbau.py bauen --arbeit DIR            build in the guest
+                                                                 (hard disk; fixpunkt there: K1, K2 with K1 as build kernel,
+                                                                 K1 == K2?, then the work tests on K1)
+  python3 -I tools/plus/gastbau.py bauen --arbeit DIR --diskette the same with floppies
   python3 -I tools/plus/gastbau.py boot  --arbeit DIR --kernel F boot F, run the work tests b1..b11
   python3 -I tools/plus/gastbau.py alles --arbeit DIR            build, compare with the host cut, boot
   python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR         build with the original kernel (K1), then boot K1, build again (K2), K1 == K2?
@@ -27,7 +38,10 @@ import sys
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
+sys.path.insert(0, os.path.dirname(HIER))
 import basis  # noqa: E402  (imports gesamtbau, gast_as, gastlauf)
+import cpa  # noqa: E402
+import emu  # noqa: E402
 
 G = basis.G
 gast_as = basis.gast_as
@@ -72,7 +86,9 @@ VARIANTEN = {
     # that depends on the shift of the BSS: with the emulator in the kernel (text+data 9720) the original wakeup() (+4 B) puts the BSS at 9724, where both are in
     # chain 57 (measured: la_swap hangs); the old padding 132 (-> 9728+...) left them in different chains and the control stayed green.  `lage_kollision` checks it at every build.
     # plan 65 L4 (BSS +156): with pad 0 the chains are 7/6 (control not built, stage 3 2026-12-19); pad 20 (middle of the window 12..26) -> both 7
-    "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=20", ())},
+    # plan 50 R3 (text+data +982 moves the BSS to 8C9E, F8 +4): the chains agree for pad 22..36 (38/38); 20 no longer does
+    # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
+    "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
 }
 VARIANTE = "none"
 
@@ -91,8 +107,8 @@ def variante_anwenden(text, var):
 
 
 def nutzt_xcc():
-    """the checked-in mk1/Makefile (with the active variant) compile with xcc"""
-    return any(re.search(r"^\txcc ", variante_anwenden(open(os.path.join(PLUS, f)).read(), VARIANTE), re.M) for f in ("mk1", "Makefile"))
+    """the checked-in makefiles (with the active variant) compile with xcc"""
+    return any(re.search(r"^\txcc ", t, re.M) for t in makefiles())
 
 
 def _usr_datei(pfad, arbeit):
@@ -133,38 +149,52 @@ def make_programm():
     return {"vmake": open(VMAKE_BIN, "rb").read()}
 
 
+MAKEDATEIEN = ("mk1", "mk2", "Makefile")     # one per source disk, in the order they are built (plan 51 P5: three disks)
+
+
+def makefiles():
+    """-> texts of mk1, mk2, Makefile (with the active variant)"""
+    return [variante_anwenden(open(os.path.join(PLUS, f), "r").read(), VARIANTE) for f in MAKEDATEIEN]
+
+
 def quellen(arbeit):
-    """-> (disk1, disk2, d1c, d2c): the two source disks.  Which C file goes where is read from mk1 (objs1: line) and Makefile (OBJS)."""
+    """-> (disks, cfiles): the source disks (one per MAKEDATEIEN) and per disk the C files on it.  Which C file goes where is read from
+    mk1 (objs1: line), mk2 (objs2: line); Makefile (OBJS, links) has the rest.  Every disk carries make and the headers."""
     def lies(pfad, binaer=True):
         return open(pfad, "rb" if binaer else "r").read()
     base = dict(make_programm())
     for h in sorted(os.listdir(G.HQUELLEN)):
         if h.endswith(".h"):
             base[h] = lies(os.path.join(G.HQUELLEN, h))
-    mk1 = lies(os.path.join(PLUS, "mk1"), False)
-    mk2 = lies(os.path.join(PLUS, "Makefile"), False)
-    mk1, mk2 = variante_anwenden(mk1, VARIANTE), variante_anwenden(mk2, VARIANTE)
-    d1c = re.search(r"^objs1: (.*)$", mk1, re.M).group(1).replace(".o", "").split()
-    objs2 = re.search(r"^OBJS = (.*)$", mk2, re.M).group(1).replace(".o", "").split()
-    # every C file of kernel/c + kernel/conf exactly once: in mk1's objs1 or compiled by a rule of Makefile (and linked)
-    d2c = [c for c in G.NAT_CDATEIEN if c not in d1c]
+    texte = makefiles()
+    cdat = []
+    for i, t in enumerate(texte[:-1], 1):
+        namen = re.search(r"^objs%d: (.*)$" % i, t, re.M).group(1).replace(".o", "").split()
+        cdat.append([c for c in namen if c in G.NAT_CDATEIEN])
+    cdat.append([c for c in G.NAT_CDATEIEN if not any(c in d for d in cdat)])
+    objs = re.search(r"^OBJS = (.*)$", texte[-1], re.M).group(1).replace(".o", "").split()
+    # every C file of kernel/c + kernel/conf exactly once: in the objs list of mk1/mk2 or compiled by a rule of Makefile (and linked)
     for c in G.NAT_CDATEIEN:
-        zahl = (c in d1c) + len(re.findall(r"^%s\.o:" % re.escape(c), mk2, re.M))
+        zahl = sum(c in d for d in cdat[:-1]) + len(re.findall(r"^%s\.o:" % re.escape(c), texte[-1], re.M))
         if zahl != 1:
-            raise Fehler("C file %s is built %d times (mk1 + Makefile)" % (c, zahl))
-        if c not in objs2:
+            raise Fehler("C file %s is built %d times (%s)" % (c, zahl, " + ".join(MAKEDATEIEN)))
+        if c not in objs:
             raise Fehler("object %s.o is not linked by Makefile" % c)
-    disk1, disk2 = dict(base), dict(base)
-    disk1["mk1"] = mk1
-    disk2["Makefile"] = mk2
-    for c in G.NAT_CDATEIEN:
-        (disk1 if c in d1c else disk2)[c + ".c"] = lies(G.cpfad(c))
+    disks = []
+    for name, text, c in zip(MAKEDATEIEN, texte, cdat):
+        d = dict(base)
+        d[name] = text
+        for x in c:
+            d[x + ".c"] = lies(G.cpfad(x))
+        disks.append(d)
+    # the other files of kernel/asm go to the disk whose makefile names them; the rest (daten.c, ...) to the last disk
     for n in sorted(os.listdir(PLUS)):
-        if n in NICHT_AUF_DISK or n in ("mk1", "Makefile"):
+        if n in NICHT_AUF_DISK or n in MAKEDATEIEN:
             continue
-        disk2[n] = lies(os.path.join(PLUS, n))
-    disk2.update(_cmd_programme(arbeit, ("dd", "cmp")))
-    return disk1, disk2, d1c, d2c
+        ziel = next((i for i, t in enumerate(texte) if "$(SRC)/%s" % n in t), len(texte) - 1)
+        disks[ziel][n] = lies(os.path.join(PLUS, n))
+    disks[-1].update(_cmd_programme(arbeit, ("dd", "cmp")))
+    return disks, cdat
 
 
 def cfree_lage(abs_s, ureg_c):
@@ -204,47 +234,167 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
 
 
 def bau_befehle():
-    return ["(cd /tmp; /mnt/%s -f /mnt/mk1) >/tmp/make1.log 2>&1" % MAKE, ("wechsel", 1),
-            "(cd /tmp; /mnt/%s -f /mnt/Makefile) >/tmp/make2.log 2>&1" % MAKE,
-            "ls -l /tmp >/tmp/ls.log 2>&1"]
+    befehle = []
+    for i, f in enumerate(MAKEDATEIEN):
+        if i:
+            befehle.append(("wechsel", i))
+        befehle.append("(cd /tmp; /mnt/%s -f /mnt/%s) >/tmp/make%d.log 2>&1" % (MAKE, f, i + 1))
+    return befehle + ["ls -l /tmp >/tmp/ls.log 2>&1"]
 
 
-def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, d3=None, rueck_extra=()):
-    """Build in the guest.  extra = list of additional shell commands (run after the build; strings or ("wechsel", i)).
-    d3: files of an optional third source disk (reached with ("wechsel", 2)).  rueck_extra: additional names to fetch from /tmp.
-    Returns {name: bytes|None} with make1.log make2.log ls.log lk mutos_1216 and the dict key '_dauer'."""
-    d1, d2, c1, c2 = quellen(arbeit)
-    # plan 62 O8: the checked-in mk1/Makefile compile with xcc + c2xkopt (profile kopt); the usr disk of the guest gets both (a COPY, disks/ stay untouched)
-    import kprofil
-    usr = kprofil.default_usr(arbeit, (d1["mk1"], d2["Makefile"]))
-    if usr:
-        print("usr disk with xcc and c2xkopt: %s" % usr)
-    for i, d in enumerate((d1, d2), 1):
-        print("disk %d: %d files, %d bytes" % (i, len(d), basis.laenge(d)))
-    befehle = bau_befehle() + list(extra or [])
+def einzel_makefile(texte):
+    """texts of mk1, mk2, Makefile -> one makefile for a build without disk change (plan 67): the Makefile followed by the object
+    rules of mk1 and mk2; their SRC/CFLAGS lines (equal to those of the Makefile) and their objsN targets are dropped."""
+    teile = [texte[-1].rstrip("\n")]
+    for name, t in zip(MAKEDATEIEN[:-1], texte[:-1]):
+        z, weg = [], False
+        for zeile in t.splitlines():
+            if re.match(r"(SRC|CFLAGS) = ", zeile):
+                if zeile not in texte[-1].splitlines():
+                    raise Fehler("%s: '%s' differs from the Makefile" % (name, zeile))
+                continue
+            if re.match(r"objs\d:", zeile):
+                weg = True
+                continue
+            if weg and zeile.startswith("\t"):
+                continue
+            weg = False
+            if zeile and not zeile.startswith("#"):
+                z.append(zeile)
+        teile.append("# rules of %s\n%s" % (name, "\n".join(z)))
+    return "\n".join(teile) + "\n"
+
+
+def takte(log):
+    """machine cycles at the end of a debugger log"""
+    with open(log, errors="replace") as f:
+        t = re.findall(r"c-cyc=(\d+)", f.read())
+    return int(t[-1]) if t else 0
+
+
+PLATTE_BEFEHLE = ["(cd /tmp; /mnt/%s -f /mnt/Makefile) >/tmp/make.log 2>&1", "ls -l /tmp >/tmp/ls.log 2>&1"]
+PLATTE_RUECK = ("make.log", "ls.log", "lk", "mutos_1216")
+
+
+def platten_dateien(disks):
+    """the files of the three source disks -> ({guest path: content} for hdrun.lauf, the guest paths that get mode 0755)"""
+    alles = {}
+    for d in disks:
+        alles.update(d)
+    texte = [alles.pop(n) for n in MAKEDATEIEN]
+    dateien = {"mnt/" + n: t for n, t in alles.items() if not n.endswith(".fileinfo")}
+    dateien["mnt/Makefile"] = einzel_makefile(texte)
+    aus = ["mnt/" + n for n in ("make", "vmake", "dd", "cmp")]
+    if nutzt_xcc():
+        import kprofil
+        kprofil.fertig_pruefen()
+        for ziel, quelle in (("usr/bin/xcc", kprofil.XCC_BIN), ("usr/lib/c2x", kprofil.C2K_BIN)):
+            with open(quelle, "rb") as f:
+                dateien[ziel] = f.read()
+            aus.append(ziel)
+    return dateien, aus
+
+
+def bauen_platte(arbeit, baukernel=None, frist=None):
+    """Plan 67 H2: build on the hard disk.  -> as bauen(); a failed guest command raises hdrun.HdRunError."""
+    import hdrun
+    if os.environ.get("MUTOS_USR_DISK"):
+        raise Fehler("--platte takes xcc and c2xkopt from the checked-in builds: MUTOS_USR_DISK (compiler profile) is not supported")
+    if emu.fehlt() or cpa.fehlt(werkzeug=True):
+        raise gast_as.Fehlt("emulator or CP/M tool chain for the hard disk build (the floppy build needs no CP/M: --diskette)")
+    baukernel = os.path.abspath(baukernel or hdrun.BAUKERNEL)
+    if not os.path.isfile(baukernel):
+        raise Fehler("build kernel %s is missing (not committed): build it with `gastbau.py bauen --diskette` and pass it with "
+                     "--baukernel, or build this run with --diskette" % baukernel)
+    if baukernel.startswith(os.path.join(os.path.abspath(arbeit), "")):
+        raise Fehler("the build kernel %s lies in the work folder: it must not be the kernel being built" % baukernel)
+    disks, _ = quellen(arbeit)
+    dateien, ausfuehrbar = platten_dateien(disks)
+    with open(baukernel, "rb") as f:
+        print("build kernel %s sha256 %s" % (baukernel, hashlib.sha256(f.read()).hexdigest()))
+    print("hard disk: %d files, %d bytes" % (len(dateien), sum(len(t) for t in dateien.values())))
     aus = {}
-    disks = [d1, d2] + ([d3] if d3 else [])
-    if d3:
-        print("disk 3: %d files, %d bytes" % (len(d3), basis.laenge(d3)))
-    try:
-        erg = gastlauf.lauf(os.path.join(arbeit, "gast"), disks, befehle,
-                            ["make1.log", "make2.log", "ls.log", "lk", "mutos_1216"] + list(rueck_extra),
-                            boot_hfe=boot_hfe, ausfuehrbar=["make", "vmake", "dd", "cmp", "ps", "pstat", "rm", "cp"], frist=frist, ausgabe=aus)
-    finally:
-        if usr:                      # the reduced usr disk (one-member libc.a) only serves this session; later boots and tests see the shipped one
-            os.environ.pop("MUTOS_USR_DISK", None)
-    print("guest run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
-    for n in ("make1.log", "make2.log", "ls.log"):
+    erg = hdrun.lauf(os.path.join(arbeit, "platte"), dateien, [PLATTE_BEFEHLE[0] % MAKE, PLATTE_BEFEHLE[1]], PLATTE_RUECK,
+                     kernel=baukernel, ausfuehrbar=ausfuehrbar, programme=False,                           # the build calls none of them
+                     frist=frist or hdrun.CAP, ausgabe=aus)
+    print("guest run time (wall clock): %.0f s (+ %.0f s image and boot disk), %d machine cycles = %.0f s, log %s" % (
+        aus["dauer"], aus["prep"], aus["takte"], aus["takte"] / hdrun.HZ, aus["log"]))
+    for n in ("make.log", "ls.log"):
         print("---", n)
         print((erg.get(n) or b"(missing)").decode("latin-1")[-3000:])
-    erg["_dauer"] = aus["dauer"]
-    erg["_bss_s"] = d2["bss.s"]
-    erg["_abs_s"] = d2["abs.s"].decode("ascii")
-    erg["_ureg_c"] = (d1 if "ureg" in c1 else d2)["ureg.c"].decode("latin-1")
+    erg["_dauer"], erg["_takte"] = aus["dauer"], aus["takte"]
+    return _ergebnis(arbeit, erg, disks)
+
+
+def _ergebnis(arbeit, erg, disks):
+    """add the sources pruefen() needs and store lk and the kernel in `arbeit`"""
+    alles = {}
+    for d in disks:
+        alles.update(d)
+    erg["_bss_s"] = alles["bss.s"]
+    erg["_abs_s"] = alles["abs.s"].decode("ascii")
+    erg["_ureg_c"] = alles["ureg.c"].decode("latin-1")
+    os.makedirs(arbeit, exist_ok=True)
     for n in ("lk", "mutos_1216"):
         if erg.get(n):
             open(os.path.join(arbeit, n), "wb").write(erg[n])
     return erg
+
+
+def fixpunkt_platte(arbeit, baukernel=None):
+    """K1 built on the hard disk on `baukernel`, K2 built the same way on K1, then the work tests (boot()) on K1;
+    -> True when both builds pass pruefen(), K1 == K2 and the work tests show no failure."""
+    e1 = bauen_platte(os.path.join(arbeit, "lauf1"), baukernel)
+    f = pruefen(e1)
+    for x in f:
+        print("FAILURE:", x)
+    if f:
+        return False
+    e2 = bauen_platte(os.path.join(arbeit, "lauf2"), os.path.join(arbeit, "lauf1", "mutos_1216"))
+    f = pruefen(e2)
+    for x in f:
+        print("FAILURE:", x)
+    k1, k2 = e1["mutos_1216"], e2.get("mutos_1216") or b""
+    print("K1 sha256 %s (%d B)\nK2 sha256 %s (%d B)" % (hashlib.sha256(k1).hexdigest(), len(k1), hashlib.sha256(k2).hexdigest(), len(k2)))
+    ok = not f and k1 == k2
+    print("=== work tests on K1")
+    ok = boot(os.path.join(arbeit, "test"), k1) and ok
+    print("FIXPUNKT:", "ja" if ok else "NEIN")
+    return ok
+
+
+def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, dtest=None, rueck_extra=()):
+    """Build in the guest.  extra = list of additional shell commands (run after the build; strings or ("wechsel", i)).
+    dtest: files of an optional further disk behind the source disks (reached with ("wechsel", len(MAKEDATEIEN))).  rueck_extra: additional names to fetch from /tmp.
+    Returns {name: bytes|None} with make1.log make2.log make3.log ls.log lk mutos_1216 and the dict key '_dauer'."""
+    disks, cdat = quellen(arbeit)
+    # plan 62 O8: the checked-in makefiles compile with xcc + c2xkopt (profile kopt); the usr disk of the guest gets both (a COPY, disks/ stay untouched)
+    import kprofil
+    usr = kprofil.default_usr(arbeit, [d[f] for f, d in zip(MAKEDATEIEN, disks)])
+    if usr:
+        print("usr disk with xcc and c2xkopt: %s" % usr)
+    for i, d in enumerate(disks, 1):
+        print("disk %d: %d files, %d bytes" % (i, len(d), basis.laenge(d)))
+    befehle = bau_befehle() + list(extra or [])
+    aus = {}
+    alle = disks + ([dtest] if dtest else [])
+    if dtest:
+        print("disk %d: %d files, %d bytes" % (len(alle), len(dtest), basis.laenge(dtest)))
+    try:
+        erg = gastlauf.lauf(os.path.join(arbeit, "gast"), alle, befehle,
+                            ["make1.log", "make2.log", "make3.log", "ls.log", "lk", "mutos_1216"] + list(rueck_extra),
+                            boot_hfe=boot_hfe, ausfuehrbar=["make", "vmake", "dd", "cmp", "ps", "pstat", "rm", "cp"], frist=frist, ausgabe=aus)
+    finally:
+        if usr:                      # the reduced usr disk (one-member libc.a) only serves this session; later boots and tests see the shipped one
+            os.environ.pop("MUTOS_USR_DISK", None)
+    erg["_takte"] = takte(aus["log"])
+    print("guest run time (wall clock): %.0f s, %d machine cycles = %.0f s, log %s" % (
+        aus["dauer"], erg["_takte"], erg["_takte"] / 2457600, aus["log"]))
+    for n in ("make1.log", "make2.log", "make3.log", "ls.log"):
+        print("---", n)
+        print((erg.get(n) or b"(missing)").decode("latin-1")[-3000:])
+    erg["_dauer"] = aus["dauer"]
+    return _ergebnis(arbeit, erg, disks)
 
 
 def pruefen(erg):
@@ -381,8 +531,8 @@ def auswerten(erg):
 
 def fixpunkt(arbeit, k1_datei=None):
     """P3.2: run 1 builds K1 with the original kernel; run 2 boots K1, builds K2 and compares K2 with K1 in the guest and on the host.
-    Neither source disk has room for K1 and the test files (a disk holds ~230 KB with the file system overhead, disk 1 is at 207 KB,
-    disk 2 at 233 KB), so a THIRD disk carries k1, cmp, the test files and the headers; the work tests run on it (cwd /mnt).
+    No source disk has room for K1 and the test files, so a further disk behind them carries k1, cmp, the test files and the headers;
+    the work tests run on it (cwd /mnt).
     k1_datei: use that file as K1 instead of run 1 (only to repeat run 2 with the same K1; the test and the plan do the full fixpunkt).
     -> True when cmp.log is empty, gleich exists, K1 == K2 and bewerten finds no failure."""
     os.makedirs(arbeit, exist_ok=True)
@@ -400,19 +550,19 @@ def fixpunkt(arbeit, k1_datei=None):
         k1 = e1["mutos_1216"]
     lade = G.ladediskette(os.path.join(arbeit, "lade_k1"), k1)
     print("=== run 2: boot K1, build, cmp with K1, work tests")
-    d3 = testdateien(arbeit)
-    d3["k1"] = k1
-    d3.update(_cmd_programme(arbeit, ("cmp", "rm", "cp")))      # rm and cp: not on the PATH of the session, the programs ride on the third disk
+    dt = testdateien(arbeit)
+    dt["k1"] = k1
+    dt.update(_cmd_programme(arbeit, ("cmp", "rm", "cp")))      # rm and cp: not on the PATH of the session, the programs ride on the test disk
     libc_zurueck = []
     if nutzt_xcc():
         # plan 62 O8: the build session's usr disk carries xcc + c2xkopt and a one-member libc.a (usr has 4 KB free); the work tests (b8 links with
-        # printf) need the shipped libc.a: it rides on the third disk and replaces the small one after the build (xcc and c2x go, they are not needed any more)
-        d3["libc.a"] = _usr_datei("lib/libc.a", arbeit)
+        # printf) need the shipped libc.a: it rides on the test disk and replaces the small one after the build (xcc and c2x go, they are not needed any more)
+        dt["libc.a"] = _usr_datei("lib/libc.a", arbeit)
         libc_zurueck = ["/mnt/rm -f /usr/bin/xcc /usr/lib/c2x /usr/lib/libc.a", "/mnt/cp /mnt/libc.a /usr/lib/libc.a"]
-    extra = [("wechsel", 2),
+    extra = [("wechsel", len(MAKEDATEIEN)),
              "cmp /tmp/mutos_1216 /mnt/k1 >/tmp/cmp.log 2>&1 && ls -l /tmp/mutos_1216 >/tmp/gleich 2>&1",
              "/mnt/rm -f /tmp/*.o"] + libc_zurueck + [b for _, b in TESTS]
-    e2 = bauen(os.path.join(arbeit, "lauf2"), boot_hfe=lade, extra=extra, d3=d3, rueck_extra=["cmp.log", "gleich"] + [n for n, _ in TESTS])
+    e2 = bauen(os.path.join(arbeit, "lauf2"), boot_hfe=lade, extra=extra, dtest=dt, rueck_extra=["cmp.log", "gleich"] + [n for n, _ in TESTS])
     ok = not pruefen(e2)
     k2 = e2.get("mutos_1216")
     cmplog, gleich = e2.get("cmp.log"), e2.get("gleich")
@@ -444,18 +594,29 @@ def main(argv=None):
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
     ap.add_argument("--var", choices=sorted(VARIANTEN), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
-    ap.add_argument("--k1", help="fixpunkt: use this file as K1 instead of building it (repeat run 2 only)")
+    weg = ap.add_mutually_exclusive_group()
+    weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
+    weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
+    ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p5)")
+    ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
     global MAKE, VARIANTE
     MAKE = a.make
     VARIANTE = a.var
+    a.platte = not a.diskette
+    if a.baukernel and not a.platte:
+        ap.error("--baukernel is for the hard disk build, not with --diskette")
+    if a.k1 and a.platte:
+        ap.error("--k1 needs --diskette (on the hard disk: --baukernel)")
+    import hdrun
     try:
         gast_as.pruefe_hilfsmittel()
         if a.cmd == "boot":
             return 0 if boot(a.arbeit, open(a.kernel, "rb").read()) else 1
         if a.cmd == "fixpunkt":
-            return 0 if fixpunkt(a.arbeit, a.k1) else 1
-        erg = bauen(a.arbeit)
+            ok = fixpunkt_platte(a.arbeit, a.baukernel) if a.platte else fixpunkt(a.arbeit, a.k1)
+            return 0 if ok else 1
+        erg = bauen_platte(a.arbeit, a.baukernel) if a.platte else bauen(a.arbeit)
         f = pruefen(erg)
         for x in f:
             print("FAILURE:", x)
@@ -468,6 +629,9 @@ def main(argv=None):
     except gast_as.Fehlt as e:
         print("skip: missing", e)
         return 77
+    except (hdrun.HdRunError, Fehler) as e:
+        print("FAILURE:", e)
+        return 1
 
 
 if __name__ == "__main__":

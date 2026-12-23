@@ -1,0 +1,19 @@
+{
+ "header": [
+  "setjmp.h",
+  "sys/dir.h"
+ ],
+ "gemeinsam": "uucp",
+ "module": [
+  "uuclean.c",
+  "gnamef.c",
+  "prefix.c",
+  "sdmail.c",
+  "getpwinfo.c"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/uucp/ (changes: plan 65 L5, marked 'mutos-plus' in the sources)",
+ "werkzeuge": [
+  "mkdir"
+ ]
+}

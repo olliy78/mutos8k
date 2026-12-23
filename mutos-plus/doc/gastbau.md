@@ -404,3 +404,36 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * **Kollisionslage F8 (§17) mit dem Emulator im Kernel:** die Lage haengt von Text+Daten und `bss.s` ab (`gastbau.lage_kollision`, Kette von `runout` und `inode[46]+2`).  Mit Text+Daten 9720 trifft die Kontrolle `f8lage`
   (Original-`wakeup`, +4 B, `KREG_PAD=0`) die Lage BSS 9724: beide in Kette 57; `plus-u3` selbst (BSS 9720) liegt ebenfalls in 57/57 -- und besteht nur wegen der Behebung in `wakeup`.  Gemessen: ohne Behebung `la_swap` Haenger (`work/u5/f8la`).
   Der Bau der Kontrolle prueft die Kollision (`FAILURE ... F8 cannot show`), damit eine tote Kontrolle auffaellt.  Einzelheiten `mutos-plus/doc/kregress.md` §14.
+
+## 19. Plan 51 P5: drei Quelldisketten (2026-12-22)
+
+* Die zwei Quelldisketten waren voll (449 und 447 von 450 Bloecken).  Neu ist `mutos-plus/kernel/asm/mk2`: `machdep`, `main`, `rk` (vorher `mk1`) und die Assemblerquellen (vorher `Makefile`).
+  Belegt sind jetzt 395 / 257 / 400 Bloecke.  Logs: `make1.log`, `make2.log`, `make3.log`; die Testdiskette des Fixpunkts ist die vierte.
+* **Umbau ohne Wirkung auf den Kernel** (*gemessen*): vor jeder Kernelaenderung ergab der Bau `plus-p3` bytegleich (`7c42cdb3...`).
+* **Fixpunkt** mit P5: K1 = K2 = `plus-p5` (`a1f3d4c1...`), `bewerten: no failure`.
+* `tools/plus/basis.py --plus` ruft nur noch `gastbau.py bauen` auf.
+
+## 20. Plan 67 H1 bis H3: Bau auf der Festplatte ist Vorgabe (2026-12-23)
+
+* **Aufruf:** `gastbau.py bauen|alles|fixpunkt --arbeit DIR` baut auf der GIDE-Platte; `--diskette` nimmt den Weg der §§2 bis 19 (noetig fuer `--k1`, fuer ein
+  Compilerprofil und ohne CP/M-Werkzeugkette).  Die Python-Funktion `bauen()` bleibt der Diskettenbau, `bauen_platte()` ist der neue Weg.
+* **Gastlauf** (`tools/plus/hdrun.py`): Hostdateien in ein frisch gebautes Abbild, Start ueber CP/A und `M8KBOOT`, alle Befehle in **einem** Skript, Ergebnisse aus `/tmp`
+  des Abbilds.  Fehler eines Befehls, Haenger und Zeitueberschreitung brechen mit `HdRunError` ab (Gegentests in `tests/test_plus_hdrun.py`).
+* **Ein Makefile:** `einzel_makefile` setzt es im Speicher aus `mk1`, `mk2` und `Makefile` zusammen; die drei bleiben die einzige Quelle.
+* **Baukernel:** `--baukernel`, Vorgabe `mutos-plus/disks/gebaut/mutos_1216.plus-p5` (nicht eingecheckt), nie der gerade gebaute.  Fehlt er, bricht der Bau mit Hinweis auf
+  `--diskette` ab, ohne stillen Wechsel.  Nach einem Merge mit neuem Kernel ist die Vorgabe (`hdrun.BAUKERNEL`) nachzuziehen.
+* **Bytegleich** (*gemessen*, `work/p67/`): ohne Schalter `a1f3d4c1...` (= `plus-p5`), `--var f8lage` `d720eb28...`, jeweils Platte = Diskette.  Fixpunkt auf beiden Wegen ja.
+  Auf der Platte vergleicht der Host K1 und K2; die Arbeitstests auf K1 laufen danach von Diskette.
+* **Dauer** (*gemessen*, je ein Lauf nacheinander, Rechner durch fremde Prozesse belastet, Last bis 9; die Wanduhr ist also nur ein Anhaltspunkt):
+
+| Weg | Wanduhr gesamt | Maschinenzeit |
+|-----|----------------|---------------|
+| Diskette | 1 279 s | 7 011 s |
+| Platte | 1 145 s | 2 182 s |
+
+  Der Diskettenbau laeuft dabei auf dem Originalkernel, der Plattenbau auf `plus-p5`.  Unter 4 bis 6 parallelen Bauen: 2 675 bis 2 829 s gegen 1 501 bis 1 602 s.
+  Ohne die Fremdlast, mit drei GIDE-Tests daneben: Platte 606 s (560 s Gast, 46 s Abbild; `work/p67/end/alles.log`); ein Diskettenbau unter gleichen Bedingungen ist nicht gemessen.
+  Ein 256-MB-Abbild auspacken kostet 1,4 s, einpacken 0,7 bis 2,1 s.
+* **Vor jedem Merge mit Kernel- oder Bauaenderung ein Bau mit `--diskette`**, byteweise verglichen: sonst prueft sich der Plattenweg nur selbst.
+* **Weiter auf Diskette:** `kprofil.py` (das Profil ist eine usr-Diskette), `kopt_profil.py` und `mutos-plus/versuche/seg0/` (eigene Ladediskette).
+* **Programme** (H4): `pipeline.py` und `erg.py` bauen mit `--hd` auf der Platte, mehrere in einer Sitzung, bytegleich; Vorgabe bleibt dort die Diskette (Messwerte und Gruende: `plan/67_bau_auf_festplatte.md` §7, §8).

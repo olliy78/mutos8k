@@ -720,6 +720,8 @@ Alle neun Varianten sind gefunden: sechs in Stufe 1 (`pipew`, `iput`, `kill`, `s
 
 ### 11.2 BAU
 
+**Seit Plan 67 (2026-12-23) laufen BAU und die LAGE-Baue auf der Festplatte**; vor einem Merge mit Kernel- oder Bauaenderung zusaetzlich ein Bau mit `--diskette`, byteweise verglichen (`gastbau.md` §20).
+
 Job `bau` = `gastbau.py fixpunkt --arbeit DIR/bau/fix` (aufgerufen, nicht kopiert; Wanduhrfrist 7200 s).  Regel `bau`: `FIXPUNKT: ja` **und** K1 (aus den eingecheckten Quellen gebaut) == Kandidat (sha256).
 Plus-54d: K1 = K2 = `fb5e0d40...` (36 864 B); Gast 891 s + 1010 s, Job 2012 s.  **Das ist zugleich der Nachweis, dass `mutos-plus/kernel/asm/daten.c` mit `fdpad[184 + KREG_PAD]` den Kernel ohne Schalter bytegleich laesst** (sha256 `fb5e0d402c64d7c5...`; ebenso `gastbau.py bauen --var pad0` = `fb5e0d40...`).
 
@@ -853,3 +855,8 @@ rechnet die frueheren Lagen jetzt mit der BSS vor L4.
 **Referenz `plus` maskiert TI und LINK von `pstat -p` immer** (`bewerten_test`, `dab28c6`): Stufe 2 auf dem L4-Kernel zeigte nur `pp` mit einem LINK ungleich 0
 bei `init` (Nachbar in der Schlafkette), also dieselbe Adressabhaengigkeit wie bei LAGE.  Die Plus-Kernel teilen die Sollausgaben, ihr BSS aendert sich aber mit
 Schaltern und jedem Paket.  Gegen die Referenz `original` wird die Spalte weiter verglichen; Test `test_referenz_plus_maskiert_adressabhaengige_spalten`.
+
+**Stufe 3 auf `plus-p5` (RTC und GIDE, 2026-12-22, `work/merge/`, *gemessen*):** Hauptlauf 99 von 100 gleich (Selbstbau-Fixpunkt ja), `pad2/16/64/256` je 44 von 44 gleich, Wanduhr 8 468 s neben anderer Last.  Zwei Teile hatten nichts bewiesen und liefen nach der Korrektur einzeln nach:
+* **`last_xcc` war nicht gelaufen:** in einem frischen Worktree fehlen die nicht eingecheckten Gastbauten `mutos-plus/userspace/cc/work/bau/xcc_c2_s.bin` und `mutos-plus/userspace/c2/work/bau/{c2x,c2xc1,c2xed}_c2.bin`; aus dem Haupt-Checkout kopiert (Quellen gleich).
+  Danach `date` 961 von 5 758 Byte gleich, weil die plus-Fassung (Plan 50 R4) gebaut wurde: `XCC_ORIGINAL` enthaelt jetzt auch `date`.  Ergebnis 11 von 11 Programmen bytegleich.
+* **Kontrolle `f8lage` blieb gruen:** Text+Daten ohne Auffuellung jetzt 8D36, mit `KREG_PAD=28` Ketten 43/42.  `KREG_PAD=40` (Fenster 34..48, Ketten 43/43): `la_swap` **Haenger** (1,0 Mrd. Takte ohne Marke), Kontrolle rot wie verlangt; `plus-p5` im selben Lauf gleich.

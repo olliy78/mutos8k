@@ -1,0 +1,2 @@
+C.zzn0001
+/tmp/nix directory unreadable

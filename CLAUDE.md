@@ -137,6 +137,9 @@ of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
   (`timeout 900 python3 -I tools/plus/kregress.py lauf --stufe 1 --kernel FILE --referenz plus --arbeit DIR`, ~3 min); before committing a kernel state stage 2
   (`--stufe 2`, timeout 3000, ~8 min); before a merge or delivery stage 3 (`timeout 14400 python3 -I tools/plus/kregress.py lauf --stufe 3 --kernel FILE --referenz plus --lage-kontrolle --arbeit DIR`, ~1 h; builds the LAGE variants in the guest, `--lage-kernel DIR` reuses built ones; a hang ends the job at the first missing marker).  Stage 0 (host: `pytest -m "not gast"`, `build.py --check`, round trip
   without `-DPLUSCFG`) always.  A kernel change brings at least one new test (plan 60 section 6).  Effectiveness shown with spoiled kernels (`gastbau.py bauen --var`, kregress.md section 10).
+* **Kernel build (plan 67, `mutos-plus/doc/gastbau.md` section 20):** `tools/plus/gastbau.py bauen|alles|fixpunkt` builds on the GIDE hard disk by default, on the
+  last merged kernel (`--baukernel`, default `mutos_1216.plus-p5`), never on the one being built.  **Before every merge that changes the kernel or its build one build
+  with `--diskette`, compared byte by byte** with the hard disk build; otherwise the hard disk way only checks itself.
 * Round-trip guards stay for unchanged parts; for changed parts functional guest tests replace byte-identity (plan 47 §2).
 
 ## Licence

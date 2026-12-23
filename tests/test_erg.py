@@ -44,13 +44,13 @@ def test_ergaenzung_ordner_vollstaendig():
 
 @pytest.mark.skipif(pfade.system() != "plus", reason="V7 additions and their builds: mutos-plus only (plan 66)")
 def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
-    """Host-only (plan 45 E6): tools/disks/bauangaben_v7erg{1,2}.yaml name every program directory exactly once
+    """Host-only (plan 45 E6): tools/disks/bauangaben_v7erg{1,2,3,4}.yaml name every program directory exactly once
     (diffh as /v7/lib/diffh), and every lib file of erg.json exists in erg.LIBDATEIEN."""
     import json
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
     import erg
     gelistet = []
-    for n in "123":
+    for n in "1234":
         for z in (PROJECT_ROOT / "tools" / "disks" / ("bauangaben_v7erg%s.yaml" % n)).read_text().splitlines():
             if z.startswith("bin:"):
                 gelistet += z[4:].split()

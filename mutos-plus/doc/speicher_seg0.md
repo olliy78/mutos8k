@@ -217,3 +217,42 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 * Fester Block unveraendert ab E672, Plattenpostfach E838 (`seg0karte.postfach`).
 * Gegen den Bedarf EM1024 + RTC + GIDE (Annahme des Projektinhabers 6,5 KB) bleiben **rund 0,6 KB Abstand**; die vorgemerkten Reduzierungen (`seg0_studie.md` Nr. 5 Init-Code als Puffer, Nr. 6 `i_addr`-Packen) bleiben die Reserve.
 * Regression: Stufe 2 und 3 gleich (Stufe 3 mit Lagekontrolle; Plan 65 §6).
+
+## 10c. Plan 50: Echtzeituhr (2026-12-22, `plus-r3`)
+
+**Gemessen** (`gastbau.py bauen`, `work/rtc/bau.log`; Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-r3`, 36 352 B, sha256 `26a43dc5...`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-r3` | **35 998 B (8C9E)** | **CEA8** | **6 090 B** |
+
+* Zuwachs gegen `plus-l4kopt`: Text + Daten **+982 B** (Ziel war hoechstens 600), BSS **+30 B** (`_rtcmbx`, `_rtcbuf`, `_rtcoff`); Reserve -1 012 B.
+* Der groesste Teil ist die Umrechnung Ziffern <-> Sekunden mit `long`-Rechnung (*abgeleitet* aus der Quelle, nicht je Funktion gemessen).
+* **Quelldisketten des Gastbaus:** 448 und 447 von 450 Bloecken (Grenze in `tests/test_plus_selbstbau.py`); die naechste groessere Kernelaenderung braucht eine andere Aufteilung.
+* **`M8KBOOT`: Code genau an der Grenze (0580H), 0 B frei.**
+* Lagekontrolle `f8lage`: `KREG_PAD` 20 -> 28 (*berechnet* mit `gastbau.lage_kollision`); mit `plus-p5` ueberholt: 40 (*gemessen*, `kregress.md`, letzter Abschnitt).
+
+## 10d. Plan 51 P3: Festplatteneinheiten (2026-12-22, `plus-p3`)
+
+**Gemessen** (`gastbau.py bauen`, `work/gide/bau.log`; Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-p3`, 36 352 B, sha256 `7c42cdb3...`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-p3` | **36 042 B (8CCA)** | **CED8** | **6 042 B** |
+
+* Zuwachs gegen `plus-r3`: Text + Daten **+44 B**, BSS **+4 B** (`_rkmnt`).
+* **Quelldisketten des Gastbaus:** 449 und 447 von 450 Bloecken: die naechste Kernelaenderung (P5) braucht zuerst eine andere Aufteilung.
+* **`M8KBOOT`:** 1 B Code frei (Fehlertexte verdichtet, Wortlaut gleich).  `mutoscpa`: Segment 9400H bis A3CC, 52 B frei.  `M8KCFG.COM` genau 4 096 B.
+* Tabelle `M8KC` bei EB80: jetzt 40 von 128 B belegt.
+
+## 10e. Plan 51 P5: Wurzel auf der Festplatte (2026-12-22, `plus-p5`)
+
+**Gemessen** (Kernel `mutos-plus/disks/gebaut/mutos_1216.plus-p5`, 36 352 B, sha256 `a1f3d4c1...`):
+
+| Stand | Text + Daten | BSS-Ende | Reserve bis E672 |
+|---|---|---|---|
+| `plus-p5` | **36 146 B (8D32)** | **CF40** | **5 938 B** |
+
+* Zuwachs gegen `plus-p3`: Text + Daten **+104 B** (`swapcfg`), BSS unveraendert.
+* **Quelldisketten des Gastbaus:** jetzt drei, 395 / 257 / 400 von 450 Bloecken.
+* **Frei auf der U880-Seite:** `M8KBOOT` 5 B Code (nach der Versionspruefung vom selben Tag 1 B, vor dem Patch-Block 0 B); `mutoscpa` 9 B (Segment 9000H) und 3 B (9400H); `M8KCFG.COM` 44 B.

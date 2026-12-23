@@ -15,6 +15,11 @@
 ;     and with a mutos-plus kernel; the root disk's file system has at most 352 (type 2) or 1026 (type 3) blocks (type 1: 250).
 ;     M8KBOOT checks the kernel, M8KBOOT cannot check the disk (mutoscpa does).
 ; Plan 65 L2 (used length 51): 47 tty2 time constant of CTC 59H channel 1 (baud = 9600 / TC, only with the wire X8-X9), 48..50 tty2 WR3, WR4, WR5.
+; Plan 50: 51 bit 0 = the kernel uses the real time clock (asked last).  Not part of the used length (0 = off in every block).
+; Plan 51: 52..55 CP/A drive of MUTOS unit 4..7 (hard disk, 0..15 = A:..P:), 56..59 disk type of unit 4..7 (0 = no unit, 4 = GIDE
+;   drive; follows from the drive answer).  Not part of the used length (0 in every block).  A drive serves only one unit.
+; Plan 51 P5: 60 root unit: 0 = unit 2 (floppy), 4..7 = hard disk unit with a drive.  Asked after the hard disk units (2 is typed
+;   and shown for 0).
 ; Plan 54 K4 (used length 47): ready register bytes for mutoscpa.  40..42 printer WR3, WR4, WR5;  43 tty1 time constant of
 ;   CTC 5AH channel 2 (baud = 9600 / TC);  44..46 tty1 WR3, WR4, WR5.  The dialog shows and changes the settings inside them
 ;   (data bits: WR3 bits 7-6 and WR5 bits 6-5; parity: WR4 bits 1-0; stop bits: WR4 bits 3-2).
@@ -73,40 +78,31 @@ CLRLP:	LD	(HL),0
 	CALL	ASKDRV
 	CALL	ASKUNITS
 	CALL	ASKFMT		; plan 54a K6.6
+	CALL	ASKHD		; plan 51: hard disk units 4..7
+	CALL	ASKROOT		; plan 51 P5
 	CALL	ASKAUTO
 	CALL	ASKLINE		; plan 54 K4: printer and tty1
+	CALL	ASKCLK		; plan 50
 	LD	DE,T_SUM
 	CALL	PRTS
 	LD	DE,T_KRS
 	CALL	PRTS
 	LD	HL,REC+8
 	CALL	PRNAME
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	CRLF
 	LD	DE,T_DRS
 	CALL	PRTS
 	LD	A,(REC+30)
 	CALL	PRDRV
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	CRLF
 	LD	B,0			; units 0..3: drive
 SUMUN:	PUSH	BC
-	LD	DE,T_UNS
-	CALL	PRTS
-	POP	BC
-	PUSH	BC
 	LD	A,B
 	ADD	A,'0'
-	LD	E,A
-	CALL	PUTC
-	LD	DE,T_UNS2
-	CALL	PRTS
+	CALL	UNHDR
 	POP	BC
 	PUSH	BC
-	LD	C,B
-	LD	B,0
-	LD	HL,REC+31
-	ADD	HL,BC
+	CALL	DRVPTR
 	LD	A,(HL)
 	CALL	PRUDRV
 	LD	DE,T_FMS
@@ -116,33 +112,33 @@ SUMUN:	PUSH	BC
 	CALL	FMTPTR
 	LD	A,(HL)
 	CALL	PRFMT
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	CRLF
 	POP	BC
 	INC	B
 	LD	A,B
 	CP	4
 	JR	C,SUMUN
+	CALL	SUMHD		; plan 51
 	CALL	FMTHNT
 	LD	DE,T_AUS
 	CALL	PRTS
-	LD	DE,T_YES
 	LD	A,(REC+35)
-	OR	A
-	JR	NZ,SUMAU
-	LD	DE,T_NO
-SUMAU:	CALL	PRTS
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	SUMYN
+	CALL	SUMROOT		; plan 51 P5: on the same line (the summary must not grow: 24 line screen)
 	CALL	SUMLINE
+	LD	DE,T_CLS
+	CALL	PRTS
+	LD	A,(REC+51)
+	AND	1
+	CALL	SUMYN
+	CALL	CRLF
 	LD	DE,T_SAVE
 	CALL	PRTS
 	LD	C,1		; console input with echo
 	CALL	BDOS
 	AND	5FH
 	PUSH	AF
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	CRLF
 	POP	AF
 	CP	'Y'
 	LD	DE,T_NOSV
@@ -165,6 +161,18 @@ SUMAU:	CALL	PRTS
 	LD	DE,T_CERR
 	JP	Z,DIE
 	LD	DE,T_OK
+	JP	DIE		; print "SAVED" and warm boot (SUMYN below is a subroutine)
+SUMYN:	LD	DE,T_YES	; A <> 0: "Yes", else "No"
+	OR	A
+	JR	NZ,SY1
+	LD	DE,T_NO
+SY1:	JP	PRTS
+; --- shared tails (plan 51 P5: the program stays within 4 KB) ---------------------------------
+BRKGET:	LD	DE,T_BRK	; print "]: " and read the line
+	CALL	PRTS
+	JP	GETLIN
+CRLF:	LD	DE,T_CRLF
+	JP	PRTS
 ; --- DIE: print the text at DE, warm boot ---------------------------------------------------------
 DIE:	CALL	PRTS
 	JP	0
@@ -219,8 +227,7 @@ GETLIN:	LD	A,40
 	LD	DE,INBUF
 	LD	C,10
 	CALL	BDOS
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	CRLF
 	LD	A,(INBUF+1)
 	LD	E,A
 	LD	D,0
@@ -235,9 +242,7 @@ ANAGN:	LD	DE,(PRM)
 	CALL	PRTS
 	LD	HL,(TGT)
 	CALL	PRNAME
-	LD	DE,T_BRK
-	CALL	PRTS
-	CALL	GETLIN
+	CALL	BRKGET
 	OR	A
 	RET	Z
 	CALL	PARSEN
@@ -255,9 +260,7 @@ ASKDRV:	LD	DE,T_DRV
 	CALL	PRTS
 	LD	A,(REC+30)
 	CALL	PRDRV
-	LD	DE,T_BRK
-	CALL	PRTS
-	CALL	GETLIN
+	CALL	BRKGET
 	OR	A
 	RET	Z
 	LD	A,(INBUF+2)
@@ -265,24 +268,14 @@ ASKDRV:	LD	DE,T_DRV
 	JR	NZ,AD1
 	XOR	A
 	JR	AD3
-AD1:	CP	'a'
-	JR	C,AD2
-	CP	'z'+1
-	JR	NC,ADBAD
-	AND	5FH
-AD2:	CP	'A'
+AD1:	AND	5FH		; upper case
+	CP	'A'
 	JR	C,ADBAD
 	CP	'P'+1
 	JR	NC,ADBAD
 	SUB	40H		; 'A' -> 1
 AD3:	LD	C,A
-	LD	HL,INBUF+3
-	LD	A,(HL)
-	CP	':'
-	JR	NZ,AD4
-	INC	HL
-	LD	A,(HL)
-AD4:	OR	A
+	CALL	COLON
 	JR	NZ,ADBAD
 	LD	A,C
 	LD	(REC+30),A
@@ -290,6 +283,15 @@ AD4:	OR	A
 ADBAD:	LD	DE,T_BADD
 	CALL	PRTS
 	JR	ASKDRV
+; --- COLON: Z = nothing behind the drive letter but an optional ':' ------------------------------------
+COLON:	LD	HL,INBUF+3
+	LD	A,(HL)
+	CP	':'
+	JR	NZ,COL1
+	INC	HL
+	LD	A,(HL)
+COL1:	OR	A
+	RET
 ; --- UPGRADE: older block: missing fields := defaults (31..39 if length < 40, 40..46 if < 47, 47..50 if < 51), used length := 51 ---
 UPGRADE:
 	LD	A,(REC+7)
@@ -325,15 +327,10 @@ AUNEXT:	PUSH	BC
 	CALL	PRTS
 	POP	BC
 	PUSH	BC
-	LD	C,B
-	LD	B,0
-	LD	HL,REC+31
-	ADD	HL,BC
+	CALL	DRVPTR
 	LD	A,(HL)
 	CALL	PRUDRV
-	LD	DE,T_BRK
-	CALL	PRTS
-	CALL	GETLIN
+	CALL	BRKGET
 	OR	A
 	JR	Z,AUKEEP
 	LD	A,(INBUF+2)
@@ -341,32 +338,19 @@ AUNEXT:	PUSH	BC
 	JR	NZ,AU1
 	LD	A,0FFH
 	JR	AU3
-AU1:	CP	'a'
-	JR	C,AU2
-	CP	'z'+1
-	JR	NC,AUBAD
-	AND	5FH
-AU2:	CP	'A'
+AU1:	AND	5FH		; upper case
+	CP	'A'
 	JR	C,AUBAD
 	CP	'D'+1
 	JR	NC,AUBAD
 	SUB	'A'		; A: -> 0
 AU3:	LD	C,A
-	LD	HL,INBUF+3
-	LD	A,(HL)
-	CP	':'
-	JR	NZ,AU4
-	INC	HL
-	LD	A,(HL)
-AU4:	OR	A
+	CALL	COLON
 	JR	NZ,AUBAD
 	LD	A,C
 	POP	BC
 	PUSH	BC
-	LD	C,B
-	LD	B,0
-	LD	HL,REC+31
-	ADD	HL,BC
+	CALL	DRVPTR		; keeps A
 	LD	(HL),A
 AUKEEP:	POP	BC
 	INC	B
@@ -406,6 +390,216 @@ DUPHIT:	POP	BC
 	POP	HL
 	OR	0FFH
 	RET
+; --- ASKHD: CP/A drive of the hard disk units 4..7 (plan 51): A..P = drive (type 4), '-' or '*' = no unit, Return keeps.  A drive
+; used twice (also by a unit 0..3) is refused and all four are asked again. ---------------------------------------------------
+ASKHD:
+	LD	B,0
+AHNEXT:	PUSH	BC
+	LD	A,B
+	ADD	A,'4'
+	LD	(T_HDQ+5),A
+	LD	DE,T_HDQ
+	CALL	PRTS
+	POP	BC
+	PUSH	BC
+	CALL	HDPR
+	CALL	BRKGET
+	POP	BC
+	OR	A
+	JR	Z,AHKEEP
+	LD	A,(INBUF+2)
+	CP	'-'
+	JR	Z,AHNONE
+	CP	'*'
+	JR	Z,AHNONE
+	AND	5FH		; upper case
+	CP	'A'
+	JR	C,AHBAD
+	CP	'P'+1
+	JR	NC,AHBAD
+	SUB	'A'
+	LD	C,A		; C = drive
+	CALL	COLON
+	JR	NZ,AHBAD
+	LD	A,4		; type 4 follows from the drive
+	JR	AHSET
+AHNONE:	LD	A,(INBUF+3)
+	OR	A
+	JR	NZ,AHBAD
+	LD	C,0
+	XOR	A
+AHSET:	CALL	HDPTR		; keeps A, C
+	LD	(HL),C
+	LD	DE,4
+	ADD	HL,DE
+	LD	(HL),A
+AHKEEP:	INC	B
+	LD	A,B
+	CP	4
+	JR	C,AHNEXT
+	CALL	DUPHD		; Z = no drive twice
+	RET	Z
+	LD	DE,T_DUP
+	CALL	PRTS
+	JR	ASKHD
+AHBAD:	LD	DE,T_BADH
+	PUSH	BC
+	CALL	PRTS
+	POP	BC
+	JR	AHNEXT
+; --- HDPTR: B = hard disk index 0..3 -> HL = its drive byte in REC (the type is 4 bytes behind); A, BC kept ------------
+HDPTR:	LD	HL,REC+52
+	LD	E,B
+	LD	D,0
+	ADD	HL,DE
+	RET
+; --- HDPR: print the drive of hard disk index B, '-' for no unit ---------------------------------------------------------
+HDPR:	CALL	HDPTR
+	PUSH	HL
+	LD	DE,4
+	ADD	HL,DE
+	LD	A,(HL)
+	POP	HL
+	LD	E,'-'
+	OR	A
+	JP	Z,PUTC
+	LD	A,(HL)
+	ADD	A,'A'
+	LD	E,A
+	JP	PUTC
+; --- DUPHD: Z = no drive of a hard disk unit is used by another unit 0..7 ----------------------------------------------------
+DUPHD:	LD	B,0
+DH1:	CALL	HDPTR
+	LD	DE,4
+	ADD	HL,DE
+	LD	A,(HL)
+	OR	A
+	JR	Z,DHNEXT	; no unit
+	CALL	HDPTR
+	LD	C,(HL)		; C = drive of unit 4+B
+	LD	HL,REC+31
+	LD	D,4
+DH2:	LD	A,(HL)		; units 0..3 (0FFH = ask: no match)
+	CP	C
+	JR	Z,DHHIT
+	INC	HL
+	DEC	D
+	JR	NZ,DH2
+	LD	D,B		; units 4..(4+B-1)
+	LD	HL,REC+52
+DH3:	LD	A,D
+	OR	A
+	JR	Z,DHNEXT
+	LD	A,(HL)
+	CP	C
+	JR	NZ,DH4
+	PUSH	HL
+	INC	HL		; type of that unit: 4 bytes behind
+	INC	HL
+	INC	HL
+	INC	HL
+	LD	A,(HL)
+	OR	A
+	POP	HL
+	JR	NZ,DHHIT
+DH4:	INC	HL
+	DEC	D
+	JR	DH3
+DHNEXT:	INC	B
+	LD	A,B
+	CP	4
+	JR	C,DH1
+	XOR	A
+	RET
+DHHIT:	OR	0FFH
+	RET
+; --- ASKROOT: root unit (byte 60): 2 = floppy (stored 0), 4..7 = a hard disk unit that exists; Return keeps.  The value (typed or
+; kept) is checked against the types of the units. ----------------------------------------------------------------------------
+ASKROOT:
+	LD	DE,T_RTQ
+	CALL	PRTS
+	CALL	ROOTPR
+	CALL	BRKGET		; A = length
+	OR	A
+	JR	NZ,ARTYP
+	LD	A,(REC+60)	; Return: check the old value, too
+	JR	ARCHK
+ARTYP:	CP	1		; exactly one character
+	JR	NZ,ARBAD
+	LD	A,(INBUF+2)
+	SUB	'0'
+	CP	2
+	JR	NZ,ARCHK
+	XOR	A
+ARCHK:	OR	A
+	JR	Z,ARSET
+	LD	C,A
+	SUB	4
+	CP	4
+	JR	NC,ARBAD
+	LD	B,A
+	CALL	HDPTR
+	LD	DE,4
+	ADD	HL,DE
+	LD	A,(HL)
+	OR	A
+	JR	Z,ARBAD		; no such unit
+	LD	A,C
+ARSET:	LD	(REC+60),A
+	RET
+ARBAD:	LD	DE,T_BADR
+	CALL	PRTS
+	JR	ASKROOT
+; --- ROOTPR: print the root unit of the block (0 = unit 2) ---------------------------------------------------------------------
+ROOTPR:	LD	A,(REC+60)
+	OR	A
+	JR	NZ,RP1
+	LD	A,2
+RP1:	ADD	A,'0'
+	LD	E,A
+	JP	PUTC
+SUMROOT:
+	LD	DE,T_RTS
+	CALL	PRTS
+	CALL	ROOTPR
+	JP	CRLF
+; --- UNHDR: "  Unit n drive  : " with the digit A ------------------------------------------------------------------------------
+UNHDR:	PUSH	AF
+	LD	DE,T_UNS
+	CALL	PRTS
+	POP	AF
+	LD	E,A
+	CALL	PUTC
+	LD	DE,T_UNS2
+	JP	PRTS
+; --- SUMHD: summary lines of the units 4..7 ------------------------------------------------------------------------------------
+SUMHD:	LD	B,0
+SH1:	PUSH	BC
+	LD	A,B
+	ADD	A,'4'
+	CALL	UNHDR
+	POP	BC
+	PUSH	BC
+	CALL	HDPR
+	POP	BC
+	PUSH	BC
+	CALL	HDPTR
+	LD	DE,4
+	ADD	HL,DE
+	LD	A,(HL)
+	OR	A
+	JR	Z,SH2
+	LD	DE,T_FMS
+	CALL	PRTS
+	LD	E,'4'
+	CALL	PUTC
+SH2:	CALL	CRLF
+	POP	BC
+	INC	B
+	LD	A,B
+	CP	4
+	JR	C,SH1
+	RET
 ; --- ASKFMT: disk type of every unit; Return keeps.  The value (typed or kept) is checked: 1..3. -----------------------
 ASKFMT:
 	LD	B,0
@@ -420,9 +614,7 @@ AFNEXT:	PUSH	BC
 	CALL	FMTPTR
 	LD	A,(HL)
 	CALL	PRFMT
-	LD	DE,T_BRK
-	CALL	PRTS
-	CALL	GETLIN		; A = length
+	CALL	BRKGET		; A = length
 	POP	BC
 	PUSH	BC
 	CALL	FMTPTR		; keeps A
@@ -449,9 +641,12 @@ AFBAD:	LD	DE,T_BADF
 	CALL	PRTS
 	POP	BC
 	JR	AFNEXT
+; --- DRVPTR: B = unit 0..3 -> HL = its drive byte in REC; A and BC are kept ------------------------------
+DRVPTR:	LD	HL,REC+31
+	JR	FMP1
 ; --- FMTPTR: B = unit -> HL = its disk type byte in REC; A and BC are kept -----------------------------------------------
 FMTPTR:	LD	HL,REC+36
-	LD	E,B
+FMP1:	LD	E,B
 	LD	D,0
 	ADD	HL,DE
 	RET
@@ -492,28 +687,53 @@ ASKAUTO:
 	JR	Z,AA1
 	LD	E,'Y'
 AA1:	CALL	PUTC
-	LD	DE,T_BRK
-	CALL	PRTS
-	CALL	GETLIN
+	CALL	BRKGET
 	OR	A
 	RET	Z
-	LD	A,(INBUF+3)
-	OR	A
+	CALL	YESNO
 	JR	NZ,AABAD
-	LD	A,(INBUF+2)
-	AND	5FH
-	CP	'Y'
-	JR	NZ,AA2
-	LD	A,1
-	JR	AA3
-AA2:	CP	'N'
-	JR	NZ,AABAD
-	XOR	A
-AA3:	LD	(REC+35),A
+	LD	A,B
+	LD	(REC+35),A
 	RET
 AABAD:	LD	DE,T_BADA
 	CALL	PRTS
 	JR	ASKAUTO
+; --- YESNO: Z = the line is one Y or N; B = 1 (yes) or 0 -----------------------------------------------
+YESNO:	LD	A,(INBUF+3)
+	OR	A
+	RET	NZ
+	LD	A,(INBUF+2)
+	AND	5FH
+	LD	B,1
+	CP	'Y'
+	RET	Z
+	DEC	B
+	CP	'N'
+	RET
+; --- ASKCLK: real time clock Y/N (bit 0 of byte 51, plan 50); Return keeps ---------------------------------------
+ASKCLK:
+	LD	DE,T_CLQ
+	CALL	PRTS
+	LD	A,(REC+51)
+	AND	1
+	LD	E,'N'
+	JR	Z,AC51A
+	LD	E,'Y'
+AC51A:	CALL	PUTC
+	CALL	BRKGET
+	OR	A
+	RET	Z
+	CALL	YESNO
+	JR	NZ,AC51BD
+	LD	HL,REC+51
+	RES	0,(HL)
+	DEC	B
+	RET	NZ
+	SET	0,(HL)
+	RET
+AC51BD:	LD	DE,T_BADA
+	CALL	PRTS
+	JR	ASKCLK
 ; --- ASKLINE / SUMLINE: the six line settings of plan 54 K4, one entry of LINTAB each ---------------------------------
 ASKLINE:
 	LD	HL,LINTAB
@@ -555,27 +775,36 @@ SLNEXT:	PUSH	BC
 	LD	(TGT),BC
 	CALL	PRTS
 	CALL	PRCUR
-	LD	DE,T_CRLF
-	CALL	PRTS
+	CALL	CRLF
 	POP	HL
 	POP	BC
 	DJNZ	SLNEXT
 	RET
 ; A setting descriptor: block offset 1, mask 1, block offset 2, mask 2, then the choices: name, 0, value 1, value 2;
-; a 0 ends the list.  A choice is current if (REC[offset 1] AND mask 1) = value 1; selecting it replaces the masked bits
+; a 0 ends the list.  0FFH, address instead of the list = the list of another setting.  A choice is current if (REC[offset 1] AND mask 1) = value 1; selecting it replaces the masked bits
 ; of both bytes (a setting with only one byte has mask 2 = 0, value 2 = 0).
+; --- CHOICES: HL = list of a descriptor -> follow the 0FFH link ------------------------------------------------------
+CHOICES:
+	LD	A,(HL)
+	INC	A
+	RET	NZ
+	INC	HL
+	LD	A,(HL)
+	INC	HL
+	LD	H,(HL)
+	LD	L,A
+	RET
 ; --- ASKCH: (PRM) = prompt, (TGT) = descriptor; Return keeps; an answer that is no choice is asked again ----------------
 ASKCH:	LD	DE,(PRM)
 	CALL	PRTS
 	CALL	PRCUR
-	LD	DE,T_BRK
-	CALL	PRTS
-	CALL	GETLIN
+	CALL	BRKGET
 	OR	A
 	RET	Z
 	LD	HL,(TGT)
 	LD	DE,4
-	ADD	HL,DE		; first choice
+	ADD	HL,DE
+	CALL	CHOICES		; first choice
 ACLP:	LD	A,(HL)
 	OR	A
 	JR	Z,ACBAD
@@ -638,6 +867,7 @@ PRCUR:	LD	HL,(TGT)
 	INC	HL		; first choice
 	INC	HL
 	INC	HL
+	CALL	CHOICES
 PCLP:	LD	A,(HL)
 	OR	A
 	LD	E,'?'
@@ -833,6 +1063,16 @@ T_BADU:	DEFM	'Invalid drive (use A..D or *)'
 	DEFB	13,10,'$'
 T_DUP:	DEFM	'A drive may serve only one unit: asked again'
 	DEFB	13,10,'$'
+T_HDQ:	DEFM	'Unit n hard disk drive (A-P, - = none) ['
+	DEFB	'$'
+T_BADH:	DEFM	'Invalid drive (use A..P or -)'
+	DEFB	13,10,'$'
+T_RTQ:	DEFM	'Root unit (2 = floppy, 4-7) ['
+	DEFB	'$'
+T_BADR:	DEFM	'Invalid root unit'
+	DEFB	13,10,'$'
+T_RTS:	DEFM	'  Root unit   : '
+	DEFB	'$'
 T_FMQ:	DEFM	'Unit n type (1 = 26x128, 2 = 8x512, 3 = WEGA 9x512 720K) ['
 	DEFB	'$'
 T_BADF:	DEFM	'Invalid type (use 1, 2 or 3)'
@@ -854,6 +1094,10 @@ T_FMR:	DEFM	'Unit 2 is the root disk: type 3 needs a mutos-plus kernel (capabili
 	DEFM	'      and a root disk with a file system of at most 1026 blocks.'
 	DEFB	13,10,'$'
 T_AUQ:	DEFM	'Autostart without the operator mask (Y/N) ['
+	DEFB	'$'
+T_CLQ:	DEFM	'Use the real time clock (Y/N) ['
+	DEFB	'$'
+T_CLS:	DEFM	'  RTC clock   : '
 	DEFB	'$'
 T_BADA:	DEFM	'Invalid answer (use Y or N)'
 	DEFB	13,10,'$'
@@ -888,29 +1132,18 @@ D_PBIT:	DEFB	42,60H,40,0C0H
 	DEFB	'8',0,60H,0C0H
 	DEFB	0
 D_TBIT:	DEFB	46,60H,44,0C0H
-	DEFB	'7',0,20H,40H
-	DEFB	'8',0,60H,0C0H
-	DEFB	0
+	DEFB	0FFH
+	DEFW	D_PBIT+4
 ; parity: WR4 D0 = enable, D1 = even
 D_UBIT:	DEFB	50,60H,48,0C0H	; tty2: WR5 (50) and WR3 (48)
-	DEFB	'7',0,20H,40H
-	DEFB	'8',0,60H,0C0H
-	DEFB	0
+	DEFB	0FFH
+	DEFW	D_PBIT+4
 D_UPAR:	DEFB	49,03H,49,0		; tty2: WR4 (49)
-	DEFB	'N',0,0,0
-	DEFB	'O',0,01H,0
-	DEFB	'E',0,03H,0
-	DEFB	0
+	DEFB	0FFH
+	DEFW	D_PPAR+4
 D_UBD:	DEFB	47,0FFH,47,0		; tty2 time constant of CTC 59H channel 1 (effective only with the wire X8-X9)
-	DEFB	'9600',0,1,0
-	DEFB	'4800',0,2,0
-	DEFB	'2400',0,4,0
-	DEFB	'1200',0,8,0
-	DEFB	'600',0,16,0
-	DEFB	'300',0,32,0
-	DEFB	'150',0,64,0
-	DEFB	'75',0,128,0
-	DEFB	0
+	DEFB	0FFH
+	DEFW	D_TBD+4
 D_PPAR:	DEFB	41,03H,41,0
 	DEFB	'N',0,0,0
 	DEFB	'O',0,01H,0
@@ -923,10 +1156,8 @@ D_THS:	DEFB	44,20H,46,82H
 	DEFB	'R',0,20H,82H
 	DEFB	0
 D_TPAR:	DEFB	45,03H,45,0
-	DEFB	'N',0,0,0
-	DEFB	'O',0,01H,0
-	DEFB	'E',0,03H,0
-	DEFB	0
+	DEFB	0FFH
+	DEFW	D_PPAR+4
 ; stop bits: WR4 D3-D2 (01 = 1, 11 = 2)
 D_PSTP:	DEFB	41,0CH,41,0
 	DEFB	'1',0,04H,0
@@ -997,10 +1228,11 @@ T_CRLF:	DEFB	13,10,'$'
 TGT:	DEFW	0
 PRM:	DEFW	0
 EXTF:	DEFB	0
-TMPNM:	DEFS	11
-INBUF:	DEFS	43
-REC:	DEFS	128
-FCBB:	DEFS	36
-	DEFS	64
-STK:	DEFB	0
+; buffers and stack lie behind the file (plan 51: they are not stored, M8KCFG.COM stays within 4 KB)
+BUFS:
+TMPNM	EQU	BUFS		; 11 bytes
+INBUF	EQU	BUFS+11		; 43
+REC	EQU	BUFS+54		; 128: the patch block
+FCBB	EQU	BUFS+182	; 36
+STK	EQU	BUFS+282	; 64 bytes of stack below
 	END	START

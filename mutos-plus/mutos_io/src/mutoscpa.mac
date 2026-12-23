@@ -490,12 +490,14 @@ PL_ABMELDEN:
 SWPLO1	EQU	250
 SWPLO2	EQU	352
 SWPLO3	EQU	1026
+SWPLO4	EQU	13952		; hard disk root (plan 51 P5): 16000 blocks, 2048 of them swap
 WURZEL_PRUEFEN:
 	LD A,0C9H		; RET: PLATTE comes back here instead of the main loop
 	LD (PL_ENDE),A
 WP_NEU:
 	LD IX,DCB0		; a request like one of the kernel: read 512 bytes of block 1, unit 2
-	LD (IX+7),02H
+	CALL WP_EINH		; the root unit: 2, or the hard disk unit of the patch block (plan 51 P5)
+	LD (IX+7),A
 	LD (IX+8),00H
 	LD (IX+14),02H
 	LD (IX+15),00H
@@ -535,26 +537,14 @@ WP_NEU:
 	SBC HL,BC
 	EX DE,HL
 	JR NC,WP_SCHLECHT	; s_isize >= s_fsize
-	LD HL,SWPLO1
-	LD A,(CFGTAB+17)	; plan 54c K9.4: 0 = the swap area of the kernel is not moved (original kernel, not patched): 250
-	OR A
-	JR Z,WP_GRENZE
-	LD A,(CFGTAB+7)		; disk type of unit 2 (1..3)
-	DEC A
-	JR Z,WP_GRENZE
-	LD HL,SWPLO2
-	DEC A
-	JR Z,WP_GRENZE
-	LD HL,SWPLO3
-WP_GRENZE:
+	CALL WP_LIMIT		; HL = first block of the swap area
 	OR A
 	SBC HL,BC
 	JR C,WP_GROSS
 	LD A,0C3H		; JP ENDE_WIEDER again
 	LD (PL_ENDE),A
 	CALL PL_ABMELDEN	; V_UNIT = 2: the first access of the kernel logs the disk in again
-	LD HL,T_WP_HINWEIS
-	JP PUTS
+	JP WP_HINWEIS
 WP_GROSS:
 	LD HL,T_WP_SWAP
 WP_SCHLECHT:
@@ -563,17 +553,32 @@ WP_SCHLECHT:
 	CALL PUTS
 	POP HL
 	CALL PUTS
-	LD A,(TAB_RK_LAUFWERK+2)
-	ADD A,'A'
-	LD (T_WP_LW),A
-	LD HL,T_WP_WECHSEL
-	CALL PUTS
+	CALL WP_FRAGE		; which drive (floppy: change the disk; hard disk: only try again)
 	CALL SIGNALTON
 	CALL KBD_FLUSH		; only a key typed from now on counts
 WP_TASTE:
 	CALL GETC
 	JR Z,WP_TASTE
 	JP WP_NEU
+; plan 51 P5: the request behind the reason.  A hard disk cannot be changed: it only names the drive.
+WP_FRAGE:
+	LD A,(CFGTAB+30)
+	OR A
+	JR NZ,WP_FHD
+	LD A,(TAB_RK_LAUFWERK+2)
+	ADD A,'A'
+	LD (T_WP_LW),A
+	LD HL,T_WP_WECHSEL
+	JP PUTS
+WP_FHD:	LD E,A
+	LD D,00H
+	LD HL,TAB_RK_CPA		; units 4..7 index TAB_RK_CPA directly
+	ADD HL,DE
+	LD A,(HL)
+	ADD A,'A'
+	LD (T_WP_PLW),A
+	LD HL,T_WP_PLATTE
+	JP PUTS
 ; texts (length byte first, PUTS)
 T_WP_KOPF:
 	DB	T_WP_LESEN-T_WP_KOPF-1
@@ -802,7 +807,103 @@ IA_ZAEHLER:
 	CALL REGS_HOLEN
 	EI
 	RETI
-	FILLFF	135
+; ---- plan 51: hard disk units 4..7 (from PLATTE after SELDSK and the DPB; E = SPT, HL = DPB+13) and the helpers
+; of both record loops.  They lie in the former filler so that the addresses behind (CFGTAB) stay.
+HD_BLOCKS	EQU	16000		; blocks of a GIDE drive: 500 tracks of 128 records of 128 bytes
+PL_HD:
+	LD A,E
+	CP 128
+	JP NZ,PL_FEHLER		; not a hard disk (a floppy)
+	LD A,(HL)
+	INC HL
+	OR (HL)
+	JP NZ,PL_FEHLER		; OFF not 0: the drive with the CP/A system tracks
+	LD HL,(V_BN)
+	LD DE,HD_BLOCKS
+	OR A
+	SBC HL,DE
+	JP NC,PL_FEHLER		; bn >= 16000
+	LD HL,(V_BN)
+	ADD HL,HL
+	ADD HL,HL
+	LD (V_L),HL		; l = 4*bn (< 64000)
+	LD A,(V_NREC)
+	LD E,A
+	LD D,00H
+	ADD HL,DE
+	LD DE,4*HD_BLOCKS+1
+	OR A
+	SBC HL,DE
+	JP NC,PL_FEHLER		; the request reaches behind the last block
+	XOR A
+	LD (V_K),A
+HD_LOOP:
+	LD A,(V_NREC)
+	OR A
+	JP Z,PL_GUT
+	LD HL,(V_L)
+	ADD HL,HL		; track = l div 128 = high byte of 2*l, bit 8 in carry
+	LD C,H
+	LD A,00H
+	ADC A,A
+	LD B,A
+	CALL B_SETTRK
+	LD A,(V_L)
+	AND 7FH			; sector = l mod 128, 0 based
+	LD C,A
+	LD B,00H
+	CALL B_SETSEC
+	CALL PL_XFER
+	OR A
+	JP NZ,PL_IOFEHL
+	LD HL,(V_L)
+	INC HL
+	LD (V_L),HL
+	CALL PL_NAECHST
+	JR HD_LOOP
+; PL_XFER: SETDMA to V_DMA, then READ or WRITE (V_CMD); A = BIOS result
+PL_XFER:
+	LD BC,(V_DMA)
+	CALL B_SETDMA
+	LD A,(V_CMD)
+	CP 01H
+	JR Z,PX_WRITE
+	CALL B_READ
+	RET
+PX_WRITE:
+	LD C,01H		; WRITE type: 1 = write through now, 0 = may be deferred by the BIOS blocking
+	LD A,(V_K)
+	CP 03H
+	JR Z,PX_WRC		; last record of a block
+	LD A,(V_NREC)
+	CP 01H
+	JR Z,PX_WRC		; last record of the request
+	LD C,00H
+PX_WRC:
+	CALL B_WRITE
+	RET
+; PL_NAECHST: DMA + 128, record in the block + 1, record count - 1
+PL_NAECHST:
+	LD HL,(V_DMA)
+	LD DE,0080H
+	ADD HL,DE
+	LD (V_DMA),HL
+	LD A,(V_K)
+	INC A
+	AND 03H
+	LD (V_K),A
+	LD HL,V_NREC
+	DEC (HL)
+	RET
+; PL_FMTQ: no formatting of a hard disk
+PL_FMTQ:
+	LD A,(V_UNIT)
+	CP 04H
+	JP NC,PL_FEHLER
+	JP FMT_CMD
+V_L:
+	DW	0000H			; record number of the hard disk loop
+	FILLFF	6		; the rest of the former 135 bytes: CFGTAB stays at A286H
 ; --- Klassen-Verwaltung ----------------------------------------------------
 ; V_KLASSE zaehlt 0,2,4,6,8 (je 4 Byte Beschreiber); V_AKTUELL zeigt auf KLASSEN+...
 KLASSE_WEITER:
@@ -1087,7 +1188,13 @@ T_WP_HINWEIS:
 	DB	'Do not remove the root disk while MUTOS runs:',0DH,0AH
 	DB	'swapping would destroy the file system of another disk.',0DH,0AH
 T_WP_HINWEIS_E:
-	FILLFF	139-(T_WP_HINWEIS_E-T_WP_HINWEIS)
+T_WP_PLATTE:
+	DB	T_WP_PLATTE_E-T_WP_PLATTE-1
+	DB	0DH,0AH,'Check drive '
+T_WP_PLW:
+	DB	'F:, press a key.',0DH,0AH
+T_WP_PLATTE_E:
+	FILLFF	139-(T_WP_PLATTE_E-T_WP_HINWEIS)
 ; --- DISK (class 0): synchronous through the CP/A BIOS (plan 48 C3.3, doc/plus/cpa/c3_3_platte.md) ------
 ; The Z8000 asks for `count` bytes (IX+14 = high byte, IX+15 = low byte, a multiple of 128) of kernel
 ; block `bn` (IX+18 = high, IX+19 = low) of unit IX+7 (0..7), command IX+8 and 7FH = 1 write, else read;
@@ -1105,7 +1212,9 @@ T_WP_HINWEIS_E:
 ; Result as in the UDOS version: IX+9 = 1 (good) or C0H (error, bit 6 set), IX+14/15 = transferred count.
 ; The BIOS may change IX: all message fields are copied to V_* first, IX := DCB0 again at the end.
 ; Unit -> CP/A drive: TAB_RK_LAUFWERK (mask: unit -> floppy 0..3) then TAB_RK_CPA[floppy]; units 4..7 index
-; TAB_RK_CPA directly (FFH = no drive; plans 49/51 enter their drives there).
+; TAB_RK_CPA directly (FFH = no drive).  Plan 51: units 4..7 are GIDE hard disks (disk type 4), CFG_START copies their CP/A
+; drives from CFGTAB+22..25; they have a path of their own (PL_HD): SPT 128 and OFF 0 (the CP/A system drive has OFF 2),
+; 16000 blocks, record l = 4*bn + j on BIOS track l div 128, sector l mod 128, no formatting.
 PLATTE:
 	CALL RTS_AUS		; plan 65 L4: the BIOS disk transfer blocks the interrupts (SIO overrun): ask the peer to pause (RTS/CTS lines only)
 	CALL TASTE_ZWISCHEN	; also before the transfer (the Z8000 has just posted the request and waits)
@@ -1153,7 +1262,7 @@ PL_INDEX:
 	LD (V_CPA),A
 	LD A,(V_CMD)
 	CP 02H
-	JP Z,FMT_CMD		; plan 57 F3: direction byte 2 = format a track
+	JP Z,PL_FMTQ		; plan 57 F3: direction byte 2 = format a track
 	CALL PL_SUPER		; read of the super block: log in again
 ; log in: first access after the mask, a super block read or an error E bit 0 = 0 (format detection), else E = 1
 	LD A,(V_UNIT)
@@ -1199,6 +1308,9 @@ PL_SELDSK:
 	LD A,D
 	OR A
 	JP NZ,PL_FEHLER
+	LD A,(V_UNIT)
+	CP 04H
+	JP NC,PL_HD		; plan 51: hard disk
 	LD A,E
 	LD B,26
 	CP 26
@@ -1274,38 +1386,12 @@ PL_LOOP:
 	CALL PL_RECORD		; C = BIOS record number
 	LD B,00H
 	CALL B_SETSEC
-	LD BC,(V_DMA)
-	CALL B_SETDMA
-	LD A,(V_CMD)
-	CP 01H
-	JR Z,PL_WRITE
-	CALL B_READ
-	JR PL_ERG
-PL_WRITE:
-	LD C,01H		; WRITE type: 1 = write through now, 0 = may be deferred by the BIOS blocking
-	LD A,(V_K)
-	CP 03H
-	JR Z,PL_WRC		; last record of a block
-	LD A,(V_NREC)
-	CP 01H
-	JR Z,PL_WRC		; last record of the request
-	LD C,00H
-PL_WRC:
-	CALL B_WRITE
+	CALL PL_XFER
 PL_ERG:
 	OR A
 	JP NZ,PL_IOFEHL
 ; next record: DMA + 128, pos + 1 (at PERTRK: next track, skew + 6 mod 26), k + 1, count - 1
-	LD HL,(V_DMA)
-	LD DE,0080H
-	ADD HL,DE
-	LD (V_DMA),HL
-	LD A,(V_K)
-	INC A
-	AND 03H
-	LD (V_K),A
-	LD HL,V_NREC
-	DEC (HL)
+	CALL PL_NAECHST
 	LD A,(V_POS)
 	INC A
 	LD HL,V_PERTRK
@@ -2491,7 +2577,11 @@ PRN_CONTIN:
 ;   plan 65 L2, copied by M8KBOOT from the block bytes 47..50 (length >= 51), else the defaults of the image:
 ;   +18     tty2 (SIO A33 B): time constant of CTC 59H channel 1 (baud = 9600 / TC; only with the wire X8-X9)
 ;   +19..21 tty2: WR3, WR4, WR5
-;   +22..31 reserved
+;   plan 51, set by M8KBOOT (patch block bytes 52..59): CP/A drive of the hard disk units
+;   +22..25 MUTOS unit 4..7: 0..15 = A:..P:, 0FFH = no such unit (default)
+;   +26..29 reserved (M8KBOOT copies the types of unit 4..7 here, unused)
+;   +30     plan 51 P5: root unit, 0 = unit 2 (default), 4..7 = hard disk unit (patch block byte 60)
+;   +31     reserved
 CFGTAB:
 	DB	0FFH,0FFH,0FFH,0FFH
 	DB	00H
@@ -2500,7 +2590,8 @@ CFGTAB:
 	DB	01H,41H,45H,28H		; tty1: 9600 baud, 7 bit, odd parity, 1 stop bit
 	DB	00H,00H			; +16, +17: set by M8KBOOT (see above)
 	DB	01H,41H,45H,28H		; +18..21 tty2 (plan 65 L2): time constant of CTC 59H, WR3, WR4, WR5 (as tty1)
-	REPT	10
+	DB	0FFH,0FFH,0FFH,0FFH	; +22..25 (plan 51): no hard disk
+	REPT	6
 	DB	00H
 	ENDM
 V_SPERRE:
@@ -2513,6 +2604,10 @@ V_VORSCHLAG:
 ; fixed: unit n -> drive n, as before).  Result also in V_EINGABE/V_VORSCHLAG and in the digits of the mask lines.
 ; Out: A = 0 mask with the free units, 1 autostart (no mask), 2 every unit fixed (mask shows only the 'ready (r)' line).
 CFG_START:
+	LD HL,CFGTAB+22		; plan 51: CP/A drives of the hard disk units 4..7
+	LD DE,TAB_RK_CPA+4
+	LD BC,0004H
+	LDIR
 	LD HL,V_SPERRE
 	LD DE,V_SPERRE+1
 	LD BC,0003H
@@ -2701,6 +2796,38 @@ CZ_LOOP:
 	INC HL
 	DJNZ CZ_LOOP
 	RET
+; plan 51 P5: parts of WURZEL_PRUEFEN (segment 9000H is full).  CFGTAB+30 = root unit: 0 = unit 2, 4..7 = hard disk.
+WP_EINH:
+	LD A,(CFGTAB+30)
+	OR A
+	RET NZ
+	LD A,02H
+	RET
+; WP_LIMIT: HL := first block of the swap area of the root (the file system must end there).  BC kept.
+WP_LIMIT:
+	LD HL,SWPLO4		; hard disk (M8KBOOT releases it only to a kernel that moves its swap area)
+	LD A,(CFGTAB+30)
+	OR A
+	RET NZ
+	LD HL,SWPLO1
+	LD A,(CFGTAB+17)	; plan 54c K9.4: 0 = the swap area of the kernel is not moved (original kernel, not patched): 250
+	OR A
+	RET Z
+	LD A,(CFGTAB+7)		; disk type of unit 2 (1..3)
+	DEC A
+	RET Z
+	LD HL,SWPLO2
+	DEC A
+	RET Z
+	LD HL,SWPLO3
+	RET
+; WP_HINWEIS: the notice not to remove the root disk (not for a hard disk)
+WP_HINWEIS:
+	LD A,(CFGTAB+30)
+	OR A
+	RET NZ
+	LD HL,T_WP_HINWEIS
+	JP PUTS
 SEG9400E:
 	REPT	(100H-(($-SEG9400) AND 0FFH)) AND 0FFH
 	DB	0FFH
@@ -2775,7 +2902,7 @@ TAB_KL3:
 	DW	DCB2
 	DW	ROH
 	DW	DCB2
-	DW	IGNORIEREN
+	DW	UHR		; plan 50 R2: real time clock (unit 1)
 	DW	DCB2
 	DW	IGNORIEREN
 	DW	DCB2
@@ -3937,6 +4064,120 @@ DCB8:
 	DW	BUF_RX2
 	DB	0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH,0FFH
 	DB	0FFH,0FFH,0FFH,0FFH,00H,00H,00H
+; ---- plan 50 R2: real time clock RTC 72421 of the GIDE card (class 3 unit 1, DCB2) ---------------------------
+; Port = GIDE base D0H + 5; the register number is in B (address bits A8..A11), the chip has a 4 bit data bus.
+; Registers 0..11: S1 S10 MI1 MI10 H1 H10 D1 D10 MO1 MO10 Y1 Y10; 12 weekday (0 = Sunday); 13 (bit 0 HOLD, bit 1 BUSY);
+; 15 (bit 2 = 24 hour mode).  No card: the bus reads FFH.
+; Request (message +2, bit 7 as usual "no interrupt"): direction 0 = read the 12 digits (count 12), one digit per byte,
+; low nibble; direction 1 = set from 12 digits, or from 13 with the weekday as last one (count 12 or 13).
+; Status: 01H done; 0C1H bad request (direction, count, digit above 9); 0C2H no clock (no card or BUSY never clears).
+; On error the count of the message is 0.  The request never hangs: the wait for BUSY is bounded.
+; The CP/A BIOS reads the clock in its timer interrupt and clears HOLD afterwards: interrupts are off from setting HOLD to
+; clearing it (RTC_HALT returns with DI, RTC_FREI ends it).
+RTCADR	EQU	0D5H
+UHR:
+	LD A,(IX+14)		; count high
+	OR A
+	JR NZ,UH_FALSCH
+	LD L,(IX+2)		; HL = Z80 buffer
+	LD H,(IX+3)
+	LD A,(IX+8)
+	AND 7FH
+	JR Z,UH_LESEN
+	DEC A
+	JR NZ,UH_FALSCH
+	LD A,(IX+15)		; set: 12 or 13 digits
+	LD E,A
+	SUB 12
+	CP 2
+	JR NC,UH_FALSCH
+	LD B,E			; all digits 0..9 before the clock is touched
+UH_PRUEF:
+	LD A,(HL)
+	CP 10
+	JR NC,UH_FALSCH
+	INC HL
+	DJNZ UH_PRUEF
+	LD BC,0F00H+RTCADR	; register 15: 24 hour mode, neither STOP nor RESET
+	LD A,04H
+	OUT (C),A
+	PUSH DE
+	CALL RTC_HALT
+	POP DE
+	JR C,UH_KEINE
+	LD L,(IX+2)
+	LD H,(IX+3)
+	LD B,0
+UH_SCHREIB:
+	LD A,(HL)
+	OUT (C),A
+	INC HL
+	INC B
+	DEC E
+	JR NZ,UH_SCHREIB
+	JR UH_GUT
+UH_LESEN:
+	LD A,(IX+15)
+	CP 12
+	JR NZ,UH_FALSCH
+	CALL RTC_HALT
+	JR C,UH_KEINE
+	LD B,0
+UH_HOLEN:
+	IN A,(C)
+	AND 0FH
+	LD (HL),A
+	INC HL
+	INC B
+	LD A,B
+	CP 12
+	JR C,UH_HOLEN
+UH_GUT:
+	CALL RTC_FREI
+	LD (IX+9),01H
+	JP ENDE_WIEDER
+UH_FALSCH:
+	LD A,0C1H
+	JR UH_FEHLER
+UH_KEINE:
+	LD A,0C2H
+UH_FEHLER:
+	LD (IX+9),A
+	XOR A
+	LD (IX+14),A
+	LD (IX+15),A
+	JP ENDE_WIEDER
+; RTC_HALT: set HOLD and wait for BUSY = 0.  Out: carry clear = HOLD set, C = RTCADR, interrupts OFF; carry set = no
+; clock, HOLD cleared, interrupts on.  BUSY lasts below 200 us: 256 attempts, HOLD dropped in between (as the BIOS does).
+; Changes AF BC E.
+RTC_HALT:
+	LD E,0
+RH_NEU:
+	DI
+	LD BC,0D00H+RTCADR
+	LD A,01H
+	OUT (C),A
+	IN A,(C)
+	CP 0FFH			; no card
+	JR Z,RH_NEIN
+	AND 02H			; BUSY? (clears the carry)
+	RET Z
+	XOR A
+	OUT (C),A
+	EI
+	DEC E
+	JR NZ,RH_NEU
+RH_NEIN:
+	CALL RTC_FREI
+	SCF
+	RET
+; RTC_FREI: clear HOLD, interrupts on.  Changes AF BC.
+RTC_FREI:
+	LD BC,0D00H+RTCADR
+	XOR A
+	OUT (C),A
+	EI
+	RET
 SEGBF40E:
 	REPT	(100H-(($-SEGBF40) AND 0FFH)) AND 0FFH
 	DB	0FFH

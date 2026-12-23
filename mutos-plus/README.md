@@ -25,7 +25,7 @@ Alles andere -- unveränderte Programme, Originaldisketten, Karten des Originalk
 ## Arbeiten mit plus
 
 ```sh
-MUTOS_SYSTEM=plus python3 -I tools/plus/gastbau.py bauen ...    # Werkzeuge sehen den plus-Baum
+MUTOS_SYSTEM=plus python3 -I tools/plus/gastbau.py bauen ...    # Kernelbau auf der Festplatte (--diskette: alter Weg)
 MUTOS_SYSTEM=plus python3 -m pytest -m "not gast"               # Host-Tests von plus (./mk test macht beide Systeme)
 ```
 

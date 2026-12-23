@@ -16,6 +16,7 @@ import re
 import shutil
 import struct
 
+import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import pytest
 
 import test_plus_cpa_k63 as k63
@@ -25,8 +26,7 @@ from test_plus_cpa_lader import _need
 gast = pytest.mark.gast
 BLOECKE, FSNAME, ENOSPC = k63.BLOECKE, k63.FSNAME, k63.ENOSPC
 WERKZEUGE = k63.WERKZEUGE + ("etc/clri",)
-FSCK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "userspace", "ergaenzung", "fsck",
-                    "fertig", "fsck.bin")
+FSCK = pfade.ort("userspace", "ergaenzung", "fsck", "fertig", "fsck.bin")   # plan 66
 HSIZE = 1103                    # userspace/ncheck/ncheck.c
 ZAEHLER = ("wega.inode.zaehler",)   # icheck -s writes s_tinode = 0 (V7 makefree); the kernel never recounts it
 

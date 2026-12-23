@@ -10,6 +10,6 @@ mutos  - rk.........:   0   1   2   3
 change / ready (r)..:   r
 Do not remove the root disk while MUTOS runs:
 swapping would destroy the file system of another disk.
-mem = 196608 MUTOS-PLUS 1.0 3
+mem = 196608 MUTOS-PLUS 1.0 4
 single user login: .
 login_in_time: ok

@@ -1,0 +1,2 @@
+usage uucp from ... to
+bad system name: zz
