@@ -436,3 +436,4 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
   Ein 256-MB-Abbild auspacken kostet 1,4 s, einpacken 0,7 bis 2,1 s.
 * **Vor jedem Merge mit Kernel- oder Bauaenderung ein Bau mit `--diskette`**, byteweise verglichen: sonst prueft sich der Plattenweg nur selbst.
 * **Weiter auf Diskette:** `kprofil.py` (das Profil ist eine usr-Diskette), `kopt_profil.py` und `mutos-plus/versuche/seg0/` (eigene Ladediskette).
+* **Programme** (H4): `pipeline.py` und `erg.py` bauen mit `--hd` auf der Platte, mehrere in einer Sitzung, bytegleich; Vorgabe bleibt dort die Diskette (Messwerte und Gruende: `plan/67_bau_auf_festplatte.md` §7, §8).

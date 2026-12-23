@@ -3,6 +3,7 @@
   python3 -I tools/userspace/pipeline.py holen   NAME [--platte root --pfad etc/init]
   python3 -I tools/userspace/pipeline.py karte   NAME [--ablegen]          # map + listing + libc names + strings
   python3 -I tools/userspace/pipeline.py bau     NAME [--quelle V=FILE]... [--flags "-O -s"] [--asm] [--c2emu] [--xcc] [--libc alt]   (guest, minutes)
+  MUTOS_SYSTEM=plus ... bau|alles NAME[,NAME...] --hd   # build on the GIDE hard disk, all in one session (plan 67 H4)
   python3 -I tools/userspace/pipeline.py vergleich NAME [--ist VARIANTE]   # report against the original
   python3 -I tools/userspace/pipeline.py xccalle [--nur A,B] [--ausgabe FILE]   # W10al: xcc regression over all xcc-identical programs
   python3 -I tools/userspace/pipeline.py alles   NAME [--quelle V=FILE]... # holen, karte, bau, vergleich
@@ -486,7 +487,8 @@ def cmd_xccalle(a):
     return 0 if all(z[3] for z in zeilen if z[0] not in XCC_STICHPROBE) else 1
 
 
-def cmd_bau(name, a):
+def bau_vorbereiten(name, a):
+    """-> the job of one program for U.gast_bauen / U.hd_bauen: work folder, variants, headers, libc_alt archives, xcc setting."""
     ar = arbeit_von(name, a)
     v, koepfe = quellen_lesen(name, a)
     xcc_arg = None
@@ -498,7 +500,36 @@ def cmd_bau(name, a):
             print("xcc per module: plain cc -O for " + (" ".join(f for f, x in xcc_arg["flags"].items() if x is None) or "none"))
         print("xcc build of %s: -X%s; model rules without a c2x letter: %s" % (name, xcc_arg["flags"], xcc_luecken(name, ar) or "none"))
     libs = sorted(k for k in koepfe if k.startswith("libc_alt")) if a.libc == "alt" else []
-    erg = U.gast_bauen(os.path.join(ar, "bau"), v, koepfe, flags=a.flags, asm=a.asm or a.c2emu, parallel=a.parallel, libs=libs, xcc=xcc_arg)
+    return ar, v, koepfe, libs, xcc_arg
+
+
+def cmd_bau(name, a):
+    ar, v, koepfe, libs, xcc_arg = bau_vorbereiten(name, a)
+    erg = U.gast_bauen(os.path.join(ar, "bau"), v, koepfe, flags=a.flags, asm=a.asm or a.c2emu, parallel=a.parallel, libs=libs, xcc=xcc_arg,
+                       hd=a.hd)
+    return bau_abschliessen(name, a, ar, v, koepfe, libs, erg)
+
+
+def cmd_bau_viele(namen, a):
+    """--hd with NAME,NAME,...: all programs in one hard disk session (plan 67 H4).  -> {program: {variant: result}}"""
+    for was, wert in (("--arbeit", a.arbeit), ("--quelle", a.quelle), ("--kopf", a.kopf), ("--c2emu", a.c2emu)):
+        if wert:
+            raise SystemExit("%s goes with one program only" % was)
+    U.hd_pruefen()
+    U.pruefe()
+    teile = [(n,) + bau_vorbereiten(n, a) for n in namen]
+    auftraege = [dict(name=vn, text=t, kopf=koepfe, flags=a.flags, asm=a.asm, libs=libs, xcc=x)
+                 for _n, _ar, v, koepfe, libs, x in teile for vn, t in v.items()]
+    ergebnisse = iter(U.hd_bauen(os.path.join(teile[0][1], "bau"), auftraege))
+    erg = {}
+    for n, ar, v, koepfe, libs, _x in teile:
+        print("== %s" % n)
+        erg[n] = bau_abschliessen(n, a, ar, v, koepfe, libs, {vn: next(ergebnisse) for vn in v})
+    return erg
+
+
+def bau_abschliessen(name, a, ar, v, koepfe, libs, erg):
+    """c2 model round (--c2emu) and writing of binaries, messages and .s into work/bau."""
     os.makedirs(os.path.join(ar, "bau"), exist_ok=True)
     if a.c2emu:     # second round: assemble the rewritten .s (original-c2 model) and link it
         zwei = {}
@@ -536,7 +567,7 @@ def cmd_bau(name, a):
                     zwei[n + "_c2_s"], c3 = U.c2_ld_s(zwei[n + "_c2_s"])
                     cnt.update(c3)
                 print("%s: c2 model rewrote %s" % (n, cnt))
-        erg2 = U.gast_bauen(os.path.join(ar, "bau"), zwei, koepfe, parallel=a.parallel, libs=libs)
+        erg2 = U.gast_bauen(os.path.join(ar, "bau"), zwei, koepfe, parallel=a.parallel, libs=libs, hd=a.hd)
         erg.update(erg2)
     for n, r in erg.items():
         if r["bin"]:
@@ -644,10 +675,29 @@ def main(argv=None):
     ap.add_argument("--nur", help="xccalle: comma separated program names instead of the full list")
     ap.add_argument("--ausgabe", help="xccalle: file for the result table")
     ap.add_argument("--voll", action="store_true", help="print the full report")
+    ap.add_argument("--hd", action="store_true",
+                    help="bau/alles (MUTOS_SYSTEM=plus only): build on the GIDE hard disk in one session; NAME may be a list a,b,c (default: floppies)")
     a = ap.parse_args(argv)
+    if a.hd and (a.cmd not in ("bau", "alles") or a.check):
+        ap.error("--hd goes with bau and alles only")
+    namen = a.name.split(",")
+    if len(namen) > 1 and not a.hd:
+        ap.error("a list of programs needs --hd")
     if a.xcc and a.variante == "neu":
         a.variante = "neu_x"
     try:
+        if a.hd:
+            U.hd_pruefen()
+        if len(namen) > 1:
+            if a.cmd == "alles":
+                for n in namen:
+                    cmd_holen(n, a)
+                    cmd_karte(n, a)
+            cmd_bau_viele(namen, a)
+            if a.cmd == "bau":
+                return 0
+            gleich = [all(z["gleich"] for z in cmd_vergleich(n, a).values()) for n in namen]
+            return 0 if all(gleich) else 1
         if a.check or a.cmd is None:
             return check(a.check or a.name)
         if a.cmd == "holen":

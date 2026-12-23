@@ -1,6 +1,6 @@
 # Plan 67: Bau und Tests von MUTOS-plus auf der Festplatte
 
-Stand 2026-12-23: **H1 bis H3 erledigt** (§6), offen H4 und H5.  Auftrag des Projektinhabers 2026-12-22: gleich nach dem Merge von `plus-rtc-gide`, vor Plan 65 L5/L6 und Plan 61.  Setzt Plan 51 P5/P6 voraus.
+Stand 2026-12-23: **erledigt**: H1 bis H4 umgesetzt (§6, §7), H5 mit begruendeter Entscheidung abgeschlossen (§8).  Auftrag des Projektinhabers 2026-12-22: gleich nach dem Merge von `plus-rtc-gide`, vor Plan 65 L5/L6 und Plan 61.  Setzt Plan 51 P5/P6 voraus.
 
 ## 1. Anlass
 
@@ -43,3 +43,33 @@ Einzelheiten und Messwerte: `mutos-plus/doc/gastbau.md` §20.
 * **H3:** die Platte ist Vorgabe (Entscheidung des Projektinhabers 2026-12-23), `--diskette` der Schalter.  Kein Abbruch nach §5: rund 10 % weniger Wanduhr, ein Drittel der Maschinenzeit.
 * **Baukernel:** der zuletzt gemergte (`plus-p5`).
 * **Datum:** im Gast 1987 ohne RTC, Quellen 1987, das Abbild entsteht je Lauf neu; `make` baut also immer alles.
+
+## 7. Ergebnis H4: Programmbau (2026-12-23)
+
+* **Aufruf** (nur `MUTOS_SYSTEM=plus`): `pipeline.py bau|alles NAME[,NAME] --hd`, `erg.py bau|alles NAME... --hd`.  Alle genannten Programme entstehen in **einer** Sitzung
+  (`uspace.hd_bauen`); ein Compilerfehler betrifft nur sein Programm (`bin` None, Text in `err`), ein Haenger bricht den Lauf ab.  `uspace.bau_plan` erzeugt die Befehle fuer beide Wege.
+* **Bytegleich zur Diskette** (*gemessen*, `work/p67h4/`): `date`, `mkfs`, `ncheck`, `sh` (20 Module), `ed`, `date` mit `--xcc --libc alt`, `sed`, `grep`.
+* **Dauer derselben acht Programme** (*gemessen*, je ein Lauf, ruhiger Rechner):
+
+| Weg | Wanduhr | Maschinenzeit |
+|-----|---------|---------------|
+| Diskette, 8 Sitzungen nacheinander | 1 145 s | 10 409 s |
+| Platte, 1 Sitzung | 785 s | 3 886 s |
+
+* **Vorgabe bleibt die Diskette:** Diskettensitzungen laufen parallel (`sh` allein 592 s, *Annahme*: die Stichprobe also rund 600 s), und ein kleines Programm ist auf Diskette
+  schneller (`date` 36 s).  `--hd` lohnt fuer Serien und fuer Quellen, die nicht auf eine Diskette passen.
+* **Nicht getestet auf der Platte:** `--c2emu`, `--asm`, `--xcc` bei mehrteiligen Programmen, `USERSPACE_KEEPS`.  Tests: `tests/test_plus_hdbau.py`.
+
+## 8. Ergebnis H5: Tests durchgesehen, keiner umgestellt (2026-12-23)
+
+**Grund:** jeder Plattenlauf baut ein Abbild; die kleinste Probe braucht 68 s (53 s Vorbereitung, 15 s Lauf, `work/p67/probe.log`), ein ganzer Diskettenbau von `date` 36 s.
+Eine Umstellung kurzer Laeufe macht sie langsamer, ohne mehr zu pruefen.
+
+| Gruppe | Tests | Weg |
+|--------|-------|-----|
+| Diskette ist Gegenstand | `test_plus_cpa_*`, `test_plus_kregress`, `test_plus_schalter`, `test_plus_rtc_{io,kern}`, `test_plus_em1024_m0`, `test_plus_kopt_profil` (eigene Ladediskette) | Diskette |
+| Platte ist Gegenstand | `test_plus_gide*`, `test_plus_hdrun`, `test_plus_hdbau` | Platte |
+| Diskette nur Transport, mit Wechsel | Kernelbau: `test_plus_selbstbau`, BAU und LAGE in `kregress.py` | Platte seit H3 |
+| Diskette nur Transport, kurze Laeufe ohne Wechsel | `test_plus_{basisbau_libc,sbrk,rtc_date,libm,ecvt,c1shift,speichertest,ffltpr,fpanw,laufprobe,fptest}` | bleibt Diskette |
+
+**Regel fuer neue Tests:** auf die Platte (`hdrun.lauf`, `--hd`), wenn die Dateien nicht auf eine Diskette passen, ein Wechsel noetig waere oder viele Schritte in eine Sitzung passen; sonst Diskette.

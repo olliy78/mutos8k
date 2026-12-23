@@ -1,6 +1,7 @@
 """Framework for the V7 additions (plan 45 section 7, doc/userspace/erg_e0.md).
 
   python3 -I tools/userspace/erg.py bau   NAME [--parallel N]   # guest build cc -O -s -> work/bau/NAME.bin
+  python3 -I tools/userspace/erg.py bau   NAME... --hd        # MUTOS_SYSTEM=plus: one session on the hard disk (plan 67 H4)
   python3 -I tools/userspace/erg.py test  NAME                  # (build if needed), run test/befehle.sh in the guest, compare
   python3 -I tools/userspace/erg.py alles NAME...               # bau + test per program, result line B/T/N
   python3 -I tools/userspace/erg.py ablegen NAME...|--alle       # store work/bau/NAME.bin as the checked-in build fertig/
@@ -305,16 +306,32 @@ def libdatei(l):
     return open(pfad(*q.split("/")), "rb").read()
 
 
-def bau(name, parallel=4):
-    """Guest build; writes work/bau/NAME.bin and NAME.err.  Returns (ok, messages)."""
+def bau_vorbereiten(name):
+    """-> (job for U.gast_bauen / U.hd_bauen, source hash, tool chain hash)."""
     if len(name) > 9:
         raise SystemExit("program name %r too long (at most 9 characters: NAME.err2 must fit 14)" % name)
     q, koepfe = quellen(name)
-    soll = quellhash(name)
-    wz = werkzeug_hash()
+    return dict(name=name, text=q, kopf=koepfe, flags=konfig(name)["flags"]), quellhash(name), werkzeug_hash()
+
+
+def bau(name, parallel=4, hd=False):
+    """Guest build; writes work/bau/NAME.bin and NAME.err.  Returns (ok, messages).  hd: on the hard disk (plan 67 H4)."""
+    a, soll, wz = bau_vorbereiten(name)
+    erg = U.gast_bauen(os.path.join(pfad(name, "work"), "bau"), {name: a["text"]}, a["kopf"], flags=a["flags"], parallel=parallel, hd=hd)
+    return bau_abschliessen(name, erg[name], soll, wz)
+
+
+def bau_viele(namen):
+    """All programs in one hard disk session (plan 67 H4). -> {name: (ok, messages)}"""
+    U.hd_pruefen()
+    U.pruefe()
+    teile = [bau_vorbereiten(n) for n in namen]
+    erg = U.hd_bauen(os.path.join(pfad(namen[0], "work"), "bau"), [t[0] for t in teile])
+    return {n: bau_abschliessen(n, r, t[1], t[2]) for n, t, r in zip(namen, teile, erg)}
+
+
+def bau_abschliessen(name, r, soll, wz):
     ar = pfad(name, "work")
-    erg = U.gast_bauen(os.path.join(ar, "bau"), {name: q}, koepfe, flags=konfig(name)["flags"], parallel=parallel)
-    r = erg[name]
     os.makedirs(os.path.join(ar, "bau"), exist_ok=True)
     pb = os.path.join(ar, "bau", name + ".bin")
     if os.path.exists(pb):
@@ -378,11 +395,15 @@ def test(name, neu=False):
     return 1
 
 
-def alles(namen, parallel=4, neu=False):
+def alles(namen, parallel=4, neu=False, hd=False):
     zeilen, rc = [], 0
+    gebaut = {}
+    if hd:          # build first, all in one session; the tests stay as they are (floppies)
+        offen = [n for n in namen if neu or fertig_stand(n, werkzeug_hash()) != "aktuell"]
+        gebaut = bau_viele(offen) if offen else {}
     for n in namen:
         if neu or fertig_stand(n, werkzeug_hash()) != "aktuell":
-            ok, _err = bau(n, parallel)
+            ok, _err = gebaut[n] if hd else bau(n, parallel)
             if not ok:
                 zeilen.append("%s: N (build failed)" % n)
                 rc = 1
@@ -401,7 +422,11 @@ def main(argv=None):
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--neu", action="store_true", help="build in the guest even when the checked-in build is current")
     ap.add_argument("--alle", action="store_true", help="ablegen/stand: all program folders")
+    ap.add_argument("--hd", action="store_true",
+                    help="bau/alles (MUTOS_SYSTEM=plus only): build all named programs in one session on the GIDE hard disk (default: floppies)")
     a = ap.parse_args(argv)
+    if a.hd and a.cmd not in ("bau", "alles"):
+        ap.error("--hd goes with bau and alles only")
     namen = programme() if a.alle or (a.cmd == "stand" and not a.namen) else a.namen
     if not namen and a.cmd not in ("libl",):
         ap.error("no program named")
@@ -420,10 +445,18 @@ def main(argv=None):
             ablegen(n)
         return 0
     try:
+        if a.hd:
+            U.hd_pruefen()
         U.pruefe()
         if a.cmd == "libl":
             print(libl_bauen(a.neu))
             return 0
+        if a.cmd == "bau" and a.hd:
+            offen = [n for n in namen if a.neu or fertig_stand(n, werkzeug_hash()) != "aktuell"]
+            for n in namen:
+                if n not in offen:
+                    print("%s: checked-in build is current: %s (--neu builds in the guest)" % (n, bereitstellen(n)))
+            return 0 if not offen or all(ok for ok, _err in bau_viele(offen).values()) else 1
         if a.cmd == "bau":
             if not a.neu and fertig_stand(namen[0], werkzeug_hash()) == "aktuell":
                 print("%s: checked-in build is current: %s (--neu builds in the guest)" % (namen[0], bereitstellen(namen[0])))
@@ -431,7 +464,7 @@ def main(argv=None):
             return 0 if bau(namen[0], a.parallel)[0] else 1
         if a.cmd == "test":
             return test(namen[0], a.neu)
-        return alles(namen, a.parallel, a.neu)
+        return alles(namen, a.parallel, a.neu, a.hd)
     except U.Fehlt as e:
         print("skipped: %s missing" % e, file=sys.stderr)
         return U.SKIP

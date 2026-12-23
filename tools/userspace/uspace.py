@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(TOOLS, "kernel"))
 import emu            # noqa: E402
 import objformat      # noqa: E402
 import finde_signaturen as sig   # noqa: E402
+import pfade          # noqa: E402
 
 REPO = emu.repo()
 # short disk names -> finished disk files (disks/gebaut, else the emulator's reference set)
@@ -294,25 +295,34 @@ def kartenzeilen_namen(namen, libc=None):
 STUFEN_AB = 20000     # source size (bytes) from which gast_bauen runs the cc passes one by one
 
 
-def stufen_befehl(name, lib, nur_s, c2="/usr/lib/c2"):
+def stufen_befehl(name, lib, nur_s, c2="/usr/lib/c2", mnt="/mnt", tmp="/tmp"):
     """cc -O [-S] by hand: cpp, c0, c1, c2 (V7 cc.c order, MUTOS paths /usr/lib/.., /usr/bin/as from the strings of `cc`).  Every pass
     truncates the files it consumed (`>file`; there is no `rm` on the guest PATH, the commands disk is not mounted), which frees the blocks.
     Errors go to NAME.err (NAME.err2 for the -S run).  Result: /tmp/NAME (linked by `cc -s -o` like the one-step cc) or /tmp/NAME.s."""
     e = name + (".err2" if nur_s else ".err")
     # Three guest commands, each ending in /mnt: one line longer than ca. 250 characters is damaged by the guest tty (a character is
     # lost, the chain silently does not run: measured with ld, 22 KB source + libc_alt archive, 2026-11-17).
-    a = ["cd /tmp", "/usr/lib/cpp -I/mnt /mnt/%s.c ci >%s 2>&1" % (name, e), "/usr/lib/c0 ci c1 c2 >>%s 2>&1" % e, ">ci", "cd /mnt"]
-    b = ["cd /tmp", "/usr/lib/c1 c1 c2 c5 >>%s 2>&1" % e, ">c1", ">c2", "%s c5 %s >>%s 2>&1" % (c2, name + ".s" if nur_s else "c3", e), ">c5", "cd /mnt"]
+    a = ["cd " + tmp, "/usr/lib/cpp -I%s %s/%s.c ci >%s 2>&1" % (mnt, mnt, name, e), "/usr/lib/c0 ci c1 c2 >>%s 2>&1" % e, ">ci", "cd " + mnt]
+    b = ["cd " + tmp, "/usr/lib/c1 c1 c2 c5 >>%s 2>&1" % e, ">c1", ">c2", "%s c5 %s >>%s 2>&1" % (c2, name + ".s" if nur_s else "c3", e), ">c5", "cd " + mnt]
     c = []
     if not nur_s:
-        c = ["cd /tmp", "/usr/bin/as -u -o %s.o c3 >>%s 2>&1" % (name, e), ">c3",
-             "cc -s -o %s %s.o%s >>%s 2>&1" % (name, name, lib, e), ">%s.o" % name, "cd /mnt"]
+        c = ["cd " + tmp, "/usr/bin/as -u -o %s.o c3 >>%s 2>&1" % (name, e), ">c3",
+             "cc -s -o %s %s.o%s >>%s 2>&1" % (name, name, lib, e), ">%s.o" % name, "cd " + mnt]
     return [";".join(x) for x in (a, b, c) if x]
 
 
 class Module(dict):
     """{file: text} of a multi-file program in link order; `noopt` = names of the files compiled without -O (link.txt marker)."""
     noopt = frozenset()
+
+
+def libc_klein(daten):
+    """libc.a -> the archive with only its smallest member, which an xcc build links behind its libc_alt archive.  ld accepts an archive
+    with one real member.  W10ab had to add printf.o because as_y.c called printf in its `if (yydebug)` trace; since W10ac as_y.c
+    calls fprintf like the original, the one-member archive suffices again."""
+    a = objformat.Archiv.lesen(daten)
+    a.mitglieder = [min(a.mitglieder, key=lambda m: len(m.daten))]
+    return a.schreiben()
 
 
 def xcc_usr(usr_hfe, xcc):
@@ -331,12 +341,10 @@ def xcc_usr(usr_hfe, xcc):
         os.makedirs(g)
         subprocess.run([dt, "get", usr_hfe, "lib/libc.a", "--to", g], check=True, capture_output=True)
         lc = [os.path.join(r, f) for r, _d, fs in os.walk(g) for f in fs if f == "libc.a"][0]
-        a = objformat.Archiv.lesen(open(lc, "rb").read())
-        # ld accepts an archive with one real member.  W10ab had to add printf.o because as_y.c called printf in its
-        # `if (yydebug)` trace; since W10ac as_y.c calls fprintf like the original, the one-member archive suffices again.
-        a.mitglieder = [min(a.mitglieder, key=lambda m: len(m.daten))]
+        with open(lc, "rb") as f:
+            klein = libc_klein(f.read())
         with open(os.path.join(d, "lib", "libc.a"), "wb") as f:
-            f.write(a.schreiben())
+            f.write(klein)
         shutil.rmtree(g)
         subprocess.run([dt, "rm", usr_hfe, "lib/libc.a"], check=True, capture_output=True)
         subprocess.run([dt, "put", usr_hfe, d], check=True, capture_output=True)
@@ -346,20 +354,12 @@ def xcc_usr(usr_hfe, xcc):
         shutil.rmtree(d, ignore_errors=True)
 
 
-def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, parallel=4, frist=20_000_000_000,
-               log=print, libs=(), xcc=None):
-    """varianten: {name: source text (str/bytes)}.  Each variant = its own emulator session (copies of the disks,
-    drive A empty /tmp, D = source disk = /mnt) -- sessions run in parallel threads.  Headers in kopfdateien
-    ({name: bytes}) are put next to the sources and found with -I/mnt.  `libs` = names of kopfdateien that are archives:
-    they are named on the cc command line behind the source, i.e. searched BEFORE -lc (libc_alt, doc/userspace/libc_alt.md).
-    `xcc` (W10s) = {"xcc": xcc binary, "c2x": c2x binary, "flags": letters or {module file: letters}}: the modules are compiled by
-    `xcc -O -X<letters>` (/usr/lib/c2x -x<letters> instead of the shipped c2; modules without -O stay plain), nothing is patched on the host.
-    Result {name: {"bin": bytes|None, "err": str, "s": str|None, "dauer": sec}}."""
-    pruefe()
-    sys.path.insert(0, os.path.join(TOOLS, "kernel"))
-    import gast_as            # noqa: E402
-    emu.build()
-    cc = "xcc" if xcc else "cc"
+def bau_plan(name, text, kopfdateien=(), flags="-O -s", asm=False, libs=(), xcc=None, mnt="/mnt", tmp="/tmp", platte=False):
+    """The guest commands of one variant, the same for both ways of building (floppy sessions, hard disk plan 67 H4).
+    mnt: folder of the sources in the guest, tmp: folder the compiler runs in; every command ends in `mnt`.  platte: the disk is big,
+    the cc passes are never run one by one (STUFEN_AB).
+    -> (sitzungen [(suffix, files, commands, result names)], ergebnis(list of result dicts, work folder) -> {"bin", "err", "s"})."""
+    kopfdateien = dict(kopfdateien)
 
     def xf(f=None):       # the -X option of one module (empty text without xcc)
         if not xcc:
@@ -371,6 +371,205 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
     def cc_von(f=None):   # W10y: a module whose flag entry is None has no rule site: plain cc -O (shipped c2, smaller than c2x)
         fl = xcc["flags"] if xcc else None
         return "cc" if not xcc or (isinstance(fl, dict) and fl.get(f, "") is None) else "xcc"
+
+    keeps = bool(os.environ.get("USERSPACE_KEEPS"))
+    lib = "".join(" %s/%s" % (mnt, l) for l in libs)     # libc_alt archives: behind the objects, i.e. before -lc
+
+    def in_(befehl):      # one command: run in tmp, end in mnt
+        return "cd %s;%s;cd %s" % (tmp, befehl, mnt)
+
+    if isinstance(text, dict):                   # multi-file program: {file.c: text}, link order = list order
+        # Several .c files (V7 style: each `cc -O -c`, then `cc -s -o NAME *.o` in the given order -- the V7 makefile links
+        # `*.o`, i.e. alphabetical; the caller passes the files in link order).  Each .c also goes through `cc -S`
+        # (only with asm) so that per-module .s files come back.
+        if len(name) + 5 > 14:      # guest file names are cut at 14 characters: NAME.err2 would collide / get lost
+            raise ValueError("variant name %r too long: at most 9 characters (NAME.err2 must fit 14)" % name)
+        q = dict(text)
+        q.update(kopfdateien)
+        cs = [f for f in text if f.endswith((".c", ".s"))]     # .s = rewritten assembler (c2 model): cc assembles it
+        cfl = flags.replace("-s", "").strip()
+        ohne = getattr(text, "noopt", frozenset())     # modules without -O: same flags minus -O
+
+        def cfl_von(f):
+            return " ".join(x for x in cfl.split() if x != "-O") if f in ohne else cfl
+        befehle = [in_("%s %s%s -c -I%s %s/%s >>%s.err 2>&1" % (cc_von(f), cfl_von(f) if f.endswith(".c") else "",
+                       xf(f) if f.endswith(".c") and "-O" in cfl_von(f).split() else "", mnt, mnt, f, name)) for f in cs]
+        # rm *.o afterwards: the /tmp disk (ca. 250 KB) is too small for objects + all .s files + cc's temporaries (xec.s was lost)
+        befehle.append(in_("cc -s -o %s %s%s >>%s.err 2>&1;rm -f *.o" % (name, " ".join(f[:-2] + ".o" for f in cs), lib, name)))
+        sitzungen = [("", q, befehle, [name, name + ".err"])]
+        gruppen = []
+        if asm:
+            # `cc -S` of all modules does not fit on the /tmp disk next to cc's temporaries: separate short sessions,
+            # each with sources of at most 40 KB (the .s is ca. 1.3x the source)
+            akt, gr = [], 0
+            for f in sorted((x for x in cs if x.endswith(".c")), key=lambda x: -len(text[x])):
+                if akt and gr + len(text[f]) > 40_000:
+                    gruppen.append(akt)
+                    akt, gr = [], 0
+                akt.append(f)
+                gr += len(text[f])
+            if akt:
+                gruppen.append(akt)
+            for gi, grp in enumerate(gruppen):
+                bs = [in_("cc %s -S -I%s %s/%s >>%s.err2 2>&1" % (cfl_von(f), mnt, mnt, f, name)) for f in grp]
+                sitzungen.append(("_s%d" % gi, q, bs, [f[:-2] + ".s" for f in grp] + [name + ".err2"]))
+        behalten = [x for x in cs if x.endswith(".c")] if keeps and xcc and not asm else []
+        for f in behalten:
+            # W6 debugging: the .s of every .c module as xcc produces it (`xcc -O -S -X..`), written to arbeit/NAME.keep.MODUL.s
+            bs = [in_("%s %s%s -S -I%s %s/%s >>%s.err2 2>&1" % (cc_von(f), cfl_von(f), xf(f) if "-O" in cfl_von(f).split() else "",
+                      mnt, mnt, f, name))]
+            sitzungen.append(("_k", q, bs, [f[:-2] + ".s", name + ".err2"]))
+
+        def ergebnis(rs, arbeit):
+            r = rs[0]
+            sdict = None
+            if asm:
+                sdict = {}
+                for grp, rr in zip(gruppen, rs[1:]):
+                    for f in grp:
+                        sdict[f[:-2] + ".s"] = (rr.get(f[:-2] + ".s") or b"").decode("latin-1")
+            for f, rr in zip(behalten, rs[len(rs) - len(behalten):]):
+                open(os.path.join(arbeit, "%s.keep.%s.s" % (name, f[:-2])), "wb").write(rr.get(f[:-2] + ".s") or b"")
+            return {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"), "s": sdict}
+        return sitzungen, ergebnis
+
+    ist_s = name.endswith("_s")          # assembler variant: cc assembles and links it
+    q = {name + (".s" if ist_s else ".c"): text}
+    q.update(kopfdateien)
+    # the guest runner appends `cat fertigN` (a file on /mnt): every command must end in /mnt
+    fl = "-s" if ist_s else flags
+    # Large sources overflow the ~250 KB /tmp disk (all cc temporaries coexist: "no space on dev 4/0"): then the
+    # passes are run by hand and each pass deletes its inputs (same commands as cc.c, cc -O only; USERSPACE_STUFEN=1 forces it).
+    stufen = (not platte) and (not ist_s) and "-O" in flags.split() and (len(text) > STUFEN_AB or os.environ.get("USERSPACE_STUFEN") == "1")
+    c2 = "/usr/lib/c2x -x" + xf(name + ".c")[3:] if xcc else "/usr/lib/c2"
+    if stufen:
+        befehle = stufen_befehl(name, lib, False, c2, mnt, tmp)
+    else:
+        befehle = [in_("%s %s%s -I%s -o %s %s/%s%s%s >%s.err 2>&1" % (cc_von(name + ".c"), fl, xf(name + ".c") if "-O" in fl.split() else "",
+                       mnt, name, mnt, name, ".s" if ist_s else ".c", lib, name))]
+    rueck = [name, name + ".err"]
+    if asm and not ist_s:
+        if stufen:
+            befehle += stufen_befehl(name, lib, True, mnt=mnt, tmp=tmp)
+        else:
+            # W7w: with xcc the .s comes from xcc (c2x letters) as well, else a snippet's .s would be the shipped c2's
+            befehle.append(in_("%s %s%s -I%s -S %s/%s.c >%s.err2 2>&1" % (cc_von(name + ".c"), flags.replace("-s", "").strip(),
+                               xf(name + ".c") if "-O" in flags.split() else "", mnt, mnt, name, name)))
+        rueck += [name + ".s", name + ".err2"]
+    if keeps and not asm:      # W10ar: debugging, keep the .s of an xcc build (`xcc -S` second run, plain name.s)
+        befehle.append(in_("%s -O -S%s -I%s %s/%s.c >%s.err2 2>&1" % (cc_von(name + ".c"), xf(name + ".c"), mnt, mnt, name, name)))
+        rueck += [name + ".s", name + ".err2"]
+
+    def ergebnis(rs, arbeit):
+        r = rs[0]
+        if keeps and not asm and r.get(name + ".s"):
+            open(os.path.join(arbeit, name + ".keep.s"), "wb").write(r[name + ".s"])
+        return {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
+                "s": (r.get(name + ".s") or b"").decode("latin-1") if asm else None}
+    return [("", q, befehle, rueck)], ergebnis
+
+
+def _melden(log, name, r):
+    log("%s: %s, %d s wall clock" % (name, "binary %d B" % len(r["bin"]) if r["bin"] else "NO binary", r["dauer"]))
+
+
+def hd_pruefen():
+    """The hard disk way is for mutos-plus only (the original kernel knows no hard disk); it takes the tools from the MUTOS disks."""
+    if pfade.system() != "plus":
+        raise SystemExit("building on the hard disk (--hd) is for MUTOS-plus only: set MUTOS_SYSTEM=plus (mutos8000 builds on floppies)")
+    for var in ("MUTOS_USR_DISK", "MUTOS_CMD_DISK", "MUTOS_ROOT_DISK", "MUTOS_BOOT_DISK"):
+        if os.environ.get(var):
+            raise SystemExit("--hd does not support %s (replaced tool disks): build on floppies" % var)
+
+
+def hd_dateien(auftraege, arbeit):
+    """auftraege: [{"name", "text", "kopf", "flags", "asm", "libs", "xcc"}] -> (files for hdrun.lauf, executables, shell commands,
+    result names, [(job, first result index, sessions, ergebnis)]).  Job I has its sources in /h/pI and compiles in /tmp/pI."""
+    dateien, ausfuehrbar, befehle, rueck, teile = {}, [], [], [], []
+    mit_xcc = [a for a in auftraege if a.get("xcc")]
+    if mit_xcc:
+        lc = platte_holen("usr", "lib/libc.a", os.path.join(arbeit, "_hol"))
+        dateien["h/libc.all"] = lc
+        dateien["h/libc.one"] = libc_klein(lc)
+    for i, a in enumerate(auftraege):
+        mnt, tmp = "/h/p%d" % i, "/tmp/p%d" % i
+        sitzungen, ergebnis = bau_plan(a["name"], a["text"], a.get("kopf", ()), a.get("flags", "-O -s"), a.get("asm", False),
+                                       a.get("libs", ()), a.get("xcc"), mnt=mnt, tmp=tmp, platte=True)
+        dateien[tmp[1:] + "/.d"] = ""
+        befehle.append("echo build %d %s" % (i, a["name"]))       # on the console: a hang names its program
+        x = a.get("xcc")
+        if x:       # as xcc_usr() on floppies: /usr/bin/xcc, the program's c2x, libc.a reduced; restored after the job
+            for n, ziel in (("xcc", "usr/bin/xcc"), ("c2x", "usr/lib/c2x")):
+                with open(x[n], "rb") as f:
+                    daten = f.read()
+                dateien["h/x%d/%s" % (i, n)] = daten
+                dateien.setdefault(ziel, daten)                  # exists with mode 0755: cp keeps the mode
+                if ziel not in ausfuehrbar:
+                    ausfuehrbar.append(ziel)
+                befehle.append("cp /h/x%d/%s /%s" % (i, n, ziel))
+            befehle.append("cp /h/libc.one /usr/lib/libc.a")
+        erste = len(rueck)
+        for _suffix, q, bs, rs in sitzungen:
+            for n, t in q.items():
+                dateien["%s/%s" % (mnt[1:], n)] = t
+            befehle += bs
+            rueck += ["p%d/%s" % (i, n) for n in rs]
+        if x:
+            befehle.append("cp /h/libc.all /usr/lib/libc.a")
+        teile.append((a, erste, sitzungen, ergebnis))
+    return dateien, ausfuehrbar, befehle, list(dict.fromkeys(rueck)), teile
+
+
+def hd_bauen(arbeit, auftraege, frist=20_000_000_000, log=print):
+    """Plan 67 H4: build all jobs of `auftraege` (see hd_dateien) in ONE guest session on the GIDE hard disk.
+    -> [{"bin", "err", "s", "dauer" (of the whole session)}] in the order of the jobs.  A compiler error leaves bin None and the
+    messages in err, the other jobs are not affected; a hang or a failed boot raises hdrun.HdRunError."""
+    hd_pruefen()
+    sys.path.insert(0, os.path.join(TOOLS, "plus"))
+    sys.path.insert(0, os.path.join(TOOLS, "kernel"))
+    import hdrun              # noqa: E402  (sets MUTOS_SYSTEM=plus on import: only after hd_pruefen)
+    arbeit = os.path.abspath(arbeit)
+    os.makedirs(arbeit, exist_ok=True)
+    dateien, ausfuehrbar, befehle, rueck, teile = hd_dateien(auftraege, arbeit)
+    aus = {}
+    try:
+        roh = hdrun.lauf(os.path.join(arbeit, "platte"), dateien, befehle, rueck, ausfuehrbar=tuple(ausfuehrbar),
+                         programme=False,                        # the compiler of the MUTOS disks; no changed program is needed
+                         frist=max(hdrun.CAP, frist * len(auftraege)), ausgabe=aus)
+    except hdrun.Fehlt as e:
+        raise Fehlt(str(e))
+    os.remove(aus["bild"])                                       # kept only when the run fails
+    log("hard disk session: %d jobs, %d s wall clock (+ %d s image), %d machine cycles = %d s, log %s" % (
+        len(auftraege), aus["dauer"], aus["prep"], aus["takte"], aus["takte"] / hdrun.HZ, aus["log"]))
+    erg = []
+    for i, (a, _erste, sitzungen, ergebnis) in enumerate(teile):
+        rs = [{n: roh.get("p%d/%s" % (i, n)) for n in s[3]} for s in sitzungen]
+        r = ergebnis(rs, arbeit)
+        r["dauer"] = aus["dauer"]
+        erg.append(r)
+        _melden(log, a["name"], r)
+    return erg
+
+
+def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, parallel=4, frist=20_000_000_000,
+               log=print, libs=(), xcc=None, hd=False):
+    """varianten: {name: source text (str/bytes)}.  Each variant = its own emulator session (copies of the disks,
+    drive A empty /tmp, D = source disk = /mnt) -- sessions run in parallel threads.  Headers in kopfdateien
+    ({name: bytes}) are put next to the sources and found with -I/mnt.  `libs` = names of kopfdateien that are archives:
+    they are named on the cc command line behind the source, i.e. searched BEFORE -lc (libc_alt, doc/userspace/libc_alt.md).
+    `xcc` (W10s) = {"xcc": xcc binary, "c2x": c2x binary, "flags": letters or {module file: letters}}: the modules are compiled by
+    `xcc -O -X<letters>` (/usr/lib/c2x -x<letters> instead of the shipped c2; modules without -O stay plain), nothing is patched on the host.
+    hd (plan 67 H4, mutos-plus only): all variants in one session on the GIDE hard disk instead (hd_bauen; `parallel` unused).
+    Result {name: {"bin": bytes|None, "err": str, "s": str|None, "dauer": sec}}."""
+    if hd:
+        hd_pruefen()
+    pruefe()
+    sys.path.insert(0, os.path.join(TOOLS, "kernel"))
+    import gast_as            # noqa: E402
+    emu.build()
+    if hd:
+        auftraege = [dict(name=n, text=t, kopf=kopfdateien, flags=flags, asm=asm, libs=libs, xcc=xcc) for n, t in varianten.items()]
+        return dict(zip(varianten, hd_bauen(arbeit, auftraege, frist, log)))
     if xcc:
         os.makedirs(arbeit, exist_ok=True)
         usr = os.path.join(arbeit, "xcc_usr.hfe")
@@ -383,94 +582,16 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
 
     def lauf(name, text):
         with sperre:
-            if isinstance(text, dict):           # multi-file program: {file.c: text}, link order = list order
-                return lauf_viele(name, text)
-            ist_s = name.endswith("_s")          # assembler variant: cc assembles and links it
-            q = {name + (".s" if ist_s else ".c"): text}
-            q.update(kopfdateien)
-            # the guest runner appends `cat fertigN` (a file on /mnt): every command must end in /mnt
-            fl = "-s" if ist_s else flags
-            lib = "".join(" /mnt/" + l for l in libs)
-            # Large sources overflow the ~250 KB /tmp disk (all cc temporaries coexist: "no space on dev 4/0"): then the
-            # passes are run by hand and each pass deletes its inputs (same commands as cc.c, cc -O only; USERSPACE_STUFEN=1 forces it).
-            stufen = (not ist_s) and "-O" in flags.split() and (len(text) > STUFEN_AB or os.environ.get("USERSPACE_STUFEN") == "1")
-            if stufen:
-                befehle = stufen_befehl(name, lib, False, "/usr/lib/c2x -x" + xf(name + ".c")[3:] if xcc else "/usr/lib/c2")
-            else:
-                befehle = [("cd /tmp;%s %s%s -I/mnt -o %s /mnt/%s%s%s >%s.err 2>&1;cd /mnt" % (cc_von(name + ".c"), fl, xf(name + ".c") if "-O" in fl.split() else "", name, name, ".s" if ist_s else ".c", lib, name))]
-            rueck = [name, name + ".err"]
-            if asm and not ist_s:
-                if stufen:
-                    befehle += stufen_befehl(name, lib, True)
-                else:
-                    # W7w: with xcc the .s comes from xcc (c2x letters) as well, else a snippet's .s would be the shipped c2's
-                    befehle.append("cd /tmp;%s %s%s -I/mnt -S /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (cc_von(name + ".c"), flags.replace("-s", "").strip(), xf(name + ".c") if "-O" in flags.split() else "", name, name))
-                rueck += [name + ".s", name + ".err2"]
-            aus = {}
-            if os.environ.get("USERSPACE_KEEPS") and not asm:      # W10ar: debugging, keep the .s of an xcc build (`xcc -S` second run, plain name.s)
-                befehle.append("cd /tmp;%s -O -S%s -I/mnt /mnt/%s.c >%s.err2 2>&1;cd /mnt" % (cc_von(name + ".c"), xf(name + ".c"), name, name))
-                rueck += [name + ".s", name + ".err2"]
-            r = gast_as.gast_befehle(os.path.join(arbeit, name), q, befehle, rueck, frist=frist, ausgabe=aus)
-            if os.environ.get("USERSPACE_KEEPS") and not asm and r.get(name + ".s"):
-                open(os.path.join(arbeit, name + ".keep.s"), "wb").write(r[name + ".s"])
-            erg[name] = {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
-                         "s": (r.get(name + ".s") or b"").decode("latin-1") if asm else None,
-                         "dauer": aus.get("dauer", 0.0)}
-            log("%s: %s, %d s wall clock" % (name, "binary %d B" % len(r[name]) if r.get(name) else "NO binary",
-                                             aus.get("dauer", 0)))
-    def lauf_viele(name, dateien):
-        """Several .c files (V7 style: each `cc -O -c`, then `cc -s -o NAME *.o` in the given order -- the V7 makefile links
-        `*.o`, i.e. alphabetical; the caller passes the files in link order).  Each .c also goes through `cc -S`
-        (only with asm) so that per-module .s files come back.  One command per step; every one ends in /mnt."""
-        if len(name) + 5 > 14:      # guest file names are cut at 14 characters: NAME.err2 would collide / get lost
-            raise ValueError("variant name %r too long: at most 9 characters (NAME.err2 must fit 14)" % name)
-        q = dict(dateien)
-        q.update(kopfdateien)
-        cs = [f for f in dateien if f.endswith((".c", ".s"))]     # .s = rewritten assembler (c2 model): cc assembles it
-        cfl = flags.replace("-s", "").strip()
-        befehle = []
-        rueck = [name, name + ".err"]
-        ohne = getattr(dateien, "noopt", frozenset())     # modules without -O: same flags minus -O
-
-        def cfl_von(f):
-            return " ".join(x for x in cfl.split() if x != "-O") if f in ohne else cfl
-        for f in cs:
-            befehle.append("cd /tmp;%s %s%s -c -I/mnt /mnt/%s >>%s.err 2>&1;cd /mnt" % (cc_von(f), cfl_von(f) if f.endswith(".c") else "", xf(f) if f.endswith(".c") and "-O" in cfl_von(f).split() else "", f, name))
-        lib = "".join(" /mnt/" + l for l in libs)       # libc_alt archives: behind the objects, i.e. before -lc
-        # rm *.o afterwards: the /tmp disk (ca. 250 KB) is too small for objects + all .s files + cc's temporaries (xec.s was lost)
-        befehle.append("cd /tmp;cc -s -o %s %s%s >>%s.err 2>&1;rm -f *.o;cd /mnt" % (name, " ".join(f[:-2] + ".o" for f in cs), lib, name))
-        aus = {}
-        r = gast_as.gast_befehle(os.path.join(arbeit, name), q, befehle, rueck, frist=frist, ausgabe=aus)
-        sdict = None
-        if asm:
-            # `cc -S` of all modules does not fit on the /tmp disk next to cc's temporaries: separate short sessions,
-            # each with sources of at most 40 KB (the .s is ca. 1.3x the source)
-            sdict, gruppen, akt, gr = {}, [], [], 0
-            for f in sorted((x for x in cs if x.endswith(".c")), key=lambda x: -len(dateien[x])):
-                if akt and gr + len(dateien[f]) > 40_000:
-                    gruppen.append(akt)
-                    akt, gr = [], 0
-                akt.append(f)
-                gr += len(dateien[f])
-            if akt:
-                gruppen.append(akt)
-            for gi, grp in enumerate(gruppen):
-                qs = {f: dateien[f] for f in dateien}
-                qs.update(kopfdateien)
-                bs = ["cd /tmp;cc %s -S -I/mnt /mnt/%s >>%s.err2 2>&1;cd /mnt" % (cfl_von(f), f, name) for f in grp]
-                rs = [f[:-2] + ".s" for f in grp] + [name + ".err2"]
-                rr = gast_as.gast_befehle(os.path.join(arbeit, "%s_s%d" % (name, gi)), qs, bs, rs, frist=frist, ausgabe={})
-                for f in grp:
-                    sdict[f[:-2] + ".s"] = (rr.get(f[:-2] + ".s") or b"").decode("latin-1")
-        if os.environ.get("USERSPACE_KEEPS") and xcc and not asm:
-            # W6 debugging: the .s of every .c module as xcc produces it (`xcc -O -S -X..`), written to arbeit/NAME.keep.MODUL.s
-            for f in (x for x in cs if x.endswith(".c")):
-                bs = ["cd /tmp;%s %s%s -S -I/mnt /mnt/%s >>%s.err2 2>&1;cd /mnt" % (cc_von(f), cfl_von(f), xf(f) if "-O" in cfl_von(f).split() else "", f, name)]
-                rr = gast_as.gast_befehle(os.path.join(arbeit, "%s_k" % name), dict(q), bs, [f[:-2] + ".s", name + ".err2"], frist=frist, ausgabe={})
-                open(os.path.join(arbeit, "%s.keep.%s.s" % (name, f[:-2])), "wb").write(rr.get(f[:-2] + ".s") or b"")
-        erg[name] = {"bin": r.get(name), "err": (r.get(name + ".err") or b"").decode("latin-1"),
-                     "s": sdict, "dauer": aus.get("dauer", 0.0)}
-        log("%s: %s, %d s wall clock" % (name, "binary %d B" % len(r[name]) if r.get(name) else "NO binary", aus.get("dauer", 0)))
+            sitzungen, ergebnis = bau_plan(name, text, kopfdateien, flags, asm, libs, xcc)
+            rs, dauer = [], 0.0
+            for i, (suffix, q, befehle, rueck) in enumerate(sitzungen):
+                aus = {}
+                rs.append(gast_as.gast_befehle(os.path.join(arbeit, name + suffix), q, befehle, rueck, frist=frist, ausgabe=aus))
+                if i == 0:
+                    dauer = aus.get("dauer", 0.0)
+            erg[name] = ergebnis(rs, arbeit)
+            erg[name]["dauer"] = dauer
+            _melden(log, name, erg[name])
 
     ts = [threading.Thread(target=lauf, args=(n, t)) for n, t in varianten.items()]
     for t in ts:
