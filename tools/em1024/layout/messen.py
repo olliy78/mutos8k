@@ -1,4 +1,5 @@
-"""messen.py BOARD: DC drop of +5V/GND from the bus connector to every IC, and the copper path from each block capacitor to its IC (filled zones included)."""
+"""messen.py BOARD [C702.2-U102.12 ...]: DC drop of +5V/GND from the bus connector to every IC, and the copper path from each block capacitor to its IC (filled zones included).
+Further arguments are wire bridges between two solder joints of the same net, to try them out."""
 import sys, math, collections, numpy as np, pcbnew as P, scipy.sparse as sp, scipy.sparse.linalg as sl, scipy.sparse.csgraph as cg
 from PIL import Image, ImageDraw
 import pathlib
@@ -40,8 +41,9 @@ def analyse(net):
         for p in f.Pads():
             if p.GetNetname() == net: q = cell(xy(p.GetPosition())); th.append(q); pads[f.GetReference(), p.GetNumber()] = (q, xy(p.GetPosition()))
     I.append(np.array([idx[0][q] for q in th])); J.append(np.array([idx[1][q] for q in th])); G.append(np.full(len(th), 1 / RVIA)); L.append(np.full(len(th), 0.01))
-    if ("W401", "1") in pads:                             # wire bridge: 0.5 mm2 copper, 0.035 mOhm/mm
-        w = [pads["W401", k] for k in "12"]; wl = math.dist(w[0][1], w[1][1]); I.append(np.array([idx[0][w[0][0]]])); J.append(np.array([idx[0][w[1][0]]])); G.append(np.array([1 / (wl * 35e-6 + 1e-3)])); L.append(np.array([wl]))
+    for ends in (*([(w, "1"), (w, "2")] for w in ("W401", "W402", "W403")), *([tuple(e.split(".")) for e in w.split("-")] for w in sys.argv[2:])):     # wire bridges: 0.5 mm2 copper, 0.035 mOhm/mm
+        if not all(e in pads for e in ends): continue
+        w = [pads[e] for e in ends]; wl = math.dist(w[0][1], w[1][1]); I.append(np.array([idx[0][w[0][0]]])); J.append(np.array([idx[0][w[1][0]]])); G.append(np.array([1 / (wl * 35e-6 + 1e-3)])); L.append(np.array([wl]))
     I, J, G, L = map(np.concatenate, (I, J, G, L)); N = cov.size
     src = [idx[0][q] for (r, n), (q, _) in pads.items() if r == "X1"]; load = {}
     for (r, n), (q, _) in pads.items():

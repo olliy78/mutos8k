@@ -14,7 +14,7 @@ import netzliste  # noqa: E402
 import tausch  # noqa: E402
 
 LAYOUT = ROOT / "em1024mmu" / "kicad" / "layout170"
-NUR_PLATINE = {"W401": {"+5V"}}                         # wire bridge: on the board only, both ends on this net
+NUR_PLATINE = {"W401": {"+5V"}, "W402": {"GND"}, "W403": {"GND"}}      # wire bridges: on the board only, both ends on this net
 
 
 def loetaugen(path):
@@ -83,3 +83,32 @@ def test_timing_holds_with_the_real_length_of_the_traces():
     flat, real = laufzeit.rechne(), laufzeit.rechne(leitungen=mm)
     assert not [e.id for e in real if e.reserve < 0]
     assert any(r.reserve < f.reserve for f, r in zip(flat, real))
+
+
+def drucktexte(path):
+    """{side: [text]} of the printed texts, and of the references that are still printed by KiCad itself."""
+    text, out = path.read_text(encoding="utf-8"), {"F.SilkS": [], "B.SilkS": [], "B.Cu": [], "B.Mask": []}
+    for m in re.finditer(r'\((?:fp_text user|gr_text) "((?:[^"\\]|\\.)*)"(.*?)\n\t+\(uuid', text, re.S):
+        side = re.search(r'\(layer "([^"]+)"', m[2])
+        if side and side[1] in out:
+            out[side[1]].append(m[1].replace("\\n", " "))
+    return out
+
+
+def test_the_silkscreen_names_every_part_and_the_board():
+    d = json.loads((ROOT / "em1024mmu" / "schaltung" / "druck.json").read_text(encoding="utf-8"))
+    parts, t = netzliste.bau().parts, drucktexte(LAYOUT / "em1024_versorgung.kicad_pcb")
+    assert set(d["namen"]) | set(d["beide"]) | set(d["stifte"]) <= set(parts)
+    for r in [*parts, *NUR_PLATINE]:
+        want = " ".join([r, *filter(None, [d["beide"].get(r) or d["namen"].get(r)])])
+        assert t["B.SilkS"].count(want) == 1, want
+    for r, words in d["beide"].items():
+        assert words in t["F.SilkS"], r
+    for r, p in parts.items():
+        assert r in d["beide"] or r in d["vorn"] or p.value in t["F.SilkS"], r
+    assert all(d["platine"] in t[side] for side in ("F.SilkS", "B.Cu", "B.Mask")) and d["platine"] not in t["B.SilkS"]
+    lines = [z for q in d["felder"] for z in q["zeilen"]]
+    assert sorted(z[0] for z in lines) == sorted(r for r in parts if r.startswith(("JP", "TP")))
+    assert all(word in t["B.SilkS"] for z in lines for word in z if word)
+    for side in (t["F.SilkS"], t["B.SilkS"]):
+        assert side.count("GND") >= 2 and "+5V" in side and "+12V" in side      # pins of X4

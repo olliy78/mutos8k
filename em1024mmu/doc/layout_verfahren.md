@@ -28,8 +28,9 @@ Von Hand verschoben oder verlegt wurde nichts.  Das letzte Wort hatte immer der 
 | Restlücken | `layout/luecken.py`, `luecken.cpp`, `flaechen.py` | eigen |
 | Bahnen verbreitern | `layout/breiten.py` | eigen |
 | +5-V-Gitter | `layout/gitter.py` | eigen, numpy/scipy |
-| Drahtbrücke W401 | `layout/draht.py` | eigen |
+| Drahtbrücken W401 bis W403 | `layout/draht.py` | eigen |
 | Masseflächen verbinden, lose Durchkontaktierungen entfernen | `layout/naehen.py`, `layout/sauber.py` | eigen |
+| Bestückungsdruck | `layout/druck.py`, Texte in `em1024mmu/schaltung/druck.json` | eigen |
 | Spannungsabfall, Kondensatorwege | `layout/messen.py`, Ströme in `layout/strom.py` | eigen |
 | Platine gegen Netzliste | `layout/abgleich.py` | eigen |
 | Leitungslängen | `layout/laengen.py` | eigen |
@@ -100,8 +101,19 @@ Deshalb zählt eine so geschlossene Lücke nur als gelöst, wenn die Leitung unk
 1. `breiten.py` teilt die Bahnen in Stücke bis 1,5 mm und macht jedes so breit, wie der Platz erlaubt, höchstens 2 mm.
 2. `gitter.py` rechnet die Spannung an jeder Stelle des +5-V-Kupfers.  Es legt die Querverbindung, die gemessen an ihrem Widerstand die größte Spannungsdifferenz überbrückt,
    rechnet neu und hört auf, wenn eine weitere weniger als 3 % bringt.
-3. `draht.py` setzt die Drahtbrücke W401 von Pin 11 der U8001 zu ihren Kondensatoren.
+3. `draht.py` setzt die Lötaugen der Drahtbrücken: W401 (+5 V) von Pin 11 der U8001 zu ihren Kondensatoren, W402 und W403 (Masse) von C702 nach U102 und von C720 nach U303.
+   An C702 ist nichts frei; dort werden zwei Signale aufgetrennt, und `luecken.py --signale` verlegt sie neu.
 4. `naehen.py` verbindet übereinanderliegende Masseflächen beider Lagen, dazu alle 10 mm eine weitere Durchkontaktierung.
+
+### 3.5 Bestückungsdruck
+
+Vorgabe des Inhabers (2026-12-23): auf der Bestückungsseite die Werte, auf der Lötseite die Bauteilnummern, bei den ICs mit einem Namen; LEDs, Sicherungen und die Stifte von X4 auf beiden Seiten; kein Text auf einem Lötauge.
+
+`druck.py` sucht für jeden Text alle freien Plätze (waagerecht oder senkrecht, 0,8 bis 1,3 mm hoch, ein- oder zweizeilig) und bewertet Größe, Abstand zum Bauteil und Verwechslungsgefahr mit dem Nachbarn.
+Findet ein Text keinen Platz, verdrängt er andere, die dann neu suchen.  Ein Stiftname muss seinem Stift mindestens 0,5 mm näher sein als jedem anderen.  Durchkontaktierungen sind mit Lack bedeckt und dürfen bedruckt werden.
+Namen ändern: `druck.json` bearbeiten und `druck.py BOARD BOARD` neu laufen lassen; die Texte des vorigen Laufs werden ersetzt (auch von Hand verschobene).
+Der Schriftzug der Karte steht im Seitenstreifen neben X1: vorn gedruckt, auf der Lötseite in Kupfer ohne Lötstopp (Wunsch des Inhabers).  Er ist das einzige Kupfer im Streifen und mit keinem Netz verbunden, die Metallschiene darf ihn berühren.
+Auf der Lötseite stehen unter den Steckerkörpern von X1 und X2 zwei Tabellen (`felder` in `druck.json`, englisch): Brücken mit Grundstellung und Messpunkte.  Die Grundstellungen folgen der Notiz im Schaltplan (`schaltplan.py`, "Default jumpers").  Passt eine Zeile nicht, bricht `druck.py` ab und nennt sie.
 
 ## 4. Wie in den Runden entschieden wurde
 
@@ -140,6 +152,7 @@ Durchkontaktierungen und dünne Masseanbindungen.
 | 170 mm, Masse 0,6 mm, vier Anordnungen | eine mit **0 offen vom Router allein**, übrige 1 bis 3 | das ist `layout170` |
 | Versorgung | +5 V fällt um 395 mV ab | verbreitert, drei Querverbindungen, Masse genäht: rund 100 mV |
 | Kondensatoren der U8001 | 100 mm Weg, kein Platz für eine Bahn | Drahtbrücke (Entscheidung des Inhabers) |
+| lange Massewege an C702, C713, C720 | kurze feste Massebahnen, störende Signale neu verlegt: 4 Signale offen, mit nur einer Bahn 1 bis 6 | verworfen, zwei Drahtbrücken mit eigenen Lötaugen (Lötaugen: Vorgabe des Inhabers) |
 | Pins in die Schaltung übernommen | **16 Eingänge der Platine ohne Netz** (Abschnitt 5) | Netze gesetzt, 5 Massestücke und 3 mal +5 V nachverlegt, Versorgung neu |
 
 ### 4.2 Was sich verallgemeinern lässt
@@ -155,6 +168,9 @@ Durchkontaktierungen und dünne Masseanbindungen.
   170-mm-Platine an 16 Stellen, auf der 200-mm-Platine an 13.  KiCad meldet das nicht, weil ein Lötauge ohne Netz auch keine offene Verbindung hat.  Aufgefallen ist es beim Übernehmen der Pins in
   die Netzliste.  Jetzt führt `bestueckung.vollstaendig()` die Pegel mit, und `abgleich.py` vergleicht jedes Lötauge mit der Netzliste.  **`layout200/em1024.kicad_pcb` hat den Fehler noch.**
 * **Masse schien verbunden.**  Der Router nahm durchgehende Flächen an; nach dem Füllen blieben Inseln.  Gelöst durch Masse als Leiterbahn.
+* **Zu kleiner Abstand am Ansatzpunkt.**  Der Lückenschließer durfte neben der Mitte einer eigenen Bahn ansetzen und kam dem Nachbarn dabei 0,014 mm zu nah; die Regelprüfung fand es.
+* **Gesperrte Bahnen fehlen im Routerergebnis.**  Freerouting liefert sie nicht zurück.  Ein Versuch mit festen Massebahnen sah deshalb zuerst vollständig verlegt aus und war es nicht.
+* **Bohrbild von X4** wurde erst nach dem Verlegen mit der Herstellerzeichnung verglichen; der Körper reicht 2,2 mm hinter die Stifte, R708 musste um 0,7 mm weichen.
 * **Falsche Bauteile in der Regelprüfung:** Gleiche Gehäuse hatten dieselbe interne Kennung.
 
 ## 6. Prüfungen und ihre Grenzen
@@ -177,12 +193,15 @@ Durchkontaktierungen und dünne Masseanbindungen.
 |---|---|
 | offene Verbindungen, Abstandsfehler | 0 / 0 |
 | Lötaugen, die von der Netzliste abweichen | 0 |
-| Durchkontaktierungen | 1474, davon 949 nur zum Verbinden der Masseflächen |
-| dünne Masseanbindungen | 18 |
-| größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 18 mV |
+| Durchkontaktierungen | 1479, davon 949 nur zum Verbinden der Masseflächen |
+| dünne Masseanbindungen | 17 |
+| größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 12 mV |
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
-| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 127 mm (C702) |
+| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 98 mm (C742), mit den Drahtbrücken W402 und W403 |
 | Signalleitungen | 27,6 m in 308 Netzen, längste `M8` mit 477 mm |
-| Laufzeiten mit echten Längen | 54 Prüfungen, keine negativ; knappste `K-INTA` mit 0,4 ns (ohne Leitungslängen 5,0 ns) |
+| Laufzeiten mit echten Längen | 54 Prüfungen, keine negativ; knappste `K-INTA` mit 5,4 ns |
 
-**Offen:** die Massewege von C702, C713 und C720, die knappe Reserve von `K-INTA` (Interruptvektor der PIO, `KD0` ist 308 mm lang) und das Bohrbild von X4.
+`K-INTA` (Interruptvektor der PIO) stand zuerst bei 0,4 ns: gerechnet war mit Datenblattwerten für 50 pF Last, das Datenblatt der U855D gilt aber für 100 pF.  Die Norm lässt der ganzen Karte 365 ns, die PIO allein
+braucht bis zu 350; mehr als 15 ns Reserve kann keine K1520-Karte mit U855D haben.
+
+Offene Punkte: [`offen.md`](offen.md).

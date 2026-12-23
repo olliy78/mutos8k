@@ -71,6 +71,7 @@ Mengen sind Planungswerte bis zum Schaltplan.
 | Elko 47 uF / 25 V; Widerstand 470 Ohm; Stiftleiste 1 x 2 abgewinkelt | THT |  |  | 1 | 1 | 0,50 EUR | 0,50 | Reichelt; Preis geschätzt | C |
 | K1520-Steckverbinder 58-polig | RM 2,5 | 2 |  |  | 2 | -- | -- | **vorhanden** | - |
 | Stiftleiste (35 Stifte: Brücken, Messpunkte) | RM 2,54 | 1 |  |  | 1 | 1,00 EUR | 1,00 | Reichelt | C |
+| Draht 0,5 mm², isoliert, zusammen 10 cm (Drahtbrücken W401 bis W403) |  | 1 |  |  | 1 | -- | -- | **vorhanden** (*angenommen*) | - |
 | Leiterplatte 215 x 170 mm, 2 Lagen, 5 St. |  | 1 |  |  | 1 | 30,00 EUR | 30,00 | JLCPCB o. ä. | C |
 
 ## Schnelle SRAMs (Abbildung, Schutz, Attributspeicher)

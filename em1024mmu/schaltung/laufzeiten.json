@@ -75,8 +75,9 @@
   "PIO": {
    "hersteller": "veb mikroelektronik",
    "dokument": "U855D data sheet (a5120emu doc/trascripted/PIO_U855D.md, transcription)",
-   "stelle": "10.2 dynamic values",
-   "url": ""
+   "stelle": "10.2 dynamic values, CL=100pF",
+   "url": "",
+   "pf": 100
   },
   "U8001": {
    "hersteller": "veb mikroelektronik / Zilog values",

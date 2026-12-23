@@ -1,6 +1,6 @@
 # EM1024/MMU: Konzept 2 -- Bestückungsvarianten, Diagnose, GALs
 
-Stand: 2026-12-22 (acht statt elf GALs).  **Entwurf**; Schaltplan: `../kicad/README.md`.  Baut auf `em1024_schaltung.md` auf und ersetzt dort die GAL-Aufteilung.
+Stand: 2026-12-23 (acht statt elf GALs, Platine fertig, noch nicht gebaut).  Offene Punkte: `offen.md`; Schaltplan: `../kicad/README.md`.  Baut auf `em1024_schaltung.md` auf und ersetzt dort die GAL-Aufteilung.
 *Geprüft* heißt hier: in der Logiksimulation (`tests/test_em1024mmu_gal.py`), nicht an Hardware.
 
 ## 1. Bestückungsblöcke
@@ -237,7 +237,9 @@ Es bleiben:
 
 ## 6. Offen
 
-1. **Platz:** 47 Gehäuse; `em1024_schaltung.md` 8.3 schätzt für 48 rund 260 bis 300 von 320 cm2.  Vor dem Schaltplan eine Platzierungsprobe machen.
+**Aktuelle Liste: [`offen.md`](offen.md).**  Hier stehen die Einzelheiten zu den Punkten; Nr. 1 ist erledigt.
+
+1. **Platz** (*erledigt:* die Platine 215 x 170 mm ist verlegt): 47 Gehäuse; `em1024_schaltung.md` 8.3 schätzt für 48 rund 260 bis 300 von 320 cm2.  Vor dem Schaltplan eine Platzierungsprobe machen.
    **Zweilagig** (Entscheidung 2026-12-22), Drahtbrücken sind erlaubt.  Ohne Masselage gilt deshalb für das Layout: Masse und +5 V als breites, engmaschiges Gitter auf beiden Seiten,
    100 nF direkt an jedem Schaltkreis, CLK und die Schreibimpulse kurz und neben Masse.  Drahtbrücken nur für langsame Signale und Versorgung, nicht für CLK, `/DS`, `/WE`.
    Die schnellen 74ABT245 und 74ACT74 sind zweilagig das größte Störrisiko; beim Nachrechnen der Laufzeiten prüfen, wo 74HCT245 und 74HCT74 reichen (gleiche Anschlüsse).
@@ -247,14 +249,15 @@ Es bleiben:
    U8001, PIO und Logik nach Datenblatt; 12 Werte sind Annahmen (Uhr nach Schwestertyp, IDE, Leitungslast).  Pfadregeln noch nicht gegengelesen.
    * **`/MEMDI`** muss nach der Norm 65 ns nach der Adresse anliegen (gefordert nur, „falls es vom Speichertyp oder der RDY-Auswerteschaltung gefordert wird").  Mit einem 74HCT573 als Seitenlatch U202 wären es 74 ns;
      U202 ist deshalb ein **74ACT573** (42 ns, Reserve 23 ns).  Kein HCT-Typ als Ersatz.
-   * **Knapp:** Vektor bei der Interruptquittung 5 ns (bestimmt durch die 350 ns der PIO, betrifft jede K1520-Karte mit U855), Schutzverletzung bis zur Abtastung 26 ns.
+   * **Knapp:** Vektor bei der Interruptquittung 5,4 ns mit den Leitungslängen der 170-mm-Platine (die Norm lässt der Karte 365 ns, die PIO braucht allein 350; betrifft jede K1520-Karte mit U855), Schutzverletzung bis zur Abtastung 26 ns.
    * **Interruptkette:** eine Anforderung der Karte davor braucht 284 ns durch diese Karte; danach bleiben 63 ns, nach der Norm (20 ns je Karte) Platz für drei weitere.
    * **Busüberlappung beim Richtungswechsel:** nach jedem Lesezugriff dreht der Bustreiber um, bevor der alte Sender aus ist.  Bis neue Daten kommen, steht auf der anderen Seite noch derselbe Wert, beide treiben also denselben Pegel.
      Geprüft wird deshalb, dass der alte Sender **vor den nächsten Daten** aus ist: Reserve 28 bis 178 ns.  *Annahme:* die Leitung hält den Wert so lange (kräftige Pull-ups im Rechner könnten ein L vorher kippen).
      Kontrolle mit dem Oszilloskop in den Stufen 2, 4 und 7.
 5. **`/WAIT`-Setzzeit** des U8001 am Datenblatt nachrechnen (das WAIT-FF wechselt mit CLK steigend, Abtastung T2 fallend).
-6. **Bohrbild des Laufwerksanschlusses TE 171826-4** nach der Zeichnung des Herstellers; das Footprint im Projekt ist vorläufig, nur das Raster 2,5 mm ist belegt.  Leiterzüge für 5 V, 12 V und Masse bis zum Anschluss für 2 A auslegen, 12 V mit Abstand zu den Signalen.
-7. Die offenen Punkte 8.4 Nr. 1 und 2 gelten weiter: RTC 72421 und 74HCT646 (DIP) aus Restbestand beschaffen, vor dem Layout.
+6. **Laufwerksanschluss TE 171826-4:** Bohrbild nach der Kundenzeichnung C-171826 Rev. R3 (4 Bohrungen 0,9 +0,1 im Raster 2,5; Körper 3,8 mm vor und 2,2 mm hinter den Stiften, Steckbereich weitere 7,5 mm).
+   **Offen:** die Zeichnung nummeriert die Stifte nicht.  Vor dem ersten Laufwerk mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt; F602 so lange nicht einsetzen.  Leiterzüge für 5 V, 12 V und Masse bis zum Anschluss für 2 A auslegen, 12 V mit Abstand zu den Signalen.
+7. Die offenen Punkte 8.4 Nr. 1 und 2 gelten weiter: RTC 72421 und 74HCT646 (DIP) aus Restbestand beschaffen, vor der Bestellung der Platine.
 
 ## 7. Schaltplan und Platine
 
@@ -268,7 +271,7 @@ Laufwerksanschluss, Stiftleiste für die Gehäuse-LED und alle neun LEDs.  Keine
 * **An beiden Enden der Rückkante mindestens 30 mm frei** von Steckern, LEDs und hohen Bauteilen.  Von 215 mm bleiben 155 mm; gebraucht werden rund 125 mm
   (*geschätzt:* IDE-Stecker 58, Laufwerksanschluss 14, LED-Stiftleiste 6, neun LEDs im Raster 5,08 etwa 46).
 * **Überstand** über die Rückkante ist unkritisch, hinter den Karten ist genug Platz.  Die Gehäuse von X3, X4, X5 und der LEDs dürfen deshalb überstehen (Vorgabe 2026-12-22);
-  auf der Karte brauchen nur ihre Anschlüsse Platz: Stift 1 von X3 liegt 4,9 mm vor der Kante, der von X4 4,0 (*vorläufig*, siehe Bohrbild), die LEDs 2,2.
+  auf der Karte brauchen nur ihre Anschlüsse Platz: Stift 1 von X3 liegt 4,9 mm vor der Kante, der von X4 4,0 (der Körper sitzt damit ganz auf der Karte, nur der Steckbereich steht über), die LEDs 2,2.
 
 **Mechanische Maße** in mm, *vom Inhaber an einer Originalkarte nachgemessen (2026-12-22)*.  Blick auf die Bestückungsseite, Rückseite oben: X1 links, X2 rechts.
 
@@ -290,7 +293,6 @@ M2 ist unkritisch: bei Platzmangel darf die Karte länger werden (überlange Kar
 Stecker X1, X2, ebenfalls gemessen: Kartenkante bis zur ersten Stiftreihe 12,5, Befestigungsloch bis zur ersten Reihe 7,5, Reihenabstand 5, Stiftdicke 0,7 (Bohrung 1,0).
 
 **Reihen A und C.**  TGL 37271/01 Bild 12: Reihe A liegt näher an der Leiterplatte, C darüber.  Beim abgewinkelten Stecker enden die oberen Stifte in der hinteren Lötreihe
-(auf dem Foto der 062-9005 zu sehen), also ist die **vordere Lötreihe, näher am Steckergesicht, Reihe A**.  So ist das Footprint gezeichnet.  *Vom Inhaber an der Zeichnung bestätigt (2026-12-22), elektrisch noch nicht gemessen.*
-**Gegenprobe vor der Bestellung der Platine** an einer Originalkarte im ausgebauten Zustand: an X1, Kontakt 21 und 22 (9. und 8. Stift von der Seite der Aussparung her) liegt Reihe C an Masse, Reihe A an `TAKT` und `/IODI`.
+(auf dem Foto der 062-9005 zu sehen), also ist die **vordere Lötreihe, näher am Steckergesicht, Reihe A**.  So ist das Footprint gezeichnet.  *Vom Inhaber bestätigt, geklärt (2026-12-23).*
 
 Platzierung nach Blöcken ebenfalls per Skript, zweilagig mit Masse- und 5-V-Gitter; Verdrahtung mit Autorouter und Nacharbeit von Hand, danach DRC.

@@ -4,7 +4,7 @@
   verlegen.py platine PLACEMENT.json FPDIR DIR NAME [--paesse N] [--grenze S]
         board, router, session, gaps                        -> DIR/NAME-r.kicad_pcb
   verlegen.py versorgung BOARD DIR NAME [--netze]
-        wide supply tracks, +5 V mesh, wire bridge, stitched ground planes -> DIR/NAME-v.kicad_pcb
+        wide supply tracks, +5 V mesh, wire bridges, stitched ground planes, silkscreen -> DIR/NAME-v.kicad_pcb
         --netze: first put the nets of the circuit on pads without a net and connect them
   verlegen.py pruefen BOARD
         rule check, nets against the circuit, voltage drop and capacitor paths
@@ -86,13 +86,15 @@ def versorgung(a):
         src = f("0b")
     schritt("breiten.py", src, f(1))
     schritt("gitter.py", f(1), f(2), 8)
-    schritt("draht.py", f(2), f(3))
+    schritt("draht.py", f(2), f("3a"))
+    schritt("luecken.py", f("3a"), f(3), "--signale")   # the signals cut for a pad
     schritt("naehen.py", f(3), f("v"), "pitch=10", "area=8")
     regeln(f("v"), pro)
     out, kinds, _ = drc(f("v"))
-    if kinds["via_dangling"]:
+    if kinds["via_dangling"] or kinds["track_dangling"]:
         schritt("sauber.py", f("v"), out)
         regeln(f("v"), pro)
+    schritt("druck.py", f("v"), f("v"))
     pruefe(f("v"))
 
 

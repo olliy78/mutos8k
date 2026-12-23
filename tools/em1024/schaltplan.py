@@ -702,7 +702,9 @@ NOTES = [
     "Default jumpers: JP101 1-2, JP102 1-2, JP103 open, JP104 to JP108 closed, JP109 see below, JP601 only for a DOM.",
     "JP109: A17/C17 of the Koppelbus are /MDI and /MDO; manual and original schematic contradict each other - measure before closing.",
     "X3, X4, X5 and all LEDs: angled, at the edge opposite to X1 and X2.  F602 only for a disk that needs +12 V.",
-    "Unverified: fit of the battery holder, footprint of X4, pin rows of the K1520 connector.",
+    "W401: wire bridge on the solder side of the board, +5V from pin 11 of U401 to C721/C746 (insulated, 0.5 mm2, 19 mm); both ends are the same net.",
+    "W402, W403: the same for GND, C702.2 - U102.12 (30 mm) and C720.2 - U303.16 (47 mm): short way for the blocking capacitors.",
+    "Unverified: fit of the battery holder, side of pin 1 of X4 (check +5V with a floppy supply cable), pin rows of the K1520 connector.",
 ]
 
 
@@ -780,18 +782,19 @@ def efs():
 
 
 def te4():
-    """Drive supply plug TE 171826-4, angled, pitch 2.5.  PROVISIONAL: only the pitch is known, holes and outline are not checked against the drawing."""
+    """Drive supply plug TE 171826-4, angled, after the customer drawing C-171826 rev. R3: holes 0.9 +0.1, pitch 2.5; body 2.2 behind and 3.8 before the pins,
+    10 wide, the mating part 7.5 further.  Origin = pin 1, mating side towards +y.  The drawing does not number the pins."""
     name = "TE_171826-4_P2.50mm_Horizontal"
     o = [f"(footprint {q(name)} (version 20241229) (generator \"em1024_schaltplan\") (generator_version \"9.0\") (layer \"F.Cu\")",
-         "(descr \"PROVISIONAL, check with the drawing: TE 171826-4, 4 contacts, pitch 2.5 mm, angled\") (tags \"floppy power\")"]
+         "(descr \"TE 171826-4, EI series, 4 contacts, pitch 2.5 mm, angled, customer drawing C-171826 R3\") (tags \"floppy power\")"]
     for n, v, y, layer in (("Reference", "REF**", -3, "F.SilkS"), ("Value", name, 13, "F.Fab"), ("Datasheet", "", 0, "F.Fab"), ("Description", "", 0, "F.Fab")):
         o.append(f"(property {q(n)} {q(v)} (at 3.75 {y} 0) (layer {q(layer)}) " + ("" if v else "(hide yes) ")
                  + f"(uuid {q(uid('te4', n))}) (effects (font (size 1 1) (thickness 0.15))))")
     o.append("(attr through_hole)")
-    for layer, x0, y0, x1, y1, w in (("F.SilkS", -2.5, 1.5, 10, 12, 0.12), ("F.Fab", -2.5, 1.5, 10, 12, 0.1), ("F.CrtYd", -3, -1.5, 10.5, 12.5, 0.05)):
+    for layer, x0, y0, x1, y1, w in (("F.SilkS", -1.36, -2.31, 8.86, 3.8, 0.12), ("F.Fab", -1.25, -2.2, 8.75, 11.3, 0.1), ("F.CrtYd", -1.75, -2.7, 9.25, 11.8, 0.05)):
         o.append(f"(fp_rect (start {x0} {y0}) (end {x1} {y1}) (stroke (width {w}) (type solid)) (fill no) (layer {q(layer)}) (uuid {q(uid('te4', layer))}))")
     for i in range(4):
-        o.append(f"(pad \"{i + 1}\" thru_hole {'rect' if i == 0 else 'circle'} (at {f(2.5 * i)} 0) (size 1.9 1.9) (drill 1.1) (layers \"*.Cu\" \"*.Mask\") (uuid {q(uid('te4', 'p', i))}))")
+        o.append(f"(pad \"{i + 1}\" thru_hole {'rect' if i == 0 else 'circle'} (at {f(2.5 * i)} 0) (size 1.9 1.9) (drill 1) (layers \"*.Cu\" \"*.Mask\") (uuid {q(uid('te4', 'p', i))}))")
     return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
 
 

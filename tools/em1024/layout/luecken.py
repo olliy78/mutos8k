@@ -1,5 +1,5 @@
-"""luecken.py IN.kicad_pcb OUT.kicad_pcb: close the connections the router left open, without moving anything (search: luecken.cpp).
-Signals first, then ground against the real fill of the planes."""
+"""luecken.py IN.kicad_pcb OUT.kicad_pcb [--signale]: close the connections the router left open, without moving anything (search: luecken.cpp).
+Signals first, then ground against the real fill of the planes; --signale leaves out the ground."""
 import math
 import os
 import subprocess
@@ -54,5 +54,8 @@ def run(ground):
         t.SetNetCode(int(f[1])); b.Add(t)
 
 
-run(False); run(True); run(True); os.remove(dst + ".in"); os.remove(dst + ".out")
+run(False)
+if "--signale" not in sys.argv:
+    run(True); run(True)
+os.remove(dst + ".in"); os.remove(dst + ".out")
 fill(); b.BuildConnectivity(); print("open", b.GetConnectivity().GetUnconnectedCount(False)); b.Save(dst)

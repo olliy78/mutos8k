@@ -4,6 +4,7 @@ Teilprojekt: eine Speicherkarte EM1024 (1 MB) mit Speicherverwaltung für die A5
 das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und die Versuche im Gast.
 
 * [`doc/konzept_v2.md`](doc/konzept_v2.md) -- **aktueller Stand**: Bestückungsvarianten, Diagnose, GAL-Aufteilung, Inbetriebnahme
+* [`doc/offen.md`](doc/offen.md) -- **Stand und offene Punkte, Einstieg für die weitere Arbeit**
 * [`doc/stueckliste.md`](doc/stueckliste.md) -- Stückliste je Bestückungsblock
 * [`doc/bom.md`](doc/bom.md) -- Bauteile mit Preisen und Lieferanten
 * `gal/*.pld` -- Quellen der acht GALs (GALasm-Format; MODE in zwei Fassungen); `python3 -I tools/em1024/gal.py bauen --variante voll|z8001|gide|ram` erzeugt die `.jed` nach `gal/jed/VARIANTE/`, Prüfung `tests/test_em1024mmu_gal.py`

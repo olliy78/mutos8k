@@ -356,6 +356,8 @@ Karte 215 x 170 mm = 365 cm2, abzueglich Steckerleiste und IDE-Wanne/Batterie nu
 
 ### 8.4 Offen (vor dem Schaltplan)
 
+*Stand 2026-12-23:* Nr. 3 und 4 sind gelöst (`konzept_v2.md`), Nr. 1, 2 und 5 stehen in `offen.md`.
+
 1. **RTC 72421 ist abgekuendigt** (nur Restbestand); `CS1` des 72421 erwartet eine Netzausfall-Erkennung -- Datenblatt beschaffen (`50_gun_gide.md` Abschn. 2: bisher nicht greifbar) und entscheiden: an VCC-Teiler/Spannungswaechter oder wie in Rehs GIDE.
 2. **Lieferbarkeit 74HCT646** pruefen; Ausweich 74ABT646/74F646 (gleiche Pinbelegung, *pruefen*).
 3. **Haltezeit beim Lesen:** `/IORD` und `CLK646` enden im selben GAL-Durchlauf; die Platte haelt die Daten nach `/IORD` nur wenige ns (ATA t_DH >= 5 ns).  Im Schaltplan sicherstellen,

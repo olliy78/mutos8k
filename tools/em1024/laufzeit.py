@@ -11,7 +11,7 @@ that are fixed during such a cycle (they cut false paths).  Times are in ns.
 Bus side: U8001 = data sheet of the CPU; U880 = bus standard TGL 37271/01 table 10, valid at the plug X1 of any K1520 computer.
 
 A check has two sides: ARRIVE (latest moment something settles) and NEED (moment it must be there); reserve = NEED - ARRIVE.
-Every output gets a load derating from the number of pins on its net (see "last" in the data file).
+Every output gets a load derating from the number of pins on its net (see "last" in the data file); a source with "pf" gives its values for that load.
 With --leitungen (net lengths of a routed board, layout/laengen.py) the flat 20 pF of a trace give way to its real length: capacitance per mm,
 and the signal needs its time along the whole net (upper bound: a branched net is shorter from pin to pin).
 A path passes a memory, latch or register only once (a 74x245 twice: out and back) and no transparent latch after a memory.
@@ -58,6 +58,13 @@ class Daten:
         if name not in t or grenze not in t[name]:
             raise Error(f"{k}: value {name}.{grenze} missing (needed for {part.ref})")
         return t[name][grenze]
+
+    def last_pf(self, part):
+        """Load in pF the data sheet values of a part hold for."""
+        usual = self.b("last", "pf_datenblatt")
+        if part.typ.name == "IDE40":                    # the disk: values from the bus table, no part of its own
+            return usual
+        return min(self.q.get(w["quelle"], {}).get("pf", usual) for w in self.teil(part)[1].values())
 
     def b(self, gruppe, name):
         try:
@@ -116,10 +123,10 @@ class Board:
             raise Error(f"no net matches {muster!r}")
         return sorted(set(out))
 
-    def derating(self, net):
+    def derating(self, net, part):
         d, n = self.d, max(self.last.get(net, 1) - 1, 0)
         pf = n * d.b("last", "pf_je_pin") + self.leiter(net)
-        return max(0.0, pf - d.b("last", "pf_datenblatt")) * d.b("last", "ns_je_pf") + self.weg(net)
+        return max(0.0, pf - d.last_pf(part)) * d.b("last", "ns_je_pf") + self.weg(net)
 
     def leiter(self, net):
         """Capacitance of the trace in pF."""
@@ -140,7 +147,7 @@ class Board:
             for src, dst, kind, lo, hi in self._part(ref, p, fest):
                 if src == dst or src in fest or dst in fest or src in ("+5V", "GND"):
                     continue
-                adj.setdefault(src, []).append((dst, ref, kind, lo, hi + self.derating(dst)))
+                adj.setdefault(src, []).append((dst, ref, kind, lo, hi + self.derating(dst, p)))
         return adj
 
     def _part(self, ref, p, fest):

@@ -15,7 +15,7 @@ int main(int c, char** v) {
     hole.resize(nh); for (auto& h : hole) in >> h[0] >> h[1] >> h[2];
     vector<array<F,4>> ban(nr); for (auto& b : ban) for (F& q : b) in >> q;
     vector<int> todo; { int n; while (in >> n) todo.push_back(n); }
-    ofstream out(v[2]); const F HW = 0.125, CL = 0.2, VR = 0.3, VH = 0.15, S = 0.03; int N = NX * NY;
+    ofstream out(v[2]); const F HW = 0.125, CL = 0.2, VR = 0.3, VH = 0.15, S = 0.01; int N = NX * NY;
     for (int n : todo) {
         for (;;) {
             vector<int> me; for (int i = 0; i < (int)it.size(); i++) if (it[i].net == n) me.push_back(i);
@@ -23,17 +23,17 @@ int main(int c, char** v) {
             for (size_t a = 0; a < me.size(); a++) for (size_t b = 0; b < a; b++) { auto &p = it[me[a]], &q = it[me[b]]; if ((p.g >= 0 && p.g == q.g) || ((p.lay & q.lay) && dist(p, q) < max(p.o, q.o))) up[find(a)] = find(b); }
             map<int, int> size; for (size_t a = 0; a < me.size(); a++) size[find(a)]++;
             if (size.size() < 2) break;
-            vector<char> bad(2 * N, 0), nov(N, 0);
+            vector<char> bad(2 * N, 0), nov(N, 0), hard(2 * N, 0);  // hard: too near for a start or an end beside the middle of an own track
             auto box = [&](F x0, F y0, F x1, F y1) { for (int j = max(0, int(y0 / G)); j <= min(NY - 1, int(y1 / G)); j++) for (int i = max(0, int(x0 / G)); i <= min(NX - 1, int(x1 / G)); i++) bad[j * NX + i] = bad[N + j * NX + i] = 1; };
             for (auto& b : ban) box(b[0], b[1], b[2], b[3]);
             for (auto& a : it) if (a.net != n) {
-                for (int l = 0; l < 2; l++) if (a.lay >> l & 1) near(a, a.r + CL + HW + S, [&](int k) { bad[l * N + k] = 1; });
+                for (int l = 0; l < 2; l++) if (a.lay >> l & 1) near(a, a.r + CL + HW + S, [&](int k) { bad[l * N + k] = 1; }), near(a, a.r + CL + HW + 0.002, [&](int k) { hard[l * N + k] = 1; });
                 near(a, a.r + CL + VR + S, [&](int k) { nov[k] = 1; });
             }
             for (auto& b : ban) for (int j = max(0, int((b[1] - .2) / G)); j <= min(NY - 1, int((b[3] + .2) / G)); j++) for (int i = max(0, int((b[0] - .2) / G)); i <= min(NX - 1, int((b[2] + .2) / G)); i++) nov[j * NX + i] = 1;
             for (auto& h : hole) near(It{0, 3, h[0], h[1], h[0], h[1], 0, 0}, h[2] + VH + 0.25 + S, [&](int k) { nov[k] = 1; });
             vector<int> own(2 * N, -1);
-            for (size_t a = 0; a < me.size(); a++) { auto& p = it[me[a]]; int f = find(a); for (int l = 0; l < 2; l++) if (p.lay >> l & 1) near(p, max(0.08, p.o - 0.05), [&](int k) { own[l * N + k] = f; }); }
+            for (size_t a = 0; a < me.size(); a++) { auto& p = it[me[a]]; int f = find(a); for (int l = 0; l < 2; l++) if (p.lay >> l & 1) near(p, max(0.08, p.o - 0.05), [&](int k) { if (!hard[l * N + k]) own[l * N + k] = f; }); }
             vector<pair<int, int>> order; for (auto& s : size) order.push_back({s.second, s.first}); sort(order.begin(), order.end());
             bool done = false;
             for (auto& [cnt, src] : order) {
