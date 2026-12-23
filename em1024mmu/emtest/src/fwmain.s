@@ -575,7 +575,10 @@ CRUN:
   JP OK
 
 ! --- 13: switch MAPEN on and leave it (LED MMU) ---------------------------------
+! With MAPEN the system mode fetches segment 0 through the map (SEGSEL, MAPACT):
+! the program pages need their entries first.
 CMMUON:
+  CALR CODEMAP
   LD R0,#%0010
   SOUT %0000,R0
   JP OK
@@ -746,8 +749,8 @@ CT1:
   SOUT %0000,R0
   RET
 
-! identity entries for the program pages of the normal mode code (segment 0,
-! pages 0 and 1, program space) in every context
+! identity entries for the program pages (segment 0, pages 0 and 1, program space)
+! in every context: normal mode code, and with MAPEN also the system mode code
 CODEMAP:
   LD R8,#0
 CM1:
@@ -922,8 +925,10 @@ MP7:
   LDR R9,<<0>>%2100          ! program space -> page %42
   SC #3
 MP8:
-  ! sub step 3: the system mode is not mapped although MAPEN is set
+  ! sub steps 3, 4: MAPEN in system mode: data is not mapped, the program space of
+  ! segment 0 is
   LD R10,<<0>>%2100          ! unmapped: the logical cell itself (0)
+  LDR R11,<<0>>%2100         ! program space -> page %42
   CLR R0
   SOUT %0000,R0
   LD R6,#0
@@ -940,6 +945,12 @@ MP8:
   LD <<0>>%186A,R0
   CLR R4
   LD R5,R10
+  CP R5,R4
+  CALR NOTENE
+  LD R0,#4
+  LD <<0>>%186A,R0
+  LD R4,#%1111
+  LD R5,R11
   CP R5,R4
   CALR NOTENE
   CALR CLRTAB

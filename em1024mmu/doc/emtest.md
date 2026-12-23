@@ -34,7 +34,7 @@ Laufzeit (*abgeschaetzt* aus Emulatortakten, ohne Waits): `Z8001 A` rund 5 min, 
 | 6 | nur Messanleitung und Rueckfrage | per Software nicht pruefbar |
 | 7 | Start des U8001, Rechnen, A33/A35, Status-8, LED RUN | |
 | 8 | VI, INT-16, NVI-Zaehler, `/STOP`, Busuebergaben, drei Segmentmodi, Befehlsholen aus allen Segmenten, Byte/Wort, March vom U8001, LED INT, `RESET16` | braucht `mode.jed` |
-| 9 | Tabellenfenster 8192 Eintraege, 16 Kontexte x 256 Seiten, I/D, Systembetrieb, `RESET16`, LED MMU | |
+| 9 | Tabellenfenster 8192 Eintraege, 16 Kontexte x 256 Seiten, I/D, Systembetrieb (Daten nicht abgebildet, Teilschritt 3; Programmraum in Segment 0 abgebildet, Teilschritt 4), `RESET16`, LED MMU | |
 | 10 | V, W, X erlaubt und verboten, Trap, Fehlerwort, `PROTEN` aus | LED SEGT ist nur im Einzelschritt sichtbar |
 
 ## Einzelschritt
