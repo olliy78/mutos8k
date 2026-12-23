@@ -7,19 +7,19 @@ Stand 2026-12-23.  **Einstieg für die weitere Arbeit**; die anderen Dokumente v
 Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
 
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 56 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
-* Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4).
-* Nicht geprüft: GIDE und Uhr mit Software, Hardware.  Bestellt ist nichts.
+* Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
+* Nicht geprüft: Hardware, und Software mit Laufzeiten (N6).  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
-* Netzmodell: Projekt `a5120emu`, Zweig `em1024-netzmodell`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N4 fertig (2026-12-23).
+* Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N5 fertig (2026-12-23).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
   N3 (Schatten neben der Karte `EM`, `test_em*.cpp` 50 Fälle ohne ungeklärte Abweichung) fand einen Schaltungsfehler: der Einzelbefehlszähler im GAL MODE stand nach dem Einschalten auf 15 statt 11
   (erster NVI nach 8 statt 4 Stapelzugriffen); behoben in `gal/mode.pld`, Platine und Netzliste unverändert.
-  N4 fand keinen Schaltungsfehler.  Wiederholen: `tools/em1024/schattenboot.py` (MUTOS, bis 1 h), `tools/em1024/schattenprobe.py` (Fehlerprobe, 54 von 60 bemerkt).
+  N4 und N5 fanden keinen Schaltungsfehler.  Wiederholen: `tools/em1024/schattenboot.py` (MUTOS, bis 1 h), `tools/em1024/schattenprobe.py` (Fehlerprobe, 60 von 60 bemerkt).
 
 ## A. Vor der Bestellung, am Rechner
 
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **Netzmodell N5 und N6:** GIDE und Uhr an der Schaltung prüfen (dort liegen alle 6 Vertauschungen, die die Fehlerprobe noch nicht bemerkt), danach der Lauf mit Verzögerungen.
+1. **Netzmodell N6:** der Lauf mit Verzögerungen.  Erst nach Plan 61 T1 und T2 sinnvoll: T1 ändert `segsel.pld`, danach ist das Netz neu zu erzeugen (`cpp.py`) und die kurzen Schattentests sind zu wiederholen.
 2. **Laufzeitrechnung:** 14 Werte sind Annahmen (`laufzeit.py annahmen`: Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
    Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`): 56 Prüfungen, keine negativ.
 
@@ -46,9 +46,10 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
-**Der Emulator v0.4.0 mit `--em em1024+mapper` genügt dafür:** die Karte `EM` ist seitdem im Verhalten unverändert, und N3/N4 fanden keine ungeklärte Abweichung zur Schaltung.
+**Maßgeblich ist Plan 61** (`../../mutos-plus/doc/plan/61_em1024.md`).  Er trennt Code und Daten des Kernels in Segment 0 und braucht dafür einen zusätzlichen Term im GAL SEGSEL (T1) und dasselbe Verhalten in der Karte `EM` (T2).
+**Der Emulator v0.4.0 genügt dafür nicht:** ihm fehlt T2.  Für alles andere an der Karte gilt er weiter; N3 bis N5 fanden keine ungeklärte Abweichung zwischen Emulator und Schaltung (Stand vor T1).
 **Aber:** Mapper- und Schutztabelle stehen auf der Karte nach dem Einschalten auf Zufallswerten und überstehen einen Reset; der Emulator zeigt das nur mit `--em-zufall SAAT` (a5120emu `main` ab `98299c4f`, nicht in v0.4.0). Kernel mit mehreren Startzahlen testen.  Was der Kernel deshalb tun muss: **`em1024_schaltung.md` 7.1**.
-GIDE und Uhr sind noch nicht gegen die Schaltung verglichen (N5).
+**Uhr:** Beim Lesen von D5H sind die oberen vier Bits auf der Karte offen, der Emulator liefert dort 0.  Immer mit `0FH` maskieren (`mutos_io` von MUTOS-plus und das CP/A-BIOS tun es).
 
 Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt 8.  Im Emulator entwickelbar, unabhängig von der Platine.
 

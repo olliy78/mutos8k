@@ -23,7 +23,7 @@ import emu  # noqa: E402
 import gleich  # noqa: E402
 import netzliste  # noqa: E402
 
-PROGRAMME = ("em_netz_schatten_em16", "em_netz_schatten_mapper", "em_netz_schatten_em", "em_netz_mapperprogramm")
+PROGRAMME = ("em_netz_schatten_em16", "em_netz_schatten_mapper", "em_netz_schatten_em", "em_netz_mapperprogramm", "em_netz_gide")
 
 
 def link_zeilen(build):
