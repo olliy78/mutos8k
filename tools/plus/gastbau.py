@@ -519,8 +519,17 @@ TESTS = list(G.BOOTTEST) + [
 ]
 
 
+def ps_programme():
+    """-> {name: bytes} of ps and pstat of mutos-plus (plan 61: one program for both kernels), the checked-in builds."""
+    d = os.path.join(os.path.dirname(HIER), "userspace")
+    if d not in sys.path:
+        sys.path.append(d)
+    import pipeline
+    return {n: pipeline.fertig_lesen(n) for n in ("ps", "pstat")}
+
+
 def testdateien(arbeit):
-    """Files the work tests need in the current directory (/mnt): t.c, t2.c, prf.c, the kernel headers, ps, pstat (the last two from the cmd disk)."""
+    """Files the work tests need in the current directory (/mnt): t.c, t2.c, prf.c, the kernel headers, ps, pstat (the last two the checked-in mutos-plus builds)."""
     q = {"t.c": "int f(a)\nint a;\n{\n\treturn a + 1;\n}\n",
          "t2.c": "main()\n{\n\tint i, s;\n\ts = 0;\n\tfor (i = 1; i <= 100; i++)\n\t\ts += i;\n"
                  "\tprintf(\"summe = %d\\n\", s);\n}\n",
@@ -528,7 +537,7 @@ def testdateien(arbeit):
     for h in sorted(os.listdir(G.HQUELLEN)):        # prf.c includes param.h, systm.h, buf.h
         if h.endswith(".h"):
             q[h] = open(os.path.join(G.HQUELLEN, h), "rb").read()
-    q.update(_cmd_programme(arbeit, ("ps", "pstat")))
+    q.update(ps_programme())
     return q
 
 

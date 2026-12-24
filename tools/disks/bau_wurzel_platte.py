@@ -51,7 +51,8 @@ ISIZE = 642             # first data block: boot, super block, 640 blocks = 5120
 NICFREE = 50
 MTIME = 536457600       # 1987-01-01
 QUELLEN = ("root", "cmd", "usr", "nroff")       # a5120_mutos8000_<name>_mfm.hfe
-NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs"}          # changed programs of mutos-plus, built in the guest
+NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs",           # changed programs of mutos-plus, built in the guest
+       "ps": "bin/ps", "pstat": "bin/pstat"}                                     # plan 61; checked in (pipeline.FERTIG)
 IFDIR, IFREG, IFCHR, IFBLK = 0o040000, 0o100000, 0o020000, 0o060000
 SKIP = 77
 # the disk root mounts no floppy; /etc/mtab starts empty at every boot, /usr2 (unit 5) is mounted when it is there
@@ -229,6 +230,10 @@ def programme(ordner):
     aus = {}
     for name in NEU:
         fertig = os.path.join(ordner, name + ".bin")
+        import pipeline
+        if name in pipeline.FERTIG:
+            aus[name] = pipeline.fertig_lesen(name)
+            continue
         if not os.path.isfile(fertig):
             arbeit = os.path.join(ordner, "bau_" + name)
             r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name,
@@ -279,7 +284,7 @@ def fuellen(fs, neu, ausgabe=print):
     fs.mkdir("v7")
     n = 0
     for nr in bau_v7erg.SCHEIBEN:
-        for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr)):
+        for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr), userbin=False):
             fs.mkdir("v7/" + os.path.dirname(pfad))
             fs.datei("v7/" + pfad, daten, mode)
             n += 1

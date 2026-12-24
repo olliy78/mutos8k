@@ -1,0 +1,6 @@
+tty owner     pid status      size cptime     command
+--- -----     --- ------      ---- ------ --- -------
+% -             0 SLP*runout    0k  <TIME> <CPU> system scheduler
+  ->            1 slp*proc[01] 64k   <TIME>     /etc/init
+C -             2 slp*proc[02] 64k   <TIME>     -sh
+  ->          <P> RUN*         64k   <TIME>  <CPU> ps

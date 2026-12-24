@@ -7,6 +7,7 @@
   python3 -I tools/userspace/pipeline.py vergleich NAME [--ist VARIANTE]   # report against the original
   python3 -I tools/userspace/pipeline.py xccalle [--nur A,B] [--ausgabe FILE]   # W10al: xcc regression over all xcc-identical programs
   python3 -I tools/userspace/pipeline.py alles   NAME [--quelle V=FILE]... # holen, karte, bau, vergleich
+  MUTOS_SYSTEM=plus ... fertig NAME                        # store the built variant as the checked-in plus build (ps, pstat)
   python3 -I tools/userspace/pipeline.py --check [NAME]                    # host-side self test (no guest run)
 
 Programs are listed in PROGRAMME (disk, path in the guest, default source, header directory).  The working directory is
@@ -503,6 +504,47 @@ def bau_vorbereiten(name, a):
     return ar, v, koepfe, libs, xcc_arg
 
 
+# plan 61: programs mutos-plus changed whose plus build is checked in (userspace/NAME/fertig/NAME.bin + NAME.quelle: sha256 of
+# the source and headers, then "werkzeug <sha256>" of the guest tool chain): the kernel regression set and the disks take them from here
+FERTIG = ("ps", "pstat")
+
+
+def quellhash(name):
+    import hashlib
+    _pl, _pf, q, h = info(name)
+    d = hashlib.sha256()
+    for p in [q] + list(h):
+        with open(pfade.ort(p, system="plus"), "rb") as f:
+            d.update(os.path.basename(p).encode() + b"\0" + f.read() + b"\0")
+    return d.hexdigest()
+
+
+def fertig_datei(name, endung=".bin"):
+    return pfade.ort("userspace", name, "fertig", name + endung, system="plus")
+
+
+def fertig_lesen(name):
+    """-> bytes of the checked-in plus build of NAME; SystemExit when it is missing or older than its sources."""
+    p, q = fertig_datei(name), fertig_datei(name, ".quelle")
+    if not (os.path.isfile(p) and os.path.isfile(q)) or open(q).read().split("\n")[0] != quellhash(name):
+        raise SystemExit("%s: checked-in build missing or stale: MUTOS_SYSTEM=plus pipeline.py bau %s, then pipeline.py fertig %s"
+                         % (name, name, name))
+    with open(p, "rb") as f:
+        return f.read()
+
+
+def cmd_fertig(name, a):
+    """work/bau/VARIANTE.bin (built from the current sources) -> userspace/NAME/fertig/."""
+    import erg
+    if pfade.system() != "plus" or name not in FERTIG:
+        raise SystemExit("fertig: MUTOS_SYSTEM=plus and one of %s" % ", ".join(FERTIG))
+    os.makedirs(os.path.dirname(fertig_datei(name)), exist_ok=True)
+    shutil.copyfile(os.path.join(arbeit_von(name, a), "bau", a.variante + ".bin"), fertig_datei(name))
+    with open(fertig_datei(name, ".quelle"), "w") as f:
+        f.write("%s\nwerkzeug %s\n" % (quellhash(name), erg.werkzeug_hash()))
+    print("%s: %d B -> %s" % (name, os.path.getsize(fertig_datei(name)), os.path.relpath(fertig_datei(name), U.REPO)))
+
+
 def cmd_bau(name, a):
     ar, v, koepfe, libs, xcc_arg = bau_vorbereiten(name, a)
     erg = U.gast_bauen(os.path.join(ar, "bau"), v, koepfe, flags=a.flags, asm=a.asm or a.c2emu, parallel=a.parallel, libs=libs, xcc=xcc_arg,
@@ -650,7 +692,7 @@ ERWARTET = {"init": ("signal", "setjmp", "open", "close", "kill", "wait", "alarm
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", nargs="?", choices=["holen", "karte", "bau", "vergleich", "alles", "xccgap", "xccalle"])
+    ap.add_argument("cmd", nargs="?", choices=["holen", "karte", "bau", "vergleich", "alles", "xccgap", "xccalle", "fertig"])
     ap.add_argument("name", nargs="?", default="init")
     ap.add_argument("--check", nargs="?", const="init", metavar="NAME", help="host-side self test (default init); exit 77 without the emulator")
     ap.add_argument("--arbeit")
@@ -706,6 +748,8 @@ def main(argv=None):
             cmd_karte(a.name, a)
         elif a.cmd == "xccalle":
             return cmd_xccalle(a)
+        elif a.cmd == "fertig":
+            cmd_fertig(a.name, a)
         elif a.cmd == "xccgap":
             cmd_xccgap(a)
         elif a.cmd == "bau":

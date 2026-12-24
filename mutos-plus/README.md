@@ -24,7 +24,7 @@ Hier liegt nur, was plus gegenüber [`../mutos8000/`](../mutos8000) **ändert od
 | `kernel/c`, `kernel/h`, `kernel/conf` | die geänderten Kernelquellen (ganze Komponente, nicht nur geänderte Dateien) |
 | `kernel/asm` | die editierbaren Assembler- und Datenquellen des Gastbaus (logisch `kernel/plus`) |
 | `mutos_io` | der CP/A-Port der U880-Seite (logisch `mutos_io/cpa`) |
-| `userspace/adb as c1 c2 cc dd ed libc sh` | geänderte Programme der Werkzeugkette und des Systems |
+| `userspace/adb as c1 c2 cc dd ed libc ps pstat sh` | geänderte Programme der Werkzeugkette und des Systems |
 | `userspace/ergaenzung` | V7-Ergänzungen (Plan 45/56), `cu`/`uucp` (Plan 65), G-Kermit (**GPL**, nur der Ordner `gkermit/`) und die plus-Baufassung von `yacc` (Quelle in `mutos8000/`) |
 | `userspace/kregress`, `libm`, `ergaenzung_abnahme` | neu in plus |
 | `versuche`, `doc` | Versuche und Dokumentation von plus, Pläne 45-67 |

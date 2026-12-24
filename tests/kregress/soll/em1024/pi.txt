@@ -1,0 +1,10 @@
+8 active inodes
+ LOC FLAGS  CNT DEVICE   INO   MODE NLK UID  SIZE/DEV
+<ADR>   A      3  4,  2     2   41FF   8   0       144
+<ADR>  UA      1  4,  2    78   2192   1   0     0,  0
+<ADR>    M     1  4,  2    97   41FF   2   0        32
+<ADR>    M     1  4,  2    99   41FF   2   0        32
+<ADR>    M     1  4,  2    98   41FF   2   0        32
+<ADR>  U       2  4,  3     2   41FF   2   0      1136
+<ADR>  UA      1  4,  0    90   81B4   1   0         0
+<ADR>   A      1  4,  2    77   21B4   1   0     2,  1

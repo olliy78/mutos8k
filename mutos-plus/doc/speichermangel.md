@@ -17,7 +17,7 @@ Gegenprobe mit Wortsuche (nur zur Kontrolle der Namen, nicht der Stellen):
     rg -nw "malloc|calloc|realloc|sbrk|brk" userspace -g '*.{c,y,s,h}' -g '!**/work/**' -g '!**/fertig/**' -g '!**/test/**' -g '!kregress'
 
 (195 Wortfunde, davon die meisten Kommentare, Namen wie `execbrk`/`brk` als Variable in `cpp.c`, `end`/`alloc` in Kommentaren und Deklarationen).
-Programme anderer Herkunft ohne Quelle auf der Platte (`nroff`, `ps`, `pstat`, `mt`, ...) und die Binaerglieder der `libc` sind **nicht** erfasst.
+Programme anderer Herkunft ohne Quelle auf der Platte (`nroff`, `mt`, ...) und die Binaerglieder der `libc` sind **nicht** erfasst.
 Das Doc listet genau die Stellen, die das Skript findet (`tests/test_plus_speichermangel.py`); aendern sich Zeilennummern, wird der Test rot und die Tabelle ist nachzuziehen.
 
 Beobachtungen vorab:
@@ -110,12 +110,14 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | make | `mutos8000/userspace/make/make.c:107` | `malloc` | ja | `fatal("kein Speicher")` (deutsche Meldung, nach Sprachregel zu migrieren) |
 | nm | `mutos8000/userspace/nm/nm.c:166` | `malloc` | ja | `nm: out of memory on FILE`, `exit(2)` |
 | nm | `mutos8000/userspace/nm/nm.c:168` | `realloc` | ja | wie 166 |
+| ps | `mutos-plus/userspace/ps/ps.c:96` | `malloc` | ja | `ps: no memory`, `exit(1)` (Plan 61 T6) |
+| pstat | `mutos-plus/userspace/pstat/pstat.c:157` | `malloc` | ja | `pstat: no memory`, `exit(1)` (Plan 61 T6) |
 | sh | `mutos-plus/userspace/sh/setbrk.c:14` | `sbrk` | ja (Schritt 3) | `setbrk` gibt bei -1 ohne `brkend` zu aendern -1 zurueck; `stak.c` `locstak` ruft dann `error(nospace)` (Prompt bzw. Abbruch mit `no space`), `main.c` meldet `sh: no space`, `exit(1)` wenn schon der Anfang fehlt; `fault.c` (`MEMF`) prueft wie bisher |
 | tar | `mutos8000/userspace/tar/tar.c:414` | `malloc` | ja | `Out of memory. Link information lost`, macht weiter |
 
 ## 3. Zusammenfassung je Programm
 
-Zahlen (aus der Tabelle): **86 Aufrufstellen**; **48 geprueft**, 2 "spaeter geprueft" (`dd`), 2 teilweise (`lex`, `uucico`), 1 Deklaration (`uucp`), 1 "ja, aber" (`sort`), **27 nicht geprueft**, 5 reine `sbrk(0)`-Abfragen.
+Zahlen (aus der Tabelle): **88 Aufrufstellen**; **50 geprueft**, 2 "spaeter geprueft" (`dd`), 2 teilweise (`lex`, `uucico`), 1 Deklaration (`uucp`), 1 "ja, aber" (`sort`), **27 nicht geprueft**, 5 reine `sbrk(0)`-Abfragen.
 Von den 27 ungeprueften sind 6 folgenlos (Reserveblock `dummy`: `dc2.c:319`, `diff.c:132`, `diff.c:322`; `dd.c:270`; `c2` `c20.c:691`; `sort.c:242`), bleiben **21 mit Folge**.
 
 * **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:973`), `c2` (`c21.c:777`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).
