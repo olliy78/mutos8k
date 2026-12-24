@@ -1,7 +1,8 @@
 # Auftrag: SEGSEL bildet auch die Datenzugriffe des Systembetriebs ab
 
 Stand 2026-12-24.  Der Inhaber hat die Änderung freigegeben.  **Umsetzung, Laufzeitsimulation und Optimierung macht ein eigener Agent**; dieses Dokument beschreibt Ziel, Sollverhalten und Abnahme.
-Die Gleichungen in Abschnitt 5 sind ein Vorschlag, bindend ist die Tabelle in Abschnitt 3.  Umgesetzt ist nichts.
+Die Gleichungen in Abschnitt 5 sind ein Vorschlag, bindend ist die Tabelle in Abschnitt 3.
+**Umgesetzt am 2026-12-24** auf dem Zweig `em1024-n6` beider Projekte, Ergebnis in Abschnitt 9.  "Heute" meint unten den Stand davor.
 
 ## 1. Ziel
 
@@ -110,3 +111,31 @@ Neue Pflicht für jede Software, die `MAPEN` setzt: vorher auch (D, 0) und alle 
 6. Original-MUTOS und EM256-Kernel booten auf `em1024+mapper`; der EM1024-Kernel mit K0 bootet mit altem und neuem SEGSEL.
 
 Rückmeldung bitte in `offen.md` und als Stand in Plan 68 §11 (Paket M0): Commits beider Projekte, Reservetabelle, Abweichungen von diesem Dokument.
+
+## 9. Ergebnis (2026-12-24)
+
+Umgesetzt mit der ersten Form aus Abschnitt 5, dazu `/NOEBYP = MEMC*/MAPEN*/WIN` (Abweichung vom Vorschlag, gleiche Funktion ohne Störimpuls; `gal_zeitterme.md` Z8).  Platine und Netzliste unverändert.
+
+| Reserve (`laufzeit.py`, mit Leitungslängen) | vorher | nachher |
+|---|---|---|
+| `Z-RD-MAP` | 295,5 ns | 301,5 ns |
+| `Z-WR-ADR` | 165,1 ns | 174,8 ns |
+| kleinste: `Z-SN-SU` / `K-INTA` | 2,7 / 5,4 ns | 2,7 / 5,4 ns |
+| übrige der 59 Prüfungen, keine negativ | | unverändert |
+
+Abnahme nach Abschnitt 8, alles *gemessen* im Emulator, nichts an Hardware:
+
+1. Tabelle erschöpfend geprüft (`test_mapped_cycles_in_every_segment`), mit dem alten Term rot.
+2. Folgen aus Abschnitt 4 mit Laufzeiten: `EmNetzZeitlauf.SystemdatenUeberDenMapper`, je 200 Würfe, keine Verletzung.  Die Folge mit U880-Zugriffen dazwischen steht nicht in diesem Test, sie kommt nur in den Bootläufen vor.
+3. Alle Varianten bauen.  Die EM256-Bestückung bootet MUTOS im Netzmodell ohne Laufzeiten, 0 Abweichungen.
+4. Netzmodell mit Laufzeiten: MUTOS-Boot 94,4 Mio Zyklen (davon 3,1 Mio mit Zeiten), CP/A mit Plattenkopie 73,4 Mio (2,5 Mio), beide 0 Abweichungen und 0 Verletzungen.
+5. EMTEST: alle 55 Fälle grün.
+6. Boot mit Arbeitstests auf `em1024+mapper`:
+
+| Kernel | neues SEGSEL | SEGSEL von Plan 61 (`emstoer mapsys 1`) |
+|---|---|---|
+| EM1024 mit K0 | läuft (Startzahlen 1 und 4711) | läuft |
+| EM1024 ohne K0 (ausgeliefert) | **läuft nicht** | läuft |
+| EM256-Kernel `plus-p6` | läuft (Startzahl 7) | nicht gefahren |
+
+Der K0-Kernel war ein noch nicht committeter Zwischenstand aus dem Arbeitsbaum von MUTOS-plus; nach dem Commit von K0 mit dem endgültigen Kernel wiederholen.

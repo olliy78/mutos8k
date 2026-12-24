@@ -172,5 +172,5 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
 | K0 | offen, **naechstes Paket** | | |
-| M0 | beauftragt wird getrennt, wartet mit dem Merge auf K0 | | |
+| M0 | umgesetzt auf dem Zweig `em1024-n6` beider Projekte, wartet mit dem Merge auf K0; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
 | F1, M1 bis M7 | offen | | |

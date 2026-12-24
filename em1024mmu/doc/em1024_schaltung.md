@@ -75,12 +75,11 @@ wenn Latch und Puffer hochohmig sind); `SG0P` und `SG1P` ueber je 22 kOhm (R301,
 
 ## 3. Datenwege
 
-**U8001-Speicherzyklus, unabgebildet** (`MAPEN = 0`; bei `MAPEN = 1` jeder Zyklus des Systembetriebs ausser dem Befehlsholen in Segment 0, also alle Daten- und
-Stapelzugriffe und das Befehlsholen in anderen Segmenten): AD -> Puffer -> BD -> Latch (LE = AS) -> LA1..LA11 = MA1..MA11; MA12..MA19 aus der Durchreiche
+**U8001-Speicherzyklus, unabgebildet** (nur bei `MAPEN = 0`): AD -> Puffer -> BD -> Latch (LE = AS) -> LA1..LA11 = MA1..MA11; MA12..MA19 aus der Durchreiche
 (LA12..15, SG0..3 aus der Segmentweiche G4).  Byte: `LA0` und `B/W` waehlen `/CEH`/`/CEL` (gerade Adresse = oberes Byte = H, wie EM256 big-endian).  Daten direkt BD <-> SRAM.
 
-**U8001-Speicherzyklus, abgebildet** (`MAPEN = 1`: Normalbetrieb mit Status 8..D; seit 2026-12-23 dazu im Systembetrieb das Befehlsholen, Status C/D, mit CPU-Segment 0,
-fuer die Code/Daten-Trennung des Kernels, Plan 61; `SN4`/`SN5` sind nicht verdrahtet, die Segmente 16, 32, 48 wirken dabei wie 0): Index an das Abbildungs-SRAM = `LA12..15` (A0..A3), `SG0..3` (A4..A7), `IDX8` (A8: I/D),
+**U8001-Speicherzyklus, abgebildet** (`MAPEN = 1`: jeder Speicherzyklus, Status 8..D, im Normal- und im Systembetrieb, ausser dem Tabellenfenster; der Systembetrieb seit 2026-12-24 ganz, `segsel_systemdaten.md`,
+vorher nur das Befehlsholen in Segment 0; `SN4`/`SN5` sind nicht verdrahtet): Index an das Abbildungs-SRAM = `LA12..15` (A0..A3), `SG0..3` (A4..A7), `IDX8` (A8: I/D),
 `CTX0..3` (A9..A12); seine Ausgaenge treiben MA12..MA19; Durchreiche aus.  Mit `PROTEN` liest G6 parallel V/W/X und sperrt `/WE`/`/CE` (`BLOCK`), meldet den Verstoss (`VIOLM`, abgetastet in T2, Abschnitt 6).
 
 **Tabellenfenster** (Systembetrieb, Speicherzyklus, SN6 = 1, unabhaengig von `MAPEN`): Hauptspeicher aus; Index wie oben, aber `IDX8 = LA11` und `SG0..3 = SN0..3`;
@@ -136,15 +135,14 @@ CTX[3:0].d = BD[3:0] ; MAPEN.d = BD4 ; PROTEN.d = BD6  ! Bits 5, 7 werden nicht 
 AR         = RESET16
 WIN        = MEMC & !N/S & SN6                         ! Tabellenfenster, unabhaengig von MAPEN, SN4/SN5 egal
 MAPACT     = MEMC & N/S & MAPEN                        ! abgebildeter Zyklus
-           # MEMC & !N/S & MAPEN & INSTR & !SN6 & !SN3 & !SN2 & !SN1 & !SN0
-                                                       ! dazu (2026-12-23): System-Befehlsholen in Segment 0
+           # MEMC & !N/S & MAPEN & !SN6                 ! seit 2026-12-24: auch der ganze Systembetrieb
 ```
 Datenhaltezeit nach `/DS` steigend gegen die GAL-Laufzeit von `/SPW` pruefen (Takt kommt ~15 ns nach `/DS`).
 
 ### G4 SEGMENTWEICHE + DURCHREICHE (kombinatorisch) -- ersetzt A42 (74253), A41 (74257)
 
 **Seit 2026-12-24 mit Speicher:** SN gilt nur bis 20 ns nach Beginn von T2.  `WIN`, `MAPACT` und die von SN abhaengigen Teile von `SG0..3` halten sich deshalb ueber Rueckfuehrung,
-durchlaessig bei `/AS` = L; Eingang `/AS` statt `M8`, Durchreiche `!/OEBYP = MEMC & !MAPACT & !WIN` (`MEMC` enthaelt `!M8`).  Massgeblich ist `gal/segsel.pld`; die Gleichungen hier zeigen nur die Auswahl.
+durchlaessig bei `/AS` = L; Eingang `/AS` statt `M8`, Durchreiche `!/OEBYP = MEMC & !MAPEN & !WIN` (`MEMC` enthaelt `!M8`; `gal_zeitterme.md` Z8).  Massgeblich ist `gal/segsel.pld`; die Gleichungen hier zeigen nur die Auswahl.
 
 Ein: A33B5, A33B6, A33B7, INSTR, N/S, SN0..SN3, M8, MAPACT, WIN (12).  Aus (5):
 ```
@@ -153,7 +151,7 @@ SG0      = WIN & SN0 # !WIN & (MODE0 & A33B5 # MODE1 & INSTR # MODE2 & SN0)
 SG1      = WIN & SN1 # !WIN & (MODE0 & A33B6 # MODE1 & N/S   # MODE2 & SN1)
 SG2      = (WIN # MODE2) & SN2                          ! EM1024: Segmente 4..15 nur Modus 2
 SG3      = (WIN # MODE2) & SN3
-!/OEBYP  = !M8 & !MAPACT & !WIN                          ! Durchreiche treibt MA12..19
+!/OEBYP  = MEMC & !MAPEN & !WIN                          ! Durchreiche treibt MA12..19
 ```
 Das U880-Fenster nutzt die Weiche nicht (eigene 244); A41 entfaellt, weil U880- und U8001-Adressen getrennte Treiber haben.
 
@@ -267,6 +265,7 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 *Nachtrag 2026-12-23:* `MAPACT` haengt jetzt auch von `INSTR` und `SN` ab.  Die Kette wird dadurch nicht laenger (`INSTR` kommt aus demselben GAL wie `MEMC`, `SN` geht direkt an SEGSEL).
 *Gerechnet* mit `tools/em1024/laufzeit.py`: 59 Pruefungen, keine negativ, die kleinste Reserve unveraendert (`K-INTA`: 10,0 ns ohne, 5,4 ns mit den Leitungslaengen aus
 `kicad/layout170`); nur `Z-RD-MAP` mit Leitungslaengen 295,6 -> 295,5 ns (Pfad ueber `INSTR`).  `Z-RD-MAP` schliesst das Befehlsholen im Systembetrieb ein (`N/S` ist dort frei).
+*Nachtrag 2026-12-24 (`MAPACT` ohne `INSTR` und `SN0..3`, `/OEBYP` aus `MAPEN`):* `Z-RD-MAP` 301,5 ns, `Z-WR-ADR` 174,8 ns (vorher 165,1), alle anderen der 59 Pruefungen unveraendert, keine negativ.
 
 **Ergebnis:** alle Pfade ohne Wartetakt mit mindestens 55 ns Reserve, sobald die Bausteinwerte an den Datenblaettern bestaetigt sind; einzige Aenderung: SEGT ueber das Abtast-FF VT.
 
@@ -279,7 +278,7 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 | RESET16 loescht Register und SEGT | ja | `AR` G3, `/SEGTCLR` | **gleich** |
 | Index CTX(4) / I/D / Segment(4) / A15..A12 | ja | SRAM-Adresse A12..A0 | **gleich** |
 | Abbildung im Normalbetrieb, MAPEN, Status 8..D | ja | `MAPACT` | **gleich** |
-| Abbildung des System-Befehlsholens in Segment 0 (seit 2026-12-23) | im Stand `85995ca8` nicht | `MAPACT`, Zusatzterm | **Abweichung** bis zur Erweiterung des Emulators (Plan 61, T2) |
+| Abbildung im Systembetrieb, alles ausser SN6 = 1 (seit 2026-12-24) | ja | `MAPACT` | **gleich** |
 | Fenster: System, SN6, unabhaengig von MAPEN, SN4/SN5 ignoriert | ja | `WIN` | **gleich** |
 | Fenster: Segment aus SN0..3 unabhaengig vom Weichenmodus | ja | G4 waehlt bei `WIN` SN0..3 | **gleich** (deshalb in G4 aufgenommen) |
 | I/D im Fenster aus A11 | ja | `IDX8` | **gleich** |
@@ -329,11 +328,14 @@ Schreibt nur die Software RESET16 (Port A9H Bit 4), bleibt B0H stehen.
    Alle 16 Kontexte sind 8192 Eintraege.  Wortzugriffe schreiben Seite und Schutz zusammen; ein Bytezugriff laesst die andere Haelfte zufaellig.
 2. **Nach jedem Start fuellen, auch nach einem Warmstart:** dann stehen dort die Eintraege des vorigen Kernels.  Sie sehen gueltig aus und zeigen auf falsche Seiten.
 3. **`PROTEN` = 0 schuetzt nicht vor Zufallswerten:** abgebildet wird trotzdem, dann sind auch Zugriffe ueber ungueltige Eintraege wirksam und koennen den Kernel ueberschreiben.
-4. **Code/Daten-Trennung des Kernels (seit 2026-12-23): vor `MAPEN` muss in jedem benutzten Kontext der Eintrag (I, Segment 0) auf den Kerneltext zeigen**, alle 16 Seiten
+4. **Der Systembetrieb laeuft bei `MAPEN` = 1 ganz durch den Mapper (seit 2026-12-24): vor `MAPEN` muessen in jedem benutzten Kontext (D, Segment 0) und alle Segmente eingetragen sein,
+   die der Kernel als Daten anspricht**, mit V und W.  Fehlt (D, 0), scheitert der erste Stapelzugriff; mit `PROTEN` loest er `SEGT` aus, dessen Rahmen auf denselben Stapel geht.
+   Der u-Bereich laesst sich ueber den Eintrag (D, 0, F) wechseln, der neue Eintrag gilt ab dem naechsten Zyklus.
+   **Ebenso (I, Segment 0), der auf den Kerneltext zeigen muss**, alle 16 Seiten
    (ausserhalb des Textes ungueltig).  Mit `MAPEN` holt der Kernel seine Befehle ueber diese Eintraege, auch den naechsten Befehl nach dem Setzen, die PSA und `LDR`-Daten
    (Programmraum); die Kopie liegt deshalb am selben Offset wie in Segment 0.  Mit `PROTEN` brauchen diese Eintraege ausserdem gueltige Schutzbits (V = 1, ohne Warnzone),
-   sonst loest der Kernel selbst `SEGT` aus.  Massgeblich fuer die Bedingung ist die Segmentnummer der CPU (`SN`), fuer den Index die der Segmentweiche (`SG`):
-   gleich sind beide nur in Modus 2 (`A33` = `C0H`), in dem der Kernel laeuft.
+   sonst loest der Kernel selbst `SEGT` aus.  Fuer den Index zaehlt die Segmentnummer der Segmentweiche (`SG`),
+   fuer das Tabellenfenster `SN6` der CPU; der Kernel laeuft in Modus 2 (`A33` = `C0H`), dort ist `SG` = `SN`.
 5. **Fehlerwort nur nach einem SEGT-Trap auswerten.**  Vorher ist auch das feste Bit 15 kein Kennzeichen fuer einen Verstoss.
 6. **A22 vor `/RAMEN` beschreiben**, alle 16 Seiten, sonst blendet der U880 zufaellige Seiten ein.  Bis dahin haelt RN701 `/RAMEN` auf H.
 7. **Gesperrtes Lesen** liefert einen unbestimmten Wert, vermutlich `FFFFH`; B0H nur in Bit 0 und 1 auswerten.

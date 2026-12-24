@@ -9,7 +9,7 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 59 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
-* Zeitterme in den GALs (`[Z1]` bis `[Z7]`), Gründe und Zahlen: `gal_zeitterme.md`.
+* Zeitterme in den GALs (`[Z1]` bis `[Z8]`), Gründe und Zahlen: `gal_zeitterme.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
@@ -21,10 +21,7 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **IDE schreiben:** `/NG1` endet eine GAL-Laufzeit nach `/IOWR`; der Treiber schaltet nach den Datenblattgrenzen bis 26,9 ns zu früh ab (gefordert 30 ns nach `/IOWR` in PIO-Modus 0, 10 ns in Modus 3 und 4, ATA t4; Zahlen: a5120emu, Entwurf 53, 8.6).
-   *Abschätzung:* unkritisch, die Leitungen halten ihren Pegel dann über die Kapazität, niemand sonst treibt.  Bei der Inbetriebnahme Schreiben mit Kontrolllesen prüfen.
-   Auch die bewährte GIDE-Karte von Reh garantiert diese Zeit rechnerisch nicht (dort im schlechtesten Fall 0, hier 3 ns).
-   Daneben U603, Haltezeit 5 ns beim oberen Byte (Lesen): bis 0,2 ns zu kurz, nur wenn die Ausgänge eines GAL extrem unabhängig streuen.
+1. **IDE lesen, oberes Byte:** U603, Haltezeit 5 ns bis 0,2 ns zu kurz, nur wenn die Ausgänge eines GAL extrem unabhängig streuen.  Keine Änderung geplant.
 2. **Laufzeitrechnung:** 7 Werte sind Annahmen (`laufzeit.py annahmen`: Adressvorlauf der Uhr beim Lesen, Leitungslast), Uhr und IDE sind seit 2026-12-24 belegt; die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
    Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`), drei weitere seit 2026-12-24 (`Z-SN-HOLD`, `Z-SN-SU`, `Z-TAB-WR-DH`): 59 Prüfungen, keine negativ.
 
@@ -52,7 +49,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 
 **Maßgeblich ist Plan 61** (`../../mutos-plus/doc/plan/61_em1024.md`).  Er trennt Code und Daten des Kernels in Segment 0 und braucht dafür einen zusätzlichen Term im GAL SEGSEL (T1) und dasselbe Verhalten in der Karte `EM` (T2).
 **Der Emulator v0.4.0 genügt dafür nicht:** ihm fehlt T2.  Für alles andere an der Karte gilt er weiter; N3 bis N5 fanden keine ungeklärte Abweichung zwischen Emulator und Schaltung (Stand vor T1).
-**Stand 2026-12-24:** T1 ist in `gal/segsel.pld` umgesetzt (Platine und Netzliste unverändert), T2 in a5120emu.
+**Stand 2026-12-24:** T1 ist in `gal/segsel.pld` umgesetzt (Platine und Netzliste unverändert), T2 in a5120emu.  Beides ist durch den weitergehenden Term für Plan 68 ersetzt (siehe „Geklärt“, Systemdaten).
 **Aber:** Mapper- und Schutztabelle stehen auf der Karte nach dem Einschalten auf Zufallswerten und überstehen einen Reset; der Emulator zeigt das nur mit `--em-zufall SAAT` (a5120emu `main` ab `98299c4f`, nicht in v0.4.0). Kernel mit mehreren Startzahlen testen.  Was der Kernel deshalb tun muss: **`em1024_schaltung.md` 7.1**.
 **Uhr:** Beim Lesen von D5H sind die oberen vier Bits auf der Karte offen, der Emulator liefert dort 0.  Immer mit `0FH` maskieren (`mutos_io` von MUTOS-plus und das CP/A-BIOS tun es).
 
@@ -68,6 +65,11 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   Kein zusätzlicher IC (Vorgabe des Inhabers, kein Platz): SEGSEL (U501) speichert `WIN`, `MAPACT` und `SG0..3` selbst, durchlässig bei `/AS` = L.  Dafür hat Pin 13 jetzt `NAS` statt `M8`; `M8` steckt schon in `MEMC`.
   Auf der Platine rund 2 mm neue Bahn an Pin 34 des U8001, 30 mm `M8` entfallen.  Folge: MA12..MA19 schweben in E/A- und internen Zyklen des U8001, die RAMs sind dann nicht gewählt.
 * **IDE, unteres Byte beim Schreiben (2026-12-24, N6):** `SAB1` konnte auf falsche Daten umschalten, während der 646 noch trieb.  `SAB1` hält sich jetzt, bis `/NG1` weg ist; nur `gal/gide.pld`.
+* **IDE schreiben, Haltezeit t4 (2026-12-24):** die Schreibdaten stehen jetzt mindestens 73 ns nach `/IOWR` (gefordert 30, vorher 3): die Treiber halten sich, bis der U880 die Adresse wechselt; nur `gal/gide.pld`, Z6.
+* **Systemdaten durch den Mapper (2026-12-24, Auftrag `segsel_systemdaten.md`, Paket M0 von Plan 68):** bei `MAPEN` = 1 laufen alle Speicherzyklen des U8001 außer dem Tabellenfenster durch den Mapper; nur `gal/segsel.pld`.
+  Abweichung vom Vorschlag dort: auch `/NOEBYP` geändert (Z8).  Laufzeiten: 59 Prüfungen, keine negativ; geändert haben sich nur `Z-RD-MAP` 295,5 -> 301,5 ns und `Z-WR-ADR` 165,1 -> 174,8 ns;
+  kleinste Reserven unverändert `Z-SN-SU` 2,7 und `K-INTA` 5,4 ns.
+  **Darf erst auf `main`, wenn der Kernel mit Paket K0 dort ist:** der ausgelieferte EM1024-Kernel (`MUTOS1M.SYS`) hat keinen gültigen Eintrag (D, Segment 0).
 * **IDE lesen (2026-12-24, Vergleich mit Rehs GIDE-Karte):** U602 trieb am Ende eines Registerzugriffs bis 16 ns gegen die Platte (33 Ohm in Reihe).  `/IORD` endet jetzt nach `/NG1`; nur `gal/gide.pld`.  Ohne Gleichlauf im GAL bleiben seltene Fälle bis 24 ns.
 * **Bestückung als EM256 (2026-12-24):** durchgerechnet (42 Prüfungen, kleinste Reserve 7,5 ns) und im Netzmodell mit Laufzeiten geprüft, kein Befund; `em256.md` 6.
 * **Störimpulse an `NCEH`/`NCEL`:** harmlos, während `/WE` ändert sich keiner ihrer Eingänge (aus den Gleichungen gelesen).
