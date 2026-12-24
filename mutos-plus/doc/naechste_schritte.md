@@ -6,7 +6,7 @@ hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anw
 ## 1. Stand
 
 **Plan 61 ist umgesetzt (T1 bis T8).**  Zwei Kernel aus denselben Quellen: `MUTOS.SYS` (EM256, = `plus-p6`) und `MUTOS1M.SYS` (EM1024 mit Mapper, `gastbau.py bauen --ziel em1024`,
-36 864 B, sha256 `85134ac4099aa52b...`).  Ergebnisse `em1024.md` §5 bis §10.  Offen: Bestaetigung der Tabellengroessen (`plan/61_em1024.md` §5 Punkt 6), echte Karte, CP/A-Suite `voll`
+36 864 B, sha256 `85134ac4099aa52b...`).  Ergebnisse `em1024.md` §5 bis §10.  Offen: echte Karte, CP/A-Suite `voll`
 auf dem Endstand (zuletzt in M2; die U880-Seite und der EM256-Kernel sind seither unveraendert).
 
 | Was | Wert |
