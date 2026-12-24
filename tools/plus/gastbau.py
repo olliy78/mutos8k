@@ -47,6 +47,7 @@ G = basis.G
 gast_as = basis.gast_as
 gastlauf = basis.gastlauf
 PLUS = pfade.ort("kernel", "plus")
+PROBE = os.path.join("kernel", "probe")   # plan 61 T3: extra module of the variant "mapprobe", not part of a normal build
 NICHT_AUF_DISK = ("README.md",)
 CMD_HFE = "a5120_mutos8000_cmd_mfm.hfe"
 KENN_ADR = 0x023E                         # identification string of the mutos-plus kernel (kernel/h/m8kc.h M8KID)
@@ -81,6 +82,9 @@ VARIANTEN = {
     "pad16": {"daten": ("KREG_PAD=16", ())},
     "pad64": {"daten": ("KREG_PAD=64", ())},
     "pad256": {"daten": ("KREG_PAD=256", ())},
+    # plan 61 T3: feasibility probe, kernel text fetched from segment 15 through the mapper (needs an EM1024 with mapper); adds the module of MODULE_DAZU
+    "mapprobe": {"main": ("MAPPROBE", ())},
+    "mapbad": {"main": ("MAPBAD", ())},          # control of mapprobe: the I entry of text page 3 is valid but points to page 4 of segment 15
     # f8 + padding 132: the original wakeup() is 4 bytes longer; since plan 61 M0b (fdpad gone, BSS of the plus kernel at 8F50) 132 puts the BSS back to the collision position 8FD8H of doc/plus/gastbau.md 17
     # plan 64 U5: KREG_PAD=0.  F8 needs `runout` and the pipe channel of inode entry 46 (inode + 46*74 + 2) in the same sleep hash chain ((x >> 5) & 63);
     # that depends on the shift of the BSS: with the emulator in the kernel (text+data 9720) the original wakeup() (+4 B) puts the BSS at 9724, where both are in
@@ -90,7 +94,24 @@ VARIANTEN = {
     # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
     "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
 }
+# variants that link an additional assembler module: name -> (folder, module, replacements in its source); it goes onto the disk of
+# mk2 (objs2) and into OBJS
+MODULE_DAZU = {
+    "mapprobe": (PROBE, "mapinit", ()),
+    "mapbad": (PROBE, "mapinit", (("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"),)),
+}
 VARIANTE = "none"
+
+
+def modul_dazu(text, var):
+    """Add the extra assembler module of the variant `var` to the text of mk2 (objs2 and its rule) or Makefile (OBJS)."""
+    if var not in MODULE_DAZU:
+        return text
+    mod = MODULE_DAZU[var][1]
+    if re.search(r"^objs2: ", text, re.M):
+        text = re.sub(r"(?m)^(objs2: .*)$", r"\1 %s.o" % mod, text)
+        return text.rstrip("\n") + "\n%s.o: $(SRC)/%s.s\n\tas -u -o %s.o $(SRC)/%s.s\n" % (mod, mod, mod, mod)
+    return re.sub(r"(?m)^(OBJS = .*?) bss\.o$", r"\1 %s.o bss.o" % mod, text)
 
 
 def variante_anwenden(text, var):
@@ -154,7 +175,7 @@ MAKEDATEIEN = ("mk1", "mk2", "Makefile")     # one per source disk, in the order
 
 def makefiles():
     """-> texts of mk1, mk2, Makefile (with the active variant)"""
-    return [variante_anwenden(open(os.path.join(PLUS, f), "r").read(), VARIANTE) for f in MAKEDATEIEN]
+    return [modul_dazu(variante_anwenden(open(os.path.join(PLUS, f), "r").read(), VARIANTE), VARIANTE) for f in MAKEDATEIEN]
 
 
 def quellen(arbeit):
@@ -193,6 +214,14 @@ def quellen(arbeit):
             continue
         ziel = next((i for i, t in enumerate(texte) if "$(SRC)/%s" % n in t), len(texte) - 1)
         disks[ziel][n] = lies(os.path.join(PLUS, n))
+    if VARIANTE in MODULE_DAZU:
+        ordner, mod, ersetze = MODULE_DAZU[VARIANTE]
+        text = lies(os.path.join(G.WURZEL, "mutos-plus", ordner, mod + ".s"), False)
+        for alt, neu in ersetze:
+            if text.count(alt) != 1:
+                raise Fehler("variant %s: %r not found once in %s.s" % (VARIANTE, alt, mod))
+            text = text.replace(alt, neu)
+        disks[1][mod + ".s"] = text
     disks[-1].update(_cmd_programme(arbeit, ("dd", "cmp")))
     return disks, cdat
 

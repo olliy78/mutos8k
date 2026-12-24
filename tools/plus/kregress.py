@@ -863,6 +863,7 @@ def main(argv=None):
         p.add_argument("--kernel", required=True, help="'original' or a kernel file")
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
+        p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="emulator board of the guest sessions (default em256, plan 61)")
         p.add_argument("--nur", help="comma separated groups")
         p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
@@ -886,6 +887,8 @@ def main(argv=None):
     b.add_argument("--neu", action="store_true", help="build even when fertig/ is current")
     b.add_argument("--arbeit", default="/tmp/mplus/kregress_bau", help="work folder of the guest build")
     a = ap.parse_args(argv)
+    if getattr(a, "em", None):
+        os.environ["MUTOS_EM"] = a.em          # cpa_lauf reads it, the job processes inherit it
     try:
         if a.cmd == "stufe0":
             return cmd_stufe0(a)

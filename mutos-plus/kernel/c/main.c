@@ -58,6 +58,12 @@ extern char buffers[NBUF][512];	/* MUTOS: defined in the data module; V7: char b
 main()
 {
 
+#ifdef MAPPROBE
+	mapinit();	/* plan 61 T3 probe (kernel/probe/mapinit.s): before anything uses the old text area */
+#endif
+#ifdef MAPBAD
+	mapinit();	/* control of the probe: the same with one wrong entry */
+#endif
 	startup();
 	/*
 	 * set up system process

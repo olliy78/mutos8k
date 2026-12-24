@@ -50,8 +50,14 @@ def vorspann(arbeit):
          'gscreen "ready (r)" 300000000']
     for lw, img in (("A", "tmp"), ("B", "usr"), ("C", "root"), ("D", "d0")):
         z += ["eject " + lw, "mount %s %s/%s.hfe" % (lw, arbeit, img)]
-    z += ["keys r",
-          'gscreen "login:" 600000000',
+    # plan 61 T3: MUTOS_CPA_HOOK = file with debugger lines that replace `keys r` (it has to type the r itself), e.g. the hooks of mapprobe.py
+    haken = os.environ.get("MUTOS_CPA_HOOK")
+    if haken:
+        with open(haken) as f:
+            z += [ln.replace("@ARBEIT@", arbeit) for ln in f.read().splitlines()]
+    else:
+        z += ["keys r"]
+    z += ['gscreen "login:" 600000000',
           "g 3000000"]
     return z
 
@@ -164,8 +170,9 @@ def lauf_ueberwacht(cmd, lf, log, wanduhr=None, takt=1.0):
 
 
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
-         wanduhr=None, haenger=False, em="em256", gide=None):
-    """Like gastlauf.lauf, but the guest boots over CP/A.  em: emulator board ("em256" or "em1024", plan 61).  boot_hfe: CP/A boot disk (default: original kernel).
+         wanduhr=None, haenger=False, em=None, gide=None):
+    """Like gastlauf.lauf, but the guest boots over CP/A.  em: emulator board ("em256", "em1024" or "em1024+mapper", plan 61; default: env MUTOS_EM, else
+    em256; env MUTOS_EMZUFALL = seed of --em-zufall).  boot_hfe: CP/A boot disk (default: original kernel).
     wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed).
     gide: GIDE hard disk image (gzip) to start from (plan 51: second boot); default: the one of the emulator project.  The run
     writes into the copy <arbeit>/platte.img.gz.
@@ -190,7 +197,9 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     shutil.copyfile(gide or cpa.GIDE_PLATTE, platte)
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
-    cmd = [emu.binary("k1520dbg"), "--em", em, "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
+    em = em or os.environ.get("MUTOS_EM") or "em256"
+    zufall = os.environ.get("MUTOS_EMZUFALL")
+    cmd = [emu.binary("k1520dbg"), "--em", em] + (["--em-zufall", zufall] if zufall else []) + ["--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
            "--laufwerke", cpa_disk.LAUFWERKE, boot_hfe, "-x", skf]
     h = None
     with open(log, "w") as lf:
@@ -214,7 +223,7 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
 
 
 def gast_befehle(arbeit, quellen, befehle, rueck, frist=FRIST, extra_dateien=None, ausgabe=None, boot_hfe=None, schirm=False,
-                 ausfuehrbar=(), mnt="/mnt", quelle_hfe=None, wanduhr=None, em="em256"):
+                 ausfuehrbar=(), mnt="/mnt", quelle_hfe=None, wanduhr=None, em=None):
     """Like gast_as.gast_befehle: `quellen` on drive D (/mnt), `befehle` one after the other, `rueck` fetched from /tmp.
     Not supported (raise): mnt other than /mnt, quelle_hfe, extra_dateien."""
     if mnt != "/mnt" or quelle_hfe or extra_dateien:
@@ -223,7 +232,7 @@ def gast_befehle(arbeit, quellen, befehle, rueck, frist=FRIST, extra_dateien=Non
                 schirm=schirm, wanduhr=wanduhr, em=em)
 
 
-def boot(arbeit, kernel_bytes, frist=20_000_000_000, em="em256"):
+def boot(arbeit, kernel_bytes, frist=20_000_000_000, em=None):
     """Boot `kernel_bytes` over CP/A, run the work tests (gastbau.TESTS), judge them.  -> True when no failure."""
     import gastbau
     arbeit = os.path.abspath(arbeit)

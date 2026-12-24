@@ -5,8 +5,8 @@ hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anw
 
 ## 1. Stand
 
-**Naechstes Paket: Plan 61, M2 abnehmen, dann T1.**  Das Konzept ist seit 2026-12-23 neu (`plan/61_em1024.md` §2): EM1024 immer mit Mapper, Code und Daten des Kernels getrennt,
-zwei Kernel aus denselben Quellen.  Das begonnene M3 (Worktree `mutos8k-plus-m3`) wird nicht weitergefuehrt (§3.1 dort).
+**Naechstes Paket: Plan 61, T4 (Quellen fuer zwei Kernel).**  M2 und T1 bis T3 sind erledigt, die Machbarkeitsprobe ist gelungen.  Das Konzept ist seit 2026-12-23 neu (`plan/61_em1024.md` §2): EM1024 immer mit Mapper, Code und Daten des Kernels getrennt,
+zwei Kernel aus denselben Quellen.  Das begonnene M3 wird nicht weitergefuehrt (§3.1 dort).
 
 | Was | Wert |
 |---|---|
@@ -45,7 +45,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
-1. **Plan 61 EM1024, M2 und T1 bis T8** (`plan/61_em1024.md` §3, Platz auf der U880-Seite `em1024.md` §3).
+1. **Plan 61 EM1024, T4 bis T8** (`plan/61_em1024.md` §3, Platz auf der U880-Seite `em1024.md` §3).
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).
