@@ -1,4 +1,4 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-23)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-24)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
 hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anwender anders macht: `neuerungen.md`; jede Abweichung: `abweichungen.md`.
@@ -13,6 +13,7 @@ auf dem Endstand (zuletzt in M2; die U880-Seite und der EM256-Kernel sind seithe
 |---|---|
 | Zweig | `plus-plattenbau` (Worktree `/home/olliy/projects/mutos8k-plus`), geht nach `main` zurueck |
 | Kernel | `mutos-plus/disks/gebaut/mutos_1216.plus-p6` (nicht eingecheckt; `tools/plus/gastbau.py bauen --arbeit DIR` erzeugt ihn), 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926` |
+| Kernel EM1024 | `mutos-plus/disks/gebaut/mutos_1216.plus-p6-em1024` (nicht eingecheckt), 36 864 B, sha256 `85134ac4099aa52b...`; Gegenproben `slot4 swapseg physseg f9` in `work/plan61/t7/kern` (= `K1520_PLUS_EM1024DIR`, sonst mit `gastbau.py --ziel em1024 --var` neu bauen) |
 | Kennung | `MUTOS-PLUS 1.0 4` (4 = Wurzel auf der Festplatte); `MAXCAP` im Lader 4 |
 | Segment 0 | BSS-Ende CF44, fester Block ab E672, Postfach E838, **Reserve 5 934 B** (`speicher_seg0.md` §10f) |
 | Gegenproben | `plus-l1kopt` (Faehigkeit 2) als `K1520_PLUS_KERNEL_ALT`; `plus-p5` = letzter Stand **mit** dem Fehler F9 |
@@ -54,6 +55,10 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 3. Offene Punkte
 
+* **Emulator:** die volle Regression von `a5120emu` lief vor dem letzten Merge (N5); auf `daacf324`/`a0209767` nur eine Auswahl.
+* **V7-Verdraengung:** von vielen dauernd rechnenden Prozessen gleicher Prioritaet kann einer beliebig lange nicht laufen (`em1024.md` §9.1), Originalverhalten, nicht geaendert.
+* `kregress.py soll --test NAME` erzeugt falsche Sollwerte: nur aus vollen Laeufen aufnehmen.
+* `test_plus_mapprobe.py` endete einmal unter Parallellast mit rc=1 (Wiederholung gruen), Ursache ungeklaert.
 * **Echte Hardware:** nichts geprueft.  Serielle Leitungen: `seriell.md` §4.
 * **Nicht untersucht:** warum `uucp` (172 B/s) und `gkermit` (270 bis 370 B/s) weit unter den 960 B/s der Leitung bleiben; der Emulator ist nicht voellig
   deterministisch (0,3 %, `em1024.md` §2).
