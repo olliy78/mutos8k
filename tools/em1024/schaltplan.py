@@ -450,7 +450,7 @@ class Sheet:
         ta = 90 if rot else 0
         (rx, ry, rj), (vx, vy, vj) = pr
         pr = [prop("Reference", ref, rx, ry, rj, size=rs, angle=ta), prop("Value", p.value, vx, vy, vj, size=vs, angle=ta, hide=u.shape in ("INV", "PWR")),
-              prop("Footprint", t.fp, X, Y, hide=True), prop("Datasheet", "", X, Y, hide=True), prop("Description", t.desc, X, Y, hide=True),
+              prop("Footprint", p.fp, X, Y, hide=True), prop("Datasheet", "", X, Y, hide=True), prop("Description", t.desc, X, Y, hide=True),
               prop("Function", p.text, X, Y, hide=True), prop("Block", p.block, X, Y, hide=True)]
         self.items.append(f"(symbol (lib_id {q(LIB + ':' + name)}) (at {f(X)} {f(Y)} {rot}) (unit {no}) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) "
                           f"(uuid {q(uid('part', ref, no))})\n\t" + "\n\t".join(pr) + "\n\t"
@@ -869,9 +869,9 @@ def norm(n, chip):
 def gehaeuse(fpdir, symdir):
     b, bad, seen = netzliste.bau(), 0, {}
     for p in b.parts.values():
-        seen.setdefault(p.typ.name, [p.typ, 0])[1] += 1
-    for name, (t, n) in sorted(seen.items()):
-        lib, fp = t.fp.split(":")
+        seen.setdefault((p.typ.name, p.fp), [p.typ, 0])[1] += 1
+    for (name, full), (t, n) in sorted(seen.items()):
+        lib, fp = full.split(":")
         path = (ZIEL if lib == LIB else pathlib.Path(fpdir)) / f"{lib}.pretty" / f"{fp}.kicad_mod"
         msg = []
         if not path.is_file():
@@ -893,7 +893,7 @@ def gehaeuse(fpdir, symdir):
             if diff:
                 msg.append(f"PINS DIFFER from {t.kicad}: {diff}")
         bad += bool(msg)
-        print(f"{name:11} {n:3}  {t.fp:75} pins against {ref:28} {'; '.join(msg) or 'ok'}")
+        print(f"{name:11} {n:3}  {full:75} pins against {ref:28} {'; '.join(msg) or 'ok'}")
     return bad
 
 
@@ -904,7 +904,7 @@ def vergleich(path):
     got = {frozenset((x.get("ref"), x.get("pin")) for x in n.iter("node")) for n in root.iter("net")}
     got = {g for g in got if len(g) > 1}
     comps = {c.get("ref"): (c.findtext("value"), c.findtext("footprint")) for c in root.iter("comp")}
-    if comps != {r: (p.value, p.typ.fp) for r, p in b.parts.items()}:
+    if comps != {r: (p.value, p.fp) for r, p in b.parts.items()}:
         print("parts differ")
         return 1
     for g in list(got - want)[:5]:

@@ -54,12 +54,12 @@ def netze(board):
 
 
 def bahnen(path):
-    """[(net, layer, x1, y1, x2, y2, width)] of all tracks."""
+    """[(net, layer, x1, y1, x2, y2, width)] of all tracks.  KiCad 9 numbers the nets, KiCad 10 names them."""
     text = path.read_text()
     namen = dict(re.findall(r'^\t\(net (\d+) "([^"]*)"\)', text, re.M))
     zahl = r"(-?[\d.]+)"
-    muster = rf'\(segment\s+\(start {zahl} {zahl}\)\s+\(end {zahl} {zahl}\)\s+\(width {zahl}\)\s+(?:\(locked yes\)\s+)?\(layer "([^"]+)"\)\s+\(net (\d+)\)'
-    out = [(namen[n], lay, *map(float, (x1, y1, x2, y2, w))) for x1, y1, x2, y2, w, lay, n in re.findall(muster, text)]
+    muster = rf'\(segment\s+\(start {zahl} {zahl}\)\s+\(end {zahl} {zahl}\)\s+\(width {zahl}\)\s+(?:\(locked yes\)\s+)?\(layer "([^"]+)"\)\s+\(net (\d+|"[^"]*")\)'
+    out = [(n.strip('"') if n[0] == '"' else namen[n], lay, *map(float, (x1, y1, x2, y2, w))) for x1, y1, x2, y2, w, lay, n in re.findall(muster, text)]
     if len(out) != text.count("(segment"):
         raise SystemExit(f"analog.py: {text.count('(segment')} tracks in the file, {len(out)} understood")
     return out

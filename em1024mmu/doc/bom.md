@@ -63,6 +63,7 @@ Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
 | LED 3 mm, 2 mA |  | 4 | 4 | 1 | 9 | 0,15 EUR | 1,35 | [Reichelt LED 3MM 2MA](https://www.reichelt.com/de/en/led-3-mm-low-current-green-led-3mm-2ma-gn-p21624.html) | B |
 | Widerstand 1,5 kOhm (LED) |  | 4 | 4 |  | 8 | 0,10 EUR | 0,80 | Reichelt | C |
 | Widerstand 2,7 kOhm (LED RAM EIN), Widerstandsnetz 8 x 4,7 kOhm SIL-9 (KD) |  | 2 |  |  | 2 | 0,15 EUR | 0,30 | Reichelt | C |
+| Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse) |  | 2 |  |  | 2 | 0,10 EUR | 0,20 | Reichelt | C |
 | Widerstände IDE (17 x 33 Ohm, 1 k, 5,6 k, 2 x 10 k) |  |  |  | 21 | 21 | 0,10 EUR | 2,10 | Reichelt | C |
 | Schottky-Diode BAT43 | DO-35 |  |  | 2 | 2 | 0,05 EUR | 0,10 | [Reichelt BAT 43](https://www.reichelt.com/de/en/shop/product/schottky_diode_do35_30_v_0_2_a-4851) | B |
 | Batteriehalter CR2032, liegend | THT |  |  | 1 | 1 | 0,35 EUR | 0,35 | [Blinkyparts](https://shop.blinkyparts.com/de/Batteriehalter-fuer-CR2032-Batterien-THT-Ausfuehrung/blink231642) | A |

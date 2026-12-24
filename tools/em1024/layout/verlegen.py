@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The way from a placement to the finished board.  Run with a python that has the pcbnew module of KiCad 9, numpy, scipy and Pillow.
+"""The way from a placement to the finished board.  Run with a python that has the pcbnew module of KiCad 10, numpy, scipy and Pillow.
 
   verlegen.py platine PLACEMENT.json FPDIR DIR NAME [--paesse N] [--grenze S]
         board, router, session, gaps                        -> DIR/NAME-r.kicad_pcb

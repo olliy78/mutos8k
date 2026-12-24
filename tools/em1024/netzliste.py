@@ -40,10 +40,16 @@ class Typ:
             self.num[nm] = None if nm in self.num else n
 
 
+def raster(fp):
+    """Footprint without the lead pitch: an axial resistor may stand on another pitch than its type where the room is short."""
+    return re.sub(r"(:R_Axial_\S+?)_P[\d.]+mm", r"\1", fp)
+
+
 class Part:
-    def __init__(self, ref, typ, value, sheet, block, nets, text, props):
+    def __init__(self, ref, typ, value, sheet, block, nets, text, props, fp=None):
         self.ref, self.typ, self.value, self.sheet, self.block, self.nets, self.text = ref, typ, value, sheet, block, nets, text
         self.props = props                              # all properties of the component
+        self.fp = fp or typ.fp                          # footprint, see raster()
 
 
 class Board:
@@ -187,7 +193,7 @@ def _components(root, board, types):
                 if k in props and props[k] != v:
                     raise Error(f"{ref}: field and property {k} differ: {v!r}, {props[k]!r}")
         fp = _val(c, "footprint", ref)
-        if fp != t.fp:
+        if raster(fp) != raster(t.fp):
             raise Error(f"{ref}: footprint {fp} differs from libpart {lib}: {t.fp}")
         sheet = _val(_one(c, "sheetpath", ref), "names", ref).strip("/")
         if sheet not in board.sheets:
@@ -195,7 +201,7 @@ def _components(root, board, types):
         for k in ("Function", "Block"):
             if k not in props:
                 raise Error(f"{ref}: property {k} missing")
-        board.parts[ref] = Part(ref, t, _val(c, "value", ref), sheet, props["Block"], {}, props["Function"], props)
+        board.parts[ref] = Part(ref, t, _val(c, "value", ref), sheet, props["Block"], {}, props["Function"], props, fp)
 
 
 def _nets(root, board):

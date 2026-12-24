@@ -18,14 +18,14 @@ NUR_PLATINE = {"W401": {"+5V"}, "W402": {"GND"}, "W403": {"GND"}}      # wire br
 
 
 def loetaugen(path):
-    """{ref: {pad: net or None}} of a .kicad_pcb."""
+    """{ref: {pad: net or None}} of a .kicad_pcb (KiCad 9 numbers the nets, KiCad 10 only names them)."""
     out = {}
     for block in re.split(r"\n\t\(footprint ", path.read_text(encoding="utf-8"))[1:]:
         block = block.split("\n\t)\n")[0]
         ref = re.search(r'\(property "Reference" "([^"]+)"', block)[1]
         pads = out.setdefault(ref, {})
         for p in re.split(r"\n\t\t\(pad ", block)[1:]:
-            nr, net = re.match(r'"([^"]*)"', p)[1], re.search(r'\(net \d+ "([^"]*)"\)', p.split("\n\t\t)")[0])
+            nr, net = re.match(r'"([^"]*)"', p)[1], re.search(r'\(net (?:\d+ )?"([^"]*)"\)', p.split("\n\t\t)")[0])
             if nr:
                 pads[nr] = net and net[1] or None
     return out

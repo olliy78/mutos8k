@@ -25,7 +25,6 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 
 **Befunde aus EMTEST** (2026-12-23, aus GAL-Quellen und Netzliste gelesen, nicht an Hardware; `emtest.md`):
 
-* **Vor der Bestellung prüfen:** `SG0P`/`SG1P` (PIO B an U306) haben keinen Widerstand (`konzept_v2.md` 5); nach Reset schweben die Treibereingänge, bis die PIO programmiert ist.
 * `mode_diag`: das Flipflop `PH` übersteht Reset.  Ist beim Start `DGO` ungleich `PH`, läuft der erste Zyklus ungebremst.  EMTEST gleicht es aus.
 * B0H Bit 2 = 0 heißt nicht „CPU steht“: mit `mode_diag` folgt das Bit nur `DGO` und `PH`.  Bit 3 (`/SEGT`) ist praktisch nur im Schrittbetrieb lesbar.
 * Ohne Block Z ist nach dieser Lesart auch PIO A Bit 3 (`/VI`) unbestimmt, nicht nur Bit 0 bis 2.
@@ -42,7 +41,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 1. **JP109:** `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen, erst danach stecken (Handbuch und Schaltplan widersprechen sich).
 2. **X4:** Mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt.  F602 (+12 V) bis dahin nicht einsetzen.
 3. **W403:** Ein Lötauge liegt zwischen den Beinen von C720; Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
-4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 98 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
+4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 93 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
@@ -62,6 +61,8 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 
 * **Reihen A und C an X1 und X2:** Reihe A ist die vordere Lötreihe, näher am Steckergesicht.  Vom Inhaber bestätigt, eine Gegenprobe steht nicht mehr aus (2026-12-23).
 * **Sicherungen** F601 und F602: T 2 A, so in Schaltung und Druck.
+* **`SG0P`/`SG1P`** (PIO B an U306) hatten keinen Widerstand und schwebten nach Reset bis zur Programmierung der PIO.  Seit 2026-12-24 ziehen R301 und R302 (22 kOhm, liegend, Raster 7,62 mm) neben U306 sie nach Masse; Wahl des Inhabers.  Auf der Platine, im Schaltplan und im Netzmodell umgesetzt (`kicad/layout170/README.md`).
+  Dabei berichtigt: die Python-Simulation der Platine (`tests/test_em1024mmu_schaltplan.py`) trieb Port B schon vor der Programmierung der PIO, jetzt entscheiden dort die Widerstände.
 * **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
 * **RAM-Größe:** Lötbrücke JP301, 2 x 512K (Auslieferung) oder 2 x 128K; Pin 1 und 30 von U302/U303 deshalb nicht mehr tauschen.
 * **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
@@ -81,8 +82,8 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   * Masseprellen ist so **nicht** zu entscheiden: es hängt an der Induktivität des Massewegs, und die ist hier nur grob schätzbar.  Es verfälscht zuerst die Ausgänge des schaltenden Bausteins selbst und klingt ab.
     An U508 sind das Datenleitungen, für die der 74HCT245 die Flanken verlangsamt; U411 ist ein 74HCT273 und schaltet nur beim Schreiben von A33.
   * Eine SPICE-Simulation der ganzen Karte ist nicht vorgesehen; einzelne Leitungen bei Bedarf mit ngspice und IBIS-Modellen.
-* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1477 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3490 + 6 Löcher,
-  kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 16 Masse-Lötaugen mit nur einem Steg zur Fläche
+* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1481 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3498 + 6 Löcher,
+  kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 18 Masse-Lötaugen mit nur einem Steg zur Fläche
   (`starved_thermal`); sie sind verbunden.
 * **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.

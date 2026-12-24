@@ -1,4 +1,4 @@
-# Platine 215 x 170 mm (2026-12-23)
+# Platine 215 x 170 mm (2026-12-24)
 
 Aktueller Stand des Layouts, **noch kein Fertigungsstand**.
 
@@ -8,7 +8,7 @@ Aktueller Stand des Layouts, **noch kein Fertigungsstand**.
 * `em1024_versorgung.kicad_pcb`: **damit weiterarbeiten.**  Dieselbe Platine mit nachbearbeiteter Versorgung: Bahnen verbreitert (bis 2 mm), +5 V mit drei Querverbindungen
   zum Gitter geschlossen, zusätzliche Massedurchkontaktierungen, Drahtbrücken W401 bis W403, Flächen gefüllt.  Skripte: `tools/em1024/layout/`.
 
-*Gemessen* (KiCad-Regelprüfung von `em1024_versorgung.kicad_pcb`): 0 offene Verbindungen, keine Abstandsfehler, 16 Pins mit zu wenigen Stegen
+*Gemessen* (KiCad-Regelprüfung von `em1024_versorgung.kicad_pcb`): 0 offene Verbindungen, keine Abstandsfehler, 18 Pins mit zu wenigen Stegen
 zur Massefläche.
 
 *Gerechnet* (Kupfer 35 µm; **Ströme angenommen**, nicht aus Datenblättern: U8001 300 mA, GAL je 90 mA, PIO 100 mA, RAM je 50 mA, übrige ICs je 10 mA, Laufwerk 500 mA):
@@ -33,7 +33,11 @@ W403 läuft knapp über den Rand von JP301: JP301 zuerst löten oder den Draht z
 Dafür sind 13 Signale um die RAMs örtlich neu verlegt (einmaliges Skript, nicht im Baum), die Platine ist also nicht mehr allein aus `anordnung.json` und einem Routerlauf entstanden; `em1024.kicad_pcb` hat dieselben Bahnen.
 Abfall auf +5 V und Laufzeiten sind unverändert (106 mV, knappste Reserve `K-INTA` 5,4 ns).
 
-**Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  359 Texte, 5 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
+**Widerstände R301 und R302 (2026-12-24):** 22 kOhm von `SG0P` und `SG1P` nach Masse, liegend zwischen U306 und U303 (Raster 7,62 mm).  `SG0P`, `SG1P`, `NWEM`, `NCEL`, `NMDO`, `MA14` und `MA18` sind dort
+um höchstens 3 mm verlängert, die Laufzeiten ändern sich um höchstens 0,1 ns (*gerechnet*).  Pin 1 von R302 hat ein ovales Lötauge (1,6 x 1,36 mm), damit 0,2 mm Abstand zu `NCEL` bleiben.
+Eingesetzt mit einem einmaligen Skript (nicht im Baum), in beiden Platinen.  Beide Dateien sind seitdem im Format von **KiCad 10**, KiCad 9 öffnet sie nicht mehr.
+
+**Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  363 Texte, 7 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
 Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
 
 Offene Punkte: [`../../doc/offen.md`](../../doc/offen.md) (Abschnitt C: Massewege, X4, W403).

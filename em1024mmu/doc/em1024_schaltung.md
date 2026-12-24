@@ -71,7 +71,7 @@ Z8001-Signale: `R/W` (H = Lesen), `B/W` (H = Byte), `N/S` (H = Normalbetrieb), S
 der Fehlerlatch (2), der zweite Tabellen-245 und ein vierter 74ACT74 (Abtast-FF fuer SEGT, Abschnitt 6) kamen in der Schaetzung nicht vor.  Ohne Schutz-Option (Schutz-SRAM, Tabellen-245 Nr. 2, Fehlerlatch 2 x, ein 74ACT74) 39.
 
 Widerstandsnetze: Pull-ups an PIO-B-Ausgaengen wie Original (R4), an `/MDI`, `/TRQ8`, `RESET16`; 10-kOhm-Netze an LA0..15 und BD0..15 (schwebende CMOS-Eingaenge im 8-Bit-Betrieb,
-wenn Latch und Puffer hochohmig sind).  Die ATF22V10C haben Pin-Keeper (Datenblatt 0735U Kap. 8).
+wenn Latch und Puffer hochohmig sind); `SG0P` und `SG1P` ueber je 22 kOhm (R301, R302) nach Masse.  Die ATF22V10C haben Pin-Keeper (Datenblatt 0735U Kap. 8).
 
 ## 3. Datenwege
 

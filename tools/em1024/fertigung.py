@@ -128,7 +128,7 @@ def pruefe(g):
     fehler += [f"drill {d} mm at {o} too small" for o, d in loch.items() if d < BOHRUNG]
     parts = netzliste.bau().parts
     soll = {(ref, str(pin)): net for ref, p in parts.items() for pin, net in p.nets.items()}
-    loetseite = {ref for ref, p in parts.items() if p.typ.fp.startswith("Jumper:SolderJumper")}    # flat pads, solder side only
+    loetseite = {ref for ref, p in parts.items() if p.fp.startswith("Jumper:SolderJumper")}    # flat pads, solder side only
     ist_rest = collections.Counter()
     for lage in ("F_Cu", "B_Cu"):
         objekte, punkte = lies_gerber(datei(f"*-{lage}.g?l"))

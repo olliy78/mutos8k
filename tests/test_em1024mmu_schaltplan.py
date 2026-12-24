@@ -15,6 +15,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "em1024"))
 import gal  # noqa: E402
 import netzliste  # noqa: E402
+import platine  # noqa: E402
 import schaltplan  # noqa: E402
 
 # ---- independent pin tables of the bus masters
@@ -33,6 +34,8 @@ class Conflict(Exception):
 
 
 class Sim:
+    pio_control = False         # True: control words set up port B; False: the first data write makes it an output
+
     def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=()):
         """ohne = parts not fitted; draehte = [(part, pin, pin)] wires in their sockets"""
         self.ram128 = ram128                                     # AS6C1008 in the RAM sockets: pin 1 (A18) open, pin 30 (A17) = CE2
@@ -57,7 +60,7 @@ class Sim:
             elif t in ("AS6C4008", "SRAM28", "RTC72421"):
                 self.st[r] = {}
             elif t == "U855":
-                self.st[r] = {"B": 0xFF}
+                self.st[r] = {"B": 0xFF, "out": 0, "mask": False}
             elif t.startswith("GAL_"):
                 name = self.b.gals[r]
                 self.gals[r] = g = gal.lade(mode if name == "mode" else name, variante)
@@ -184,7 +187,7 @@ class Sim:
                         o(f"D{k}", bool(w >> k & 1))
             elif t == "U855":
                 for k in range(8):
-                    if k != 7:
+                    if k != 7 and s["out"] >> k & 1:          # an input until the software programs it: the resistors decide
                         o(f"PB{k}", bool(s["B"] >> k & 1))
                 if not i("/CE") and not i("/IORQ") and not i("/RD") and i("/M1") and not i("C/D"):
                     for k in range(8):
@@ -281,9 +284,17 @@ class Sim:
                 if not g(old, "/CS0") and not g(old, "/WR") and (g(new, "/CS0") or g(new, "/WR")):
                     s[sum(g(old, f"A{k}") << k for k in range(4))] = sum(g(old, f"D{k}") << k for k in range(4))
             elif t == "U855":
-                # simplified: a data write to port B reaches the pins (mode 3, outputs); no write strobe at the U855: /RD = H
-                if not g(old, "/CE") and not g(old, "/IORQ") and g(old, "/RD") and g(new, "/IORQ") and g(old, "/M1") and g(old, "B/A") and not g(old, "C/D"):
-                    s["B"] = sum(g(old, f"D{k}") << k for k in range(8))
+                # no write strobe at the U855: /RD = H; simplified: only port B, and only mode 3 of the control words
+                if not g(old, "/CE") and not g(old, "/IORQ") and g(old, "/RD") and g(new, "/IORQ") and g(old, "/M1") and g(old, "B/A"):
+                    w = sum(g(old, f"D{k}") << k for k in range(8))
+                    if not g(old, "C/D"):
+                        s["B"] = w
+                        if not self.pio_control:
+                            s["out"] = 0x7F
+                    elif s["mask"]:
+                        s["out"], s["mask"] = ~w & 0xFF, False       # direction word: 1 = input
+                    elif w & 0xCF == 0xCF:
+                        s["mask"] = True
             elif t.startswith("GAL_"):
                 gg = self.gals[r]
                 if s and not old[self.net[r, "1"]] and new[self.net[r, "1"]]:
@@ -454,7 +465,8 @@ ATA = {1: "NRST", 20: "IDE20", 21: "DMARQ", 23: "NIOWR", 25: "NIORD", 27: "IORDY
 RESISTORS = [("33", "CLKQ", "CLK"), ("1k", "+5V", "IORDY"), ("5k6", "DMARQ", "GND"), ("10k", "+5V", "NDMACK"), ("10k", "IDED7", "GND"),
              *[("33", f"IDB{i}", f"IDED{i}") for i in range(16)],
              *[("1k5", "+5V", "LED_" + n) for n in ("5V", "8BIT", "RUN", "INT", "SEGT", "HDD")], ("2k7", "+5V", "LED_RAMEIN"),
-             ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU"), ("470", "+5V", "LED_CASE")]
+             ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU"), ("470", "+5V", "LED_CASE"),
+             ("22k", "SG0P", "GND"), ("22k", "SG1P", "GND")]
 PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS NDS NMREQ16 RW NWAIT16 NSEGT NMDI NIODI".split()
          + [f"BD{i}" for i in range(16)],
          ("10k", "GND"): "INT16 NS TREN LA0 LA12 LA13 LA14 LA15".split(), ("4k7", "+5V"): [f"KD{i}" for i in range(8)]}
@@ -496,6 +508,16 @@ def test_passive_parts():
     assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP3S", "JP2x2")) == sorted(JUMPERS)
     assert [_nets(p) for p in _of(b, "BAT")] == [("VBAT", "GND")]
     assert sorted((p.value, *_nets(p)) for p in _of(b, "TP")) == [("+5V", "+5V"), ("CLK", "CLK"), ("GND", "GND"), ("GND", "GND"), ("NRST", "NRST")]
+
+
+def test_no_pio_port_b_line_floats():
+    """After reset port B of the PIO is an input until the software programs it: every used line of it needs a resistor."""
+    b = netzliste.bau()
+    port_b = {n for p, n in b.parts["U201"].nets.items() if n and b.parts["U201"].typ.pins[p][0].startswith("PB")}
+    at = b.nets()
+    used = {n for n in port_b if len(at[n]) > 1}
+    assert {"SG0P", "SG1P", "NRAMEN", "RESET16"} <= used
+    assert used <= {n for n, _ in platine.pulls(b)}
 
 
 def test_plugs():

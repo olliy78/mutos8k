@@ -223,6 +223,7 @@ Es bleiben:
 | Leitungen | Pegel | Grund |
 |---|---|---|
 | PIO B: `NRAMEN`, `RESET16`, `/TRQ8`, `/PE`, `/STOP` | H | PIO ist nach dem Einschalten hochohmig (wie Original R4) |
+| PIO B: `SG0P`, `SG1P` | L | R301, R302 nach Masse, 22 kOhm: die U855D liefert bei H nur 0,25 mA (2,4 V), 10 kOhm nähmen fast alles davon |
 | 8/16-FF `/S`, `/R`; INT-FF `/R` | H | Varianten ohne U8001 |
 | PIO A4..A7 (INT-16, N/S, `TREN`; `M8` ist getrieben) | L | Varianten ohne U8001: kein falscher Interrupt |
 | Rücklesebits `/WAIT`, `/SEGT` | H | Varianten ohne U8001 |
@@ -264,7 +265,7 @@ Es bleiben:
 
 ## 7. Schaltplan und Platine
 
-Der Schaltplan liegt in `../kicad/` (KiCad 9).  `tools/em1024/schaltplan.py` erzeugt ihn aus der Netzliste `../schaltung/em1024mmu.net`, deren GAL-Anschlüsse gegen die GAL-Quellen geprüft werden; ERC ohne Verstoß, die ganze Karte ist simuliert.  So können Schaltplan und GALs nicht auseinanderlaufen.
+Der Schaltplan liegt in `../kicad/` (KiCad 10).  `tools/em1024/schaltplan.py` erzeugt ihn aus der Netzliste `../schaltung/em1024mmu.net`, deren GAL-Anschlüsse gegen die GAL-Quellen geprüft werden; ERC ohne Verstoß, die ganze Karte ist simuliert.  So können Schaltplan und GALs nicht auseinanderlaufen.
 
 **Lage der Stecker (Vorgabe 2026-12-22):** X1 und X2 an der Steckkante.  An der **gegenüberliegenden Kante, der Rückseite der Karte**, sitzen abgewinkelt und von außen zugänglich: IDE-Stecker X3,
 Laufwerksanschluss, Stiftleiste für die Gehäuse-LED und alle neun LEDs.  Keine anderen Kanten benutzen.  Sicherungen, Elkos und Block I liegen direkt dahinter, damit die Wege kurz bleiben;

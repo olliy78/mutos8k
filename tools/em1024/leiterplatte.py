@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Make a KiCad board from a placement (best.json of bestueckung.py).  Needs the pcbnew module of KiCad 9.
+"""Make a KiCad board from a placement (best.json of bestueckung.py).  Needs the pcbnew module of KiCad (used with 9, boards since 2026-12-24 in the format of 10).
 
   leiterplatte.py BEST.json FPDIR OUT.kicad_pcb [--luftlinien] [--dsn] [--oval] [--caps] [--gnd=MM]
 
@@ -181,17 +181,17 @@ def baue(best, fpdir, luftlinien=False, oval=False, caps=False, gnd=0.6):
     if missing:
         raise netzliste.Error(f"placement and netlist differ: {sorted(missing)}")
     points = {}
-    muster = lade_gehaeuse(sorted({p.typ.fp for p in schaltung.parts.values()}), fpdir)
+    muster = lade_gehaeuse(sorted({p.fp for p in schaltung.parts.values()}), fpdir)
     if oval:
         for name, f in muster.items():
             ovale_augen(f, name)
     for r, p in schaltung.parts.items():
-        f = muster[p.typ.fp].Duplicate().Cast()          # Duplicate gives new UUIDs; with equal ones KiCad reports the wrong part
+        f = muster[p.fp].Duplicate().Cast()          # Duplicate gives new UUIDs; with equal ones KiCad reports the wrong part
         f.SetReference(r)
         f.SetValue(p.value)
         x, y, deg = best["parts"][r]
         f.SetPosition(mm(x, y))
-        if p.typ.fp.startswith("Jumper:SolderJumper"):   # solder bridges are on the solder side
+        if p.fp.startswith("Jumper:SolderJumper"):   # solder bridges are on the solder side
             f.Flip(mm(x, y), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
         f.SetOrientationDegrees(deg)
         for pad in f.Pads():
