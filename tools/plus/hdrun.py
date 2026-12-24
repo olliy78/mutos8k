@@ -65,22 +65,27 @@ def programm_cache(arbeit):
     if not all(os.path.isfile(x) for x in fertig):
         eigen = os.path.join(arbeit, "programme")          # build apart, move in whole: parallel runs share the cache
         os.makedirs(eigen, exist_ok=True)
-        BAU.programme(eigen)
+        aus = BAU.programme(eigen)          # checked-in programs (pipeline.FERTIG: ps, pstat) leave no file in `eigen`
         os.makedirs(cache, exist_ok=True)
-        for x in fertig:
-            shutil.copyfile(os.path.join(eigen, os.path.basename(x)), x + ".%d" % os.getpid())
+        for name, x in zip(BAU.NEU, fertig):
+            datei = os.path.join(eigen, os.path.basename(x))
+            if os.path.isfile(datei):
+                shutil.copyfile(datei, x + ".%d" % os.getpid())
+            else:
+                with open(x + ".%d" % os.getpid(), "wb") as f:
+                    f.write(aus[name])
             os.replace(x + ".%d" % os.getpid(), x)
     return cache
 
 
-def emulate(arbeit, zeilen, platte, boot=None, wanduhr=None, name="lauf"):
+def emulate(arbeit, zeilen, platte, boot=None, wanduhr=None, name="lauf", em=None):
     """Run the debugger lines (+ `q`) with the image `platte` (WRITTEN by the guest) and the boot floppy `boot` (None: cold start
     from the hard disk).  The run ends at the first `gscreen` whose cap runs out.  -> (log, None or the watchdog record)."""
     dbg = os.path.join(arbeit, name + ".dbg")
     with open(dbg, "w") as f:
         f.write("\n".join(list(zeilen) + ["q"]) + "\n")
     log = os.path.join(arbeit, name + ".log")
-    cmd = [emu.binary("k1520dbg"), "--em", "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
+    cmd = [emu.binary("k1520dbg"), "--em", em or "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
            "--laufwerke", cpa_disk.LAUFWERKE] + ([boot] if boot else []) + ["-x", dbg]
     with open(log, "w") as lf:
         h = cpa_lauf.lauf_ueberwacht(cmd, lf, log, wanduhr)
@@ -127,11 +132,12 @@ def auswerten(fs, befehle, rueck, schirm, haenger=None):
 
 
 def lauf(arbeit, dateien, befehle, rueck, kernel=BAUKERNEL, ausfuehrbar=(), programme=None, frist=CAP, wanduhr=14400,
-         ausgabe=None):
+         ausgabe=None, em=None):
     """dateien: {guest path without leading "/": bytes|str} (mode 0644, in `ausfuehrbar` 0755; mtime 1987; directories are made).
     befehle: shell commands, run in /tmp with PATH=/bin:/usr/bin:.  rueck: names to fetch from /tmp -> {name: bytes|None}.
     programme: cache folder of the changed programs of the image (date, ncheck, mkfs; default $G5_PROGRAMME, else
     programm_cache()); False: keep the originals, nothing is built first.
+    em: emulator board (default em256; plan 61: an EM1024 kernel needs em1024+mapper).
     ausgabe: dict that gets dauer (s wall clock of the emulator), takte (machine cycles), log, bild, prep (s: image and boot disk)."""
     gast_as.pruefe_hilfsmittel()
     if emu.fehlt() or cpa.fehlt(werkzeug=True):
@@ -153,7 +159,7 @@ def lauf(arbeit, dateien, befehle, rueck, kernel=BAUKERNEL, ausfuehrbar=(), prog
               "g 200000000", "keys sh\\s/h/run;sync;sync;cat\\s/h/end\\r", 'gscreen "%s" %d' % (END, frist), "g 100000000",
               "screen"]
     t1 = time.time()
-    log, haenger = emulate(arbeit, zeilen, bild, boot, wanduhr)
+    log, haenger = emulate(arbeit, zeilen, bild, boot, wanduhr, em=em)
     if ausgabe is not None:
         takte = re.findall(r"c-cyc=(\d+)", log)
         ausgabe.update(prep=t1 - t0, dauer=time.time() - t1, takte=int(takte[-1]) if takte else 0,

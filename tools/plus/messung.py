@@ -5,7 +5,10 @@
   python3 -I tools/plus/messung.py bericht FILE.json ... [--json ALL.json]
 
 Configurations: C0 = original kernel, root on floppy; C1 = plus kernel, root on floppy; C1P = plus kernel, root and swap on the
-GIDE hard disk.  Every run is one emulator session (boot over CP/A, one load, quit), so no run sees the buffer cache of another.
+GIDE hard disk.
+Plan 61 T7: C2/C3 = EM1024 kernel with NBUF 20 / 48 on em1024+mapper, N32/N56 = further NBUF values (suffix P = hard disk); the
+kernel file is given with --kernel (built with gastbau.py --ziel em1024 [--param NBUF=n]).  Table sizes and counters of an EM1024
+kernel are read from its export table (em1024.md 7.4).  Every run is one emulator session (boot over CP/A, one load, quit), so no run sees the buffer cache of another.
 
 What is measured (everything on the host, no kernel change):
   * MACHINE TIME = emulator cycles between two marker requests in the disk mailbox (a raw read of block 0 of the root unit,
@@ -55,6 +58,10 @@ SWAP_PLATTE = {"unit": 4, "swplo": 13952, "nswap": 2048}
 KONFIG = {"C0": {"kernel": "original", "wurzel": "diskette"},
           "C1": {"kernel": "plus", "wurzel": "diskette"},
           "C1P": {"kernel": "plus", "wurzel": "platte"}}
+for _k in ("C2", "C3", "N32", "N56"):               # plan 61 T7: EM1024 kernels, the file comes with --kernel
+    KONFIG[_k] = {"kernel": "em1024", "wurzel": "diskette", "em": "em1024+mapper"}
+    KONFIG[_k + "P"] = {"kernel": "em1024", "wurzel": "platte", "em": "em1024+mapper"}
+ZAEHLER = ("bread", "bhit", "dwrite", "swout", "swin")        # long kcnt[] of the EM1024 kernel
 # entry sizes of the tables (kernel/h/proc.h, inode.h, file.h), number of entries (param.h), index in the pointer table (ps.c)
 TABELLEN = {"proc": {"bytes": 28, "n": 30, "nl": 0, "belegt": 0},        # p_stat != 0
             "inode": {"bytes": 74, "n": 50, "nl": 18, "belegt": 1},      # i_count != 0
@@ -146,9 +153,20 @@ def zaehlen(anfragen, swap):
     return erg
 
 
-def belegt(dump, tabelle):
+def segmente(anfragen, swap):
+    """memory segments (mb_seg) of the swap and raw transfers: {"swap_l": [...], "swap_s": [...], "raw_l": [...], "raw_s": [...]};
+    l = read into that segment (swap in), s = written from it (swap out).  The u area goes through segment 0."""
+    aus = {"%s_%s" % (k, r): set() for k in ("swap", "raw") for r in "ls"}
+    for r in anfragen:
+        k = klasse(r, swap)
+        if k in ("swap", "raw") and r["seg"]:
+            aus["%s_%s" % (k, "l" if r["dir"] == 0 else "s")].add(r["seg"])
+    return {k: sorted(v) for k, v in aus.items()}
+
+
+def belegt(dump, tabelle, n=None):
     t = TABELLEN[tabelle]
-    return sum(1 for i in range(t["n"]) if len(dump) >= (i + 1) * t["bytes"] and dump[i * t["bytes"] + t["belegt"]] != 0)
+    return sum(1 for i in range(t["n"] if n is None else n) if len(dump) >= (i + 1) * t["bytes"] and dump[i * t["bytes"] + t["belegt"]] != 0)
 
 
 def dump_bytes(zeilen):
@@ -426,10 +444,28 @@ class Messen:
             self.adr[t] = int.from_bytes(nl[2 * d["nl"]:2 * d["nl"] + 2], "big")
         if not all(self.adr.values()):
             raise Fehler("no table addresses at 023C: %r" % self.adr)
+        # plan 61: the EM1024 kernel exports its table sizes and counters (cf_x8b8[0]); 0 or no such entry = EM256 / original
+        self.anzahl = {t: d["n"] for t, d in TABELLEN.items()}
+        self.kcnt = 0
+        p = int.from_bytes(dbg.speicher(w + 2 + 2 * 22, 2), "big")
+        if p:
+            e = dbg.speicher(p, 18)
+            if int.from_bytes(e[0:2], "big") == 1:
+                for t, off in (("proc", 6), ("inode", 8), ("file", 10)):
+                    self.anzahl[t] = int.from_bytes(e[off:off + 2], "big")
+                self.kcnt = int.from_bytes(e[16:18], "big")
+
+    def zaehler(self):
+        """the kernel counters or {} (kernel without export table)"""
+        if not self.kcnt:
+            return {}
+        d = self.dbg.speicher(self.kcnt, 4 * len(ZAEHLER))
+        return {n: int.from_bytes(d[4 * i:4 * i + 4], "big") for i, n in enumerate(ZAEHLER)}
 
     def probe(self):
         for t, d in TABELLEN.items():
-            self.max[t] = max(self.max[t], belegt(self.dbg.speicher(self.adr[t], d["bytes"] * d["n"]), t))
+            n = self.anzahl[t]
+            self.max[t] = max(self.max[t], belegt(self.dbg.speicher(self.adr[t], d["bytes"] * n), t, n))
         s = self.dbg.schirm()
         for z in s.splitlines():
             if MELDUNGEN.search(z) and z.strip() not in self.meldungen:
@@ -630,6 +666,7 @@ class Gast:
             d.postfach = Postfach(self.postfach)
             d.cmd("wp em:%04X..%04X" % (self.postfach, self.postfach + 13))
             mess = Messen(d)
+            vorher = nachher = None
             for s in schritte:
                 if s[0] == "disk":
                     d.cmd(_tasten("cd /;sync;/etc/umount /dev/rk3;cat /tmp/u%d" % s[1]))
@@ -642,8 +679,13 @@ class Gast:
                 if s[0] == "versatz":
                     d.cmd("g %d" % (VORLAUF + versatz))
                     continue
+                marke = "/dev/rrk" in s[1]          # a step with a marker request: counters before and after
+                if marke and vorher is None:
+                    vorher = mess.zaehler()
                 d.cmd(_tasten(s[1]))
                 erg["ende"] = mess.bis(s[2], frist, abstand)
+                if marke:
+                    nachher = mess.zaehler()
                 if erg["ende"] != "ok":
                     erg["schirm"] = d.schirm()
                     break
@@ -657,7 +699,8 @@ class Gast:
                 time.sleep(6)
                 d.cmd("g 5000000")
                 time.sleep(6)
-            erg.update(anfragen=d.postfach.anfragen, tabellen=mess.max, meldungen=mess.meldungen)
+            erg.update(anfragen=d.postfach.anfragen, tabellen=mess.max, meldungen=mess.meldungen,
+                       zaehler={k: nachher[k] - vorher[k] for k in nachher} if vorher and nachher else {})
         finally:
             d.schluss()
         return erg
@@ -699,6 +742,9 @@ def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=F
     shutil.rmtree(arbeit, ignore_errors=True)
     os.makedirs(arbeit)
     wurzel = KONFIG[konfig]["wurzel"]
+    em = KONFIG[konfig].get("em", em)
+    if KONFIG[konfig]["kernel"] == "em1024" and not kernel:
+        raise Fehler("%s needs --kernel (an EM1024 kernel)" % konfig)
     zusatz = None
     alt_usr = os.environ.get("MUTOS_USR_DISK")
     if name == "L1":
@@ -726,7 +772,8 @@ def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=F
     satz = {"konfig": konfig, "em": em, "wurzel": wurzel, "kernel": g.kernelname, "kernel_sha256": g.sha, "profil": name, "n": n,
             "wdh": wdh, "versatz_takte": wdh * VERSATZ, "swap": swap, "ende": erg["ende"], "marken": marken, "tabellen": erg["tabellen"],
             "meldungen": erg["meldungen"], "maschine_s": None if t1 is None else round((t1 - t0) / HZ, 2),
-            "takte": None if t1 is None else t1 - t0, "anfragen": zaehlen(anfragen, swap)}
+            "takte": None if t1 is None else t1 - t0, "anfragen": zaehlen(anfragen, swap),
+            "segmente": segmente(anfragen, swap), "zaehler": erg["zaehler"]}
     if "schirm" in erg:
         satz["schirm"] = erg["schirm"]
     if name == "L1":
@@ -780,6 +827,7 @@ def zusammen(saetze):
             z["streuung"][sp] = round(max(w) - min(w), 2) if w else None
         z["tabellen"] = {t: max(s["tabellen"][t] for s in g) for t in TABELLEN}
         z["meldungen"] = sorted({m for s in g for m in s["meldungen"]})
+        z["zaehler"] = {k: round(sum(s["zaehler"][k] for s in g) / len(g)) for k in (g[0].get("zaehler") or {})}
         z["time"] = [s["time"] for s in g]
         aus.append(z)
     return aus
@@ -795,6 +843,10 @@ def tabelle(gruppen):
         z.append("%-4s %-3s %3d %2d %3s | %16s | %11s %11s %11s %11s %11s %11s | %4d %5d %4d" %
                  ((g["konfig"], g["profil"], g["n"], g["laeufe"], "yes" if g["ok"] else "NO") + tuple(f(s) for s in SPALTEN) +
                   (g["tabellen"]["proc"], g["tabellen"]["inode"], g["tabellen"]["file"])))
+        if g.get("zaehler"):
+            c = g["zaehler"]
+            z.append("     bread %d, hit %.1f %%, dwrite %d, swout %d, swin %d" %
+                     (c["bread"], 100.0 * c["bhit"] / max(c["bread"], 1), c["dwrite"], c["swout"], c["swin"]))
         if g["meldungen"] or g["ende"] != ["ok"]:
             z.append("     end %s; %s" % (",".join(g["ende"]), " | ".join(g["meldungen"])))
     return "\n".join(z)
@@ -837,7 +889,7 @@ def main(argv=None):
     la.add_argument("--arbeit", required=True)
     la.add_argument("--n", help="L3/L6: comma list instead of the default series")
     la.add_argument("--wdh", type=int, default=2)
-    la.add_argument("--em", choices=("em256", "em1024"), default="em256")
+    la.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), default="em256")
     la.add_argument("--kernel", help="kernel file instead of the one of the configuration")
     la.add_argument("--behalten", action="store_true", help="keep the disk images")
     be = sub.add_parser("bericht")

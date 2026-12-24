@@ -22,7 +22,12 @@ The Python function bauen() is the floppy build, bauen_platte() the one on the h
   python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR         build with the original kernel (K1), then boot K1, build again (K2), K1 == K2?
 All commands take --make vmake (default, the V7 make, userspace/ergaenzung/vmake) or --make make (own make, userspace/make).
 --ziel em256 (default) builds the kernel of the EM256, --ziel em1024 (plan 61) the one of the EM1024 with mapper: -DEM1024 on every cc
-line, module mapinit, abs.s/bss.s made by seg0karte.py.  em1024 only with `bauen` (the other commands boot the kernel on an em256).
+line, module mapinit, abs.s/bss.s made by seg0karte.py.  boot, alles and fixpunkt boot an EM1024 kernel on em1024+mapper; fixpunkt: K1 is
+built on --baukernel, K2 on K1 (on em1024+mapper, the boot screen must say so), hard disk only.
+  --em BOARD          hard disk: board of the guest that runs --baukernel (em256 default; an EM1024 kernel as build kernel needs
+                      em1024+mapper, also to build the EM256 kernel on it)
+  --param NAME=VALUE  only --ziel em1024 (plan 61 T7, measurements): other value of a `#define` of the EM1024 branch of param.h
+                      (NBUF, NINODE, ...); the tree is not changed.
 Exit 77 without the emulator.
 """
 import os  # noqa: E401
@@ -112,7 +117,17 @@ MODULE_DAZU = {
     "mapprobe": (MAPDIR, "mapinit", (_FUELL,)),
     "mapbad": (MAPDIR, "mapinit", (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
 }
+# Plan 61 T7: controls that need another source line; applied to the copy on the source disk only: {name: (C file, old, new)}
+QUELL_VARIANTEN = {
+    # swap() / physio() send segment n to n & 3, as the EM256 mirrors it: wrong data as soon as a segment >= 4 is used
+    "swapseg": ("bio.c", "bp->b_xmem = (coreaddr >> 8) & 0177;", "bp->b_xmem = (coreaddr >> 8) & 3;"),
+    "physseg": ("bio.c", "bp->b_xmem = (usrseg >> 8) & 0377;", "bp->b_xmem = (usrseg >> 8) & 3;"),
+    # fault F9 back: getxfile() enters u_dsize only after the read
+    "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
+}
 VARIANTE = "none"
+PARAM = {}         # --param NAME=VALUE (EM1024 only)
+BOARD = "em1024+mapper"      # the board of an EM1024 kernel
 ZIEL = "em256"     # plan 61 T4: "em256" or "em1024" (seg0karte.ZIELE)
 # targets that link an additional assembler module, as in MODULE_DAZU
 ZIEL_MODULE = {"em1024": (MAPDIR, "mapinit", ())}
@@ -132,7 +147,17 @@ def ziel_anwenden(text):
 
 def uslot_basis():
     """slot base of the active target and variant"""
-    return seg0karte.uslot(ZIEL, [s.split()[0] for s, _ in VARIANTEN[VARIANTE].values()])
+    return seg0karte.uslot(ZIEL, [s.split()[0] for s, _ in VARIANTEN.get(VARIANTE, {}).values()])
+
+
+def param_anwenden(text, werte):
+    """param.h with other values in the EM1024 branch of the tunable variables (first `#define NAME` behind `#ifdef EM1024`)."""
+    for name, wert in werte.items():
+        text, n = re.subn(r"(#ifdef EM1024[^\n]*\n(?:#define[^\n]*\n)*?#define[ \t]+%s[ \t]+)\d+" % re.escape(name),
+                          lambda m: m.group(1) + str(wert), text, count=1)
+        if n != 1:
+            raise Fehler("--param %s: no `#define %s` in an EM1024 block of param.h" % (name, name))
+    return text
 
 
 def modul_dazu(text, dazu):
@@ -148,7 +173,7 @@ def modul_dazu(text, dazu):
 
 def variante_anwenden(text, var):
     """Apply VARIANTEN[var] to the text of mk1 or Makefile (cc lines of the named modules).  -> new text."""
-    for mod, (schalter, weg) in VARIANTEN[var].items():
+    for mod, (schalter, weg) in VARIANTEN.get(var, {}).items():
         m = re.search(r"^\t(x?cc(?: -X\w*)?) (.*) -c \$\(SRC\)/%s\.c$" % re.escape(mod), text, re.M)
         if not m:
             continue
@@ -219,6 +244,15 @@ def quellen(arbeit):
     for h in sorted(os.listdir(G.HQUELLEN)):
         if h.endswith(".h"):
             base[h] = lies(os.path.join(G.HQUELLEN, h))
+    if PARAM:
+        if ZIEL != "em1024":
+            raise Fehler("--param is only for --ziel em1024")
+        neu = param_anwenden(base["param.h"].decode("latin-1"), PARAM)
+        os.makedirs(arbeit, exist_ok=True)
+        seg0karte.PARAM_H = os.path.join(os.path.abspath(arbeit), "param.h")     # abs.s, bss.s and the checks follow
+        with open(seg0karte.PARAM_H, "w", encoding="latin-1") as f:
+            f.write(neu)
+        base["param.h"] = neu.encode("latin-1")
     texte = makefiles()
     cdat = []
     for i, t in enumerate(texte[:-1], 1):
@@ -240,6 +274,12 @@ def quellen(arbeit):
         for x in c:
             d[x + ".c"] = lies(G.cpfad(x))
         disks.append(d)
+    if VARIANTE in QUELL_VARIANTEN:
+        datei, alt, neu = QUELL_VARIANTEN[VARIANTE]
+        d = next(d for d in disks if datei in d)
+        if d[datei].count(alt.encode("ascii")) != 1:
+            raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
+        d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
     # the other files of kernel/asm go to the disk whose makefile names them; the rest (daten.c, ...) to the last disk
     for n in sorted(os.listdir(PLUS)):
         if n in NICHT_AUF_DISK or n in MAKEDATEIEN:
@@ -368,7 +408,7 @@ def platten_dateien(disks):
     return dateien, aus
 
 
-def bauen_platte(arbeit, baukernel=None, frist=None):
+def bauen_platte(arbeit, baukernel=None, frist=None, em=None):
     """Plan 67 H2: build on the hard disk.  -> as bauen(); a failed guest command raises hdrun.HdRunError."""
     import hdrun
     if os.environ.get("MUTOS_USR_DISK"):
@@ -389,7 +429,7 @@ def bauen_platte(arbeit, baukernel=None, frist=None):
     aus = {}
     erg = hdrun.lauf(os.path.join(arbeit, "platte"), dateien, [PLATTE_BEFEHLE[0] % MAKE, PLATTE_BEFEHLE[1]], PLATTE_RUECK,
                      kernel=baukernel, ausfuehrbar=ausfuehrbar, programme=False,                           # the build calls none of them
-                     frist=frist or hdrun.CAP, ausgabe=aus)
+                     frist=frist or hdrun.CAP, ausgabe=aus, em=em)
     print("guest run time (wall clock): %.0f s (+ %.0f s image and boot disk), %d machine cycles = %.0f s, log %s" % (
         aus["dauer"], aus["prep"], aus["takte"], aus["takte"] / hdrun.HZ, aus["log"]))
     for n in ("make.log", "ls.log"):
@@ -414,26 +454,40 @@ def _ergebnis(arbeit, erg, disks):
     return erg
 
 
-def fixpunkt_platte(arbeit, baukernel=None):
+def fixpunkt_platte(arbeit, baukernel=None, em=None):
     """K1 built on the hard disk on `baukernel`, K2 built the same way on K1, then the work tests (boot()) on K1;
     -> True when both builds pass pruefen(), K1 == K2 and the work tests show no failure."""
-    e1 = bauen_platte(os.path.join(arbeit, "lauf1"), baukernel)
+    e1 = bauen_platte(os.path.join(arbeit, "lauf1"), baukernel, em=em)
     f = pruefen(e1)
     for x in f:
         print("FAILURE:", x)
     if f:
         return False
-    e2 = bauen_platte(os.path.join(arbeit, "lauf2"), os.path.join(arbeit, "lauf1", "mutos_1216"))
+    board = BOARD if ZIEL == "em1024" else em
+    e2 = bauen_platte(os.path.join(arbeit, "lauf2"), os.path.join(arbeit, "lauf1", "mutos_1216"), em=board)
     f = pruefen(e2)
+    if ZIEL == "em1024" and not laeuft_als_em1024(os.path.join(arbeit, "lauf2", "platte", "lauf.log")):
+        f.append("run 2 did not boot K1 as EM1024 kernel (no `mem = ... EM1024` on the screen)")
     for x in f:
         print("FAILURE:", x)
     k1, k2 = e1["mutos_1216"], e2.get("mutos_1216") or b""
     print("K1 sha256 %s (%d B)\nK2 sha256 %s (%d B)" % (hashlib.sha256(k1).hexdigest(), len(k1), hashlib.sha256(k2).hexdigest(), len(k2)))
-    ok = not f and k1 == k2
+    ok = not f and gleich(k1, k2)
     print("=== work tests on K1")
     ok = boot(os.path.join(arbeit, "test"), k1) and ok
     print("FIXPUNKT:", "ja" if ok else "NEIN")
     return ok
+
+
+def laeuft_als_em1024(log):
+    """True when the boot screen in the debugger log `log` shows the message of the EM1024 kernel."""
+    with open(log, errors="replace") as f:
+        return re.search(r"mem = \d+ MUTOS-PLUS \S+ \d EM1024", f.read()) is not None
+
+
+def gleich(k1, k2):
+    """the comparison of the fixpoint"""
+    return len(k1) > 0 and k1 == k2
 
 
 def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, dtest=None, rueck_extra=()):
@@ -591,6 +645,9 @@ PSTAT_P_BELEGT = re.compile(r"^[0-9A-F]{4}\s+\d")
 
 def boot(arbeit, kernel_bytes, frist=20_000_000_000):
     """Boot the kernel, run the work tests (TESTS) in the guest, judge them (bewerten).  -> True when no failure."""
+    if ZIEL == "em1024":                                            # plan 61: over CP/A on the board with the mapper
+        import cpa_lauf
+        return cpa_lauf.boot(arbeit, kernel_bytes, frist=frist, em=BOARD)
     lade = G.ladediskette(arbeit, kernel_bytes)
     aus = {}
     erg = gast_as.gast_befehle(os.path.join(arbeit, "boot"), testdateien(arbeit), [b for _, b in TESTS], [n for n, _ in TESTS],
@@ -679,25 +736,35 @@ def main(argv=None):
     ap.add_argument("--arbeit", required=True)
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
-    ap.add_argument("--var", choices=sorted(VARIANTEN), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
+    ap.add_argument("--var", choices=sorted(list(VARIANTEN) + list(QUELL_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
     ap.add_argument("--ziel", choices=seg0karte.ZIELE, default="em256", help="plan 61: kernel for the EM256 (default) or the EM1024 with mapper")
     ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p6)")
+    ap.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="hard disk only: board of the guest that runs --baukernel")
+    ap.add_argument("--param", action="append", default=[], metavar="NAME=VALUE", help="--ziel em1024: other value in param.h")
     ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
     global MAKE, VARIANTE, ZIEL
     MAKE = a.make
     VARIANTE = a.var
     ZIEL = a.ziel
-    if ZIEL != "em256" and a.cmd != "bauen":
-        ap.error("--ziel %s: only `bauen` (%s boots the kernel on an em256; boot it with MUTOS_EM=em1024+mapper cpa_lauf.py boot)" % (ZIEL, a.cmd))
+    PARAM.clear()
+    for p in a.param:
+        name, _, wert = p.partition("=")
+        if not wert.isdigit() or ZIEL != "em1024":
+            ap.error("--param NAME=VALUE with a number, only with --ziel em1024")
+        PARAM[name] = int(wert)
+    if ZIEL != "em256" and a.cmd == "fixpunkt" and a.diskette:
+        ap.error("--ziel %s fixpunkt: only on the hard disk" % ZIEL)
     if ZIEL != "em256" and VARIANTE in MODULE_DAZU:
         ap.error("--var %s already links mapinit: not with --ziel %s" % (VARIANTE, ZIEL))
     a.platte = not a.diskette
     if a.baukernel and not a.platte:
         ap.error("--baukernel is for the hard disk build, not with --diskette")
+    if a.em and not a.platte:
+        ap.error("--em is for the hard disk build, not with --diskette")
     if a.k1 and a.platte:
         ap.error("--k1 needs --diskette (on the hard disk: --baukernel)")
     import hdrun
@@ -706,9 +773,9 @@ def main(argv=None):
         if a.cmd == "boot":
             return 0 if boot(a.arbeit, open(a.kernel, "rb").read()) else 1
         if a.cmd == "fixpunkt":
-            ok = fixpunkt_platte(a.arbeit, a.baukernel) if a.platte else fixpunkt(a.arbeit, a.k1)
+            ok = fixpunkt_platte(a.arbeit, a.baukernel, a.em) if a.platte else fixpunkt(a.arbeit, a.k1)
             return 0 if ok else 1
-        erg = bauen_platte(a.arbeit, a.baukernel) if a.platte else bauen(a.arbeit)
+        erg = bauen_platte(a.arbeit, a.baukernel, em=a.em) if a.platte else bauen(a.arbeit)
         f = pruefen(erg)
         for x in f:
             print("FAILURE:", x)

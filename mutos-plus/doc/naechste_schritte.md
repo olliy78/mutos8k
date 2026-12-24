@@ -5,7 +5,7 @@ hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anw
 
 ## 1. Stand
 
-**Naechstes Paket: Plan 61, T7 (Last und Messung).**  M2 und T1 bis T6 sind erledigt, die Machbarkeitsprobe ist gelungen.  Das Konzept ist seit 2026-12-23 neu (`plan/61_em1024.md` §2): EM1024 immer mit Mapper, Code und Daten des Kernels getrennt,
+**Naechstes Paket: Plan 61, T8 (Auslieferung, kregress Stufe 3).**  M2 und T1 bis T7 sind erledigt, der EM1024-Kernel besteht die Lasttests (`em1024.md` §9).  Das Konzept ist seit 2026-12-23 neu (`plan/61_em1024.md` §2): EM1024 immer mit Mapper, Code und Daten des Kernels getrennt,
 zwei Kernel aus denselben Quellen.  Das begonnene M3 wird nicht weitergefuehrt (§3.1 dort).
 
 | Was | Wert |
