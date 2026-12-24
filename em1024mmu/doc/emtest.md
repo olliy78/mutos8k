@@ -34,8 +34,8 @@ Laufzeit (*abgeschaetzt* aus Emulatortakten, ohne Waits): `Z8001 A` rund 5 min, 
 | 6 | nur Messanleitung und Rueckfrage | per Software nicht pruefbar |
 | 7 | Start des U8001, Rechnen, A33/A35, Status-8, LED RUN | |
 | 8 | VI, INT-16, NVI-Zaehler, `/STOP`, Busuebergaben, drei Segmentmodi, Befehlsholen aus allen Segmenten, Byte/Wort, March vom U8001, LED INT, `RESET16` | braucht `mode.jed` |
-| 9 | Tabellenfenster 8192 Eintraege, 16 Kontexte x 256 Seiten, I/D, Systembetrieb (Daten nicht abgebildet, Teilschritt 3; Programmraum in Segment 0 abgebildet, Teilschritt 4), `RESET16`, LED MMU | |
-| 10 | V, W, X erlaubt und verboten, Trap, Fehlerwort, `PROTEN` aus | LED SEGT ist nur im Einzelschritt sichtbar |
+| 9 | Tabellenfenster 8192 Eintraege, 16 Kontexte x 256 Seiten, I/D, Systembetrieb (Daten nicht abgebildet, Teilschritt 3; Programmraum in Segment 0 abgebildet, Teilschritt 4, in Segment 1 bis 15 nicht, Teilschritt 5), `RESET16`, LED MMU | |
+| 10 | V, W, X erlaubt und verboten, auch beim Befehlsholen des Systembetriebs, Trap, Fehlerwort, `PROTEN` aus | LED SEGT ist nur im Einzelschritt sichtbar |
 
 ## Einzelschritt
 
@@ -44,7 +44,8 @@ SN, Adresse und AD samt den Pins an U401 und U407/U408, zum Vergleich mit dem Lo
 
 ## Im Emulator
 
-`K1520EMU` muss die Befehle `emdiag`/`emstoer` und die Diagnosebits von B0H kennen (`a5120emu`, Zweig `emtest`); sonst ueberspringen die Gasttests.
+`K1520EMU` muss die Befehle `emdiag`/`emstoer` und die Diagnosebits von B0H kennen (`a5120emu`, `main`); sonst ueberspringen die Gasttests.
+Die Fehler `mapsys` (SEGSEL ohne den Term von Plan 61 T1) und `mapsn n` (SNn fehlt darin) gibt es ab 2026-12-24.
 `tools/em1024/emtest_lauf.py` startet Laeufe, `tests/test_em1024mmu_emtest.py` prueft alle fuenf Varianten heil und mit eingebauten Fehlern.
 Das Verhalten von `mode_diag` im Emulator ist aus `mode_diag.pld` nachgebildet; der Vergleich der Schritt-Tabellen mit dem Emulator prueft also nicht die
 Lesart des GAL.  LEDs, Messungen, Takt und Zeitverhalten sind dort nicht pruefbar.  Netzmodell (`--em-schatten`, echte `mode.jed`): Stufen 1 bis 3 und

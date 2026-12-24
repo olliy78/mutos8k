@@ -20,7 +20,8 @@
 !   16 unexpected trap (PSA offset, 0 = none)
 !   20 results (32 words)
 !   60 first failure: 60 segment/index, 62 offset, 64 expected, 66 found,
-!      68 number of failures, 6A sub step
+!      68 number of failures, 6A sub step (at the end: that of the first failure),
+!      6C sub step of the first failure
 !
 ! Mapper special I/O: SOUT = mapper register, SIN = fault word (any address).
 
@@ -106,6 +107,9 @@ NOTE:
   LD <<0>>%1862,R7
   LD <<0>>%1864,R4
   LD <<0>>%1866,R5
+  LD R0,<<0>>%186A
+  LD <<0>>%186C,R0
+  CLR R0
 NOTE1:
   INC R0,#1
   JR NE,NOTE2
@@ -119,6 +123,8 @@ VERDICT:
   LD R0,<<0>>%1868
   CP R0,#0
   JP EQ,OK
+  LD R0,<<0>>%186C           ! report the sub step of the first failure
+  LD <<0>>%186A,R0
   JP FAILED
 
 ! --- 1: alive -------------------------------------------------------------------
@@ -953,10 +959,61 @@ MP8:
   LD R5,R11
   CP R5,R4
   CALR NOTENE
+  ! sub step 5: the program space of the segments 1..15 is not mapped in system
+  ! mode.  Each entry (I, segment, page 1) points to page %01, where the routine
+  ! returns %0BAD: that is what comes back when SEGSEL misses one of SN0..SN3.
+  LD R0,#5
+  LD <<0>>%186A,R0
+  LD R10,#0
+  LD R9,#%0BAD
+  CALR STUB
+  LD R10,#1
+MF1:
+  LD R9,#%F000
+  OR R9,R10
+  CALR STUB
+  LD R1,R10
+  SLL R1,#4
+  OR R1,#%0101               ! context 0, I, segment R10, page 1
+  CALR ENTADR
+  LD R4,#%0101
+  LD @RR2,R4
+  LD R0,#%0010
+  SOUT %0000,R0
+  LD R6,R10
+  SLL R6,#8
+  LD R7,#%1E10
+  CLR R2
+  CALL @RR6
+  CLR R0
+  SOUT %0000,R0
+  LD R5,R2
+  LD R4,R9
+  LD R6,R10
+  LD R7,#%1E10
+  CP R5,R4
+  CALR NOTENE
+  INC R10,#1
+  CP R10,#16
+  JR ULT,MF1
   CALR CLRTAB
   CLR R0
   OUT %0080,R0
   JP VERDICT
+
+! routine "LD R2,#R9 / RET" at %1E10 of segment R10 (written unmapped)
+STUB:
+  LD R6,R10
+  SLL R6,#8
+  LD R7,#%1E10
+  LD R0,#%2102               ! LD R2,#imm
+  LD @RR6,R0
+  INC R7,#2
+  LD @RR6,R9
+  INC R7,#2
+  LD R0,#%9E08               ! RET
+  LD @RR6,R0
+  RET
 
 ! --- 17: RESET16 must have cleared the mapper register --------------------------
 ! The U880 runs command 13 (MAPEN on), resets and starts this one.  A normal mode
@@ -1174,6 +1231,8 @@ CASES:
   DW %0003,%0001,%0002,0,0
   DW %0033,%0000,%0201,0,0
   DW %0033,%0000,%0100,0,0
+  DW %0003,%0000,%0102,1,%0703 ! system mode, program space of segment 0
+  DW %0003,%0001,%0102,0,0
   DW %FFFF
 
 ! --- traps that must not happen -------------------------------------------------

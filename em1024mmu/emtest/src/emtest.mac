@@ -661,7 +661,7 @@ PINIT:	LD	A,PIDLE		; output register first: RESET16 must not fall
 	OUT	(PAC),A
 	LD	A,07H
 	OUT	(PAC),A
-	RET
+	JP	PGOFF		; A22 is random after power on: WINON sets 4 pages only
 
 SETPB:	LD	(PBV),A
 	OUT	(PB),A

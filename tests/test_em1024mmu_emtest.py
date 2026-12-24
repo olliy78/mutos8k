@@ -91,19 +91,34 @@ def test_heile_karte_besteht(tmp_path, args, kw):
     assert "FEHLER" not in s, s
 
 
-@gast
-def test_heile_karte_mit_zufaelligem_einschaltzustand(tmp_path, monkeypatch):
-    """Attribute memory, DRAM and mapper tables random after power on."""
-    _gast()
+def _mit_zufall(monkeypatch, saat):
     run = cpa.subprocess.run
 
     def mit_zufall(args, *a, **k):
         if os.path.basename(args[0]) == "k1520dbg":
-            args = [args[0], "--em-zufall", "4711"] + list(args[1:])
+            args = [args[0], "--em-zufall", str(saat)] + list(args[1:])
         return run(args, *a, **k)
     monkeypatch.setattr(cpa.subprocess, "run", mit_zufall)
+
+
+@gast
+def test_heile_karte_mit_zufaelligem_einschaltzustand(tmp_path, monkeypatch):
+    """Attribute memory, DRAM and mapper tables random after power on."""
+    _gast()
+    _mit_zufall(monkeypatch, 4711)
     s, _ = _lauf(tmp_path, "Z8001 A /N /S")
     assert "ALLE Stufen bestanden" in s, s
+
+
+@gast
+@pytest.mark.parametrize("stufe", range(1, 11))
+def test_einzelne_stufe_nach_dem_einschalten(tmp_path, monkeypatch, stufe):
+    """Every stage alone, first thing after power on with random contents: no stage may rely on an earlier one."""
+    _gast()
+    _mit_zufall(monkeypatch, 100 + stufe)
+    s, _ = _lauf(tmp_path, "VOLL %d /N /S" % stufe, takte=1_500_000_000, gide=stufe == 5)
+    assert "Stufe bestanden" in s and "EMTEST beendet" in s, s
+    assert "FEHLER" not in s, s
 
 
 # (id, EMTEST arguments, built-in faults, options, text that must appear)
@@ -125,6 +140,12 @@ ROT = [
     ("mapper_ram", "Z8001 9 /N", ["map 2"], {}, "U505/U506"),
     ("schutz_ram", "Z8001 9 /N", ["prot 1"], {}, "U505/U506"),
     ("mapperregister_reset", "Z8001 9 /N", ["mreg"], {}, "74HCT273"),
+    ("segsel_alt", "Z8001 9 /N", ["mapsys"], {}, "Teilschritt 0004"),
+    ("segsel_sn0", "Z8001 9 /N", ["mapsn 0"], {}, "Teilschritt 0005"),
+    ("segsel_sn1", "Z8001 9 /N", ["mapsn 1"], {}, "Teilschritt 0005"),
+    ("segsel_sn2", "Z8001 9 /N", ["mapsn 2"], {}, "Teilschritt 0005"),
+    ("segsel_sn3", "Z8001 9 /N", ["mapsn 3"], {}, "Teilschritt 0005"),
+    ("system_schutz", "Z8001 10 /N", ["mapsys"], {}, "Teilschritt 0011"),
     ("kein_segt", "Z8001 10 /N", ["segtoff"], {}, "SEGT-Flipflop"),
     ("fehlerwort", "Z8001 10 /N", ["flt 0x0100"], {}, "U510/U511"),
     ("ohne_mapper", "Z8001 9 /N", [], {"em": "em1024"}, "U505/U506"),
