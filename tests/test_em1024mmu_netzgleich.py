@@ -41,6 +41,18 @@ def test_the_generated_model_follows_the_netlist():
 
 
 @ohne_emulator
+def test_net_model_of_the_em256_equals_the_python_board_simulation(tmp_path):
+    import gleich
+    datei = tmp_path / "reize.txt"
+    gleich.aufzeichnen(datei, nur=["test_em256", "zufall_em256"], anzahl=100)
+    platinen = [z for z in datei.read_text(encoding="ascii").splitlines() if z.startswith("B ")]
+    assert sorted(set(platinen)) == ["B 0 0 1 0", "B 0 0 1 1"]
+    gut, zahlen, meldungen = gleich.nachspielen(gleich.werkzeug(), datei)
+    assert gut, meldungen
+    assert zahlen["verglichen"] > 1_000_000
+
+
+@ohne_emulator
 def test_net_model_equals_the_python_board_simulation(tmp_path):
     import gleich                                            # imports the board tests (slow to run, not to import)
     datei = tmp_path / "reize.txt"

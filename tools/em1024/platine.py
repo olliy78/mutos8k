@@ -11,11 +11,39 @@ import netzliste  # noqa: E402
 IDE_D = (17, 15, 13, 11, 9, 7, 5, 3, 4, 6, 8, 10, 12, 14, 16, 18)
 
 
+# The fitting variant em256 (em1024mmu/doc/em256.md): parts that stay empty, and the wires in the sockets of U502 and U504
+EM256_OHNE = ([r for r in ("U502 U503 U504 U505 U506 U507 U508 U509 U510 U511 U601 U602 U603 U604 X3 X4 X5 F601 F602 JP601 BT601 "
+                           "C601 C602 D601 D602 R707 D707 R709 D709").split()]
+              + [f"R{k}" for k in range(601, 622)] + [f"C{k}" for k in (*range(736, 746), 747, 748, 749, 750)])
+EM256_DRAHT = [("U502", "19", "22")] + [("U504", str(p), str(20 - p)) for p in range(2, 10)]
+
+
+def bestuecke_em256(board, ram=128, jp301=None):
+    """Turn a freshly read netlist model into the em256 assembly (in place, returns it).  ram = 128 (AS6C1008-55) or 512
+    (AS6C4008-55); jp301 = "1-2" or "2-3", default "2-3" for 128K and "1-2" for 512K."""
+    if ram not in (128, 512):
+        raise netzliste.Error(f"em256: RAM must be 128 or 512, not {ram}")
+    board.bruecken = [(board.parts[r].nets[p], board.parts[r].nets[q]) for r, p, q in EM256_DRAHT]
+    board.jp301 = jp301 or ("2-3" if ram == 128 else "1-2")
+    for ref in EM256_OHNE:
+        board.parts.pop(ref)
+        board.gals.pop(ref, None)
+    board.variante, board.ram = "em256", ram
+    if ram == 128:
+        for ref in ("U302", "U303"):
+            board.parts[ref].value = "AS6C1008-55PCN"
+    return board
+
+
 def draehte(board, jp109_gekreuzt=False):
     """Pairs of nets joined by a 33 ohm resistor or by a jumper in its default position."""
     out = [(p.nets["1"], p.nets["2"]) for p in board.parts.values() if p.typ.name == "R" and p.value == "33"]
-    out += [(p.nets["1"], p.nets["2"]) for p in board.parts.values()
-            if p.typ.name in ("JP2", "JP3", "JP3S") and p.value not in ("IEI-IEO", "IDE pin 20")]
+    jp301 = getattr(board, "jp301", "1-2")
+    for p in board.parts.values():
+        if p.typ.name in ("JP2", "JP3", "JP3S") and p.value not in ("IEI-IEO", "IDE pin 20"):
+            a, b = ("2", "3") if p.ref == "JP301" and jp301 == "2-3" else ("1", "2")
+            out.append((p.nets[a], p.nets[b]))
+    out += getattr(board, "bruecken", [])                  # wires in empty sockets
     for p in board.parts.values():
         if p.typ.name == "JP2x2":
             a, b = ("3", "2") if jp109_gekreuzt else ("2", "3")

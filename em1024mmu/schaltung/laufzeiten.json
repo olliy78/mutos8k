@@ -72,6 +72,12 @@
    "stelle": "p.4 AC electrical characteristics, -55",
    "url": "https://static.chipdip.ru/lib/388/DOC037388590.pdf"
   },
+  "AS6C1": {
+   "hersteller": "Alliance Memory",
+   "dokument": "AS6C1008 Mar 2023 v1.2",
+   "stelle": "p.5 AC electrical characteristics, AS6C1008-55, CL=50pF",
+   "url": "https://static.chipdip.ru/lib/715/DOC038715175.pdf"
+  },
   "RTC": {
    "hersteller": "Epson",
    "dokument": "RTC-72421/72423 application manual MQ162-01",
@@ -423,6 +429,45 @@
    "as": {
     "wert": 0,
     "quelle": "SRAM15"
+   }
+  },
+  "AS6C1008-55": {
+   "aa": {
+    "min": 10,
+    "max": 55,
+    "quelle": "AS6C1",
+    "notiz": "min = output hold tOH"
+   },
+   "ace": {
+    "min": 10,
+    "max": 55,
+    "quelle": "AS6C1"
+   },
+   "oe": {
+    "min": 5,
+    "max": 30,
+    "quelle": "AS6C1"
+   },
+   "ohz": {
+    "min": 0,
+    "max": 20,
+    "quelle": "AS6C1"
+   },
+   "wp": {
+    "wert": 45,
+    "quelle": "AS6C1"
+   },
+   "dw": {
+    "wert": 25,
+    "quelle": "AS6C1"
+   },
+   "dh": {
+    "wert": 0,
+    "quelle": "AS6C1"
+   },
+   "as": {
+    "wert": 0,
+    "quelle": "AS6C1"
    }
   },
   "AS6C4008-55": {

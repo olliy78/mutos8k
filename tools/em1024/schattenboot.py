@@ -7,6 +7,8 @@ Boots copies of the built disks to the shell, logs in as root and runs `ls -l /`
 screen.  Exit 0 if the shadow saw the whole run without a deviation.  Up to an hour on a busy machine, `--ohne` (no
 shadow) half a minute.  --zeit SPEC is passed on as --em-schatten=SPEC (net model with delays, e.g.
 lang,fenster=2000/200000 or zufall,fenster=2000/200000,neu=500; needs an emulator with stage N6); then every reported violation is a failure too.
+With --em em256 the net model is assembled as em256 too (wires in U502/U504, no mapper), so every cycle is compared;
+--bestueckung voll keeps the full board beside the card EM256.
 --bis stops earlier (a short section).  Exit 77 without the emulator."""
 import argparse
 import os
@@ -48,6 +50,7 @@ def main():
     ap.add_argument("--em", default="em1024+mapper", choices=("em1024+mapper", "em256"))
     ap.add_argument("--ohne", action="store_true", help="without the shadow")
     ap.add_argument("--zeit", help="options of --em-schatten=")
+    ap.add_argument("--bestueckung", choices=("voll", "em256"), help="of the net model; default em256 with --em em256")
     ap.add_argument("--bis", choices=("ready", "login", "shell"), default="shell")
     ap.add_argument("--log", type=pathlib.Path)
     a = ap.parse_args()
@@ -66,7 +69,9 @@ def main():
         pathlib.Path(datei).write_text(skript)
         befehl = [*emu.tool_cmd("k1520dbg"), "--rw", "--em", a.em, "--laufwerke", "K5601,K5601,K5601,K5601"]
         if not a.ohne:
-            befehl.append("--em-schatten=" + a.zeit if a.zeit else "--em-schatten")
+            art = a.bestueckung or ("em256" if a.em == "em256" else "voll")
+            angaben = [x for x in ("bestueckung=em256" if art == "em256" else None, a.zeit) if x]
+            befehl.append("--em-schatten=" + ",".join(angaben) if angaben else "--em-schatten")
         r = subprocess.run([*befehl, os.path.join(tmp, "boot.hfe"), "-x", datei], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, errors="replace")
     if a.log:

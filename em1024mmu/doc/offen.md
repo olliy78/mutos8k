@@ -20,7 +20,10 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **IDE schreiben:** `/NG1` endet eine GAL-Laufzeit nach `/IOWR`; die Daten verschwinden nach den Datenblattgrenzen bis 28,7 ns zu früh (gefordert 30 ns nach `/IOWR`, ATA t4; Zahlen: a5120emu, Entwurf 53, 8.6).  Noch kein Vorschlag.
+1. **IDE schreiben:** `/NG1` endet eine GAL-Laufzeit nach `/IOWR`; der Treiber schaltet nach den Datenblattgrenzen bis 26,9 ns zu früh ab (gefordert 30 ns nach `/IOWR` in PIO-Modus 0, 10 ns in Modus 3 und 4, ATA t4; Zahlen: a5120emu, Entwurf 53, 8.6).
+   *Abschätzung:* unkritisch, die Leitungen halten ihren Pegel dann über die Kapazität, niemand sonst treibt.  Bei der Inbetriebnahme Schreiben mit Kontrolllesen prüfen.
+   Auch die bewährte GIDE-Karte von Reh garantiert diese Zeit rechnerisch nicht (dort im schlechtesten Fall 0, hier 3 ns).
+   Daneben U603, Haltezeit 5 ns beim oberen Byte (Lesen): bis 0,2 ns zu kurz, nur wenn die Ausgänge eines GAL extrem unabhängig streuen.
 2. **Laufzeitrechnung:** 7 Werte sind Annahmen (`laufzeit.py annahmen`: Adressvorlauf der Uhr beim Lesen, Leitungslast), Uhr und IDE sind seit 2026-12-24 belegt; die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
    Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`), drei weitere seit 2026-12-24 (`Z-SN-HOLD`, `Z-SN-SU`, `Z-TAB-WR-DH`): 59 Prüfungen, keine negativ.
 
@@ -63,6 +66,12 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 * **Segmentnummer (2026-12-24, gefunden mit N6).**  Der U8001 hält SN0..SN6 nur bis 20 ns nach Beginn von T2 (Datenblatt Nr. 7, Handbuch S. 80 und 95), beim Schreiben fällt `/DS` erst danach; MA12..MA19 hingen ungespeichert daran.
   Kein zusätzlicher IC (Vorgabe des Inhabers, kein Platz): SEGSEL (U501) speichert `WIN`, `MAPACT` und `SG0..3` selbst, durchlässig bei `/AS` = L.  Dafür hat Pin 13 jetzt `NAS` statt `M8`; `M8` steckt schon in `MEMC`.
   Auf der Platine rund 2 mm neue Bahn an Pin 34 des U8001, 30 mm `M8` entfallen.  Folge: MA12..MA19 schweben in E/A- und internen Zyklen des U8001, die RAMs sind dann nicht gewählt.
+* **IDE, unteres Byte beim Schreiben (2026-12-24, N6):** `SAB1` konnte auf falsche Daten umschalten, während der 646 noch trieb.  `SAB1` hält sich jetzt, bis `/NG1` weg ist; nur `gal/gide.pld`.
+* **IDE lesen (2026-12-24, Vergleich mit Rehs GIDE-Karte):** U602 trieb am Ende eines Registerzugriffs bis 16 ns gegen die Platte (33 Ohm in Reihe).  `/IORD` endet jetzt nach `/NG1`; nur `gal/gide.pld`.  Ohne Gleichlauf im GAL bleiben seltene Fälle bis 24 ns.
+* **Bestückung als EM256 (2026-12-24):** durchgerechnet (42 Prüfungen, kleinste Reserve 7,5 ns) und im Netzmodell mit Laufzeiten geprüft, kein Befund; `em256.md` 6.
+* **Störimpulse an `NCEH`/`NCEL`:** harmlos, während `/WE` ändert sich keiner ihrer Eingänge (aus den Gleichungen gelesen).
+* **Überlappung an MA1..MA11** beim Prozessorwechsel (im Zeitlauf bis 86,7 ns, Extremfall schnellster gegen langsamsten Baustein): *Abschätzung* unkritisch, Versorgung bei der Inbetriebnahme ansehen.
+* **PIO, überwachte Ausgangsbits:** Fehler im Emulator (`Z80PIO`), nicht der Platine; behoben, CP/A bootet neben dem Netzmodell ohne Abweichung.
 * **Datentreiber beim Schreiben (2026-12-24, N6):** Mappertabelle (MAPCTL) und U880-Fenster (RAMCTL) hielten die Daten nach den Datenblattgrenzen nicht sicher bis zum Ende von `/WE`.  Nur in den GAL-Quellen behoben.
 * **Reihen A und C an X1 und X2:** Reihe A ist die vordere Lötreihe, näher am Steckergesicht.  Vom Inhaber bestätigt, eine Gegenprobe steht nicht mehr aus (2026-12-23).
 * **Sicherungen** F601 und F602: T 2 A, so in Schaltung und Druck.

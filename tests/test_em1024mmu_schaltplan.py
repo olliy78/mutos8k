@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "tools" / "em1024"))
 import gal  # noqa: E402
 import netzliste  # noqa: E402
 import platine  # noqa: E402
+from platine import EM256_DRAHT, EM256_OHNE  # noqa: E402
 import schaltplan  # noqa: E402
 
 # ---- independent pin tables of the bus masters
@@ -654,12 +655,6 @@ def test_128k_with_the_wrong_bridge_is_silent():
     s.poke(window(s, 0, 0x100), 0x5A)
     s.peek(window(s, 0, 0x100))
     assert not s.busy and not s.st["U302"] and not s.st["U303"]
-
-
-# em1024mmu/doc/em256.md: what stays empty, and the wires in the sockets of U502 and U504
-EM256_OHNE = [r for r in ("U502 U503 U504 U505 U506 U507 U508 U509 U510 U511 U601 U602 U603 U604 X3 X4 X5 F601 F602 JP601 BT601 C601 C602 D601 D602 "
-                          "R707 D707 R709 D709").split()] + [f"R{k}" for k in range(601, 622)] + [f"C{k}" for k in (*range(736, 746), 747, 748, 749, 750)]
-EM256_DRAHT = [("U502", "19", "22")] + [("U504", str(p), str(20 - p)) for p in range(2, 10)]
 
 
 def test_em256_parts_and_wires():

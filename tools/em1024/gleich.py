@@ -6,9 +6,12 @@ against the C++ net model of the emulator (core/cards/em_netz).  Stdlib only; re
   gleich.py pruefen [--zufall N]                              record and replay with the emulator's build
   gleich.py fehler [--anzahl N] [--saat S]                    error injection: C++ models from spoiled netlists
 
+The variant em256 runs with its board tests (test_em256, wires in U504) and random cycles of its own ("zufall_em256").
+
 File format: see core/cards/em_netz/nachspiel.h.
 """
 import argparse
+import functools
 import pathlib
 import random
 import subprocess
@@ -22,6 +25,7 @@ for d in (HIER, HIER.parent, ROOT / "tests"):
 import cpp  # noqa: E402
 import emu  # noqa: E402
 import netzliste  # noqa: E402
+import platine  # noqa: E402
 import test_em1024mmu_schaltplan as brett  # noqa: E402
 
 PIO_A_DATEN, PIO_B_DATEN, PIO_A_STEUER, PIO_B_STEUER = 0xA8, 0xA9, 0xAA, 0xAB
@@ -57,14 +61,19 @@ def klasse(log):
     class Rec(NameSim):
         pio_control = True
 
-        def __init__(self, board=None, mode="mode", mdi_crossed=False):
+        def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=()):
+            em256 = variante == "em256"
+            if em256 and (board is not None or (ram128, jp301) not in ((True, "2-3"), (False, "1-2"))
+                          or {r for r, _, _ in draehte} != {"U502", "U504"}):
+                raise ValueError("the C++ model knows em256 only with wires in U502/U504 and the bridge that fits the RAM")
+            art = dict(ram128=ram128, jp301=jp301, variante=variante, ohne=ohne, draehte=draehte)
             self.log, self.innen, self.pio_fertig = log, True, False
             self.alt = None
-            probe = NameSim(board, mode, mdi_crossed)
+            probe = NameSim(board, mode, mdi_crossed, **art)
             self.namen = list(probe.v)
             log("NETZE " + " ".join(self.namen))
-            log(f"B {int(mode == 'mode_diag')} {int(mdi_crossed)}")
-            super().__init__(board, mode, mdi_crossed)
+            log(f"B {int(mode == 'mode_diag')} {int(mdi_crossed)} {int(em256)} {int(em256 and not ram128)}")
+            super().__init__(board, mode, mdi_crossed, **art)
             ide = _Ide(self)
             ide.update(self.ide)
             self.ide = ide
@@ -115,7 +124,8 @@ def _start(sim):
 MIT_S = ("test_segment_modes_and_stop", "test_u880_window_reaches_every_segment", "test_attributes_protect_and_read_back",
          "test_latch_b0", "test_single_step_counter", "test_both_processors_see_the_same_cells", "test_status_vector_and_interrupts", "test_mode_switch",
          "test_mapper_and_protection", "test_fault_word", "test_gide_and_rtc", "test_board_is_silent_on_foreign_ports")
-OHNE_S = (("test_memory_disable_chain", (False,)), ("test_memory_disable_chain", (True,)), ("test_step_mode_wait", ()))
+OHNE_S = (("test_memory_disable_chain", (False,)), ("test_memory_disable_chain", (True,)), ("test_step_mode_wait", ()),
+          ("test_em256", (True, "2-3", False)), ("test_em256", (False, "1-2", False)))
 
 
 def zufall(s, anzahl, saat):
@@ -135,12 +145,13 @@ def zufall(s, anzahl, saat):
             elif was == 4:
                 s.inp(r.choice((0xA8, 0xAC, 0xAD, 0xAE, 0xAF, 0xB0, 0x10, 0xC0)), b=r.randrange(256))
             elif was == 5:
-                p = r.randrange(16)
+                p = r.randrange(16)                               # GIDE ports (nothing answers in em256)
                 s.out(0xD0 + p, r.randrange(256), b=r.randrange(16))
             elif was == 6:
                 s.inp(0xD0 + r.randrange(16), b=r.randrange(16))
             else:
-                s.ide[r.randrange(2), r.randrange(8)] = r.randrange(65536)
+                if "X3" in s.b.parts:
+                    s.ide[r.randrange(2), r.randrange(8)] = r.randrange(65536)
                 s.inp(0xD8 + r.randrange(8))
             n += 1
         s.start16()
@@ -182,6 +193,12 @@ def aufzeichnen(datei, nur=None, anzahl=500, saaten=(1, 2)):
             if nur is None or "zufall" in nur:
                 for saat in saaten:
                     zufall(_start(rec), anzahl, saat)
+            if nur is None or "zufall_em256" in nur:
+                em256 = functools.partial(rec, ram128=True, jp301="2-3", variante="em256", ohne=platine.EM256_OHNE,
+                                          draehte=platine.EM256_DRAHT)
+                em256.IDLE = rec.IDLE
+                for saat in saaten:
+                    zufall(_start(em256), anzahl, saat)
         finally:
             brett.Sim = NameSim
         return log.zeilen

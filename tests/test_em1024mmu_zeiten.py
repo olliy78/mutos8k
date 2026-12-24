@@ -22,7 +22,7 @@ AUSGAENGE = ("output", "tri_state", "bidirectional", "open_collector")
 class Tabelle:
     """em1024_zeiten.gen.cpp read back."""
 
-    def __init__(self, text):
+    def __init__(self, text, name="VOLL"):
         werte = {i: {n: (int(a), int(b)) for n, a, b in re.findall(r'\{"(\w+)", (\d+), (\d+)\}', body)}
                  for i, body in re.findall(r"const Zeitwert (\w+)\[\] = \{\n(.*?)\n\};", text, re.S)}
 
@@ -37,17 +37,19 @@ class Tabelle:
             return out
 
         self.gruppen, self.bus = gruppen("GRUPPEN"), gruppen("BUS")
-        self.teile = {r: self.gruppen[int(i)] for r, i in re.findall(r'\{"(\w+)", &GRUPPEN\[(\d+)\]\}', feld("TEILE"))}
-        self.netze = [(int(a), int(b)) for a, b in re.findall(r"\{(\d+), (\d+)\},  //", feld("NETZE"))]
-        m = re.search(r"TABELLE = \{TEILE, (\d+), BUS, (\d+), NETZE, ANZAHL_NETZE, (\d+)\};", text)
+        self.teile = {r: self.gruppen[int(i)] for r, i in re.findall(r'\{"(\w+)", &GRUPPEN\[(\d+)\]\}', feld("TEILE_" + name))}
+        self.netze = [(int(a), int(b)) for a, b in re.findall(r"\{(\d+), (\d+)\},  //", feld("NETZE_" + name))]
+        m = re.search(r"TABELLE_%s = \{TEILE_%s, (\d+), BUS, (\d+), NETZE_%s, ANZAHL_NETZE, (\d+)\};" % (name, name, name), text)
         assert (int(m[1]), int(m[2])) == (len(self.teile), len(self.bus))
         self.ns_je_pf = int(m[3])
 
 
-@pytest.fixture(scope="module")
-def modell():
+@pytest.fixture(scope="module", params=["voll", "em256", "em256_512"])
+def modell(request):
+    """Table, net numbering and netlist of one of the three assemblies."""
     board = netzliste.bau()
-    return Tabelle(cpp.erzeuge(board)[3]), cpp.Modell(board), board
+    brett = cpp.bestueckungen(board, netzliste.NETZ)[request.param]
+    return Tabelle(cpp.erzeuge(board)[3], request.param.upper()), cpp.Modell(board), brett
 
 
 def test_every_chip_and_bus_group_has_its_values(modell):
@@ -55,7 +57,7 @@ def test_every_chip_and_bus_group_has_its_values(modell):
     daten = laufzeit.lade()
     chips = {r for r, p in board.parts.items() if p.typ.name in cpp.TYPEN or p.typ.name.startswith("GAL_")}
     ohne = {r for r in chips if board.parts[r].typ.name in ("OSC14", "IDE40")}
-    assert len(ohne) == 2 and set(t.teile) == chips - ohne
+    assert len(ohne) <= 2 and set(t.teile) == chips - ohne
     for ref, (key, last, werte) in t.teile.items():
         assert daten.teil(board.parts[ref])[0] == key
         assert set(werte) == set(daten.parts[key]), key

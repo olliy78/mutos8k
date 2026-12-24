@@ -11,6 +11,7 @@ sys.path.insert(0, str(ROOT / "tools" / "em1024"))
 import gal  # noqa: E402
 import laufzeit  # noqa: E402
 import netzliste  # noqa: E402
+import platine  # noqa: E402
 import tausch  # noqa: E402
 
 LAYOUT = ROOT / "em1024mmu" / "kicad" / "layout170"
@@ -85,22 +86,31 @@ def test_timing_holds_with_the_real_length_of_the_traces():
     assert any(r.reserve < f.reserve for f, r in zip(flat, real))
 
 
-def test_timing_of_the_em256_with_wires_in_two_sockets():
-    """em256: wires for U504 and U502 have no delay; the unmapped cycles of the U8001 get earlier and none gets negative."""
-    ids = ("Z-RD", "Z-RD-DS", "Z-WR-ADR", "Z-PROT-CE")
+@pytest.mark.parametrize("ram", (128, 512))
+def test_timing_of_the_em256_with_wires_in_two_sockets(ram):
+    """em256: wires in the sockets, GALs of the variant, its RAM; the unmapped cycles of the U8001 get earlier, none gets negative."""
     mm = json.loads((LAYOUT / "leitungen.json").read_text())
     full = {e.id: e.reserve for e in laufzeit.rechne(leitungen=mm)}
-    d, board = laufzeit.lade(), netzliste.bau()
-    for ref in ("U502", "U504"):
-        part = board.parts[ref]
-        werte = json.loads(json.dumps(d.teil(part)[1]))
-        for w in werte.values():
-            w.update({k: 0 for k in ("min", "max", "wert") if k in w})
-        d.parts[f"DRAHT-{ref}"] = werte
-        part.value = f"DRAHT-{ref}"
-    wires = {e.id: e.reserve for e in laufzeit.rechne(d, board, leitungen=mm)}
-    assert all(wires[i] >= full[i] >= 0 for i in ids)
-    assert wires["Z-RD"] > full["Z-RD"] + 10
+    em = {e.id: e for e in laufzeit.rechne(leitungen=mm, variante="em256", ram=ram)}
+    assert not [i for i, e in em.items() if e.reserve < 0]
+    assert set(em) - set(full) == {"Z-SG-OE", "Z-SG-HOLD"}
+    assert set(full) - set(em) == {i for i in full if i.startswith(("Z-TAB", "I-"))} | {"Z-RD-MAP", "Z-VIOL", "Z-SEGT", "Z-FAULT",
+                                                                                       "Z-SPW", "Z-OVL-TAB"}
+    assert all(em[i].reserve >= full[i] for i in ("Z-RD", "Z-RD-DS", "Z-WR-ADR", "Z-PROT-CE"))
+    assert em["Z-RD"].reserve > full["Z-RD"] + 10
+    assert em["Z-SG-OE"].reserve > 10
+    # the way of the enable is found: status -> STATUS -> MEMC -> output enable of SEGSEL -> pin
+    assert [(ref, kind) for _, ref, kind, _ in em["Z-SG-OE"].teile] == [("U409", "pd"), ("U501", "ea")]
+
+
+def test_the_em256_ram_has_its_own_data_and_a_late_enable_of_the_segment_bits_is_found():
+    board = platine.bestuecke_em256(netzliste.bau(), 128)
+    d = laufzeit.lade()
+    assert d.teil(board.parts["U302"])[0] == "AS6C1008-55"
+    assert d.teil(platine.bestuecke_em256(netzliste.bau(), 512).parts["U302"])[0] == "AS6C4008-55"
+    d.parts["ATF22V10C-15"]["ea"]["max"] = 40
+    slow = {e.id: e for e in laufzeit.rechne(d, board, variante="em256")}
+    assert slow["Z-SG-OE"].urteil == "NEGATIVE"
 
 
 def drucktexte(path):

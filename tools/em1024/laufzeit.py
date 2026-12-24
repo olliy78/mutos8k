@@ -3,6 +3,8 @@
 
   laufzeit.py [tabelle] [--daten FILE] [--pfade] [--leitungen FILE]   table of all checks; --pfade lists every path part by part
   laufzeit.py annahmen [--daten FILE]              all values that have no data sheet value of the fitted part
+  laufzeit.py --variante em256 [--ram 128|512]     the fitting variant em256 (wires in U502/U504, GALs of that variant,
+                                                   2 x 128K or 512K RAM); checks of parts that are not fitted are left out
 
 Data: em1024mmu/schaltung/laufzeiten.json.  The paths are searched in the netlist and in the fuse maps of the GALs;
 typed in here are only the bus cycles: who changes which signal when, which pins must be stable when, and the levels
@@ -96,7 +98,8 @@ class Board:
         for n, x in (leitungen or {}).items():
             if n in self.root:                          # nets joined by a small resistor or a jumper count as one
                 self.mm[self.root[n]] = self.mm.get(self.root[n], 0.0) + x
-        self.gals = {r: platine.gal_info(n) for r, n in self.b.gals.items()}
+        self.variante = getattr(self.b, "variante", "voll")
+        self.gals = {r: platine.gal_info(n, self.variante) for r, n in self.b.gals.items()}
         self.last = {}
         for n, pins in self.b.nets().items():
             r = self.root[n]
@@ -224,6 +227,8 @@ class Board:
             if lv("/CE") is True or lv("/WE") is False or lv("/OE") is True:
                 return
             adr = [name for name, _ in p.typ.pins.values() if name[0] == "A" and name[1:2].isdigit()]
+            if p.value.startswith("AS6C1008"):           # same footprint: pin 1 open, pin 30 = CE2 (tied high by JP301)
+                adr = [a for a in adr if a not in ("A17", "A18")]
             for k in range(8):
                 for a in adr:
                     yield arc(a, f"DQ{k}", "aa")
@@ -356,6 +361,22 @@ class Pfad:
         return t + self.add, kette, weg
 
 
+class Freigabe:
+    """Arrival at a three state output through its enable only: path to the enable signal, then `ea` of the chip and the
+    load of the net it drives."""
+
+    def __init__(self, starts, signal, ref, pins):
+        self.weg, self.signal, self.ref, self.pins = Pfad(starts, [signal]), signal, ref, pins
+
+    def rechne(self, board, fest):
+        t, kette, weg = self.weg.rechne(board, fest)
+        part = board.b.parts[self.ref]
+        ea = board.d.wert(part, "ea", "max")
+        net, dt = max(((board.net(self.ref, p), ea + board.derating(board.net(self.ref, p), part)) for p in self.pins),
+                      key=lambda x: x[1])
+        return t + dt, f"{kette} -[{self.ref} ea {dt:.1f}]-> {net}", weg + [(net, self.ref, "ea", dt)]
+
+
 class Pruefung:
     def __init__(self, ident, titel, arrive, need, fest=None):
         self.id, self.titel, self.arrive, self.need, self.fest = ident, titel, arrive, need, fest or {}
@@ -379,7 +400,12 @@ def pruefungen(d, board):
     z = lambda n: d.b("u8001", n)                         # noqa: E731
     u = lambda n: d.b("bus880", n)                        # noqa: E731
     a = lambda n: d.b("ata", n)                           # noqa: E731
-    w = lambda ref, n, g="wert": d.wert(board.b.parts[ref], n, g)  # noqa: E731
+    em256 = board.variante == "em256"
+
+    def w(ref, n, g="wert"):
+        if em256 and ref not in board.b.parts:           # only used by checks that are left out below
+            return 0.0
+        return d.wert(board.b.parts[ref], n, g)
     tcc, half = z("tcc"), z("tcc") / 2
     out = []
 
@@ -407,6 +433,8 @@ def pruefungen(d, board):
                NOEDH=True, NOEDL=True, DIR11=True)
     mem = lage(cpu, WIN=False, NE245M=True, NE245P=True)
     unmapped, mapped = lage(mem, MAPEN=False), lage(mem, MAPEN=True, PROTEN=True)
+    if em256:                                            # no mapper: every memory cycle is the unmapped one
+        mapped = unmapped
     rd_need = min(z("tdC_A") + z("tdA_DR"), 2 * tcc + half - z("tsDR"))
     need = Const(rd_need, "address valid + tdA(DR), and T3 falling - tsDR")
     p("Z-RD", "U8001 memory read / instruction fetch, unmapped: address -> data", Pfad(adr, ["U401.AD*"]), need, unmapped)
@@ -458,6 +486,15 @@ def pruefungen(d, board):
     p("Z-SN-SU", "segment latch in SEGSEL: outputs settled before /AS closes it (t = 0 at /AS rising)",
       Pfad({"ST*": -z("tdS_AS"), "NS": -z("tdS_AS")}, ["WIN", "MAPACT", "SG0", "SG1", "SG2", "SG3"]), Const(0, "/AS rising"),
       lage(cpu, frei=["WIN", "MAPACT"], MAPEN=True, NAS=False))
+    if em256:
+        # SG0..3 are driven only while MEMC (GAL of the variant), and the latch feeds back from the pin: the output must be on
+        # and settled before /AS closes it, else the level another driver left there is stored.
+        sg = ["SG0", "SG1", "SG2", "SG3"]
+        p("Z-SG-OE", "SEGSEL: status -> MEMC -> output enable -> SG at the pin before /AS closes the latch (t = 0 at /AS rising)",
+          Freigabe({"ST*": -z("tdS_AS"), "NS": -z("tdS_AS")}, "MEMC", "U501", sg), Const(0, "/AS rising"),
+          lage(cpu, frei=["WIN"], NAS=False))
+        p("Z-SG-HOLD", "SEGSEL: SG0..3 closed before SN0..SN3 become invalid in T2", Pfad({"NAS": half + z("tdC_ASr")}, sg),
+          Const(tcc + z("tdC_SNn") + w("U501", "pd", "min"), "tdC(SNn) + min GAL delay"), lage(cpu, frei=["WIN"]))
     io16 = lage(cpu, SEL16=False, WIN=False, NE245M=True, NE245P=True, MAPACT=False, NDS=False, AS=False)
     p("Z-VI", "interrupt acknowledge: /DS -> vector and status-8", Pfad({"NDS": 0}, ["U401.AD*"]), Const(z("tdDSA_DR"), "tdDSA(DR)"),
       lage(io16, frei=["NDS", "NVIACK", "NRDA36"]))
@@ -573,12 +610,20 @@ def pruefungen(d, board):
     p("K-OVL-PIO", ovl % "PIO", Pfad(ende, ["U201./IORQ", "U201./RD"], add=w("U201", "rdz", "max"), text="tF(D)"), neu, iofix)
     p("K-OVL-BD", "U880 memory read: memory releases BD before new data arrives through A11x (t = 0 at /RD rising)",
       Pfad({"NRD": 0, "NMREQ": 0}, ["NOEM"], add=w("U302", "ohz", "max"), text="tOHZ"), neu, win880)
+    if em256:
+        weg = ("Z-RD-MAP", "Z-TAB", "Z-VIOL", "Z-SEGT", "Z-FAULT", "Z-SPW", "Z-OVL-TAB", "I-")
+        out = [x for x in out if not x.id.startswith(weg)]
+        for x in out:                                    # nets that only went to parts that are not fitted
+            x.fest = {k: v for k, v in x.fest.items() if board.root.get(k, k) in board.last}
     return out
 
 
-def rechne(daten=None, board=None, data_file=None, leitungen=None):
-    """[Ergebnis] of all checks.  daten: a Daten object; board: a netlist model; leitungen: {net: mm}."""
+def rechne(daten=None, board=None, data_file=None, leitungen=None, variante="voll", ram=128):
+    """[Ergebnis] of all checks.  daten: a Daten object; board: a netlist model; leitungen: {net: mm}; variante "em256"
+    (with ram = 128 or 512) assembles the board that way, unless the given one already is."""
     d = daten or lade(data_file)
+    if variante == "em256" and getattr(board, "variante", None) != "em256":
+        board = platine.bestuecke_em256(board or netzliste.bau(), ram)
     b = Board(d, board, leitungen=leitungen)
     return [Ergebnis(p, b) for p in pruefungen(d, b)]
 
@@ -595,6 +640,8 @@ def main():
     ap.add_argument("befehl", nargs="?", choices=("tabelle", "annahmen"), default="tabelle")
     ap.add_argument("--daten")
     ap.add_argument("--pfade", action="store_true")
+    ap.add_argument("--variante", choices=("voll", "em256"), default="voll")
+    ap.add_argument("--ram", type=int, choices=(128, 512), default=128, help="RAM of the variant em256 in K x 8")
     ap.add_argument("--leitungen", help="net lengths in mm (json) of a routed board")
     a = ap.parse_args()
     d = lade(a.daten)
@@ -603,7 +650,7 @@ def main():
         for x in d.annahmen():
             print("%-16s %-18s %-10s %s" % x)
         return 0
-    erg = rechne(d, leitungen=mm)
+    erg = rechne(d, leitungen=mm, variante=a.variante, ram=a.ram)
     b = d.bus["last"]
     print(f"Load: {b['pf_je_pin']['wert']} pF per pin + " + (f"{b['pf_je_mm']['wert']} pF and {b['ns_je_mm']['wert']} ns per mm of trace" if mm else f"{b['pf_leiter']['wert']} pF trace") + f", data sheet values up to "
           f"{b['pf_datenblatt']['wert']} pF, +{b['ns_je_pf']['wert']} ns/pF above (ANNAHME)")
