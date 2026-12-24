@@ -35,7 +35,8 @@ LH.R  = AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/LH
        + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB*/NWR
 ; enables of the 646
 ;   [Z5] NRD or NWR in every term of NG1: they end one delay before NIOSTB, so NG1 is off early after a read
-;   [Z6] /NIOWR in NG1 and NG2: the write data stay until the strobe at the disk has ended
+;   [Z6] last term of NG1 and NG2: after a write the data stay on the disk until the U880 changes the address (130 ns after /WR; ATA
+;        wants 30 ns).  NIORD = H: not after a read.  NRD = H: a fetch from the same low address ends it too
 /NG1   = AB7*AB6*/AB5*AB4*AB3*AB2*/NIOSTB*/NRD
        + AB7*AB6*/AB5*AB4*AB3*AB2*/NIOSTB*/NWR
        + AB7*AB6*/AB5*AB4*AB3*AB1*/NIOSTB*/NRD
@@ -46,12 +47,13 @@ LH.R  = AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/LH
        + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB*/NWR
        + AB7*AB6*/AB5*AB4*AB3*/LH*/NIOSTB*/NRD
        + AB7*AB6*/AB5*AB4*AB3*LH*/NIOSTB*/NWR
-       + /NIOWR
+       + AB7*AB6*/AB5*AB4*/NG1*NIORD*NRD
 /NG2   = AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*LH*/NIOSTB
-       + /NIOWR*/AB2*/AB1*/AB0
+       + AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/NG1*NIORD*NRD
 ; stored low byte only for the data register: a task file write with LH = 1 must pass directly
-;   [Z7] SAB1*/NG1: LH falls with the end of the strobe; #1 must not switch to the live bus (high byte) while it still drives the disk
-SAB1   = LH*/AB2*/AB1*/AB0 + SAB1*/NG1
+;   [Z7] SAB1*/NG1: LH falls with the end of the strobe; #1 must not switch to the live bus (high byte) while it still drives the disk.
+;        Only while the address stands: NG1 holds itself [Z6], the next register must not get the stored byte
+SAB1   = LH*/AB2*/AB1*/AB0 + SAB1*/NG1*/AB2*/AB1*/AB0
 /NRTCCS = AB7*AB6*/AB5*AB4*/AB3*AB2*/AB1*AB0*/NIOSTB
 /NGIDERD = AB7*AB6*/AB5*AB4*AB3*/NIOSTB*/NRD     ; turns A11 towards the K1520 bus
          + AB7*AB6*/AB5*AB4*/AB3*AB2*AB1*/NIOSTB*/NRD

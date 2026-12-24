@@ -51,11 +51,11 @@ SPEC = {
         [(3, []), (2, []), (1, [("SW", 0x1FEE, 0x1357)]), (1, [("SR", 0x1FEE, 0x1357)])]),
     6: ("Schutzverletzung: V = 0 gelesen im Normalmodus (LED SEGT)",
         [(3, []), (1, []), (1, []), (2, []), (1, []), (2, []), (2, []), (2, []),
-         (1, [("W", None, 0x0001)]), (2, []), (1, []), (1, [("W", None, 0x0000)]), (2, []), (2, [("SOUT", 0, 0x0050)]),
+         (1, [("W", None, 0x0001)]), (2, []), (2, []), (1, [("W", None, 0x0103)]), (2, []), (1, []), (1, [("W", None, 0x0000)]), (2, []), (2, [("SOUT", 0, 0x0050)]),
          (2, []), (1, []), "normal", (3, [("X", 0x2000)])]),
 }
-# window addresses of the two table writes of program 6 (segment 64)
-TABLE6 = [0x0800, 0x2000]
+# window addresses of the table writes of program 6 (segment 64)
+TABLE6 = [0x0800, 0x1000, 0x2000]
 
 ST_IF1, ST_IFN, ST_DATA, ST_STACK, ST_IO, ST_SIO = 0x0D, 0x0C, 0x08, 0x09, 0x02, 0x03
 F_READ, F_BYTE, F_NORMAL, F_LOX, F_HIX, F_VIOL = 1, 2, 4, 8, 16, 128

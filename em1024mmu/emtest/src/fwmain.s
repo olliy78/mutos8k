@@ -581,8 +581,8 @@ CRUN:
   JP OK
 
 ! --- 13: switch MAPEN on and leave it (LED MMU) ---------------------------------
-! With MAPEN the system mode fetches segment 0 through the map (SEGSEL, MAPACT):
-! the program pages need their entries first.
+! With MAPEN the system mode goes through the map too (SEGSEL, MAPACT): the pages of
+! this program, code and data (mailbox, stack), need their entries first.
 CMMUON:
   CALR CODEMAP
   LD R0,#%0010
@@ -755,8 +755,8 @@ CT1:
   SOUT %0000,R0
   RET
 
-! identity entries for the program pages (segment 0, pages 0 and 1, program space)
-! in every context: normal mode code, and with MAPEN also the system mode code
+! identity entries for the pages of this program (segment 0, pages 0 and 1) in every
+! context, program space (V) and data space (V + W: mailbox, variables, stack)
 CODEMAP:
   LD R8,#0
 CM1:
@@ -771,6 +771,17 @@ CM1:
   OR R1,#%0101
   CALR ENTADR
   LD R4,#%0101               ! physical page 1, V
+  LD @RR2,R4
+  LD R1,R8
+  SLL R1,#9                  ! D space
+  CALR ENTADR
+  LD R4,#%0003
+  LD @RR2,R4
+  LD R1,R8
+  SLL R1,#9
+  OR R1,#1
+  CALR ENTADR
+  LD R4,#%0103
   LD @RR2,R4
   INC R8,#1
   CP R8,#16
@@ -894,6 +905,12 @@ MP7:
   CALR DIDX
   CALR ENTADR
   CLR R4
+  CP R10,#2                  ! pages 0 and 1 of segment 0: identity again, see CODEMAP
+  JR UGE,MP7A
+  LD R4,R10
+  SLL R4,#8
+  OR R4,#%0003
+MP7A:
   LD @RR2,R4
   INC R10,#1
   CP R10,#256
@@ -931,9 +948,8 @@ MP7:
   LDR R9,<<0>>%2100          ! program space -> page %42
   SC #3
 MP8:
-  ! sub steps 3, 4: MAPEN in system mode: data is not mapped, the program space of
-  ! segment 0 is
-  LD R10,<<0>>%2100          ! unmapped: the logical cell itself (0)
+  ! sub steps 3, 4: MAPEN in system mode: data and program space of segment 0 are mapped
+  LD R10,<<0>>%2100          ! data space    -> page %53 (0: the logical cell, not mapped)
   LDR R11,<<0>>%2100         ! program space -> page %42
   CLR R0
   SOUT %0000,R0
@@ -949,7 +965,7 @@ MP8:
   CALR NOTENE
   LD R0,#3
   LD <<0>>%186A,R0
-  CLR R4
+  LD R4,#%2222
   LD R5,R10
   CP R5,R4
   CALR NOTENE
@@ -959,13 +975,13 @@ MP8:
   LD R5,R11
   CP R5,R4
   CALR NOTENE
-  ! sub step 5: the program space of the segments 1..15 is not mapped in system
-  ! mode.  Each entry (I, segment, page 1) points to page %01, where the routine
-  ! returns %0BAD: that is what comes back when SEGSEL misses one of SN0..SN3.
+  ! sub steps 5, 6: program and data space of the segments 1..15 in system mode.  The
+  ! entries (I and D, segment, page 1) point to page %01, where the routine returns
+  ! %0ACE; without the map the routine of the segment itself returns %F000 + segment.
   LD R0,#5
   LD <<0>>%186A,R0
   LD R10,#0
-  LD R9,#%0BAD
+  LD R9,#%0ACE
   CALR STUB
   LD R10,#1
 MF1:
@@ -978,6 +994,12 @@ MF1:
   CALR ENTADR
   LD R4,#%0101
   LD @RR2,R4
+  LD R1,R10
+  SLL R1,#4
+  OR R1,#1                   ! context 0, D, segment R10, page 1
+  CALR ENTADR
+  LD R4,#%0103
+  LD @RR2,R4
   LD R0,#%0010
   SOUT %0000,R0
   LD R6,R10
@@ -985,12 +1007,24 @@ MF1:
   LD R7,#%1E10
   CLR R2
   CALL @RR6
+  INC R7,#2
+  LD R11,@RR6                ! the constant of the routine, read as data
   CLR R0
   SOUT %0000,R0
+  LD R0,#5
+  LD <<0>>%186A,R0
   LD R5,R2
-  LD R4,R9
+  LD R4,#%0ACE
   LD R6,R10
   LD R7,#%1E10
+  CP R5,R4
+  CALR NOTENE
+  LD R0,#6
+  LD <<0>>%186A,R0
+  LD R5,R11
+  LD R4,#%0ACE
+  LD R6,R10
+  LD R7,#%1E12
   CP R5,R4
   CALR NOTENE
   INC R10,#1
@@ -1019,12 +1053,10 @@ STUB:
 ! The U880 runs command 13 (MAPEN on), resets and starts this one.  A normal mode
 ! write to page %02 must go to the logical cell, not through the (prepared) map.
 CMAPRST:
-  CLR R9
-  LD <<0>>%2234,R9
   LD R0,#%00C0
   OUT %0080,R0
-  LD <<5>>%3234,R9
-  ! prepare the map without writing the mapper register (context 0 = after reset)
+  ! prepare the map without writing the mapper register (context 0 = after reset).  If
+  ! MAPEN survived, this program itself runs through the map: identity entries first.
   LD R2,#%4000
   LD R3,#%0800               ! context 0, I, segment 0, page 0
   LD R4,#%0001
@@ -1032,8 +1064,21 @@ CMAPRST:
   LD R3,#%1800               ! context 0, I, segment 0, page 1
   LD R4,#%0101
   LD @RR2,R4
+  LD R3,#%1000               ! context 0, D, segment 0, page 1: variables, stack
+  LD R4,#%0103
+  LD @RR2,R4
   LD R3,#%2000               ! context 0, D, segment 0, page 2
+  LD R4,#%0203
+  LD @RR2,R4
+  LD R2,#%4500
+  LD R3,#%3000               ! context 0, D, segment 5, page 3
   LD R4,#%5303
+  LD @RR2,R4
+  CLR R9
+  LD <<0>>%2234,R9
+  LD <<5>>%3234,R9
+  LD R2,#%4000
+  LD R3,#%2000               ! now (D, segment 0, page 2) leads to segment 5
   LD @RR2,R4
   LDL RR12,#MR1
   LD R0,#%8000
@@ -1042,6 +1087,8 @@ CMAPRST:
   LD <<0>>%2234,R9
   SC #4
 MR1:
+  CLR R0
+  SOUT %0000,R0              ! MAPEN off: read the cells themselves
   LD R9,<<5>>%3234           ! here it lands when MAPEN survived the reset
   LD R8,<<0>>%2234
   LD R6,#0
@@ -1158,10 +1205,12 @@ PR7:
   CP R5,R4
   CALR NOTENE
 PR8:
-    ! memory effect of a write in normal mode: a blocked one leaves %C0DE in the
+  ! memory effect of a write: a blocked one leaves %C0DE in the
   ! cell; an allowed one and a pure warning (V and W set) write %BEEF
   LD R2,<<0>>%1848
   CP R2,#1
+  JR EQ,PR8A
+  CP R2,#%0101
   JR EQ,PR8A
   CP R2,#%0201
   JR NE,PR9
@@ -1230,7 +1279,11 @@ CASES:
   DW %0003,%0000,%0002,1,%0703
   DW %0003,%0001,%0002,0,0
   DW %0033,%0000,%0201,0,0
-  DW %0033,%0000,%0100,0,0
+  DW %0033,%0000,%0100,1,%0333 ! system mode, data space: the same rules
+  DW %0033,%0001,%0100,0,0
+  DW %0011,%0003,%0101,0,0
+  DW %0022,%0001,%0101,1,%0922
+  DW %0088,%0007,%0101,1,%3988
   DW %0003,%0000,%0102,1,%0703 ! system mode, program space of segment 0
   DW %0003,%0001,%0102,0,0
   DW %FFFF

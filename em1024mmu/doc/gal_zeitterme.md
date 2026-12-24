@@ -26,8 +26,9 @@ Nichts davon ist an Hardware gemessen.  Negative Zahlen: um so viel wird die gef
 | Z3 | RAMCTL: `NOEDH`, `NOEDL` | Schreibdaten des U880 halten | -21,5 ns | keine Verletzung |
 | Z4 | GIDE: `NIORD` | oberes Byte beim Lesen halten | 5,6 ns bei nötigen 5 | 8,5 ns |
 | Z5 | GIDE: `NIORD`, `NG1` | U602 nicht gegen die Platte treiben | bis 16 ns Kollision | keine (mit Gleichlauf) |
-| Z6 | GIDE: `NG1`, `NG2` | Schreibdaten zur Platte halten | - | 3 ns bei geforderten 30, **offen** |
+| Z6 | GIDE: `NG1`, `NG2` | Schreibdaten zur Platte halten | 3 ns bei geforderten 30 | mindestens 73 ns |
 | Z7 | GIDE: `SAB1` | nicht auf das falsche Byte umschalten | -57,5 ns | keine Verletzung |
+| Z8 | SEGSEL: `NOEBYP` | Durchreiche nicht kurz öffnen | Reserve 165,1 ns (`Z-WR-ADR`) | 174,8 ns |
 
 **Bauform:** fast alle nutzen die Selbsthaltung `/X = <Bedingung> + /Y*/X`: ein laufendes Signal bleibt, bis `Y` beendet ist, ein ruhendes startet dadurch nicht.
 Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" gilt also unabhängig davon, wie schnell der Baustein ist.
@@ -68,27 +69,33 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 
 ## Z6: Schreibdaten zur Platte (GIDE, U601)
 
-* **Problem:** ATA verlangt die Daten bis t4 = 30 ns nach `/IOWR` (PIO-Modus 0; 10 ns in Modus 3 und 4).
-* **Term:** `/NIOWR` in `NG1` und `NG2`: der Treiber schaltet erst ab, wenn `/IOWR` beendet ist.
-* **Beleg, nicht erfüllt:** Der Abstand ist nur eine Laufzeit des GAL.  V: mindestens 3 ns.  N: bis 26,9 ns zu früh (Befund 3).  Die Karte von Reh garantiert die Zeit rechnerisch auch nicht (0 ns).
-  *Abschätzung:* unkritisch, die Leitungen halten ihren Pegel über die Kapazität.  Offener Punkt A1 in `offen.md`.
-* **Untersucht, nicht eingebaut (2026-12-24):** Treiber halten, bis der U880 die Adresse wechselt (frühestens 130 ns nach `/WR`, Daten 120 ns, TGL 37271/01 Tabelle 10):
-  `NG1`: `+ AB7*AB6*/AB5*AB4*/NG1*NIORD*NRD` statt `+ /NIOWR`;  `NG2`: `+ AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/NG1*NIORD*NRD` statt `+ /NIOWR*/AB2*/AB1*/AB0`.
-  V (1000 Folgen je Art, mit Befehlsabruf zwischen den Zugriffen): t4 mindestens 73 ns im Extremfall, rund 97 mit Gleichlauf; Lesen unverändert.
-  Nebenwirkung: liegt der nächste Befehl auf einer Adresse mit Low-Byte D8H, treiben U603 und U103 kurz gemeinsam auf KD (12 ns, extrem 50), weil `/RD` zugleich `DIR` von U603 ist.  Im Netzmodell noch nicht geprüft.
+* **Problem:** ATA verlangt die Daten bis t4 = 30 ns nach `/IOWR` (PIO-Modus 0; 10 ns in Modus 3 und 4).  Bis 2026-12-24 stand hier `/NIOWR`: der Treiber schaltete eine GAL-Laufzeit nach `/IOWR` ab, V mindestens 3 ns, N bis 26,9 ns zu früh (Befund 3).
+  Die Karte von Reh garantiert die Zeit rechnerisch auch nicht (0 ns).
+* **Term:** `NG1`: `AB7*AB6*/AB5*AB4*/NG1*NIORD*NRD`, `NG2` ebenso mit der vollen Adresse D8H.  Der Treiber hält sich, bis der U880 die Adresse wechselt: frühestens 130 ns nach `/WR`, die Daten stehen 120 ns (TGL 37271/01 Tabelle 10).
+  `NIORD` = H: nur nach einem Schreibzugriff, sonst triebe U602 nach dem Lesen gegen die Platte.  `NRD` = H: auch ein Befehlsabruf von derselben Low-Adresse beendet das Halten.
+* **Beleg:** V (1000 Folgen je Art, mit Befehlsabruf zwischen den Zugriffen): t4 mindestens 73 ns im Extremfall, rund 97 mit Gleichlauf; Lesen unverändert.  N: 0 von 800 Würfen verletzt, vorher fast alle.
+* **Nebenwirkung, geduldet:** Liegt der nächste Befehl auf einer Adresse mit Low-Byte D8H, treiben U603 und U103 kurz gemeinsam auf KD (V: 12 ns, extrem 50), weil `/RD` zugleich `DIR` von U603 ist.  Gelesene Daten verfälscht das nicht, der U880 übernimmt sie erst viel später.
 
 ## Z7: gemerktes unteres Byte (GIDE, U601)
 
 * **Problem:** Beim zweiten Schreibzugriff legt U602 das gemerkte untere Byte an (`SAB1` = H).  `LH` fällt mit dem Ende des Zugriffs; U602 schaltete dann auf den laufenden Bus mit dem oberen Byte um, obwohl er noch trieb: die Setzzeit t3 vor dem Ende von `/IOWR` war um bis zu 57,5 ns unterschritten (N, Befund 5).
-* **Term:** `SAB1*/NG1`: umgeschaltet wird erst, wenn der Treiber aus ist.
+* **Term:** `SAB1*/NG1*/AB2*/AB1*/AB0`: umgeschaltet wird erst, wenn der Treiber aus ist oder die Adresse wechselt.
+  Die Adresse steht seit Z6 im Term: `NG1` hält sich jetzt selbst, und ohne sie bekäme ein direkt folgender Schreibzugriff auf ein anderes Register das gemerkte Byte
+  (Netzmodell, `EmNetzGide.ZufaelligeFolgen`; beim U880 liegt immer ein Befehlsabruf dazwischen).
 * **Beleg:** N: 0 von 800 Würfen.
+
+## Z8: Durchreiche von MA12..MA19 (SEGSEL, U501)
+
+* **Problem:** `/NOEBYP` hing an `MAPACT`, das selbst erst aus dem GAL kommt.  Zu Beginn jedes abgebildeten Zyklus war die Durchreiche (74HCT244) deshalb eine GAL-Laufzeit lang offen und lief gegen das Mapper-SRAM.
+* **Term:** `/NOEBYP = MEMC*/MAPEN*/WIN`.  Seit bei `MAPEN` = 1 alle Speicherzyklen außer dem Tabellenfenster abgebildet werden (`segsel_systemdaten.md`), ist das dieselbe Funktion ohne den Umweg.
+* **Beleg:** R mit Leitungslängen: `Z-RD-MAP` 295,5 -> 301,5 ns, `Z-WR-ADR` 165,1 -> 174,8 ns, alle anderen Prüfungen unverändert.
 
 ## Zusammenspiel in U601
 
 Am Ende eines Zugriffs gilt die Reihenfolge (Pfeil = "danach"):
 
 * Lesen: `/RD` -> `NG1` aus -> `NIORD` aus; beim ersten Byte eines Worts außerdem `LH` -> `SAB1` -> `NIORD` aus.
-* Schreiben: `NIOSTB` -> `NIOWR` aus -> `NG1`, `NG2` aus -> `SAB1` aus.
+* Schreiben: `NIOSTB` -> `NIOWR` aus -> (Adresse wechselt oder `/RD`) `NG1`, `NG2`, `SAB1` aus.
 
 `NG1` hängt nicht von `NIORD` ab, es gibt also keinen Kreis.  Wer einen dieser Terme ändert, prüft alle vier.
 

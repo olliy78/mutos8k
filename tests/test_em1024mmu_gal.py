@@ -180,7 +180,7 @@ def test_u8001_cycles(reg, rw):
         count += 1
         mem, instr = 8 <= st <= 13, st in (12, 13)
         win = mem and not ns and bool(sn & 0x40)
-        act = mem and mapen and (bool(ns) or (instr and not sn & 0x4F))  # system mode: instruction fetch of segment 0
+        act = mem and mapen and not win                 # everything but the table window, system mode too
         # segment as em.cpp segment16()
         if a33 < 4:
             seg = a33 & 3
@@ -222,15 +222,16 @@ def test_u8001_cycles(reg, rw):
 
 @pytest.mark.parametrize("reg", (0x00, 0x10))
 def test_mapped_cycles_in_every_segment(reg):
-    """Kernel code/data split: in system mode only the instruction fetch of segment 0 is mapped, in every segment mode.
-    SN0..SN3 and SN6 count, SN4 and SN5 are not wired; normal mode maps everything.  Nothing without MAPEN."""
+    """segsel_systemdaten.md section 3: with MAPEN every memory cycle is mapped except the table window (system mode, SN6),
+    in every segment mode; SN4 and SN5 are not wired.  Without MAPEN nothing is mapped."""
     n = z_net()
     set_mapper(n, reg)
     mapen = bool(reg & 0x10)
     for st, ns, sn, a33 in itertools.product(range(8, 14), (0, 1), range(128), (0, 6)):
         v = cycle(n, st, 1, ns, sn=sn, A33B6=a33 >> 1 & 1, A33B7=a33 >> 2 & 1)
-        act = mapen and (bool(ns) or (st >= 12 and sn & 0x4F == 0))
-        assert (v["MAPACT"], not v["NOEBYP"]) == (act, not act and not v["WIN"]), (st, ns, sn, a33)
+        win = not ns and bool(sn & 0x40)
+        act = mapen and not win
+        assert (v["MAPACT"], not v["NOEBYP"], v["WIN"]) == (act, not act and not win, win), (st, ns, sn, a33)
         if act:
             assert v["IDX8"] == (st >= 12)
 
@@ -525,6 +526,7 @@ class Ide:
 
     def __init__(self):
         self.n, self.w, self.r, self.disk, self.strobes = k_net(), None, None, {}, []
+        self.fetch = random.Random(30)
 
     def access(self, port, wr, value=None):
         n = self.n
@@ -543,9 +545,18 @@ class Ide:
         self.strobes.append((on["NIORD"], on["NIOWR"]))
         before = n["LH"]
         n.set(NIORQ=1, NRD=1, NWR=1)
-        assert all(n[k] for k in on), "everything released after the access"
+        assert n["NIORD"] and n["NIOWR"], "strobes end with the access"
+        assert all(n[k] for k in ("NG1", "NG2")) or wr and to_ide1, "only write data are held"
         if n["LH"] and not before:                          # rising edge clocks both 646
             self.w, self.r = kd, None if word is None else word >> 8
+        if self.fetch.random() < .1:                        # next access without a fetch in between: must work too
+            return kd
+        if rnd_fetch := self.fetch.random() < .3:           # opcode fetch from the same low address, else the address changes
+            n.set(NMREQ=0, NRD=0)
+        n.set(**{f"AB{i}": (port if rnd_fetch else 0x09) >> i & 1 for i in range(8)})
+        assert all(n[k] for k in on), "everything released before the next access"
+        n.set(NMREQ=1, NRD=1)
+        assert all(n[k] for k in on), "and nothing starts by itself"
         return kd
 
 
@@ -616,8 +627,8 @@ def test_gide_stored_byte_stays_selected_until_the_driver_is_off():
     v.update({pin[f"AB{i}"]: bool(0xD8 >> i & 1) for i in range(8)})
     v.update({pin["NIOSTB"]: True, pin["NRD"]: True, pin["NWR"]: True, pin["LH"]: False, pin["NG1"]: False, pin["SAB1"]: True})
     assert g.comb(v, g.regs())[pin["SAB1"]][0], "holds while the 646 drives the disk"
-    v[pin["NG1"]] = True
-    assert not g.comb(v, g.regs())[pin["SAB1"]][0], "ends with the driver"
+    for change in ({pin["NG1"]: True}, {pin["AB2"]: True}, {pin["AB1"]: True}, {pin["AB0"]: True}):
+        assert not g.comb({**v, **change}, g.regs())[pin["SAB1"]][0], "ends with the driver or the address"
     v.update({pin["NG1"]: False, pin["SAB1"]: False})
     assert not g.comb(v, g.regs())[pin["SAB1"]][0], "task file writes pass directly"
 
@@ -628,11 +639,13 @@ def test_gide_write_data_outlasts_the_strobe(port, enable):
     pin = g.pin
     v = {p: False for p in range(1, 25)}
     v.update({pin[f"AB{i}"]: bool(port >> i & 1) for i in range(8)})
-    v.update({pin["NIOSTB"]: True, pin["NRD"]: True, pin["NWR"]: True, pin["NIOWR"]: False})
-    r = g.comb(v, g.regs())
-    assert r[pin["NIOWR"]][0] and not r[pin[enable]][0]
-    v[pin["NIOWR"]] = True
-    assert g.comb(v, g.regs())[pin[enable]][0]
+    v.update({pin["NIOSTB"]: True, pin["NRD"]: True, pin["NWR"]: True, pin["NIOWR"]: False, pin["NIORD"]: True, pin["NG1"]: False})
+    for level in (False, True):                              # ATA t4: also after the strobe, as long as the address stands
+        v[pin["NIOWR"]] = level
+        r = g.comb(v, g.regs())
+        assert r[pin["NIOWR"]][0] and not r[pin[enable]][0]
+    for change in ({pin["AB4"]: False}, {pin["NRD"]: False}, {pin["NIORD"]: False}, {pin["NG1"]: True}):
+        assert g.comb({**v, **change}, g.regs())[pin[enable]][0], "ends with the address or a read; never starts by itself"
 
 
 # ---------------------------------------------------------------- diagnosis

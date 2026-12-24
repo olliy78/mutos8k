@@ -842,7 +842,7 @@ def test_mapper_and_protection(s):
     for (ctx, ins, seg, page), phys in entries.items():
         w = rnd.randrange(65536)
         s.mapreg(ctx)
-        s.z(8, phys >> 4, (phys & 15) << 12 | 0x246, w)          # system mode: unmapped
+        s.z(8, phys >> 4, (phys & 15) << 12 | 0x246, w)          # mapper off
         s.mapreg(0x50 | ctx)
         assert s.z(12 if ins else 8, seg, page << 12 | 0x246, normal=True) == w
         assert s.cpu(CPU["SEGT"])
@@ -857,29 +857,36 @@ def test_mapper_and_protection(s):
     assert s.z(3, 0, 0, mreq=False) == 1 << 11 | 0 << 9 | 1 << 8 | seg << 4 | page
     s.z(4, 0, 0, mreq=False)
     assert s.cpu(CPU["SEGT"])
+    s.mapreg(ctx)
     assert s.z(8, phys >> 4, (phys & 15) << 12) == 0x1111       # the write was suppressed
+    s.mapreg(0x50 | ctx)                                        # the same for system data
+    s.z(8, seg, page << 12, 0x3333)
+    assert not s.cpu(CPU["SEGT"]) and s.z(3, 0, 0, mreq=False) == 1 << 11 | 0 << 9 | 1 << 8 | seg << 4 | page
+    s.z(4, 0, 0, mreq=False)
+    s.mapreg(ctx)
+    assert s.cpu(CPU["SEGT"]) and s.z(8, phys >> 4, (phys & 15) << 12) == 0x1111
 
 
-def test_system_instruction_fetch_of_segment_0_is_mapped(s):
-    """Kernel code/data split: with MAPEN the system fetches segment 0 from the frame in the I entry; data, other segments stay."""
+def test_system_cycles_are_mapped(s):
+    """With MAPEN every system cycle takes the frame of its own entry: program and data space, stack, all segments."""
     s.start16()
     s.z(2, 0, 0x80, 0x00E0, mreq=False)
     s.mapreg(0)
     s.z(8, 0x40, 0x3000 | 0x800, 0xF3 << 8 | 0x03)                # (I, segment 0, page 3) -> segment 15, page 3
-    s.z(8, 0x40, 0x3000, 0x57 << 8 | 0x03)                       # (D, segment 0, page 3): must not be used in system mode
-    s.z(8, 0x41, 0x3000 | 0x800, 0x57 << 8 | 0x03)               # (I, segment 1, page 3): neither
+    s.z(8, 0x40, 0x3000, 0x57 << 8 | 0x03)                       # (D, segment 0, page 3) -> segment 5, page 7
+    s.z(8, 0x41, 0x3000 | 0x800, 0x57 << 8 | 0x03)               # (I, segment 1, page 3) -> the same frame
     for seg, word in ((0, 0x0D0D), (1, 0x0101), (5, 0x5757), (15, 0xF3F3)):
-        s.z(8, seg, 0x3246, word)
+        s.z(8, seg, 0x7246 if seg == 5 else 0x3246, word)
     s.mapreg(0x50)
     for st in (12, 13):
         assert s.z(st, 0, 0x3246) == 0xF3F3
-        assert s.z(st, 1, 0x3246) == 0x0101
-    assert s.z(8, 0, 0x3246) == 0x0D0D and s.z(9, 0, 0x3246) == 0x0D0D
-    s.z(8, 0, 0x3246, 0x1234)                                    # system data goes to segment 0, not to the code frame
+        assert s.z(st, 1, 0x3246) == 0x5757
+    assert s.z(8, 0, 0x3246) == 0x5757 and s.z(9, 0, 0x3246) == 0x5757
+    s.z(8, 0, 0x3246, 0x1234)                                    # system data goes to the data frame, not to the code frame
     assert s.z(8, 0, 0x3246) == 0x1234 and s.z(12, 0, 0x3246) == 0xF3F3
     assert s.cpu(CPU["SEGT"])
     s.mapreg(0)                                                  # MAPEN off: the fetch reads segment 0 again
-    assert s.z(12, 0, 0x3246) == 0x1234
+    assert s.z(12, 0, 0x3246) == 0x0D0D and s.z(8, 5, 0x7246) == 0x1234
 
 
 def test_fault_word(s):

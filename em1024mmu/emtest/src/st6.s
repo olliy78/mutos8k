@@ -16,6 +16,9 @@ START:
   LD R3,#%0800
   LD R1,#%0001
   LD @RR2,R1
+  LD R3,#%1000               ! data page 1 valid, writable: stack of the trap
+  LD R1,#%0103
+  LD @RR2,R1
   LD R3,#%2000               ! data page 2 of segment 0 invalid
   CLR R1
   LD @RR2,R1
@@ -30,9 +33,9 @@ START2:
 
 HANDLER:
   SIN R4,%0000
-  LD <<0>>%2100,R4
   CLR R0
-  SOUT %0000,R0
+  SOUT %0000,R0              ! MAPEN off first: data page 2 is still invalid
+  LD <<0>>%2100,R4
   LD R3,#%0800               ! the program entry invalid again
   LD @RR2,R0
 WAITR:

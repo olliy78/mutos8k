@@ -13,10 +13,10 @@ NAS   SG3 IDX8 MAPACT SG1 LA11 SG2 SG0   NOEBYP MAPEN WIN   VCC
 
 WIN    = MEMC*/NS*/NAS*SN6 + MEMC*/NS*NAS*WIN + MEMC*/NS*SN6*WIN     ; table window, independent of MAPEN
 MAPACT = MEMC*NS*MAPEN
-       + MEMC*/NS*MAPEN*INSTR*/NAS*/SN6*/SN3*/SN2*/SN1*/SN0
-       + MEMC*/NS*MAPEN*INSTR*NAS*MAPACT
-       + MEMC*/NS*MAPEN*INSTR*/SN6*/SN3*/SN2*/SN1*/SN0*MAPACT
-; mapped cycle: normal mode, and system mode instruction fetch from segment 0 (kernel code/data split)
+       + MEMC*/NS*MAPEN*/NAS*/SN6
+       + MEMC*/NS*MAPEN*NAS*MAPACT
+       + MEMC*/NS*MAPEN*/SN6*MAPACT
+; mapped cycle: with MAPEN every memory cycle except the table window, in normal and in system mode (em1024mmu/doc/segsel_systemdaten.md)
 IDX8   = WIN*LA11 + /WIN*INSTR                  ; I/D bit of the mapper index
 SG0 = MEMC*/NS*SN6*/NAS*SN0 + WIN*NAS*SG0 + WIN*SN0*SG0
     + A33B7*A33B6*/NAS*SN0 + A33B7*A33B6*NAS*SG0 + A33B7*A33B6*SN0*SG0
@@ -28,7 +28,9 @@ SG2 = MEMC*/NS*SN6*/NAS*SN2 + WIN*NAS*SG2 + WIN*SN2*SG2
     + A33B7*A33B6*/NAS*SN2 + A33B7*A33B6*NAS*SG2 + A33B7*A33B6*SN2*SG2
 SG3 = MEMC*/NS*SN6*/NAS*SN3 + WIN*NAS*SG3 + WIN*SN3*SG3
     + A33B7*A33B6*/NAS*SN3 + A33B7*A33B6*NAS*SG3 + A33B7*A33B6*SN3*SG3
-/NOEBYP = MEMC*/MAPACT*/WIN                     ; 74HCT244 LA12..15, SG0..3 -> MA12..19; MEMC contains /M8
+; [Z8] 74HCT244 LA12..15, SG0..3 -> MA12..19; MEMC contains /M8.  /MAPEN instead of /MAPACT: the same function, but MAPACT comes one
+; delay later and would open the 244 for a moment at the start of every mapped cycle
+/NOEBYP = MEMC*/MAPEN*/WIN
 
 DESCRIPTION
 EM1024/MMU: segment switch, mapper bypass, cycle classification.
