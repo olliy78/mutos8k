@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Boot MUTOS 8000 with the net model of the board as a shadow of the card EM (emulator, doc/design/53, stage N4).
 
-  schattenboot.py [--em em1024+mapper|em256] [--ohne] [--log FILE]
+  schattenboot.py [--em em1024+mapper|em256] [--ohne] [--zeit SPEC] [--bis ready|login|shell] [--log FILE]
 
 Boots copies of the built disks to the shell, logs in as root and runs `ls -l /`; the script waits for the texts on the
 screen.  Exit 0 if the shadow saw the whole run without a deviation.  Up to an hour on a busy machine, `--ohne` (no
-shadow) half a minute.  Exit 77 without the emulator."""
+shadow) half a minute.  --zeit SPEC is passed on as --em-schatten=SPEC (net model with delays, e.g.
+lang,sn=latch,fenster=2000/200000; needs an emulator with stage N6); then every reported violation is a failure too.
+--bis stops earlier (a short section).  Exit 77 without the emulator."""
 import argparse
 import os
 import pathlib
@@ -45,6 +47,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--em", default="em1024+mapper", choices=("em1024+mapper", "em256"))
     ap.add_argument("--ohne", action="store_true", help="without the shadow")
+    ap.add_argument("--zeit", help="options of --em-schatten=")
+    ap.add_argument("--bis", choices=("ready", "login", "shell"), default="shell")
     ap.add_argument("--log", type=pathlib.Path)
     a = ap.parse_args()
     if emu.fehlt():
@@ -52,6 +56,9 @@ def main():
         return emu.SKIP
     with tempfile.TemporaryDirectory(prefix="schattenboot-") as tmp:
         skript = SKRIPT
+        if a.bis != "shell":
+            marke = 'keys r\n' if a.bis == "ready" else 'keys root\\r\n'
+            skript = skript[:skript.index(marke)] + "screen\nq\n"
         for name, bild in PLATTEN.items():
             shutil.copyfile(emu.mutos_disk(bild), os.path.join(tmp, name + ".hfe"))
             skript = skript.replace("@" + name, os.path.join(tmp, name + ".hfe"))
@@ -59,19 +66,21 @@ def main():
         pathlib.Path(datei).write_text(skript)
         befehl = [*emu.tool_cmd("k1520dbg"), "--rw", "--em", a.em, "--laufwerke", "K5601,K5601,K5601,K5601"]
         if not a.ohne:
-            befehl.append("--em-schatten")
+            befehl.append("--em-schatten=" + a.zeit if a.zeit else "--em-schatten")
         r = subprocess.run([*befehl, os.path.join(tmp, "boot.hfe"), "-x", datei], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, errors="replace")
     if a.log:
         a.log.write_text(r.stdout)
     schirm = r.stdout.rsplit("(dbg) screen", 1)[-1]
-    lief = "1986 usr" in schirm
-    print(f"MUTOS shell: {'ok' if lief else 'NOT reached'}")
+    lief = {"ready": "ready (r)", "login": "login:", "shell": "1986 usr"}[a.bis] in schirm
+    print(f"MUTOS {a.bis}: {'ok' if lief else 'NOT reached'}")
     bericht = re.search(r"Netzschatten: .*(?:\n  .*)*", r.stdout)
     if a.ohne:
         return not lief
     print(bericht[0] if bericht else "no report of the shadow")
     gut = bericht and re.search(r"abweichungen=0 konflikte=0 schwingt=0", bericht[0]) and "abgebrochen" not in bericht[0]
+    if a.zeit and bericht:
+        gut = gut and " 0 Orte mit Verletzung" in bericht[0]
     return not (lief and gut)
 
 

@@ -1,6 +1,6 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-23.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-24.  **Nicht bestellen: die Segmentnummer braucht ein Latch (A 1).**  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 
@@ -8,9 +8,10 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 56 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
-* Nicht geprüft: Hardware, und Software mit Laufzeiten (N6).  Bestellt ist nichts.
+* Mit Laufzeiten (N6): **die Platine wie gezeichnet fällt durch** (A 1).  Mit dem vorgeschlagenen Latch bootet MUTOS im Modell bis zur Shell ohne Verletzung (1 % der Zyklen mit Zeiten gerechnet).
+* Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
-* Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N5 fertig (2026-12-23).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
+* Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
   N3 (Schatten neben der Karte `EM`, `test_em*.cpp` 50 Fälle ohne ungeklärte Abweichung) fand einen Schaltungsfehler: der Einzelbefehlszähler im GAL MODE stand nach dem Einschalten auf 15 statt 11
   (erster NVI nach 8 statt 4 Stapelzugriffen); behoben in `gal/mode.pld`, Platine und Netzliste unverändert.
   N4 und N5 fanden keinen Schaltungsfehler.  Wiederholen: `tools/em1024/schattenboot.py` (MUTOS, bis 1 h), `tools/em1024/schattenprobe.py` (Fehlerprobe, 60 von 60 bemerkt).
@@ -19,7 +20,13 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **Netzmodell N6:** der Lauf mit Verzögerungen.  Erst nach Plan 61 T1 und T2 sinnvoll: T1 ändert `segsel.pld`, danach ist das Netz neu zu erzeugen (`cpp.py`) und die kurzen Schattentests sind zu wiederholen.
+1. **Segmentnummer ohne Latch (Schaltungsfehler, gefunden mit N6, 2026-12-24).**  SN0..SN3 und SN6 gehen vom U8001 direkt in U501 und bestimmen MA12..MA19.  Der U8001 hält sie nur bis 20 ns nach Beginn von T2
+   (Datenblatt Nr. 7, Handbuch S. 80 und 95); beim Schreiben fällt `/DS` erst danach.  Wechselt das Segment von Zyklus zu Zyklus, gehen Zugriffe an die falsche Adresse oder in die Mappertabelle.
+   **Vorschlag, noch nicht entschieden:** ein 74HCT573 mit `LE` = `AS` wie U407/U408; kleinste Haltereserve im Modell 9,4 ns.  U501, U407 und U408 haben keinen freien Anschluss dafür.
+   Dazu gehört eine Prüfung in `laufzeit.py`, wie lange SN steht; bisher prüft sie nur, ob es rechtzeitig kommt.
+   Kleinere Befunde (Zahlen: a5120emu, Entwurf 53, 8.6):
+   * Tabellenfenster schreiben: Treiber und `/WE` enden mit derselben Flanke, bis 7 ns zu früh.  *Idee, nicht geprüft:* in `mapctl.pld` beim Schreiben `/NE245M` und `/NE245P` ohne `/NDS` bilden, ohne Änderung der Platine.
+   * IDE schreiben: Daten bis 28,7 ns zu früh weg (gefordert 30 ns nach `/IOWR`, ATA t4).  Noch kein Vorschlag.
 2. **Laufzeitrechnung:** 7 Werte sind Annahmen (`laufzeit.py annahmen`: Adressvorlauf der Uhr beim Lesen, Leitungslast), Uhr und IDE sind seit 2026-12-24 belegt; die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
    Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`): 56 Prüfungen, keine negativ.
 
