@@ -1,0 +1,3 @@
+Eigenentwurf fuer mutos-plus (Plan 61 T6).  Dieser Rahmentest (Original-Kernel im Gast) prueft den Fall "Kernel ohne Export":
+kstat meldet "this kernel exports no counters" (stderr, Exit 1) und startet das Kommando nicht.
+Den Fall EM1024-Kernel (Zaehler gegen den Speicherabzug) und plus-p6 prueft tests/test_plus_ps.py.

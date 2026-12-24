@@ -47,10 +47,14 @@ def fileinfo(name, art, mode):
             "mtime=%d\natime=%d\nctime=%d\n" % (name, art, mode, MTIME_1987, MTIME_1987, MTIME_1987))
 
 
-def inhalt(n, a):
-    """[(guest path relative to /v7, bytes, mode)] of disk n."""
+def inhalt(n, a, userbin=True):
+    """[(guest path relative to /v7, bytes, mode)] of disk n.  Key `userbin:` = programs of the MUTOS disks that mutos-plus
+    changed (checked-in builds of pipeline.FERTIG); userbin=False leaves them out (the hard disk root has them in /bin)."""
     import erg
+    import pipeline
     r = []
+    for p in a.get("userbin", "").split() if userbin else []:
+        r.append(("bin/" + p, pipeline.fertig_lesen(p), 0o755))
     for p in a.get("bin", "").split():
         pb = erg.bereitstellen(p)       # checked-in build fertig/ when current, else guest build
         r.append(("bin/" + p, open(pb, "rb").read(), 0o755))

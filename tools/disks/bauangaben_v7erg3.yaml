@@ -5,5 +5,7 @@ fs: mutos8k_26x128_fm
 fs_mfm: mutos8k_26x128_mfm
 inodes: 48
 bloecke: 494
-bin: fsck lpr lpd su newgrp chgrp wall write update makekey crypt col deroff tabs cb diff3 checkeq quot uname format
+bin: fsck lpr lpd su newgrp chgrp wall write update makekey crypt col deroff tabs cb diff3 checkeq quot uname format kstat
+# ps und pstat von mutos-plus (Plan 61: auch fuer den EM1024-Kernel; die der cmd-Diskette zeigen dort Falsches), Aufruf /v7/bin/ps
+userbin: ps pstat
 lib:

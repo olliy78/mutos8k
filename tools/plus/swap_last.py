@@ -17,11 +17,34 @@ import seg0karte  # noqa: E402
 SWAP = {3: (1026, 414), 2: (352, 256), 1: (250, 244)}      # disk type of the root -> (first swap block, swap blocks)
 
 SWL_C = """/* load: n children with 12 KB of data each; they wait on a pipe until the parent has run ps and pstat (so all of them
-   exist then, however slow the swapping is), then check their data */
+   exist then, however slow the swapping is), then check their data.  On a kernel with more than 4 memory segments (it exports
+   the number, plan 61) there are as many children more, so that the load still swaps. */
 char feld[12288];
 int kind[16];
 int n, gut, schlecht;
 int fd[2];
+long lseek();
+
+/* memory segments for processes (and the kernel) beyond the 4 of the EM256 */
+mehr()
+{
+	int f, t[3];
+	unsigned w, p;
+
+	f = open("/dev/kmem", 0);
+	w = p = 0;
+	t[0] = 0;
+	lseek(f, (long)0x23C, 0);
+	read(f, (char *)&w, 2);
+	lseek(f, (long)(unsigned)(w + 2 + 22 * 2), 0);
+	read(f, (char *)&p, 2);
+	if (p != 0) {
+		lseek(f, (long)p, 0);
+		read(f, (char *)t, sizeof t);
+	}
+	close(f);
+	return (t[0] == 1 ? t[2] - 4 : 0);
+}
 
 zaehle(p, st)
 {
@@ -56,7 +79,9 @@ char **argv;
 	int i, j, p, st;
 	char c;
 
-	n = atoi(argv[1]);
+	n = atoi(argv[1]) + mehr();
+	if (n > 16)
+		n = 16;
 	pipe(fd);
 	for (i = 0; i < n; i++) {
 		if ((kind[i] = fork()) == 0) {

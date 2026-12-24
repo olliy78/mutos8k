@@ -58,7 +58,7 @@ def test_schritttabellen():
     assert sum(z.count("=U40") for z in zeilen) == 16
 
 
-# ─── guest ───────────────────────────────────────────────────────────────────
+# -------------------- guest ----------------------------------------------------
 def _gast():
     if cpa.fehlt(werkzeug=False):
         pytest.skip("emulator missing")

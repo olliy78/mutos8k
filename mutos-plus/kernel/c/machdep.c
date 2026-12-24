@@ -52,7 +52,11 @@ startup()
 	c >>= 8;
 	c += 4;
 	t = 0x55;
+#ifdef EM1024
+	for (; c < 0xF00; c++) {	/* segments 1..14; 15 holds the kernel text (mapinit), never give it away */
+#else
 	for (; c < 0x400; c++) {
+#endif
 		usegm = c & 0x7F00;
 		subyte((int)c << 8, t);	/* (int): signed shift SLA, not SLL */
 		if (fubyte((int)c << 8) != t)
@@ -65,7 +69,11 @@ startup()
 	/* plan 54c K9.5: the identification string on the same line.  Measured: as a separate printf line it made mutoscpa stop with
 	 * fatal error B (busy DCB) under CP/A, putchar() waits at most 10000 rounds for the previous character (presumably the BIOS
 	 * scroll of the full screen takes longer). */
+#ifdef EM1024
+	printf("mem = %D %s EM1024\n", (long)maxmem << 8, M8KID);
+#else
 	printf("mem = %D %s\n", (long)maxmem << 8, M8KID);
+#endif
 #else
 	printf("mem = %D\n", (long)maxmem << 8);
 #endif

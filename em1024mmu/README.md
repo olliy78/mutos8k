@@ -5,6 +5,7 @@ das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und di
 
 * [`doc/konzept_v2.md`](doc/konzept_v2.md) -- **aktueller Stand**: Bestückungsvarianten, Diagnose, GAL-Aufteilung, Inbetriebnahme
 * [`doc/offen.md`](doc/offen.md) -- **Stand und offene Punkte, Einstieg für die weitere Arbeit**
+* [`doc/segsel_systemdaten.md`](doc/segsel_systemdaten.md) -- **Auftrag, offen**: SEGSEL bildet auch die Datenzugriffe des Systembetriebs ab (für Plan 68 von MUTOS-plus)
 * [`doc/em256.md`](doc/em256.md) -- **Bauanleitung EM256**: dieselbe Platine ohne MMU mit 256 KB, Drahtbrücken, Lötbrücke JP301, GAL-Programme
 * [`doc/stueckliste.md`](doc/stueckliste.md) -- Stückliste je Bestückungsblock
 * [`doc/bom.md`](doc/bom.md) -- Bauteile mit Preisen und Lieferanten

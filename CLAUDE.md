@@ -106,6 +106,7 @@ Guest tests are marked `gast` and skip (exit 77 / pytest skip) without the emula
 * Keystrokes: wait for the prompt after every `keys` (use unique markers + `gscreen`), otherwise characters get lost.
 * Fixed addresses the U880 side knows: the word at 0006 (the kernel hands it the address of every message, so the disk mailbox may lie anywhere), the table of `M8KBOOT` at EB80, `u` at FC00.
   Fixed objects of the plus kernel (`mutos-plus/kernel/asm/abs.s`, map `mutos-plus/doc/speicher_seg0.md`): E672..EB6F in the plus build (block start follows the switches FDDRV/NLP/NTTY of plan 65 L1, `kernel/h/param.h`; E536 with all switches on), disk mailbox E838 (E802 with all on; until plan 61 M0b D266..D8A0, mailbox D532); the original kernel keeps D532.  Reserve for text+data+BSS: up to the block start (`basis.BSS_GRENZE`).
+  The EM1024 kernel has the u slots at A800 and its buffers and tables below the text length (`mutos-plus/doc/em1024.md` section 7.2).
 
 ## Proof standards
 
@@ -140,6 +141,10 @@ of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
 * **Kernel build (plan 67, `mutos-plus/doc/gastbau.md` section 20):** `tools/plus/gastbau.py bauen|alles|fixpunkt` builds on the GIDE hard disk by default, on the
   last merged kernel (`--baukernel`, default `mutos_1216.plus-p6`), never on the one being built.  **Before every merge that changes the kernel or its build one build
   with `--diskette`, compared byte by byte** with the hard disk build; otherwise the hard disk way only checks itself.
+* **Two kernels from the same sources (plan 61, `mutos-plus/doc/em1024.md`):** `gastbau.py --ziel em256` (default, `MUTOS.SYS`) and `--ziel em1024` (`-DEM1024`,
+  `MUTOS1M.SYS`, runs only on `--em em1024+mapper`: kernel text in segment 15, data in segment 0).  A kernel change is built and tested for both: the kregress
+  stages a second time with `--referenz em1024` (it selects the board, the LAGE variants and the fixpoint of that kernel), stage 3 of the two one after the other.
+  Programs take slot base and table sizes from the export table of the kernel, never from constants.
 * Round-trip guards stay for unchanged parts; for changed parts functional guest tests replace byte-identity (plan 47 §2).
 
 ## Licence

@@ -124,6 +124,11 @@ char **argv;
 	}
 	close(p[1]);
 	read(p[0], &c, 1);
+	/* the child's write wakes us before it may have reached pause(): a signal sent now would run the handler first and
+	   leave the child in pause() for good (seen with the EM1024 kernel, plan 61 T5).  Give it time to get there. */
+	t0 = time((long *)0);
+	while (time((long *)0) < t0 + 2)
+		;
 	rc = kill(pid, SIGTERM);
 	chk("kill_rc", rc, 0);
 	st = reap(pid);

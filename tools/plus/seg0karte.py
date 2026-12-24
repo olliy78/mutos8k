@@ -6,6 +6,9 @@ the limits around them, so that tools and tests do not carry addresses of their 
   adresse(name)                 address of one of them in the checked-in abs.s (e.g. "_rkmbox", the disk mailbox)
   karte(abs_s, ureg_c)          the checked layout: list of (start, end, name) sorted, raises ValueError on overlap / limit violation
   reserve(bss_ende, abs_s)      bytes between the end of the BSS and the first fixed object (room for text + data + BSS growth)
+  param(name, ziel, defines)    a numeric define of param.h for the target em256/em1024 (plan 61); uslot() = USLBAS
+  unten(ziel)                   EM1024: buffers, buffer headers and inodes below the end of the text (abs.s)
+  slots_pruefen(base, c, ...)   the u slots must not overlap the BSS, the fixed block, the table of M8KBOOT or the live u
 Command line: seg0karte.py   prints the map of the checked-in abs.s.
 """
 import os  # noqa: E401
@@ -22,6 +25,11 @@ UREG_C = pfade.ort("kernel", "c", "ureg.c")
 
 TABELLE = 0xEB80          # configuration table of M8KBOOT (kernel/h/m8kc.h), the fixed objects must end below it
 U_ADRESSE = 0xFC00        # live u (outside of the block)
+TABELLE_ENDE = 0xEC00     # end of the 128 byte table of M8KBOOT
+ZIELE = ("em256", "em1024")   # plan 61 T4: one kernel per target, the second with -DEM1024
+UNTEN_VON = 0x0400        # plan 61 T5, EM1024: start of the tables below the end of the text
+UNTEN = ("_buffers", "_buf", "_inode")       # they are cleared by mapinit, their addresses are in abs.s
+KEIN_OBJEKT = ("_u", "_uslot") + UNTEN    # symbols of abs.s that are no objects of the fixed block
 def abs_symbole(abs_s):
     """`$ABS %ADDR` + `G` + `_name L` triples of abs.s -> {name: address}."""
     return {m.group(2): int(m.group(1), 16) for m in re.finditer(r"^\$ABS %([0-9A-F]{4})\nG\n(\w+)\tL$", abs_s, re.M)}
@@ -127,8 +135,11 @@ def layout(c):
     return res
 
 
-def abs_s_erzeugen(c, vorlage=None):
-    """Text of kernel/plus/abs.s for the switches c (header and `_u` copied from the checked-in file)."""
+def abs_s_erzeugen(c, vorlage=None, basis=None, ziel="em256"):
+    """Text of kernel/plus/abs.s for the switches c and the slot base `basis` (default: that of the EM256); header and `_u` copied
+    from the checked-in file."""
+    if basis is None:
+        basis = uslot(ziel)
     vorlage = vorlage if vorlage is not None else lies_abs()
     kopf = vorlage[:vorlage.index("$ABS")]
     ende = vorlage[vorlage.rindex("$ABS %FC00"):]
@@ -138,14 +149,77 @@ def abs_s_erzeugen(c, vorlage=None):
     for n in DATEI_REIHE:
         if n in adr:
             out.append("$ABS %%%04X\nG\n%s\tL\n%s:\n" % (adr[n], n, n))
+    for n, a, _ in unten(ziel):
+        out.append("$ABS %%%04X\nG\n%s\tL\n%s:\n" % (a, n, n))
+    out.append("$ABS %%%04X\nG\n_uslot\tL\n_uslot:\n" % basis)
     out.append(ende)
     return "".join(out)
 
 
-def bss_s_fuer(c, vorlage=None):
-    """bss.s for the switches c: `_ttyt` is 60 bytes per line."""
+# bytes per entry of the tables of param.h, measured in bss.s of the EM256 (bss_s_fuer checks them)
+EINTRAG = {"_buf": 24, "_buffers": 512, "_inode": 74, "_file": 8, "_proc": 28, "_map": 4}
+
+
+def _zeile(name, n):
+    return "G\t%s\tA[%%%X B]\n" % (name, n)
+
+
+def unten(ziel="em256", param_h=None):
+    """EM1024: the tables below the end of the text, [(name, address, size)] ascending; empty for the EM256."""
+    if ziel != "em1024":
+        return []
+    res, pos = [], UNTEN_VON
+    for name, zahl in (("_buffers", "NBUF"), ("_buf", "NBUF"), ("_inode", "NINODE")):
+        g = EINTRAG[name] * param(zahl, ziel, param_h=param_h)
+        res.append((name, pos, g))
+        pos += g
+    return res
+
+
+def unten_pruefen(abs_s, text, ziel="em256"):
+    """The addresses of abs.s are those of unten(), the last table ends at or before the end of the text (lk header)."""
+    sym = abs_symbole(abs_s)
+    tab = unten(ziel)
+    if not tab:
+        if any(n in sym for n in UNTEN):
+            raise ValueError("abs.s of the EM256 has tables below the text")
+        return
+    for n, a, _ in tab:
+        if sym.get(n) != a:
+            raise ValueError("%s is not at %04X in abs.s" % (n, a))
+    ende = tab[-1][1] + tab[-1][2]
+    if ende > text:
+        raise ValueError("the tables below the text end at %04X, behind the end of the text %04X" % (ende, text))
+
+
+def bss_s_fuer(c, vorlage=None, ziel="em256"):
+    """bss.s for the switches c (`_ttyt` is 60 bytes per line) and the target: the EM1024 has the tables of unten() in abs.s
+    instead, and larger file, proc, coremap and swapmap."""
     t = vorlage if vorlage is not None else open(BSS_S).read()
-    return re.sub(r"(G\t_ttyt\tA\[%)[0-9A-F]+( B\])", lambda m: "%s%X%s" % (m.group(1), 60 * c["ntty"], m.group(2)), t)
+    t = re.sub(r"(G\t_ttyt\tA\[%)[0-9A-F]+( B\])", lambda m: "%s%X%s" % (m.group(1), 60 * c["ntty"], m.group(2)), t)
+    if ziel == "em256":
+        return t
+    proc = re.search(r"^G\t_proc\tA\[%[0-9A-F]+ B\]\n(?:G\tLA(?:120|12C|12E|138|448)\tA\[%[0-9A-F]+ B\]\n){5}", t, re.M)
+    alt = sum(int(x, 16) for x in re.findall(r"\[%([0-9A-F]+) B\]", proc.group(0))) if proc else 0
+    if alt != EINTRAG["_proc"] * param("NPROC", "em256"):
+        raise ValueError("proc table of bss.s not found")
+    t = t[:proc.start()] + _zeile("_proc", EINTRAG["_proc"] * param("NPROC", ziel)) + t[proc.end():]
+    weg = {"_buf": ("_buf",), "_inode": ("_inode",), "_buffers": ("_buffers", "LB1E0", "LB7FE")}
+    for name, marken in weg.items():
+        summe = 0
+        for m in marken:
+            z = re.search(r"^G\t%s\tA\[%%([0-9A-F]+) B\]\n" % m, t, re.M)
+            summe += int(z.group(1), 16)
+            t = t[:z.start()] + t[z.end():]
+        zahl = "NINODE" if name == "_inode" else "NBUF"
+        if summe != EINTRAG[name] * param(zahl, "em256"):
+            raise ValueError("%s of bss.s has an unexpected size %d" % (name, summe))
+    nmap = param("NPROC", ziel) // 2 + 1          # MAPSIZ + 1 entries
+    for name, n in (("_file", EINTRAG["_file"] * param("NFILE", ziel)), ("_coremap", EINTRAG["_map"] * nmap), ("_swapmap", EINTRAG["_map"] * nmap)):
+        t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, _zeile(name, n), t)
+        if k != 1:
+            raise ValueError("%s not once in bss.s" % name)
+    return t
 
 
 def block_start(c):
@@ -169,7 +243,7 @@ def karte(abs_s, ureg_c, c=None):
             raise ValueError("%s missing in abs.s" % n)
     obj = []
     for n, a in sym.items():
-        if n == "_u":
+        if n in KEIN_OBJEKT:
             continue
         g = ncl(ureg_c) * 16 if n == "_cfree" else groessen.get(n)
         if g is None:
@@ -188,7 +262,55 @@ def karte(abs_s, ureg_c, c=None):
 
 def reserve(bss_ende, abs_s=None):
     """Bytes between the end of the BSS and the first fixed object."""
-    return min(a for n, a in abs_symbole(abs_s or lies_abs()).items() if n != "_u") - bss_ende
+    return min(a for n, a in abs_symbole(abs_s or lies_abs()).items() if n not in KEIN_OBJEKT) - bss_ende
+
+
+# ---- plan 61 T4: values of param.h per target ----------------------------------------------------------------------------------------
+def param(name, ziel="em256", defines=(), param_h=None):
+    """Numeric `#define name value` of kernel/h/param.h for the target and the given -D names (#ifdef/#ifndef/#else/#endif evaluated)."""
+    if ziel not in ZIELE:
+        raise ValueError("unknown target %s" % ziel)
+    t = param_h if param_h is not None else open(PARAM_H, encoding="latin-1").read()
+    an = set(defines) | {"PLUSCFG"} | ({"EM1024"} if ziel == "em1024" else set())
+    aktiv, werte = [], []
+    for zeile in t.splitlines():
+        m = re.match(r"#(ifdef|ifndef|else|endif)\b\s*(\w*)", zeile)
+        if m:
+            art, bed = m.groups()
+            if art == "ifdef":
+                aktiv.append(bed in an)
+            elif art == "ifndef":
+                aktiv.append(bed not in an)
+            elif art == "else":
+                aktiv[-1] = not aktiv[-1]
+            else:
+                aktiv.pop()
+            continue
+        m = re.match(r"#define\s+%s\s+(0x[0-9A-Fa-f]+|\d+)" % name, zeile)
+        if m and all(aktiv):
+            werte.append(int(m.group(1), 0))
+    if len(werte) != 1:
+        raise ValueError("%s defined %d times for %s %s" % (name, len(werte), ziel, sorted(an)))
+    return werte[0]
+
+
+def uslot(ziel="em256", defines=(), param_h=None):
+    """USLBAS of kernel/h/param.h for the target and the given -D names."""
+    return param("USLBAS", ziel, defines, param_h)
+
+
+def slots_pruefen(basis, block, bss_ende=0, n=4):
+    """Plan 61 2.3: slots [basis, basis + n KB) at a click boundary, behind the BSS, outside the fixed block .. table of M8KBOOT, below
+    the live u.  ValueError otherwise."""
+    ende = basis + n * 0x400
+    if basis & 0xFF:
+        raise ValueError("slot base %04X is not a multiple of 256" % basis)
+    if basis < bss_ende:
+        raise ValueError("slot base %04X lies below the end of the BSS %04X" % (basis, bss_ende))
+    if basis < TABELLE_ENDE and ende > block:
+        raise ValueError("slots %04X..%04X overlap the fixed block / table of M8KBOOT %04X..%04X" % (basis, ende, block, TABELLE_ENDE))
+    if ende > U_ADRESSE:
+        raise ValueError("slots %04X..%04X reach into the live u (%04X)" % (basis, ende, U_ADRESSE))
 
 
 def main():

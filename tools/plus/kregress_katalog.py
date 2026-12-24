@@ -81,7 +81,17 @@ CMD_BIN = ("dd", "cmp", "cp", "echo")
 CMD_ETC = ("icheck", "dcheck")
 
 GRUPPEN = ("ALT", "BOOT", "PROC", "SIG", "PIPE", "MEM", "FS", "GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "BAU", "LAGE", "LAST", "FP")
-REFERENZEN = ("original", "plus")
+# em1024 (plan 61): the EM1024 kernel; only the outputs that differ there on purpose, the rest falls back to plus, then original
+REFERENZEN = ("original", "plus", "em1024")
+RUECKFALL = {"original": ("original",), "plus": ("plus", "original"), "em1024": ("em1024", "plus", "original")}
+
+# plan 61: kernel target (gastbau.py --ziel) and guest board that belong to a reference; used by the stage 3 builds, BAU and LAST
+BOARD_EM1024 = "em1024+mapper"
+
+
+def ziel_fuer(referenz):
+    return "em1024" if referenz == "em1024" else "em256"
+
 
 # files the ALT tests need on /mnt (gastbau.testdateien provides them; kernel headers come along as *.h)
 ALT_DATEIEN = ("t.c", "t2.c", "prf.c", "ps", "pstat")

@@ -45,11 +45,12 @@ def test_stufe0_verdorbene_varianten_stimmig():
     import re
     import gastbau
     lage = [n for n in gastbau.VARIANTEN if n.startswith("pad") or n == "f8lage"]
-    schalter = [sw for n, v in gastbau.VARIANTEN.items() if n not in lage for sw, _ in v.values()]
+    slots = gastbau.SLOT_VARIANTEN                  # plan 61 T4: switches of param.h, checked by test_plus_uslot.py
+    schalter = [sw for n, v in gastbau.VARIANTEN.items() if n not in lage and n not in slots for sw, _ in v.values()]
     assert len({x[:8] for x in schalter}) == len(schalter)
     for name, v in gastbau.VARIANTEN.items():
         for mod, (sw, weg) in v.items():
-            if name == "f8lage" or sw.startswith("KREG_PAD"):      # f8lage = f8 + padding, checked with f8
+            if name == "f8lage" or name in slots or sw.startswith("KREG_PAD"):      # f8lage = f8 + padding, checked with f8
                 continue
             src = (pfade.pfad("kernel", "c") / (mod + ".c")).read_text()
             assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)
@@ -647,3 +648,135 @@ def test_pp_alle_anderen_spalten_bleiben_im_vergleich():
     zl = list(PP_ZEILEN)
     zl[0] = zl[0].replace(" 7F ", "  0 ")
     assert _pp(zl) != basis
+
+
+# ---- plan 61 T8: stage 3 for the EM1024 kernel (--referenz em1024) ----------------------------------------------------------------------------
+
+def test_em1024_bauziel_und_extern_befehle():
+    import kregress_katalog as kat
+    import kregress_lauf as L
+    assert [kat.ziel_fuer(r) for r in kat.REFERENZEN] == ["em256", "em256", "em1024"]
+    for job in ("bau", "xcc", "ergA"):
+        alt, neu = L.extern_argv(job, "K", "/j"), L.extern_argv(job, "K", "/j", "em1024")
+        assert alt == L.extern_argv(job, "K", "/j", "em256") and "--em" not in alt and "--ziel" not in alt
+        if job == "bau":
+            assert neu == alt + ["--ziel", "em1024"]
+        else:
+            i = neu.index("--em")
+            assert neu[i + 1] == "em1024+mapper" and neu[:i] + neu[i + 2:] == alt
+
+
+@pytest.mark.parametrize("referenz", ["plus", "em1024"])
+def test_em1024_stufe3_plan(tmp_path, monkeypatch, referenz):
+    """the items of stage 3: the variants are built for the target of the reference, BAU and LAST run for it; nothing changes for `plus`"""
+    import argparse
+    import kregress
+    import kregress_lauf as L
+    gesehen = []
+
+    class Halt(Exception):
+        pass
+
+    def plan(items, *a):
+        for it in items:
+            gesehen.append((it["name"], it["argv"]() if callable(it["argv"]) else it["argv"]))
+        raise Halt
+
+    monkeypatch.setattr(L, "plan", plan)
+    a = argparse.Namespace(arbeit=str(tmp_path), nur=None, jobs=None, kernel="K", referenz=referenz, lage_variante=None, lage_kontrolle=True,
+                           lage_kernel=None, json=None)
+    with pytest.raises(Halt):
+        kregress.cmd_lauf3(a, kregress.auswaehlen(3), b"")
+    items = dict(gesehen)
+    gross = referenz == "em1024"
+    for v in ("pad2", "pad16", "pad64", "pad256", "f8lage"):
+        argv = items["bau_" + v]
+        assert argv[argv.index("--var") + 1] == v and ("--ziel" in argv) == gross, argv
+        assert not gross or argv[argv.index("--ziel") + 1] == "em1024"
+    assert ("--ziel" in items["bau"]) == gross
+    assert ("--em" in items["ergA"]) == gross and ("--em" in items["xcc"]) == gross
+
+
+@pytest.mark.parametrize("referenz,em,soll", [("em1024", None, "em1024+mapper"), ("plus", None, None), ("em1024", "em1024", "em1024")])
+def test_em1024_referenz_waehlt_die_karte(monkeypatch, referenz, em, soll):
+    import kregress
+    import cpa
+    import gast_as
+    gesehen = []
+    monkeypatch.setenv("MUTOS_EM", "")
+    monkeypatch.delenv("MUTOS_EM")
+    monkeypatch.setattr(cpa, "fehlt", lambda **k: False)
+    monkeypatch.setattr(gast_as, "pruefe_hilfsmittel", lambda: None)
+    monkeypatch.setattr(kregress, "cmd_lauf", lambda a: gesehen.append(os.environ.get("MUTOS_EM")) or 0)
+    kregress.main(["lauf", "--kernel", "K", "--referenz", referenz, "--arbeit", "x"] + (["--em", em] if em else []))
+    assert gesehen == [soll]
+
+
+def test_em1024_f8lage_eigene_lage(monkeypatch):
+    """the EM1024 kernel: other padding of f8lage, inode table below the text (abs.s), pipe channel of inode entry 34"""
+    import gastbau
+    import seg0karte
+    monkeypatch.setattr(gastbau, "ZIEL", "em256")
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=40" and gastbau.F8_EINTRAG["em256"] == 46
+    monkeypatch.setattr(gastbau, "ZIEL", "em1024")
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=800"
+    assert gastbau.variante_schalter("pad256") == gastbau.VARIANTEN["pad256"]
+    mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
+    assert "-DKREG_PAD=800 " in gastbau.variante_anwenden(mk, "f8lage")
+    bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
+    inode = dict((n, a) for n, a, _ in seg0karte.unten("em1024"))["_inode"]
+    # measured (build log of --var f8lage without padding would be text+data 34980 + 1652 = 8F18H): pad 800 -> 9238H, both in chain 18
+    assert gastbau.lage_kollision(0x9238, bss, 34, inode) == (18, 18)
+    a, b = gastbau.lage_kollision(0x9238 - 800, bss, 34, inode)
+    assert b == 18 and a != b
+    # the table is in bss.s for the EM256: the address argument is not used
+    alt = pfade.pfad("kernel", "plus", "bss.s").read_text()
+    assert gastbau.lage_kollision(0x8D36 + 40, alt, 46, 0x1234) == (43, 43)
+
+
+def test_em1024_udos_skript_ueber_cpa():
+    """LAST: the script of gast_as (UDOS boot) keeps every command, only the boot part is CP/A with the source disk on D"""
+    import cpa_lauf
+    import gast_as
+    alt = gast_as.dbg_skript("/x", ["a", "b"], "%s", 100, False, "/v7")
+    neu = cpa_lauf.aus_udos_skript(alt, "/x").splitlines()
+    alt = alt.splitlines()
+    i = alt.index(cpa_lauf.ANKER)
+    assert neu[neu.index(cpa_lauf.ANKER):] == alt[i:]
+    assert "keys M8KBOOT\\r" in neu and "mount D /x/quelle.hfe" in neu and not any("udos" in z or "BOOT\\sMUTOS" in z for z in neu)
+    with pytest.raises(RuntimeError, match="anchor"):
+        cpa_lauf.aus_udos_skript("g 1\n", "/x")
+
+
+def test_em1024_last_karte(tmp_path, monkeypatch):
+    import cpa_disk
+    import cpa_lauf
+    import gast_as
+    import gesamtbau
+    import kregress_last
+    gesehen = []
+    monkeypatch.setattr(cpa_disk, "bootdiskette", lambda d, kernel=None: "cpa.hfe")
+    monkeypatch.setattr(cpa_lauf, "gast_as_umstellen", lambda hfe, em: gesehen.append((hfe, em)))
+    monkeypatch.setattr(gesamtbau, "ladediskette", lambda d, k: "udos.hfe")
+    monkeypatch.setattr(gast_as, "gast_befehle", gast_as.gast_befehle)          # restored after the test
+    k = tmp_path / "k"
+    k.write_bytes(b"x")
+    assert kregress_last.kandidat_einsetzen(str(k), str(tmp_path), "em1024+mapper") == "cpa.hfe" and gesehen == [("cpa.hfe", "em1024+mapper")]
+    for em in (None, "em256"):
+        assert kregress_last.kandidat_einsetzen(str(k), str(tmp_path), em) == "udos.hfe"
+    assert len(gesehen) == 1
+
+
+def test_em1024_kstat_bekannter_unterschied():
+    """Plan 61: the frame test of kstat expects a kernel without counters; only on the EM1024 board its counter output is accepted, and only in
+    exactly that shape."""
+    import kregress_last as KL
+    gut = ("bread                 567\ncache hits            488  86%\ndelayed writes         41\nswap outs               0\n"
+           "swap ins                0\nr=0\naus.err\naus.txt\ncmd r=0\n")
+    assert KL.bekannt("kstat", gut, "em1024+mapper")
+    for em in (None, "em256"):
+        assert KL.bekannt("kstat", gut, em) is None
+    for schlecht in (gut.replace("cmd r=0", "cmd r=1"), gut.replace("swap ins                0\n", ""), gut + "kstat: cannot read /dev/kmem\n",
+                     "r=0\ncmd r=0\n"):
+        assert KL.bekannt("kstat", schlecht, "em1024+mapper") is None
+    assert KL.bekannt("uname", KL.BEKANNT_PLUS["uname"], None)

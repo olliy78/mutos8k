@@ -1,17 +1,19 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-23)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-24)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
 hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anwender anders macht: `neuerungen.md`; jede Abweichung: `abweichungen.md`.
 
 ## 1. Stand
 
-**Naechstes Paket: Plan 61, M2 abnehmen, dann T1.**  Das Konzept ist seit 2026-12-23 neu (`plan/61_em1024.md` §2): EM1024 immer mit Mapper, Code und Daten des Kernels getrennt,
-zwei Kernel aus denselben Quellen.  Das begonnene M3 (Worktree `mutos8k-plus-m3`) wird nicht weitergefuehrt (§3.1 dort).
+**Plan 61 ist umgesetzt (T1 bis T8).**  Zwei Kernel aus denselben Quellen: `MUTOS.SYS` (EM256, = `plus-p6`) und `MUTOS1M.SYS` (EM1024 mit Mapper, `gastbau.py bauen --ziel em1024`,
+36 864 B, sha256 `85134ac4099aa52b...`).  Ergebnisse `em1024.md` §5 bis §10.  Offen: echte Karte, CP/A-Suite `voll`
+auf dem Endstand (zuletzt in M2; die U880-Seite und der EM256-Kernel sind seither unveraendert).
 
 | Was | Wert |
 |---|---|
 | Zweig | `plus-plattenbau` (Worktree `/home/olliy/projects/mutos8k-plus`), geht nach `main` zurueck |
 | Kernel | `mutos-plus/disks/gebaut/mutos_1216.plus-p6` (nicht eingecheckt; `tools/plus/gastbau.py bauen --arbeit DIR` erzeugt ihn), 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926` |
+| Kernel EM1024 | `mutos-plus/disks/gebaut/mutos_1216.plus-p6-em1024` (nicht eingecheckt), 36 864 B, sha256 `85134ac4099aa52b...`; Gegenproben `slot4 swapseg physseg f9` in `work/plan61/t7/kern` (= `K1520_PLUS_EM1024DIR`, sonst mit `gastbau.py --ziel em1024 --var` neu bauen) |
 | Kennung | `MUTOS-PLUS 1.0 4` (4 = Wurzel auf der Festplatte); `MAXCAP` im Lader 4 |
 | Segment 0 | BSS-Ende CF44, fester Block ab E672, Postfach E838, **Reserve 5 934 B** (`speicher_seg0.md` §10f) |
 | Gegenproben | `plus-l1kopt` (Faehigkeit 2) als `K1520_PLUS_KERNEL_ALT`; `plus-p5` = letzter Stand **mit** dem Fehler F9 |
@@ -45,7 +47,10 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
-1. **Plan 61 EM1024, M2 und T1 bis T8** (`plan/61_em1024.md` §3, Platz auf der U880-Seite `em1024.md` §3).
+**Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  Naechstes Paket **K0** (`mapinit`), daneben F1 (`E810`).
+Die Hardwareaenderung (M0) macht ein anderer Agent nach `em1024mmu/doc/segsel_systemdaten.md`; sie darf erst **nach K0** auf `main`.
+
+1. Vorschlag nach Plan 61: Programme mit getrenntem Code und Daten auf der EM1024 (`em1024mmu/doc/mmu_studie.md` 5.5a, §6), eigener Plan noetig.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).
@@ -53,6 +58,10 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 3. Offene Punkte
 
+* **Emulator:** die volle Regression von `a5120emu` lief vor dem letzten Merge (N5); auf `daacf324`/`a0209767` nur eine Auswahl.
+* **V7-Verdraengung:** von vielen dauernd rechnenden Prozessen gleicher Prioritaet kann einer beliebig lange nicht laufen (`em1024.md` §9.1), Originalverhalten, nicht geaendert.
+* `kregress.py soll --test NAME` erzeugt falsche Sollwerte: nur aus vollen Laeufen aufnehmen.
+* `test_plus_mapprobe.py` endete einmal unter Parallellast mit rc=1 (Wiederholung gruen), Ursache ungeklaert.
 * **Echte Hardware:** nichts geprueft.  Serielle Leitungen: `seriell.md` §4.
 * **Nicht untersucht:** warum `uucp` (172 B/s) und `gkermit` (270 bis 370 B/s) weit unter den 960 B/s der Leitung bleiben; der Emulator ist nicht voellig
   deterministisch (0,3 %, `em1024.md` §2).

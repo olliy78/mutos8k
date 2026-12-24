@@ -437,3 +437,27 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * **Vor jedem Merge mit Kernel- oder Bauaenderung ein Bau mit `--diskette`**, byteweise verglichen: sonst prueft sich der Plattenweg nur selbst.
 * **Weiter auf Diskette:** `kprofil.py` (das Profil ist eine usr-Diskette), `kopt_profil.py` und `mutos-plus/versuche/seg0/` (eigene Ladediskette).
 * **Programme** (H4): `pipeline.py` und `erg.py` bauen mit `--hd` auf der Platte, mehrere in einer Sitzung, bytegleich; Vorgabe bleibt dort die Diskette (Messwerte und Gruende: `plan/67_bau_auf_festplatte.md` §7, §8).
+
+## 21. Plan 61 T4: Bauziel `--ziel` (2026-12-24)
+
+`gastbau.py bauen --ziel em256|em1024` (Vorgabe `em256`, bytegleich zum Bau ohne die Option).  `em1024`: `-DEM1024` auf jeder `cc`-Zeile, Modul `mapinit`,
+`abs.s`/`bss.s` von `seg0karte.py` je Ziel.  `seg0karte.py` erzeugt `abs.s` jetzt bei jedem Bau aus `param.h` (Schalter und Slotbasis `_uslot`); die
+eingecheckte Datei ist die des `em256` (`tests/test_plus_schalter.py`).  Einzelheiten: `em1024.md` §6.
+
+## 22. Plan 61 T5: EM1024-Bau (2026-12-24)
+
+`--ziel em1024` erzeugt `abs.s`/`bss.s` mit den Tabellen unterhalb der Textlaenge (`em1024.md` §7) und linkt `asm/mapinit.s`.
+*Gemessen* (Emulator `daacf324`): Platte = `--diskette` in beiden Zielen: ohne Schalter `c65972150dee` = `plus-p6` (36 352 B), `em1024`
+`85134ac4099a` (36 864 B).  Starten: `MUTOS_EM=em1024+mapper`.  Neue Variante `--var slot4` (nur mit `--ziel em1024`): Kontrolle mit 4 Slots.
+
+## 23. Plan 61 T7: EM1024-Kernel booten und Fixpunkt, `--em`, `--param` (2026-12-24)
+
+* `boot`, `alles` und `fixpunkt` gehen jetzt auch mit `--ziel em1024`: gebootet wird auf `em1024+mapper`.  `fixpunkt`: K1 entsteht auf
+  `--baukernel` (Vorgabe `plus-p6`, `em256`), K2 auf K1; verlangt K1 = K2 und die Meldung `mem = ... EM1024` auf dem Bildschirm des zweiten
+  Laufs, danach die Arbeitstests auf K1.  Nur auf der Platte (`--diskette` wird abgewiesen).
+* `--em BOARD` (nur Platte): Karte des Gastes, auf der `--baukernel` laeuft.  Ein EM1024-Kernel als Baukernel braucht `em1024+mapper`, auch um den
+  EM256-Kernel zu bauen: `bauen --baukernel K1 --em em1024+mapper` (muss `plus-p6` ergeben).
+* `--param NAME=WERT` (nur `--ziel em1024`, mehrfach): anderer Wert im EM1024-Zweig von `param.h` (Messbaue); der Baum bleibt unveraendert.
+* `--var swapseg|physseg|f9`: Gegenproben der Lasttests.  Sie aendern eine Zeile nur in der Kopie auf der Quelldiskette (`QUELL_VARIANTEN`).
+* Behoben: `hdrun.programm_cache()` brach seit T6 in einem frischen Baum ab (`ps`/`pstat` sind eingecheckt und hinterlassen keine Datei), und
+  jeder Lauf baute vorher die uebrigen Programme neu im Gast.

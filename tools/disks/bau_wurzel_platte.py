@@ -12,13 +12,16 @@ big endian, 512 byte blocks, daddr_t of 4 bytes, 3 byte addresses in the inode, 
 date, ncheck and mkfs are built in the guest (tools/userspace/pipeline.py); `--programme DIR` keeps and reuses them.
 
   python3 -I tools/disks/bau_wurzel_platte.py [--ziel FILE.img.gz] [--programme DIR]
-      [--basis GIDE.img.gz] [--root F] [--usr2 G] [--startfaehig --kernel MUTOS.SYS] [--ueberschreiben]
+      [--basis GIDE.img.gz] [--root F] [--usr2 G] [--startfaehig --kernel MUTOS.SYS [--kernel-em1024 MUTOS1M.SYS]]
+      [--ueberschreiben]
 
 --startfaehig (plan 51 P6): the machine starts from the hard disk alone (lade ROM UL4, no floppy).  In addition to the file
 systems, E: gets @OS.COM (CP/A with four floppy drives), M8KBOOT.COM (units 4 = root drive, 5 = /usr2 drive, root unit 4,
 no operator mask), M8KCFG.COM and MUTOS.SYS, and SYSWRCPA (in the guest) writes CP/A into the system tracks of E:.  At the
 cold start CP/A runs `M8KBOOT WAIT`: 5 seconds countdown, then the boot to the login; a key leaves CP/A at E> (DIR, M8KCFG,
 M8KBOOT by hand).  Start: tools/plus/start_platte.py.
+--kernel-em1024 (plan 61) adds the kernel for the EM1024 with mapper as MUTOS1M.SYS on E:.  MUTOS.SYS stays the default;
+on the EM1024 the user selects MUTOS1M.SYS with M8KCFG ("Kernel file name").
 The image is reproducible (same inputs -> same bytes).
 
 Exit 77 without the emulator project or a source disk.
@@ -51,7 +54,8 @@ ISIZE = 642             # first data block: boot, super block, 640 blocks = 5120
 NICFREE = 50
 MTIME = 536457600       # 1987-01-01
 QUELLEN = ("root", "cmd", "usr", "nroff")       # a5120_mutos8000_<name>_mfm.hfe
-NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs"}          # changed programs of mutos-plus, built in the guest
+NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs",           # changed programs of mutos-plus, built in the guest
+       "ps": "bin/ps", "pstat": "bin/pstat"}                                     # plan 61; checked in (pipeline.FERTIG)
 IFDIR, IFREG, IFCHR, IFBLK = 0o040000, 0o100000, 0o020000, 0o060000
 SKIP = 77
 # the disk root mounts no floppy; /etc/mtab starts empty at every boot, /usr2 (unit 5) is mounted when it is there
@@ -229,6 +233,10 @@ def programme(ordner):
     aus = {}
     for name in NEU:
         fertig = os.path.join(ordner, name + ".bin")
+        import pipeline
+        if name in pipeline.FERTIG:
+            aus[name] = pipeline.fertig_lesen(name)
+            continue
         if not os.path.isfile(fertig):
             arbeit = os.path.join(ordner, "bau_" + name)
             r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name,
@@ -279,7 +287,7 @@ def fuellen(fs, neu, ausgabe=print):
     fs.mkdir("v7")
     n = 0
     for nr in bau_v7erg.SCHEIBEN:
-        for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr)):
+        for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr), userbin=False):
             fs.mkdir("v7/" + os.path.dirname(pfad))
             fs.datei("v7/" + pfad, daten, mode)
             n += 1
@@ -316,8 +324,9 @@ def start_com(com, lw_root, lw_usr2):
     return com[:i] + bytes(b) + com[i + 128:]
 
 
-def e_dateien(kernel, arbeit, lw_root="F", lw_usr2="G"):
-    """-> {name: bytes} of the files a startable image holds on E:.  kernel: file name of MUTOS.SYS."""
+def e_dateien(kernel, arbeit, lw_root="F", lw_usr2="G", kernel_em1024=None):
+    """-> {name: bytes} of the files a startable image holds on E:.  kernel: file name of MUTOS.SYS; kernel_em1024: file
+    name of MUTOS1M.SYS (None: no second kernel)."""
     import cpa_disk
     import cpa_system
     b = cpa_disk._build()
@@ -327,9 +336,13 @@ def e_dateien(kernel, arbeit, lw_root="F", lw_usr2="G"):
         cfg = f.read()
     with open(kernel, "rb") as f:
         kern = f.read()
-    return {"@OS.COM": cpa_system.os_com(os.path.join(arbeit, "os"), "vier-m8k"),
-            "M8KBOOT.COM": b.einbetten(start_com(com, lw_root, lw_usr2), b.abbild(None)),   # image = current mutoscpa.mac
-            "M8KCFG.COM": cfg, "MUTOS.SYS": kern}
+    dateien = {"@OS.COM": cpa_system.os_com(os.path.join(arbeit, "os"), "vier-m8k"),
+               "M8KBOOT.COM": b.einbetten(start_com(com, lw_root, lw_usr2), b.abbild(None)),   # image = current mutoscpa.mac
+               "M8KCFG.COM": cfg, "MUTOS.SYS": kern}
+    if kernel_em1024:
+        with open(kernel_em1024, "rb") as f:
+            dateien["MUTOS1M.SYS"] = f.read()
+    return dateien
 
 
 def startfaehig_machen(bild, dateien, arbeit):
@@ -364,16 +377,19 @@ def startfaehig_machen(bild, dateien, arbeit):
         raise Fehler("SYSWRCPA did not report success:\n" + cpa.schirm(log))
 
 
-def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None, kernel=None):
+def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None, kernel=None,
+          kernel_em1024=None):
     """Build the GIDE image `ziel` -> dict(used=, free=, inodes=) of the root file system.  zusatz: further files of the root
     {path: (bytes, mode)} (tests); missing directories are made.  kernel: file name of MUTOS.SYS -> the image is startable
-    (--startfaehig).  programm_ordner None: without the changed programs of NEU (nothing is built in the guest)."""
+    (--startfaehig).  kernel_em1024: file name of MUTOS1M.SYS, only together with kernel.  programm_ordner None: without the changed programs of NEU (nothing is built in the guest)."""
     import cpa
     basis = basis or cpa.GIDE_PLATTE
     if not ziel.endswith(".gz"):
         raise Fehler("the target must be a .img.gz file")
     if lw_root == lw_usr2 or "E" in (lw_root, lw_usr2):
         raise Fehler("root and /usr2 need two different drives other than E: (CP/A)")
+    if kernel_em1024 and not kernel:
+        raise Fehler("a second kernel needs a startable image (kernel=)")
     neu = {}
     if programm_ordner is not None:
         os.makedirs(programm_ordner, exist_ok=True)
@@ -398,7 +414,7 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
     _speichern(neu_bild, bild)
     if kernel:
         with tempfile.TemporaryDirectory(prefix="wurzel_start_") as tmp:
-            startfaehig_machen(neu_bild, e_dateien(kernel, tmp, lw_root, lw_usr2), tmp)
+            startfaehig_machen(neu_bild, e_dateien(kernel, tmp, lw_root, lw_usr2, kernel_em1024), tmp)
         with gzip.open(neu_bild, "rb") as f:               # the emulator wrote its own gzip header: normalise
             _speichern(neu_bild, f.read())
         if os.path.exists(neu_bild + "~"):                  # backup the emulator kept when it wrote the image
@@ -420,10 +436,13 @@ def main(argv=None):
     ap.add_argument("--usr2", default="G", help="CP/A drive of unit 5")
     ap.add_argument("--startfaehig", action="store_true", help="the machine starts from this image alone (plan 51 P6)")
     ap.add_argument("--kernel", help="with --startfaehig: the kernel file that becomes MUTOS.SYS")
+    ap.add_argument("--kernel-em1024", help="with --startfaehig: the EM1024 kernel file that becomes MUTOS1M.SYS")
     ap.add_argument("--ueberschreiben", action="store_true")
     a = ap.parse_args(argv)
     if a.startfaehig != bool(a.kernel):
         ap.error("--startfaehig and --kernel go together")
+    if a.kernel_em1024 and not a.startfaehig:
+        ap.error("--kernel-em1024 needs --startfaehig and --kernel")
     a.ziel = a.ziel or os.path.join(WURZEL, "mutos-plus", "disks", "gebaut", "cpa",
                                     "wurzel_start.img.gz" if a.startfaehig else "wurzel_platte.img.gz")
     if emu.fehlt():
@@ -436,7 +455,8 @@ def main(argv=None):
     if not a.programme:
         tmp = tempfile.mkdtemp(prefix="wurzel_platte_p_")
     try:
-        bauen(os.path.abspath(a.ziel), os.path.abspath(a.programme or tmp), a.basis, a.root.upper(), a.usr2.upper(), kernel=a.kernel)
+        bauen(os.path.abspath(a.ziel), os.path.abspath(a.programme or tmp), a.basis, a.root.upper(), a.usr2.upper(), kernel=a.kernel,
+              kernel_em1024=a.kernel_em1024)
     except FileNotFoundError as e:
         print("SKIP: missing", e)
         return SKIP

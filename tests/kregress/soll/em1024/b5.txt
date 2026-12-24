@@ -1,0 +1,1 @@
+-rw-rw-r-- 1 root      164 Oct 26 13:03 t.o

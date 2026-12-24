@@ -1,0 +1,30 @@
+ksave_tmp: ok
+ksave_mnt: ok
+ksave_root: ok
+-rw-rw-r-- 1 root       89 <MTIME> /ksave
+-rw-rw-r-- 1 root     4514 <MTIME> /mnt/ksave
+-rw-rw-r-- 1 root     4514 <MTIME> /tmp/ksave
+/dev/rrk0:
+files     31 (r=30,d=1,b=0,c=0)
+used      56 (i=1,ii=0,iii=0,d=55)
+free     411
+missing    0
+/dev/rrk0:
+/dev/rrk1:
+files     30 (r=25,d=5,b=0,c=0)
+used     479 (i=9,ii=1,iii=0,d=469)
+free       8
+missing    0
+/dev/rrk1:
+/dev/rrk2:
+files     46 (r=20,d=7,b=5,c=14)
+used     158 (i=5,ii=0,iii=0,d=153)
+free      77
+missing    0
+/dev/rrk2:
+/dev/rrk3:
+files     42 (r=41,d=1,b=0,c=0)
+used     167 (i=6,ii=0,iii=0,d=161)
+free     315
+missing    0
+/dev/rrk3:

@@ -74,6 +74,15 @@ Eine Einheit hat **einen festen Typ**; die eingelegte Diskette muss dazu passen 
 3. CP/A ruft `M8KBOOT WAIT` auf.  Ohne Taste kommt MUTOS bis `login:`, mit einer Taste `E>`.  Dort lassen sich mit `M8KCFG` die Einstellungen aendern (sie gelten auch fuer den naechsten Kaltstart) und MUTOS mit `M8KBOOT` starten.
 4. Neuer Kernel: Abbild neu bauen (`--ueberschreiben`, **loescht die Daten der Platte**) oder nur `MUTOS.SYS` auf E: ersetzen.
 
+## 4c. Kernel fuer die EM1024 (Plan 61)
+
+1. Datentraeger mit beiden Kerneln bauen: `cpa_disk.py diskette ... --kernel K --kernel-em1024 K2` oder `bau_wurzel_platte.py --startfaehig --kernel K --kernel-em1024 K2`.
+2. In `M8KCFG` bei `Kernel file name` **`MUTOS1M.SYS`** eintragen und speichern; zurueck mit `MUTOS.SYS`.  Der Lader waehlt nicht selbst.
+3. `M8KBOOT`.  Der Kernel meldet `mem = 917504 ... EM1024`.
+* `MUTOS1M.SYS` braucht die EM1024 **mit Mapper**.  Auf jeder anderen Karte haelt er mit `EM1024 kernel: no EM1024 with mapper, halt` an: neu starten und auf `MUTOS.SYS` umstellen.
+* `MUTOS.SYS` laeuft auf beiden Karten, nutzt auf der EM1024 aber nur 256 KB.
+* Emulator mit Platte: `start_platte.py --em em1024+mapper` (eigene Einstellungsdatei `<BILD>.em1024.yaml`).
+
 ## 5. Bekannte Grenzen (gesamt)
 
 * Nichts an echter Hardware gemessen.

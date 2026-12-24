@@ -96,5 +96,29 @@ int *cf_nlist[22] = {				/* 888C */
 	(int *)&swbuf1, (int *)&swbuf2, (int *)&runin, (int *)&runout, (int *)&u, (int *)&lbolt, (int *)&time, (int *)callout,
 	(int *)&rrkbuf, (int *)&cf_a464, (int *)inode, (int *)&swapdev, (int *)&swplo, (int *)&cf_ceac
 };
+#ifdef EM1024
+/*
+ * plan 61: what ps, pstat and kstat need from this kernel (mutos-plus/doc/em1024.md 7).  Its address is cf_x8b8[0], entry 22
+ * of the table at 023C behind cf_nlist; 0 there (EM256 and original kernel) = not present, use the values of param.h.  cf_em is
+ * defined behind cf_proctop: the table ps reads (cf_nlist, cf_x8b8, cf_proctop) has to stay in one piece.
+ */
+struct cfem {
+	int	ce_ver;			/* 1 */
+	unsigned ce_uslb;		/* USLBAS */
+	int	ce_nslot;		/* NSLOT */
+	int	ce_nproc;
+	int	ce_ninod;
+	int	ce_nfile;
+	int	ce_nbuf;
+	int	ce_ncnt;		/* number of counters */
+	long	*ce_cnt;		/* kcnt */
+};
+extern struct cfem cf_em;
+struct cfem *cf_x8b8[6] = { &cf_em, 0, 0, 0, 0, 0 };
+#else
 int cf_x8b8[6] = { 0, 0, 0, 0, 0, 0 };		/* 88B8 */
+#endif
 struct proc *cf_proctop = (struct proc *)&max_proc;	/* 88C4; ps reads the ADDRESS of max_proc from nlist[28] (a name, not 0x8A8C: it moves with the build) */
+#ifdef EM1024
+struct cfem cf_em = { 1, USLBAS, NSLOT, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt };
+#endif

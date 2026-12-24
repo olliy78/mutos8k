@@ -1,0 +1,243 @@
+"""Plan 61 T5: the EM1024 kernel (gastbau.py --ziel em1024): memory map, export table, segments, wrong pairing, warm start.
+
+  host    abs.s/bss.s of the target (tables below the end of the text, 15 u slots), the checks of the map, the EM256 files unchanged
+  guest   test_gast_prozesse     10 children in core at once (more than the 4 segments of the EM256): export table, counters, mem line
+          test_gast_nur_vier     --var slot4 (newproc() knows four u slots): the same load must fail
+          test_gast_em256        plus-p6 has no export table and runs the same program on em1024+mapper
+          test_gast_paarung      the EM1024 kernel halts with a message on em256 and on em1024 without mapper
+          test_gast_warmstart    start, machine reset, second start (tools/plus/mapprobe.py warm)
+Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain.  The kernels are built in the guest on the
+hard disk unless $K1520_PLUS_EM1024DIR holds <em1024|slot4>/{mutos_1216,lk} already.
+"""
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from conftest import PROJECT_ROOT
+
+sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
+sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+import cpa_disk  # noqa: E402
+import cpa_lauf  # noqa: E402
+import gastbau  # noqa: E402
+import mapprobe  # noqa: E402
+import pfade  # noqa: E402
+import seg0karte  # noqa: E402
+from test_plus_cpa_lader import _need  # noqa: E402
+
+gast = pytest.mark.gast
+EM = "em1024+mapper"
+MELDUNG = "no EM1024 with mapper, halt"
+
+
+# ---------------------------------------------------------------------------------------------------------------- host
+
+def test_tabellen_unter_dem_textende():
+    assert seg0karte.unten("em256") == []
+    u = seg0karte.unten("em1024")
+    assert u == [("_buffers", 0x400, 48 * 512), ("_buf", 0x6400, 48 * 24), ("_inode", 0x6880, 100 * 74)]
+    abs_s = seg0karte.abs_s_erzeugen(seg0karte.schalter(), ziel="em1024")
+    sym = seg0karte.abs_symbole(abs_s)
+    assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == 0xA800
+    seg0karte.unten_pruefen(abs_s, 0x86EE, "em1024")
+    with pytest.raises(ValueError, match="behind the end of the text"):
+        seg0karte.unten_pruefen(abs_s, 0x8000, "em1024")
+    with pytest.raises(ValueError, match="not at"):
+        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x86EE, "em1024")
+
+
+def test_bss_je_ziel():
+    c = seg0karte.schalter()
+    alt = pfade.pfad("kernel", "plus", "bss.s").read_text()
+    assert seg0karte.bss_s_fuer(c) == alt
+    neu = seg0karte.bss_s_fuer(c, ziel="em1024")
+    groesse = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"(?m)^G\t(\w+)\tA\[%([0-9A-F]+) B\]", neu)}
+    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120"}
+    assert (groesse["_file"], groesse["_proc"], groesse["_coremap"], groesse["_swapmap"]) == (800, 50 * 28, 26 * 4, 26 * 4)
+
+
+def test_parameter_je_ziel():
+    werte = lambda z: [seg0karte.param(n, z) for n in ("NBUF", "NINODE", "NFILE", "NPROC", "NSLOT", "USLBAS")]
+    assert werte("em256") == [20, 50, 50, 30, 4, 0xEC00]
+    assert werte("em1024") == [48, 100, 100, 50, 15, 0xA800]
+    assert 0xA800 + 15 * 0x400 <= seg0karte.block_start(seg0karte.schalter())
+
+
+def test_segment_15_nie_an_prozesse():
+    t = pfade.pfad("kernel", "c", "machdep.c").read_text()
+    assert re.search(r"#ifdef EM1024\n\tfor \(; c < 0xF00; c\+\+\)", t)          # segments 1..14
+
+
+# ---------------------------------------------------------------------------------------------------------------- guest
+
+KVP_C = r"""/* argv[1] children in core at once, each with a pattern; the parent reads the export table, proc[] and the counters */
+long lseek();
+int n;		/* number of children */
+int fd;
+char feld[8192];
+
+kread(a, b, n)
+unsigned a;
+char *b;
+{
+	lseek(fd, (long)a, 0);
+	read(fd, b, n);
+}
+
+main(argc, argv)
+char **argv;
+{
+	int ready[2], go[2], i, j, p, st, gut, rein, hoch, nproc, t[9];
+	unsigned w, tab, proc, a[2];
+	long z[5];
+	struct { char stat, flag, r[14]; unsigned addr; char s[10]; } pr;
+	char c;
+
+	n = atoi(argv[1]);
+	pipe(ready);
+	pipe(go);
+	for (i = 0; i < n; i++)
+		if (fork() == 0) {
+			close(go[1]);
+			for (j = 0; j < sizeof feld; j++)
+				feld[j] = i * 7 + j + (j >> 8);
+			write(ready[1], "r", 1);
+			read(go[0], &c, 1);
+			for (j = 0; j < sizeof feld; j++)
+				if (feld[j] != (char)(i * 7 + j + (j >> 8)))
+					exit(1);
+			exit(0);
+		}
+	for (i = 0; i < n; i++)
+		read(ready[0], &c, 1);
+	sleep(2);
+	fd = open("/dev/kmem", 0);
+	kread(0x23C, (char *)&w, 2);
+	kread(w + 2, (char *)&proc, 2);
+	kread(w + 2 + 22 * 2, (char *)&tab, 2);
+	nproc = 30;
+	if (tab == 0)
+		printf("table none\n");
+	else {
+		kread(tab, (char *)t, 18);
+		printf("table %d uslb %x nslot %d nproc %d ninode %d nfile %d nbuf %d ncnt %d\n",
+		    t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);
+		nproc = t[3];
+		kread(t[8], (char *)z, sizeof z);
+		printf("counters bread %ld bhit %ld dwrite %ld swout %ld swin %ld\n", z[0], z[1], z[2], z[3], z[4]);
+	}
+	rein = hoch = 0;
+	for (i = 0; i < nproc; i++) {
+		kread(proc + i * sizeof pr, (char *)&pr, sizeof pr);
+		if (pr.stat && (pr.flag & 1)) {
+			rein++;
+			if ((pr.addr >> 8) > hoch)
+				hoch = pr.addr >> 8;
+		}
+	}
+	printf("incore %d maxseg %d\n", rein, hoch);
+	close(go[1]);
+	gut = 0;
+	while ((p = wait(&st)) != -1)
+		if (st == 0)
+			gut++;
+	printf("children %d good %d\n", n, gut);
+}
+"""
+def befehle(n):
+    return ["cc -O -o /tmp/kvp kvp.c >/tmp/cc.log 2>&1", "/tmp/kvp %d >/tmp/out 2>&1" % n]
+
+
+def _kern(tmp_path, var):
+    """-> folder with mutos_1216 and lk of the EM1024 kernel `var` (em1024 or slot4)"""
+    ort = os.environ.get("K1520_PLUS_EM1024DIR")
+    if ort and os.path.isfile(os.path.join(ort, var, "mutos_1216")):
+        return os.path.join(ort, var)
+    d = tmp_path / ("bau_" + var)
+    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "bauen", "--arbeit", str(d), "--ziel", "em1024"]
+                       + (["--var", var] if var != "em1024" else []), capture_output=True, text=True, timeout=3600)
+    if r.returncode == 77:
+        pytest.skip(r.stdout[-300:])
+    assert r.returncode == 0, r.stdout[-2000:]
+    shutil.rmtree(d / "platte", ignore_errors=True)
+    return str(d)
+
+
+def _lauf(tmp_path, kern, befehle, rueck, em=EM, quellen=None):
+    arbeit = str(tmp_path / "lauf")
+    os.makedirs(arbeit, exist_ok=True)
+    with open(kern, "rb") as f:
+        platte = cpa_disk.bootdiskette(arbeit, kernel=f.read())
+    aus = {}
+    erg = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [quellen or {"kvp.c": KVP_C}], befehle, rueck, boot_hfe=platte,
+                        ausgabe=aus, schirm=True, em=em, haenger=True, frist=3_000_000_000)
+    with open(aus["log"], errors="replace") as f:
+        return erg, aus, f.read()
+
+
+def _ausgabe(erg):
+    return (erg.get("out") or b"").decode("latin-1")
+
+
+@gast
+def test_gast_prozesse(tmp_path):
+    _need()
+    erg, aus, log = _lauf(tmp_path, os.path.join(_kern(tmp_path, "em1024"), "mutos_1216"), befehle(10), ["cc.log", "out"])
+    t = _ausgabe(erg)
+    assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
+    assert re.search(r"(?m)^\s*\|mem = 917504 MUTOS-PLUS \S+ \d EM1024", log), log[-3000:]
+    assert "table 1 uslb A800 nslot 15 nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 5" in t, t
+    m = re.search(r"incore (\d+) maxseg (\d+)", t)
+    assert m and int(m.group(1)) >= 12 and 10 <= int(m.group(2)) <= 14, t            # sh + parent + 10 children, segments 1..14
+    z = re.search(r"counters bread (\d+) bhit (\d+) dwrite (\d+) swout (\d+) swin (\d+)", t)
+    assert z and 0 < int(z.group(2)) <= int(z.group(1)) and int(z.group(3)) > 0 and z.group(4) == z.group(5) == "0", t
+    assert "children 10 good 10" in t, t
+
+
+@gast
+def test_gast_nur_vier(tmp_path):
+    """control: with four u slots in newproc() the processes of the segments 4.. are lost"""
+    _need()
+    erg, aus, _ = _lauf(tmp_path, os.path.join(_kern(tmp_path, "slot4"), "mutos_1216"), befehle(10), ["out"])
+    assert "children 10 good 10" not in _ausgabe(erg)
+    assert aus["haenger"], _ausgabe(erg)
+
+
+@gast
+def test_gast_em256(tmp_path):
+    """the EM256 kernel on the big board: no export table, 4 segments"""
+    _need()
+    k = os.environ.get("K1520_PLUS_KERNEL") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p6")
+    if not os.path.isfile(k):
+        pytest.skip("plus-p6 missing")
+    erg, aus, log = _lauf(tmp_path, k, befehle(4), ["out"])
+    t = _ausgabe(erg)
+    assert "mem = 196608" in log and "table none" in t and "children 4 good 4" in t and not aus["haenger"], (t, log[-3000:])
+
+
+@gast
+@pytest.mark.parametrize("em", ["em256", "em1024"])
+def test_gast_paarung(tmp_path, monkeypatch, em):
+    _need()
+    k = os.path.join(_kern(tmp_path, "em1024"), "mutos_1216")
+    haken = tmp_path / "haken.dbg"
+    haken.write_text('keys r\ngscreen "%s" 600000000\ng 100000000\nscreen\nq\n' % MELDUNG)
+    monkeypatch.setenv("MUTOS_CPA_HOOK", str(haken))
+    _, _, log = _lauf(tmp_path, k, ["sync"], [], em=em)
+    assert "screen matched" in log[log.rindex('gscreen "%s"' % MELDUNG):], log[-3000:]
+    assert "login:" not in log[log.rindex("screen matched"):], log[-3000:]
+
+
+@gast
+def test_gast_warmstart(tmp_path, monkeypatch):
+    _need()
+    d = _kern(tmp_path, "em1024")
+    monkeypatch.setenv("MUTOS_CPA_HOOK", "")
+    a = argparse.Namespace(kernel=os.path.join(d, "mutos_1216"), lk=os.path.join(d, "lk"), arbeit=str(tmp_path / "warm"),
+                           fuellen=4711, ohne_wache=True, em=mapprobe.EM)
+    assert mapprobe.warm(a)

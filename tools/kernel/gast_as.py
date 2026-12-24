@@ -106,6 +106,13 @@ def dbg_skript(arbeit, teile, kommando=">asm.out;as %s.s >/tmp/%s.err 2>&1;cat a
     return "\n".join(z) + "\n"
 
 
+def emulator_starten(arbeit, skript, lf):
+    """The emulator run of gast_befehle: UDOS boot disk <arbeit>/boot.hfe on the EM256.  A caller that needs another boot
+    way replaces it together with dbg_skript (plan 61: tools/plus/kregress_last.py boots the EM1024 kernel over CP/A)."""
+    subprocess.run(emu.tool_cmd("k1520dbg") + ["--rw", "--em", "em256", "--laufwerke", "K5601,K5601,K5601,K5601",
+                    os.path.join(arbeit, "boot.hfe"), "-x", skript], stdout=lf, stderr=subprocess.STDOUT, cwd=WURZEL)
+
+
 def gast_assemblieren(arbeit, teile, ausgabe=None, kommando=">asm.out;as %s.s >/tmp/%s.err 2>&1;cat asm.out >/tmp/%s.o",
                     frist=3_000_000_000):
     """teile: {name: quelltext}.  Gibt {name: (fehlertext, objektbytes oder None)} zurueck, dazu die Laufzeit."""
@@ -234,8 +241,7 @@ def gast_befehle(arbeit, quellen, befehle, rueck, frist=3_000_000_000, extra_dat
     log = os.path.join(arbeit, "lauf.log")
     t0 = time.time()
     with open(log, "w") as lf:
-        subprocess.run(emu.tool_cmd("k1520dbg") + ["--rw", "--em", "em256", "--laufwerke", "K5601,K5601,K5601,K5601",
-                        os.path.join(arbeit, "boot.hfe"), "-x", skript], stdout=lf, stderr=subprocess.STDOUT, cwd=WURZEL)
+        emulator_starten(arbeit, skript, lf)
     if ausgabe is not None:
         ausgabe["dauer"] = time.time() - t0
         ausgabe["log"] = log

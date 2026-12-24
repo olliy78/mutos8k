@@ -449,19 +449,21 @@ def erg_namen(job):
     return kat.erg_teilung(erg.programme())[job]
 
 
-def extern_argv(job, kernel_arg, jd):
-    """Command of an extern job.  BAU: the self-build fixpoint (gastbau.py fixpunkt, called, not copied); LAST: tools/plus/kregress_last.py."""
+def extern_argv(job, kernel_arg, jd, ziel="em256"):
+    """Command of an extern job.  BAU: the self-build fixpoint (gastbau.py fixpunkt, called, not copied); LAST: tools/plus/kregress_last.py.
+    ziel "em1024" (plan 61): the fixpoint of the EM1024 kernel, LAST on the board with the mapper."""
     py = [sys.executable, "-I"]
     if job == "bau":
-        return py + [os.path.join(HIER, "gastbau.py"), "fixpunkt", "--arbeit", os.path.join(jd, "fix")]
+        return py + [os.path.join(HIER, "gastbau.py"), "fixpunkt", "--arbeit", os.path.join(jd, "fix")] + (["--ziel", ziel] if ziel != "em256" else [])
     last = py + [os.path.join(HIER, "kregress_last.py")]
+    board = ["--em", kat.BOARD_EM1024] if ziel == "em1024" else []
     if job == "xcc":
-        return last + ["xcc", "--kernel", kernel_arg, "--arbeit", os.path.join(jd, "last")]
-    return last + ["erg", "--kernel", kernel_arg, "--arbeit", os.path.join(jd, "last")] + erg_namen(job)
+        return last + ["xcc", "--kernel", kernel_arg, "--arbeit", os.path.join(jd, "last")] + board
+    return last + ["erg", "--kernel", kernel_arg, "--arbeit", os.path.join(jd, "last")] + board + erg_namen(job)
 
 
-def extern_item(job, kernel_arg, jd):
-    return {"name": job, "argv": lambda: extern_argv(job, kernel_arg, jd), "deps": [], "limit": kat.JOBS[job]["wanduhr"], "log": os.path.join(jd, "job.log")}
+def extern_item(job, kernel_arg, jd, ziel="em256"):
+    return {"name": job, "argv": lambda: extern_argv(job, kernel_arg, jd, ziel), "deps": [], "limit": kat.JOBS[job]["wanduhr"], "log": os.path.join(jd, "job.log")}
 
 
 def extern_ergebnis(job, jd, kern_sha, rc):
