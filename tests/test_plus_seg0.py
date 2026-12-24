@@ -62,7 +62,7 @@ def test_grenzen_der_werkzeuge_gleich_der_karte():
     import basis
     import gastbau
     sym = seg0karte.abs_symbole(_abs_s())
-    assert basis.BSS_GRENZE == sym["_cfreeli"] == min(v for n, v in sym.items() if n != "_u")
+    assert basis.BSS_GRENZE == sym["_cfreeli"] == min(v for n, v in sym.items() if n not in seg0karte.KEIN_OBJEKT)
     # FREI_VON is the lowest address a fixed object may have (the block start with all switches on, E536); the plus build starts higher (plan 65 L1)
     assert gastbau.FREI_VON <= sym["_cfreeli"] and gastbau.FREI_BIS == seg0karte.TABELLE
     assert sym["_cfreeli"] == seg0karte.block_start(seg0karte.schalter())
@@ -120,7 +120,7 @@ def test_doku_karte_gleich_abs_s():
     """The map of doc/plus/speicher_seg0.md names every object of abs.s with its address and the range limits."""
     doc = (pfade.pfad("doc", "plus", "speicher_seg0.md")).read_text()
     sym = seg0karte.abs_symbole(_abs_s())
-    fehlt = [n for n, a in sym.items() if n != "_u" and "%04X" % a not in doc]
+    fehlt = [n for n, a in sym.items() if n not in seg0karte.KEIN_OBJEKT and "%04X" % a not in doc]
     assert not fehlt, fehlt
     assert "%04X" % seg0karte.TABELLE in doc
 

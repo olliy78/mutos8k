@@ -19,7 +19,7 @@ Vorlage fuer den Originalkernel: `doc/system/befund.md` "Belegung des Kernelsegm
 | E860..EB70 | 784 B | Zeichenbloecke `cfree` (49 x 16 B; 16 B ausgerichtet, `CROUND`) | `abs.s` | ja | `mutos-plus/kernel/asm/README.md` |
 | EB70..EB80 | 16 B | frei | -- | -- | *abgeleitet* |
 | EB80..EC00 | 128 B | Tabelle von `M8KBOOT` (24 B belegt, Rest 0) | `M8KBOOT` (`TABADR`), `mutos-plus/kernel/h/m8kc.h` | nur mit `M8KBOOT` zusammen | `mutos-plus/mutos_io/src/m8kboot.mac` |
-| EC00..FC00 | 4 096 B | 4 u-Slots zu 1 KB (`EC00 + seg * 400H`) | `low.s` `_resume`, `slp.c`, `text.c`, `ps.c` | auf EM1024 ja (Plan 61) | `doc/herkunft/speicher.md` §5 |
+| EC00..FC00 | 4 096 B | 4 u-Slots zu 1 KB (`USLBAS + seg * 400H`, `USLBAS` = EC00) | `param.h` `USLBAS` / `abs.s` `_uslot` (seit Plan 61 T4, `em1024.md` §6); `ps.c` noch fest | ja, mit `USLBAS` (`ps` erst mit T6) | `doc/herkunft/speicher.md` §5 |
 | FC00..FFFF | 1 024 B | laufendes `u` (bis +15C) und **Kernelstapel** (waechst von 0000 abwaerts in `u_fparea`) | `u` fest (Kernel-C, `abs.s`) | nein | `mutos-plus/kernel/h/user.h` |
 
 Der frueher als "frei" gefuehrte Bereich D8A0..EB7F (4 832 B) ist durch den Umzug fast ganz aufgegangen: der feste Block (1 594 B) liegt jetzt bei E536..EB70; davor die Reserve.

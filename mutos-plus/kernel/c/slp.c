@@ -386,12 +386,16 @@ register struct proc *p;
 		xunlock(xp);
 	}
 #endif
-	/* MUTOS (Z8001): the process image is read into the segment with the u area at EC00 + 4*a; the image size is
+	/* MUTOS (Z8001): the process image is read into the segment with the u area at USLBAS + 4*a; the image size is
 	 * the fixed u size 0x104.  V7: "swap(p->p_addr, a, p->p_size, B_READ);
 	 * mfree(swapmap, ctod(p->p_size), p->p_addr);" */
 	t = a;
 	t <<= 2;
-	t += 0xEC00;
+#ifdef KREGV_UX
+	t += 0xEC00;	/* spoiled kernel (control of the moved slots): this access ignores USLBAS */
+#else
+	t += USLBAS;
+#endif
 	swap(p->p_addr, a, 0x104, B_READ, t);
 	p->p_addr = a;
 	p->p_flag |= SLOAD;
@@ -621,7 +625,7 @@ retry:
 	n = 4;
 	a1 = ((unsigned)&u + 0xFF) >> 8;
 	a = (rpp->p_addr >> 8) * 0x400;
-	a += 0xECFF;
+	a += USLBAS + 0xFF;
 	a = (unsigned)a >> 8;
 	while(n--)
 		copyseg(a1++, a++);
@@ -637,7 +641,7 @@ retry:
 		n = 4;
 		a1 = ((unsigned)&u + 0xFF) >> 8;
 		a = (rpp->p_addr >> 8) * 0x400;
-		a += 0xECFF;
+		a += USLBAS + 0xFF;
 		a = (unsigned)a >> 8;
 		while(n--)
 			copyseg(a1++, a++);
@@ -654,7 +658,7 @@ retry:
 		n = 4;
 		a1 = ((unsigned)&u + 0xFF) >> 8;
 		a = (rpp->p_addr >> 8) * 0x400;
-		a += 0xECFF;
+		a += USLBAS + 0xFF;
 		a = (unsigned)a >> 8;
 		while(n--)
 			copyseg(a1++, a++);

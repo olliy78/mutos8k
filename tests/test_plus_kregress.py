@@ -45,11 +45,12 @@ def test_stufe0_verdorbene_varianten_stimmig():
     import re
     import gastbau
     lage = [n for n in gastbau.VARIANTEN if n.startswith("pad") or n == "f8lage"]
-    schalter = [sw for n, v in gastbau.VARIANTEN.items() if n not in lage for sw, _ in v.values()]
+    slots = gastbau.SLOT_VARIANTEN                  # plan 61 T4: switches of param.h, checked by test_plus_uslot.py
+    schalter = [sw for n, v in gastbau.VARIANTEN.items() if n not in lage and n not in slots for sw, _ in v.values()]
     assert len({x[:8] for x in schalter}) == len(schalter)
     for name, v in gastbau.VARIANTEN.items():
         for mod, (sw, weg) in v.items():
-            if name == "f8lage" or sw.startswith("KREG_PAD"):      # f8lage = f8 + padding, checked with f8
+            if name == "f8lage" or name in slots or sw.startswith("KREG_PAD"):      # f8lage = f8 + padding, checked with f8
                 continue
             src = (pfade.pfad("kernel", "c") / (mod + ".c")).read_text()
             assert re.search(r"^#if(n?)def %s$" % sw, src, re.M), (name, sw)

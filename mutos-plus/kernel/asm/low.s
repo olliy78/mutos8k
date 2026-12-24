@@ -560,7 +560,7 @@ _resume:
 	popl	rr8,@r15
 	ld	r6,_usegm
 	sll	r6,#2
-	add	r6,#%EC00
+	add	r6,#_uslot
 	ld	r7,#%FC00
 	ld	r0,#%0200
 	ld	r10,r0
@@ -568,7 +568,7 @@ _resume:
 	ldir	@r6,@r7,r0
 	ld	r6,r8
 	sll	r8,#2
-	add	r8,#%EC00
+	add	r8,#_uslot
 	ldir	@r11,@r8,r10
 	ldm	r7,@r9,#9
 	ld	_usegm,r6

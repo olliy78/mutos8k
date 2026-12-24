@@ -15,7 +15,7 @@ constant
 	WV	:= wval
 	LV	:= lval
 	L	:= label
-! Plan 61 T3, feasibility probe, linked only with gastbau.py --var mapprobe: called by main() before startup().  Copies the kernel !
+! Plan 61 T3/T4: linked into the EM1024 kernel (gastbau.py --ziel em1024) and the probe (--var mapprobe); called by main() before startup().  Copies the kernel !
 ! text to segment 15, fills mapper context 0, switches MAPEN and PROTEN on and then overwrites the old text in segment 0 with a trap !
 ! pattern.  Table window: segment 64+s, offset page*1000h, +800h = instruction entry; word = page number, protection (V 1, W 2). !
 ! Mapper register: SOUT, bits 0..3 context, 10h MAPEN, 40h PROTEN; the assembler has no SOUT, so it is given as WV %3B07;port. !

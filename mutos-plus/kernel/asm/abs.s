@@ -71,6 +71,10 @@ $ABS %E856
 G
 _absend	L
 _absend:
+$ABS %EC00
+G
+_uslot	L
+_uslot:
 $ABS %FC00
 G
 _u	L

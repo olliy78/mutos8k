@@ -64,6 +64,9 @@ main()
 #ifdef MAPBAD
 	mapinit();	/* control of the probe: the same with one wrong entry */
 #endif
+#ifdef EM1024
+	mapinit();	/* plan 61: kernel text from segment 15, before anything uses the old text area */
+#endif
 	startup();
 	/*
 	 * set up system process

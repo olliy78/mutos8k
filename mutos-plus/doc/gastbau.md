@@ -437,3 +437,9 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * **Vor jedem Merge mit Kernel- oder Bauaenderung ein Bau mit `--diskette`**, byteweise verglichen: sonst prueft sich der Plattenweg nur selbst.
 * **Weiter auf Diskette:** `kprofil.py` (das Profil ist eine usr-Diskette), `kopt_profil.py` und `mutos-plus/versuche/seg0/` (eigene Ladediskette).
 * **Programme** (H4): `pipeline.py` und `erg.py` bauen mit `--hd` auf der Platte, mehrere in einer Sitzung, bytegleich; Vorgabe bleibt dort die Diskette (Messwerte und Gruende: `plan/67_bau_auf_festplatte.md` §7, §8).
+
+## 21. Plan 61 T4: Bauziel `--ziel` (2026-12-24)
+
+`gastbau.py bauen --ziel em256|em1024` (Vorgabe `em256`, bytegleich zum Bau ohne die Option).  `em1024`: `-DEM1024` auf jeder `cc`-Zeile, Modul `mapinit`,
+`abs.s`/`bss.s` von `seg0karte.py` je Ziel.  `seg0karte.py` erzeugt `abs.s` jetzt bei jedem Bau aus `param.h` (Schalter und Slotbasis `_uslot`); die
+eingecheckte Datei ist die des `em256` (`tests/test_plus_schalter.py`).  Einzelheiten: `em1024.md` §6.

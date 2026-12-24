@@ -51,7 +51,7 @@ register os;
 	if(os == 0)
 		os = p->p_size;
 	t = p->p_addr << 2;
-	up = (struct user *)(t + 0xEC00);	/* user area of p: segment base 0xEC00 + 1 KB per user area */
+	up = (struct user *)(t + USLBAS);	/* user area of p: segment base USLBAS + 1 KB per user area */
 	t = up->u_dsize;
 	t = ctodu(t) + 2;
 	a = (int)up->u_ar0;

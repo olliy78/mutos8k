@@ -63,6 +63,24 @@
 #endif
 
 /*
+ * plan 61 T4: two kernels from one source tree.  EM1024 (only together with PLUSCFG, on the cc line of EVERY module:
+ * gastbau.py --ziel em1024) builds the kernel for the EM1024 with mapper; without it the EM256 kernel.
+ * USLBAS is the address in segment 0 of the u area slot of memory segment 0; the slot of the process with core address
+ * p_addr is USLBAS + 4 * p_addr (1 KB each).  Must be a multiple of 256.  C uses USLBAS, low.s the symbol _uslot of
+ * abs.s, which tools/plus/seg0karte.py makes from this value.  The EM1024 value is still that of the EM256 (moved by T5).
+ * KREGV_UB: spoiled kernel of the regression set (gastbau.py --var uslbas), the slots at D400.
+ */
+#ifdef KREGV_UB
+#define	USLBAS	0xD400
+#else
+#ifdef EM1024
+#define	USLBAS	0xEC00
+#else
+#define	USLBAS	0xEC00
+#endif
+#endif
+
+/*
  * priorities
  * probably should not be
  * altered too much

@@ -21,6 +21,8 @@ The Python function bauen() is the floppy build, bauen_platte() the one on the h
   python3 -I tools/plus/gastbau.py alles --arbeit DIR            build, compare with the host cut, boot
   python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR         build with the original kernel (K1), then boot K1, build again (K2), K1 == K2?
 All commands take --make vmake (default, the V7 make, userspace/ergaenzung/vmake) or --make make (own make, userspace/make).
+--ziel em256 (default) builds the kernel of the EM256, --ziel em1024 (plan 61) the one of the EM1024 with mapper: -DEM1024 on every cc
+line, module mapinit, abs.s/bss.s made by seg0karte.py.  em1024 only with `bauen` (the other commands boot the kernel on an em256).
 Exit 77 without the emulator.
 """
 import os  # noqa: E401
@@ -42,6 +44,7 @@ sys.path.insert(0, os.path.dirname(HIER))
 import basis  # noqa: E402  (imports gesamtbau, gast_as, gastlauf)
 import cpa  # noqa: E402
 import emu  # noqa: E402
+import seg0karte  # noqa: E402
 
 G = basis.G
 gast_as = basis.gast_as
@@ -93,7 +96,13 @@ VARIANTEN = {
     # plan 50 R3 (text+data +982 moves the BSS to 8C9E, F8 +4): the chains agree for pad 22..36 (38/38); 20 no longer does
     # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
     "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
+    # plan 61 T4: the u slots at D400 instead of EC00 (param.h USLBAS; abs.s _uslot follows), so that a forgotten slot access shows
+    "uslbas": {"slp": ("KREGV_UB", ()), "text": ("KREGV_UB", ())},
+    # control of uslbas: swapin() keeps EC00 (kernel/c/slp.c); must fail under swap load
+    "uslbasx": {"slp": ("KREGV_UB -DKREGV_UX", ()), "text": ("KREGV_UB", ())},
 }
+# these set the slot base of param.h (several modules, the switch is not in their .c files); checked by tests/test_plus_uslot.py
+SLOT_VARIANTEN = ("uslbas", "uslbasx")
 # variants that link an additional assembler module: name -> (folder, module, replacements in its source); it goes onto the disk of
 # mk2 (objs2) and into OBJS
 MODULE_DAZU = {
@@ -101,13 +110,33 @@ MODULE_DAZU = {
     "mapbad": (PROBE, "mapinit", (("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"),)),
 }
 VARIANTE = "none"
+ZIEL = "em256"     # plan 61 T4: "em256" or "em1024" (seg0karte.ZIELE)
+# targets that link an additional assembler module, as in MODULE_DAZU
+ZIEL_MODULE = {"em1024": (PROBE, "mapinit", ())}
 
 
-def modul_dazu(text, var):
-    """Add the extra assembler module of the variant `var` to the text of mk2 (objs2 and its rule) or Makefile (OBJS)."""
-    if var not in MODULE_DAZU:
+def zusatzmodul():
+    """the extra module of the active variant or target (as a MODULE_DAZU entry) or None"""
+    return MODULE_DAZU.get(VARIANTE) or ZIEL_MODULE.get(ZIEL)
+
+
+def ziel_anwenden(text):
+    """-DEM1024 on every cc line of the text of mk1, mk2 or Makefile (the sizes of param.h must be the same in all modules)."""
+    if ZIEL != "em1024":
         return text
-    mod = MODULE_DAZU[var][1]
+    return re.sub(r"(?m)^(\tx?cc .*) -c (\$\(SRC\)/\w+\.c)$", r"\1 -DEM1024 -c \2", text)
+
+
+def uslot_basis():
+    """slot base of the active target and variant"""
+    return seg0karte.uslot(ZIEL, [s.split()[0] for s, _ in VARIANTEN[VARIANTE].values()])
+
+
+def modul_dazu(text, dazu):
+    """Add the extra assembler module `dazu` (folder, module, replacements; or None) to the text of mk2 (objs2 and its rule) or Makefile (OBJS)."""
+    if not dazu:
+        return text
+    mod = dazu[1]
     if re.search(r"^objs2: ", text, re.M):
         text = re.sub(r"(?m)^(objs2: .*)$", r"\1 %s.o" % mod, text)
         return text.rstrip("\n") + "\n%s.o: $(SRC)/%s.s\n\tas -u -o %s.o $(SRC)/%s.s\n" % (mod, mod, mod, mod)
@@ -175,7 +204,7 @@ MAKEDATEIEN = ("mk1", "mk2", "Makefile")     # one per source disk, in the order
 
 def makefiles():
     """-> texts of mk1, mk2, Makefile (with the active variant)"""
-    return [modul_dazu(variante_anwenden(open(os.path.join(PLUS, f), "r").read(), VARIANTE), VARIANTE) for f in MAKEDATEIEN]
+    return [modul_dazu(ziel_anwenden(variante_anwenden(open(os.path.join(PLUS, f), "r").read(), VARIANTE)), zusatzmodul()) for f in MAKEDATEIEN]
 
 
 def quellen(arbeit):
@@ -214,8 +243,12 @@ def quellen(arbeit):
             continue
         ziel = next((i for i, t in enumerate(texte) if "$(SRC)/%s" % n in t), len(texte) - 1)
         disks[ziel][n] = lies(os.path.join(PLUS, n))
-    if VARIANTE in MODULE_DAZU:
-        ordner, mod, ersetze = MODULE_DAZU[VARIANTE]
+    # abs.s and bss.s of this kernel (the checked-in ones are those of the EM256 without variant)
+    schalter = seg0karte.schalter()
+    disks[1]["abs.s"] = seg0karte.abs_s_erzeugen(schalter, basis=uslot_basis()).encode("ascii")
+    disks[1]["bss.s"] = seg0karte.bss_s_fuer(schalter).encode("ascii")
+    if zusatzmodul():
+        ordner, mod, ersetze = zusatzmodul()
         text = lies(os.path.join(G.WURZEL, "mutos-plus", ordner, mod + ".s"), False)
         for alt, neu in ersetze:
             if text.count(alt) != 1:
@@ -259,6 +292,13 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
         raise Fehler("lk header bss %d != sum of bss.s (%d)" % (bss, summe))
     if bende > basis.BSS_GRENZE:
         raise Fehler("BSS reaches over cfreelist (%04X): BSS ends %04X" % (basis.BSS_GRENZE, bende))
+    slot = seg0karte.abs_symbole(abs_s).get("_uslot")     # plan 61 T4: the slot base of this kernel
+    if slot is None:
+        raise Fehler("_uslot not in abs.s")
+    try:
+        seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende)
+    except ValueError as e:
+        raise Fehler(str(e))
     return text, data, bss, cfree_lage(abs_s, ureg_c), bende
 
 
@@ -437,8 +477,8 @@ def pruefen(erg):
     except Fehler as e:
         return [str(e)]
     print("lk: text %d data %d bss %d  sha256 %s" % (text, data, bss, hashlib.sha256(lk).hexdigest()))
-    print("kernel: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X" % (
-        text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1]))
+    print("kernel %s: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X; u slots at %04X" % (
+        ZIEL, text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1], seg0karte.abs_symbole(erg["_abs_s"])["_uslot"]))
     if not kern:
         return ["mutos_1216 not produced"]
     if len(kern) % 512 or not kern:
@@ -626,12 +666,18 @@ def main(argv=None):
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
+    ap.add_argument("--ziel", choices=seg0karte.ZIELE, default="em256", help="plan 61: kernel for the EM256 (default) or the EM1024 with mapper")
     ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p6)")
     ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
-    global MAKE, VARIANTE
+    global MAKE, VARIANTE, ZIEL
     MAKE = a.make
     VARIANTE = a.var
+    ZIEL = a.ziel
+    if ZIEL != "em256" and a.cmd != "bauen":
+        ap.error("--ziel %s: only `bauen` (%s boots the kernel on an em256, plan 61 T5)" % (ZIEL, a.cmd))
+    if ZIEL != "em256" and VARIANTE in MODULE_DAZU:
+        ap.error("--var %s already links mapinit: not with --ziel %s" % (VARIANTE, ZIEL))
     a.platte = not a.diskette
     if a.baukernel and not a.platte:
         ap.error("--baukernel is for the hard disk build, not with --diskette")
