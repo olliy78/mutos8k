@@ -14,6 +14,7 @@ every test works on a copy.  G5_PROGRAMME=<dir> as in test_plus_gide_wurzel.py.
   test_diskette_in_a       a floppy without a system in A: at the cold start
 """
 import gzip
+import json
 import os
 import re
 import shutil
@@ -61,6 +62,19 @@ def test_konfiguration(tmp_path):
     assert k["general"]["laderom"] == "ul4" and k["general"]["erweiterungsmodul"] == "em256"
     assert k["general"]["gide"]["basis"] == "D0" and k["general"]["gide"]["image"] == str(tmp_path / "x.img.gz")
     assert k["disks"] == [] and k["drive_types"] == ["K5601"] * 4
+
+
+def test_konfiguration_em1024(tmp_path, monkeypatch):
+    """plan 61: --em em1024+mapper sets the board and uses its own configuration file"""
+    bild, gestartet = tmp_path / "x.img.gz", []
+    bild.write_bytes(b"")
+    (tmp_path / "run_a5120emu.sh").write_text("")
+    monkeypatch.setattr(start_platte.emu, "repo", lambda: str(tmp_path))
+    monkeypatch.setattr(start_platte.os, "execv", lambda prog, argv: gestartet.append(argv[-1]))
+    for args, name, em in (([], "x.img.gz.yaml", "em256"), (["--em", "em1024+mapper"], "x.img.gz.em1024.yaml", "em1024+mapper")):
+        start_platte.main([str(bild)] + args)
+        assert gestartet[-1] == str(tmp_path / name)
+        assert json.loads((tmp_path / name).read_text())["general"]["erweiterungsmodul"] == em
 
 
 @pytest.mark.parametrize("args", [["--startfaehig"], ["--kernel", "x"]])

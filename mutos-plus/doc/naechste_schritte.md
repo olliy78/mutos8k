@@ -5,8 +5,9 @@ hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anw
 
 ## 1. Stand
 
-**Naechstes Paket: Plan 61, T8 (Auslieferung, kregress Stufe 3).**  M2 und T1 bis T7 sind erledigt, der EM1024-Kernel besteht die Lasttests (`em1024.md` §9).  Das Konzept ist seit 2026-12-23 neu (`plan/61_em1024.md` §2): EM1024 immer mit Mapper, Code und Daten des Kernels getrennt,
-zwei Kernel aus denselben Quellen.  Das begonnene M3 wird nicht weitergefuehrt (§3.1 dort).
+**Plan 61 ist umgesetzt (T1 bis T8).**  Zwei Kernel aus denselben Quellen: `MUTOS.SYS` (EM256, = `plus-p6`) und `MUTOS1M.SYS` (EM1024 mit Mapper, `gastbau.py bauen --ziel em1024`,
+36 864 B, sha256 `85134ac4099aa52b...`).  Ergebnisse `em1024.md` §5 bis §10.  Offen: Bestaetigung der Tabellengroessen (`plan/61_em1024.md` §5 Punkt 6), echte Karte, CP/A-Suite `voll`
+auf dem Endstand (zuletzt in M2; die U880-Seite und der EM256-Kernel sind seither unveraendert).
 
 | Was | Wert |
 |---|---|
@@ -45,7 +46,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
-1. **Plan 61 EM1024, T7 und T8** (`plan/61_em1024.md` §3, Platz auf der U880-Seite `em1024.md` §3).
+1. Vorschlag nach Plan 61: Programme mit getrenntem Code und Daten auf der EM1024 (`em1024mmu/doc/mmu_studie.md` 5.5a, §6), eigener Plan noetig.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).

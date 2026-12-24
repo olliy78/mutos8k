@@ -635,6 +635,7 @@ def cmd_lauf3(a, tests, kern):
     arbeit = os.path.abspath(a.arbeit)
     jobs = L.jobs_von(tests)
     items = []
+    ziel = kat.ziel_fuer(a.referenz)             # plan 61: the EM1024 kernel has its own variants, fixpoint and board
     mit_lage = not a.nur or "LAGE" in {x.strip().upper() for x in a.nur.split(",")}
     varianten = lage_varianten(a) if mit_lage and not a.jobs and a.kernel != "original" else []
     vk = {}                                     # variant -> kernel file (built or prebuilt)
@@ -645,11 +646,12 @@ def cmd_lauf3(a, tests, kern):
         else:
             pf = os.path.join(arbeit, "lage", "bau_" + v, "mutos_1216")
             vk[v] = pf
-            items.append({"name": "bau_" + v, "argv": [sys.executable, "-I", os.path.join(HIER, "gastbau.py"), "bauen", "--arbeit", os.path.dirname(pf), "--var", v],
+            items.append({"name": "bau_" + v, "argv": [sys.executable, "-I", os.path.join(HIER, "gastbau.py"), "bauen", "--arbeit", os.path.dirname(pf), "--var", v]
+                          + (["--ziel", ziel] if ziel != "em256" else []),
                           "deps": [], "limit": 3600, "log": os.path.join(arbeit, "lage", "bau_%s.log" % v)})
     for j, ts in jobs:
         jd = os.path.join(arbeit, j)
-        items.append(L.extern_item(j, a.kernel, jd) if kat.JOBS[j].get("extern") else L.job_item(j, j, a.kernel, jd, ts))
+        items.append(L.extern_item(j, a.kernel, jd, ziel) if kat.JOBS[j].get("extern") else L.job_item(j, j, a.kernel, jd, ts))
     vtests = [t for t in tests if t["job"] in kat.LAGE_JOBS]
     for v, _ in varianten:
         for j in kat.LAGE_JOBS:
@@ -674,7 +676,7 @@ def cmd_lauf3(a, tests, kern):
             ok_alle = False
             continue
         vb = open(f, "rb").read()
-        m = re.search(r"^kernel: text\+data \d+ = (\w+); BSS (\w+)\.\.(\w+)", open(os.path.join(arbeit, "lage", "bau_%s.log" % v), errors="replace").read(), re.M) \
+        m = re.search(r"^kernel(?: \w+)?: text\+data \d+ = (\w+); BSS (\w+)\.\.(\w+)", open(os.path.join(arbeit, "lage", "bau_%s.log" % v), errors="replace").read(), re.M) \
             if not a.lage_kernel and os.path.isfile(os.path.join(arbeit, "lage", "bau_%s.log" % v)) else None
         if m:
             print("BSS %s..%s (text + data %s)" % (m.group(2), m.group(3), m.group(1)))
@@ -888,6 +890,8 @@ def main(argv=None):
     b.add_argument("--neu", action="store_true", help="build even when fertig/ is current")
     b.add_argument("--arbeit", default="/tmp/mplus/kregress_bau", help="work folder of the guest build")
     a = ap.parse_args(argv)
+    if a.cmd in ("lauf", "soll") and not a.em and kat.ziel_fuer(a.referenz) == "em1024":
+        a.em = kat.BOARD_EM1024               # plan 61: the EM1024 kernel runs on the board with the mapper only
     if getattr(a, "em", None):
         os.environ["MUTOS_EM"] = a.em          # cpa_lauf reads it, the job processes inherit it
     try:

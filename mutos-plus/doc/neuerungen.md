@@ -37,6 +37,7 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Schneller Kernel**: rund 4 % weniger ausgefuehrte Befehle beim Selbstbau | spuerbar bei Last | fertig (Plan 62) |
 | **Fehlerbehebungen**: Prozessverlust in `wakeup` unter Swap-Last, Speicherwachstum ueber den Stapel (`sbreak`), Fehler aus dem Original-`c2` im tty-Treiber | stabil unter Last | fertig (Plan 54d, 53, 47) |
 | **Selbstbau aus Quellen**: der Kernel entsteht vollstaendig im Gast aus eingecheckten Quellen und baut sich selbst bitgleich nach (Fixpunkt) | aenderbares, nachvollziehbares System | fertig (Plan 47) |
+| **Kernel fuer die 1-MB-Karte EM1024 mit Mapper** (`MUTOS1M.SYS`, in `M8KCFG` waehlbar): 14 statt 3 Prozesse zugleich im Speicher, 48 statt 20 Plattenpuffer, groessere Tabellen; `kstat` zeigt Puffertreffer und Auslagerungen | parallele Arbeiten bis zum Mehrfachen schneller, ein einzelner Kernelbau 3 bis 8 % (`em1024.md` §9).  Ein Programm bleibt auf 64 KB begrenzt | fertig im Emulator (Plan 61); echte Karte offen |
 
 ## 4. Serielle Schnittstellen
 
@@ -71,9 +72,7 @@ Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
 ## 7. Geplant
 
-Als Naechstes: EM1024 (Plan 61, ab M2).
-
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
 | **Diskettensatz** fuer die echte Maschine (ohne GIDE), zu Meilensteinen | die Neuerungen auf echter Hardware | 51 |
-| **EM1024** (1-MB-Speicherkarte, im Emulator) | mehr Prozesse im Speicher, weniger Swap, mehr Puffer | 61 |
+| Programme mit getrenntem Code und Daten (64 KB + 64 KB) auf der EM1024, *Vorschlag* | groessere Programme | - |

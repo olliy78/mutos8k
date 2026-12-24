@@ -5,7 +5,7 @@ größere Datenträger, Echtzeituhr, Festplatte, EM1024, serielle Leitungen, V7-
 (Gasttests, Kernel-Regressionssatz Plan 60), nicht die Bytegleichheit.  Jede Abweichung vom Original steht in
 [`doc/abweichungen.md`](doc/abweichungen.md), der Gesamtplan in [`doc/plan/47_mutos_plus.md`](doc/plan/47_mutos_plus.md).
 
-EM1024 ist geplant, das Übrige läuft im Emulator, auch Festplatte und Echtzeituhr; auf echter Hardware ist nichts gemessen.
+Alles läuft im Emulator, auch Festplatte, Echtzeituhr und der eigene Kernel für die EM1024 mit Mapper; auf echter Hardware ist nichts gemessen.
 
 | Einstieg | Dokument |
 |---|---|

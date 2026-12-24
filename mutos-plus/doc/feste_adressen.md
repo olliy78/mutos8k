@@ -12,6 +12,10 @@ liegen jetzt bei E536..EB6F (Karte: `mutos-plus/doc/speicher_seg0.md` §1); `low
 (Klasse **V**, keine Zahlen mehr).  Die Zeilen unten, die D532, D576..D57A, D586 nennen, beschreiben den Stand davor (und den Originalkernel).  Fest bleibt der U880-Seite nur das
 Wort 0006 (`mapaddr`: die Adresse jeder Nachricht kommt zur Laufzeit) und die Tabelle EB80.
 
+**Nachtrag Plan 61 (2026-12-24): zwei Kernel.**  Fest fuer beide und fuer die U880-Seite bekannt: Wort 0006, Kennung 023EH, Ladertabelle EB80, `u` FC00.  Nur im EM1024-Kernel
+liegen die u-Slots ab A800H (EM256: EC00H) und Puffer, Pufferkoepfe und Inodes fest ab 0400H (`em1024.md` §7.2).  Programme lesen Slotbasis und Tabellengroessen aus der
+Exporttabelle (Wort bei 023CH, §7 dort), nicht aus Konstanten; ohne Export gelten die Werte des EM256-Kernels.
+
 ## Ergebnis
 
 * **Drei V-Funde, alle gemessen falsch im heutigen Bau** (Tabelle 1).  Alle anderen Funde sind F, F-low oder K.

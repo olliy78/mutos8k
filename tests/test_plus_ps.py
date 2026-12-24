@@ -4,6 +4,8 @@
   guest   test_gast_ps[em1024]   the new programs on the EM1024 kernel: 11 processes in core at once, more than 50 inodes in use,
                                  compared with what the load program started and with a dump of segment 0; the old ps and pstat
                                  of the cmd disk are wrong there (control); kstat against the dump and in front of a command
+          pstat -t and pstat -u (own u area and slots) against the dump on all kernels; an export table of another version
+                                 (written into the running EM1024 kernel) makes ps, pstat and kstat stop with a message
           test_gast_ps[em256, original]  the same programs on plus-p6 and on the original kernel (no export table, processes
                                  swapped out), kstat says so and ends with status 1
 Guest tests need the emulator (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/em1024/{mutos_1216,lk} saves the
@@ -89,10 +91,34 @@ char **argv;
 }
 """
 
+# writes the version of the export table of the running kernel (only the EM1024 kernel has one)
+KVER_C = r"""main(argc, argv)
+char **argv;
+{
+	int fd, v;
+	unsigned w, p;
+	long lseek();
+
+	v = atoi(argv[1]);
+	fd = open("/dev/kmem", 2);
+	lseek(fd, (long)0x23C, 0);
+	read(fd, (char *)&w, 2);
+	lseek(fd, (long)(unsigned)(w + 2 + 22 * 2), 0);
+	read(fd, (char *)&p, 2);
+	if (p == 0)
+		exit(1);
+	lseek(fd, (long)p, 0);
+	if (write(fd, (char *)&v, 2) != 2)
+		exit(1);
+}
+"""
+
+# u areas read with `pstat -u`: the running one and two slots (base + segment * 400H); on the EM1024 kernel segments above 4
+SLOTS = {"em1024": {5: 0xBC00, 7: 0xC400}, "em256": {1: 0xF000, 2: 0xF400}, "original": {1: 0xF000, 2: 0xF400}}
 # name of the case -> (board, children, files per child)
 FAELLE = {"em1024": ("em1024+mapper", 10, 6), "em256": ("em256", 6, 3), "original": ("em256", 6, 3)}
 TMPDEV = 4 * 256 + 0          # i_dev of /tmp: /dev/rk0
-RUECK = ["cc.log", "kvs.log", "ps", "pp", "pi", "pf", "ks", "ksc", "ops", "opi"]
+RUECK = ["cc.log", "kvs.log", "ps", "pp", "pi", "pf", "ks", "ksc", "ops", "opi", "pt", "pu", "pu1", "pu2", "vps", "vpp", "vks", "vnach"]
 
 
 def test_eingecheckte_baufassungen():
@@ -127,10 +153,17 @@ def _lauf(tmp_path, monkeypatch, fall):
         with open(kern, "rb") as fh:
             daten = fh.read()
     platte = cpa_disk.bootdiskette(arbeit, kernel=daten)
+    slot = sorted(SLOTS[fall].values())
     befehle = ["cc -O -o /tmp/kvs kvs.c >/tmp/cc.log 2>&1", "/tmp/kvs %d %d >/tmp/kvs.log 2>&1" % (n, f),
                "ps >/tmp/ps", "pstat -p >/tmp/pp", "pstat -i >/tmp/pi", "pstat -f >/tmp/pf",
+               "pstat -t >/tmp/pt 2>&1", "pstat -u FC00 >/tmp/pu 2>&1",
+               "pstat -u %X >/tmp/pu1 2>&1; pstat -u %X >/tmp/pu2 2>&1" % (slot[0], slot[1]),
                "oldps >/tmp/ops; oldpstat -i >/tmp/opi", "kstat cat /etc/passwd >/dev/null 2>/tmp/ksc",
                "kstat >/tmp/ks 2>&1"]
+    if fall == "em1024":                  # another version of the export table; restored before the dump
+        befehle[-2:-2] = ["cc -O -o /tmp/kver kver.c >>/tmp/cc.log 2>&1", "/tmp/kver 2",
+                          "ps >/tmp/vps 2>&1 || ls /etc/init >>/tmp/vps; pstat -p >/tmp/vpp 2>&1 || ls /etc/init >>/tmp/vpp",
+                          "kstat >/tmp/vks 2>&1 || ls /etc/init >>/tmp/vks", "/tmp/kver 1", "pstat -p >/tmp/vnach 2>&1"]
     orig = cpa_lauf.skript
 
     def mit_abzug(a, d, b, frist, schirm=False):
@@ -142,8 +175,9 @@ def _lauf(tmp_path, monkeypatch, fall):
 
     monkeypatch.setattr(cpa_lauf, "skript", mit_abzug)
     q = _programme(tmp_path)
+    q["kver.c"] = KVER_C
     aus = {}
-    erg_ = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [q], befehle, RUECK, boot_hfe=platte, ausfuehrbar=[k for k in q if k != "kvs.c"],
+    erg_ = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [q], befehle, RUECK, boot_hfe=platte, ausfuehrbar=[k for k in q if not k.endswith(".c")],
                          ausgabe=aus, schirm=True, em=em, haenger=True, frist=3_000_000_000)
     with open(aus["log"], errors="replace") as fh:
         log = fh.read()
@@ -243,6 +277,28 @@ def test_gast_ps(tmp_path, monkeypatch, fall):
     inof = set(soll)
     soll = {adr: v[1] for adr, v in a.datei().items() if v[1] in inof}
     assert len(soll) == n * f and {k: v for k, v in pf.items() if k in soll} == soll, t["pf"]
+
+    # pstat -t: the number of lines of the kernel, the console is open and belongs to the process group of the dump
+    nkl = a.wort(a.nl[3])
+    zeilen = _tabelle(t["pt"], " # RAW")
+    assert t["pt"].split()[:2] == [str(nkl), "terminals"] and len(zeilen) == nkl > 0, t["pt"]
+    assert "O" in zeilen[0][30:-4] and int(zeilen[0].split()[-1]) == 2, zeilen
+
+    # pstat -u: the own u area, and slots: procp is the entry of the process that owns the segment in the dump
+    assert re.search(r"(?m)^comm pstat\s*$", t["pu"]) and "user structure at FC00" in t["pu"], t["pu"]
+    geprueft = 0
+    for datei, (seg, adr) in zip(("pu1", "pu2"), sorted(SLOTS[fall].items())):
+        assert "user structure at %X" % adr in t[datei], t[datei]
+        eigner = [v[0] for p, v in proc.items() if v[2] == seg << 8 and v[1] & 1 and p in pids.values()]
+        if eigner:                        # a child holds this segment from the start to the dump (paused)
+            assert "procp %X\n" % eigner[0] in t[datei] and re.search(r"(?m)^comm kvs\s*$", t[datei]), (t[datei], eigner)
+            geprueft += 1
+    if fall == "em1024":                  # no echo on the MUTOS root: `/etc/init` behind the message = the program failed
+        assert geprueft == 2, (t["pu1"], t["pu2"], proc)
+        assert t["vps"].splitlines() == ["ps: unknown export table of the kernel", "/etc/init"], t["vps"]
+        assert t["vpp"].splitlines() == ["pstat: unknown export table of the kernel", "/etc/init"], t["vpp"]
+        assert t["vks"].splitlines() == ["kstat: unknown export table of the kernel", "/etc/init"], t["vks"]
+        assert "processes" in t["vnach"], t["vnach"]
 
     if fall == "em1024":
         assert a.export[1] == 0xA800 and len(drin) == n and len(pi) > 50, (len(drin), len(pi))

@@ -864,3 +864,24 @@ Schaltern und jedem Paket.  Gegen die Referenz `original` wird die Spalte weiter
 **Stufe 3 auf `plus-p6` (Behebung F9, 2026-12-23, `work/p6/st3.log`, 4 855 s, *gemessen*):** Kandidat `plus-p6` (sha256 `c6597215...`) 100 Tests, `pad2 pad16 pad64 pad256`
 je 44 Tests, **0 Abweichungen** (Selbstbau-Fixpunkt eingeschlossen).  Kontrolle `f8lage`: `la_swap` **Haenger**, `la_swapps`/`la_swapreq` nicht gelaufen, rot wie verlangt;
 `KREG_PAD=40` gilt weiter.
+
+## 15. Stufe 3 fuer den EM1024-Kernel (Plan 61 T8, 2026-12-24)
+
+* **Aufruf:** `kregress.py lauf --stufe 3 --kernel DATEI --referenz em1024 --lage-kontrolle --arbeit DIR`.  Die Referenz waehlt die Karte `em1024+mapper`, baut Lagevarianten und
+  Fixpunkt mit `--ziel em1024` und startet LAST ueber CP/A (`kregress_last.py --em`; der UDOS-Lader kann den Kernel nicht starten).  Bei `plus`/`original` unveraendert.
+* `--lage-kernel DIR` erwartet Dateien `mutos_1216.kreg-<variante>`.  `--nur LAGE` wertet bei den Varianten nur die 17 Tests von `la` aus, nicht `s1`.
+* **Lagekontrolle `f8lage`:** im EM1024-Kernel liegt die Inode-Tabelle fest (6880H), nur `runout` wandert mit der Auffuellung.  Die Last benutzt dort den Inode-Eintrag **34**
+  (*gemessen* an der Spalte WCH; EM256: 46).  `KREG_PAD=800` (Fenster 784..815) legt beide in Kette 18.  Gegenprobe: dieselbe Auffuellung mit richtigem `wakeup` ist 44/44 gleich.
+* **Bekannter Unterschied `kstat`** (`BEKANNT_EM1024`): die Aufnahme stammt von einem Kernel ohne Zaehler (Meldung, Exit 1); der EM1024-Kernel gibt sie aus.  Verglichen wird das
+  Format per Muster, nicht die Werte.  Keine neuen Sollwerte.
+
+**Ergebnis** (*gemessen*, Logs `work/plan61/t8`), **zusammengesetzt aus Hauptlauf und Nachlaeufen**, kein einzelner durchgehend gruener Lauf:
+
+| | EM256 `c6597215...` (= `plus-p6`) | EM1024 `85134ac4...` |
+|---|---|---|
+| Kandidat | 99 von 100 gleich; `last_xcc` nachgeholt (Bauartefakte fehlten im Worktree), gleich | 99 von 100 gleich; `last_erga` nachgeholt (Regel fuer `kstat` ergaenzt), gleich |
+| `pad2 pad16 pad64 pad256` | je 44 Tests, 0 Abweichungen (nachgeholt: Dateinamen) | je 44 Tests, 0 Abweichungen |
+| `f8lage` | rot (`la_swap` Haenger) | rot (Haenger bei `fork` in `s1` und `la_swap`) |
+
+Fuer den EM256-Kernel gibt es den durchgehenden gruenen Lauf vom 2026-12-23 (oben).  Eine Wiederholung in einem Durchgang entfiel auf Anweisung des Projektinhabers.
+**Ueberlast:** ein erster Lauf war unbrauchbar, weil die CPU neben anderen Sitzungen bei 100 Grad drosselte (`m80` ueber 60 s).

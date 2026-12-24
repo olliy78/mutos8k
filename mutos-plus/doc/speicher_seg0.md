@@ -265,3 +265,6 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 
 Nur `-DEM1024`; die Karte oben gilt fuer den EM256-Kernel unveraendert.  Der Text laeuft in Segment 15, daher liegen ab 0400H Puffer (48),
 Pufferkoepfe und Inodes (100) bis 8568H; BSS bis 9CDEH, 15 u-Slots ab A800H, EC00H..FBFFH frei.  Tabelle und Pruefungen: `em1024.md` §7.2.
+
+Reserven der ausgelieferten Fassung (T7, T8 ohne Aenderung): 824 B zwischen Inodes und Textlaenge, **2 850 B** bis zu den u-Slots, rund 30 KB in Segment 15 hinter dem Kerneltext.
+Die Tabellengroessen sind durch die Messung in `em1024.md` §9.3 begruendet.

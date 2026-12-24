@@ -6,14 +6,15 @@ The 4-floppy system disk of cpa_system.py plus the files the loader needs:
                 build.abbild() of the current mutos_io/cpa/src/mutoscpa.mac
   M8KCFG.COM    mutos_io/cpa/m8kcfg.com (changes the patch block of M8KBOOT.COM, plan 54 K2)
   MUTOS.SYS     the kernel (default: mutos_1216 of the original boot disk, 36352 bytes)
+  MUTOS1M.SYS   only on request (plan 61): the kernel for the EM1024 with mapper; M8KCFG "Kernel file name" selects it
 No autostart: M8KBOOT is typed at the A> prompt.
 
 API:
   original_kernel(arbeit)                   bytes of mutos_1216 (k1520disktool get from the original boot disk)
-  bootdiskette(arbeit, kernel=None, io_quelle=None) -> path of <arbeit>/boot4.hfe
-                                            kernel: bytes or file name; io_quelle: .mac path (default mutoscpa.mac)
+  bootdiskette(arbeit, kernel=None, io_quelle=None, kernel_em1024=None) -> path of <arbeit>/boot4.hfe
+                                            kernel, kernel_em1024: bytes or file name; io_quelle: .mac path (default mutoscpa.mac)
   kstart(arbeit) -> (ok, report)            acceptance C2 on the 4-floppy disk: `M8KBOOT K` and full operation `M8KBOOT`
-Command line: cpa_disk.py diskette|kstart --arbeit DIR [--kernel FILE].  Exit 77 without emulator/Workbench/tool chain.
+Command line: cpa_disk.py diskette|kstart --arbeit DIR [--kernel FILE] [--kernel-em1024 FILE (diskette only)].  Exit 77 without emulator/Workbench/tool chain.
 """
 import os  # noqa: E401
 import sys
@@ -64,21 +65,23 @@ def original_kernel(arbeit):
         return f.read()
 
 
-def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None, variante="vier"):
+def _bytes(kernel):
+    if isinstance(kernel, (bytes, bytearray)):
+        return bytes(kernel)
+    with open(kernel, "rb") as f:
+        return f.read()
+
+
+def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None, variante="vier", kernel_em1024=None):
     """<arbeit>/boot4.hfe = 4-floppy system disk + M8KBOOT.COM + M8KCFG.COM + MUTOS.SYS.  Returns the path.
 
     com: bytes of an M8KBOOT.COM with a changed patch block (plan 54 K3 tests); default mutos_io/cpa/m8kboot.com.
+    kernel_em1024: the EM1024 kernel, added as MUTOS1M.SYS (plan 61; without it the disk has the same files as before).
     variante "acht" (plan 58): <arbeit>/boot8.hfe on the 8" FM system disk of the 3-drive variant (A: MF3200, B:, C: K5601)."""
     arbeit = os.path.abspath(arbeit)
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
-    if kernel is None:
-        kern = original_kernel(arbeit)
-    elif isinstance(kernel, (bytes, bytearray)):
-        kern = bytes(kernel)
-    else:
-        with open(kernel, "rb") as f:
-            kern = f.read()
+    kern = original_kernel(arbeit) if kernel is None else _bytes(kernel)
     b = _build()
     img = b.abbild(io_quelle)
     if com is None:
@@ -93,7 +96,10 @@ def bootdiskette(arbeit, kernel=None, io_quelle=None, com=None, variante="vier")
     else:
         sysd = cpa_system.systemdiskette(arbeit)
         name = "boot4.hfe"
-    return cpa.diskette(arbeit, name, sysd, {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern})
+    dateien = {"M8KBOOT.COM": com, "M8KCFG.COM": cfg, "MUTOS.SYS": kern}
+    if kernel_em1024 is not None:
+        dateien["MUTOS1M.SYS"] = _bytes(kernel_em1024)
+    return cpa.diskette(arbeit, name, sysd, dateien)
 
 
 def release_adr():
@@ -191,10 +197,13 @@ def main(argv):
     ap.add_argument("cmd", choices=("diskette", "kstart"))
     ap.add_argument("--arbeit", required=True, help="work folder, e.g. /tmp/mplus/c2_4")
     ap.add_argument("--kernel", help="kernel file (default: mutos_1216 of the original boot disk)")
+    ap.add_argument("--kernel-em1024", help="diskette: kernel file for the EM1024 with mapper, added as MUTOS1M.SYS")
     a = ap.parse_args(argv)
+    if a.kernel_em1024 and a.cmd != "diskette":
+        ap.error("--kernel-em1024 only with diskette")
     try:
         if a.cmd == "diskette":
-            print("built", bootdiskette(a.arbeit, kernel=a.kernel))
+            print("built", bootdiskette(a.arbeit, kernel=a.kernel, kernel_em1024=a.kernel_em1024))
             return 0
         ok, rep = kstart(a.arbeit)
     except Fehlt as e:

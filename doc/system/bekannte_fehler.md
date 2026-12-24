@@ -102,6 +102,12 @@ Jeder Eintrag ist *gemessen* (mit Fundstelle), Annahmen sind markiert.
 * **In `mutos8000/`:** bleibt (Bytegleichheit).
 * **Behebung (`mutos-plus`):** `u.u_dsize = ds` schon vor dem Lesen; `tests/test_plus_swapexec.py`.
 
+### F10 `pstat`: `-u` verliert die Ziffern 1..9 der Adresse
+
+* **Ort:** `mutos8000/userspace/pstat/pstat.c`, `oatoi()`: `c >= '0' && c <= 9` statt `c <= '9'`.
+* **Folge:** `pstat -u F400` liest die u-Struktur bei F000; richtig sind nur Adressen aus 0 und Buchstaben, z. B. FC00.
+* **In `mutos8000/`:** bleibt (Bytegleichheit).  **Behebung (`mutos-plus`):** Plan 61 T8, `tests/test_plus_ps.py` (ohne Behebung rot).
+
 ## 2. Gleiches Schadensbild, aber Fehler der Rekonstruktion (behoben)
 
 Zur Abgrenzung -- diese Faelle sahen aus wie F1, lagen aber an uns:

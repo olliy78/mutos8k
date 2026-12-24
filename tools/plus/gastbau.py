@@ -108,6 +108,22 @@ VARIANTEN = {
     # plan 61 T5, control of the EM1024 kernel (--ziel em1024): newproc() knows only four slots; must fail with more than 4 processes in core
     "slot4": {"slp": ("KREGV_S4", ())},
 }
+# plan 61 T8: variants that need another value for a target (--ziel); everything else of VARIANTEN is the same for both kernels.
+# f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
+# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding: 8F2CH (chain 57)
+# + 4 (original wakeup) + KREG_PAD is in chain 18 for pad 784..815.
+VARIANTEN_ZIEL = {
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=800", ())}},
+}
+# inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
+F8_EINTRAG = {"em256": 46, "em1024": 34}
+
+
+def variante_schalter(var):
+    """-> {module: (switch, flags to drop)} of the variant `var` for the current target."""
+    return VARIANTEN_ZIEL.get(ZIEL, {}).get(var) or VARIANTEN.get(var, {})
+
+
 # these set the slot base of param.h (several modules, the switch is not in their .c files); checked by tests/test_plus_uslot.py
 SLOT_VARIANTEN = ("uslbas", "uslbasx")
 # variants that link an additional assembler module: name -> (folder, module, replacements in its source); it goes onto the disk of
@@ -147,7 +163,7 @@ def ziel_anwenden(text):
 
 def uslot_basis():
     """slot base of the active target and variant"""
-    return seg0karte.uslot(ZIEL, [s.split()[0] for s, _ in VARIANTEN.get(VARIANTE, {}).values()])
+    return seg0karte.uslot(ZIEL, [s.split()[0] for s, _ in variante_schalter(VARIANTE).values()])
 
 
 def param_anwenden(text, werte):
@@ -173,7 +189,7 @@ def modul_dazu(text, dazu):
 
 def variante_anwenden(text, var):
     """Apply VARIANTEN[var] to the text of mk1 or Makefile (cc lines of the named modules).  -> new text."""
-    for mod, (schalter, weg) in VARIANTEN.get(var, {}).items():
+    for mod, (schalter, weg) in variante_schalter(var).items():
         m = re.search(r"^\t(x?cc(?: -X\w*)?) (.*) -c \$\(SRC\)/%s\.c$" % re.escape(mod), text, re.M)
         if not m:
             continue
@@ -316,14 +332,15 @@ def cfree_lage(abs_s, ureg_c):
     return von, bis
 
 
-def lage_kollision(text_data, bss_s):
-    """Plan 64 U5: the sleep hash chains ((x >> 5) & 63, slp.c HASH) of `runout` and of the pipe channel `inode[46] + 2` (struct inode 74 bytes, entry 46 =
-    the one the swap load of the job la uses, doc/plus/gastbau.md 17) for a kernel whose BSS starts at text_data.  -> (chain runout, chain pipe)."""
+def lage_kollision(text_data, bss_s, eintrag=46, inode=None):
+    """Plan 64 U5: the sleep hash chains ((x >> 5) & 63, slp.c HASH) of `runout` and of the pipe channel `inode[eintrag] + 2` (struct inode 74 bytes; the entry
+    the swap load of the job la uses, doc/plus/gastbau.md 17, F8_EINTRAG) for a kernel whose BSS starts at text_data.  inode: address of the inode table
+    when it is not in bss.s (EM1024 kernel: fixed in abs.s).  -> (chain runout, chain pipe)."""
     a, d = text_data, {}
     for n, g in basis.bss_groessen(bss_s):
         d[n] = a
         a += g
-    return (d["_runout"] >> 5) & 63, ((d["_inode"] + 46 * 74 + 2) >> 5) & 63
+    return (d["_runout"] >> 5) & 63, ((d.get("_inode", inode) + eintrag * 74 + 2) >> 5) & 63
 
 
 def lk_pruefen(lk, bss_s, abs_s, ureg_c):
@@ -556,8 +573,9 @@ def pruefen(erg):
     if kern[KENN_ADR:KENN_ADR + 11] != b"MUTOS-PLUS " or kern[KENN_ADR + 23] != 0:
         fehler.append("no identification string 'MUTOS-PLUS ...' at %04X" % KENN_ADR)
     if VARIANTE == "f8lage":       # the control is only worth something when F8 can strike in this layout
-        a, b = lage_kollision(text + data, erg["_bss_s"])
-        print("f8lage: chain of runout %d, chain of the pipe channel of inode 46: %d" % (a, b))
+        eintrag = F8_EINTRAG[ZIEL]
+        a, b = lage_kollision(text + data, erg["_bss_s"], eintrag, seg0karte.abs_symbole(erg["_abs_s"]).get("_inode"))
+        print("f8lage: chain of runout %d, chain of the pipe channel of inode %d: %d" % (a, eintrag, b))
         if a != b:
             fehler.append("control f8lage: runout (chain %d) and the pipe channel (chain %d) do not collide: F8 cannot show" % (a, b))
     # plan 54d: no rule for the start of the BSS any more (the former limits "text + data < 9000H" and "BSS at 8FD8" were the

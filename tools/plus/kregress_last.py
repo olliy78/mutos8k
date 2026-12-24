@@ -5,6 +5,7 @@
   kregress_last.py xcc --kernel FILE --arbeit DIR [NAME ...]   rebuild programs with xcc in the guest and compare them byte for byte with the
                                                               shipped originals (tools/userspace/pipeline.py, the logic of `xccalle`)
   kregress_last.py liste                                       the default lists (host)
+  --em em1024+mapper (plan 61, the EM1024 kernel): boot over CP/A on that board instead of UDOS on the EM256.
 
 The two tools call the guest through gast_as.gast_befehle (UDOS boot, the original kernel from the delivered boot disk).  Neither may be changed
 for this, so this wrapper replaces gast_as.gast_befehle IN THIS PROCESS by a version whose default boot disk carries the candidate kernel
@@ -15,6 +16,7 @@ Several processes may run side by side (the programs are independent; each works
 import argparse
 import functools
 import os
+import re
 import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -40,10 +42,32 @@ XCC_ORIGINAL = {"date": "tests/data/xcc_original/date.c", "dd": "tests/data/xcc_
 # (plan 60 section 2 rule 1): the output must be exactly this one (uname: identification string of the kernel, K9.3/K9.5; measured 2026-12-12).
 BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 4\na r=0\nfalsch r=2\n"}
 
+# Plan 61: the same for the EM1024 kernel (board em1024+mapper), where the values are counters and therefore matched as a pattern.
+# kstat: expected.txt was recorded on a kernel without the export table (message, exit 1, command not run); the EM1024 kernel exports
+# its counters, so `kstat` prints the five lines and `kstat ls` runs ls (its counters go to stderr).
+BEKANNT_EM1024 = {"kstat": re.compile(r"bread +[0-9]+\ncache hits +[0-9]+( +[0-9]+%)?\ndelayed writes +[0-9]+\nswap outs +[0-9]+\n"
+                                      r"swap ins +[0-9]+\nr=0\naus\.err\naus\.txt\ncmd r=0\n\Z")}
 
-def kandidat_einsetzen(kernel_pfad, arbeit):
-    """Replace gast_as.gast_befehle by a version that boots the candidate kernel (default boot_hfe = load disk with it)."""
+
+def bekannt(name, ist, em=None):
+    """Note for a known difference of the candidate kernel if the output IST of program NAME is the expected one, else None."""
+    if BEKANNT_PLUS.get(name) == ist:
+        return "known difference of the mutos-plus kernel: output as expected for it"
+    if em == "em1024+mapper" and name in BEKANNT_EM1024 and BEKANNT_EM1024[name].match(ist):
+        return "known difference of the EM1024 kernel: output as expected for it"
+    return None
+
+
+def kandidat_einsetzen(kernel_pfad, arbeit, em=None):
+    """Replace gast_as.gast_befehle by a version that boots the candidate kernel (default boot_hfe = load disk with it).
+    em other than None/em256 (plan 61): the candidate boots over CP/A on that board (cpa_lauf.gast_as_umstellen)."""
     import gast_as
+    if em and em != "em256":
+        import cpa_disk
+        import cpa_lauf
+        lade = cpa_disk.bootdiskette(os.path.join(arbeit, "lade"), kernel=os.path.abspath(kernel_pfad))
+        cpa_lauf.gast_as_umstellen(lade, em)
+        return lade
     import gesamtbau
     lade = gesamtbau.ladediskette(os.path.join(arbeit, "lade"), open(kernel_pfad, "rb").read())
     orig = gast_as.gast_befehle
@@ -68,10 +92,11 @@ def cmd_erg(a):
             print("%s: %s" % (n, e))
             rc = 2
         zusatz = ""
-        if rc == 1 and n in BEKANNT_PLUS:
+        if rc == 1 and (n in BEKANNT_PLUS or n in BEKANNT_EM1024):
             ist = open(erg.pfad(n, "work", "test", n + ".ist"), encoding="latin-1").read().replace("\r", "")
-            if ist == BEKANNT_PLUS[n]:
-                rc, zusatz = 0, " (known difference of the mutos-plus kernel: output as expected for it)"
+            grund = bekannt(n, ist, a.em)
+            if grund:
+                rc, zusatz = 0, " (%s)" % grund
         print("RESULT erg %s %s%s" % (n, "ok" if rc == 0 else "FAIL %s" % {1: "output differs", 2: "no build/test files"}.get(rc, "rc=%s" % rc), zusatz), flush=True)
         ok, fail = (ok + 1, fail) if rc == 0 else (ok, fail + 1)
     print("LAST erg: %d ok, %d FAIL" % (ok, fail))
@@ -106,6 +131,7 @@ def main(argv=None):
     ap.add_argument("cmd", choices=("erg", "xcc", "liste"))
     ap.add_argument("--kernel")
     ap.add_argument("--arbeit")
+    ap.add_argument("--em", choices=("em256", "em1024+mapper"), help="board of the candidate kernel (default em256, UDOS boot)")
     ap.add_argument("namen", nargs="*")
     a = ap.parse_args(argv)
     if a.cmd == "liste":
@@ -119,7 +145,7 @@ def main(argv=None):
     try:
         gast_as.pruefe_hilfsmittel()
         os.makedirs(a.arbeit, exist_ok=True)
-        kandidat_einsetzen(os.path.abspath(a.kernel), os.path.abspath(a.arbeit))
+        kandidat_einsetzen(os.path.abspath(a.kernel), os.path.abspath(a.arbeit), a.em)
         return {"erg": cmd_erg, "xcc": cmd_xcc}[a.cmd](a)
     except gast_as.Fehlt as e:
         print("skip: missing", e)
