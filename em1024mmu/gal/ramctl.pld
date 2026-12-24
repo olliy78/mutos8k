@@ -10,6 +10,7 @@ RW    NWEM NCEH NOEM NCEL   NOEDH NOEDL DIRAD A29CLK NLEDRUN NPIOM1 VCC
 /NCEL  = SEL16*BW*LA0  + SEL16*/BW + /NMREQ8*AB0
 /NOEM  = SEL16*RW*/NDS + /NMREQ8*/NRD
 /NWEM  = SEL16*/RW*/NDS + /NMREQ8*/NWR8
+; [Z3] em1024mmu/doc/gal_zeitterme.md
 ; U880 data drivers, direction = /RD.  Second term: at the end of a write they stay enabled until /NWEM has gone (data hold)
 /NOEDH = /NMREQ8*/AB0 + /NWEM*/NOEDH
 /NOEDL = /NMREQ8*AB0  + /NWEM*/NOEDL

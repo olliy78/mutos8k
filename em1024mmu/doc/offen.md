@@ -9,6 +9,7 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 59 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
+* Zeitterme in den GALs (`[Z1]` bis `[Z7]`), Gründe und Zahlen: `gal_zeitterme.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).

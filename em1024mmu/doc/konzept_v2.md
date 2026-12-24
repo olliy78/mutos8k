@@ -173,6 +173,8 @@ zugleich der Kern der Netzliste (`python3 -I tools/em1024/gal.py netze`).  `NMRE
 
 **Wirksamkeit:** zufällig verfälschte einzelne Eingänge der Quellen: in mehreren Stichproben alle gefunden; zwei dabei aufgefallene Testlücken sind geschlossen (ohne AB3..AB7, dort greift schon die Musterprüfung der Adressumsetzung).
 
+**Terme, die nur wegen des Zeitverhaltens da sind:** `[Zn]` in den Quellen, Begründung und Messwerte in `gal_zeitterme.md`.
+
 **Nicht geprüft:** Störimpulse; Laufzeiten siehe 6 Nr. 4.  Der Übersetzer in `gal.py` ist eine Eigenentwicklung; Übersetzer und Rückleser beruhen auf derselben Kenntnis der 22V10-Sicherungskarte.
 **Vor dem ersten Brennen** deshalb einmal mit `galasm` oder `galette` gegenprüfen und einen Baustein am Programmiergerät mit Testvektoren prüfen.
 

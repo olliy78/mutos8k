@@ -6,6 +6,8 @@ NAS   SG3 IDX8 MAPACT SG1 LA11 SG2 SG0   NOEBYP MAPEN WIN   VCC
 ; Block Z (U8001).  Segment switch (A42) with the four segment bits of the EM1024; class of the memory cycle.
 ; Mode 0 (A33B7=0): A33 bits 5, 6;  mode 1 (B7=1, B6=0): INSTR, N/S;  mode 2 (11): SN0..SN3.
 ; Table window: always SN0..SN3, I/D bit from A11.
+;
+; [Z1] timing terms, reasons and measured values: em1024mmu/doc/gal_zeitterme.md
 ; The U8001 holds SN0..SN6 only until 20 ns after the start of T2.  Whatever depends on SN is therefore a transparent latch:
 ; open while NAS = L, afterwards the output holds itself (feedback).  Third term of each group: no glitch when NAS rises.
 

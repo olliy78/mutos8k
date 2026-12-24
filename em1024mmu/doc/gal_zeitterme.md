@@ -1,0 +1,104 @@
+# GAL-Terme, die nur wegen des Zeitverhaltens da sind
+
+Stand: 2026-12-24.  Quellen: `../gal/*.pld`; die Kennung `[Zn]` steht dort am Term.
+`tests/test_em1024mmu_gal.py::test_timing_terms_are_documented` verlangt jede Kennung an beiden Stellen.
+
+**Wozu:** Diese Terme ändern die logische Funktion nicht.  Wer nur die Logik liest, hält sie für überflüssig und kürzt sie weg; die Logiktests blieben dann zum Teil grün.
+Deshalb steht hier zu jedem: was ohne ihn passiert, welche Zahlen das belegen, was ihn absichert.
+
+**Woher die Zahlen kommen:**
+
+| Kürzel | Verfahren | Aussage |
+|---|---|---|
+| R | `tools/em1024/laufzeit.py`, Rechnung mit Datenblattgrenzen und Leitungslängen | schlechtester Fall je Pfad |
+| N | Netzmodell mit Laufzeiten (a5120emu, `doc/design/53_em1024_netzmodell.md` 8.6), je 200 Würfe je Art, dazu MUTOS und CP/A | ganze Schaltung, zufällige und extreme Laufzeiten |
+| V | eigene Simulation nur des IDE-Teils neben der GIDE-Karte von Reh, 2000 Folgen je Art (ebenda 8.7); Programm nicht im Repo | Vergleich mit einer bewährten Karte |
+
+Nichts davon ist an Hardware gemessen.  Negative Zahlen: um so viel wird die geforderte Zeit unterschritten.
+"Gleichlauf" heißt: alle Ausgänge eines GAL sind etwa gleich schnell.  Das ist üblich, das Datenblatt sichert es nicht zu; deshalb stehen beide Fälle da.
+
+## Übersicht
+
+| Nr. | GAL, Signal | Zweck | vorher | nachher |
+|---|---|---|---|---|
+| Z1 | SEGSEL: `WIN`, `MAPACT`, `SG0..3` | Segmentnummer speichern | Adresse beim Schreiben ungültig | keine Verletzung, kleinste Reserve 2,7 ns |
+| Z2 | MAPCTL: `NE245M`, `NE245P` | Schreibdaten der Mappertabelle halten | -7,0 ns | keine Verletzung |
+| Z3 | RAMCTL: `NOEDH`, `NOEDL` | Schreibdaten des U880 halten | -21,5 ns | keine Verletzung |
+| Z4 | GIDE: `NIORD` | oberes Byte beim Lesen halten | 5,6 ns bei nötigen 5 | 8,5 ns |
+| Z5 | GIDE: `NIORD`, `NG1` | U602 nicht gegen die Platte treiben | bis 16 ns Kollision | keine (mit Gleichlauf) |
+| Z6 | GIDE: `NG1`, `NG2` | Schreibdaten zur Platte halten | - | 3 ns bei geforderten 30, **offen** |
+| Z7 | GIDE: `SAB1` | nicht auf das falsche Byte umschalten | -57,5 ns | keine Verletzung |
+
+**Bauform:** fast alle nutzen die Selbsthaltung `/X = <Bedingung> + /Y*/X`: ein laufendes Signal bleibt, bis `Y` beendet ist, ein ruhendes startet dadurch nicht.
+Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" gilt also unabhängig davon, wie schnell der Baustein ist.
+
+## Z1: Segmentnummer speichern (SEGSEL, U501)
+
+* **Problem:** Der U8001 hält `SN0..SN6` nur bis 20 ns nach Beginn von T2 (Datenblatt Nr. 7, Handbuch S. 80 und 95), beim Schreiben fällt `/DS` erst danach.  `MA12..MA19` hingen direkt daran; ein Schreibzugriff hätte eine falsche Adresse treffen können (N, Befund 1).
+* **Term:** je Signal drei Teile: `/NAS*SNx` (durchlässig, solange `/AS` = L), `NAS*X` (halten), `SNx*X` (überbrückt die Flanke von `NAS`, sonst Störimpuls).  `MEMC` beendet das Halten.
+* **Schaltung:** Pin 13 führt dafür `NAS` statt `M8` (`M8` steckt in `MEMC`).  Ein eigenes Latch schied aus, auf der Platine ist kein Platz (Inhaber, 2026-12-24).
+* **Beleg:** R `Z-SN-SU` 2,7 ns (Bestückung `em256` 15,1 ns, dort zusätzlich `Z-SG-OE` 15,1 ns).  N: keine Verletzung, auch nicht in 3,1 Mio. Zyklen MUTOS mit Zeiten.  Gegenprobe: `/AS` am GAL fest auf L, und die Verletzungen sind wieder da.
+* **Preis:** `MA12..MA19` schweben in E/A- und internen Zyklen des U8001; die RAMs sind dann nicht gewählt.
+
+## Z2: Schreibdaten der Mappertabelle (MAPCTL, U502)
+
+* **Problem:** Die Puffer U507/U508 und die Schreibsignale `/NWEMAP`, `/NWEPRO` endeten mit derselben Flanke von `/DS`.  War der Puffer schneller, verschwanden die Daten bis 7,0 ns vor dem Schreibende (N, Befund 2).
+* **Term:** `/NWEMAP*/NE245x + /NWEPRO*/NE245x`: offen, bis beide Schreibsignale weg sind.
+* **Verworfen:** Puffer beim Schreiben den ganzen Zyklus offen.  Das ragte in den Nachbarzyklus und störte BD (-2,9 ns); Test `BefundTabelleSchreibenDannLesen`.
+* **Beleg:** R `Z-TAB-WR-DH`; N: keine Verletzung.
+
+## Z3: Schreibdaten des U880-Fensters (RAMCTL, U301)
+
+* **Problem:** wie Z2, für U880-Zugriffe auf den RAM: `/NOEDH`, `/NOEDL` endeten mit derselben Flanke wie `/NWEM`, Daten bis 21,5 ns zu früh weg (N, Befund 6, `zufall,saat=5`).
+* **Term:** `/NWEM*/NOEDx`.
+* **Beleg:** N: keine Verletzung, auch mit CP/A und MUTOS.
+
+## Z4: oberes Byte beim Lesen von der Platte (GIDE, U601)
+
+* **Problem:** U603 speichert das obere Byte mit der steigenden Flanke von `LH`.  Die Platte legt die Daten nach dem Ende von `/IORD` nur noch 5 ns an.  Endet `/IORD` zu früh, ist das gespeicherte Byte unsicher.
+* **Term:** `.../SAB1*/NIORD`.  `SAB1` folgt `LH` um eine Laufzeit; `/IORD` endet damit sicher nach der Flanke.  Bis 2026-12-24 stand hier `/LH`, das war knapper.
+* **Beleg:** V: Haltezeit 5,6 -> 8,5 ns mit Gleichlauf, nötig sind 5 ns (74HCT646).  Im Extremfall ohne Gleichlauf zu kurz in 22 statt 224 von 2000 Folgen (mindestens 3 ns).  N: höchstens 0,2 ns zu kurz statt 3,2.
+
+## Z5: U602 nicht gegen die Platte (GIDE, U601)
+
+* **Problem:** `/IORD` ist zugleich `DIR` von U602.  Endete `/IORD` vor `/NG1`, trieb U602 die Datenleitungen, während die Platte sie noch hielt (33 Ohm in Reihe).  Gefunden beim Vergleich mit der GIDE-Karte.
+* **Terme:** `.../NG1*/NIORD` hält `/IORD`, bis U602 abgeschaltet ist.  `NRD` bzw. `NWR` in jedem Term von `NG1`: `/RD` endet eine Laufzeit vor `NIOSTB`, `NG1` schaltet dadurch früher ab.  Das verdoppelt die Terme von `NG1` (11 von 12 belegt).
+* **Beleg:** V: Kollision bis 16 ns in 390 Fällen -> keine (mit Gleichlauf); ohne Gleichlauf bis 30 ns in 1707 Fällen -> bis 24 ns in 158.
+* **Preis:** Adresse und `/CS` stehen nach `/IORD` kürzer an, mindestens 40 ns; nötig sind 20.
+
+## Z6: Schreibdaten zur Platte (GIDE, U601)
+
+* **Problem:** ATA verlangt die Daten bis t4 = 30 ns nach `/IOWR` (PIO-Modus 0; 10 ns in Modus 3 und 4).
+* **Term:** `/NIOWR` in `NG1` und `NG2`: der Treiber schaltet erst ab, wenn `/IOWR` beendet ist.
+* **Beleg, nicht erfüllt:** Der Abstand ist nur eine Laufzeit des GAL.  V: mindestens 3 ns.  N: bis 26,9 ns zu früh (Befund 3).  Die Karte von Reh garantiert die Zeit rechnerisch auch nicht (0 ns).
+  *Abschätzung:* unkritisch, die Leitungen halten ihren Pegel über die Kapazität.  Offener Punkt A1 in `offen.md`.
+* **Untersucht, nicht eingebaut (2026-12-24):** Treiber halten, bis der U880 die Adresse wechselt (frühestens 130 ns nach `/WR`, Daten 120 ns, TGL 37271/01 Tabelle 10):
+  `NG1`: `+ AB7*AB6*/AB5*AB4*/NG1*NIORD*NRD` statt `+ /NIOWR`;  `NG2`: `+ AB7*AB6*/AB5*AB4*AB3*/AB2*/AB1*/AB0*/NG1*NIORD*NRD` statt `+ /NIOWR*/AB2*/AB1*/AB0`.
+  V (1000 Folgen je Art, mit Befehlsabruf zwischen den Zugriffen): t4 mindestens 73 ns im Extremfall, rund 97 mit Gleichlauf; Lesen unverändert.
+  Nebenwirkung: liegt der nächste Befehl auf einer Adresse mit Low-Byte D8H, treiben U603 und U103 kurz gemeinsam auf KD (12 ns, extrem 50), weil `/RD` zugleich `DIR` von U603 ist.  Im Netzmodell noch nicht geprüft.
+
+## Z7: gemerktes unteres Byte (GIDE, U601)
+
+* **Problem:** Beim zweiten Schreibzugriff legt U602 das gemerkte untere Byte an (`SAB1` = H).  `LH` fällt mit dem Ende des Zugriffs; U602 schaltete dann auf den laufenden Bus mit dem oberen Byte um, obwohl er noch trieb: die Setzzeit t3 vor dem Ende von `/IOWR` war um bis zu 57,5 ns unterschritten (N, Befund 5).
+* **Term:** `SAB1*/NG1`: umgeschaltet wird erst, wenn der Treiber aus ist.
+* **Beleg:** N: 0 von 800 Würfen.
+
+## Zusammenspiel in U601
+
+Am Ende eines Zugriffs gilt die Reihenfolge (Pfeil = "danach"):
+
+* Lesen: `/RD` -> `NG1` aus -> `NIORD` aus; beim ersten Byte eines Worts außerdem `LH` -> `SAB1` -> `NIORD` aus.
+* Schreiben: `NIOSTB` -> `NIOWR` aus -> `NG1`, `NG2` aus -> `SAB1` aus.
+
+`NG1` hängt nicht von `NIORD` ab, es gibt also keinen Kreis.  Wer einen dieser Terme ändert, prüft alle vier.
+
+## Prüfen nach einer Änderung
+
+```
+python3 -m pytest -q tests/test_em1024mmu_gal.py                                  # Logik, Selbsthaltung, Doku-Kennungen
+python3 -I tools/em1024/laufzeit.py --leitungen em1024mmu/kicad/layout170/leitungen.json
+python3 -I tools/em1024/cpp.py                                                    # Netzmodell neu erzeugen, dann a5120emu bauen
+ctest --test-dir build -R EmNetz                                                  # in a5120emu
+```
+
+Danach CP/A von der IDE-Platte mit Kontrolllesen, bei Änderungen außerhalb von U601 auch MUTOS (`schattenboot.py --zeit ...`).

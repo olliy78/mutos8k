@@ -6,6 +6,7 @@ The reference functions are written from k1520emu core/cards/em/em.cpp and the o
 import itertools
 import pathlib
 import random
+import re
 import sys
 
 import pytest
@@ -598,6 +599,13 @@ def test_gide_read_never_turns_the_646_against_the_disk(port):
     assert r[pin["NG1"]][0] and not r[pin["NIORD"]][0], "NG1 ends with /RD, NIORD still waits for it"
     v.update({pin["NG1"]: True, pin["SAB1"]: port == 0xD8})
     assert g.comb(v, g.regs())[pin["NIORD"]][0]
+
+
+def test_timing_terms_are_documented():
+    """Terms that exist only for the timing carry [Zn] in the source; each needs a section in gal_zeitterme.md, and the reverse."""
+    src = {k for p in gal.GAL.glob("*.pld") for k in re.findall(r"\[(Z\d+)\]", p.read_text(encoding="ascii"))}
+    doc = (gal.GAL.parent / "doc" / "gal_zeitterme.md").read_text(encoding="utf-8")
+    assert src and src == set(re.findall(r"^## (Z\d+):", doc, re.M)) == set(re.findall(r"^\| (Z\d+) \|", doc, re.M))
 
 
 def test_gide_stored_byte_stays_selected_until_the_driver_is_off():
