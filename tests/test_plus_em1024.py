@@ -199,6 +199,41 @@ def test_gast_prozesse(tmp_path):
     assert "children 10 good 10" in t, t
 
 
+def mapper_soll(seiten):
+    """all 512 entries of context 0 after mapinit: (I/D, segment, page) -> (physical page, V, W, X); seiten = text pages"""
+    soll = {}
+    for i in "ID":
+        for s in range(16):
+            for p in range(16):
+                if s == 15:
+                    e = (0, 0, 0, 0)                                        # the kernel text is reachable only as (I, 0)
+                elif s:
+                    e = (s * 16 + p, 1, 1, 0)
+                elif i == "D":
+                    e = (p, 1, 1, 0)                                        # plan 68 K0: system data 1:1
+                else:
+                    e = (0xF0 + p, 1, 0, 0) if p < seiten else (0, 0, 0, 0)
+                soll[i, s, p] = e
+    return soll
+
+
+@gast
+def test_gast_mappertabelle(tmp_path, monkeypatch):
+    """plan 68 K0: the table of context 0 of the running kernel, all 512 entries"""
+    _need()
+    d = _kern(tmp_path, "em1024")
+    haken = tmp_path / "haken.dbg"
+    haken.write_text('keys r\ngscreen "login:" 600000000\ng 3000000\ndev emmap 0 all\nq\n')
+    monkeypatch.setenv("MUTOS_CPA_HOOK", str(haken))
+    _, _, log = _lauf(tmp_path, os.path.join(d, "mutos_1216"), ["sync"], [])
+    ist = {(m[1], int(m[2]), int(m[3], 16)): (int(m[4], 16), int(m[5]), int(m[6]), int(m[7]))
+           for m in re.finditer(r"(?m)^ *([ID]) seg +(\d+) off ([0-9A-F])000 -> Seite ([0-9A-F]{2}) .*V=(\d) W=(\d) X=(\d)", log)}
+    assert len(ist) == 512, log[-3000:]
+    soll = mapper_soll((mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12)
+    falsch = {k: (ist[k], soll[k]) for k in soll if ist[k] != soll[k]}
+    assert not falsch, "%d entries differ (is, should): %r" % (len(falsch), sorted(falsch.items())[:20])
+
+
 @gast
 def test_gast_nur_vier(tmp_path):
     """control: with four u slots in newproc() the processes of the segments 4.. are lost"""
