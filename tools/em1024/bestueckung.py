@@ -215,7 +215,7 @@ class Aufgabe:
                 board.parts[r].nets.update(ch)
         self.board, self.tiefe = board, tiefe
         self.items, self.links, self.att = [], [], {}   # items: (ref, kind, box, x, y, rot, turncost, [(ref, pin, x, y)])
-        caps, fps = abblock(board), {r: footprint(p.typ.fp, fpdir) for r, p in board.parts.items()}
+        caps, fps = abblock(board), {r: footprint(p.fp, fpdir) for r, p in board.parts.items()}
         loose = set()
         for r, p in board.parts.items():
             if p.typ.name == "C" and not any(r in v for v in caps.values()):

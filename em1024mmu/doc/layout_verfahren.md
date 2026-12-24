@@ -34,7 +34,7 @@ Von Hand verschoben oder verlegt wurde nichts.  Das letzte Wort hatte immer der 
 | Spannungsabfall, Kondensatorwege | `layout/messen.py`, Ströme in `layout/strom.py` | eigen |
 | Platine gegen Netzliste | `layout/abgleich.py` | eigen |
 | Leitungslängen | `layout/laengen.py` | eigen |
-| Regelprüfung, ERC | KiCad 9 (`kicad-cli`) | fremd |
+| Regelprüfung, ERC | KiCad 10 (`kicad-cli`), bis 2026-12-23 KiCad 9 | fremd |
 | Pintausche zurück in die Schaltung | `tools/em1024/tausch.py` | eigen |
 | Schaltplan, Emulatormodell, Laufzeiten | `schaltplan.py`, `cpp.py`, `laufzeit.py` in `tools/em1024/` | eigen |
 
@@ -193,13 +193,13 @@ Durchkontaktierungen und dünne Masseanbindungen.
 |---|---|
 | offene Verbindungen, Abstandsfehler | 0 / 0 |
 | Lötaugen, die von der Netzliste abweichen | 0 |
-| Durchkontaktierungen | 1479, davon 949 nur zum Verbinden der Masseflächen |
-| dünne Masseanbindungen | 17 |
+| Durchkontaktierungen | 2011, davon 1460 an Masse, die meisten nur zum Verbinden der Masseflächen |
+| dünne Masseanbindungen | 18 |
 | größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 12 mV |
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
-| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 98 mm (C742), mit den Drahtbrücken W402 und W403 |
-| Signalleitungen | 27,6 m in 308 Netzen, längste `M8` mit 477 mm |
-| Laufzeiten mit echten Längen | 54 Prüfungen, keine negativ; knappste `K-INTA` mit 5,4 ns |
+| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 93 mm (C712), mit den Drahtbrücken W402 und W403 |
+| Signalleitungen | 27,6 m in 309 Netzen, längste `M8` mit 477 mm |
+| Laufzeiten mit echten Längen | 56 Prüfungen, keine negativ; knappste `K-INTA` mit 5,4 ns |
 
 `K-INTA` (Interruptvektor der PIO) stand zuerst bei 0,4 ns: gerechnet war mit Datenblattwerten für 50 pF Last, das Datenblatt der U855D gilt aber für 100 pF.  Die Norm lässt der ganzen Karte 365 ns, die PIO allein
 braucht bis zu 350; mehr als 15 ns Reserve kann keine K1520-Karte mit U855D haben.

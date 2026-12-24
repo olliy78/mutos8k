@@ -57,6 +57,7 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Widerstand 33 Ohm, IDE-Datenleitungen (oder zwei DIP-16-Netze) | I | 16 |
 | Widerstand 1 kOhm (IORDY nach 5 V), 5,6 kOhm (DMARQ nach Masse) | I | je 1 |
 | Widerstand 10 kOhm (IDE D7 nach Masse, `/DMACK` nach 5 V) | I | 2 |
+| Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse), RM 7,62 mm | K | 2 |
 | Widerstand 33 Ohm, Taktleitung | Z | 1 |
 | Schottky-Diode BAT43 o. ä., Umschaltung RTC-Versorgung | I | 2 |
 | Batterie CR2032 mit Halter, bedrahtet, **liegend** (Kartenhöhe) | I | je 1 |

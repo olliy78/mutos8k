@@ -52,9 +52,11 @@ class _Ide(dict):
 
 
 def klasse(log):
-    """Sim that records; the PIO, which Sim only knows as an output latch, is set up with control words."""
+    """Sim that records; the PIO is set up with control words."""
 
     class Rec(NameSim):
+        pio_control = True
+
         def __init__(self, board=None, mode="mode", mdi_crossed=False):
             self.log, self.innen, self.pio_fertig = log, True, False
             self.alt = None

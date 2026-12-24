@@ -45,6 +45,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 10 | 3 | 1 k | METALL 1,00K | 0,08 | 0,80 | C |
 | 10 | 3 | 5,6 k | METALL 5,60K | 0,08 | 0,80 | C |
 | 10 | 6 | 10 k | METALL 10,0K | 0,08 | 0,80 | C |
+| 10 | 6 | 22 k | METALL 22,0K | 0,08 | 0,80 | C |
 | 10 | 3 | 470 Ω | METALL 470 | 0,08 | 0,80 | C |
 | 15 | 12 | Elko 47 µF / 25 V, radial, RM 2,5, D 6,3 (auch für die 16-V-Stellen) | RAD 47/25 | 0,10 | 1,50 | C |
 | 8 | 6 | BAT43 DO-35 | [4851](https://www.reichelt.de/de/de/shop/produkt/-4851) | 0,05 | 0,40 | A |

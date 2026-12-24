@@ -10,7 +10,7 @@ das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und di
 * [`doc/bom.md`](doc/bom.md) -- Bauteile mit Preisen und Lieferanten
 * `gal/*.pld` -- Quellen der acht GALs (GALasm-Format; MODE in zwei Fassungen); `python3 -I tools/em1024/gal.py bauen --variante voll|z8001|em256|gide|ram` erzeugt die `.jed` nach `gal/jed/VARIANTE/`, Prüfung `tests/test_em1024mmu_gal.py`
 * `schaltung/em1024mmu.net` -- **die Schaltung**: Netzliste im KiCad-Format, hier wird geändert; `schaltung/anordnung.json` -- Plätze der Bausteine im Schaltplan
-* [`kicad/`](kicad/README.md) -- Schaltplan (KiCad 9), daraus erzeugt von `tools/em1024/schaltplan.py`, Prüfung `tests/test_em1024mmu_schaltplan.py`, `tests/test_em1024mmu_zeichnung.py`
+* [`kicad/`](kicad/README.md) -- Schaltplan (KiCad 10), daraus erzeugt von `tools/em1024/schaltplan.py`, Prüfung `tests/test_em1024mmu_schaltplan.py`, `tests/test_em1024mmu_zeichnung.py`
 * [`kicad/layout170/`](kicad/layout170/README.md) -- die Platine 215 x 170 mm; [`doc/layout_verfahren.md`](doc/layout_verfahren.md) -- Werkzeuge und Verfahren vom Schaltplan zur Platine
 * [`doc/mmu_studie.md`](doc/mmu_studie.md) -- Studie
 * [`doc/em1024_schaltung.md`](doc/em1024_schaltung.md) -- Schaltung
