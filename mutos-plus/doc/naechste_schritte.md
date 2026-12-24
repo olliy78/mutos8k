@@ -47,6 +47,9 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
+**Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  Naechstes Paket **K0** (`mapinit`), daneben F1 (`E810`).
+Die Hardwareaenderung (M0) macht ein anderer Agent nach `em1024mmu/doc/segsel_systemdaten.md`; sie darf erst **nach K0** auf `main`.
+
 1. Vorschlag nach Plan 61: Programme mit getrenntem Code und Daten auf der EM1024 (`em1024mmu/doc/mmu_studie.md` 5.5a, §6), eigener Plan noetig.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).

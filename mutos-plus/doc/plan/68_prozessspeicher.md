@@ -1,0 +1,176 @@
+# Plan 68: Speicher fuer Anwendungsprogramme (Seiten, getrennter und geteilter Text, Overlays)
+
+**Stand 2026-12-24: Konzept angenommen (Entscheidungen §10), noch nichts umgesetzt.**  Plan 61 ist abgeschlossen.  Gilt nur fuer `mutos-plus`, der Speicherumbau nur fuer den EM1024-Kernel.
+Aussagen sind *gemessen*, *gelesen* (Fundstelle), *gerechnet*, *abgeleitet* oder *Annahme*.  Grundlage ist `em1024mmu/doc/mmu_studie.md` (dort §0: Ziel E811 plus bedarfsgenaue Belegung, 4-KB-Seiten).
+2.11BSD-Quellen gelesen am 2026-12-24 im Spiegel `github.com/RetroBSD/2.11BSD` (nicht eingecheckt).
+
+## 1. Ziele und Kurzfassung
+
+| Ziel | Weg | Vorbild |
+|---|---|---|
+| Z1 nur belegen, was gebraucht wird | 4-KB-Seiten; u-Bereich, Daten und Stapel als drei getrennte Stuecke | V7 `expand`/`estabur`/`sureg`; drei Stuecke wie 2.11BSD (`p_addr`, `p_daddr`, `p_saddr`) |
+| Z2 Programm und Daten trennen (`vi`) | Kopf `E811`: 64 KB Text + 64 KB Daten/Stapel | V7 `411`, `cc -i` |
+| Z3 Text teilen | Texttabelle; dazu Kopf `E810` (Text schreibgeschuetzt, gemeinsamer Adressraum) | V7 `text.c`, `410` |
+| Z4 Overlays (`vi`, `hack`, NetHack, Pascal) | Kopf `E831`: Grundteil + bis 15 Overlays, alle im Speicher, Wechsel = Seiteneintraege umschreiben | 2.9/2.11BSD `431`, `ld -Z/-Y` |
+
+**Kern der Empfehlung:** eine kleine Aenderung im GAL SEGSEL (§3).  Danach laufen auch die Datenzugriffe des Kernels durch den Mapper.  Der Kernel wird dadurch einfacher statt
+komplizierter: `fubyte`..`copyout` bleiben, wie sie sind, und der Prozesswechsel kopiert nichts mehr.  Danach kommt im Wesentlichen der V7-Code zurueck, der beim Portieren zu Stumpfen wurde.
+
+Alte Programme (`E807`) laufen unveraendert weiter und profitieren sofort von Z1.
+
+## 2. Ausgangslage
+
+* **Ein Prozess = 64 KB**, hoechstens 14 im Kern.  `fork` kopiert 64 KB, `exec` loescht 64 KB, ein Wechsel kopiert den u-Bereich hin und zurueck (`newproc`, `getxfile`, `_resume`; *gelesen*).
+  *Gerechnet* mit 11 + 9n Takten fuer `LDIR` (Emulator, `test_z8000.cpp` `LdirKopiertUndTakte`) bei 4 MHz: 74 ms je `fork`, 74 ms je `exec`, 2,3 ms je `resume`; `swtch` geht ueber Prozess 0,
+  also **zwei** `resume` = 4,6 ms je Prozesswechsel.
+* **Wirklicher Bedarf** (*gemessen* an den a.out-Koepfen von 47 Programmen der Originaldisketten, Host): mit 4-KB-Seiten, 1 Seite u und 2 Seiten Stapel braucht ein `E807`-Programm im
+  Median **5 Seiten = 20 KB**, im Mittel 7 (28 KB), hoechstens 17 (`as`).  Der Heap (`sbrk`) ist darin nicht enthalten.
+* **Platz:** 1 MB = 256 Seiten, minus 16 (Kerneldaten) minus 9 (Kerneltext) = **231 Seiten**.  Das sind *gerechnet* rund 46 Median-Prozesse statt 14; `NPROC` ist 50.
+* **Geteilter Text** (*gerechnet*, ohne Heap): 8 x `sh` 512 KB heute -> 256 KB mit Seiten -> 148 KB mit geteiltem Text; 4 x `c1` 256 -> 208 -> 112 KB.
+* **V7-Code ist da:** `original/unix-v7/usr/sys/sys/{text,ureg,slp,sig}.c`; die Rufe stehen in den Kernelquellen noch unter `#ifndef PLUSCFG` (`xalloc`, `xfree`, `xccdec`, `sureg`, `expand`, `grow`).
+* **Werkzeuge:** `ld -i` erzeugt `E811` (*gemessen*, `exp_ldi`); `-n` (`410`) fehlt in unserem `ld` (`ld.c:33`), Overlays ebenso.
+
+## 3. Wie erreicht der Kernel den Benutzerspeicher?
+
+Heute gehen Datenzugriffe des Kernels am Mapper vorbei auf physische Segmente.  Solange ein Prozess genau ein Segment ist, reicht das.  Mit verstreuten Seiten nicht mehr.
+
+| | A: Uebersetzung in Software (verworfen) | **B: SEGSEL-Term erweitern (entschieden)** |
+|---|---|---|
+| Hardware | keine Aenderung | nur GAL-Inhalt, Platine und Netzliste gleich |
+| `fubyte`..`copyout` | Adresse je Seite umrechnen, Seitengrenzen, Schutz von Hand pruefen | unveraendert, festes Segment 1 |
+| Schutz gegen falsche Zeiger im Systemaufruf | Kernelcode | Mapper (`V`/`W`) wie im Normalbetrieb |
+| u-Bereich | weiter kopieren | einblenden: 1 Tabelleneintrag statt 1 KB hin und zurueck |
+| Preis | langsamer bei jedem Zeichen | Emulator, EMTEST und GAL-Tests nachziehen (wie T1/T2 in Plan 61) |
+
+Bei `MAPEN` wird **jeder** Speicherzugriff des U8001 abgebildet, ausser dem Tabellenfenster (SN6).  `MAPEN` = 0 und das U880-Fenster bleiben wie bisher.
+**Sollverhalten, Gleichungsvorschlag, Timing und Abnahme: `em1024mmu/doc/segsel_systemdaten.md`.**  Hardware, Laufzeitsimulation und Emulator macht ein eigener Agent (Projektinhaber 2026-12-24).
+Fuer den Kernel heisst das: `mapinit` traegt (D, Segment 0) heute als ungueltig ein und muss es **vorher** 1:1 eintragen (K0), sonst laeuft er mit dem neuen SEGSEL nicht mehr an.
+
+**Belegung der Segmentnummern** (nur Abbildung, gilt je Prozess):
+
+| Segment | Befehle | Daten |
+|---|---|---|
+| 0 (Kernel) | Kerneltext in physisch 15 | Seiten 0..E 1:1, **Seite F = u-Seite des laufenden Prozesses** |
+| 1 (Benutzer, `usegm` fest 0100H) | Text des Prozesses | Daten, BSS, Stapel |
+| 2 | -- | Text des Prozesses als Daten: Laden bei `exec`, `ptrace`, `fuiword` |
+| 3, 4 | -- | Kopierfenster fuer `copyseg`, `clearseg`, `/dev/mem` |
+| uebrige | ungueltig | ungueltig |
+
+* **u-Seite:** `u` bleibt bei FC00H.  F000H..FBFFH ist im EM1024-Kernel frei (Plan 61 §2.3) und gehoert dann je Prozess: Seitenprototyp (V7 `u_uisa`/`u_uisd`), Overlaytabelle, Reserve fuer den Kernelstapel.
+  Preis 4 KB statt 1 KB je Prozess; dafuer entfallen die 15 Slots, **15 KB in Segment 0 werden frei** (Reserve heute 2 850 B).
+* **Ein Kontext, bei jedem Wechsel nachgeladen** (V7 `sureg`): hoechstens 32 Benutzereintraege und die u-Seite.  Die uebrigen 15 Kontexte koennen spaeter als Zwischenspeicher dienen; erst messen.
+
+## 4. Wie wird der Speicher zugeteilt?
+
+| | Vorteil | Nachteil |
+|---|---|---|
+| a) ein zusammenhaengendes Stueck (V7) | V7-Text fast woertlich | jedes Wachsen verschiebt oder kopiert alles, Verschnitt |
+| **b) drei Stuecke u / Daten / Stapel, dazu Text (2.11BSD), gewaehlt** | kleine Stuecke passen in Luecken; Wachsen kopiert nur das betroffene Stueck; Roh-E/A bleibt am Stueck | groessere `coremap` (heute 25 Eintraege, *Vorschlag* 100 = 400 B) |
+| c) beliebige Seiten mit Seitenliste | kein Verschnitt, nie kopieren | Roh-E/A und Swap zerfallen in Einzelauftraege (auf Diskette teuer), am weitesten weg von V7/2BSD |
+
+Zu b:
+* Einheit bleibt der Klick (256 B), `p_addr` bleibt `Segment << 8 | Offset >> 8`; zugeteilt werden Vielfache von 16 Klicks.
+* `expand(neu, S_DATA|S_STACK)` wie 2.11BSD (`vm_proc.c`, *gelesen*).  Ergaenzung: ist der Speicher dahinter frei, an Ort und Stelle wachsen.
+* **Swap:** wie heute nur das Benutzte (u 1 KB, Daten, Stapel ab SP), je Stueck ein Aufruf.  4-KB-Auftraege auf Seitengrenzen kreuzen nie ein 64-KB-Segment.
+* **Roh-E/A:** `physio` kann mit krummer Pufferadresse ein physisches 64-KB-Segment kreuzen; die U880-Seite laeuft dann im selben Segment um (*gelesen*, `SEITE_ABBILDEN`).
+  Loesung im Kernel: Auftrag teilen, den betroffenen Sektor ueber einen Systempuffer.  Eigener Test.
+
+### 4.1 Stapel
+
+Der Z8001 kann einen abgebrochenen Befehl nicht wiederholen, V7-`grow` nach einem Fehlzugriff geht also nicht.  Dafuer hat der Mapper die Warnzone (`X`): der Zugriff gelingt **und** meldet sich.
+
+* Start: Argumente + 2 Seiten, die unterste mit `X`.  Beruehrt das Programm sie, legt `grow()` Seiten darunter an.
+* **Grenze:** ein Stapelrahmen ueber 4 KB kann die Warnseite ueberspringen; das gibt `SIGSEGV`.  *Gemessen* an den 47 Programmen: groesster Rahmen 3 402 B (`as`), keiner darueber
+  (Suche nach `sub r15,#n`).  Neue Programme vorher ebenso pruefen; Ausweg: Mindeststapel als Zahl im Programmkopf.
+* Eine Warnung bei einem Kernelzugriff (`copyout` auf den Stapel) darf nicht als Fehler gelten: Trap-Eingang liest das Fehlerwort und unterscheidet Warnung und Verstoss.
+* Nebenwirkung: Zugriffe in die Luecke zwischen Daten und Stapel ergeben `SIGSEGV` statt stiller Zerstoerung.  Das kann bisher verborgene Programmfehler sichtbar machen.
+
+## 5. Programmformate
+
+| Kopf | Bindung | Text | EM256-Kernel | wofuer |
+|---|---|---|---|---|
+| `E807` | wie heute | nicht geteilt, beschreibbar | ja | kleine Einzelprogramme |
+| **`E810`** | `ld -n` (neu) | geteilt, schreibgeschuetzt; Daten ab naechster 4-KB-Grenze | **ja**, wenn `ld` den Text in der Datei auffuellt: dann ist es dort ein gewoehnliches Programm | `sh`, `make`, `ed`, Compilerdurchgaenge |
+| `E811` | `ld -i` | geteilt, eigener Raum | nein, `ENOEXEC` | `vi`, `yacc`/`lex` in voller Groesse |
+| `E831` | `ld -i -Z .. -Y` (neu) | geteilt, mit Overlays | nein | `hack`, Pascal, `csh` |
+
+* **Warum `E810`:** dieselbe Diskette soll auf beiden Karten laufen.  Preis: hoechstens 4 KB mehr Datei und Adressraum,
+  eine zusaetzliche Kopfkennung im EM256-Kernel.  Er ist danach nicht mehr bytegleich `plus-p6`; das ist frei, `plus-p6` wurde nie ausgeliefert (Projektinhaber 2026-12-24).
+* `430` (Overlays ohne Trennung) entfaellt: wer den Mapper hat, hat auch die Trennung.  `405` (Text tauschen) wird nicht gebraucht.
+* `E811` setzt voraus, dass kein Programm Daten aus dem Textabschnitt liest.  Der Compiler legt Sprungtabellen in Daten ab (*gelesen*, `mmu_studie.md` 5.2); **die Assemblerteile von `libc`/`libm` sind durchzusehen.**
+
+## 6. Geteilter Text
+
+* V7 `text.c` zurueckholen: Tabelle `text[NTEXT]` (*Vorschlag* 24 x 12 B), `ITEXT`/`ETXTBSY`, Sticky-Bit, `xumount`, `xrele`.  Der Text liegt getrennt von Daten in `coremap` und Swap.
+* **Abweichung von V7 (Vorschlag):** Swapplatz fuer Text erst belegen, wenn der Text wirklich ausgelagert wird.  V7 und 2.11BSD belegen ihn schon bei `exec`
+  (*gelesen*); bei nur 244 Bloecken Swap auf der Diskette waere das spuerbar.
+* **Spaeter moeglich:** unbenutzte Texte als Vorrat im Speicher halten, bis der Platz gebraucht wird (2.10/2.11BSD, LRU-Liste).  Ein zweites `ls` oder `cc` liest dann nichts von der Platte.
+  Mit 924 KB lohnt sich das wahrscheinlich sehr (*Annahme*), deshalb als eigenes Paket nach der ersten Messung.
+* `fork` kopiert danach nur noch u, Daten und Stapel.  `vfork` ist dadurch nicht noetig; BSD-Programme bekommen es als anderen Namen fuer `fork`.
+
+## 7. Overlays
+
+**2.11BSD** (*gelesen*, `csv.s`, `ld.c`, `vm_text.c`, `mch_trap.s`): alle Overlays liegen im geteilten Text; `ld` legt fuer jede Overlay-Funktion einen Sprungvorsatz im Grundteil an; dieser ruft `ovhndlr`,
+das per `emt` umschaltet.  Die alte Overlaynummer steht als Zusatzwort im Stapelrahmen, `cret` schaltet zurueck.  Der Quelltext nennt selbst ein Problem: ein Signal zwischen `emt` und dem Merken
+der Nummer fuehrt ins falsche Overlay, "a tenable solution has yet to be found".
+
+**Vorschlag fuer MUTOS:** gleiche Bedienung (`ld -Z`, `-Y`, hoechstens 15 Overlays), zwei Unterschiede:
+1. **Der Kernel fuehrt die Nummer** (`u_curov`).  `sc #80H` mit neuer Nummer in r0 schaltet um und liefert die alte.  `sendsig` legt sie mit ab, `sigret` stellt sie wieder her (MUTOS hat den Aufruf
+   `sigret`, V7 nicht).  Damit gibt es die Luecke von 2BSD nicht.
+2. **Rueckkehradresse und alte Nummer auf einem kleinen Nebenstapel** statt im Rahmen.  Argumente und lokale Variablen behalten ihre Lage; **Compiler, `csv`/`cret` und fertige Objekte bleiben unveraendert.**
+   Preis: eigene Fassung von `longjmp` (baut den Nebenstapel bis zum Ziel-SP ab) und eine Tiefengrenze mit Pruefung.
+
+* `ld`: Bezuege von aussen **und Funktionszeiger** gehen immer ueber den Vorsatz, nur ein `call` innerhalb desselben Overlays direkt.
+* Umschalten: schneller Weg in `low.s`, je 4 KB Overlay ein Tabellenwort.  Rund 50 us (*Annahme*, zu messen), kein Plattenzugriff.
+* Groesse: Text virtuell 64 KB, wirklich Grundteil + Summe der Overlays.
+
+| Programm | Overlays | Einschaetzung |
+|---|---|---|
+| `ex`/`vi` 3.7 | 2 (mit `-i`, *gelesen* im Makefile) | Text ohne Overlays *voraussichtlich* 66 bis 72 KB (`codegroesse_z8000_pdp11.md`): **`E811` allein reicht wahrscheinlich nicht**, mit Overlays sicher |
+| `hack` (2.11BSD) | 5 zu je 24 KB, Grundteil 40 KB (*gelesen* im Makefile) = bis 160 KB Text | machbar |
+| Pascal `pi` | 6 | machbar |
+| NetHack bis 2.3e | zu ermitteln | lief nach Angabe des Projektinhabers auf der PDP-11 (hier nicht an einer Quelle belegt), also **moegliches Ziel**.  Zuerst Groessenprobe: Overlays helfen nur beim Code, Daten samt C-Zeichenketten muessen in 64 KB passen; sonst Texte in Dateien (`mkstr`/`xstr`, wie bei `ex`) |
+
+NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich fuer die Auslegung ist, dass 15 Overlays und rund 160 KB Text (`hack`) sicher gehen.
+
+## 8. Arbeitspakete
+
+| AP | Inhalt | Abnahme |
+|---|---|---|
+| **K0** | `mapinit` traegt (D, Segment 0) 1:1 mit V und W ein, alle 16 Seiten.  Wirkungslos mit dem alten SEGSEL, noetig fuer den neuen; **deshalb zuerst und vor M0 auf `main`** | Test ueber die Tabelleneintraege; kregress Stufe 1 und 2 mit `--referenz em1024` |
+| **M0** | **Anderer Agent:** SEGSEL, Laufzeitsimulation und -optimierung, GAL-Tests, EMTEST, Emulator, Netzmodell | `segsel_systemdaten.md` Abschnitt 8; danach kregress Stufe 1 fuer beide Kernel auf dem neuen Emulator |
+| **F1** | `E810`: `ld -n`, Annahme im **EM256- und EM1024-Kernel** (dort zunaechst als gewoehnliches Programm, noch nicht geteilt), `adb`, `size`, `nm`, `strip`, `file`.  Haengt nicht an M0 | dasselbe `E810`-Programm laeuft auf beiden Kerneln; Gegenprobe alter Kernel `ENOEXEC`; kregress Stufe 2 fuer beide, Bau mit `--diskette` bytegleich zum Plattenbau |
+| **M1** | Benutzer fest in Segment 1, u-Seite eingeblendet, `resume`/`sureg` neu, Slots weg.  Weiter 64 KB je Prozess | kregress Stufe 2; Prozesswechsel und L4 gemessen; EM256-Kernel bytegleich zum Stand nach F1 |
+| **M2** | Drei Stuecke, `estabur`, `expand`, `sbreak`, `grow` mit Warnzone, Swap, `newproc`, `physio`, `core`; `ps`/`pstat` | neue Gasttests: Zugriff in die Luecke -> `SIGSEGV`, Rekursion laesst den Stapel wachsen, Roh-E/A ueber die Segmentgrenze, > 30 Prozesse im Kern; Gegenproben rot; Messmatrix wie Plan 61 T7 |
+| **M3** | `text.c` (geteilter Text fuer `E810` und `E811`), `E811` im `exec`, Durchsicht `libc`/`libm`, `ptrace`, `adb` fuer getrennte Raeume | `-i`-Programm mit 47 KB Text und 51 KB Daten (`ldtest` liegt vor); zwei `sh` teilen Text; Schreiben in Text -> Signal; `yacc` MEDIUM |
+| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
+| **M5** | Anwendung: `ex`/`vi`, dann `hack`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
+| **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
+| **M7** | Auslieferung: Programme als `E810` binden (`sh`, `make`, `ed`, Compilerdurchgaenge), Doku, kregress Stufe 3 | wie Plan 61 T8 |
+
+Reihenfolge: K0 -> M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7; F1 jederzeit vor M3, sinnvoll waehrend M0 laeuft.  Ein Commit je AP.
+Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3.  Jedes Paket ist fuer sich auslieferbar.
+
+## 9. Risiken
+
+* **Alle Kerneldaten laufen durch den Mapper:** ein falscher Eintrag trifft den Kernel selbst.  Deshalb K0, M0 und M1 ohne sonstige Aenderung.
+* **`SEGT` mitten in `LDIR`** (Warnzone bei `copyout`): im Emulator modelliert, der Befehl laeuft nach dem `iret` weiter (*gelesen*, `test_z8000.cpp` `Z8000Segt`).  Auf echter Hardware unbewiesen, die Karte ist nicht gebaut.
+* **Verborgene Programmfehler** werden sichtbar (§4.1); alle Programme der Disketten einmal unter M2 laufen lassen.
+* **Swap** bleibt klein (Diskette 244 Bloecke, Platte 2 048 = 1 MB): mehr Prozesse im Kern entlasten ihn, ersetzen ihn aber nicht.
+* **Zwei Kernel laufen weiter auseinander:** neuer Speichercode nur unter `-DEM1024`; nach F1 dient der dann festgelegte EM256-Kernel als neuer Waechterstand fuer die Bytegleichheit (statt `plus-p6`).
+* **Kernelgroesse:** *Annahme* 3 bis 4 KB mehr Text.  Platz ist da: 28 KB in Segment 15, 15 KB frei gewordene Slots; Reserve bei jedem Bau pruefen.
+
+## 10. Entscheidungen
+
+1. **Projektinhaber 2026-12-24:** SEGSEL darf geaendert werden; Umsetzung samt Laufzeitsimulation durch einen anderen Agenten nach `segsel_systemdaten.md`.
+2. **Projektinhaber 2026-12-24:** `E810` als gemeinsames Format fuer beide Karten wird umgesetzt, der EM256-Kernel darf sich dafuer aendern.
+3. **Projektinhaber 2026-12-24:** NetHack war ein Beispiel fuer viele Overlays; bis 2.3e moegliches Ziel.
+4. **Vorgeschlagen, kein Einwand:** drei Stuecke wie 2.11BSD (§4), Overlays mit Nebenstapel ohne Compileraenderung (§7).
+
+## 11. Stand
+
+| AP | Stand | Datum | Commit |
+|---|---|---|---|
+| K0 | offen, **naechstes Paket** | | |
+| M0 | beauftragt wird getrennt, wartet mit dem Merge auf K0 | | |
+| F1, M1 bis M7 | offen | | |
