@@ -188,7 +188,9 @@ Zwei 74HCT646 in DIP-24 aus Restbestand (Entscheidung 2026-12-22: keine SMD-Baut
 Unbenutzte Takteingänge an Masse.  Gegenüber dem Entwurf vom 2026-12-18 geändert:
 * **Takt = `LH` steigend** (Ende des ersten Zugriffs auf D8H), ein eigenes `CLK646` entfällt.
 * **`DIR` von #1 an `NIORD` statt `/RD`:** `/RD` endet rechnerisch rund 45 ns früher, der Baustein hätte am Ende jedes Lesezugriffs kurz gegen die Platte getrieben.
+  Seit 2026-12-24 endet `NIORD` außerdem erst nach `NG1`; vorher blieben davon bei Registerzugriffen bis 16 ns.
 * **`SAB1` statt `LH`:** ein Task-File-Schreiben nach einer ungeraden Zahl von Datenzugriffen hätte sonst das gemerkte Byte statt des neuen Werts zur Platte geschickt.
+  Seit 2026-12-24 hält sich `SAB1`, bis `NG1` weg ist; vorher konnte U602 noch bei offenem Treiber auf das falsche Byte umschalten.
 
 Ausweichlösung ohne 646, falls keine zu bekommen sind: 74ABT245, 2 x 74HCT574, 74HCT244 (zwei Gehäuse mehr, anderes GAL-Programm; war am 2026-12-22 simuliert).
 

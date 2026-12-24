@@ -237,7 +237,7 @@ def umbasieren(name, text, basen):
         hi = range(7, 3, -1)
         def halten(x):
             return " + ".join(("/" if x >> i & 1 else "") + f"AB{i}*LH" for i in hi)
-        if text.count(_muster(BASEN["gide"], hi)) != 25 or text.count(halten(BASEN["gide"])) != 1:
+        if text.count(_muster(BASEN["gide"], hi)) != 30 or text.count(halten(BASEN["gide"])) != 1:
             raise Error("gide: address patterns not found")
         text = text.replace(_muster(BASEN["gide"], hi), _muster(b["gide"], hi)).replace(halten(BASEN["gide"]), halten(b["gide"]))
     return text

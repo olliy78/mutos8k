@@ -569,17 +569,49 @@ def test_gide_words_and_task_file():
 
 
 def test_gide_read_strobe_outlasts_the_capture_edge():
-    """After the strobe NIORD stays low until LH has risen; after that it ends."""
+    """After the strobe NIORD stays low until LH has risen and SAB1 has followed; after that it ends."""
     g = gal.lade("gide")
     pin = g.pin
     v = {p: False for p in range(1, 25)}
     v.update({pin[f"AB{i}"]: bool(0xD8 >> i & 1) for i in range(8)})
-    v.update({pin["NIOSTB"]: True, pin["NRD"]: True, pin["NWR"]: True, pin["LH"]: False, pin["NIORD"]: False})
+    v.update({pin["NIOSTB"]: True, pin["NRD"]: True, pin["NWR"]: True, pin["LH"]: False, pin["NIORD"]: False, pin["NG1"]: True, pin["SAB1"]: False})
     assert not g.comb(v, g.regs())[pin["NIORD"]][0]
     v[pin["LH"]] = True
+    r = g.comb(v, g.regs())
+    assert not r[pin["NIORD"]][0] and r[pin["SAB1"]][0]
+    v[pin["SAB1"]] = True
     assert g.comb(v, g.regs())[pin["NIORD"]][0]
-    v.update({pin["LH"]: False, pin["NIORD"]: True})
+    v.update({pin["LH"]: False, pin["SAB1"]: False, pin["NIORD"]: True})
     assert g.comb(v, g.regs())[pin["NIORD"]][0], "does not start without a strobe"
+
+
+@pytest.mark.parametrize("port", (0xD6, 0xD7, 0xD8, 0xD9, 0xDC, 0xDF))
+def test_gide_read_never_turns_the_646_against_the_disk(port):
+    """NIORD is DIR of #1 (H = towards the disk): it must stay low while NG1 is low, also when /RD ends before NIOSTB."""
+    g = gal.lade("gide")
+    pin = g.pin
+    v = {p: False for p in range(1, 25)}
+    v.update({pin[f"AB{i}"]: bool(port >> i & 1) for i in range(8)})
+    v.update({pin["NIOSTB"]: False, pin["NRD"]: True, pin["NWR"]: True, pin["LH"]: False, pin["SAB1"]: False, pin["NIOWR"]: True,
+              pin["NIORD"]: False, pin["NG1"]: False})
+    r = g.comb(v, g.regs())
+    assert r[pin["NG1"]][0] and not r[pin["NIORD"]][0], "NG1 ends with /RD, NIORD still waits for it"
+    v.update({pin["NG1"]: True, pin["SAB1"]: port == 0xD8})
+    assert g.comb(v, g.regs())[pin["NIORD"]][0]
+
+
+def test_gide_stored_byte_stays_selected_until_the_driver_is_off():
+    """LH falls at the end of the word's write strobe: SAB1 must hold while NG1 is still low, but never start by itself."""
+    g = gal.lade("gide")
+    pin = g.pin
+    v = {p: False for p in range(1, 25)}
+    v.update({pin[f"AB{i}"]: bool(0xD8 >> i & 1) for i in range(8)})
+    v.update({pin["NIOSTB"]: True, pin["NRD"]: True, pin["NWR"]: True, pin["LH"]: False, pin["NG1"]: False, pin["SAB1"]: True})
+    assert g.comb(v, g.regs())[pin["SAB1"]][0], "holds while the 646 drives the disk"
+    v[pin["NG1"]] = True
+    assert not g.comb(v, g.regs())[pin["SAB1"]][0], "ends with the driver"
+    v.update({pin["NG1"]: False, pin["SAB1"]: False})
+    assert not g.comb(v, g.regs())[pin["SAB1"]][0], "task file writes pass directly"
 
 
 @pytest.mark.parametrize("port,enable", ((0xD8, "NG1"), (0xD8, "NG2"), (0xDE, "NG1"), (0xD6, "NG1")))
