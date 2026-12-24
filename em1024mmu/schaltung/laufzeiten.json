@@ -74,9 +74,10 @@
   },
   "RTC": {
    "hersteller": "Epson",
-   "dokument": "RTC-62421/62423 application manual (SIBLING of the RTC-72421)",
-   "stelle": "p.8 switching characteristics, ALE fixed at VDD",
-   "url": "https://www.mikrocontroller.net/attachment/49139/RTC-62421.pdf"
+   "dokument": "RTC-72421/72423 application manual MQ162-01",
+   "stelle": "p.6 read/write mode (ALE used, tPZV at CL=150pF), p.8 ALE fixed at VDD",
+   "url": "https://download.epson.eu/pub/electronics-de/quartz/manual/rtc7242x.pdf",
+   "pf": 150
   },
   "PIO": {
    "hersteller": "veb mikroelektronik",
@@ -93,9 +94,9 @@
   },
   "ATA3": {
    "hersteller": "T13",
-   "dokument": "ATA-3 revision 6",
-   "stelle": "Table 21, PIO mode 0",
-   "url": "https://www.pjrc.com/docs/specs/disk/ata3r6_10.html"
+   "dokument": "ATA-3 X3T13/2008D revision 7b (working draft)",
+   "stelle": "Table 21 register transfer (p.125), Table 22 PIO data transfer (p.127), mode 0",
+   "url": "https://www.scs.stanford.edu/22wi-cs212/pintos/specs/ata-3-std.pdf"
   },
   "TGL": {
    "hersteller": "DDR standard",
@@ -139,6 +140,16 @@
    "h": {
     "wert": 0,
     "quelle": "ATF"
+   },
+   "tw": {
+    "wert": 6,
+    "quelle": "ATF",
+    "notiz": "clock width tWL/tWH min, p.4, -15"
+   },
+   "twr": {
+    "wert": 15,
+    "quelle": "ATF",
+    "notiz": "asynchronous reset width tAW min, p.4, -15"
    }
   },
   "74ABT245": {
@@ -193,6 +204,16 @@
    "h": {
     "wert": 0,
     "quelle": "ACT74"
+   },
+   "tw": {
+    "wert": 5,
+    "quelle": "ACT74",
+    "notiz": "CLK pulse duration min, p.5, -40..85C"
+   },
+   "twr": {
+    "wert": 4.4,
+    "quelle": "ACT74",
+    "notiz": "PRE or CLR low min, p.5, -40..85C"
    }
   },
   "74HCT240": {
@@ -259,6 +280,11 @@
    "h": {
     "wert": 5,
     "quelle": "HCT573"
+   },
+   "tw": {
+    "wert": 25,
+    "quelle": "HCT573",
+    "notiz": "LE high min, p.5, 4.5V, SN74 column"
    }
   },
   "74HCT574": {
@@ -284,6 +310,11 @@
    "h": {
     "wert": 5,
     "quelle": "HCT574"
+   },
+   "tw": {
+    "wert": 20,
+    "quelle": "HCT574",
+    "notiz": "CLK high or low min, p.5, 4.5V, SN74 column"
    }
   },
   "74HCT273": {
@@ -304,6 +335,16 @@
    "h": {
     "wert": 0,
     "quelle": "HCT273"
+   },
+   "tw": {
+    "wert": 25,
+    "quelle": "HCT273",
+    "notiz": "CLK high or low min, p.5, 4.5V, -40..85C"
+   },
+   "twr": {
+    "wert": 20,
+    "quelle": "HCT273",
+    "notiz": "CLR low min, p.5, 4.5V, -40..85C"
    }
   },
   "74HCT646": {
@@ -339,6 +380,11 @@
    "h": {
     "wert": 5,
     "quelle": "HCT646"
+   },
+   "tw": {
+    "wert": 31,
+    "quelle": "HCT646",
+    "notiz": "CPAB/CPBA high or low min, p.7, CD74HCT646, 4.5V, -40..85C"
    }
   },
   "71256SA15": {
@@ -423,33 +469,33 @@
     "min": 0,
     "max": 120,
     "quelle": "RTC",
-    "notiz": "sibling part"
+    "notiz": "tPZV(R-Q) p.6, CL=150pF; no minimum given"
    },
    "er": {
     "min": 0,
-    "max": 45,
+    "max": 70,
     "quelle": "RTC",
-    "notiz": "sibling part"
+    "notiz": "tPVZ(R-Q) p.6"
    },
    "ds": {
-    "wert": 100,
+    "wert": 80,
     "quelle": "RTC",
-    "notiz": "sibling part"
+    "notiz": "tSU(D-W) p.8"
    },
    "dh": {
     "wert": 10,
     "quelle": "RTC",
-    "notiz": "sibling part"
+    "notiz": "tH(W-D) p.8"
    },
    "ar": {
-    "wert": 20,
-    "quelle": "RTC",
-    "notiz": "sibling part"
+    "wert": 50,
+    "quelle": "ANNAHME",
+    "notiz": "tSU(A-W) 50 p.8; the read table there is a misprint (repeats the write table), same value taken for tsu(A-R)"
    },
    "ww": {
     "wert": 120,
     "quelle": "RTC",
-    "notiz": "sibling part"
+    "notiz": "tW(W) p.8"
    }
   },
   "U855": {
@@ -527,6 +573,11 @@
    "h": {
     "wert": 0,
     "quelle": "ACT573"
+   },
+   "tw": {
+    "wert": 4,
+    "quelle": "ACT573",
+    "notiz": "LE high min, p.6, SN74ACT573 column"
    }
   }
  },
@@ -674,13 +725,13 @@
    },
    "t2_reg": {
     "wert": 290,
-    "quelle": "ANNAHME",
-    "notiz": "8 bit register transfer; table not read"
+    "quelle": "ATA3",
+    "notiz": "8 bit register transfer, Table 21 p.125, mode 0"
    },
    "data_after_iord": {
-    "wert": 115,
-    "quelle": "ANNAHME",
-    "notiz": "device data valid this long after /IORD falls (t2 - t5 at minimum pulse width)"
+    "wert": 240,
+    "quelle": "ATA3",
+    "notiz": "derived: register read, t2 290 - t5 50 (data port: 165 - 50 = 115); latest a device may deliver at minimum pulse width"
    }
   },
   "last": {

@@ -20,7 +20,7 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
 1. **Netzmodell N6:** der Lauf mit Verzögerungen.  Erst nach Plan 61 T1 und T2 sinnvoll: T1 ändert `segsel.pld`, danach ist das Netz neu zu erzeugen (`cpp.py`) und die kurzen Schattentests sind zu wiederholen.
-2. **Laufzeitrechnung:** 14 Werte sind Annahmen (`laufzeit.py annahmen`: Uhr nach Schwestertyp, IDE, Leitungslast); die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
+2. **Laufzeitrechnung:** 7 Werte sind Annahmen (`laufzeit.py annahmen`: Adressvorlauf der Uhr beim Lesen, Leitungslast), Uhr und IDE sind seit 2026-12-24 belegt; die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
    Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`): 56 Prüfungen, keine negativ.
 
 **Befunde aus EMTEST** (2026-12-23, aus GAL-Quellen und Netzliste gelesen, nicht an Hardware; `emtest.md`):

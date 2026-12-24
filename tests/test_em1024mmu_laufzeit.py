@@ -125,7 +125,7 @@ def test_the_pio_values_hold_for_the_load_of_its_own_data_sheet():
 
 def test_assumptions_are_listed():
     namen = {(g, n) for g, n, _, _ in daten().annahmen()}
-    assert {("RTC72421", "rd"), ("bus.ata", "data_after_iord"), ("bus.last", "pf_leiter")} <= namen
+    assert {("RTC72421", "ar"), ("bus.last", "pf_je_pin"), ("bus.last", "pf_leiter")} <= namen
     assert not any(g == "bus.bus880" for g, _ in namen)          # the U880 side comes from the bus standard
 
 

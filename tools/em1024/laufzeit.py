@@ -64,7 +64,8 @@ class Daten:
         usual = self.b("last", "pf_datenblatt")
         if part.typ.name == "IDE40":                    # the disk: values from the bus table, no part of its own
             return usual
-        return min(self.q.get(w["quelle"], {}).get("pf", usual) for w in self.teil(part)[1].values())
+        return min((self.q[w["quelle"]].get("pf", usual) for w in self.teil(part)[1].values() if w["quelle"] in self.q),
+                   default=usual)                           # assumed values say nothing about a load
 
     def b(self, gruppe, name):
         try:
