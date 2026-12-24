@@ -1,14 +1,14 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-24.  **Nicht bestellen: die Segmentnummer braucht ein Latch (A 1).**  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-24.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 
 Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
 
-* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 56 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
+* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 59 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
-* Mit Laufzeiten (N6): **die Platine wie gezeichnet fällt durch** (A 1).  Mit dem vorgeschlagenen Latch bootet MUTOS im Modell bis zur Shell ohne Verletzung (1 % der Zyklen mit Zeiten gerechnet).
+* Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
@@ -20,15 +20,9 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 
 Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (siehe „Geklärt“).
 
-1. **Segmentnummer ohne Latch (Schaltungsfehler, gefunden mit N6, 2026-12-24).**  SN0..SN3 und SN6 gehen vom U8001 direkt in U501 und bestimmen MA12..MA19.  Der U8001 hält sie nur bis 20 ns nach Beginn von T2
-   (Datenblatt Nr. 7, Handbuch S. 80 und 95); beim Schreiben fällt `/DS` erst danach.  Wechselt das Segment von Zyklus zu Zyklus, gehen Zugriffe an die falsche Adresse oder in die Mappertabelle.
-   **Vorschlag, noch nicht entschieden:** ein 74HCT573 mit `LE` = `AS` wie U407/U408; kleinste Haltereserve im Modell 9,4 ns.  U501, U407 und U408 haben keinen freien Anschluss dafür.
-   Dazu gehört eine Prüfung in `laufzeit.py`, wie lange SN steht; bisher prüft sie nur, ob es rechtzeitig kommt.
-   Kleinere Befunde (Zahlen: a5120emu, Entwurf 53, 8.6):
-   * Tabellenfenster schreiben: Treiber und `/WE` enden mit derselben Flanke, bis 7 ns zu früh.  *Idee, nicht geprüft:* in `mapctl.pld` beim Schreiben `/NE245M` und `/NE245P` ohne `/NDS` bilden, ohne Änderung der Platine.
-   * IDE schreiben: Daten bis 28,7 ns zu früh weg (gefordert 30 ns nach `/IOWR`, ATA t4).  Noch kein Vorschlag.
+1. **IDE schreiben:** `/NG1` endet eine GAL-Laufzeit nach `/IOWR`; die Daten verschwinden nach den Datenblattgrenzen bis 28,7 ns zu früh (gefordert 30 ns nach `/IOWR`, ATA t4; Zahlen: a5120emu, Entwurf 53, 8.6).  Noch kein Vorschlag.
 2. **Laufzeitrechnung:** 7 Werte sind Annahmen (`laufzeit.py annahmen`: Adressvorlauf der Uhr beim Lesen, Leitungslast), Uhr und IDE sind seit 2026-12-24 belegt; die Pfadregeln hat noch niemand außer dem Verfasser gegengelesen.
-   Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`): 56 Prüfungen, keine negativ.
+   Zwei Regeln fehlten und sind seit 2026-12-23 drin (Schreiben und Abschalten am Tabellenfenster, `Z-TAB-WR-DW`, `Z-OVL-TAB`), drei weitere seit 2026-12-24 (`Z-SN-HOLD`, `Z-SN-SU`, `Z-TAB-WR-DH`): 59 Prüfungen, keine negativ.
 
 **Befunde aus EMTEST** (2026-12-23, aus GAL-Quellen und Netzliste gelesen, nicht an Hardware; `emtest.md`):
 
@@ -66,6 +60,10 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 
 ## Geklärt, nicht erneut fragen
 
+* **Segmentnummer (2026-12-24, gefunden mit N6).**  Der U8001 hält SN0..SN6 nur bis 20 ns nach Beginn von T2 (Datenblatt Nr. 7, Handbuch S. 80 und 95), beim Schreiben fällt `/DS` erst danach; MA12..MA19 hingen ungespeichert daran.
+  Kein zusätzlicher IC (Vorgabe des Inhabers, kein Platz): SEGSEL (U501) speichert `WIN`, `MAPACT` und `SG0..3` selbst, durchlässig bei `/AS` = L.  Dafür hat Pin 13 jetzt `NAS` statt `M8`; `M8` steckt schon in `MEMC`.
+  Auf der Platine rund 2 mm neue Bahn an Pin 34 des U8001, 30 mm `M8` entfallen.  Folge: MA12..MA19 schweben in E/A- und internen Zyklen des U8001, die RAMs sind dann nicht gewählt.
+* **Datentreiber beim Schreiben (2026-12-24, N6):** Mappertabelle (MAPCTL) und U880-Fenster (RAMCTL) hielten die Daten nach den Datenblattgrenzen nicht sicher bis zum Ende von `/WE`.  Nur in den GAL-Quellen behoben.
 * **Reihen A und C an X1 und X2:** Reihe A ist die vordere Lötreihe, näher am Steckergesicht.  Vom Inhaber bestätigt, eine Gegenprobe steht nicht mehr aus (2026-12-23).
 * **Sicherungen** F601 und F602: T 2 A, so in Schaltung und Druck.
 * **`SG0P`/`SG1P`** (PIO B an U306) hatten keinen Widerstand und schwebten nach Reset bis zur Programmierung der PIO.  Seit 2026-12-24 ziehen R301 und R302 (22 kOhm, liegend, Raster 7,62 mm) neben U306 sie nach Masse; Wahl des Inhabers.  Auf der Platine, im Schaltplan und im Netzmodell umgesetzt (`kicad/layout170/README.md`).

@@ -1277,7 +1277,7 @@
 	(pin input line (at -12.7 -25.4 0) (length 2.54) (name "A33B5" (effects (font (size 1.27 1.27)))) (number "8" (effects (font (size 1 1)))))
 	(pin input line (at -12.7 -27.94 0) (length 2.54) (name "MEMC" (effects (font (size 1.27 1.27)))) (number "10" (effects (font (size 1 1)))))
 	(pin input line (at -12.7 -30.48 0) (length 2.54) (name "INSTR" (effects (font (size 1.27 1.27)))) (number "11" (effects (font (size 1 1)))))
-	(pin input line (at -12.7 -33.02 0) (length 2.54) (name "M8" (effects (font (size 1.27 1.27)))) (number "13" (effects (font (size 1 1)))))
+	(pin input line (at -12.7 -33.02 0) (length 2.54) (name "NAS" (effects (font (size 1.27 1.27)))) (number "13" (effects (font (size 1 1)))))
 	(pin input line (at -12.7 -35.56 0) (length 2.54) (name "MAPEN" (effects (font (size 1.27 1.27)))) (number "22" (effects (font (size 1 1)))))
 	(pin output line (at 12.7 0 180) (length 2.54) (name "SG0" (effects (font (size 1.27 1.27)))) (number "20" (effects (font (size 1 1)))))
 	(pin output line (at 12.7 -2.54 180) (length 2.54) (name "SG1" (effects (font (size 1.27 1.27)))) (number "17" (effects (font (size 1 1)))))

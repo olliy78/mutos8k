@@ -143,6 +143,9 @@ Datenhaltezeit nach `/DS` steigend gegen die GAL-Laufzeit von `/SPW` pruefen (Ta
 
 ### G4 SEGMENTWEICHE + DURCHREICHE (kombinatorisch) -- ersetzt A42 (74253), A41 (74257)
 
+**Seit 2026-12-24 mit Speicher:** SN gilt nur bis 20 ns nach Beginn von T2.  `WIN`, `MAPACT` und die von SN abhaengigen Teile von `SG0..3` halten sich deshalb ueber Rueckfuehrung,
+durchlaessig bei `/AS` = L; Eingang `/AS` statt `M8`, Durchreiche `!/OEBYP = MEMC & !MAPACT & !WIN` (`MEMC` enthaelt `!M8`).  Massgeblich ist `gal/segsel.pld`; die Gleichungen hier zeigen nur die Auswahl.
+
 Ein: A33B5, A33B6, A33B7, INSTR, N/S, SN0..SN3, M8, MAPACT, WIN (12).  Aus (5):
 ```
 MODE2    = A33B7 & A33B6 ;  MODE1 = A33B7 & !A33B6 ;  MODE0 = !A33B7
@@ -164,7 +167,7 @@ SEL8     = !/MREQ8
 !/CEL    = SEL16 & (!B/W #  LA0) # SEL8 &  AB0
 !/OEM    = SEL16 & R/W & DS # SEL8 & !/RD
 !/WEM    = SEL16 & !R/W & DS # SEL8 & !/WR8              ! ein /WE fuer beide SRAMs, Byteauswahl ueber /CE
-!/OEDH   = SEL8 & !AB0 ;  !/OEDL = SEL8 & AB0            ! U880-Datentreiber (DIR = /RD)
+!/OEDH   = SEL8 & !AB0 ;  !/OEDL = SEL8 & AB0            ! U880-Datentreiber (DIR = /RD); in ramctl.pld halten sie sich bis zum Ende von /WEM
 DIRAD    = !(DS & R/W)                                   ! AD-Puffer: zur Karte ausser beim Lesen
 ```
 
@@ -176,7 +179,7 @@ Ein: WIN, MAPACT, PROTEN, /DS, R/W, B/W, LA0, PV, PW, PX, /MREQ, SEGTQ (12).  Au
 !/WEMAP  = WIN & !R/W & DS & (!B/W # !LA0)
 !/OEPROT = !(WIN & !R/W)                                 ! ausser beim Beschreiben
 !/WEPROT = WIN & !R/W & DS & (!B/W # LA0)
-!/E245M  = WIN & DS & (!B/W # !LA0) ;  !/E245P = WIN & DS & (!B/W # LA0)   ! DIR = R/W
+!/E245M  = WIN & DS & (!B/W # !LA0) ;  !/E245P = WIN & DS & (!B/W # LA0)   ! DIR = R/W; in mapctl.pld halten sie sich bis zum Ende von /WEMAP, /WEPROT
 BAD      = !PV # !R/W & !PW
 BLOCK    = MAPACT & PROTEN & BAD                         ! Zugriff unterdruecken (/CE, /WE)
 VIOLM    = MAPACT & PROTEN & (BAD # PX & !SEGTQ) & !/MREQ ! D des Abtast-FF VT; ohne DS, damit auch Schreibverstoesse rechtzeitig (Abschnitt 6);
@@ -262,7 +265,7 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 **AD-Last.**  Mit Puffer sieht der U8001 nur 2 x 74ABT245; ohne Puffer ~15 CMOS-Eingaenge je Leitung (die Zilog-Kennwerte gelten fuer begrenzte Last) -- die Puffer bleiben (wie Original A43/A52).
 
 *Nachtrag 2026-12-23:* `MAPACT` haengt jetzt auch von `INSTR` und `SN` ab.  Die Kette wird dadurch nicht laenger (`INSTR` kommt aus demselben GAL wie `MEMC`, `SN` geht direkt an SEGSEL).
-*Gerechnet* mit `tools/em1024/laufzeit.py`: 56 Pruefungen, keine negativ, die kleinste Reserve unveraendert (`K-INTA`: 10,0 ns ohne, 5,4 ns mit den Leitungslaengen aus
+*Gerechnet* mit `tools/em1024/laufzeit.py`: 59 Pruefungen, keine negativ, die kleinste Reserve unveraendert (`K-INTA`: 10,0 ns ohne, 5,4 ns mit den Leitungslaengen aus
 `kicad/layout170`); nur `Z-RD-MAP` mit Leitungslaengen 295,6 -> 295,5 ns (Pfad ueber `INSTR`).  `Z-RD-MAP` schliesst das Befehlsholen im Systembetrieb ein (`N/S` ist dort frei).
 
 **Ergebnis:** alle Pfade ohne Wartetakt mit mindestens 55 ns Reserve, sobald die Bausteinwerte an den Datenblaettern bestaetigt sind; einzige Aenderung: SEGT ueber das Abtast-FF VT.

@@ -19,7 +19,7 @@ PULL = dict(MEMC=False, WIN=False, MAPACT=False, INSTR=False, IDX8=False, SEL16=
 U880_IDLE = dict(NIORQ=1, NM1=1, NRST=1, NIEI=0, PIOIEO=1, NRD=1, NWR=1, NRFSH=1, NMDI=1, NIODI=1,
                  PEN=0, WEA=0, NRAMEN=1)
 U8001_IDLE = dict(ST0=0, ST1=0, ST2=0, ST3=0, NDS=1, RW=1, BW=0, NS=0, LA0=0, LA7=0, LA11=0, SN0=0, SN1=0, SN2=0, SN3=0,
-                  SN6=0, MO=1, NBUSAK=1, NTRQ8=1, RESET16=0, M8=0, A33B3=0, A33B5=0, A33B6=0, A33B7=0,
+                  SN6=0, NAS=1, MO=1, NBUSAK=1, NTRQ8=1, RESET16=0, M8=0, A33B3=0, A33B5=0, A33B6=0, A33B7=0,
                   PV=1, PW=1, PX=0, SEGTQ=0,
                   DGO=0, MAPEN=0, PROTEN=0, NM1=1, NRST=1)
 ABUS = {f"AB{i}": 0 for i in range(8)}
@@ -80,7 +80,7 @@ def test_variant_ignores_missing_signals(variant, name):
         reg = {p: v[p] == o[1] for p, o in g.out.items() if o[0] == "R"}
         want = full.comb({**v, **fixed}, reg)
         if variant == "em256" and name == "segsel":     # wires instead of U504: SG0..3 leave the bus to the U880
-            want = {p: (lv, en and not (v[g.pin["M8"]] and g.pins[p - 1][:2] == "SG")) for p, (lv, en) in want.items()}
+            want = {p: (lv, en and (v[g.pin["MEMC"]] or g.pins[p - 1][:2] != "SG")) for p, (lv, en) in want.items()}
         if variant == "em256" and name == "iodec" and sum(v[g.pin[f"AB{i}"]] << i for i in range(8)) == 0xB0:
             # nothing selected; the enable of NRDY reads the level at the pin CARDIO, here a random one
             want = {p: x if g.pins[p - 1] == "NRDY" else (g.pins[p - 1] != "CARDIO", True) for p, x in want.items()}
@@ -122,7 +122,10 @@ def z_net(mode="mode"):
 def cycle(n, st, rw, ns, bw=0, la0=0, sn=0, mreq=None, **kw):
     """Address phase + data phase of one U8001 cycle; returns the levels while /DS is active, then ends the cycle."""
     n.set(ST0=st & 1, ST1=st >> 1 & 1, ST2=st >> 2 & 1, ST3=st >> 3 & 1, RW=rw, NS=ns, BW=bw, LA0=la0,
-          SN0=sn & 1, SN1=sn >> 1 & 1, SN2=sn >> 2 & 1, SN3=sn >> 3 & 1, SN6=sn >> 6 & 1, NDS=1, **kw)
+          SN0=sn & 1, SN1=sn >> 1 & 1, SN2=sn >> 2 & 1, SN3=sn >> 3 & 1, SN6=sn >> 6 & 1, NDS=1, NAS=0, **kw)
+    n.set(NAS=1)
+    # the U8001 holds SN only until 20 ns after the start of T2, before /DS falls: wrong levels must not matter any more
+    n.set(SN0=~sn & 1, SN1=~sn >> 1 & 1, SN2=~sn >> 2 & 1, SN3=~sn >> 3 & 1, SN6=~sn >> 6 & 1)
     n.set(NMREQ16=not (8 <= st <= 13) if mreq is None else mreq)
     n.set(NDS=0)
     v = Levels(n)
@@ -240,7 +243,7 @@ def test_write_strobe_only_inside_ds():
     """Address and protection are stable before /WE: /WE needs /DS, in the address phase nothing writes."""
     n = z_net()
     for st in range(8, 14):
-        n.set(ST0=st & 1, ST1=st >> 1 & 1, ST2=st >> 2 & 1, ST3=1, RW=0, NS=0, SN6=0, NMREQ16=0, NDS=1)
+        n.set(ST0=st & 1, ST1=st >> 1 & 1, ST2=st >> 2 & 1, ST3=1, RW=0, NS=0, SN6=0, NMREQ16=0, NDS=1, NAS=0)
         assert n["NWEM"] and n["NWEMAP"] and n["NWEPRO"]
         for bw, la0 in ((0, 0), (1, 0), (1, 1)):            # the same in the table window
             n.set(SN6=1, BW=bw, LA0=la0)

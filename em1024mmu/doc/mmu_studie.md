@@ -449,7 +449,7 @@ Multiplexer (Segmentweiche/8-16-Umschalter, 74HCT257) 35 ns; Datenbustreiber 74H
 
 **Ergebnis (*abgeleitet*):** beide Mapper-SRAMs passen **ohne Wartetakt**, die kleinste Reserve ist 60 ns (Schreiben mit 55-ns-Mapper).  Der langsamere, billigere
 **AS6C62256-55** genuegt also; der 15-ns-Typ gibt zusaetzliche Reserve fuer laengere Leitungen und ungepruefte Bauteilwerte.  SN ist einen Takt frueher gueltig und
-nicht kritisch; kritisch ist der Index aus A15..A12 und `INSTR`.  **Berichtigt 2026-12-24:** das gilt nur für den Anfang; SN endet 20 ns nach Beginn von T2 und braucht ein Latch (`offen.md` A 1).
+nicht kritisch; kritisch ist der Index aus A15..A12 und `INSTR`.  **Berichtigt 2026-12-24:** das gilt nur für den Anfang; SN endet 20 ns nach Beginn von T2 und braucht ein Latch (in SEGSEL, `offen.md`, „Geklärt“).
 
 Bedingungen, damit die Rechnung haelt:
 1. Das Adresslatch ist **durchlaessig** (74HCT573, `LE` = `/AS` invertiert), damit die Adresse ab "AD gueltig" weiterlaeuft und nicht erst ab `/AS` steigend.

@@ -6,7 +6,7 @@
 Boots copies of the built disks to the shell, logs in as root and runs `ls -l /`; the script waits for the texts on the
 screen.  Exit 0 if the shadow saw the whole run without a deviation.  Up to an hour on a busy machine, `--ohne` (no
 shadow) half a minute.  --zeit SPEC is passed on as --em-schatten=SPEC (net model with delays, e.g.
-lang,sn=latch,fenster=2000/200000; needs an emulator with stage N6); then every reported violation is a failure too.
+lang,fenster=2000/200000 or zufall,fenster=2000/200000,neu=500; needs an emulator with stage N6); then every reported violation is a failure too.
 --bis stops earlier (a short section).  Exit 77 without the emulator."""
 import argparse
 import os

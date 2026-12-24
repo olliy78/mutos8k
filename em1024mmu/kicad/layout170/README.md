@@ -37,6 +37,9 @@ Abfall auf +5 V und Laufzeiten sind unverändert (106 mV, knappste Reserve `K-IN
 um höchstens 3 mm verlängert, die Laufzeiten ändern sich um höchstens 0,1 ns (*gerechnet*).  Pin 1 von R302 hat ein ovales Lötauge (1,6 x 1,36 mm), damit 0,2 mm Abstand zu `NCEL` bleiben.
 Eingesetzt mit einem einmaligen Skript (nicht im Baum), in beiden Platinen.  Beide Dateien sind seitdem im Format von **KiCad 10**, KiCad 9 öffnet sie nicht mehr.
 
+**`/AS` an U501 (2026-12-24):** Pin 13 von U501 hat `NAS` statt `M8` (Latch für die Segmentnummer, `../../doc/offen.md`).  Die Zuleitung von `M8` lief an Pin 34 des U8001 (`NAS`) vorbei: Stück von (142,9/56,0) bis
+(168,0/52,7) samt einer Durchkontaktierung entfernt, dafür rund 2 mm Bahn von Pin 34 dorthin; der Rest der Leitung bleibt liegen und heißt jetzt `NAS`.  In beiden Platinen, Regelprüfung wie vorher.
+
 **Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  363 Texte, 7 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
 Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
 

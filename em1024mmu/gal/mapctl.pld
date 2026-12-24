@@ -9,8 +9,10 @@ PW      NOEMAP NWEMAP NWEPRO NOEPRO NE245M MEMC NE245P NC  SEL16 VIOLM  VCC
 /NWEMAP = WIN*/RW*/NDS*/BW + WIN*/RW*/NDS*/LA0
 NOEPRO  = WIN*/RW
 /NWEPRO = WIN*/RW*/NDS*/BW + WIN*/RW*/NDS*LA0
-/NE245M = WIN*/NDS*/BW + WIN*/NDS*/LA0           ; direction = RW
-/NE245P = WIN*/NDS*/BW + WIN*/NDS*LA0
+; table buffers, direction = RW.  At the end of a write they stay enabled until both /WE have gone (data hold).  Not simply
+; "whole cycle" for writes: they would reach into the neighbouring cycles while RW or WIN still changes.
+/NE245M = WIN*/NDS*/BW + WIN*/NDS*/LA0 + /NWEMAP*/NE245M + /NWEPRO*/NE245M
+/NE245P = WIN*/NDS*/BW + WIN*/NDS*LA0  + /NWEMAP*/NE245P + /NWEPRO*/NE245P
 ; access to the main memory: unmapped, mapped without protection, or allowed by V and (read or W)
 SEL16   = MEMC*/WIN*/MAPACT
         + MEMC*/WIN*/PROTEN

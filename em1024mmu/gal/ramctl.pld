@@ -10,8 +10,9 @@ RW    NWEM NCEH NOEM NCEL   NOEDH NOEDL DIRAD A29CLK NLEDRUN NPIOM1 VCC
 /NCEL  = SEL16*BW*LA0  + SEL16*/BW + /NMREQ8*AB0
 /NOEM  = SEL16*RW*/NDS + /NMREQ8*/NRD
 /NWEM  = SEL16*/RW*/NDS + /NMREQ8*/NWR8
-/NOEDH = /NMREQ8*/AB0                           ; U880 data drivers, direction = /RD
-/NOEDL = /NMREQ8*AB0
+; U880 data drivers, direction = /RD.  Second term: at the end of a write they stay enabled until /NWEM has gone (data hold)
+/NOEDH = /NMREQ8*/AB0 + /NWEM*/NOEDH
+/NOEDL = /NMREQ8*AB0  + /NWEM*/NOEDL
 /DIRAD = /NDS*RW                                ; AD buffers: towards the U8001 only while it reads
 /NPIOM1 = /NM1 + /NRST                          ; M1 without RD/IORQ resets the U855
 A29CLK  = /NM1 + /NRST

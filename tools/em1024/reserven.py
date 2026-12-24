@@ -4,8 +4,7 @@
   reserven.py [--build DIR] [--sonde]
 
 Static worst case: laufzeit.py with the routed trace lengths.  Dynamic: margins the net model of the emulator measures
-when its bus adapter runs with delays, mode lang and the PROPOSED SN latch (sn=latch; without it the board as drawn
-fails, so no margin means anything).  A measured margin must not be smaller than the static one, unless the pair is
+when its bus adapter runs with delays, mode lang.  A measured margin must not be smaller than the static one, unless the pair is
 listed in ERKLAERT with its reason.  Runs the test binaries of an emulator build (--build, default $K1520EMU/build).
 Exit 0 ok, 1 unexplained pair, 77 binaries missing.
 
@@ -51,7 +50,7 @@ ZEILE = re.compile(r"(?:^\s*|lang\s+)Reserve ([A-Z0-9-]+):?\s+(-?[0-9.]+) ns", r
 
 
 def lauf(build, name, filt):
-    env = dict(os.environ, EM_NETZ_ZEIT="lang,sn=latch", EM_NETZ_BERICHT="1")
+    env = dict(os.environ, EM_NETZ_ZEIT="lang", EM_NETZ_BERICHT="1")
     r = subprocess.run([str(build / f"k1520_test_em_netz_{name}"), f"--gtest_filter={filt}"], env=env, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, errors="replace", timeout=300)
     text = r.stdout

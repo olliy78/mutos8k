@@ -1164,7 +1164,7 @@
 (text "[7]" (exclude_from_sim no) (at 231.49 114.3 0) (effects (font (size 0.9 0.9)) (justify right)) (uuid "281b58ce-570d-54ef-8151-c6467be25f25"))
 (global_label "M8" (shape input) (at 241.3 116.84 180) (effects (font (size 1.1 1.1)) (justify right)) (uuid "c13a104e-b624-5974-826d-e606fb6d5908")
 	(property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 116.84 0) (effects (font (size 0.9 0.9)) (justify right) (hide yes))))
-(text "[3,5,6]" (exclude_from_sim no) (at 236.14 116.84 0) (effects (font (size 0.9 0.9)) (justify right)) (uuid "ce6d0a13-7fef-5884-aad8-2eb4ee0754be"))
+(text "[3,5]" (exclude_from_sim no) (at 236.14 116.84 0) (effects (font (size 0.9 0.9)) (justify right)) (uuid "ce6d0a13-7fef-5884-aad8-2eb4ee0754be"))
 (global_label "PEN" (shape input) (at 241.3 119.38 180) (effects (font (size 1.1 1.1)) (justify right)) (uuid "905984bb-2b3d-54c3-89fb-085f1b97c455")
 	(property "Intersheetrefs" "${INTERSHEET_REFS}" (at 241.3 119.38 0) (effects (font (size 0.9 0.9)) (justify right) (hide yes))))
 (text "[3]" (exclude_from_sim no) (at 235.21 119.38 0) (effects (font (size 0.9 0.9)) (justify right)) (uuid "2b895026-32ba-5157-8d26-a76d5f14c67c"))

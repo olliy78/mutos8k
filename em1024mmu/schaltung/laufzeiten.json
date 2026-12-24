@@ -606,6 +606,16 @@
     "quelle": "U8001",
     "notiz": "no.6"
    },
+   "tdC_SNn": {
+    "wert": 20,
+    "quelle": "U8001",
+    "notiz": "no.7"
+   },
+   "tdS_AS": {
+    "wert": 50,
+    "quelle": "U8001",
+    "notiz": "no.48"
+   },
    "tdA_DR": {
     "wert": 475,
     "quelle": "U8001",

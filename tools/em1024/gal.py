@@ -40,8 +40,8 @@ VARIANTEN = {
     "em256": (_KERN + tuple(n for n in _CPU if n != "mapctl"), {**_OHNE_GIDE, "segsel": {"MAPEN": False, "SN2": False, "SN3": False, "SN6": False}}),
 }
 # Further changes of a variant.  FREIGABE: outputs that get an enable {GAL: {output: (signal, level)}}: the wires in place of U504 join
-# SG0..3 with MA16..19, which the U880 drives while M8 = H.  OHNE_LATCH: port B0H does not exist, software takes it for an EM1024.
-FREIGABE = {"em256": {"segsel": {f"SG{i}": ("M8", False) for i in range(4)}}}
+# SG0..3 with MA16..19, which the U880 drives while M8 = H (MEMC contains /M8).  OHNE_LATCH: port B0H does not exist, software takes it for an EM1024.
+FREIGABE = {"em256": {"segsel": {f"SG{i}": ("MEMC", True) for i in range(4)}}}
 OHNE_LATCH = {"em256"}
 BASEN = {"em": 0xA8, "latch": 0xB0, "gide": 0xD0}      # as written in the sources
 

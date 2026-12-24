@@ -428,10 +428,13 @@ def pruefungen(d, board):
       Const(ds_wr + w("U301", "pd", "min"), "earliest /DS + min GAL delay"), mapped)
     p("Z-TAB-WR-ADR", "U8001 table window write: table index before the table /WE", Pfad(adr, ["U505.A*", "U506.A*"]),
       Const(ds_wr + w("U502", "pd", "min"), "earliest /DS + min GAL delay"), lage(win, NDS=True, NE245M=True, NE245P=True))
+    tabwr = lage(win, frei=["NDS"], AS=False, RW=False, NCEH=True, NCEL=True, NOEM=True, NOEMAP=True, NOEPRO=True)
     p("Z-TAB-WR-DW", "U8001 table window write: /DS -> data at the table SRAM tDW before the end of /WE (t = 0 at /DS falling)",
       Pfad({"NDS": 0}, ["U505.DQ*", "U506.DQ*"], add=w("U505", "dw"), text="tDW"),
-      Const(z("tWDSW") + w("U502", "pd", "min"), "width of /DS + min GAL delay"),
-      lage(win, frei=["NDS"], AS=False, RW=False, NCEH=True, NCEL=True, NOEM=True, NOEMAP=True, NOEPRO=True))
+      Const(z("tWDSW") + w("U502", "pd", "min"), "width of /DS + min GAL delay"), tabwr)
+    p("Z-TAB-WR-DH", "U8001 table window write: data held after the table /WE (t = 0 at /DS rising)",
+      Pfad({"NDS": 0}, ["NWEMAP", "NWEPRO"], add=w("U505", "dh"), text="tDH"),
+      Const(z("tdDS_DW") + w("U405", "pd", "min"), "tdDS(DW) + min buffer"), tabwr)
     mreq = lage(adr, NMREQ16=half + z("tdC_MRf"))
     p("Z-VIOL", "protection: VIOLM stable at VT before CLK rising of T2", Pfad(mreq, ["VIOLM"], add=w("U509", "su"), text="tsu"),
       Const(tcc, "CLK rising of T2"), lage(mapped, NDS=True))
@@ -448,6 +451,13 @@ def pruefungen(d, board):
     p("Z-AS-HOLD", "address latch: address held after the latch closes (t = 0 at /AS rising)",
       Pfad({"NAS": 0}, ["U407.LE"], add=w("U407", "h"), text="th"),
       Const(z("tdAS_A") + w("U406", "pd", "min"), "tdAS(A) + min buffer"), addr_phase)
+    # SEGSEL is a transparent latch for everything that depends on SN (open while /AS = L, feedback inside the GAL)
+    p("Z-SN-HOLD", "segment latch in SEGSEL: closed before SN0..SN6 become invalid in T2",
+      Pfad({"NAS": half + z("tdC_ASr")}, ["WIN", "MAPACT"]), Const(tcc + z("tdC_SNn") + w("U501", "pd", "min"), "tdC(SNn) + min GAL delay"),
+      lage(cpu, frei=["WIN", "MAPACT"], MAPEN=True))
+    p("Z-SN-SU", "segment latch in SEGSEL: outputs settled before /AS closes it (t = 0 at /AS rising)",
+      Pfad({"ST*": -z("tdS_AS"), "NS": -z("tdS_AS")}, ["WIN", "MAPACT", "SG0", "SG1", "SG2", "SG3"]), Const(0, "/AS rising"),
+      lage(cpu, frei=["WIN", "MAPACT"], MAPEN=True, NAS=False))
     io16 = lage(cpu, SEL16=False, WIN=False, NE245M=True, NE245P=True, MAPACT=False, NDS=False, AS=False)
     p("Z-VI", "interrupt acknowledge: /DS -> vector and status-8", Pfad({"NDS": 0}, ["U401.AD*"]), Const(z("tdDSA_DR"), "tdDSA(DR)"),
       lage(io16, frei=["NDS", "NVIACK", "NRDA36"]))

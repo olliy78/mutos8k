@@ -199,7 +199,7 @@ Durchkontaktierungen und dünne Masseanbindungen.
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
 | Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 93 mm (C712), mit den Drahtbrücken W402 und W403 |
 | Signalleitungen | 27,6 m in 309 Netzen, längste `M8` mit 477 mm |
-| Laufzeiten mit echten Längen | 56 Prüfungen, keine negativ; knappste `K-INTA` mit 5,4 ns |
+| Laufzeiten mit echten Längen | 59 Prüfungen, keine negativ; knappste `Z-SN-SU` mit 2,7 ns, dann `K-INTA` mit 5,4 ns |
 
 `K-INTA` (Interruptvektor der PIO) stand zuerst bei 0,4 ns: gerechnet war mit Datenblattwerten für 50 pF Last, das Datenblatt der U855D gilt aber für 100 pF.  Die Norm lässt der ganzen Karte 365 ns, die PIO allein
 braucht bis zu 350; mehr als 15 ns Reserve kann keine K1520-Karte mit U855D haben.
