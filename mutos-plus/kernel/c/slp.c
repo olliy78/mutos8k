@@ -397,6 +397,9 @@ register struct proc *p;
 	t += USLBAS;
 #endif
 	swap(p->p_addr, a, 0x104, B_READ, t);
+#ifdef EM1024
+	kcnt[KC_SWIN] += 1;
+#endif
 	p->p_addr = a;
 	p->p_flag |= SLOAD;
 	p->p_time = 0;
@@ -625,6 +628,9 @@ retry:
 	n = 4;
 	a1 = ((unsigned)&u + 0xFF) >> 8;
 	a = (rpp->p_addr >> 8) * 0x400;
+#ifdef KREGV_S4
+	a &= 0xC00;	/* spoiled kernel of plan 61: only four slots, as on the EM256 */
+#endif
 	a += USLBAS + 0xFF;
 	a = (unsigned)a >> 8;
 	while(n--)

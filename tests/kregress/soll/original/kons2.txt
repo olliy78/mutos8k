@@ -24,7 +24,7 @@ missing    0
 /dev/rrk2:
 /dev/rrk3:
 files     42 (r=41,d=1,b=0,c=0)
-used     166 (i=6,ii=0,iii=0,d=160)
-free     316
+used     167 (i=6,ii=0,iii=0,d=161)
+free     315
 missing    0
 /dev/rrk3:

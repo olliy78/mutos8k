@@ -443,3 +443,9 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 `gastbau.py bauen --ziel em256|em1024` (Vorgabe `em256`, bytegleich zum Bau ohne die Option).  `em1024`: `-DEM1024` auf jeder `cc`-Zeile, Modul `mapinit`,
 `abs.s`/`bss.s` von `seg0karte.py` je Ziel.  `seg0karte.py` erzeugt `abs.s` jetzt bei jedem Bau aus `param.h` (Schalter und Slotbasis `_uslot`); die
 eingecheckte Datei ist die des `em256` (`tests/test_plus_schalter.py`).  Einzelheiten: `em1024.md` §6.
+
+## 22. Plan 61 T5: EM1024-Bau (2026-12-24)
+
+`--ziel em1024` erzeugt `abs.s`/`bss.s` mit den Tabellen unterhalb der Textlaenge (`em1024.md` §7) und linkt `asm/mapinit.s`.
+*Gemessen* (Emulator `daacf324`): Platte = `--diskette` in beiden Zielen: ohne Schalter `c65972150dee` = `plus-p6` (36 352 B), `em1024`
+`85134ac4099a` (36 864 B).  Starten: `MUTOS_EM=em1024+mapper`.  Neue Variante `--var slot4` (nur mit `--ziel em1024`): Kontrolle mit 4 Slots.

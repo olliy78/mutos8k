@@ -50,8 +50,8 @@ G = basis.G
 gast_as = basis.gast_as
 gastlauf = basis.gastlauf
 PLUS = pfade.ort("kernel", "plus")
-PROBE = os.path.join("kernel", "probe")   # plan 61 T3: extra module of the variant "mapprobe", not part of a normal build
-NICHT_AUF_DISK = ("README.md",)
+MAPDIR = os.path.join("kernel", "asm")     # plan 61: mapinit.s, linked only into the EM1024 kernel and the probe variants
+NICHT_AUF_DISK = ("README.md", "mapinit.s")  # mapinit.s: added by zusatzmodul() when it is linked
 CMD_HFE = "a5120_mutos8000_cmd_mfm.hfe"
 KENN_ADR = 0x023E                         # identification string of the mutos-plus kernel (kernel/h/m8kc.h M8KID)
 FREI_VON, FREI_BIS = 0xE536, 0xEB80      # range of the fixed objects of kernel segment 0 (abs.s, cfree): from BSS_GRENZE up to the table of M8KBOOT (plan 61 M0b)
@@ -100,19 +100,22 @@ VARIANTEN = {
     "uslbas": {"slp": ("KREGV_UB", ()), "text": ("KREGV_UB", ())},
     # control of uslbas: swapin() keeps EC00 (kernel/c/slp.c); must fail under swap load
     "uslbasx": {"slp": ("KREGV_UB -DKREGV_UX", ()), "text": ("KREGV_UB", ())},
+    # plan 61 T5, control of the EM1024 kernel (--ziel em1024): newproc() knows only four slots; must fail with more than 4 processes in core
+    "slot4": {"slp": ("KREGV_S4", ())},
 }
 # these set the slot base of param.h (several modules, the switch is not in their .c files); checked by tests/test_plus_uslot.py
 SLOT_VARIANTEN = ("uslbas", "uslbasx")
 # variants that link an additional assembler module: name -> (folder, module, replacements in its source); it goes onto the disk of
 # mk2 (objs2) and into OBJS
+_FUELL = ("\tld\t@r4,#%0000", "\tld\t@r4,#%7FEE")      # probe: "sc #%EE" into the old text instead of zeros (no tables there on em256)
 MODULE_DAZU = {
-    "mapprobe": (PROBE, "mapinit", ()),
-    "mapbad": (PROBE, "mapinit", (("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"),)),
+    "mapprobe": (MAPDIR, "mapinit", (_FUELL,)),
+    "mapbad": (MAPDIR, "mapinit", (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
 }
 VARIANTE = "none"
 ZIEL = "em256"     # plan 61 T4: "em256" or "em1024" (seg0karte.ZIELE)
 # targets that link an additional assembler module, as in MODULE_DAZU
-ZIEL_MODULE = {"em1024": (PROBE, "mapinit", ())}
+ZIEL_MODULE = {"em1024": (MAPDIR, "mapinit", ())}
 
 
 def zusatzmodul():
@@ -245,8 +248,8 @@ def quellen(arbeit):
         disks[ziel][n] = lies(os.path.join(PLUS, n))
     # abs.s and bss.s of this kernel (the checked-in ones are those of the EM256 without variant)
     schalter = seg0karte.schalter()
-    disks[1]["abs.s"] = seg0karte.abs_s_erzeugen(schalter, basis=uslot_basis()).encode("ascii")
-    disks[1]["bss.s"] = seg0karte.bss_s_fuer(schalter).encode("ascii")
+    disks[1]["abs.s"] = seg0karte.abs_s_erzeugen(schalter, basis=uslot_basis(), ziel=ZIEL).encode("ascii")
+    disks[1]["bss.s"] = seg0karte.bss_s_fuer(schalter, ziel=ZIEL).encode("ascii")
     if zusatzmodul():
         ordner, mod, ersetze = zusatzmodul()
         text = lies(os.path.join(G.WURZEL, "mutos-plus", ordner, mod + ".s"), False)
@@ -296,7 +299,8 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     if slot is None:
         raise Fehler("_uslot not in abs.s")
     try:
-        seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende)
+        seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende, seg0karte.param("NSLOT", ziel=ZIEL))
+        seg0karte.unten_pruefen(abs_s, text, ZIEL)
     except ValueError as e:
         raise Fehler(str(e))
     return text, data, bss, cfree_lage(abs_s, ureg_c), bende
@@ -479,6 +483,10 @@ def pruefen(erg):
     print("lk: text %d data %d bss %d  sha256 %s" % (text, data, bss, hashlib.sha256(lk).hexdigest()))
     print("kernel %s: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X; u slots at %04X" % (
         ZIEL, text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1], seg0karte.abs_symbole(erg["_abs_s"])["_uslot"]))
+    u = seg0karte.unten(ZIEL)
+    if u:
+        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free); reserve above the BSS %d B (up to the slots)" % (
+            u[0][1], u[-1][1] + u[-1][2], text, text - u[-1][1] - u[-1][2], seg0karte.abs_symbole(erg["_abs_s"])["_uslot"] - bende))
     if not kern:
         return ["mutos_1216 not produced"]
     if len(kern) % 512 or not kern:
@@ -675,7 +683,7 @@ def main(argv=None):
     VARIANTE = a.var
     ZIEL = a.ziel
     if ZIEL != "em256" and a.cmd != "bauen":
-        ap.error("--ziel %s: only `bauen` (%s boots the kernel on an em256, plan 61 T5)" % (ZIEL, a.cmd))
+        ap.error("--ziel %s: only `bauen` (%s boots the kernel on an em256; boot it with MUTOS_EM=em1024+mapper cpa_lauf.py boot)" % (ZIEL, a.cmd))
     if ZIEL != "em256" and VARIANTE in MODULE_DAZU:
         ap.error("--var %s already links mapinit: not with --ziel %s" % (VARIANTE, ZIEL))
     a.platte = not a.diskette

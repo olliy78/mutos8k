@@ -22,9 +22,15 @@
  * tunable variables
  */
 
+#ifdef EM1024			/* plan 61: the EM1024 kernel, start values (the tables lie below the end of the text) */
+#define	NBUF	48
+#define	NINODE	100
+#define	NFILE	100
+#else
 #define	NBUF	20		/* size of buffer cache */
 #define	NINODE	50		/* number of in core inodes */
 #define	NFILE	50		/* number of in core file structures */
+#endif
 #define	NMOUNT	5		/* number of mountable file systems */
 #define	MAXMEM	64		/* max core per process (guessed) */
 #define	MAXUPRC	15		/* max processes per user */
@@ -32,7 +38,11 @@
 #define	NOFILE	20		/* max open files per process */
 #define	MAPSIZ	(NPROC/2)	/* size of core/swap allocation area (the maps hold MAPSIZ+1 = 16 entries, coremap A09C, swapmap A0DC) */
 #define	NCALL	9		/* max simultaneous time callouts (callout CE58..CE8E, 6 bytes per entry) */
+#ifdef EM1024
+#define	NPROC	50
+#else
 #define	NPROC	30		/* max number of processes (proc[] A11C..A464) */
+#endif
 #define	HZ	50		/* Ticks/second of the clock */
 #define	TIMEZONE (0)		/* Minutes westward from Greenwich */
 #define	DSTFLAG	0		/* Daylight Saving Time applies in this locality */
@@ -63,18 +73,23 @@
 #endif
 
 /*
- * plan 61 T4: two kernels from one source tree.  EM1024 (only together with PLUSCFG, on the cc line of EVERY module:
+ * plan 61: two kernels from one source tree.  EM1024 (only together with PLUSCFG, on the cc line of EVERY module:
  * gastbau.py --ziel em1024) builds the kernel for the EM1024 with mapper; without it the EM256 kernel.
  * USLBAS is the address in segment 0 of the u area slot of memory segment 0; the slot of the process with core address
- * p_addr is USLBAS + 4 * p_addr (1 KB each).  Must be a multiple of 256.  C uses USLBAS, low.s the symbol _uslot of
- * abs.s, which tools/plus/seg0karte.py makes from this value.  The EM1024 value is still that of the EM256 (moved by T5).
- * KREGV_UB: spoiled kernel of the regression set (gastbau.py --var uslbas), the slots at D400.
+ * p_addr is USLBAS + 4 * p_addr (1 KB each), NSLOT slots (segments 0..NSLOT-1).  USLBAS must be a multiple of 256.
+ * C uses USLBAS, low.s the symbol _uslot of abs.s, which tools/plus/seg0karte.py makes from this value.
+ * KREGV_UB: spoiled kernel of the regression set (gastbau.py --var uslbas, EM256 only), the slots at D400.
  */
+#ifdef EM1024
+#define	NSLOT	15		/* segment 15 holds the kernel text */
+#else
+#define	NSLOT	4
+#endif
 #ifdef KREGV_UB
 #define	USLBAS	0xD400
 #else
 #ifdef EM1024
-#define	USLBAS	0xEC00
+#define	USLBAS	0xA800
 #else
 #define	USLBAS	0xEC00
 #endif

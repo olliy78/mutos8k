@@ -34,7 +34,7 @@ def test_module_only_in_probe_variants(var, monkeypatch):
 
 
 def test_bad_variant_changes_the_source():
-    with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "mutos-plus", gastbau.PROBE, "mapinit.s")) as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(__file__)), "mutos-plus", gastbau.MAPDIR, "mapinit.s")) as f:
         quelle = f.read()
     for alt, neu in gastbau.MODULE_DAZU["mapbad"][2]:
         assert quelle.count(alt) == 1 and neu != alt

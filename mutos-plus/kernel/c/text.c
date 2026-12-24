@@ -66,6 +66,9 @@ register os;
 #ifndef PLUSCFG
 	xccdec(p->p_textp);	/* mutos-plus: empty stub, no shared text (plan 62 O2) */
 #endif
+#ifdef EM1024
+	kcnt[KC_SWOUT] += 1;
+#endif
 	swap(a, p->p_addr, 0x104, B_WRITE, up);	/* V7: swap(a, p->p_addr, os, B_WRITE) */
 	if(ff)
 		mfree(coremap, os, p->p_addr);

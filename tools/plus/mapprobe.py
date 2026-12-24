@@ -91,11 +91,11 @@ def start_adresse(kern):
 
 
 def mapinit_adressen(kern, text):
-    """-> address of the `ret` of mapinit, found by its `ld @r4,#%7FEE` (first word of the pattern fill)"""
-    muster = bytes((0x0D, 0x45, 0x7F, 0xEE))
-    stellen = [i for i in range(0, text - 4, 2) if kern[i:i + 4] == muster]
+    """-> address of the `ret` of mapinit, found by `ld @r4,#fill; ld r5,#%0402` (start of the fill of the old text; the fill word
+    is 0 in the EM1024 kernel and "sc #%EE" in the probe variants)"""
+    stellen = [i for i in range(0, text - 8, 2) if kern[i:i + 2] == b"\x0d\x45" and kern[i + 4:i + 8] == b"\x21\x05\x04\x02"]
     if len(stellen) != 1:
-        raise Fehler("mapinit not found in the kernel (%d places): is it a mapprobe build?" % len(stellen))
+        raise Fehler("mapinit not found in the kernel (%d places): is it an EM1024 or mapprobe build?" % len(stellen))
     for i in range(stellen[0], text, 2):
         if kern[i:i + 2] == b"\x9e\x08":
             return i

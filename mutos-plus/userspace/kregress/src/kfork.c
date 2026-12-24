@@ -115,7 +115,7 @@ char **argv;
 	euser = st & 4 ? 11 : 12;
 	chk("fork_user_limit", st & 1, 1);
 	chk("fork_user_reaped", (st & 2) >> 1, 1);
-	chk("fork_user_count", nuser >= 5 && nuser <= 14, 1);
+	chk("fork_user_count", nuser >= 5 && nuser <= 15, 1);	/* up to MAXUPRC, see fork(): a > MAXUPRC */
 
 	/* the counts go to stderr (info file, not compared) */
 	fprintf(stderr, "root: %d children, limit errno %d; user: %d children, limit errno %d\n", nroot, eroot, nuser, euser);

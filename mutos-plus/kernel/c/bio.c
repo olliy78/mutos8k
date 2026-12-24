@@ -28,6 +28,10 @@
 #include "buf.h"
 #include "conf.h"
 
+#ifdef EM1024
+long kcnt[KC_N] = { 0 };	/* plan 61: counters, see systm.h */
+#endif
+
 /* MUTOS: V7 has "#define DISKMON 1" here; the statistics are not in the kernel, the #ifdef blocks below stay as dead text */
 #ifdef	DISKMON
 struct {
@@ -87,7 +91,13 @@ daddr_t blkno;
 	register struct buf *bp;
 
 	bp = getblk(dev, blkno);
+#ifdef EM1024
+	kcnt[KC_BREAD] += 1;
+#endif
 	if (bp->b_flags&B_DONE) {
+#ifdef EM1024
+		kcnt[KC_BHIT] += 1;
+#endif
 #ifdef	DISKMON
 		io_info.ncache++;
 #endif
@@ -118,6 +128,11 @@ daddr_t blkno, rablkno;
 	bp = NULL;
 	if (!incore(dev, blkno)) {
 		bp = getblk(dev, blkno);
+#ifdef EM1024
+		kcnt[KC_BREAD] += 1;
+		if (bp->b_flags&B_DONE)
+			kcnt[KC_BHIT] += 1;
+#endif
 		if ((bp->b_flags&B_DONE) == 0) {
 			bp->b_flags |= B_READ;
 			bp->b_bcount = BSIZE;
@@ -187,6 +202,9 @@ register struct buf *bp;
 {
 	register struct buf *dp;
 
+#ifdef EM1024
+	kcnt[KC_DWRITE] += 1;
+#endif
 	dp = (struct buf *)bdevsw[major(bp->b_dev)].d_tab;	/* MUTOS: cast (d_tab is a devtab pointer) */
 	if(dp->b_flags & B_TAPE)
 		bawrite(bp);

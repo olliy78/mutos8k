@@ -1,0 +1,3 @@
+swplo=1025 nswap=414
+children 16 good 16 bad 0
+-rw-rw-r-- 1 root     3139 <MTIME> /tmp/pip

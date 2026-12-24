@@ -2,7 +2,7 @@
  *
  * One output line per check:  "name: ok"  |  "name: rc=-1 errno=N"  |  "name: FAIL got=X want=Y".
  * Run as /mnt/kboot (root: it reads /dev/kmem).  Reads the M8KBOOT table at EB80 (m8kc.h), the file systems of the four
- * units, and rootdev, swapdev, pipedev, swplo and nswap (found by a pattern scan: the address differs between kernels).
+ * units, and rootdev, swapdev, pipedev, swplo and nswap (address from the table of ps at 023C).
  * Measured numbers go to stderr (the infofile).
  */
 #include <stdio.h>
@@ -100,7 +100,7 @@ main()
 	struct { unsigned short s_isize; long s_fsize; } *sb;
 	int fd, i, k, n, fmt[4], blks[4], rootfmt;
 	long rootfs, a, kv;
-	char kbuf[1024];
+	char kbuf[8];
 	int nhit;
 	long t0, t1, fsize;
 	unsigned isize;
@@ -152,22 +152,15 @@ main()
 	chk("mnt_dev", st.st_dev, 0x0403);
 
 	/* the kernel variables rootdev, swapdev, pipedev, (word 1), swplo (long), nswap (word): conf.c puts them side by side.  Their
-	   address depends on the kernel (original: 887C, mutos-plus: other, the data moved), so they are searched in segment 0 by the
-	   pattern 0402 0402 0402 0001 (rootdev swapdev pipedev, the word behind them); exactly one hit is required.  Then
-	   rootdev + 8 = swplo, rootdev + 12 = nswap.  Chunks of 1024 bytes advance by 1016: only offsets below 1016 count. */
+	   address depends on the kernel; the table of ps at 023C has &swapdev (entry 19), rootdev lies 2 bytes before it.  The pattern
+	   0402 0402 0402 0001 there (rootdev swapdev pipedev, the word behind them) proves it.  (A pattern search from 6000 found the
+	   place until plan 61: on the EM1024 kernel tables and buffers lie there.)  Then rootdev + 8 = swplo, rootdev + 12 = nswap. */
 	nhit = 0;
-	kv = 0L;
-	for (a = 0x6000L; a < 0xC000L; a += 1016L) {
-		n = kread(a, kbuf, 1024);
-		if (n != 1024)
-			continue;
-		for (i = 0; i < 1016; i++)
-			if (kbuf[i] == 4 && kbuf[i + 1] == 2 && kbuf[i + 2] == 4 && kbuf[i + 3] == 2 && kbuf[i + 4] == 4 &&
-			    kbuf[i + 5] == 2 && kbuf[i + 6] == 0 && kbuf[i + 7] == 1) {
-				nhit++;
-				kv = a + i;
-			}
-	}
+	a = (long)(unsigned)kword(0x23CL);
+	kv = (long)(unsigned)kword(a + 2L + 19L * 2L) - 2L;
+	if (kread(kv, kbuf, 8) == 8 && kbuf[0] == 4 && kbuf[1] == 2 && kbuf[2] == 4 && kbuf[3] == 2 && kbuf[4] == 4 &&
+	    kbuf[5] == 2 && kbuf[6] == 0 && kbuf[7] == 1)
+		nhit = 1;
 	chk("kvars_found", nhit, 1);
 	if (nhit == 1) {
 		fprintf(stderr, "kvars: rootdev at %lx\n", kv);

@@ -515,11 +515,12 @@ def bewerten_test(t, referenz, erg, lage=False):
         return ("ABWEICHUNG" if regel else "gleich"), "regel", regel, ""
     # reference plus: the plus kernels share the expected outputs, but their BSS follows the switches and every change (plan 65 L4 added
     # 156 bytes: init's LINK in `pstat -p` became nonzero), so the address-derived columns are masked as for LAGE
-    lage = lage or referenz == "plus"
+    lage = lage or referenz != "original"
     ist = normalisieren(t, text, lage)
-    p = soll_pfad(referenz, t["soll_von"] or t["name"])
-    if not os.path.isfile(p) and referenz != "original":
-        p = soll_pfad("original", t["soll_von"] or t["name"])
+    for r in kat.RUECKFALL[referenz]:
+        p = soll_pfad(r, t["soll_von"] or t["name"])
+        if os.path.isfile(p):
+            break
     if not os.path.isfile(p):
         return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)] + regel, ""
     soll = open(p, encoding="latin-1").read()

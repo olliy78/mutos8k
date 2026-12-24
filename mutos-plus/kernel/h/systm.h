@@ -76,4 +76,15 @@ extern struct sysent {
 	char	sy_nrarg;		/* number of args in registers (0 in MUTOS) */
 	int	(*sy_call)();		/* handler */
 } sysent[];
+
+#ifdef EM1024
+/* plan 61: kernel counters (bio.c), their address is exported by conf.c */
+#define	KC_BREAD	0	/* blocks asked for with bread/breada (without read-ahead) */
+#define	KC_BHIT		1	/* of these found in the buffer cache */
+#define	KC_DWRITE	2	/* delayed writes (bdwrite) */
+#define	KC_SWOUT	3	/* process images swapped out (xswap) */
+#define	KC_SWIN		4	/* process images swapped in (swapin) */
+#define	KC_N		5
+extern long kcnt[];
+#endif
 #endif
