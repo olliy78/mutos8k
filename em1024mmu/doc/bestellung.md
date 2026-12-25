@@ -91,6 +91,6 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 
 1. **Zuerst** 74HCT646 und RTC 72421 sichern (Restbestände).
 2. SRAM: Cache-Bausteine alter Hauptplatinen (32K×8 oder 8K×8, ≤ 25 ns, 300 mil) sparen etwa 50 EUR.
-3. Batteriehalter: das Layout verwendet den Footprint Keystone 103; der in `bom.md` genannte Halter ist darauf nicht geprüft.
+3. Batteriehalter: es passen auch Reichelt KZH 20-1 (Artikel 44621), Renata HU2032-LF, MPD BU2032-1-G und für CR1632 Renata HU1632-LF; Liste in `../kicad/layout170/README.md`.
 4. Ersatz CD74ACT573E für U202 nur nach Vergleich der Laufzeiten.
 5. 71256SA15TPG: Mouser nannte 2,79 EUR (B) statt 5,02 EUR.  Lohnt nur, wenn die Mouser-Bestellung ohne Versandkosten zustande kommt (dann auch 74ACT74 und 74ACT573 dorthin).

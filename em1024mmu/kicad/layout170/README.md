@@ -40,6 +40,19 @@ Eingesetzt mit einem einmaligen Skript (nicht im Baum), in beiden Platinen.  Bei
 **`/AS` an U501 (2026-12-24):** Pin 13 von U501 hat `NAS` statt `M8` (Latch für die Segmentnummer, `../../doc/offen.md`).  Die Zuleitung von `M8` lief an Pin 34 des U8001 (`NAS`) vorbei: Stück von (142,9/56,0) bis
 (168,0/52,7) samt einer Durchkontaktierung entfernt, dafür rund 2 mm Bahn von Pin 34 dorthin; der Rest der Leitung bleibt liegen und heißt jetzt `NAS`.  In beiden Platinen, Regelprüfung wie vorher.
 
+**Batteriehalter BT601 (2026-12-25):** ein gemeinsames Lochbild für die gängigen liegenden Halter (`../em1024.pretty/BatteryHolder_CR2032_CR1632_flat.kicad_mod`, erzeugt von `schaltplan.py`).
+Plus-Lötaugen eckig, Minus-Lötaugen rund, `+` und `-` daneben auf beiden Seiten.  Maße aus den Zeichnungen der Hersteller, `tests/test_em1024mmu_platine.py` prüft jeden Halter gegen die Löcher; nicht mit echten Haltern probiert.
+
+| Halter | Stifte | Abstand Plus-Minus | Löcher |
+|---|---|---|---|
+| Keystone 103, 106; Goobay 56617 = Reichelt KZH 20-1; Takachi BCR20H5 | 2 | 20,5 mm | 1,5 mm |
+| Keystone 1066, MPD BH32T-C | 2 | 20,0 mm | 1,5 mm |
+| Renata HU2032-LF, MPD BU2032-1-G (flach, 5,2 mm hoch) | 3, Plus doppelt | 27,2 / 26,9 mm | 1,2 mm |
+| **CR1632:** Renata HU1632-LF, MPD BU1632-JJ-1-G (5,2 mm hoch) | 3, Plus doppelt | 23,0 mm | Plus 1,2 mm, Minus 1,5 mm |
+
+Nicht passend: Takachi BCR20H4 (Plus-Stifte 15 mm auseinander), stehende Halter und SMD-Halter.  Der Halter liegt rund 0,7 mm versetzt; `VBAT` ist dort neu verlegt, die Massebahn daneben auf 3 mm Länge
+von 2 auf 1 mm verschmälert.  Regelprüfung und Spannungsabfall wie vorher.  Eingesetzt mit einem einmaligen Skript (nicht im Baum), in beiden Platinen.
+
 **Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  363 Texte, 7 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
 Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
 

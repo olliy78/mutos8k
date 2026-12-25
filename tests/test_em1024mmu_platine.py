@@ -140,3 +140,53 @@ def test_the_silkscreen_names_every_part_and_the_board():
     assert all(word in t["B.SilkS"] for z in lines for word in z if word)
     for side in (t["F.SilkS"], t["B.SilkS"]):
         assert side.count("GND") >= 2 and "+5V" in side and "+12V" in side      # pins of X4
+
+
+# holder: plus pins, distance to minus, pin width x thickness, tolerance of the distance (drawings of the makers, 2026-12-25; mm)
+HALTER = {
+    "Keystone 103/106": (1, 20.5, 1.27, 0.5, 0.0),              # no tolerance given, "at tip"
+    "Keystone 1066": (1, 20.0, 0.58, 0.4, 0.0),
+    "Goobay 56617, Reichelt KZH 20-1": (1, 20.5, 0.7, 0.5, 0.0),   # thickness assumed
+    "MPD BH32T-C": (1, 20.0, 0.64, 0.6, 0.1),
+    "Takachi BCR20H5": (1, 20.5, 0.7, 0.25, 0.3),
+    "Renata HU2032-LF": (2, 27.2, 0.7, 0.3, 0.3),
+    "MPD BU2032-1-G": (2, 26.9, 0.7, 0.3, 0.0),                 # pin as Renata (assumed), general tolerance 0.5 not counted
+    "Renata HU1632-LF (CR1632)": (2, 23.0, 0.7, 0.3, 0.3),
+    "MPD BU1632-JJ-1-G (CR1632)": (2, 23.0, 0.7, 0.3, 0.0),
+}
+
+
+def halterloecher(path):
+    """[(plus?, shape, along, across, pad, drill)] of BT601 in its own axes."""
+    block = next(b for b in re.split(r"\n\t\(footprint ", path.read_text(encoding="utf-8")) if '"Reference" "BT601"' in b).split("\n\t)\n")[0]
+    out = []
+    for p in re.split(r"\n\t\t\(pad ", block)[1:]:
+        m = re.match(r'"(\d)" thru_hole (\w+)\s*\(at ([-\d.]+) ([-\d.]+)', p)
+        size, drill = re.search(r"\(size ([\d.]+) ([\d.]+)\)", p), re.search(r"\(drill ([\d.]+)\)", p)
+        assert ('"VBAT"' in p) == (m[1] == "1") and ('"GND"' in p) == (m[1] == "2")
+        out.append((m[1] == "1", m[2], float(m[3]), float(m[4]), float(size[1]), float(drill[1])))
+    return out
+
+
+@pytest.mark.parametrize("halter", HALTER)
+@pytest.mark.parametrize("name", ["em1024.kicad_pcb", "em1024_versorgung.kicad_pcb"])
+def test_the_coin_cell_holders_fit_the_holes(name, halter):
+    """The holder may move along its axis; every pin (rectangle) must stay inside its hole."""
+    n, weite, breite, dicke, tol = HALTER[halter]
+    loch = halterloecher(LAYOUT / name)
+    plus = [q for q in loch if q[0] and (abs(q[3]) > 1) == (n == 2)]
+    assert len(plus) == n and sorted(q[3] for q in plus) == ([0] if n == 1 else [-1.27, 1.27])
+
+    def spiel(q):                                        # the pin centre may be off this far along the axis
+        r = q[5] / 2
+        assert r > breite / 2, halter
+        return (r * r - breite * breite / 4) ** .5 - dicke / 2
+    minus = [q for q in loch if not q[0]]
+    assert any(abs(q[2] - plus[0][2] - weite) + tol / 2 <= spiel(plus[0]) + spiel(q) for q in minus), halter
+
+
+@pytest.mark.parametrize("name", ["em1024.kicad_pcb", "em1024_versorgung.kicad_pcb"])
+def test_plus_pads_are_square_and_minus_pads_round(name):
+    loch = halterloecher(LAYOUT / name)
+    assert [q[1] for q in loch if q[0]] == ["rect"] * 3 and [q[1] for q in loch if not q[0]] == ["circle"] * 2
+    assert all((q[4] - q[5]) / 2 >= .3 for q in loch)

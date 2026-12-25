@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 
 HIER = pathlib.Path(__file__).resolve()
 DATEN = HIER.parents[3] / "em1024mmu" / "schaltung" / "druck.json"
-LIB_TEXT = {"K", "+", "A1", "C1", "A29", "C29"}         # printed texts of the library footprints
+LIB_TEXT = {"K", "+", "-", "A1", "C1", "A29", "C29"}         # printed texts of the library footprints
 H = 0.1                                                 # raster of the obstacles
 SIZES = (1.3, 1.15, 1.0, 0.9, 0.8)                      # text height; from 1.0 on every board house prints it safely
 PAD, GAP, EDGE, SIDE = 0.15, 0.45, 0.5, 4.0              # room to a solder joint, between texts, to the edge, strip of the guide rails

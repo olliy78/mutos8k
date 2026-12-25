@@ -66,7 +66,7 @@ Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
 | Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse) |  | 2 |  |  | 2 | 0,10 EUR | 0,20 | Reichelt | C |
 | Widerstände IDE (17 x 33 Ohm, 1 k, 5,6 k, 2 x 10 k) |  |  |  | 21 | 21 | 0,10 EUR | 2,10 | Reichelt | C |
 | Schottky-Diode BAT43 | DO-35 |  |  | 2 | 2 | 0,05 EUR | 0,10 | [Reichelt BAT 43](https://www.reichelt.com/de/en/shop/product/schottky_diode_do35_30_v_0_2_a-4851) | B |
-| Batteriehalter CR2032, liegend | THT |  |  | 1 | 1 | 0,35 EUR | 0,35 | [Blinkyparts](https://shop.blinkyparts.com/de/Batteriehalter-fuer-CR2032-Batterien-THT-Ausfuehrung/blink231642) | A |
+| Batteriehalter CR2032, liegend: Keystone 103, Renata HU2032-LF, Reichelt KZH 20-1 u. a. | THT |  |  | 1 | 1 | 1,20 EUR | 1,20 | [Reichelt KZH 20-1](https://www.reichelt.de/de/de/shop/produkt/-44621) | C |
 | Batterie CR2032 |  |  |  | 1 | 1 | 0,44 EUR | 0,44 | [Reichelt](https://www.reichelt.com/de/en/shop/product/lithium_button_cell_battery_3_volt_210_mah_20_0x3_2_mm-26550) | B |
 | Wannenstecker 40-polig **abgewinkelt** | RM 2,54 |  |  | 1 | 1 | 1,99 EUR | 1,99 | z. B. [Würth WR-BHD bei RS](https://de.rs-online.com/web/p/leiterplatten-header/8236487); Preis geschätzt nach der geraden Ausführung | C |
 | Laufwerksanschluss 4-polig abgewinkelt, TE 171826-4 | RM 2,5 |  |  | 1 | 1 | 1,00 EUR | 1,00 | [Future Electronics](https://www.futureelectronics.com/p/interconnect--pin-and-socket-connectors--header-plug-board-mount/171826-4-te-connectivity-9708967); Preis geschätzt | C |
@@ -98,7 +98,7 @@ Möglich sind damit Cache-SRAMs alter 386/486-Hauptplatinen (nur 5-V-Typen, Ausb
 4. **Darisus:** AS6C4008.  Erst ab Baustufe 4 nötig.
 5. **Leiterplatte** erst nach Schaltplan und Layout.
 
-**Vorgaben (2026-12-22):** Leiterplatte zweilagig, Drahtbrücken erlaubt; keine SMD-Bauteile; 74HCT646 in DIP aus Restbestand; Batteriehalter liegend.  Die Bauhöhe des Halters steht nicht auf der Händlerseite -- vor dem Layout nachmessen.
+**Vorgaben (2026-12-22):** Leiterplatte zweilagig, Drahtbrücken erlaubt; keine SMD-Bauteile; 74HCT646 in DIP aus Restbestand; Batteriehalter liegend.  Passende Halter mit Maßen: `../kicad/layout170/README.md`; am flachsten sind Renata und MPD (5,2 mm).
 Flacher geht es mit einer eingelöteten Zelle [CR 2032P-H](https://www.reichelt.de/lithium-knopfzelle-220-mah-printmon-liegend-cr-2032p-h-p24492.html) (3,2 mm, 1,50 EUR, A), dafür ohne einfachen Wechsel.
 
 Nicht enthalten: Programmiergerät für die GALs, IDE-Kabel, Platte oder DOM.

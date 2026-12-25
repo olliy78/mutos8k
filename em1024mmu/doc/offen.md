@@ -36,7 +36,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 ## B. Vor der Bestellung, beim Inhaber
 
 1. **RTC 72421 und 74HCT646 (DIP)** aus Restbestand sichern, bevor die Platine bestellt wird.
-2. **Batteriehalter:** Das Bohrbild ist Keystone 103; den Halter aus `bom.md` dagegen prüfen oder passend bestellen.
+2. **Batteriehalter:** Das Bohrbild nimmt seit 2026-12-25 die gängigen liegenden Halter auf (Liste: `kicad/layout170/README.md`).  Einen davon bestellen; der bisher in `bom.md` genannte von Blinkyparts hat keine Maßzeichnung.
 
 ## C. Beim Aufbau
 
@@ -99,7 +99,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   * Masseprellen ist so **nicht** zu entscheiden: es hängt an der Induktivität des Massewegs, und die ist hier nur grob schätzbar.  Es verfälscht zuerst die Ausgänge des schaltenden Bausteins selbst und klingt ab.
     An U508 sind das Datenleitungen, für die der 74HCT245 die Flanken verlangsamt; U411 ist ein 74HCT273 und schaltet nur beim Schreiben von A33.
   * Eine SPICE-Simulation der ganzen Karte ist nicht vorgesehen; einzelne Leitungen bei Bedarf mit ngspice und IBIS-Modellen.
-* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1481 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3498 + 6 Löcher,
+* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1481 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3500 + 6 Löcher,
   kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 18 Masse-Lötaugen mit nur einem Steg zur Fläche
   (`starved_thermal`); sie sind verbunden.
 * **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.

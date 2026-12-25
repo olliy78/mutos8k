@@ -1266,11 +1266,11 @@
       (tstamps "813bee74-5e26-544e-b457-e65687b633a6"))
     (comp (ref "BT601")
       (value "CR2032")
-      (footprint "Battery:BatteryHolder_Keystone_103_1x20mm")
+      (footprint "em1024:BatteryHolder_CR2032_CR1632_flat")
       (fields
         (field (name "Function") "battery holder, flat")
         (field (name "Block") "I")
-        (field (name "Footprint") "Battery:BatteryHolder_Keystone_103_1x20mm")
+        (field (name "Footprint") "em1024:BatteryHolder_CR2032_CR1632_flat")
         (field (name "Datasheet"))
         (field (name "Description")))
       (libsource (lib "em1024") (part "BAT") (description ""))
@@ -3186,7 +3186,7 @@
       (fields
         (field (name "Reference") "BT")
         (field (name "Value") "BAT")
-        (field (name "Footprint") "Battery:BatteryHolder_Keystone_103_1x20mm")
+        (field (name "Footprint") "em1024:BatteryHolder_CR2032_CR1632_flat")
         (field (name "Datasheet"))
         (field (name "Description")))
       (pins

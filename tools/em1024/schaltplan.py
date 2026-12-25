@@ -798,6 +798,42 @@ def te4():
     return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
 
 
+def halter():
+    """Coin cell holder, flat, one pattern for the usual makes (drawings of the makers, 2026-12-25).  Origin = plus pin of the holders with two pins.
+      two pins, 20.0 .. 20.8 apart (holes 1.5): Keystone 103, 106, 1066, Goobay 56617 = Reichelt KZH 20-1, MPD BH32T-C, Takachi BCR20H5
+      three pins, plus = pair 2.54 apart, 26.9 .. 27.2 to minus (holes 1.2): Renata HU2032-LF, Takachi HU2032-G, MPD BU2032-1-G
+      CR1632, three pins, 23.0 to minus: Renata HU1632-LF, MPD BU1632-JJ-1-G; the minus pin shares the hole of the holders with two pins
+    Every plus pad is square, every minus pad round.  The pads of the holders with two pins come last: bestueckung.py takes the last pad of a number as the place of the pin."""
+    name = "BatteryHolder_CR2032_CR1632_flat"
+    o = [f"(footprint {q(name)} (version 20241229) (generator \"em1024_schaltplan\") (generator_version \"9.0\") (layer \"F.Cu\")",
+         "(descr \"coin cell holder, flat: Keystone 103/106/1066, Goobay 56617, MPD BH32T-C and BU2032-1-G, Renata HU2032-LF and HU1632-LF\") (tags \"battery holder CR2032 CR1632\")"]
+    for n, v, x, y, layer in (("Reference", "REF**", 0, -4.3, "F.SilkS"), ("Value", name, 15, 13, "F.Fab"), ("Datasheet", "", 0, 0, "F.Fab"), ("Description", "", 0, 0, "F.Fab")):
+        o.append(f"(property {q(n)} {q(v)} (at {x} {y} 0) (layer {q(layer)}) " + ("" if v else "(hide yes) ")
+                 + f"(uuid {q(uid('halter', n))}) (effects (font (size 1 1) (thickness 0.15))))")
+    o.append("(attr through_hole)")
+    # outline of all holders together: round body (centre 15.34) and the tab at the plus end
+    for layer, w, x0, h, r in (("F.SilkS", 0.12, -3.2, 3.8, 11.36), ("F.CrtYd", 0.05, -3.25, 4.05, 11.61)):
+        c, x1 = 15.34, 15.34 - (r * r - h * h) ** .5
+        for i, (a, b) in enumerate((((x1, -h), (x0, -h)), ((x0, -h), (x0, h)), ((x0, h), (x1, h)))):
+            if layer == "F.SilkS" and i == 1:            # open at the end, the line would cross the pads
+                continue
+            o.append(f"(fp_line (start {f(a[0])} {f(a[1])}) (end {f(b[0])} {f(b[1])}) (stroke (width {w}) (type solid)) (layer {q(layer)}) (uuid {q(uid('halter', layer, i))}))")
+        o.append(f"(fp_arc (start {f(x1)} {f(-h)}) (mid {f(c + r)} 0) (end {f(x1)} {f(h)}) (stroke (width {w}) (type solid)) (layer {q(layer)}) (uuid {q(uid('halter', layer, 'a'))}))")
+    # bodies: Keystone 103 (round), Renata HU2032-LF and HU1632-LF
+    o.append(f"(fp_circle (center 15.34 0) (end 26.74 0) (stroke (width 0.1) (type solid)) (fill no) (layer \"F.Fab\") (uuid {q(uid('halter', 'k103'))}))")
+    for n, x0, x1, h in (("hu2032", -3.15, 25.35, 8.05), ("hu1632", -3.15, 21.15, 7.25)):
+        o.append(f"(fp_rect (start {x0} {-h}) (end {x1} {h}) (stroke (width 0.1) (type solid)) (fill no) (layer \"F.Fab\") (uuid {q(uid('halter', n))}))")
+    # a sign at every group of holes, on both sides of the board; turned, because the holder stands at 90 degrees on the board
+    # and an upright minus would read as a bar
+    for layer, just in (("F.SilkS", ""), ("B.SilkS", " (justify mirror)")):
+        for i, (s, x, y) in enumerate((("+", 2.6, 0), ("+", -2.5, 2.9), ("+", -2.5, -2.9), ("-", 20.49, 2.5), ("-", 20.49, -2.5), ("-", 24.55, 2), ("-", 24.55, -2))):
+            o.append(f"(fp_text user {q(s)} (at {x} {y} 90) (layer {q(layer)}) (uuid {q(uid('halter', layer, 's', i))}) (effects (font (size 1.2 1.2) (thickness 0.2)){just}))")
+    for i, (n, sh, x, y, s, d) in enumerate((("1", "rect", -2.5, -1.27, 1.9, 1.2), ("1", "rect", -2.5, 1.27, 1.9, 1.2), ("2", "circle", 24.55, 0, 1.9, 1.2),
+                                             ("1", "rect", 0, 0, 3, 1.5), ("2", "circle", 20.49, 0, 3, 1.5))):
+        o.append(f"(pad {q(n)} thru_hole {sh} (at {x} {y}) (size {s} {s}) (drill {d}) (layers \"*.Cu\" \"*.Mask\") (uuid {q(uid('halter', 'p', i))}))")
+    return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
+
+
 def one_sheet(a):
     b = anordnung.gestalten(netzliste.bau())
     where = {}
@@ -832,6 +868,7 @@ def dateien(verbose=False):
                               + "\n".join([t for _, t in sorted(used.items())] + [power_symbol(n, n) for n in POWER]) + ")\n")
     out[f"{LIB}.pretty/EFS_304-58_TGL29331-03.kicad_mod"] = efs()
     out[f"{LIB}.pretty/TE_171826-4_P2.50mm_Horizontal.kicad_mod"] = te4()
+    out[f"{LIB}.pretty/BatteryHolder_CR2032_CR1632_flat.kicad_mod"] = halter()
     out["sym-lib-table"] = f"(sym_lib_table (version 7)\n  (lib (name \"{LIB}\")(type \"KiCad\")(uri \"${{KIPRJMOD}}/{LIB}.kicad_sym\")(options \"\")(descr \"\"))\n)\n"
     out["fp-lib-table"] = f"(fp_lib_table (version 7)\n  (lib (name \"{LIB}\")(type \"KiCad\")(uri \"${{KIPRJMOD}}/{LIB}.pretty\")(options \"\")(descr \"\"))\n)\n"
     out[f"{PROJ}.kicad_pro"] = '{\n  "meta": {\n    "filename": "em1024mmu.kicad_pro",\n    "version": 3\n  }\n}\n'
