@@ -196,6 +196,22 @@ der Nummer fuehrt ins falsche Overlay, "a tenable solution has yet to be found".
 
 NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich fuer die Auslegung ist, dass 15 Overlays und rund 160 KB Text (`hack`) sicher gehen.
 
+### 7.1 Binder und Laufzeit (umgesetzt 2026-12-25)
+
+Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-plus/userspace/ovl`) gehoert hinter `-Y`; es ersetzt `setjmp`, `longjmp` und `signal` der libc.
+
+* **Datei `E831`:** 16-Byte-Kopf (`a_text` = nur Grundtext); 16 Worte Overlaykopf (groesste Laenge, dann 15 Laengen in Byte, 0 = fehlt); Grundtext; Overlays; Daten; Symbole.  Grundtext und
+  Overlays auf 4 096 aufgefuellt, alle Overlays ab dem Ende des Grundtexts, zusammen <= 64 KB, Daten ab 0.
+* **Vorsatz** 6 Byte je Funktion (`push @r15,#f; calr Kopf`) und 8 Byte Kopf je Overlay, nur fuer Funktionen, die von aussen oder per Adresse benutzt werden.  Die Funktionsadresse steht als
+  Direktwert im Befehl, weil der Text bei getrennten Raeumen nicht als Daten lesbar ist.
+* **Nebentabelle** in `ovl.o`: 128 Eintraege, Schluessel ist der SP des Aufrufs; Ueberlauf meldet `overlay stack overflow` und beendet das Programm.
+* **Grenzen von `ld`:** 800 Vorsaetze, 400 Funktionen je Objekt, `NSYM` 1 103 (fuer `hack` vermutlich zu klein); `ld` selbst belegt 57 462 B.
+* **Kernel (noch offen):** `sc #80H` mit r0 = 0..15 (0 = keins) schaltet um und liefert die alte Nummer in r0, uebrige Register unveraendert.  `trap.c` rechnet `ident & 077`, der Aufruf muss also
+  vorher abgefangen werden, sonst landet er in `sigret`.  Die Nummer gehoert **je Signalebene** in den Rahmen auf dem Benutzerstapel, `sigret` maskiert sie und blendet sie ein.  `fork` und Swap erhalten
+  sie.  `trap.c` und `fpemu` muessen Befehlsworte bei `E811`/`E831` aus dem Textraum mit dem eingeblendeten Overlay lesen.
+* *Gemessen* (`tests/test_plus_overlay_ld.py`, 27 Tests, Z8000-Kern auf dem Host mit nachgebildetem Kernelteil): Programm mit ueber 64 KB Text, Signal an rund 12 700 Befehlsstellen je Betriebsart
+  ohne Abweichung, Gegenproben rot.  **Nicht** auf einem echten Kernel gelaufen.
+
 ## 8. Arbeitspakete
 
 | AP | Inhalt | Abnahme |
@@ -242,5 +258,5 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | F1 | erledigt.  **Teil 1** (2026-12-25): `ld -n` (`mutos-plus/userspace/ld`), `E810` in beiden Kerneln, `too big` fuer `E811`/`E831`.  Kernel `plus-p7` (sha256 `fe216f6c4b27...`) und `plus-p7-em1024` (`b760f73c26ba...`), je +24 B; Bau Platte = Diskette, kregress Stufe 2 je 64 Tests, 0 Abweichungen; `tests/test_plus_e810.py`, kregress-Test `exec`.  `_etext` bleibt ungerundet, `-i` geht vor `-n`, `-r` schaltet `-n` ab.  Nicht gelaufen: Stufe 3, Fixpunkt.  **Teil 2 erledigt:** `nm`, `size`, `strip`, `adb`, `nlist`, `ranlib`, `vmake`, `file` kennen `E810`, `E811`, `E831` (`tests/test_plus_aout.py`, beide Kernel); `adb` zeigt bei `E831` nur den Grundtext (Rest M4); `mkfs` bleibt bei `E807` (Bootprogramm hoechstens 512 B); `file` nennt `E807` weiter `data`.  Offener Befund: die plus-`sh` haengt, wenn sie mit `cc -O` gebaut ist, auch als `E807` auf `plus-p6` (vor M7 zu klaeren) | | |
 | Tests | Sicherheitsnetz fuer M1 bis M3: kregress `umem` (Stufe 1) und Job `mm` (Stufe 2), `kregress.md` §16.  Stufe 1 beider Kernel auf dem Emulator nach M0 ohne Abweichung, damit ist M0 abgenommen | 2026-12-25 | siehe git log |
 | M1 | in Arbeit | | |
-| M4 | Binder und Laufzeit vorgezogen, in Arbeit; Kernelteil nach M3 | | |
+| M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
 | M2, M3, M5 bis M7 | offen | | |
