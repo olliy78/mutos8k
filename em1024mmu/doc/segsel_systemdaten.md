@@ -133,6 +133,7 @@ Abnahme nach Abschnitt 8, alles *gemessen* im Emulator, nichts an Hardware:
 2. Folgen aus Abschnitt 4 mit Laufzeiten: `EmNetzZeitlauf.SystemdatenUeberDenMapper`, je 200 Würfe, keine Verletzung.  Die Folge mit U880-Zugriffen dazwischen steht nicht in diesem Test, sie kommt nur in den Bootläufen vor.
 3. Alle Varianten bauen.  Die EM256-Bestückung bootet MUTOS im Netzmodell ohne Laufzeiten, 0 Abweichungen.
 4. Netzmodell mit Laufzeiten: MUTOS-Boot 94,4 Mio Zyklen (davon 3,1 Mio mit Zeiten), CP/A mit Plattenkopie 73,4 Mio (2,5 Mio), beide 0 Abweichungen und 0 Verletzungen.
+   EM1024-Kernel mit K0, Boot bis zur Shell und ein Befehl, zwei Startzahlen: je 260,9 Mio Zyklen (8,7 Mio mit Zeiten), 0 Abweichungen und 0 Verletzungen (2026-12-25).
 5. EMTEST: alle 55 Fälle grün.
 6. Boot mit Arbeitstests auf `em1024+mapper`:
 
@@ -143,3 +144,4 @@ Abnahme nach Abschnitt 8, alles *gemessen* im Emulator, nichts an Hardware:
 | EM256-Kernel `plus-p6` | läuft (Startzahl 7) | nicht gefahren |
 
 Der K0-Kernel ist der von `main` (`mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...`).
+Die Gasttests `test_plus_em1024.py` und `test_plus_mapprobe.py` laufen mit dem neuen Emulator ohne Fehler (2026-12-25).
