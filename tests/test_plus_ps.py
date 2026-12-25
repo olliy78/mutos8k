@@ -163,9 +163,9 @@ def _lauf(tmp_path, monkeypatch, fall):
                "oldps >/tmp/ops; oldpstat -i >/tmp/opi", "kstat cat /etc/passwd >/dev/null 2>/tmp/ksc",
                "kstat >/tmp/ks 2>&1"]
     if fall == "em1024":                  # another version of the export table; restored before the dump
-        befehle[-2:-2] = ["cc -O -o /tmp/kver kver.c >>/tmp/cc.log 2>&1", "/tmp/kver 2",
+        befehle[-2:-2] = ["cc -O -o /tmp/kver kver.c >>/tmp/cc.log 2>&1", "/tmp/kver 3",             # 1 and 2 are known (plan 68 M1)
                           "ps >/tmp/vps 2>&1 || ls /etc/init >>/tmp/vps; pstat -p >/tmp/vpp 2>&1 || ls /etc/init >>/tmp/vpp",
-                          "kstat >/tmp/vks 2>&1 || ls /etc/init >>/tmp/vks", "/tmp/kver 1", "pstat -p >/tmp/vnach 2>&1"]
+                          "kstat >/tmp/vks 2>&1 || ls /etc/init >>/tmp/vks", "/tmp/kver 2", "pstat -p >/tmp/vnach 2>&1"]
     orig = cpa_lauf.skript
 
     def mit_abzug(a, d, b, frist, schirm=False):

@@ -70,7 +70,7 @@ nslot()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	return (t[0] == 1 ? t[2] : 4);
+	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
 }
 
 /* wait for the stop of the traced child -> the signal, -1 if it did something else */

@@ -82,7 +82,7 @@ nslot()
 	t[0] = 0;
 	if (p != 0)
 		kread(p, (char *)t, sizeof t);
-	return (t[0] == 1 ? t[2] : 4);
+	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
 }
 
 hsig(s)
