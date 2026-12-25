@@ -17,7 +17,7 @@
 #define		relstak()	(staktop-stakbot)
 #define		absstak(x)	(stakbot+Rcheat(x))
 #define		setstak(x)	(staktop=absstak(x))
-#define		pushstak(c)	(*staktop++=(c))
+#define		pushstak(c)	pushst(c)	/* mutos-plus: stak.c */
 #define		zerostak()	(*staktop=0)
 
 /* Used to address an item left on the top of
@@ -50,6 +50,9 @@ STKPTR		endstak();
  * allocate the space.
  */
 STKPTR		cpystak();
+
+/* mutos-plus: grow the break beyond a pointer (stak.c) */
+VOID		stakfit();
 
 /* Allocate given ammount of stack space */
 STKPTR		getstak();

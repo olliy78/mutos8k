@@ -24,7 +24,30 @@ STKPTR	getstak(asize)
 	size=round(asize,BYTESPERWORD);
 	oldstak=stakbot;
 	staktop = stakbot += size;
+	stakfit(staktop);	/* mutos-plus */
 	return(oldstak);
+}
+
+/* mutos-plus: no memory fault extends the break here.  Make it reach beyond `p' before memory up to `p' is relied
+ * on: the kernel swaps the data only up to the break.
+ */
+VOID	stakfit(p)
+	STKPTR		p;
+{
+	WHILE ADR(p)>=ADR(brkend)
+	DO	IF setbrk(brkincr)==-1
+		THEN	error(nospace);
+		FI
+	OD
+}
+
+pushst(c)	/* mutos-plus: pushstak() */
+	CHAR		c;
+{
+	IF staktop>=brkend
+	THEN	stakfit(staktop);
+	FI
+	*staktop++=c;
 }
 
 STKPTR	locstak()
@@ -54,6 +77,7 @@ STKPTR	endstak(argp)
 	REG STKPTR	oldstak;
 	*argp++=0;
 	oldstak=stakbot; stakbot=staktop=round(argp,BYTESPERWORD);
+	stakfit(stakbot);	/* mutos-plus */
 	return(oldstak);
 }
 

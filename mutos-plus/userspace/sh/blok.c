@@ -64,6 +64,8 @@ VOID	addblok(reqd)
 		bloktop=BLK(rndstak);
 	FI
 	reqd += brkincr; reqd &= ~(brkincr-1);
+	/* mutos-plus: the new arena and the stack item moved behind it must lie below the break */
+	stakfit(STK(BLK(Rcheat(bloktop)+reqd)+2)+length(stakbot));
 	blokp=bloktop;
 	bloktop=bloktop->word=BLK(Rcheat(bloktop)+reqd);
 	bloktop->word=BLK(ADR(end)+1);
