@@ -24,12 +24,13 @@ STKPTR	getstak(asize)
 	size=round(asize,BYTESPERWORD);
 	oldstak=stakbot;
 	staktop = stakbot += size;
-	stakfit(staktop);	/* mutos-plus */
+	stakfit(staktop);	/* mutos-plus: the caller fills it */
 	return(oldstak);
 }
 
-/* mutos-plus: no memory fault extends the break here.  Make it reach beyond `p' before memory up to `p' is relied
- * on: the kernel swaps the data only up to the break.
+/* mutos-plus: no memory fault extends the break here (V7 sh relies on it).  Memory beyond the break is cleared when
+ * the break grows over it, is not swapped, and may be invalid.  So the shell never touches it: make the break reach
+ * beyond `p' before `p' is written.  staktop stays below the break.
  */
 VOID	stakfit(p)
 	STKPTR		p;
@@ -44,10 +45,10 @@ VOID	stakfit(p)
 pushst(c)	/* mutos-plus: pushstak() */
 	CHAR		c;
 {
-	IF staktop>=brkend
-	THEN	stakfit(staktop);
-	FI
 	*staktop++=c;
+	IF staktop>=brkend
+	THEN	stakfit(staktop);	/* room for the next one (zerostak) */
+	FI
 }
 
 STKPTR	locstak()
@@ -75,6 +76,7 @@ STKPTR	endstak(argp)
 	REG STRING	argp;
 {	/* tidy up after `locstak' */
 	REG STKPTR	oldstak;
+	stakfit(argp);		/* mutos-plus */
 	*argp++=0;
 	oldstak=stakbot; stakbot=staktop=round(argp,BYTESPERWORD);
 	stakfit(stakbot);	/* mutos-plus */
@@ -103,5 +105,8 @@ stakchk()
 STKPTR	cpystak(x)
 	STKPTR		x;
 {
-	return(endstak(movstr(x,locstak())));
+	REG STKPTR	p=locstak();
+
+	stakfit(p+length(x));	/* mutos-plus */
+	return(endstak(movstr(x,p)));
 }

@@ -52,10 +52,13 @@ ADDRESS	alloc(nbytes)
 VOID	addblok(reqd)
 	POS		reqd;
 {
+	STKPTR		item=nullstr;	/* mutos-plus: the stack item to move, empty if the stack is */
+
 	IF stakbas!=staktop
 	THEN	REG STKPTR	rndstak;
 		REG BLKPTR	blokstak;
 
+		item=stakbot;
 		pushstak(0);
 		rndstak=round(staktop,BYTESPERWORD);
 		blokstak=BLK(stakbas)-1;
@@ -65,13 +68,13 @@ VOID	addblok(reqd)
 	FI
 	reqd += brkincr; reqd &= ~(brkincr-1);
 	/* mutos-plus: the new arena and the stack item moved behind it must lie below the break */
-	stakfit(STK(BLK(Rcheat(bloktop)+reqd)+2)+length(stakbot));
+	stakfit(STK(BLK(Rcheat(bloktop)+reqd)+2)+length(item));
 	blokp=bloktop;
 	bloktop=bloktop->word=BLK(Rcheat(bloktop)+reqd);
 	bloktop->word=BLK(ADR(end)+1);
 	BEGIN
 	   REG STKPTR stakadr=STK(bloktop+2);
-	   staktop=movstr(stakbot,stakadr);
+	   staktop=movstr(item,stakadr);
 	   stakbas=stakbot=stakadr;
 	END
 }

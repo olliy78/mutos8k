@@ -23,9 +23,11 @@ VOID	fault(sig)
 
 	signal(sig,fault);
 	IF sig==MEMF
-	THEN	IF setbrk(brkincr) == -1
-		THEN	error(nospace);
-		FI
+	THEN	/* mutos-plus: the break is extended before memory is touched (stakfit), and the Z8001 cannot restart
+		 * the faulting instruction: a fault is a program error, give up.
+		 */
+		write(2,"sh: memory fault\n",17);
+		exit(ERROR);
 	ELIF sig==ALARM
 	THEN	IF flags&waiting
 		THEN	done();

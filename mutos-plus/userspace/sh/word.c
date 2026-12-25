@@ -25,16 +25,16 @@ word()
 	WHILE (c=nextc(0), space(c)) DONE
 	IF !eofmeta(c)
 	THEN	REP	IF c==LITERAL
-			THEN	*argp++=(DQUOTE);
+			THEN	stakfit(argp); *argp++=(DQUOTE);	/* mutos-plus: stakfit() */
 				WHILE (c=readc()) ANDF c!=LITERAL
-				DO *argp++=(c|QUOTE); chkpr(c) OD
-				*argp++=(DQUOTE);
-			ELSE	*argp++=(c);
+				DO stakfit(argp); *argp++=(c|QUOTE); chkpr(c) OD
+				stakfit(argp); *argp++=(DQUOTE);
+			ELSE	stakfit(argp); *argp++=(c);
 				IF c=='=' THEN wdset |= alpha FI
 				IF !alphanum(c) THEN alpha=0 FI
 				IF qotchar(c)
 				THEN	d=c;
-					WHILE (*argp++=(c=nextc(d))) ANDF c!=d
+					WHILE (stakfit(argp), *argp++=(c=nextc(d))) ANDF c!=d
 					DO chkpr(c) OD
 				FI
 			FI
