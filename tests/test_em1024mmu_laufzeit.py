@@ -28,8 +28,8 @@ def ergebnisse():
 
 # worked out by hand from the netlist and the data sheet values (no load derating on these short nets unless noted)
 @pytest.mark.parametrize("ident, arrive, need, kette", [
-    # CLK rising -> U404 flip-flop 2 -> /WAIT: 8.6; CLK falling is at 125, set-up 50
-    ("Z-WAIT", 8.6, 75.0, ["U404"]),
+    # CLK rising -> U404 flip-flop 2 -> /WAIT: 8.6; CLK falling is at 125, less the edge difference of the divider 8.7, set-up 50
+    ("Z-WAIT", 8.6, 66.3, ["U404"]),
     # /AS rising -> inverter U204 (32 + 0.2 load) -> LE of the address latch, hold 5; address stays 70 + 1
     ("Z-AS-HOLD", 37.2, 71.0, ["U204"]),
     # /DS rising -> STATUS GAL 15 -> mapper register clock; data stays 75 + 1

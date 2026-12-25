@@ -73,7 +73,7 @@ def test_every_chip_and_bus_group_has_its_values(modell):
 def test_the_parts_with_clock_or_latch_have_a_minimum_pulse_width(modell):
     t = modell[0]
     for key, _, werte in t.gruppen:
-        assert ("tw" in werte) == (key.startswith(("ATF", "74ACT74", "74ACT573")) or key in
+        assert ("tw" in werte) == (key.startswith(("ATF", "74ACT74", "74ACT573", "74ACT574")) or key in
                                    ("74HCT573", "74HCT574", "74HCT273", "74HCT646")), key
         assert ("twr" in werte) == (key.startswith("ATF") or key in ("74ACT74", "74HCT273")), key
 

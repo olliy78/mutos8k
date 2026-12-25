@@ -121,6 +121,36 @@
    "dokument": "SN74ACT573 SCAS538G",
    "stelle": "timing requirements, switching characteristics, SN74ACT573 -40..85C, CL=50pF",
    "url": "https://www.ti.com/lit/gpn/sn74act573"
+  },
+  "ATF7": {
+   "hersteller": "Atmel/Microchip",
+   "dokument": "ATF22V10C(Q) 0735P-PLD-01/02",
+   "stelle": "p.4 AC Characteristics, -7 (DIP: note 2)",
+   "url": "https://ece-classes.usc.edu/ee459/library/datasheets/DOC0735.PDF"
+  },
+  "ACT240": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74ACT240 SCAS515G",
+   "stelle": "switching characteristics, SN74 column -40..85C, CL=50pF",
+   "url": "https://www.ti.com/lit/gpn/sn74act240"
+  },
+  "ACT245": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74ACT245 SCAS452H",
+   "stelle": "switching characteristics, SN74 column -40..85C, CL=50pF",
+   "url": "https://www.ti.com/lit/gpn/sn74act245"
+  },
+  "ACT574": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74ACT574 SCAS537F",
+   "stelle": "timing requirements, switching characteristics, -40..85C, CL=50pF",
+   "url": "https://www.ti.com/lit/gpn/sn74act574"
+  },
+  "Z8001": {
+   "hersteller": "Zilog",
+   "dokument": "Z8000 Family Data Book, November 1988",
+   "stelle": "p.159-161 AC characteristics of the Z8001/2 and their equations (tools/em1024/tempo.py)",
+   "url": "https://ftp.mirrorservice.org/sites/www.bitsavers.org/components/zilog/z8000/1988_Zilog_Z8000_Family_Data_Book.pdf"
   }
  },
  "bauteile": {
@@ -669,6 +699,108 @@
     "quelle": "ACT573",
     "notiz": "LE high min, p.6, SN74ACT573 column"
    }
+  },
+  "ATF22V10C-7": {
+   "pd": {
+    "min": 3,
+    "max": 7.5,
+    "quelle": "ATF7"
+   },
+   "co": {
+    "min": 2,
+    "max": 5.5,
+    "quelle": "ATF7",
+    "notiz": "note 2: 5.5 ns in the DIP case, 4.5 else"
+   },
+   "ea": {
+    "min": 3,
+    "max": 7.5,
+    "quelle": "ATF7"
+   },
+   "er": {
+    "min": 3,
+    "max": 7.5,
+    "quelle": "ATF7"
+   },
+   "su": {
+    "wert": 3.5,
+    "quelle": "ATF7"
+   },
+   "h": {
+    "wert": 0,
+    "quelle": "ATF7"
+   },
+   "tw": {
+    "wert": 3,
+    "quelle": "ATF7"
+   },
+   "twr": {
+    "wert": 7,
+    "quelle": "ATF7"
+   }
+  },
+  "74ACT240": {
+   "pd": {
+    "min": 1.5,
+    "max": 9.5,
+    "quelle": "ACT240"
+   },
+   "ea": {
+    "min": 1,
+    "max": 10.5,
+    "quelle": "ACT240"
+   },
+   "er": {
+    "min": 2,
+    "max": 10.5,
+    "quelle": "ACT240"
+   }
+  },
+  "74ACT245": {
+   "pd": {
+    "min": 1,
+    "max": 9,
+    "quelle": "ACT245"
+   },
+   "ea": {
+    "min": 1.5,
+    "max": 12,
+    "quelle": "ACT245"
+   },
+   "er": {
+    "min": 1,
+    "max": 11,
+    "quelle": "ACT245"
+   }
+  },
+  "74ACT574": {
+   "co": {
+    "min": 1.5,
+    "max": 12,
+    "quelle": "ACT574"
+   },
+   "ea": {
+    "min": 1.5,
+    "max": 10,
+    "quelle": "ACT574"
+   },
+   "er": {
+    "min": 1.5,
+    "max": 11.5,
+    "quelle": "ACT574"
+   },
+   "su": {
+    "wert": 2.5,
+    "quelle": "ACT574"
+   },
+   "h": {
+    "wert": 1,
+    "quelle": "ACT574"
+   },
+   "tw": {
+    "wert": 4,
+    "quelle": "ACT574"
+   }
   }
  },
  "bus": {
@@ -681,16 +813,6 @@
     "wert": 105,
     "quelle": "U8001"
    },
-   "tdC_A": {
-    "wert": 100,
-    "quelle": "U8001",
-    "notiz": "no.9"
-   },
-   "tdC_S": {
-    "wert": 110,
-    "quelle": "U8001",
-    "notiz": "no.47"
-   },
    "tdC_SN": {
     "wert": 130,
     "quelle": "U8001",
@@ -701,30 +823,35 @@
     "quelle": "U8001",
     "notiz": "no.7"
    },
-   "tdS_AS": {
-    "wert": 50,
+   "tdC_A": {
+    "wert": 100,
     "quelle": "U8001",
-    "notiz": "no.48"
+    "notiz": "no.9"
    },
-   "tdA_DR": {
-    "wert": 475,
+   "tdC_Az": {
+    "wert": 65,
     "quelle": "U8001",
-    "notiz": "no.11"
+    "notiz": "no.10"
    },
    "tsDR": {
     "wert": 30,
     "quelle": "U8001",
     "notiz": "no.12"
    },
+   "tdC_DW": {
+    "wert": 100,
+    "quelle": "U8001",
+    "notiz": "no.14"
+   },
    "tdC_MRf": {
     "wert": 80,
     "quelle": "U8001",
     "notiz": "no.18"
    },
-   "tdA_DSR": {
-    "wert": 180,
+   "tdC_MRr": {
+    "wert": 80,
     "quelle": "U8001",
-    "notiz": "no.36"
+    "notiz": "no.23"
    },
    "tdC_ASf": {
     "wert": 80,
@@ -736,45 +863,45 @@
     "quelle": "U8001",
     "notiz": "no.26"
    },
-   "tdDSR_DR": {
-    "wert": 205,
-    "quelle": "U8001",
-    "notiz": "no.33"
-   },
-   "tdC_DSf": {
+   "tdC_DSr": {
     "wert": 70,
     "quelle": "U8001",
     "notiz": "no.34"
    },
-   "tdDS_DW": {
-    "wert": 75,
+   "tdC_DSRf": {
+    "wert": 120,
     "quelle": "U8001",
-    "notiz": "no.35"
+    "notiz": "no.37"
    },
-   "tdAS_A": {
-    "wert": 70,
+   "tdC_DSWf": {
+    "wert": 95,
     "quelle": "U8001",
-    "notiz": "no.30"
+    "notiz": "no.39"
    },
-   "tdDS_A": {
-    "wert": 80,
+   "tdC_DSIf": {
+    "wert": 120,
     "quelle": "U8001",
-    "notiz": "no.13"
+    "notiz": "no.42"
    },
-   "tWDSW": {
-    "wert": 185,
+   "tdC_DSAf": {
+    "wert": 120,
     "quelle": "U8001",
-    "notiz": "no.40"
+    "notiz": "no.45"
    },
-   "tdDSI_DR": {
-    "wert": 330,
+   "tdC_S": {
+    "wert": 110,
     "quelle": "U8001",
-    "notiz": "no.41"
+    "notiz": "no.47"
    },
-   "tdDSA_DR": {
-    "wert": 455,
+   "tsRES": {
+    "wert": 180,
     "quelle": "U8001",
-    "notiz": "no.46"
+    "notiz": "no.49"
+   },
+   "tsNVI": {
+    "wert": 110,
+    "quelle": "U8001",
+    "notiz": "no.53"
    },
    "tsSEGT": {
     "wert": 70,
@@ -786,15 +913,120 @@
     "quelle": "U8001",
     "notiz": "no.62"
    },
-   "tWDSW": {
-    "wert": 185,
+   "thWAIT": {
+    "wert": 10,
     "quelle": "U8001",
-    "notiz": "no.40"
+    "notiz": "no.63"
+   },
+   "tdC_BAKr": {
+    "wert": 100,
+    "quelle": "U8001",
+    "notiz": "no.66"
+   },
+   "tdA_DR": {
+    "wert": 475,
+    "quelle": "U8001",
+    "notiz": "no.11"
+   },
+   "tdDS_A": {
+    "wert": 80,
+    "quelle": "U8001",
+    "notiz": "no.13"
    },
    "tdDW_DS": {
     "wert": 295,
     "quelle": "U8001",
     "notiz": "no.16"
+   },
+   "tdA_MR": {
+    "wert": 55,
+    "quelle": "U8001",
+    "notiz": "no.17"
+   },
+   "tdMR_A": {
+    "wert": 70,
+    "quelle": "U8001",
+    "notiz": "no.20"
+   },
+   "tdDW_DSW": {
+    "wert": 55,
+    "quelle": "U8001",
+    "notiz": "no.21"
+   },
+   "tdA_AS": {
+    "wert": 55,
+    "quelle": "U8001",
+    "notiz": "no.25"
+   },
+   "tdDS_AS": {
+    "wert": 70,
+    "quelle": "U8001",
+    "notiz": "no.28"
+   },
+   "tWAS": {
+    "wert": 85,
+    "quelle": "U8001",
+    "notiz": "no.29"
+   },
+   "tdAS_A": {
+    "wert": 70,
+    "quelle": "U8001",
+    "notiz": "no.30"
+   },
+   "tdAS_DSR": {
+    "wert": 80,
+    "quelle": "U8001",
+    "notiz": "no.32"
+   },
+   "tdDSR_DR": {
+    "wert": 205,
+    "quelle": "U8001",
+    "notiz": "no.33"
+   },
+   "tdDS_DW": {
+    "wert": 75,
+    "quelle": "U8001",
+    "notiz": "no.35"
+   },
+   "tdA_DSR": {
+    "wert": 180,
+    "quelle": "U8001",
+    "notiz": "no.36"
+   },
+   "tWDSR": {
+    "wert": 275,
+    "quelle": "U8001",
+    "notiz": "no.38"
+   },
+   "tWDSW": {
+    "wert": 185,
+    "quelle": "U8001",
+    "notiz": "no.40"
+   },
+   "tdDSI_DR": {
+    "wert": 330,
+    "quelle": "U8001",
+    "notiz": "no.41"
+   },
+   "tWDS": {
+    "wert": 410,
+    "quelle": "U8001",
+    "notiz": "no.43"
+   },
+   "tdAS_DSA": {
+    "wert": 1065,
+    "quelle": "U8001",
+    "notiz": "no.44"
+   },
+   "tdDSA_DR": {
+    "wert": 455,
+    "quelle": "U8001",
+    "notiz": "no.46"
+   },
+   "tdS_AS": {
+    "wert": 50,
+    "quelle": "U8001",
+    "notiz": "no.48"
    },
    "tdDS_S": {
     "wert": 80,
@@ -981,6 +1213,510 @@
     "wert": 165,
     "quelle": "TGL",
     "notiz": "/RDY before the CLK edge that samples /WAIT"
+   }
+  }
+ },
+ "tempo": {
+  "7": {
+   "titel": "U8001 side at 7.3728 MHz: Z8001 of the 10 MHz grade, oscillator 29.4912 MHz",
+   "teile": {
+    "U204": "74ACT240",
+    "U301": "ATF22V10C-7",
+    "U407": "74ACT573",
+    "U408": "74ACT573",
+    "U409": "ATF22V10C-7",
+    "U414": "74ACT574",
+    "U501": "ATF22V10C-7",
+    "U502": "ATF22V10C-7",
+    "U507": "74ACT245",
+    "U508": "74ACT245"
+   },
+   "u8001": {
+    "tcc": {
+     "wert": 135.6,
+     "quelle": "Z8001"
+    },
+    "twch": {
+     "wert": 57.8,
+     "quelle": "ANNAHME",
+     "notiz": "no.2, 3: half a cycle less 10 ns; the divider 74ACT74 and its load cost at most 7.9 ns"
+    },
+    "tdC_SN": {
+     "wert": 90,
+     "quelle": "Z8001",
+     "notiz": "no.6"
+    },
+    "tdC_SNn": {
+     "wert": 0,
+     "quelle": "Z8001",
+     "notiz": "no.7"
+    },
+    "tdC_A": {
+     "wert": 55,
+     "quelle": "Z8001",
+     "notiz": "no.9"
+    },
+    "tdC_Az": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.10"
+    },
+    "tsDR": {
+     "wert": 10,
+     "quelle": "Z8001",
+     "notiz": "no.12"
+    },
+    "tdC_DW": {
+     "wert": 60,
+     "quelle": "Z8001",
+     "notiz": "no.14"
+    },
+    "tdC_MRf": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.18"
+    },
+    "tdC_MRr": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.23"
+    },
+    "tdC_ASf": {
+     "wert": 45,
+     "quelle": "Z8001",
+     "notiz": "no.24"
+    },
+    "tdC_ASr": {
+     "wert": 45,
+     "quelle": "Z8001",
+     "notiz": "no.26"
+    },
+    "tdC_DSr": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.34"
+    },
+    "tdC_DSRf": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.37"
+    },
+    "tdC_DSWf": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.39"
+    },
+    "tdC_DSIf": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.42"
+    },
+    "tdC_DSAf": {
+     "wert": 70,
+     "quelle": "Z8001",
+     "notiz": "no.45"
+    },
+    "tdC_S": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.47"
+    },
+    "tsRES": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.49"
+    },
+    "tsNVI": {
+     "wert": 40,
+     "quelle": "Z8001",
+     "notiz": "no.53"
+    },
+    "tsSEGT": {
+     "wert": 40,
+     "quelle": "Z8001",
+     "notiz": "no.55"
+    },
+    "tsWAIT": {
+     "wert": 20,
+     "quelle": "Z8001",
+     "notiz": "no.62"
+    },
+    "thWAIT": {
+     "wert": 5,
+     "quelle": "Z8001",
+     "notiz": "no.63"
+    },
+    "tdC_BAKr": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.66"
+    },
+    "tdA_DR": {
+     "wert": 269,
+     "quelle": "Z8001",
+     "notiz": "no.11"
+    },
+    "tdDS_A": {
+     "wert": 37.8,
+     "quelle": "Z8001",
+     "notiz": "no.13"
+    },
+    "tdDW_DS": {
+     "wert": 163.4,
+     "quelle": "Z8001",
+     "notiz": "no.16"
+    },
+    "tdA_MR": {
+     "wert": 37.8,
+     "quelle": "Z8001",
+     "notiz": "no.17"
+    },
+    "tdMR_A": {
+     "wert": 37.8,
+     "quelle": "Z8001",
+     "notiz": "no.20"
+    },
+    "tdDW_DSW": {
+     "wert": 32.8,
+     "quelle": "Z8001",
+     "notiz": "no.21"
+    },
+    "tdA_AS": {
+     "wert": 37.8,
+     "quelle": "Z8001",
+     "notiz": "no.25"
+    },
+    "tdDS_AS": {
+     "wert": 32.8,
+     "quelle": "Z8001",
+     "notiz": "no.28"
+    },
+    "tWAS": {
+     "wert": 47.8,
+     "quelle": "Z8001",
+     "notiz": "no.29"
+    },
+    "tdAS_A": {
+     "wert": 37.8,
+     "quelle": "Z8001",
+     "notiz": "no.30"
+    },
+    "tdAS_DSR": {
+     "wert": 47.8,
+     "quelle": "Z8001",
+     "notiz": "no.32"
+    },
+    "tdDSR_DR": {
+     "wert": 123.4,
+     "quelle": "Z8001",
+     "notiz": "no.33"
+    },
+    "tdDS_DW": {
+     "wert": 42.8,
+     "quelle": "Z8001",
+     "notiz": "no.35"
+    },
+    "tdA_DSR": {
+     "wert": 100.6,
+     "quelle": "Z8001",
+     "notiz": "no.36"
+    },
+    "tWDSR": {
+     "wert": 163.4,
+     "quelle": "Z8001",
+     "notiz": "no.38"
+    },
+    "tWDSW": {
+     "wert": 110.6,
+     "quelle": "Z8001",
+     "notiz": "no.40"
+    },
+    "tdDSI_DR": {
+     "wert": 191.2,
+     "quelle": "Z8001",
+     "notiz": "no.41"
+    },
+    "tWDS": {
+     "wert": 231.2,
+     "quelle": "Z8001",
+     "notiz": "no.43"
+    },
+    "tdAS_DSA": {
+     "wert": 570.2,
+     "quelle": "Z8001",
+     "notiz": "no.44"
+    },
+    "tdDSA_DR": {
+     "wert": 254,
+     "quelle": "Z8001",
+     "notiz": "no.46"
+    },
+    "tdS_AS": {
+     "wert": 27.8,
+     "quelle": "Z8001",
+     "notiz": "no.48"
+    },
+    "tdDS_S": {
+     "wert": 47.8,
+     "quelle": "Z8001",
+     "notiz": "no.69"
+    },
+    "twchMax": {
+     "wert": 73,
+     "quelle": "ANNAHME",
+     "notiz": "CONDITION, to be measured at TP704: high time of CLK at most 73 ns (data sheet of the divider and load alone: 75.7)"
+    }
+   }
+  },
+  "8": {
+   "titel": "U8001 side at 8 MHz: Z8001 of the 10 MHz grade, oscillator 32 MHz",
+   "teile": {
+    "U204": "74ACT240",
+    "U301": "ATF22V10C-7",
+    "U407": "74ACT573",
+    "U408": "74ACT573",
+    "U409": "ATF22V10C-7",
+    "U414": "74ACT574",
+    "U501": "ATF22V10C-7",
+    "U502": "ATF22V10C-7",
+    "U507": "74ACT245",
+    "U508": "74ACT245"
+   },
+   "u8001": {
+    "tcc": {
+     "wert": 125,
+     "quelle": "Z8001"
+    },
+    "twch": {
+     "wert": 52.5,
+     "quelle": "ANNAHME",
+     "notiz": "no.2, 3: half a cycle less 10 ns; the divider 74ACT74 and its load cost at most 7.9 ns"
+    },
+    "tdC_SN": {
+     "wert": 90,
+     "quelle": "Z8001",
+     "notiz": "no.6"
+    },
+    "tdC_SNn": {
+     "wert": 0,
+     "quelle": "Z8001",
+     "notiz": "no.7"
+    },
+    "tdC_A": {
+     "wert": 55,
+     "quelle": "Z8001",
+     "notiz": "no.9"
+    },
+    "tdC_Az": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.10"
+    },
+    "tsDR": {
+     "wert": 10,
+     "quelle": "Z8001",
+     "notiz": "no.12"
+    },
+    "tdC_DW": {
+     "wert": 60,
+     "quelle": "Z8001",
+     "notiz": "no.14"
+    },
+    "tdC_MRf": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.18"
+    },
+    "tdC_MRr": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.23"
+    },
+    "tdC_ASf": {
+     "wert": 45,
+     "quelle": "Z8001",
+     "notiz": "no.24"
+    },
+    "tdC_ASr": {
+     "wert": 45,
+     "quelle": "Z8001",
+     "notiz": "no.26"
+    },
+    "tdC_DSr": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.34"
+    },
+    "tdC_DSRf": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.37"
+    },
+    "tdC_DSWf": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.39"
+    },
+    "tdC_DSIf": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.42"
+    },
+    "tdC_DSAf": {
+     "wert": 70,
+     "quelle": "Z8001",
+     "notiz": "no.45"
+    },
+    "tdC_S": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.47"
+    },
+    "tsRES": {
+     "wert": 50,
+     "quelle": "Z8001",
+     "notiz": "no.49"
+    },
+    "tsNVI": {
+     "wert": 40,
+     "quelle": "Z8001",
+     "notiz": "no.53"
+    },
+    "tsSEGT": {
+     "wert": 40,
+     "quelle": "Z8001",
+     "notiz": "no.55"
+    },
+    "tsWAIT": {
+     "wert": 20,
+     "quelle": "Z8001",
+     "notiz": "no.62"
+    },
+    "thWAIT": {
+     "wert": 5,
+     "quelle": "Z8001",
+     "notiz": "no.63"
+    },
+    "tdC_BAKr": {
+     "wert": 65,
+     "quelle": "Z8001",
+     "notiz": "no.66"
+    },
+    "tdA_DR": {
+     "wert": 242.5,
+     "quelle": "Z8001",
+     "notiz": "no.11"
+    },
+    "tdDS_A": {
+     "wert": 32.5,
+     "quelle": "Z8001",
+     "notiz": "no.13"
+    },
+    "tdDW_DS": {
+     "wert": 147.5,
+     "quelle": "Z8001",
+     "notiz": "no.16"
+    },
+    "tdA_MR": {
+     "wert": 32.5,
+     "quelle": "Z8001",
+     "notiz": "no.17"
+    },
+    "tdMR_A": {
+     "wert": 32.5,
+     "quelle": "Z8001",
+     "notiz": "no.20"
+    },
+    "tdDW_DSW": {
+     "wert": 27.5,
+     "quelle": "Z8001",
+     "notiz": "no.21"
+    },
+    "tdA_AS": {
+     "wert": 32.5,
+     "quelle": "Z8001",
+     "notiz": "no.25"
+    },
+    "tdDS_AS": {
+     "wert": 27.5,
+     "quelle": "Z8001",
+     "notiz": "no.28"
+    },
+    "tWAS": {
+     "wert": 42.5,
+     "quelle": "Z8001",
+     "notiz": "no.29"
+    },
+    "tdAS_A": {
+     "wert": 32.5,
+     "quelle": "Z8001",
+     "notiz": "no.30"
+    },
+    "tdAS_DSR": {
+     "wert": 42.5,
+     "quelle": "Z8001",
+     "notiz": "no.32"
+    },
+    "tdDSR_DR": {
+     "wert": 107.5,
+     "quelle": "Z8001",
+     "notiz": "no.33"
+    },
+    "tdDS_DW": {
+     "wert": 37.5,
+     "quelle": "Z8001",
+     "notiz": "no.35"
+    },
+    "tdA_DSR": {
+     "wert": 90,
+     "quelle": "Z8001",
+     "notiz": "no.36"
+    },
+    "tWDSR": {
+     "wert": 147.5,
+     "quelle": "Z8001",
+     "notiz": "no.38"
+    },
+    "tWDSW": {
+     "wert": 100,
+     "quelle": "Z8001",
+     "notiz": "no.40"
+    },
+    "tdDSI_DR": {
+     "wert": 170,
+     "quelle": "Z8001",
+     "notiz": "no.41"
+    },
+    "tWDS": {
+     "wert": 210,
+     "quelle": "Z8001",
+     "notiz": "no.43"
+    },
+    "tdAS_DSA": {
+     "wert": 522.5,
+     "quelle": "Z8001",
+     "notiz": "no.44"
+    },
+    "tdDSA_DR": {
+     "wert": 227.5,
+     "quelle": "Z8001",
+     "notiz": "no.46"
+    },
+    "tdS_AS": {
+     "wert": 22.5,
+     "quelle": "Z8001",
+     "notiz": "no.48"
+    },
+    "tdDS_S": {
+     "wert": 42.5,
+     "quelle": "Z8001",
+     "notiz": "no.69"
+    },
+    "twchMax": {
+     "wert": 63,
+     "quelle": "ANNAHME",
+     "notiz": "CONDITION, to be measured at TP704: high time of CLK at most 63 ns (data sheet of the divider and load alone: 70.4)"
+    }
    }
   }
  }

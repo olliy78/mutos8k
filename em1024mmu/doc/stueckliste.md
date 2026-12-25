@@ -76,6 +76,8 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Drahtbrücke W401 auf der Lötseite: Schaltlitze oder Draht 0,5 mm², isoliert, 19 mm (+5 V, U401 Pin 11 nach C721/C746) | Z | 1 |
 | Drahtbrücken W402 und W403, ebenso, 30 und 47 mm (Masse, C702 Pin 2 nach U102 Pin 12 und C720 Pin 2 nach U303 Pin 16) | K | 2 |
 
+**Für 7,37 oder 8 MHz** kommen andere Teile in zehn Fassungen, dazu CPU und Oszillator: Liste in `takt8.md`.
+
 ## Beim Beschaffen beachten
 
 1. **RTC 72421** ist abgekündigt, nur Restbestand.  Zuerst besorgen oder früh über Ersatz entscheiden.

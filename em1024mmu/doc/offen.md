@@ -6,10 +6,11 @@ Stand 2026-12-25.  **Einstieg für die weitere Arbeit**; die anderen Dokumente v
 
 Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
 
-* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 59 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
+* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 65 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
-* Zeitterme in den GALs (`[Z1]` bis `[Z8]`), Gründe und Zahlen: `gal_zeitterme.md`.
+* Zeitterme in den GALs (`[Z1]` bis `[Z9]`), Gründe und Zahlen: `gal_zeitterme.md`.
+* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in den Fassungen, gerechnet und simuliert, knapp; 10 MHz geht nicht.  Bedingung: H-Phase des CLK an TP704 messen.  `takt8.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).

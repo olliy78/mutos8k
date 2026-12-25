@@ -254,11 +254,11 @@ Es bleiben:
    Die schnellen 74ABT245 und 74ACT74 sind zweilagig das größte Störrisiko; U507 und U508 sind deshalb 74HCT245 (2026-12-23, `offen.md`).
 2. **IORQ-Verlängerung A19** (*erledigt:* nicht nötig, `offen.md`, „Geklärt“).
 3. **`RDY` bei GIDE-Zugriffen** (wie 8.4 Nr. 5): geklärt 2026-12-23, nicht nötig (`offen.md`, „Geklärt“).
-4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` (`schaltung/laufzeiten.json`): 59 Prüfungen, alle mit Reserve.  U880-Seite nach TGL 37271/01 Tabelle 10, gültig am Stecker X1;
+4. **Laufzeiten**, *gerechnet* mit `tools/em1024/laufzeit.py` (`schaltung/laufzeiten.json`): 65 Prüfungen, alle mit Reserve; schnellerer U8001: `takt8.md`.  U880-Seite nach TGL 37271/01 Tabelle 10, gültig am Stecker X1;
    U8001, PIO und Logik nach Datenblatt; 7 Werte sind Annahmen (Adressvorlauf der Uhr beim Lesen, Leitungslast), Uhr und IDE seit 2026-12-24 nach Datenblatt bzw. ATA-3.  Pfadregeln noch nicht gegengelesen.
    * **`/MEMDI`** muss nach der Norm 65 ns nach der Adresse anliegen (gefordert nur, „falls es vom Speichertyp oder der RDY-Auswerteschaltung gefordert wird").  Mit einem 74HCT573 als Seitenlatch U202 wären es 74 ns;
      U202 ist deshalb ein **74ACT573** (42 ns, Reserve 23 ns).  Kein HCT-Typ als Ersatz.
-   * **Knapp:** Vektor bei der Interruptquittung 5,4 ns mit den Leitungslängen der 170-mm-Platine (die Norm lässt der Karte 365 ns, die PIO braucht allein 350; betrifft jede K1520-Karte mit U855), Schutzverletzung bis zur Abtastung 26 ns.
+   * **Knapp:** Vektor bei der Interruptquittung 5,4 ns mit den Leitungslängen der 170-mm-Platine (die Norm lässt der Karte 365 ns, die PIO braucht allein 350; betrifft jede K1520-Karte mit U855), Schutzverletzung bis zur Abtastung 18 ns (seit 2026-12-25 mit ungleichen Taktflanken des Teilers gerechnet, vorher 26).
    * **Interruptkette:** eine Anforderung der Karte davor braucht 284 ns durch diese Karte; danach bleiben 63 ns, nach der Norm (20 ns je Karte) Platz für drei weitere.
    * **Busüberlappung beim Richtungswechsel:** nach jedem Lesezugriff dreht der Bustreiber um, bevor der alte Sender aus ist.  Bis neue Daten kommen, steht auf der anderen Seite noch derselbe Wert, beide treiben also denselben Pegel.
      Geprüft wird deshalb, dass der alte Sender **vor den nächsten Daten** aus ist: Reserve 28 bis 178 ns.  *Annahme:* die Leitung hält den Wert so lange (kräftige Pull-ups im Rechner könnten ein L vorher kippen).

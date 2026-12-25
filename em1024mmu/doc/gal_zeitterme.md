@@ -21,13 +21,14 @@ Nichts davon ist an Hardware gemessen.  Negative Zahlen: um so viel wird die gef
 
 | Nr. | GAL, Signal | Zweck | vorher | nachher |
 |---|---|---|---|---|
-| Z1 | SEGSEL: `WIN`, `MAPACT`, `SG0..3` | Segmentnummer speichern | Adresse beim Schreiben ungültig | keine Verletzung, kleinste Reserve 2,7 ns |
+| Z1 | SEGSEL: `WIN`, `MAPACT`, `SG0..3` | Segmentnummer speichern | Adresse beim Schreiben ungültig | keine Verletzung, kleinste Reserve 2,7 ns, mit Z9 17,0 ns |
 | Z2 | MAPCTL: `NE245M`, `NE245P` | Schreibdaten der Mappertabelle halten | -7,0 ns | keine Verletzung |
 | Z3 | RAMCTL: `NOEDH`, `NOEDL` | Schreibdaten des U880 halten | -21,5 ns | keine Verletzung |
 | Z4 | GIDE: `NIORD` | oberes Byte beim Lesen halten | 5,6 ns bei nötigen 5 | 8,5 ns |
 | Z5 | GIDE: `NIORD`, `NG1` | U602 nicht gegen die Platte treiben | bis 16 ns Kollision | keine (mit Gleichlauf) |
 | Z6 | GIDE: `NG1`, `NG2` | Schreibdaten zur Platte halten | 3 ns bei geforderten 30 | mindestens 73 ns |
 | Z7 | GIDE: `SAB1` | nicht auf das falsche Byte umschalten | -57,5 ns | keine Verletzung |
+| Z9 | SEGSEL: `WIN`, `SG0..3`; MAPCTL: alle Terme mit `WIN` | Segment-Latch früher öffnen (nötig für 8 MHz) | Reserve 2,7 ns (4 MHz), -2,3 ns (8 MHz) | 17,0 ns (4 MHz), 4,5 ns (8 MHz) |
 | Z8 | SEGSEL: `NOEBYP` | Durchreiche nicht kurz öffnen | Reserve 165,1 ns (`Z-WR-ADR`) | 174,8 ns |
 
 **Bauform:** fast alle nutzen die Selbsthaltung `/X = <Bedingung> + /Y*/X`: ein laufendes Signal bleibt, bis `Y` beendet ist, ein ruhendes startet dadurch nicht.
@@ -36,9 +37,9 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 ## Z1: Segmentnummer speichern (SEGSEL, U501)
 
 * **Problem:** Der U8001 hält `SN0..SN6` nur bis 20 ns nach Beginn von T2 (Datenblatt Nr. 7, Handbuch S. 80 und 95), beim Schreiben fällt `/DS` erst danach.  `MA12..MA19` hingen direkt daran; ein Schreibzugriff hätte eine falsche Adresse treffen können (N, Befund 1).
-* **Term:** je Signal drei Teile: `/NAS*SNx` (durchlässig, solange `/AS` = L), `NAS*X` (halten), `SNx*X` (überbrückt die Flanke von `NAS`, sonst Störimpuls).  `MEMC` beendet das Halten.
+* **Term:** je Signal drei Teile: `/NAS*SNx` (durchlässig, solange `/AS` = L), `NAS*X` (halten), `SNx*X` (überbrückt die Flanke von `NAS`, sonst Störimpuls).  Bei `MAPACT` beendet `MEMC` das Halten, bei `WIN` und `SG0..3` seit Z9 erst das nächste `/AS`.
 * **Schaltung:** Pin 13 führt dafür `NAS` statt `M8` (`M8` steckt in `MEMC`).  Ein eigenes Latch schied aus, auf der Platine ist kein Platz (Inhaber, 2026-12-24).
-* **Beleg:** R `Z-SN-SU` 2,7 ns (Bestückung `em256` 15,1 ns, dort zusätzlich `Z-SG-OE` 15,1 ns).  N: keine Verletzung, auch nicht in 3,1 Mio. Zyklen MUTOS mit Zeiten.  Gegenprobe: `/AS` am GAL fest auf L, und die Verletzungen sind wieder da.
+* **Beleg:** R `Z-SN-SU` 2,7 ns, mit Z9 17,0 ns (Bestückung `em256` 15,1 ns, dort zusätzlich `Z-SG-OE` 15,1 ns).  N: keine Verletzung, auch nicht in 3,1 Mio. Zyklen MUTOS mit Zeiten.  Gegenprobe: `/AS` am GAL fest auf L, und die Verletzungen sind wieder da.
 * **Preis:** `MA12..MA19` schweben in E/A- und internen Zyklen des U8001; die RAMs sind dann nicht gewählt.
 
 ## Z2: Schreibdaten der Mappertabelle (MAPCTL, U502)
@@ -91,10 +92,18 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 * **Beleg:** R mit Leitungslängen: `Z-RD-MAP` 295,5 -> 301,5 ns, `Z-WR-ADR` 165,1 -> 174,8 ns, alle anderen Prüfungen unverändert.
   N: MUTOS mit dem EM1024-Kernel (K0), zwei Startzahlen, je 260,9 Mio. Zyklen, davon 8,7 Mio. mit Zeiten: keine Abweichung, keine Verletzung (2026-12-25).
 
+## Z9: Segment-Latch ohne Umweg über `MEMC` (SEGSEL, U501, und MAPCTL, U502)
+
+* **Problem:** `WIN` und die erste Zeile von `SG0..3` enthielten `MEMC`.  `MEMC` kommt aus dem GAL STATUS (U409), also eine GAL-Laufzeit nach der Adresse; erst danach öffnete das Latch.  Vor dem Schließen durch `/AS` blieben bei 4 MHz 2,7 ns, bei 8 MHz fehlten 2,3 ns.
+* **Term:** `WIN = /NS*/NAS*SN6 + ...` und `SGx = /NS*SN6*/NAS*SNx + ...` ohne `MEMC`.  Dafür steht `MEMC` jetzt in MAPCTL vor jedem `WIN` (`/NOEMAP`, `/NWEMAP`, `/NWEPRO`, `NOEPRO`, `/NE245M`, `/NE245P`); `SEL16` und `/NOEBYP` hatten es schon.
+* **Folge:** `WIN` kann außerhalb der Speicherzyklen H sein.  Wer `WIN` neu verwendet, muss `MEMC` dazunehmen; ohne `MEMC` in MAPCTL schriebe ein E/A-Zyklus in die Mappertabelle.
+* **Funktion:** in Speicherzyklen unverändert.  Beide GALs werden zusammen gebrannt, eine alte MAPCTL neben einer neuen SEGSEL ist falsch.
+* **Beleg:** R mit Leitungslängen `Z-SN-SU` 2,7 -> 17,0 ns.  N: alle `EmNetz*`-Fälle bei 4, 7,37 und 8 MHz ohne Verletzung, MUTOS siehe `takt8.md`.
+
 ## Nicht hier: der Zusatzterm für 4 MB
 
-`NOEPRO` in MAPCTL hat in der Fassung `voll4m` den Term `/MAPACT*/WIN`.  Er ändert die **Funktion** (die Schutztabelle gibt `MA20` und `MA21` frei) und trägt deshalb keine Kennung `[Zn]`.
-Er steht nicht in `mapctl.pld`, sondern in `ZUSATZ` in `tools/em1024/gal.py`; Grund und Zeiten: `ram4m.md`.
+`NOEPRO` in MAPCTL hat in der Fassung `voll4m` die Terme `/MAPACT*/WIN` und `/MAPACT*/MEMC` (der zweite seit Z9).  Sie ändern die **Funktion** (die Schutztabelle gibt `MA20` und `MA21` frei) und tragen deshalb keine Kennung `[Zn]`.
+Sie stehen nicht in `mapctl.pld`, sondern in `ZUSATZ` in `tools/em1024/gal.py`; Grund und Zeiten: `ram4m.md`.
 
 ## Zusammenspiel in U601
 

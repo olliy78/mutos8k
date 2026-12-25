@@ -46,9 +46,10 @@ VARIANTEN = {
 FREIGABE = {"em256": {"segsel": {f"SG{i}": ("MEMC", True) for i in range(4)}}}
 OHNE_LATCH = {"em256"}
 # ZUSATZ: product terms added to an output {GAL: {output: [term, ...]}}.  voll4m: MA20/MA21 are bits 3 and 4 of the protection table (U506).  Outside
-# mapped cycles nobody may drive them, so that the pull-downs of the RAM board select the lowest 1 MB: NOEPRO = WIN*/RW + /MAPACT*/WIN.
+# mapped cycles nobody may drive them, so that the pull-downs of the RAM board select the lowest 1 MB: NOEPRO = MEMC*WIN*/RW + /MAPACT*/WIN + /MAPACT*/MEMC
+# (the last one because WIN is not tied to memory cycles).
 # Only for that board: on the 1 MB card the protection table drives PD0..7 all the time and nothing pulls them down.
-ZUSATZ = {"voll4m": {"mapctl": {"NOEPRO": [{"MAPACT": False, "WIN": False}]}}}
+ZUSATZ = {"voll4m": {"mapctl": {"NOEPRO": [{"MAPACT": False, "WIN": False}, {"MAPACT": False, "MEMC": False}]}}}
 BASEN = {"em": 0xA8, "latch": 0xB0, "gide": 0xD0}      # as written in the sources
 
 

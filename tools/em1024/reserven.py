@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cross-check of the two timing analyses of the EM1024/MMU board (emulator stage N6).
 
-  reserven.py [--build DIR] [--sonde]
+  reserven.py [--build DIR] [--tempo 7|8] [--sonde]
 
 Static worst case: laufzeit.py with the routed trace lengths.  Dynamic: margins the net model of the emulator measures
 when its bus adapter runs with delays, mode lang.  A measured margin must not be smaller than the static one, unless the pair is
@@ -10,7 +10,7 @@ Exit 0 ok, 1 unexplained pair, 77 binaries missing.
 
 --sonde compares the fault probe instead: how much slower a part must be until the net model reports it, against how
 much slower until one static check turns negative.  The model judges real edges, so it must not report earlier than the
-static worst case (exit 1 otherwise)."""
+static worst case (exit 1 otherwise).  --tempo takes the U8001 side at 7.3728 or 8 MHz with its faster parts."""
 import argparse
 import concurrent.futures
 import json
@@ -45,20 +45,22 @@ ERKLAERT = {
                        "(tdIO after 527 ns), /RDY depends on that strobe; on IN cycles the shortfall is the 1.3 ns of /IORQ"),
 }
 LAEUFE = (("schatten_em", "*"), ("schatten_em16", "*"), ("schatten_mapper", "*"), ("mapperprogramm", "*TabellenSeitenSchutz"),
-          ("gide", "*"), ("zeitlauf", "*ReserveTabelle"))
+          ("gide", "*"), ("zeitlauf", "*ReserveTabelle/{mhz}MHz"))
 ZEILE = re.compile(r"(?:^\s*|lang\s+)Reserve ([A-Z0-9-]+):?\s+(-?[0-9.]+) ns", re.M)
 
 
-def lauf(build, name, filt):
-    env = dict(os.environ, EM_NETZ_ZEIT="lang", EM_NETZ_BERICHT="1")
+def lauf(build, tempo, name, filt):
+    filt = filt.format(mhz=tempo or 4)
+    env = dict(os.environ, EM_NETZ_ZEIT=f"lang,mhz={tempo or 4}", EM_NETZ_BERICHT="1")
     r = subprocess.run([str(build / f"k1520_test_em_netz_{name}"), f"--gtest_filter={filt}"], env=env, stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, errors="replace", timeout=300)
     text = r.stdout
+    leer = not re.search(r"\[  PASSED  \] [1-9]", text)          # a filter that matches nothing also returns 0
+    if r.returncode or leer:
+        print(f"reserven.py: {name} failed (rc {r.returncode}{', no test ran' if leer else ''})", file=sys.stderr)
     if name == "zeitlauf":          # its lines of the other modes do not count
         text = "\n".join(z for z in text.splitlines() if z.lstrip().startswith("lang "))
-    if r.returncode:
-        print(f"reserven.py: {name} failed (rc {r.returncode})", file=sys.stderr)
-    return r.returncode, ZEILE.findall(text)
+    return r.returncode or int(leer), ZEILE.findall(text)
 
 
 class Langsam(laufzeit.Board):
@@ -101,14 +103,14 @@ def statisch(daten, mm, refs, werte):
     return laut, negativ(laut)
 
 
-def sonde(build):
-    r = subprocess.run([str(build / "k1520_test_em_netz_zeitlauf"), "--gtest_filter=*Fehlersonde"], stdout=subprocess.PIPE,
+def sonde(build, tempo):
+    r = subprocess.run([str(build / "k1520_test_em_netz_zeitlauf"), f"--gtest_filter=*Fehlersonde/{tempo or 4}MHz"], stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, text=True, errors="replace", timeout=600)
     funde = {n: (int(ns), was) for n, ns, was in re.findall(r"^SONDE (.*); \+(\d+) ns; (.*)$", r.stdout, re.M)}
     if r.returncode or set(funde) != set(SONDEN):
         print(r.stdout, file=sys.stderr)
         return 1
-    daten, fehl = laufzeit.lade(), 0
+    daten, fehl = laufzeit.lade(tempo=tempo), 0
     mm = json.loads(LEITUNGEN.read_text(encoding="ascii"))
     print(f"{'slowed part':30s} {'static':>7s} {'dynamic':>8s}  first static check / first report of the model")
     for name, (refs, werte) in SONDEN.items():
@@ -124,20 +126,21 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--build", type=pathlib.Path,
                     default=pathlib.Path(os.environ.get("K1520EMU", str(HIER.parents[2] / "a5120emu"))) / "build")
+    ap.add_argument("--tempo", choices=("7", "8"))
     ap.add_argument("--sonde", action="store_true")
     a = ap.parse_args()
     if not all((a.build / f"k1520_test_em_netz_{n}").exists() for n, _ in LAEUFE):
         print(f"reserven.py: no net model test binaries in {a.build}", file=sys.stderr)
         return 77
     if a.sonde:
-        return sonde(a.build)
+        return sonde(a.build, a.tempo)
     dyn, fehl = {}, 0
     with concurrent.futures.ThreadPoolExecutor(len(LAEUFE)) as pool:
-        for rc, werte in pool.map(lambda x: lauf(a.build, *x), LAEUFE):
+        for rc, werte in pool.map(lambda x: lauf(a.build, a.tempo, *x), LAEUFE):
             fehl |= rc != 0
             for name, ns in werte:
                 dyn[name] = min(float(ns), dyn.get(name, 1e9))
-    daten = laufzeit.lade()
+    daten = laufzeit.lade(tempo=a.tempo)
     stat = {e.id: e.reserve for e in laufzeit.rechne(daten, leitungen=json.loads(LEITUNGEN.read_text(encoding="ascii")))}
     print(f"{'check':12s} {'static':>8s} {'dynamic':>8s}  note")
     for name, ids in PAARE.items():

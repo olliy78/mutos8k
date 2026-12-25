@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Boot MUTOS 8000 with the net model of the board as a shadow of the card EM (emulator, doc/design/53, stage N4).
 
-  schattenboot.py [--em em1024+mapper|em256] [--ohne] [--zeit SPEC] [--bis ready|login|shell] [--log FILE]
+  schattenboot.py [--em em1024+mapper|em256] [--ohne] [--mhz 4|7|8] [--zeit SPEC] [--bis ready|login|shell] [--log FILE]
 
 Boots copies of the built disks to the shell, logs in as root and runs `ls -l /`; the script waits for the texts on the
 screen.  Exit 0 if the shadow saw the whole run without a deviation.  Up to an hour on a busy machine, `--ohne` (no
@@ -9,6 +9,7 @@ shadow) half a minute.  --zeit SPEC is passed on as --em-schatten=SPEC (net mode
 lang,fenster=2000/200000 or zufall,fenster=2000/200000,neu=500; needs an emulator with stage N6); then every reported violation is a failure too.
 With --em em256 the net model is assembled as em256 too (wires in U502/U504, no mapper), so every cycle is compared;
 --bestueckung voll keeps the full board beside the card EM256.
+--mhz sets the clock of the U8001 (the delays of 7 are those of 7.3728 MHz), and with --zeit the faster parts of that clock too.
 --bis stops earlier (a short section).  Exit 77 without the emulator."""
 import argparse
 import os
@@ -49,6 +50,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--em", default="em1024+mapper", choices=("em1024+mapper", "em256"))
     ap.add_argument("--ohne", action="store_true", help="without the shadow")
+    ap.add_argument("--mhz", choices=("4", "7", "8"), default="4", help="clock of the U8001")
     ap.add_argument("--zeit", help="options of --em-schatten=")
     ap.add_argument("--bestueckung", choices=("voll", "em256"), help="of the net model; default em256 with --em em256")
     ap.add_argument("--bis", choices=("ready", "login", "shell"), default="shell")
@@ -68,9 +70,11 @@ def main():
         datei = os.path.join(tmp, "boot.dbg")
         pathlib.Path(datei).write_text(skript)
         befehl = [*emu.tool_cmd("k1520dbg"), "--rw", "--em", a.em, "--laufwerke", "K5601,K5601,K5601,K5601"]
+        if a.mhz != "4":
+            befehl += ["--em-mhz", a.mhz]
         if not a.ohne:
             art = a.bestueckung or ("em256" if a.em == "em256" else "voll")
-            angaben = [x for x in ("bestueckung=em256" if art == "em256" else None, a.zeit) if x]
+            angaben = [x for x in ("bestueckung=em256" if art == "em256" else None, a.zeit, f"mhz={a.mhz}" if a.zeit and a.mhz != "4" else None) if x]
             befehl.append("--em-schatten=" + ",".join(angaben) if angaben else "--em-schatten")
         r = subprocess.run([*befehl, os.path.join(tmp, "boot.hfe"), "-x", datei], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, errors="replace")

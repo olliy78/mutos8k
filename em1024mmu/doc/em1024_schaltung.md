@@ -266,6 +266,7 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 *Gerechnet* mit `tools/em1024/laufzeit.py`: 59 Pruefungen, keine negativ, die kleinste Reserve unveraendert (`K-INTA`: 10,0 ns ohne, 5,4 ns mit den Leitungslaengen aus
 `kicad/layout170`); nur `Z-RD-MAP` mit Leitungslaengen 295,6 -> 295,5 ns (Pfad ueber `INSTR`).  `Z-RD-MAP` schliesst das Befehlsholen im Systembetrieb ein (`N/S` ist dort frei).
 *Nachtrag 2026-12-24 (`MAPACT` ohne `INSTR` und `SN0..3`, `/OEBYP` aus `MAPEN`):* `Z-RD-MAP` 301,5 ns, `Z-WR-ADR` 174,8 ns (vorher 165,1), alle anderen der 59 Pruefungen unveraendert, keine negativ.
+*Nachtrag 2026-12-25:* `WIN` und `SG0..3` ohne `MEMC` (`gal_zeitterme.md` Z9): `Z-SN-SU` 2,7 -> 17,0 ns.  Jetzt 65 Pruefungen, darunter der Taktteiler; keine negativ.  U8001 mit 7,37 oder 8 MHz: `takt8.md`.
 
 **Ergebnis:** alle Pfade ohne Wartetakt mit mindestens 55 ns Reserve, sobald die Bausteinwerte an den Datenblaettern bestaetigt sind; einzige Aenderung: SEGT ueber das Abtast-FF VT.
 

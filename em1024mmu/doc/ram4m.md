@@ -22,7 +22,7 @@ Mischen geht nicht: entweder zwei DIP-RAMs (1 MB) oder die RAM-Platine (4 MB).  
 ## Warum MAPCTL eine eigene Fassung braucht
 
 Auf der 1-MB-Karte treibt die Schutztabelle (U506) ihre Leitungen auch außerhalb der abgebildeten Zyklen; dort wertet sie niemand aus.  Mit 4 MB wären das zwei Adressleitungen mit zufälligem Pegel.
-Die Fassung `voll4m` schaltet U506 deshalb außerhalb der abgebildeten Zyklen ab, `NOEPRO = WIN*/RW + /MAPACT*/WIN`, und R1/R2 auf der RAM-Platine ziehen `MA20` und `MA21` auf L.
+Die Fassung `voll4m` schaltet U506 deshalb außerhalb der abgebildeten Zyklen ab, `NOEPRO = MEMC*WIN*/RW + /MAPACT*/WIN + /MAPACT*/MEMC`, und R1/R2 auf der RAM-Platine ziehen `MA20` und `MA21` auf L.
 
 * Mit dem **Standard-GAL** landen U880 und unabgebildete Zyklen in falschen Megabytes (*simuliert*, Gegenprobe in `tests/test_em1024mmu_schaltplan.py`).
 * Die Fassung `voll4m` gehört umgekehrt nicht auf die 1-MB-Karte: dort fehlen R1 und R2.
@@ -33,7 +33,7 @@ Gebraucht wird L erst beim nächsten **unabgebildeten** RAM-Zugriff.  Dazu muss 
 Diese Zeit prüft `laufzeit.py` nicht; am Aufbau an TP301 und TP302 nachmessen.
 
 **Wiedereinschalten der Tabelle:** `MAPACT` fällt auch in jedem Zyklus ohne Speicherzugriff ab (E/A, Refresh, intern).  Im folgenden abgebildeten Zyklus muss U506 erst wieder treiben: Status -> `MEMC` -> `MAPACT` -> `NOEPRO` -> `/OE` von U506 -> `PV`, `PW` und `MA20`, `MA21`.
-*Gerechnet* mit den Leitungslängen: an der engsten Stelle, der Schutzprüfung `Z-VIOL`, ist dieser Weg nach rund 180 ns fertig, nötig sind 250 ns.  Bestimmend bleibt dort `/MREQ` mit 25,9 ns Reserve, deshalb erscheint der Weg nicht in der Tabelle.
+*Gerechnet* mit den Leitungslängen: an der engsten Stelle, der Schutzprüfung `Z-VIOL`, ist dieser Weg nach rund 180 ns fertig, nötig sind 250 ns.  Bestimmend bleibt dort `/MREQ` mit 18,0 ns Reserve (seit 2026-12-25 mit ungleichen Taktflanken gerechnet, vorher 25,9), deshalb erscheint der Weg nicht in der Tabelle.
 Gegenprobe (2026-12-25, von Hand, kein fester Test): `NOEPRO` um 5 m verlängert ergibt mit `voll4m` bei `Z-VIOL` -3,2 ns und bei `Z-FAULT` -7,1 ns, mit `voll` ändert sich nichts; bis 1 m ändert sich keine Prüfung.
 
 ## Die RAM-Platine
