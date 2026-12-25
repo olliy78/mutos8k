@@ -224,7 +224,7 @@ Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-pl
 | **M1** | Benutzer fest in Segment 1, u-Seite eingeblendet, `resume`/`sureg` neu, Slots weg.  Weiter 64 KB je Prozess | kregress Stufe 2; Prozesswechsel und L4 gemessen; EM256-Kernel bytegleich zum Stand nach F1 |
 | **M2** | Drei Stuecke, `estabur`, `expand`, `sbreak`, `grow` mit Warnzone, Swap, `newproc`, `physio`, `core`; `ps`/`pstat` | neue Gasttests: Zugriff in die Luecke -> `SIGSEGV`, Rekursion laesst den Stapel wachsen, Roh-E/A ueber die Segmentgrenze, > 30 Prozesse im Kern; Gegenproben rot; Messmatrix wie Plan 61 T7 |
 | **M3** | `text.c` (geteilter Text fuer `E810` und `E811`), `E811` im `exec`, Durchsicht `libc`/`libm`, `ptrace`, `adb` fuer getrennte Raeume | `-i`-Programm mit 47 KB Text und 51 KB Daten (`ldtest` liegt vor); zwei `sh` teilen Text; Schreiben in Text -> Signal; `yacc` MEDIUM |
-| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
+| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel.  Dabei `sigret` haerten: es uebernimmt das FCW ungeprueft vom Benutzerstapel, auch mit gesetztem Systembit (Befund aus M1, *gelesen*, schon im Bestand) | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
 | **M5** | Anwendung: `ex`/`vi`, dann `hack`, `csh`, `tcsh`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
 | **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
 | **M7** | Auslieferung nach §5.1 bis §5.3: `E810`-Programme des Grundsystems, Datentraeger der EM1024-Ergaenzungen, Pruefung der Koepfe je Datentraeger, Doku, kregress Stufe 3 | wie Plan 61 T8 |
@@ -259,6 +259,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M0 | umgesetzt, seit 2026-12-25 auf `main` beider Projekte; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
 | F1 | erledigt.  **Teil 1** (2026-12-25): `ld -n` (`mutos-plus/userspace/ld`), `E810` in beiden Kerneln, `too big` fuer `E811`/`E831`.  Kernel `plus-p7` (sha256 `fe216f6c4b27...`) und `plus-p7-em1024` (`b760f73c26ba...`), je +24 B; Bau Platte = Diskette, kregress Stufe 2 je 64 Tests, 0 Abweichungen; `tests/test_plus_e810.py`, kregress-Test `exec`.  `_etext` bleibt ungerundet, `-i` geht vor `-n`, `-r` schaltet `-n` ab.  Nicht gelaufen: Stufe 3, Fixpunkt.  **Teil 2 erledigt:** `nm`, `size`, `strip`, `adb`, `nlist`, `ranlib`, `vmake`, `file` kennen `E810`, `E811`, `E831` (`tests/test_plus_aout.py`, beide Kernel); `adb` zeigt bei `E831` nur den Grundtext (Rest M4); `mkfs` bleibt bei `E807` (Bootprogramm hoechstens 512 B); `file` nennt `E807` weiter `data`.  Offener Befund: die plus-`sh` haengt, wenn sie mit `cc -O` gebaut ist, auch als `E807` auf `plus-p6` (vor M7 zu klaeren) | | |
 | Tests | Sicherheitsnetz fuer M1 bis M3: kregress `umem` (Stufe 1) und Job `mm` (Stufe 2), `kregress.md` §16.  Stufe 1 beider Kernel auf dem Emulator nach M0 ohne Abweichung, damit ist M0 abgenommen | 2026-12-25 | siehe git log |
-| M1 | in Arbeit | | |
+| M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
+| M2 | in Arbeit | | |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
-| M2, M3, M5 bis M7 | offen | | |
+| M5 | `vi`, `hack`, `csh` in Vorbereitung (auf dem Host) | | |
+| M3, M6, M7 | offen | | |
