@@ -1,6 +1,6 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-24.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-25.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 

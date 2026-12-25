@@ -144,7 +144,7 @@ Datenhaltezeit nach `/DS` steigend gegen die GAL-Laufzeit von `/SPW` pruefen (Ta
 **Seit 2026-12-24 mit Speicher:** SN gilt nur bis 20 ns nach Beginn von T2.  `WIN`, `MAPACT` und die von SN abhaengigen Teile von `SG0..3` halten sich deshalb ueber Rueckfuehrung,
 durchlaessig bei `/AS` = L; Eingang `/AS` statt `M8`, Durchreiche `!/OEBYP = MEMC & !MAPEN & !WIN` (`MEMC` enthaelt `!M8`; `gal_zeitterme.md` Z8).  Massgeblich ist `gal/segsel.pld`; die Gleichungen hier zeigen nur die Auswahl.
 
-Ein: A33B5, A33B6, A33B7, INSTR, N/S, SN0..SN3, M8, MAPACT, WIN (12).  Aus (5):
+Ein: A33B5, A33B6, A33B7, INSTR, N/S, SN0..SN3, SN6, MEMC, MAPEN, LA11, /AS.  Aus (5):
 ```
 MODE2    = A33B7 & A33B6 ;  MODE1 = A33B7 & !A33B6 ;  MODE0 = !A33B7
 SG0      = WIN & SN0 # !WIN & (MODE0 & A33B5 # MODE1 & INSTR # MODE2 & SN0)

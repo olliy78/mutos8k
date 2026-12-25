@@ -6,18 +6,28 @@ NAS   SG3 IDX8 MAPACT SG1 LA11 SG2 SG0   NOEBYP MAPEN WIN   VCC
 ; Block Z (U8001).  Segment switch (A42) with the four segment bits of the EM1024; class of the memory cycle.
 ; Mode 0 (A33B7=0): A33 bits 5, 6;  mode 1 (B7=1, B6=0): INSTR, N/S;  mode 2 (11): SN0..SN3.
 ; Table window: always SN0..SN3, I/D bit from A11.
+; NS = H: normal mode, L: system mode.  MEMC (GAL STATUS) = memory cycle of the U8001, status 8..13; it contains /M8.
 ;
 ; [Z1] timing terms, reasons and measured values: em1024mmu/doc/gal_zeitterme.md
 ; The U8001 holds SN0..SN6 only until 20 ns after the start of T2.  Whatever depends on SN is therefore a transparent latch:
-; open while NAS = L, afterwards the output holds itself (feedback).  Third term of each group: no glitch when NAS rises.
+; open while NAS = L, afterwards the output holds itself (feedback).  Three terms per latch:
+;   /NAS*x   transparent     NAS*Q   hold     x*Q   bridges the edge of NAS (without it: glitch)
+; MEMC (or WIN) in every term ends the hold with the cycle.
 
 WIN    = MEMC*/NS*/NAS*SN6 + MEMC*/NS*NAS*WIN + MEMC*/NS*SN6*WIN     ; table window, independent of MAPEN
+; mapped cycle: with MAPEN every memory cycle except the table window (em1024mmu/doc/segsel_systemdaten.md).
+; First term: normal mode, SN6 has no meaning there, nothing to store.  The other three: system mode, latch for /SN6.
+; Software must enter (D, segment 0) in the mapper before it sets MAPEN: the kernel stack goes through it as well.
 MAPACT = MEMC*NS*MAPEN
        + MEMC*/NS*MAPEN*/NAS*/SN6
        + MEMC*/NS*MAPEN*NAS*MAPACT
        + MEMC*/NS*MAPEN*/SN6*MAPACT
-; mapped cycle: with MAPEN every memory cycle except the table window, in normal and in system mode (em1024mmu/doc/segsel_systemdaten.md)
 IDX8   = WIN*LA11 + /WIN*INSTR                  ; I/D bit of the mapper index
+
+; segment number, one line per source; SG2 and SG3 are L in the modes 0 and 1
+;   line 1: table window, SN stored; opened with MEMC*/NS*SN6 instead of WIN, which comes one delay later
+;   line 2: mode 2 (B7=1, B6=1), SN stored; not tied to MEMC, the RAMs are not selected outside memory cycles
+;   line 3: mode 0 (B7=0): A33 bits 5, 6;  mode 1 (B7=1, B6=0): INSTR, NS.  No SN, so nothing to store
 SG0 = MEMC*/NS*SN6*/NAS*SN0 + WIN*NAS*SG0 + WIN*SN0*SG0
     + A33B7*A33B6*/NAS*SN0 + A33B7*A33B6*NAS*SG0 + A33B7*A33B6*SN0*SG0
     + /WIN*/A33B7*A33B5 + /WIN*A33B7*/A33B6*INSTR
@@ -28,7 +38,8 @@ SG2 = MEMC*/NS*SN6*/NAS*SN2 + WIN*NAS*SG2 + WIN*SN2*SG2
     + A33B7*A33B6*/NAS*SN2 + A33B7*A33B6*NAS*SG2 + A33B7*A33B6*SN2*SG2
 SG3 = MEMC*/NS*SN6*/NAS*SN3 + WIN*NAS*SG3 + WIN*SN3*SG3
     + A33B7*A33B6*/NAS*SN3 + A33B7*A33B6*NAS*SG3 + A33B7*A33B6*SN3*SG3
-; [Z8] 74HCT244 LA12..15, SG0..3 -> MA12..19; MEMC contains /M8.  /MAPEN instead of /MAPACT: the same function, but MAPACT comes one
+
+; [Z8] bypass: 74HCT244 LA12..15, SG0..3 -> MA12..19; MEMC contains /M8.  /MAPEN instead of /MAPACT: the same function, but MAPACT comes one
 ; delay later and would open the 244 for a moment at the start of every mapped cycle
 /NOEBYP = MEMC*/MAPEN*/WIN
 

@@ -1,8 +1,8 @@
 # Auftrag: SEGSEL bildet auch die Datenzugriffe des Systembetriebs ab
 
-Stand 2026-12-24.  Der Inhaber hat die Änderung freigegeben.  **Umsetzung, Laufzeitsimulation und Optimierung macht ein eigener Agent**; dieses Dokument beschreibt Ziel, Sollverhalten und Abnahme.
+Stand 2026-12-25.  Der Inhaber hat die Änderung freigegeben.  **Umsetzung, Laufzeitsimulation und Optimierung macht ein eigener Agent**; dieses Dokument beschreibt Ziel, Sollverhalten und Abnahme.
 Die Gleichungen in Abschnitt 5 sind ein Vorschlag, bindend ist die Tabelle in Abschnitt 3.
-**Umgesetzt am 2026-12-24** seit 2026-12-25 auf `main` beider Projekte, Ergebnis in Abschnitt 9.  "Heute" meint unten den Stand davor.
+**Umgesetzt am 2026-12-24**, seit 2026-12-25 auf `main` beider Projekte, Ergebnis in Abschnitt 9.  "Heute" meint unten den Stand davor.
 
 ## 1. Ziel
 
@@ -22,8 +22,7 @@ MUTOS-plus soll Prozessen Speicher in 4-KB-Seiten zuteilen, Text teilen und Over
 * **Platine und Netzliste unverändert, kein zusätzlicher IC.**  Nur der Inhalt von GALs ändert sich.
 * **`MAPEN` = 0: Verhalten unverändert.**  Original-MUTOS, UDOS und CP/A dürfen nichts merken.
 * **Variante `em256`** (dort `MAPEN` fest L): Verhalten unverändert.
-* **Aufsetzen auf dem Zweig `em1024-n6`** (lokal, noch nicht auf `main`): dort speichert SEGSEL die Segmentnummer selbst und Pin 13 ist `NAS` statt `M8`.
-  In dessen Arbeitsverzeichnis liegen am 2026-12-24 nicht committete Änderungen; vorher mit dem Bearbeiter abstimmen.
+* **Grundlage ist der Stand mit gespeicherter Segmentnummer** (N6): SEGSEL speichert sie selbst, Pin 13 ist `NAS` statt `M8`.
 
 ## 3. Sollverhalten (bindend)
 
@@ -64,7 +63,7 @@ Ziel ist, dass keine Reserve kleiner wird als vor der Änderung; ist das nicht e
 
 ## 5. Vorschlag für die Gleichung
 
-Auf Basis der Quelle im Zweig `em1024-n6`; die übrigen Gleichungen bleiben:
+Auf Basis der Quelle nach N6; die übrigen Gleichungen bleiben:
 
 ```
 MAPACT = MEMC*NS*MAPEN
@@ -99,7 +98,7 @@ erste Stapelzugriff.  Deshalb:
 
 1. **Zuerst der Kernel** (Plan 68, Paket K0, macht MUTOS-plus): `mapinit` trägt (D, 0) 1:1 mit V und W ein.  Mit dem alten SEGSEL ist das wirkungslos, der neue Kernel läuft also mit **beiden** Fassungen.
    **Erledigt 2026-12-25** (`../../mutos-plus/doc/em1024.md` §11), geprüft mit einer Emulatorkopie, in der `mapTranslates` nach Abschnitt 3 geändert war: kregress Stufe 1 ohne Abweichung, der alte Kernel scheitert dort.
-2. **Danach** SEGSEL und Emulator auf `main`.  Bis K0 dort ist, bitte nur auf Zweigen arbeiten.
+2. **Danach** SEGSEL und Emulator auf `main`.  **Erledigt 2026-12-25** (mutos8k `a872797`, a5120emu `8b823279`).
 
 `/dev/mem` liefert mit dem neuen SEGSEL für das physische Segment 15 (Kerneltext) `ENXIO`, weil (D, 15) ungültig ist; gewollt.
 
@@ -116,7 +115,7 @@ Neue Pflicht für jede Software, die `MAPEN` setzt: vorher auch (D, 0) und alle 
 
 Rückmeldung bitte in `offen.md` und als Stand in Plan 68 §11 (Paket M0): Commits beider Projekte, Reservetabelle, Abweichungen von diesem Dokument.
 
-## 9. Ergebnis (2026-12-24)
+## 9. Ergebnis (2026-12-25)
 
 Umgesetzt mit der ersten Form aus Abschnitt 5, dazu `/NOEBYP = MEMC*/MAPEN*/WIN` (Abweichung vom Vorschlag, gleiche Funktion ohne Störimpuls; `gal_zeitterme.md` Z8).  Platine und Netzliste unverändert.
 
