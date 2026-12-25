@@ -4,10 +4,12 @@
   guest  (skipped without $K1520_E831_KERNEL, see tests/ovhilfe.py) new game: character choice, map with the hero and the
          status line, inventory, quit
 
-Status: the guest part has never run -- there is no kernel with E831 yet.  Data+BSS are about 58 KB, so only about 7 KB
-remain for heap and stack: a long game may end with "Cannot get N bytes".
+The messages are moved into hackdir/strings at build time (tools/userspace/xstr.py): data+BSS about 37 KB.
+
+Status: the guest part has never run -- there is no kernel with E831 yet.
 """
 import json
+import re
 
 import pytest
 
@@ -26,6 +28,28 @@ def test_herkunft_lizenz_und_overlayplan():
     assert "typedef\tshort\tschar;" in (T / "config.h").read_text(encoding="latin-1")   # char is unsigned
 
 
+def test_meldungen_in_datei():
+    """xstr: every literal first argument of the named functions is gone, its text is found at the offset."""
+    import ovbau
+    k = json.loads((T / "ovbau.json").read_text())
+    quellen, blob = ovbau.quellen("hack", k)
+    orte = [int(x) for t in quellen.values() for x in re.findall(rb"\bxs\((\d+)\)", t)]
+    assert len(orte) > 500 and len(blob) > 15000
+    assert all(o == 0 or blob[o - 1:o] == b"\0" for o in orte)
+    assert b"welcome to " in blob and b"welcome to " not in quellen["hack.main.c"]
+    n = int(re.match(rb"#define XSLEN (\d+)", quellen["xs.c"]).group(1))
+    assert n == max(len(x) + 1 for x in blob.split(b"\0"))
+
+
+def test_xstr_nur_ganze_argumente():
+    import xstr
+    neu, blob, n = xstr.transform({"a.c": 'f(){ pline("x\\t%s", a); pline(q ? "a" : "b"); pline("ab"); g("no"); }\n'
+                                          '#define M pline("m")\n'}, ["pline"])
+    assert blob == b"x\t%s\0ab\0" and n == 5
+    assert neu["a.c"] == ('char *xs();\nf(){ pline(xs(0), a); pline(q ? "a" : "b"); pline(xs(5)); g("no"); }\n'
+                          '#define M pline("m")\n')
+
+
 @pytest.mark.gast
 def test_neues_spiel(tmp_path):
     kernel = ovhilfe.kern()
@@ -35,6 +59,8 @@ def test_neues_spiel(tmp_path):
                d + "perm": b"", d + "record": b"", d + "save/.d": b""}
     for f in ("data", "help", "hh", "rumors"):
         dateien[d + f] = (T / f).read_bytes()
+    import ovbau
+    dateien[d + "strings"] = ovbau.quellen("hack", json.loads((T / "ovbau.json").read_text()))[1]
     schritte = [
         ("hack\\r", "experienced"),
         ("y", "what kind of character"),

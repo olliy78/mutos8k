@@ -1,4 +1,8 @@
 /*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_voper.c:
+ *   the MUTOS c1 miscompiles "reg *= f()" (the result is f() * f()): the call is stored in a variable first
+ */
+/*
  * Copyright (c) 1980 Regents of the University of California.
  * All rights reserved.  The Berkeley software License Agreement
  * specifies the terms and conditions for redistribution.
@@ -127,7 +131,12 @@ operate(c, cnt)
 	 * Multiply counts together.
 	 */
 	if (isdigit(peekkey()) && peekkey() != '0') {
-		cnt *= vgetcnt();
+		{
+			int n;
+
+			n = vgetcnt();
+			cnt *= n;
+		}
 		Xcnt = cnt;
 		forbid (cnt <= 0);
 	}

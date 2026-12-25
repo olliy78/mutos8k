@@ -1,6 +1,8 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_vops.c:
  *   sigblock/sigsetmask only with SIGWINCH
+ *   vmacchng(): a failing morelines() was not checked (endless loop with a full data segment): the macro is
+ *   aborted with "Out of memory" before the buffer is touched
  */
 /*
  * Copyright (c) 1980 Regents of the University of California.
@@ -217,8 +219,13 @@ bool fromvis;
 		savedot = dot; savedol = dol; savecursor = cursor;
 		CP(savelb, linebuf);
 		nlines = dol - zero;
-		while ((line *) endcore - truedol < nlines)
-			morelines();
+		/* room for the copy made here and for the lines saveall() adds below, before anything is touched */
+		while ((line *) endcore - truedol < nlines ||
+		    (line *) endcore - truedol - nlines < nlines + 64)
+			if (morelines() < 0) {
+				vch_mac = VC_NOTINMAC;
+				error("Out of memory@- too many lines to save for undo");
+			}
 		copyw(truedol+1, zero+1, nlines);
 		truedol += nlines;
 
