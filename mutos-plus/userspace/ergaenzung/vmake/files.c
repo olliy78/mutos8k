@@ -325,11 +325,10 @@ if( (mout=fopen(file,"a")) != NULL )
 */
 #include <ar.h>
 #include <a.out.h>
-/* Differs from V7: the MUTOS a.out.h has A_MAGIC1, A_MAGIC3, A_MAGIC4 but no A_MAGIC2; the test in getobj() */
-/* keeps its four alternatives by repeating A_MAGIC1 (cause: MUTOS header, not the compiler). */
-#ifndef A_MAGIC2
-#define A_MAGIC2 A_MAGIC1
-#endif
+/* mutos-plus (plan 68): E810 = pure text (ld -n), E831 = separate spaces with overlays (ld -i -Z): a header of 16 words
+ * (largest overlay, 15 overlay lengths) behind the a.out header, the overlays between base text and data */
+#define	A_MAGIC2	0xE810
+#define	A_MAGIC5	0xE831
 
 static struct ar_hdr arhead;
 FILE *arfd;
@@ -443,16 +442,25 @@ return(1);
 getobj()
 {
 long int skip;
+unsigned ovh[16];
+int i;
 
 fread( (char *) &objhead, sizeof(objhead), 1, arfd);
 if( objhead.a_magic != A_MAGIC1 &&
     objhead.a_magic != A_MAGIC2 &&
     objhead.a_magic != A_MAGIC3 &&
-    objhead.a_magic != A_MAGIC4 )
+    objhead.a_magic != A_MAGIC4 &&
+    objhead.a_magic != A_MAGIC5 )
 		fatal1("%s is not an object module", arhead.ar_name);
 skip = objhead.a_text + objhead.a_data;
 if(! objhead.a_flag )
 	skip *= 2;
+if( objhead.a_magic == A_MAGIC5 )	/* overlay header and overlays */
+	{
+	fread( (char *) ovh, sizeof(ovh), 1, arfd);
+	for(i = 1 ; i < 16 ; ++i)
+		skip += ovh[i];
+	}
 fseek(arfd, skip, 1);
 }
 
