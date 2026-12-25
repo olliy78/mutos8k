@@ -68,6 +68,11 @@ that.  Files under original/ are kept unchanged for research and comparison.
   covers this directory and the program built from it only; nothing else in
   this repository is linked with it.
 
+* mutos-plus/userspace/em1024/ (plan 68 M5) -- programs for the EM1024 taken from 2.11BSD (GitHub mirror
+  RetroBSD/2.11BSD) and changed for MUTOS.  ex/ (ex/vi 3.7) and termlib/: University of California, AT&T ancestry
+  released by Caldera (ex/COPYRIGHT).  hack/ (Hack 1.0.3): Jay Fenlason 1982 and Stichting Centrum voor Wiskunde en
+  Informatica 1985, BSD-style (hack/COPYRIGHT).
+
 * original/wega/ -- contains only a reference note (README); no WEGA source is
   copied into this repository.
 
