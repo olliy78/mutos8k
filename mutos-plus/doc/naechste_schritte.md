@@ -49,7 +49,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 **Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  K0 (`mapinit`) ist erledigt, es laeuft F1 (`E810`).
 Die Hardwareaenderung (M0) ist erledigt und seit 2026-12-25 auf `main` beider Projekte (`em1024mmu/doc/segsel_systemdaten.md` Abschnitt 9).
-EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).
+EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).  Seit Plan 68 M1: `mutos_1216.plus-m1-em1024`, sha256 `d8dd21e1e20d...` (`em1024.md` §12).
 
 1. Vorschlag nach Plan 61: Programme mit getrenntem Code und Daten auf der EM1024 (`em1024mmu/doc/mmu_studie.md` 5.5a, §6), eigener Plan noetig.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test

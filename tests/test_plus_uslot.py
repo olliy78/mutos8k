@@ -66,7 +66,7 @@ def test_low_s_nimmt_uslot():
 
 def test_abs_s_je_ziel_und_variante():
     c = seg0karte.schalter()
-    assert seg0karte.uslot("em256") == 0xEC00 and seg0karte.uslot("em1024") == 0xA800
+    assert seg0karte.uslot("em256") == 0xEC00 and seg0karte.uslot("em1024") == 0xD000      # EM1024: only _uslot of low.s
     assert seg0karte.uslot("em256", ["KREGV_UB"]) == 0xD400
     abs_s = pfade.pfad("kernel", "plus", "abs.s").read_text()
     assert seg0karte.abs_symbole(abs_s)["_uslot"] == seg0karte.uslot()

@@ -144,3 +144,5 @@ Belegt (Bytes gegen Erwartung):
 `z8kdis --format as ... > kernel.s`, Quelldiskette mit dem DiskTool (`create`/`put`) bauen, im Gast `as kernel.s` und `ld`
 (Rezept `mutos8000/userspace/probe/cc_probe.dbg`; ~1 Min. Maschinenzeit je Kleinstdatei, ein 36-KB-Kernel deutlich laenger).
 Jede Ablehnung des `as` wird hier unter "belegt" nachgetragen und `asQuelle()` angepasst; bytegleich zum Abbild heisst: Dialekt stimmt.
+
+* *Gemessen* (Plan 68 M4): vor `<name> module` nimmt `as` nur **eine** Kommentarzeile an (mehrere: `syntax error`); ein `!` innerhalb eines Kommentars beendet ihn.

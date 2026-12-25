@@ -103,9 +103,9 @@ int *cf_nlist[22] = {				/* 888C */
  * defined behind cf_proctop: the table ps reads (cf_nlist, cf_x8b8, cf_proctop) has to stay in one piece.
  */
 struct cfem {
-	int	ce_ver;			/* 1 */
-	unsigned ce_uslb;		/* USLBAS */
-	int	ce_nslot;		/* NSLOT */
+	int	ce_ver;			/* 2 (plan 68 M1; 1 = u slots in segment 0 at ce_uslb + segment * 400H) */
+	unsigned ce_uslb;		/* physical click of the u area of segment 0; segment s: 16 * s clicks higher */
+	int	ce_nslot;		/* NSLOT: process segments 0..NSLOT-1 */
 	int	ce_nproc;
 	int	ce_ninod;
 	int	ce_nfile;
@@ -120,5 +120,5 @@ int cf_x8b8[6] = { 0, 0, 0, 0, 0, 0 };		/* 88B8 */
 #endif
 struct proc *cf_proctop = (struct proc *)&max_proc;	/* 88C4; ps reads the ADDRESS of max_proc from nlist[28] (a name, not 0x8A8C: it moves with the build) */
 #ifdef EM1024
-struct cfem cf_em = { 1, USLBAS, NSLOT, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt };
+struct cfem cf_em = { 2, UCLICK(0), NSLOT, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt };
 #endif

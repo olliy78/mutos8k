@@ -39,7 +39,7 @@ groessen()
 	read(fd, (char *)&p, 2);
 	if (p != 0) {
 		lseek(fd, (long)p, 0);
-		if (read(fd, (char *)t, 18) == 18 && t[0] == 1) {
+		if (read(fd, (char *)t, 18) == 18 && (t[0] == 1 || t[0] == 2)) {
 			nino = t[4];
 			nfil = t[5];
 			nkid = nfil / 12;

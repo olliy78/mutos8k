@@ -7,6 +7,22 @@
  *  Differs from V7 410: page 4096 instead of V7's 8 KB segment, and a_text includes the fill.
  *  -i wins over -n (rounding 256, E811); -r (also set by undefined symbols) switches -n off as in V7.
  *  _etext keeps the unrounded length, as in V7.
+ *
+ *  mutos-plus (plan 68 M4): overlays, options -Z (a new overlay starts) and -Y (back to the root), only with -i,
+ *  after the model of 2.11BSD ld (usr/src/bin/ld.c, github.com/RetroBSD/2.11BSD).  Magic E831:
+ *  16 byte header (a_text = root text), 16 words overlay header (largest overlay length, then the 15 lengths in
+ *  bytes, 0 = absent), root text, overlay 1..n, data, symbols.  Root and overlays are filled to 4096; all overlays
+ *  start at the end of the root; root + largest overlay <= 64 KB; data start at 0.
+ *  A function of an overlay gets a thunk in the root when it is called from outside that overlay or its address is
+ *  taken (data included); all those references and function pointers use the thunk, only `call` inside the overlay
+ *  is direct.  A `call` is told from an address by the unrelocated word 5F00 in front of the address, a `jp` by
+ *  5Exx.  Thunk block of overlay k, after the root text:
+ *  	head:  push @r15,#k ; jp ovcom
+ *  	thunk: push @r15,#function ; calr head
+ *  (the function address comes as an immediate: the text cannot be read as data).
+ *  ovcom and the rest of the runtime are in ovl.o (userspace/ovl).  Differs from 2.11BSD: thunks only where
+ *  needed; the overlay number of a text symbol is in the unused byte of the symbol entry (as n_ovly there),
+ *  so nm and adb read the table as before.
  */
 
 #include <signal.h>
@@ -42,6 +58,18 @@
 #define	FMAGIC	0xE807
 #define	NMAGIC	0xE810
 #define	IMAGIC	0xE811
+#define	OVMAGIC	0xE831
+
+#define	NOVL	15	/* overlays */
+#define	NTHUNK	800
+#define	NFENT	400	/* function entries of one object */
+#define	OVHDR	32	/* bytes of the overlay header */
+#define	PUSHI15	0x0DF9	/* push @r15,#n */
+#define	THHEAD	8	/* bytes of the head of a thunk block */
+#define	THLEN	6	/* bytes of a thunk */
+#define	JPUNC	0x5E08	/* jp addr */
+#define	CALLA	0x5F00	/* call addr */
+#define	CALR	0xD000
 
 #define	EXTERN	040
 #define	UNDEF	00
@@ -141,6 +169,34 @@ struct local {
 	int locindex;		/* index to symbol in file */
 	struct symbol *locsymbol;	/* ptr to symbol table */
 };
+
+/* overlays (plan 68 M4) */
+struct thunk {
+	unsigned taddr;		/* function, relative to the overlay origin */
+	char	tovl;
+	char	tfill;
+	int	tidx;		/* index inside the block of its overlay */
+};
+struct thunk	thunk[NTHUNK];
+int	nthunk;
+int	novl;			/* number of -Z */
+int	curov;			/* overlay of the file being read, 0 = root */
+int	scanning;		/* pass between 1 and 2: find the thunks */
+int	refkind;		/* 0 address, 1 call, 2 jp */
+int	intext;			/* load2td reads the text */
+long	lseek();
+unsigned ovsize[NOVL+1];	/* pass 1: text bytes of each overlay */
+unsigned ovlen[NOVL+1];		/* the same filled to 4096 */
+unsigned ovnext[NOVL+1];	/* scan and pass 2: next text offset of each overlay */
+unsigned thcnt[NOVL+1];		/* thunks of each overlay */
+unsigned thbase[NOVL+1];	/* address of the thunk block */
+long	ovfpos[NOVL+1];		/* next file position of each text segment, [0] = root */
+int	tseg;			/* segment toutb is writing */
+unsigned ovorg;			/* address of all overlays */
+unsigned thorg;			/* address of the first thunk block */
+unsigned ovcom;
+unsigned fent[NFENT];		/* function entries of the object being read */
+int	nfent;
 
 struct symbol	cursym;			/* current symbol */
 struct symbol	symtab[NSYM];		/* actual symbols */
@@ -304,6 +360,17 @@ char **argv;
 				dflag++;
 				continue;
 
+			case 'Z':
+				if (++novl > NOVL)
+					error(2, "too many overlays");
+				curov = novl;
+				enter(slookup("ovcom"));
+				continue;
+
+			case 'Y':
+				curov = 0;
+				continue;
+
 			case 'i':
 				iflag++;
 				continue;
@@ -329,9 +396,13 @@ char **argv;
 
 /* used after pass 1 */
 int	nsym;
+int	nsegz;			/* -Z seen in the current pass */
 int	torigin;
 int	dorigin;
 int	borigin;
+
+int	gargc;
+char	**gargv;
 
 endload(argc, argv)
 int argc; 
@@ -341,10 +412,15 @@ char **argv;
 	int dnum;
 	register char *ap, **p;
 	filname = 0;
+	gargc = argc;
+	gargv = argv;
 	middle();
 	setupout();
 	p = argv+1;
 	libp = liblist;
+	curov = 0;
+	tseg = 0;
+	nsegz = 0;
 	for (c=1; c<argc; c++) {
 		ap = *p++;
 		if (trace) printf("%s:\n", ap);
@@ -365,6 +441,14 @@ char **argv;
 				++p;
 
 			default:
+				continue;
+
+			case 'Z':
+				curov = ++nsegz;
+				continue;
+
+			case 'Y':
+				curov = 0;
 				continue;
 
 			case 'l':
@@ -478,7 +562,7 @@ long loc;
 	int ndef, nloc, type, mtype;
 
 	readhdr(loc);
-	ctrel = tsize;
+	ctrel = curov ? ovsize[curov] : tsize;
 	cdrel += dsize;
 	cbrel += bsize;
 	ndef = 0;
@@ -519,9 +603,13 @@ long loc;
 		ndef++;
 		sp->stype = cursym.stype;
 		sp->svalue = cursym.svalue;
+		sp->spare = cursym.stype == EXTERN+TEXT ? curov : 0;
 	}
 	if (libflg==0 || ndef) {
-		tsize = add(tsize,filhdr.tsize,"text overflow");
+		if (curov)
+			ovsize[curov] = add(ovsize[curov],filhdr.tsize,"text overflow");
+		else
+			tsize = add(tsize,filhdr.tsize,"text overflow");
 		dsize = add(dsize,filhdr.dsize,"data overflow");
 		bsize = add(bsize,filhdr.bsize,"bss overflow");
 		ssize = add(ssize,nloc,"symbol table overflow");
@@ -562,6 +650,23 @@ middle()
 				break;
 			}
 	}
+	if (novl) {
+		if (!iflag)
+			error(2, "-Z needs -i");
+		if (rflag) {
+			for (sp = symtab; sp<symp; sp++)
+				if (sp->stype==EXTERN+UNDEF && sp->svalue==0
+					&& sp!=p_end && sp!=p_edata && sp!=p_etext)
+					printf("%.8s undefined\n", sp->sname);
+			error(2, "-Z: undefined symbols or -r");
+		}
+		ovcheck("csv");
+		ovcheck("cret");
+		ovcheck("_setjmp");
+		ovcheck("_longjmp");
+		ovcheck("_signal");
+		ovcheck("ovcom");
+	}
 	if (rflag)
 		nflag = sflag = iflag = Oflag = 0;
 	/*
@@ -580,13 +685,19 @@ middle()
 				csize = add(csize, t, "bss overflow");
 			}
 	}
+	if (novl) {
+		ovthunks(gargc, gargv);
+	}
 	/*
 	 * Now set symbols to their final value
 	 */
 	/* Differs from V7: segment alignment 0400 with -i and 010000 with -n (V7: 0100 for both) */
 	if (iflag) {
 		nflag = 0;
-		tsize = (tsize + 0377) & ~0377;
+		if (novl)
+			ovplace();
+		else
+			tsize = (tsize + 0377) & ~0377;
 	}
 	if (nflag) {
 		if ((unsigned)tsize > 0170000)
@@ -616,7 +727,7 @@ middle()
 		continue;
 
 	case EXTERN+TEXT:
-		sp->svalue += torigin;
+		sp->svalue += sp->spare ? ovorg : torigin;
 		continue;
 
 	case EXTERN+DATA:
@@ -636,6 +747,234 @@ middle()
 		ssize = 0;
 	bsize = add(bsize, csize, "bss overflow");
 	nsym = ssize / (sizeof cursym);
+	if (novl) {
+		sp = *slookup("ovcom");
+		ovcom = sp->svalue;
+		if (entrypt && entrypt->spare)
+			error(2, "entry point in an overlay");
+	}
+}
+
+/* the runtime and the functions that handle stack frames must be in the root */
+ovcheck(s)
+char *s;
+{
+	register struct symbol *sp;
+
+	sp = *slookup(s);
+	if (sp == 0)
+		return;
+	if (sp->stype == EXTERN+TEXT && sp->spare) {
+		printf("%.8s: ", sp->sname);
+		error(2, "must be in the root (link ovl.o and libraries after -Y)");
+	}
+	if (sp->stype == EXTERN+UNDEF && s[0] == 'o')
+		error(2, "-Z: ovcom undefined (link ovl.o)");
+}
+
+/* read the relocations of all files once and collect the thunks */
+ovthunks(argc, argv)
+char **argv;
+{
+	register int c, k;
+	register char *ap;
+	char **p;
+	int i;
+	char save;
+
+	scanning = 1;
+	ovorg = 0;
+	torigin = dorigin = borigin = 0;
+	for (k = 0; k <= NOVL; k++)
+		ovnext[k] = 0;
+	p = argv+1;
+	libp = liblist;
+	curov = 0;
+	nsegz = 0;
+	for (c=1; c<argc; c++) {
+		ap = *p++;
+		if (*ap == '-') {
+			for (i=1; ap[i]; i++) {
+			switch (ap[i]) {
+			case 'D':
+			case 'u':
+			case 'e':
+			case 'o':
+			case 'v':
+				++c;
+				++p;
+			default:
+				continue;
+
+			case 'Z':
+				curov = ++nsegz;
+				continue;
+
+			case 'Y':
+				curov = 0;
+				continue;
+
+			case 'l':
+				save = ap[--i];		/* the argument is read again in pass 2 */
+				ap[i]='-';
+				load2arg(&ap[i]);
+				ap[i]=save;
+				break;
+			} /*endsw*/
+			break;
+			} /*endfor*/
+		} else
+			load2arg(ap);
+	}
+	filname = 0;
+	torigin = dorigin = borigin = 0;
+	for (k = 0; k <= NOVL; k++)
+		ovnext[k] = 0;
+	scanning = 0;
+}
+
+/* sizes and addresses of the root, the thunk blocks and the overlays */
+ovplace()
+{
+	register k;
+	unsigned n, max;
+	long t;
+
+	thorg = tsize;
+	t = (unsigned)tsize;
+	for (k = 1; k <= novl; k++)
+		if (thcnt[k]) {
+			thbase[k] = t;
+			t += THHEAD + (long)THLEN*thcnt[k];
+		}
+	if (t > 0170000L)
+		error(2, "text overflow: root");
+	tsize = t;
+	if (p_etext && p_etext->stype == EXTERN+TEXT)
+		p_etext->svalue = t;		/* the thunks belong to the root text */
+	n = (tsize + 07777) & ~07777;
+	max = 0;
+	for (k = 1; k <= novl; k++) {
+		if (ovsize[k] > 0170000)
+			error(2, "text overflow: overlay");
+		ovlen[k] = (ovsize[k] + 07777) & ~07777;
+		if (ovlen[k] > max)
+			max = ovlen[k];
+	}
+	if ((long)n + max > 0200000L)
+		error(2, "text overflow: root and overlay");
+	tsize = n;
+	ovorg = n;
+	ovlen[0] = max;
+}
+
+/*
+ * The address a reference to the function `a` of overlay tov has to use: the function itself for call and jp
+ * inside the overlay, else the thunk in the root.  refkind tells the kind of the reference.
+ */
+ovref(a, tov)
+unsigned a;
+{
+	register struct thunk *tp;
+	register unsigned rel;
+
+	if (tov == 0 || (refkind && tov == curov))
+		return(a);
+	if (refkind == 2) {
+		error(1, "jump into another overlay");
+		return(a);
+	}
+	rel = a - ovorg;
+	for (tp = thunk; tp < &thunk[nthunk]; tp++)
+		if (tp->tovl == tov && tp->taddr == rel)
+			break;
+	if (tp == &thunk[nthunk]) {
+		if (nthunk >= NTHUNK)
+			error(2, "too many overlay thunks");
+		nthunk++;
+		tp->tovl = tov;
+		tp->taddr = rel;
+		tp->tidx = thcnt[tov]++;
+	}
+	if (scanning)
+		return(a);
+	return(thbase[tov] + THHEAD + THLEN*tp->tidx);
+}
+
+isfent(a)
+unsigned a;
+{
+	register i;
+
+	for (i = 0; i < nfent; i++)
+		if (fent[i] == a)
+			return(1);
+	return(0);
+}
+
+/* toutb goes on in text segment k (0 = root), NOVL+1 = behind all text */
+tsetseg(k)
+{
+	long at;
+	register i;
+
+	if (k == tseg)
+		return;
+	flush(&toutb);
+	if (tseg <= NOVL)
+		ovfpos[tseg] = lseek(toutb.fildes, 0L, 1);
+	if (k <= NOVL)
+		at = ovfpos[k];
+	else {
+		at = 16L + OVHDR + ovorg;
+		for (i = 1; i <= novl; i++)
+			at += ovlen[i];
+	}
+	lseek(toutb.fildes, at, 0);
+	tseg = k;
+}
+
+/* the thunk blocks behind the root text and the fill of all text segments */
+ovfinish()
+{
+	register k, i;
+	register struct thunk *tp;
+	unsigned a, d;
+	long end;
+
+	curov = 0;
+	tsetseg(0);
+	for (k = 1; k <= novl; k++) {
+		if (thcnt[k] == 0)
+			continue;
+		putw(PUSHI15, &toutb);
+		putw(k, &toutb);
+		putw(JPUNC, &toutb);
+		putw(ovcom, &toutb);
+		a = thbase[k] + THHEAD;
+		for (i = 0, tp = thunk; i < nthunk; i++, tp++) {
+			if (tp->tovl != k)
+				continue;
+			/* calr: target = address of the next instruction - 2*d */
+			d = (a + THLEN - thbase[k]) >> 1;
+			if (d > 2047)
+				error(2, "too many functions in one overlay");
+			putw(PUSHI15, &toutb);
+			putw(ovorg + tp->taddr, &toutb);
+			putw(CALR | d, &toutb);
+			a += THLEN;
+		}
+		torigin += THHEAD + THLEN*thcnt[k];
+	}
+	for (a = torigin; a != ovorg; a += 2)
+		putw(0, &toutb);
+	end = 16L + OVHDR + ovorg;
+	for (k = 1; k <= novl; k++) {
+		tsetseg(k);
+		for (a = ovnext[k]; a != ovlen[k]; a += 2)
+			putw(0, &toutb);
+	}
+	tsetseg(NOVL+1);
 }
 
 ldrsym(asp, val, type)
@@ -666,6 +1005,8 @@ setupout()
 		tcreat(&droutb, 1);
 	}
 	filhdr.fmagic = (Oflag ? OMAGIC :( iflag ? IMAGIC : ( nflag ? NMAGIC : FMAGIC )));
+	if (novl)
+		filhdr.fmagic = OVMAGIC;
 	filhdr.tsize = tsize;
 	filhdr.dsize = dsize;
 	filhdr.bsize = bsize;
@@ -680,6 +1021,21 @@ setupout()
 	filhdr.pad = 0;
 	filhdr.relflg = (rflag==0);
 	mput(&toutb, (int *)&filhdr, sizeof filhdr);
+	if (novl) {
+		register k;
+		long at;
+
+		/* ovlen[0] is the largest length, ovlen[n > novl] is 0 */
+		mput(&toutb, (int *)ovlen, OVHDR);
+		at = 16L + OVHDR;
+		ovfpos[0] = at;
+		at += ovorg;
+		for (k = 1; k <= novl; k++) {
+			ovfpos[k] = at;
+			at += ovlen[k];
+		}
+		flush(&toutb);
+	}
 }
 
 tcreat(buf, tempflg)
@@ -709,13 +1065,15 @@ char *acp;
 		while (*cp)
 			cp++;
 		while (cp >= acp && *--cp != '/');
-		mkfsym(++cp);
+		if (!scanning)
+			mkfsym(++cp);
 		load2(0L);
 	} else {	/* scan archive members referenced */
 		for (lp = libp; lp->loc != -1; lp++) {
 			dseek(&text, lp->loc, sizeof archdr);
 			mget((int *)&archdr, sizeof archdr);
-			mkfsym(archdr.aname);
+			if (!scanning)
+				mkfsym(archdr.aname);
 			load2(lp->loc + (sizeof archdr) / 2);
 		}
 		libp = ++lp;
@@ -732,7 +1090,7 @@ long loc;
 	int type, mtype;
 
 	readhdr(loc);
-	ctrel = torigin;
+	ctrel = curov ? ovorg + ovnext[curov] : torigin;
 	cdrel += dorigin;
 	cbrel += borigin;
 	/*
@@ -741,6 +1099,7 @@ long loc;
 	 */
 	lp = local;
 	symno = -1;
+	nfent = 0;
 	loc += (sizeof filhdr)/2;
 	dseek(&text, loc + filhdr.tsize + filhdr.dsize, filhdr.ssize);
 	while (text.size > 0) {
@@ -748,13 +1107,23 @@ long loc;
 		mget((int *)&cursym, sizeof cursym);
 		symreloc();
 		type = cursym.stype;
+		/* the function entries of an overlay object: _name and ~~name, not the labels Ln of the compiler */
+		if (curov && (type&037) == TEXT && (cursym.sname[0] == '_'
+		    || (cursym.sname[0] == '~' && cursym.sname[1] == '~'))) {
+			if (nfent >= NFENT)
+				error(2, "too many functions in one file");
+			fent[nfent++] = cursym.svalue;
+		}
 		if (Sflag) {
 			mtype = type&037;
 			if (mtype==1 || mtype>4) continue;
 		}
 		if ((type&EXTERN) == 0) {
-			if (!sflag&&!xflag&&(!Xflag||cursym.sname[0]!='L'))
+			if (!scanning&&!sflag&&!xflag&&(!Xflag||cursym.sname[0]!='L')) {
+				if (novl && (type&037) == TEXT)
+					cursym.spare = curov;
 				mput(&soutb, (int *)&cursym, sizeof cursym);
+			}
 			continue;
 		}
 		if ((sp = *lookup()) == 0)
@@ -766,18 +1135,26 @@ long loc;
 			lp++->locsymbol = sp;
 			continue;
 		}
-		if (cursym.stype!=sp->stype || cursym.svalue!=sp->svalue) {
+		if (!scanning && (cursym.stype!=sp->stype || cursym.svalue!=sp->svalue
+		    || (cursym.stype == EXTERN+TEXT && sp->spare != curov))) {
 			printf("%.8s: ", cursym.sname);
 			error(1, "Multiply defined");
 		}
 	}
 	dseek(&text, loc, filhdr.tsize);
 	dseek(&reloc, loc + half(filhdr.tsize + filhdr.dsize), filhdr.tsize);
+	if (novl && !scanning)
+		tsetseg(curov);
+	intext = 1;
 	load2td(lp, ctrel, &toutb, &troutb);
 	dseek(&text, loc+half(filhdr.tsize), filhdr.dsize);
 	dseek(&reloc, loc+filhdr.tsize+half(filhdr.dsize), filhdr.dsize);
+	intext = 0;
 	load2td(lp, cdrel, &doutb, &droutb);
-	torigin += filhdr.tsize;
+	if (curov)
+		ovnext[curov] += filhdr.tsize;
+	else
+		torigin += filhdr.tsize;
 	dorigin += filhdr.dsize;
 	borigin += filhdr.bsize;
 }
@@ -788,7 +1165,10 @@ struct buf *b1, *b2;
 {
 	register r, t;
 	register struct symbol *sp;
+	int prevt, prevr;
+	unsigned a;
 
+	prevt = prevr = 0;
 	for (;;) {
 		/*
 			 * The pickup code is copied from "get" for speed.
@@ -820,6 +1200,19 @@ struct buf *b1, *b2;
 		} else
 			r = *reloc.ptr++;
 
+		if (novl) {
+			/* `call addr` and `jp addr`: the word in front of the address is the unrelocated opcode */
+			refkind = 0;
+			if (intext && (prevr&016) == RABS) {
+				if (prevt == CALLA)
+					refkind = 1;
+				else if ((prevt & 0xFF00) == 0x5E00)
+					refkind = 2;
+			}
+			prevt = t;
+			prevr = r;
+		}
+
 		switch (r&016) {
 
 		/* Not V7: absolute words are not touched by the pc-relative correction below */
@@ -828,6 +1221,8 @@ struct buf *b1, *b2;
 
 		case RTEXT:
 			t += ctrel;
+			if (curov && (r&01) == 0 && isfent(t))
+				t = ovref(t, curov);
 			break;
 
 		case RDATA:
@@ -854,12 +1249,26 @@ struct buf *b1, *b2;
 					goto callrtext;
 				error(2, "CALLR : illegal destination");
 			}
-			t += sp->svalue;
+			if (sp->stype == EXTERN+TEXT && sp->spare) {
+				if ((r&01) || t != 0) {
+					error(1, "reference into an overlay function");
+					t += sp->svalue;
+				} else
+					t = ovref(sp->svalue, sp->spare);
+			} else
+				t += sp->svalue;
 			r = (r&01) + ((sp->stype-(EXTERN+ABS))<<1);
 			break;
 		callrtext:
 			r = 1;
-			creloc -= sp->svalue;
+			a = sp->svalue;
+			if (sp->spare) {
+				refkind = 1;
+				a = ovref(a, sp->spare);
+			}
+			if (scanning)
+				goto putit;	/* the addresses are not final yet */
+			creloc -= a;
 		callr:
 			creloc = ((t&07777)<<1) - creloc;
 			if (creloc & 0170000)
@@ -870,6 +1279,8 @@ struct buf *b1, *b2;
 		if (r&01)
 			t -= creloc;
 	putit:
+		if (scanning)
+			continue;
 		putw(t, b1);
 		if (rflag)
 			putw(r, b2);
@@ -880,7 +1291,9 @@ finishout()
 {
 	register n, *p;
 
-	if (iflag || nflag) {
+	if (novl)
+		ovfinish();
+	else if (iflag || nflag) {
 		n = torigin;
 		while (n & (nflag ? 07777 : 0377)) {
 			n += 2;
@@ -937,6 +1350,11 @@ char *s;
 	cp8c(s, cursym.sname);
 	cursym.stype = 037;
 	cursym.svalue = torigin;
+	if (novl) {
+		cursym.spare = curov;
+		if (curov)
+			cursym.svalue = ovorg + ovnext[curov];
+	}
 	mput(&soutb, (int *)&cursym, sizeof cursym);
 }
 
@@ -1142,6 +1560,7 @@ struct symbol **hp;
 		cp8c(cursym.sname, sp->sname);
 		sp->stype = cursym.stype;
 		sp->svalue = cursym.svalue;
+		sp->spare = cursym.stype == EXTERN+TEXT ? curov : 0;
 		return(1);
 	} else {
 		lastsym = *hp;

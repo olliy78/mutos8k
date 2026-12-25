@@ -1,6 +1,9 @@
 #include <a.out.h>
-/* Differs from V7: this a.out.h has no A_MAGIC2 */
-int a_magic[] = {A_MAGIC1, A_MAGIC3, A_MAGIC4, 0};
+/* mutos-plus (plan 68): E810 = pure text (ld -n), E831 = separate spaces with overlays (ld -i -Z): a header of 16 words
+ * (largest overlay, 15 overlay lengths) behind the a.out header, the overlays between base text and data */
+#define	A_MAGIC2	0xE810
+#define	A_MAGIC5	0xE831
+int a_magic[] = {A_MAGIC1, A_MAGIC2, A_MAGIC3, A_MAGIC4, A_MAGIC5, 0};
 #define SPACE 100		/* number of symbols read at a time */
 
 nlist(name, list)
@@ -11,6 +14,7 @@ struct nlist *list;
 	register struct nlist *p, *q;
 	register int f, n, m, i;
 	long sa;
+	unsigned ovh[16];
 	struct exec buf;
 	struct nlist space[SPACE];
 
@@ -31,6 +35,13 @@ struct nlist *list;
 	sa = buf.a_text + (long)buf.a_data;
 	if(buf.a_flag != 1) sa *= 2;
 	sa += sizeof buf;
+	/* mutos-plus (plan 68): the symbols of an E831 file are behind the overlay header and the overlays */
+	if(buf.a_magic == A_MAGIC5) {
+		read(f, (char *)ovh, sizeof ovh);
+		sa += sizeof ovh;
+		for(i=1; i<16; i++)
+			sa += ovh[i];
+	}
 	lseek(f, sa, 0);
 	n = buf.a_syms;
 

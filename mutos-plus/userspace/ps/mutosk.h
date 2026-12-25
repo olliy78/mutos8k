@@ -20,11 +20,11 @@
  * entry CEXIDX of the table of addresses behind the word at 023CH; 0 there (EM256 and original kernel) = no export.
  */
 #define CEXIDX	22
-#define CEXVER	1
+#define CEXVER	2	/* plan 68 M1: ce_uslb is a physical click; 1 (slots in segment 0) is read too */
 
 struct	cexport {
 	int	ce_ver;
-	unsigned ce_uslb;	/* base of the u slots */
+	unsigned ce_uslb;	/* 1: base of the u slots; 2: physical click of the u area of segment 0, +16 per segment */
 	int	ce_nslot;
 	int	ce_nproc;
 	int	ce_ninod;

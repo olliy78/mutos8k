@@ -552,6 +552,10 @@ again:
  * with count >= 0x104 swaps a whole process image: the user area of 4 clicks (at up), the data part, and the part of the stack
  * segment above the saved stack pointer; the swap space then is freed by mfree() when reading.
  */
+#ifdef EM1024
+extern struct user *uwin();
+#endif
+
 /* KERNEL 5D4A */
 swap(blkno, coreaddr, count, rdflg, up)
 register blkno;
@@ -564,11 +568,20 @@ register struct user *up;
 	register c, t;
 
 	if (count >= 0x104) {
+#ifdef EM1024
+		/* plan 68 M1: the u area lies in the u page of the segment, it is reached through the window */
+		swap(blkno, UCLICK(coreaddr >> 8), 4, rdflg);
+		up = uwin(coreaddr >> 8);
+#else
 		swap(blkno, ((unsigned)up + 0xFF) >> 8, 4, rdflg);
+#endif
 		blkno += 2;
 		t = 2;
 		c = up->u_tsize + up->u_dsize;
 		swap(blkno, coreaddr, c, rdflg);
+#ifdef EM1024
+		up = uwin(coreaddr >> 8);	/* another process may have moved the window while this one slept */
+#endif
 		c = ctod(c);
 		t += c;
 		blkno += c;
@@ -794,7 +807,11 @@ register struct buf *bp;
 	bp->b_flags = B_BUSY | B_PHYS | rw;
 	bp->b_dev = dev;
 	bp->b_un.b_addr = (caddr_t)base;
+#ifdef EM1024
+	bp->b_xmem = (u.u_procp->p_addr >> 8) & 0377;	/* plan 68 M1: usrseg is USEG, the device needs the physical segment */
+#else
 	bp->b_xmem = (usrseg >> 8) & 0377;
+#endif
 	bp->b_blkno = u.u_offset >> BSHIFT;
 	bp->b_bcount = u.u_count;
 	bp->b_error = 0;

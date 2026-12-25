@@ -40,6 +40,10 @@
  * MUTOS: the swap area needed is computed from the user area (data size and the used part of the stack segment),
  * the image is written with the five-argument swap() (see bio.c).
  */
+#ifdef EM1024
+extern struct user *uwin();
+#endif
+
 /* KERNEL 562C */
 xswap(p, ff, os)
 register struct proc *p;
@@ -50,8 +54,12 @@ register os;
 
 	if(os == 0)
 		os = p->p_size;
+#ifdef EM1024
+	up = uwin(p->p_addr >> 8);	/* user area of p through the window (plan 68 M1); no sleep before the last access */
+#else
 	t = p->p_addr << 2;
 	up = (struct user *)(t + USLBAS);	/* user area of p: segment base USLBAS + 1 KB per user area */
+#endif
 	t = up->u_dsize;
 	t = ctodu(t) + 2;
 	a = (int)up->u_ar0;

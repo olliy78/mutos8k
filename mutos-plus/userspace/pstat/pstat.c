@@ -54,7 +54,7 @@ long	ubase;
 int	filf;
 int	allflg;
 unsigned nlbase;
-unsigned oatoi();
+long	oatoi();
 int	nproc = NPROC;
 int	ninode = NINODE;
 int	nfile = NFILE;
@@ -138,7 +138,7 @@ unsigned p;
 	if (p == 0)
 		return;
 	lseek(fc, (long)p, 0);
-	if (read(fc, (char *)&x, sizeof x) != sizeof x || x.ce_ver != CEXVER) {
+	if (read(fc, (char *)&x, sizeof x) != sizeof x || (x.ce_ver != 1 && x.ce_ver != CEXVER)) {
 		printf("pstat: unknown export table of the kernel\n");
 		exit(1);
 	}
@@ -350,11 +350,12 @@ dousr()
 	printf("comm %.14s\n", up->u_comm);
 }
 
-unsigned
+/* mutos-plus, plan 68 M1: long, the u areas of the EM1024 kernel lie above 64 KB (`pstat -u E5C00 /dev/mem`) */
+long
 oatoi(s)
 register char *s;
 {
-	register unsigned v;
+	long v;
 	register c;
 
 	v = 0;

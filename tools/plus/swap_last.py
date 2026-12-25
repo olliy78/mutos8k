@@ -43,7 +43,7 @@ mehr()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	return (t[0] == 1 ? t[2] - 4 : 0);
+	return (t[0] == 1 || t[0] == 2 ? t[2] - 4 : 0);
 }
 
 zaehle(p, st)

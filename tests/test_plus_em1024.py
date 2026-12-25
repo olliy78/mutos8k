@@ -1,8 +1,8 @@
 """Plan 61 T5: the EM1024 kernel (gastbau.py --ziel em1024): memory map, export table, segments, wrong pairing, warm start.
 
-  host    abs.s/bss.s of the target (tables below the end of the text, 15 u slots), the checks of the map, the EM256 files unchanged
+  host    abs.s/bss.s of the target (tables below the end of the text, u window), the checks of the map, the EM256 files unchanged
   guest   test_gast_prozesse     10 children in core at once (more than the 4 segments of the EM256): export table, counters, mem line
-          test_gast_nur_vier     --var slot4 (newproc() knows four u slots): the same load must fail
+          test_gast_nur_vier     --var slot4 (newproc() knows four u pages): the same load must fail
           test_gast_em256        plus-p6 has no export table and runs the same program on em1024+mapper
           test_gast_paarung      the EM1024 kernel halts with a message on em256 and on em1024 without mapper
           test_gast_warmstart    start, machine reset, second start (tools/plus/mapprobe.py warm)
@@ -43,7 +43,7 @@ def test_tabellen_unter_dem_textende():
     assert u == [("_buffers", 0x400, 48 * 512), ("_buf", 0x6400, 48 * 24), ("_inode", 0x6880, 100 * 74)]
     abs_s = seg0karte.abs_s_erzeugen(seg0karte.schalter(), ziel="em1024")
     sym = seg0karte.abs_symbole(abs_s)
-    assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == 0xA800
+    assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == seg0karte.param("UWIN", "em1024")
     seg0karte.unten_pruefen(abs_s, 0x86EE, "em1024")
     with pytest.raises(ValueError, match="behind the end of the text"):
         seg0karte.unten_pruefen(abs_s, 0x8000, "em1024")
@@ -64,13 +64,15 @@ def test_bss_je_ziel():
 def test_parameter_je_ziel():
     werte = lambda z: [seg0karte.param(n, z) for n in ("NBUF", "NINODE", "NFILE", "NPROC", "NSLOT", "USLBAS")]
     assert werte("em256") == [20, 50, 50, 30, 4, 0xEC00]
-    assert werte("em1024") == [48, 100, 100, 50, 15, 0xA800]
-    assert 0xA800 + 15 * 0x400 <= seg0karte.block_start(seg0karte.schalter())
+    assert werte("em1024") == [48, 100, 100, 50, 14, 0xD000]
+    assert seg0karte.param("UWIN", "em1024") + 0x1000 <= seg0karte.block_start(seg0karte.schalter())
 
 
-def test_segment_15_nie_an_prozesse():
+def test_segment_14_und_15_nie_an_prozesse():
+    """plan 68 M1: startup() gives segments 1..NSLOT-1 to coremap; 14 holds the u pages, 15 the kernel text"""
     t = pfade.pfad("kernel", "c", "machdep.c").read_text()
-    assert re.search(r"#ifdef EM1024\n\tfor \(; c < 0xF00; c\+\+\)", t)          # segments 1..14
+    assert re.search(r"#ifdef EM1024\n[^\n]*\n\tfor \(c = 0x100; c < NSLOT << 8; c\+\+\)", t)
+    assert seg0karte.param("NSLOT", "em1024") == 14
 
 
 # ---------------------------------------------------------------------------------------------------------------- guest
@@ -168,14 +170,14 @@ def _kern(tmp_path, var):
     return str(d)
 
 
-def _lauf(tmp_path, kern, befehle, rueck, em=EM, quellen=None):
+def _lauf(tmp_path, kern, befehle, rueck, em=EM, quellen=None, ausfuehrbar=()):
     arbeit = str(tmp_path / "lauf")
     os.makedirs(arbeit, exist_ok=True)
     with open(kern, "rb") as f:
         platte = cpa_disk.bootdiskette(arbeit, kernel=f.read())
     aus = {}
     erg = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [quellen or {"kvp.c": KVP_C}], befehle, rueck, boot_hfe=platte,
-                        ausgabe=aus, schirm=True, em=em, haenger=True, frist=3_000_000_000)
+                        ausgabe=aus, schirm=True, em=em, haenger=True, frist=3_000_000_000, ausfuehrbar=ausfuehrbar)
     with open(aus["log"], errors="replace") as f:
         return erg, aus, f.read()
 
@@ -190,36 +192,37 @@ def test_gast_prozesse(tmp_path):
     erg, aus, log = _lauf(tmp_path, os.path.join(_kern(tmp_path, "em1024"), "mutos_1216"), befehle(10), ["cc.log", "out"])
     t = _ausgabe(erg)
     assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
-    assert re.search(r"(?m)^\s*\|mem = 917504 MUTOS-PLUS \S+ \d EM1024", log), log[-3000:]
-    assert "table 1 uslb A800 nslot 15 nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 5" in t, t
+    assert re.search(r"(?m)^\s*\|mem = 851968 MUTOS-PLUS \S+ \d EM1024", log), log[-3000:]
+    assert "table 2 uslb E0C nslot 14 nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 5" in t, t
     m = re.search(r"incore (\d+) maxseg (\d+)", t)
-    assert m and int(m.group(1)) >= 12 and 10 <= int(m.group(2)) <= 14, t            # sh + parent + 10 children, segments 1..14
+    assert m and int(m.group(1)) >= 12 and 10 <= int(m.group(2)) <= 13, t            # sh + parent + 10 children, segments 1..13
     z = re.search(r"counters bread (\d+) bhit (\d+) dwrite (\d+) swout (\d+) swin (\d+)", t)
     assert z and 0 < int(z.group(2)) <= int(z.group(1)) and int(z.group(3)) > 0 and z.group(4) == z.group(5) == "0", t
     assert "children 10 good 10" in t, t
 
 
-def mapper_soll(seiten):
-    """all 512 entries of context 0 after mapinit: (I/D, segment, page) -> (physical page, V, W, X); seiten = text pages"""
+def mapper_soll(seiten, s=0):
+    """all 512 entries of context 0 (plan 68 M1) while the process with core segment s runs (0 = process 0): (I/D, segment, page) ->
+    (physical page, V, W, X); seiten = text pages"""
     soll = {}
+    upage = seg0karte.param("UPAGE0", "em1024") + s
     for i in "ID":
-        for s in range(16):
+        for g in range(16):
             for p in range(16):
-                if s == 15:
-                    e = (0, 0, 0, 0)                                        # the kernel text is reachable only as (I, 0)
-                elif s:
-                    e = (s * 16 + p, 1, 1, 0)
-                elif i == "D":
-                    e = (p, 1, 1, 0)                                        # plan 68 K0: system data 1:1
-                else:
-                    e = (0xF0 + p, 1, 0, 0) if p < seiten else (0, 0, 0, 0)
-                soll[i, s, p] = e
+                e = (0, 0, 0, 0)
+                if g == 0 and i == "D":
+                    e = (upage, 1, 1, 0) if p == 15 else (p, 1, 1, 0)       # plan 68 K0: system data 1:1, page F the u page
+                elif g == 0:
+                    e = (0xF0 + p, 1, 0, 0) if p < seiten else e           # kernel text
+                elif g == 1 and s:
+                    e = (s * 16 + p, 1, 1, 0)                              # the running process
+                soll[i, g, p] = e
     return soll
 
 
 @gast
 def test_gast_mappertabelle(tmp_path, monkeypatch):
-    """plan 68 K0: the table of context 0 of the running kernel, all 512 entries"""
+    """plan 68 K0/M1: the table of context 0 of the idle kernel at the login prompt (process 0 is current), all 512 entries"""
     _need()
     d = _kern(tmp_path, "em1024")
     haken = tmp_path / "haken.dbg"

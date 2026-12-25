@@ -192,9 +192,27 @@ der Nummer fuehrt ins falsche Overlay, "a tenable solution has yet to be found".
 | `ex`/`vi` 3.7 | 2 (mit `-i`, *gelesen* im Makefile) | Text ohne Overlays *voraussichtlich* 66 bis 72 KB (`codegroesse_z8000_pdp11.md`): **`E811` allein reicht wahrscheinlich nicht**, mit Overlays sicher |
 | `hack` (2.11BSD) | 5 zu je 24 KB, Grundteil 40 KB (*gelesen* im Makefile) = bis 160 KB Text | machbar |
 | Pascal `pi` | 6 | machbar |
+| `csh` (2.11BSD) | 2 (*gelesen* im Makefile) | machbar; ohne Jobsteuerung (MUTOS hat keine 4BSD-Signale, *Annahme*, bei der Portierung zu klaeren).  Vorschlag des Projektinhabers 2026-12-25 |
+| `tcsh` 6.00 (2.11BSD, braucht `termlib`) | 6, ein siebtes ist leer (*gelesen* im Makefile) | guter Belastungstest fuer viele Overlays; nach `csh`, Daten in 64 KB zu pruefen.  Vorschlag des Projektinhabers 2026-12-25 |
 | NetHack bis 2.3e | zu ermitteln | lief nach Angabe des Projektinhabers auf der PDP-11 (hier nicht an einer Quelle belegt), also **moegliches Ziel**.  Zuerst Groessenprobe: Overlays helfen nur beim Code, Daten samt C-Zeichenketten muessen in 64 KB passen; sonst Texte in Dateien (`mkstr`/`xstr`, wie bei `ex`) |
 
 NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich fuer die Auslegung ist, dass 15 Overlays und rund 160 KB Text (`hack`) sicher gehen.
+
+### 7.1 Binder und Laufzeit (umgesetzt 2026-12-25)
+
+Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-plus/userspace/ovl`) gehoert hinter `-Y`; es ersetzt `setjmp`, `longjmp` und `signal` der libc.
+
+* **Datei `E831`:** 16-Byte-Kopf (`a_text` = nur Grundtext); 16 Worte Overlaykopf (groesste Laenge, dann 15 Laengen in Byte, 0 = fehlt); Grundtext; Overlays; Daten; Symbole.  Grundtext und
+  Overlays auf 4 096 aufgefuellt, alle Overlays ab dem Ende des Grundtexts, zusammen <= 64 KB, Daten ab 0.
+* **Vorsatz** 6 Byte je Funktion (`push @r15,#f; calr Kopf`) und 8 Byte Kopf je Overlay, nur fuer Funktionen, die von aussen oder per Adresse benutzt werden.  Die Funktionsadresse steht als
+  Direktwert im Befehl, weil der Text bei getrennten Raeumen nicht als Daten lesbar ist.
+* **Nebentabelle** in `ovl.o`: 128 Eintraege, Schluessel ist der SP des Aufrufs; Ueberlauf meldet `overlay stack overflow` und beendet das Programm.
+* **Grenzen von `ld`:** 800 Vorsaetze, 400 Funktionen je Objekt, `NSYM` 1 103 (fuer `hack` vermutlich zu klein); `ld` selbst belegt 57 462 B.
+* **Kernel (noch offen):** `sc #80H` mit r0 = 0..15 (0 = keins) schaltet um und liefert die alte Nummer in r0, uebrige Register unveraendert.  `trap.c` rechnet `ident & 077`, der Aufruf muss also
+  vorher abgefangen werden, sonst landet er in `sigret`.  Die Nummer gehoert **je Signalebene** in den Rahmen auf dem Benutzerstapel, `sigret` maskiert sie und blendet sie ein.  `fork` und Swap erhalten
+  sie.  `trap.c` und `fpemu` muessen Befehlsworte bei `E811`/`E831` aus dem Textraum mit dem eingeblendeten Overlay lesen.
+* *Gemessen* (`tests/test_plus_overlay_ld.py`, 27 Tests, Z8000-Kern auf dem Host mit nachgebildetem Kernelteil): Programm mit ueber 64 KB Text, Signal an rund 12 700 Befehlsstellen je Betriebsart
+  ohne Abweichung, Gegenproben rot.  **Nicht** auf einem echten Kernel gelaufen.
 
 ## 8. Arbeitspakete
 
@@ -206,8 +224,8 @@ NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich 
 | **M1** | Benutzer fest in Segment 1, u-Seite eingeblendet, `resume`/`sureg` neu, Slots weg.  Weiter 64 KB je Prozess | kregress Stufe 2; Prozesswechsel und L4 gemessen; EM256-Kernel bytegleich zum Stand nach F1 |
 | **M2** | Drei Stuecke, `estabur`, `expand`, `sbreak`, `grow` mit Warnzone, Swap, `newproc`, `physio`, `core`; `ps`/`pstat` | neue Gasttests: Zugriff in die Luecke -> `SIGSEGV`, Rekursion laesst den Stapel wachsen, Roh-E/A ueber die Segmentgrenze, > 30 Prozesse im Kern; Gegenproben rot; Messmatrix wie Plan 61 T7 |
 | **M3** | `text.c` (geteilter Text fuer `E810` und `E811`), `E811` im `exec`, Durchsicht `libc`/`libm`, `ptrace`, `adb` fuer getrennte Raeume | `-i`-Programm mit 47 KB Text und 51 KB Daten (`ldtest` liegt vor); zwei `sh` teilen Text; Schreiben in Text -> Signal; `yacc` MEDIUM |
-| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
-| **M5** | Anwendung: `ex`/`vi`, dann `hack`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
+| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel.  Dabei `sigret` haerten: es uebernimmt das FCW ungeprueft vom Benutzerstapel, auch mit gesetztem Systembit (Befund aus M1, *gelesen*, schon im Bestand) | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
+| **M5** | Anwendung: `ex`/`vi`, dann `hack`, `csh`, `tcsh`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
 | **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
 | **M7** | Auslieferung nach §5.1 bis §5.3: `E810`-Programme des Grundsystems, Datentraeger der EM1024-Ergaenzungen, Pruefung der Koepfe je Datentraeger, Doku, kregress Stufe 3 | wie Plan 61 T8 |
 
@@ -239,5 +257,10 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 |---|---|---|---|
 | K0 | erledigt: (D, Segment 0) 1:1 eingetragen, Kernel laeuft mit altem **und** neuem SEGSEL-Verhalten (`em1024.md` §11).  Gegenprobe: der Kernel aus Plan 61 laeuft mit dem neuen nicht an | 2026-12-25 | siehe git log |
 | M0 | umgesetzt, seit 2026-12-25 auf `main` beider Projekte; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
-| F1 | **Teil 1 erledigt** (2026-12-25): `ld -n` (`mutos-plus/userspace/ld`), `E810` in beiden Kerneln, `too big` fuer `E811`/`E831`.  Kernel `plus-p7` (sha256 `fe216f6c4b27...`) und `plus-p7-em1024` (`b760f73c26ba...`), je +24 B; Bau Platte = Diskette, kregress Stufe 2 je 64 Tests, 0 Abweichungen; `tests/test_plus_e810.py`, kregress-Test `exec`.  `_etext` bleibt ungerundet, `-i` geht vor `-n`, `-r` schaltet `-n` ab.  Nicht gelaufen: Stufe 3, Fixpunkt.  **Teil 2 offen:** `adb`, `size`, `nm`, `strip`, `file`, `nlist`, `ranlib`, `vmake`, `mkfs`; Befund: die plus-`sh` haengt, wenn sie mit `cc -O` gebaut ist, auch als `E807` auf `plus-p6` (vor M7 zu klaeren) | | |
-| M1 bis M7 | offen | | |
+| F1 | erledigt.  **Teil 1** (2026-12-25): `ld -n` (`mutos-plus/userspace/ld`), `E810` in beiden Kerneln, `too big` fuer `E811`/`E831`.  Kernel `plus-p7` (sha256 `fe216f6c4b27...`) und `plus-p7-em1024` (`b760f73c26ba...`), je +24 B; Bau Platte = Diskette, kregress Stufe 2 je 64 Tests, 0 Abweichungen; `tests/test_plus_e810.py`, kregress-Test `exec`.  `_etext` bleibt ungerundet, `-i` geht vor `-n`, `-r` schaltet `-n` ab.  Nicht gelaufen: Stufe 3, Fixpunkt.  **Teil 2 erledigt:** `nm`, `size`, `strip`, `adb`, `nlist`, `ranlib`, `vmake`, `file` kennen `E810`, `E811`, `E831` (`tests/test_plus_aout.py`, beide Kernel); `adb` zeigt bei `E831` nur den Grundtext (Rest M4); `mkfs` bleibt bei `E807` (Bootprogramm hoechstens 512 B); `file` nennt `E807` weiter `data`.  Offener Befund: die plus-`sh` haengt, wenn sie mit `cc -O` gebaut ist, auch als `E807` auf `plus-p6` (vor M7 zu klaeren) | | |
+| Tests | Sicherheitsnetz fuer M1 bis M3: kregress `umem` (Stufe 1) und Job `mm` (Stufe 2), `kregress.md` §16.  Stufe 1 beider Kernel auf dem Emulator nach M0 ohne Abweichung, damit ist M0 abgenommen | 2026-12-25 | siehe git log |
+| M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
+| M2 | in Arbeit | | |
+| M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
+| M5 | `vi`, `hack`, `csh` in Vorbereitung (auf dem Host) | | |
+| M3, M6, M7 | offen | | |

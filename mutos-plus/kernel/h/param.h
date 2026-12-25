@@ -79,9 +79,22 @@
  * p_addr is USLBAS + 4 * p_addr (1 KB each), NSLOT slots (segments 0..NSLOT-1).  USLBAS must be a multiple of 256.
  * C uses USLBAS, low.s the symbol _uslot of abs.s, which tools/plus/seg0karte.py makes from this value.
  * KREGV_UB: spoiled kernel of the regression set (gastbau.py --var uslbas, EM256 only), the slots at D400.
+ *
+ * plan 68 M1, EM1024: no slots.  The mapper shows the running process as segment USEG (instructions and data) and its u page
+ * as page F of segment 0 (u stays at FC00).  The u area of the process with core segment s (0 = process 0) is the last 1 KB of
+ * the physical 4 KB page UPAGE0 + s (segment 14); UCLICK(s) is its core address in clicks.  UWIN is a page of segment 0 the
+ * kernel uses as a window on the u page of another process (uwin(s), probe/mapinit.s).  Process segments are 1..NSLOT-1.
+ * The routines that depend on this are those of probe/mapinit.s: resume, copyseg and clearseg are replaced by name.
  */
 #ifdef EM1024
-#define	NSLOT	15		/* segment 15 holds the kernel text */
+#define	NSLOT	14		/* segments 1..13 for processes; 14 holds the u pages, 15 the kernel text */
+#define	UPAGE0	0xE0
+#define	UWIN	0xD000
+#define	UCLICK(s)	((UPAGE0 + (s)) * 16 + 12)
+#define	USEG	0x0100
+#define	resume	mresume
+#define	copyseg	mcopyseg
+#define	clearseg	mclrseg
 #else
 #define	NSLOT	4
 #endif
@@ -89,7 +102,7 @@
 #define	USLBAS	0xD400
 #else
 #ifdef EM1024
-#define	USLBAS	0xA800
+#define	USLBAS	0xD000		/* only for _uslot of abs.s, used by the resume of low.s which this kernel does not call */
 #else
 #define	USLBAS	0xEC00
 #endif

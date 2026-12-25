@@ -74,7 +74,7 @@ struct INFO {
 	int    uid, ruid;
 } *info, *lastinfo;
 char	*malloc();
-unsigned uslot = USLOT;
+unsigned uslot = USLOT, cever;	/* cever: version of the export table, 0 = none */
 int	maxnproc = NPROC;
 
 struct proc *max_proc;
@@ -168,10 +168,11 @@ unsigned p;
 	if(p == 0)
 		return;
 	lseek(core, (long)p, 0);
-	if(read(core, (char *)&x, sizeof x) != sizeof x || x.ce_ver != CEXVER) {
+	if(read(core, (char *)&x, sizeof x) != sizeof x || (x.ce_ver != 1 && x.ce_ver != CEXVER)) {
 		printf("ps: unknown export table of the kernel\n");
 		exit(1);
 	}
+	cever = x.ce_ver;
 	uslot = x.ce_uslb;
 	maxnproc = x.ce_nproc;
 }
@@ -191,8 +192,12 @@ struct INFO *ip;
 
 	if(pp->p_flag & (SLOAD|SLOCK)) {
 		stkaddr = ctob((long)pp->p_addr) + 0xFE00L;
-		addr = (long)uslot - (memorg >> 6) + (pp->p_addr << 2);
-		addr += memorg;
+		if(cever == CEXVER)	/* physical: the u page of the segment (plan 68 M1) */
+			addr = ((long)uslot << 8) + ((long)(pp->p_addr >> 8) << 12);
+		else {
+			addr = (long)uslot - (memorg >> 6) + (pp->p_addr << 2);
+			addr += memorg;
+		}
 		mf = pcore;
 	} else {
 		addr = ((long)pp->p_addr + swplo) << 9;
