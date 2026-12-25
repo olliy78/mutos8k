@@ -1,0 +1,10 @@
+hack 1.0.3 aus usr/games/hack (ohne crypt.c, makedefs.c, play.c).
+Quelle: 2.11BSD, Spiegel https://github.com/RetroBSD/2.11BSD, Commit 41cb29e6f8e3939a9a30122b9f635aa905e7b450, geladen 2026-12-25.
+hack.onames.h ist die von makedefs erzeugte Fassung der Quelle.  Lizenz: COPYRIGHT.
+Umbenennungen:
+R = dict(standoutbeg='sobeg', standoutend='soend', done_intr='doneintr', lastwarntime='lwtime', lastwarnlev='lwlev',
+         fakecorridor='fcorr', corrode_armor='crrdarm', corrode_weapon='crrdwpn', monster_nearby='monnrby', monstersym='monsym',
+         stoned_texts='stndtxt', stoned_dialogue='stnddlg', CROSSBOW_BOLT='XBOWBOLT', POT_GAIN_STRENGTH='POT_GSTR',
+         Protection_from_shape_changers='Prot_sc', RIN_PROTECTION_FROM_SHAPE_CHANGERS='RIN_PSC', RIN_TELEPORT_CONTROL='RIN_TCTL',
+         SCR_ENCHANT_WEAPON='SCR_EWPN', Teleport_control='Tel_ctl', datestring='dstring', totcharct='totcct')
+dazu DEAD_GIANT_x -> DG_x.

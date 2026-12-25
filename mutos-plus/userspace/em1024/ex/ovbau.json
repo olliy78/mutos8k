@@ -1,0 +1,49 @@
+{
+ "root": [
+  "ex_addr",
+  "ex_get",
+  "ex_temp",
+  "ex_put",
+  "ex_vput",
+  "ex_subr",
+  "printf",
+  "ex_data",
+  "ex_extern",
+  "ex_mutos"
+ ],
+ "overlays": [
+  [
+   "ex_v",
+   "ex_vadj",
+   "ex_vget",
+   "ex_vmain",
+   "ex_voper",
+   "ex_vops",
+   "ex_vops2",
+   "ex_vops3",
+   "ex_vwind"
+  ],
+  [
+   "ex",
+   "ex_cmds",
+   "ex_cmds2",
+   "ex_cmdsub",
+   "ex_io",
+   "ex_re",
+   "ex_set",
+   "ex_tagio",
+   "ex_tty",
+   "ex_unix"
+  ]
+ ],
+ "noopt": [
+  "ex_io"
+ ],
+ "defs": [
+  "-DFASTTAG"
+ ],
+ "libs": [
+  "termlib"
+ ],
+ "grosse_werkzeuge": true
+}

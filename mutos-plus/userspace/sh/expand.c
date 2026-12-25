@@ -167,16 +167,16 @@ LOCAL VOID	addg(as1,as2,as3)
 	s1=as1;
 	WHILE c = *s1++
 	DO	IF (c &= STRIP)==0
-		THEN	*s2++='/';
+		THEN	stakfit(s2); *s2++='/';	/* mutos-plus: stakfit() */
 			break;
 		FI
-		*s2++=c;
+		stakfit(s2); *s2++=c;
 	OD
 	s1=as2;
-	WHILE *s2 = *s1++ DO s2++ OD
+	WHILE (stakfit(s2), *s2 = *s1++) DO s2++ OD
 	IF s1=as3
-	THEN	*s2++='/';
-		WHILE *s2++ = *++s1 DONE
+	THEN	stakfit(s2); *s2++='/';
+		WHILE (stakfit(s2), *s2++ = *++s1) DONE
 	FI
 	makearg(endstak(s2));
 }
