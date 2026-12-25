@@ -1,18 +1,19 @@
 #include	<ar.h>
 #include	<a.out.h>
 #include	<stdio.h>
-/* Differs from V7: the MUTOS a.out.h has no A_MAGIC2 (only A_MAGIC1/3/4); map it to A_MAGIC1 so that BADMAG compiles. */
-#ifndef A_MAGIC2
-#define	A_MAGIC2	A_MAGIC1
-#endif
+/* mutos-plus (plan 68): E810 = pure text (ld -n), E831 = separate spaces with overlays (ld -i -Z): a header of 16 words
+ * (largest overlay, 15 overlay lengths) behind the a.out header, the overlays between base text and data */
+#define	A_MAGIC2	0xE810
+#define	A_MAGIC5	0xE831
 #define	MAGIC	exp.a_magic
 #define	BADMAG	MAGIC!=A_MAGIC1 && MAGIC!=A_MAGIC2  \
-		&& MAGIC!=A_MAGIC3 && MAGIC!=A_MAGIC4
+		&& MAGIC!=A_MAGIC3 && MAGIC!=A_MAGIC4 && MAGIC!=A_MAGIC5
 struct	ar_hdr	arp;
 struct	exec	exp;
 FILE	*fi, *fo;
 long	off, oldoff;
 long	ftell();
+long	ovlsize();
 #define TABSZ	700
 struct tab
 {	char cname[8];
@@ -59,6 +60,8 @@ char **argv;
 			o = (long)exp.a_text + exp.a_data;
 			if ((exp.a_flag & 01) == 0)
 				o *= 2;
+			if (MAGIC == A_MAGIC5)
+				o += ovlsize(fi);
 			fseek(fi, o, 1);
 			n = exp.a_syms / sizeof(struct nlist);
 			if (n == 0) {
@@ -114,6 +117,23 @@ FILE *af;
 		++arp.ar_size;
 	off = ftell(af) + arp.ar_size;	/* offset to next element */
 	return(1);
+}
+
+/* bytes of the overlays; reads the overlay header at the current position of f */
+long
+ovlsize(f)
+FILE *f;
+{
+	unsigned ovh[16];
+	long sum;
+	register i;
+
+	sum = 0;
+	if (fread((char *)ovh, 1, sizeof(ovh), f) != sizeof(ovh))
+		return(sum);
+	for (i = 1; i < 16; i++)
+		sum += ovh[i];
+	return(sum);
 }
 
 stash(s) struct nlist *s;
