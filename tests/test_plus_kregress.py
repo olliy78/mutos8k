@@ -561,6 +561,7 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     assert gastbau.lage_kollision(0x8CA2 + 28, bss) == (38, 38)
     assert gastbau.lage_kollision(0x8D36 + 28, bss) == (43, 42)     # plan 51 P5: the old pad misses (measured: control stayed green)
     assert gastbau.lage_kollision(0x8D36 + 40, bss) == (43, 43)
+    assert gastbau.lage_kollision(0x8D52 + 40, bss) == (44, 44)     # plan 68 F1 (measured text+data of the f8lage kernel): pad 40 still hits
     import re
     assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=40", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
 
@@ -719,15 +720,17 @@ def test_em1024_f8lage_eigene_lage(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em256")
     assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=40" and gastbau.F8_EINTRAG["em256"] == 46
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
-    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=800"
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=768"
     assert gastbau.variante_schalter("pad256") == gastbau.VARIANTEN["pad256"]
     mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
-    assert "-DKREG_PAD=800 " in gastbau.variante_anwenden(mk, "f8lage")
+    assert "-DKREG_PAD=768 " in gastbau.variante_anwenden(mk, "f8lage")
     bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
     inode = dict((n, a) for n, a, _ in seg0karte.unten("em1024"))["_inode"]
-    # measured (build log of --var f8lage without padding would be text+data 34980 + 1652 = 8F18H): pad 800 -> 9238H, both in chain 18
+    # plan 68 F1 (measured, build log of --var f8lage: text+data 9258H with pad 800, so 8F38H without): pad 768 -> 9238H, both in chain 18
     assert gastbau.lage_kollision(0x9238, bss, 34, inode) == (18, 18)
-    a, b = gastbau.lage_kollision(0x9238 - 800, bss, 34, inode)
+    a, b = gastbau.lage_kollision(0x8F38 + 800, bss, 34, inode)
+    assert b == 18 and a != b                     # the pad of plan 61 (800) misses with this layout
+    a, b = gastbau.lage_kollision(0x8F38, bss, 34, inode)
     assert b == 18 and a != b
     # the table is in bss.s for the EM256: the address argument is not used
     alt = pfade.pfad("kernel", "plus", "bss.s").read_text()

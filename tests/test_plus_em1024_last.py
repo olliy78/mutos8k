@@ -11,9 +11,10 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
           test_gast_hoch_kaputt        control: one byte of the pipe stream is spoiled
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
           test_gast_f9[em1024,f9]      fault F9 (swapped out during exec): the kernel is right, --var f9 is not
-          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p6
+          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p7
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|slot4|swapseg|
-physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.
+physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
+is plus-p7 since plan 68 F1 (E810): $K1520_PLUS_KERNEL_P7 or mutos-plus/disks/gebaut/mutos_1216.plus-p7.
 """
 import hashlib
 import os
@@ -701,15 +702,15 @@ def _gastbau(*args):
 def test_gast_fixpunkt(tmp_path):
     """the EM1024 kernel builds itself byte by byte and builds the EM256 kernel byte by byte"""
     _need()
-    p6 = os.environ.get("K1520_PLUS_KERNEL") or M.PLUS_KERNEL
-    if not os.path.isfile(p6):
-        pytest.skip("plus-p6 missing")
+    p7 = os.environ.get("K1520_PLUS_KERNEL_P7") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p7")
+    if not os.path.isfile(p7):
+        pytest.skip("plus-p7 missing")
     out = _gastbau("fixpunkt", "--ziel", "em1024", "--arbeit", str(tmp_path / "fix"))
     assert "FIXPUNKT: ja" in out, out[-3000:]
     k1 = str(tmp_path / "fix" / "lauf1" / "mutos_1216")
     _gastbau("bauen", "--arbeit", str(tmp_path / "em256"), "--baukernel", k1, "--em", "em1024+mapper")
     assert gastbau.laeuft_als_em1024(str(tmp_path / "em256" / "platte" / "lauf.log"))
-    with open(tmp_path / "em256" / "mutos_1216", "rb") as a, open(p6, "rb") as b:
+    with open(tmp_path / "em256" / "mutos_1216", "rb") as a, open(p7, "rb") as b:
         assert hashlib.sha256(a.read()).hexdigest() == hashlib.sha256(b.read()).hexdigest()
 
 

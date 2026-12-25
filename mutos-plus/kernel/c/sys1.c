@@ -11,7 +11,8 @@
  *           V7 text cannot be put in unchanged: the executable header, the argument frame, the process image layout and
  *           exit/wait differ (Z8001); every deviating line carries a "MUTOS:" comment, V7 comments are kept.
  * Roundtrip: cc -O in the guest, per function against mutos_1216; see doc/herkunft/sys1.md.
- * Deviations: Z8000 executable headers (magic E807 plain, E707 large, 16 or 40 bytes, held in u.u_ex[]), no overlays and no separate-I/D support,
+ * Deviations: Z8000 executable headers (magic E807 plain, E707 large, 16 or 40 bytes, held in u.u_ex[]), no overlays and no separate-I/D support
+ *           (mutos-plus: E810 accepted, E811/E831 give ENOMEM, plan 68),
  *           the argument frame at the top of the 64 KB data segment (u_ar0[8] instead of R6), fork sizes the swap space from the actual image,
  *           no accounting, sbreak only clears; exece is not byte-identical (1 of 389 words, c2 pattern), getxfile not (177 of 401, Z8001 header
  *           handling); see doc/herkunft/sys1.md.
@@ -228,7 +229,13 @@ register struct inode *ip;
 	overlay = 0;
 #endif
 	/* MUTOS: only the plain (407-like) formats; sep stays 0 and overlay stays 0 (V7 also knows 410, 411, 405) */
+#ifdef PLUSCFG
+	/* mutos-plus (plan 68 F1): E810 (ld -n: text filled up to 4 KB in the file, data right behind it) is loaded like
+	   E807, the text is not shared or protected yet */
+	if (u.u_ex[0] == (int)0xE807 || u.u_ex[0] == (int)0xE810) {
+#else
 	if (u.u_ex[0] == (int)0xE807) {
+#endif
 		lsize = (long)(unsigned)u.u_ex[2] + (unsigned)u.u_ex[1];
 		u.u_ex[2] = lsize;
 		if (lsize != (unsigned)u.u_ex[2]) {	/* check overflow */
@@ -244,6 +251,13 @@ register struct inode *ip;
 			goto bad;
 		}
 		u.u_ex[14] = 0;
+#ifdef PLUSCFG
+	} else if (u.u_ex[0] == (int)0xE811 || u.u_ex[0] == (int)0xE831) {
+		/* mutos-plus (plan 68 F1): separate spaces and overlays are not supported; ENOMEM (not ENOEXEC) makes the
+		   shell say "too big" instead of reading the file as a script */
+		u.u_error = ENOMEM;
+		goto bad;
+#endif
 	} else {
 		u.u_error = ENOEXEC;
 		goto bad;

@@ -47,6 +47,8 @@ JOBS = {
     "fp": {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 2400},
     # fpa (plan 64 U3): 16 groups of 2000 cases (one instruction form each) of the same program, stage 3 of the regression set; own session because of the run time
     "fpa": {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 5400},
+    # exec (plan 68 F1): the headers the mutos-plus kernels refuse with ENOMEM; own session so the other sessions' counts stay, plus kernels only
+    "exec": {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 900},
     "t2": {"wurzel": 2, "wpa": False, "kern": "alle", "wanduhr": 1500},
     "t3": {"wurzel": 3, "wpa": False, "kern": "plus", "wanduhr": 1500},
     "sw3": {"wurzel": 3, "wpa": True, "kern": "plus", "wanduhr": 2400},
@@ -59,7 +61,7 @@ JOBS = {
     "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "fp", "fpa")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa")       # start order: the longest first
 # stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
 LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
 LAGE_JOBS = ("s1", "la")
@@ -222,6 +224,10 @@ def stufe2():
     k.append(test("brk", "MEM", 2, ["/mnt/kbrk >/tmp/brk 2>&1"], fertig=("kbrk",), job="mem", seit="Plan 53 B1b"))
     # Plan 64 U2: floating point emulation (kfq.c + kfq1.s; expected output computed by tools/plus/fptest.py from the model, tests/kregress/soll/plus/fp.txt)
     k.append(test("fp", "FP", 2, ["/mnt/kfq >/tmp/fp 2>&1"], fertig=("kfq",), job="fp", seit="Plan 64 U2"))
+    # Plan 68 F1: an E811 program (cc -i) is refused with ENOMEM, the shell says "too big" (before: ENOEXEC, read as a script); E807 is the control
+    k.append(test("exec", "MEM", 2, ["cd /tmp; cc -o x7 /mnt/t2.c >exec 2>&1; cc -i -o x11 /mnt/t2.c >>exec 2>&1; cd /mnt",
+                                      "cd /tmp; ./x7 >>exec 2>&1; sh -c ./x11 >>exec 2>&1; /mnt/echo x11 $? >>exec; cd /mnt"],
+                  dateien=("t2.c", "echo"), job="exec", seit="Plan 68 F1"))
     k.append(test("kons1", "KONS", 2, kons_befehle(""), dateien=cmds, job="g2", seit="Plan 60 R5", normal=("zeit",), regel="kons"))
     k.append(test("kons2", "KONS", 2, kons2_befehle(""), dateien=cmds, job="g2", boot=2, seit="Plan 60 R5", normal=("zeit",), regel="kons"))
     # -- host check of all floppy images of a job after its last boot (the independent counterpart of icheck/dcheck: k1520disktool check --full)

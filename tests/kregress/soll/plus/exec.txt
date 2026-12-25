@@ -1,0 +1,3 @@
+summe = 5050
+sh: ./x11: too big
+x11 1

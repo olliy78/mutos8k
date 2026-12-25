@@ -100,6 +100,7 @@ VARIANTEN = {
     # plan 65 L4 (BSS +156): with pad 0 the chains are 7/6 (control not built, stage 3 2026-12-19); pad 20 (middle of the window 12..26) -> both 7
     # plan 50 R3 (text+data +982 moves the BSS to 8C9E, F8 +4): the chains agree for pad 22..36 (38/38); 20 no longer does
     # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
+    # plan 68 F1 (f8lage text+data 8D52 without padding, measured): pad 38..52 give 44/44, so 40 stays
     "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
     # plan 61 T4: the u slots at D400 instead of EC00 (param.h USLBAS; abs.s _uslot follows), so that a forgotten slot access shows
     "uslbas": {"slp": ("KREGV_UB", ()), "text": ("KREGV_UB", ())},
@@ -110,10 +111,10 @@ VARIANTEN = {
 }
 # plan 61 T8: variants that need another value for a target (--ziel); everything else of VARIANTEN is the same for both kernels.
 # f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
-# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding: 8F2CH (chain 57)
-# + 4 (original wakeup) + KREG_PAD is in chain 18 for pad 784..815.
+# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
+# the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=800", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=768", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
