@@ -237,6 +237,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 * **Alle Kerneldaten laufen durch den Mapper:** ein falscher Eintrag trifft den Kernel selbst.  Deshalb K0, M0 und M1 ohne sonstige Aenderung.
 * **`SEGT` mitten in `LDIR`** (Warnzone bei `copyout`): im Emulator modelliert, der Befehl laeuft nach dem `iret` weiter (*gelesen*, `test_z8000.cpp` `Z8000Segt`).  Auf echter Hardware unbewiesen, die Karte ist nicht gebaut.
 * **Verborgene Programmfehler** werden sichtbar (§4.1); alle Programme der Disketten einmal unter M2 laufen lassen.
+  *Gemessen* in M2: das originale `/usr/lib/c2` liest in `retopt()` ueber einen Nullzeiger und stirbt mit `SIGSEGV`, `cc -O` geht damit nicht; die plus-`c2` prueft den Zeiger
+  schon (Plan 53 F2).  Die EM1024-Datentraeger brauchen also die plus-Fassungen von `c2` und `sh`; M2 liefert die Liste fuer die uebrige Uebersetzerkette.
 * **Swap** bleibt klein (Diskette 244 Bloecke, Platte 2 048 = 1 MB): mehr Prozesse im Kern entlasten ihn, ersetzen ihn aber nicht.
 * **Zwei Kernel laufen weiter auseinander:** neuer Speichercode nur unter `-DEM1024`; nach F1 dient der dann festgelegte EM256-Kernel als neuer Waechterstand fuer die Bytegleichheit (statt `plus-p6`).
 * **Kernelgroesse:** *Annahme* 3 bis 4 KB mehr Text.  Platz ist da: 28 KB in Segment 15, 15 KB frei gewordene Slots; Reserve bei jedem Bau pruefen.
