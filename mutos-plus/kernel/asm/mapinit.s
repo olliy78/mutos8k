@@ -20,12 +20,24 @@ constant
 ! tables below the end of the text (buffers, buffer headers, inodes; abs.s) start as zero like the BSS.  Nothing may use them !
 ! before.  Every start does all of this, a warm start too (the mapper keeps its contents over a reset).  Stops with a message !
 ! without an EM1024 with mapper.  The probe variants mapprobe/mapbad of gastbau.py fill a trap pattern instead of zeros. !
-! Context 0: instruction entries of segment 0 = text pages in segment 15 (V); all 16 data entries of segment 0 = segment 0 !
-! 1:1 (V W), needed by a SEGSEL that maps system data cycles too (plan 68 K0), without effect on the older one; segments !
-! 1..14 1:1 (V W, I and D); segment 15 invalid. !
+! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in segment 15 (V); data entries 0..E of segment 0 = !
+! segment 0 1:1 (V W); data entry F = u page of process 0 (segment 14, page 0, V W); ALL OTHER entries invalid.  Segment 1 !
+! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page D !
+! of segment 0 (data) is the window of uwin.  Needs a SEGSEL that maps the data cycles of the system too (plan 68 M0); !
+! mapinit stops with a message when it does not. !
 ! Table window: segment 64+s, offset page*1000h, +800h = instruction entry; word = page number, protection (V 1, W 2). !
 ! Mapper register: SOUT, bits 0..3 context, 10h MAPEN, 40h PROTEN; the assembler has no SOUT, so it is given as WV %3B07;port. !
 ! Code run while the CPU is in segmented mode uses register pairs and relative jumps only. !
+G
+_mresume	L
+G
+_mcopyse	L
+G
+_mclrseg	L
+G
+_uwin	L
+G
+_memwin	L
 G	_mapinit	PR
 E
 _mapinit:
@@ -105,6 +117,11 @@ mipage:
 	ld	r6,r1
 	sll	r6,#8
 	inc	r6,#3
+	cp	r1,#%000F
+	jr	ne,mitext
+! (D,0,F): u page of process 0 !
+	ld	r6,#%E003
+mitext:
 	cp	r1,r9
 	jr	uge,miput
 	ld	r7,r1
@@ -113,12 +130,7 @@ mipage:
 	inc	r7,#1
 	jr	miput
 miuser:
-	ld	r7,r0
-	sll	r7,#4
-	add	r7,r1
-	sll	r7,#8
-	inc	r7,#3
-	ld	r6,r7
+! segments 1..14 stay invalid until mresume !
 miput:
 	ld	r3,r1
 	sll	r3,#12
@@ -132,10 +144,43 @@ miput:
 	inc	r0,#1
 	cp	r0,#%0010
 	jr	ne,miseg
+! the stack of this start moves to the u page of process 0 (segment 14, page 0): copy page F, nothing is pushed from here !
+! to the end of MAPEN !
+	ld	r4,#%0000
+	ld	r5,#%F000
+	ld	r6,#%0E00
+	ld	r7,#%0000
+	ld	r2,#%0800
+	ldir	@r6,@r4,r2
 ! MAPEN and PROTEN: the next instruction already comes from segment 15 !
 	ld	r0,#%0050
 	WV	%3B07;WV %0000
+! does SEGSEL map the data cycles of the system?  Segment 3 = page D of segment 0: a write there must show at 0D000H !
+	ld	r2,#%4300
+	ld	r3,#%0000
+	ld	@r2,#%0D03
+	ld	r4,#%0000
+	ld	r5,#%D000
+	ld	r0,@r4
+	ld	r1,r0
+	com	r1
+	ld	r6,#%0300
+	ld	r7,#%0000
+	ld	@r6,r1
+	ld	r6,@r4
+	ld	@r4,r0
+	ld	@r2,#%0000
 	ldctl	fcw,r10
+	cp	r6,r1
+	jr	eq,miseg1
+	call	_mchinit
+	push	@r15,#mimsg2
+	call	_printf
+	inc	r15,#2
+mihang2:
+	halt
+	jr	mihang2
+miseg1:
 ! clear the old text 0400h..etext in segment 0 (data space: not mapped or mapped 1:1) !
 	ld	r4,#%0400
 	ld	@r4,#%0000
@@ -154,5 +199,158 @@ mimsg:
 	BV %20;BV %77;BV %69;BV %74;BV %68;BV %20;BV %6D;BV %61
 	BV %70;BV %70;BV %65;BV %72;BV %2C;BV %20;BV %68;BV %61
 	BV %6C;BV %74;BV %0A;BV %00
+mimsg2:
+	BV %45;BV %4D;BV %31;BV %30;BV %32;BV %34;BV %20;BV %6B
+	BV %65;BV %72;BV %6E;BV %65;BV %6C;BV %3A;BV %20;BV %53
+	BV %45;BV %47;BV %53;BV %45;BV %4C;BV %20;BV %64;BV %6F
+	BV %65;BV %73;BV %20;BV %6E;BV %6F;BV %74;BV %20;BV %6D
+	BV %61;BV %70;BV %20;BV %73;BV %79;BV %73;BV %74;BV %65
+	BV %6D;BV %20;BV %64;BV %61;BV %74;BV %61;BV %2C;BV %20
+	BV %68;BV %61;BV %6C;BV %74;BV %0A;BV %00
 end _mapinit
+! ------------------------------------------------------------------------------------------------------------------ !
+! plan 68 M1.  All routines write the table window with FCW %C000 (segmented, interrupts off) and register pairs. !
+! mresume(addr, save): resume() of low.s.  addr = core address of the new process (segment << 8), save = label in its u. !
+! First the user segment 1 (I and D) is loaded from the process (the prototype is the segment, pages in order; process 0: !
+! invalid), then the data entry (0, F) is switched to the u page of the new segment: from that instruction on the stack !
+! is the one of the new process, no stack access until the registers of the save area are loaded. !
+G	_mresume	PR
+E
+_mresume:
+	call	_spl7
+	inc	r15,#2
+	popl	rr8,@r15
+	ldctl	r0,fcw
+	ld	r1,#%C000
+	ldctl	fcw,r1
+	ld	r4,r8
+	sll	r4,#4
+	inc	r4,#3
+	ld	r5,#%0100
+	test	r8
+	jr	ne,mruser
+	clr	r4
+	clr	r5
+mruser:
+	ld	r2,#%4100
+	clr	r3
+	ld	r1,#%0010
+mrpage:
+	ld	@r2,r4
+	add	r3,#%0800
+	ld	@r2,r4
+	add	r3,#%0800
+	add	r4,r5
+	djnz	r1,mrpage
+	ld	r6,#%E003
+	add	r6,r8
+	ld	r2,#%4000
+	ld	r3,#%F000
+	ld	@r2,r6
+	ldctl	fcw,r0
+	ldm	r7,@r9,#9
+	call	_spl0
+	ldk	r2,#1
+	jp	@r7
+end _mresume
+! mcopyseg(src, dst): 256 bytes from click src to click dst (physical), through the windows segment 3 and 4 !
+G	_mcopyse	PR
+E
+_mcopyse:
+	ld	r4,%0002(r15)
+	ld	r6,%0004(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r1,r4
+	and	r1,#%FFF0
+	sll	r1,#4
+	inc	r1,#3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	ld	r1,r6
+	and	r1,#%FFF0
+	sll	r1,#4
+	inc	r1,#3
+	ld	r2,#%4400
+	ld	@r2,r1
+	ld	r5,r4
+	and	r5,#%000F
+	sll	r5,#8
+	ld	r4,#%0300
+	ld	r7,r6
+	and	r7,#%000F
+	sll	r7,#8
+	ld	r6,#%0400
+	ld	r2,#%0080
+	ldir	@r6,@r4,r2
+! the windows are closed again: nothing but the running process is mapped for user mode !
+	ld	r2,#%4300
+	ld	@r2,#%0000
+	ld	r2,#%4400
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ret
+end _mcopyse
+! mclrseg(click): zero 256 bytes (physical), through the window segment 4 !
+G	_mclrseg	PR
+E
+_mclrseg:
+	ld	r6,%0002(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r1,r6
+	and	r1,#%FFF0
+	sll	r1,#4
+	inc	r1,#3
+	ld	r2,#%4400
+	clr	r3
+	ld	@r2,r1
+	ld	r7,r6
+	and	r7,#%000F
+	sll	r7,#8
+	ld	r6,#%0400
+	ldl	rr4,rr6
+	inc	r7,#2
+	ld	r2,#%007F
+	ld	@r4,#0
+	ldir	@r6,@r4,r2
+	ld	r2,#%4400
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ret
+end _mclrseg
+! uwin(s): page D of segment 0 shows the u page of segment s; returns the address of the u area in it (%DC00) !
+G	_uwin	PR
+E
+_uwin:
+	ld	r1,%0002(r15)
+	sll	r1,#8
+	add	r1,#%E003
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r2,#%4000
+	ld	r3,#%D000
+	ld	@r2,r1
+	ldctl	fcw,r0
+	ld	r2,#%DC00
+	ret
+end _uwin
+! memwin(entry): data entry of page 0 of segment 3 (0 = closed), the window of /dev/mem !
+G	_memwin	PR
+E
+_memwin:
+	ld	r1,%0002(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	ldctl	fcw,r0
+	ret
+end _memwin
 end mapinit

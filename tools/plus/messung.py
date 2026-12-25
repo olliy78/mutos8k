@@ -155,7 +155,8 @@ def zaehlen(anfragen, swap):
 
 def segmente(anfragen, swap):
     """memory segments (mb_seg) of the swap and raw transfers: {"swap_l": [...], "swap_s": [...], "raw_l": [...], "raw_s": [...]};
-    l = read into that segment (swap in), s = written from it (swap out).  The u area goes through segment 0."""
+    l = read into that segment (swap in), s = written from it (swap out).  The u area goes through segment 0, on the EM1024
+    kernel since plan 68 M1 through segment 14 (the u pages, no process segment)."""
     aus = {"%s_%s" % (k, r): set() for k in ("swap", "raw") for r in "ls"}
     for r in anfragen:
         k = klasse(r, swap)

@@ -157,7 +157,11 @@ register unsigned ident;
 	case 9+USER: /* segmentation exception */
 #ifdef PLUSCFG
 		/* mutos-plus (plan 62 O2): grow() always returned 0, so both paths led to SIGSEG; backup() (sigret) is still called */
+#ifndef EM1024
 		backup(u.u_ar0);
+#endif
+		/* plan 68 M1 (EM1024): a violation in user mode is SIGSEG and nothing else (backup is sigret, it would load PC and FCW
+		 * from the user stack before the signal) */
 #else
 		a = sp;
 		if (backup(u.u_ar0) == 0)
