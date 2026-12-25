@@ -1,0 +1,14 @@
+# termcap of MUTOS-plus (plan 68 M5): only the terminals of the A5120.16
+# console: CP/A BIOS screen driver (K7024/BWS, 80x24); ESC row col (binary, offset 0)
+co|console|a5120|robotron A5120 CP/A console:\
+	:co#80:li#24:am:bs:\
+	:cl=^A^T:bc=^H:cm=\E%.%.:ho=^A:up=^Z:nd=^U:ce=^V:cd=^T:
+# serial lines (tty1, tty2): the terminal connected there
+vt|vt100|ansi|vt100 compatible:\
+	:co#80:li#24:am:bs:xn:\
+	:cl=50\E[;H\E[2J:cm=5\E[%i%d;%dH:ho=\E[H:up=2\E[A:nd=2\E[C:\
+	:ce=3\E[K:cd=50\E[J:so=2\E[7m:se=2\E[m:us=2\E[4m:ue=2\E[m:\
+	:kl=\EOD:kr=\EOC:ku=\EOA:kd=\EOB:sr=5\EM:
+la|adm3a|adm31|lsi adm3a:\
+	:co#80:li#24:am:bs:\
+	:cl=1^Z:cm=\E=%+ %+ :ho=^^:up=^K:nd=^L:

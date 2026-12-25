@@ -1,0 +1,82 @@
+{
+ "root": [
+  "hack.monst",
+  "hack.Decl",
+  "hack.invent",
+  "hack.dog",
+  "hack.mon",
+  "hack.engrave",
+  "rnd",
+  "hack.track"
+ ],
+ "overlays": [
+  [
+   "hack.shk",
+   "hack.topl",
+   "hack",
+   "hack.end",
+   "hack.trap"
+  ],
+  [
+   "hack.do_wear",
+   "hack.main",
+   "hack.eat",
+   "hack.timeout",
+   "hack.vault",
+   "hack.wizard",
+   "hack.tty",
+   "hack.do",
+   "hack.search",
+   "alloc",
+   "hack.cmd",
+   "hack.termcap",
+   "hack.unix",
+   "hack.ioctl"
+  ],
+  [
+   "hack.do_name",
+   "hack.fight",
+   "hack.mkobj",
+   "hack.o_init",
+   "hack.mhitu",
+   "hack.makemon",
+   "hack.worn",
+   "hack.rumors",
+   "hack.objnam",
+   "hack.pri"
+  ],
+  [
+   "hack.zap",
+   "hack.read",
+   "hack.apply",
+   "hack.potion",
+   "hack.options",
+   "hack.pager",
+   "hack.wield"
+  ],
+  [
+   "hack.save",
+   "hack.lev",
+   "hack.mklev",
+   "hack.mkshop",
+   "hack.mkmaze",
+   "hack.shknam",
+   "hack.u_init",
+   "hack.rip",
+   "hack.bones",
+   "hack.worm",
+   "hack.steal",
+   "hack.version"
+  ]
+ ],
+ "noopt": [
+  "hack.o_init",
+  "hack.mhitu",
+  "hack.shk"
+ ],
+ "defs": [],
+ "libs": [
+  "termlib"
+ ],
+ "grosse_werkzeuge": true
+}

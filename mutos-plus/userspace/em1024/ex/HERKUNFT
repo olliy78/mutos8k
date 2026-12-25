@@ -1,0 +1,4 @@
+ex/vi 3.7 aus usr/ucb/ex (ohne exrecover.c, expreserve.c).
+Quelle: 2.11BSD, Spiegel https://github.com/RetroBSD/2.11BSD, Commit 41cb29e6f8e3939a9a30122b9f635aa905e7b450, geladen 2026-12-25.
+Aenderungen: Kommentar "mutos-plus" im Kopf jeder geaenderten Datei; ex_mutos.c ist eigener Text.
+Lizenz: COPYRIGHT.
