@@ -229,6 +229,15 @@ Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-pl
 | **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
 | **M7** | Auslieferung nach §5.1 bis §5.3: `E810`-Programme des Grundsystems, Datentraeger der EM1024-Ergaenzungen, Pruefung der Koepfe je Datentraeger, Doku, kregress Stufe 3 | wie Plan 61 T8 |
 
+**Umplanung 2026-12-25 (Rueckmeldung des Projektinhabers): M2 war zu gross geschnitten.**  Drei Speicherstuecke, Swap, Verhalten bei vollem Swap, neue Testprogramme und die volle
+Abnahme lagen in einem Paket ohne Zwischencommit; der Agent lief gut 8 Stunden.  Ab jetzt:
+
+* **M2a** Kernel: Commit und Merge, sobald kregress Stufe 2, Bilanztest und Hosttests gruen sind.  Keine weiteren Laeufe davor.
+* **M2b** Lasttests, uebrige EM1024-Testdateien, Messmatrix, Durchsicht der Uebersetzerkette: **einmal zusammen mit M3** auf dessen Kernel, der den von M2 ersetzt.
+* **M3** ebenso: M3a Kernel mit Einzeltests und Stufe 2, M3b gemeinsame Abnahme (mit M2b).
+* **M4** geteilt: M4a `sigret` haerten, M4b Overlay-Umschaltung mit kleinem Testprogramm, M4c Signale/`fork`/Swap mit Overlays, M4d Bedientests `vi`, `hack`, `csh`.
+* Regeln: Commit je Teilpaket; ein Teilpaket, das nach rund 2 Stunden nicht gruen ist, wird neu geschnitten; hoechstens 4 schwere Laeufe gleichzeitig ueber alle Pakete.
+
 Reihenfolge: K0 -> M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7; F1 jederzeit vor M3, sinnvoll waehrend M0 laeuft.  Ein Commit je AP.
 Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3.  Jedes Paket ist fuer sich auslieferbar.
 
@@ -263,7 +272,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | Tests | Sicherheitsnetz fuer M1 bis M3: kregress `umem` (Stufe 1) und Job `mm` (Stufe 2), `kregress.md` §16.  Stufe 1 beider Kernel auf dem Emulator nach M0 ohne Abweichung, damit ist M0 abgenommen | 2026-12-25 | siehe git log |
 | sh | erledigt: kein Zugriff mehr hinter den Break (`abweichungen.md` 68 sh), 6 Tests gruen auf `plus-p7` und `plus-m1-em1024`; `E807` 18 738 B, `E810` 22 062 B.  **Folgen fuer M7:** die Original-`/bin/sh` duerfte unter M2 bei langen Zeilen scheitern (*Annahme*), die EM1024-Datentraeger brauchen diese Fassung.  Als `E810` hat die Shell 3,3 KB weniger Heap; eine Parameterersetzung mit 5 120 Zeichen gibt dort `no space`, als `E807` nicht.  Nach M2 `test_plus_shell.py` auf dem neuen Kernel wiederholen | 2026-12-25 | siehe git log |
 | M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
-| M2 | in Arbeit | | |
+| M2a | Kernel fertig (`eab2adccd129...`, 40 960 B), Stufe 1 gruen, EM256 bytegleich `plus-p7`; Stufe 2 und Bilanztest laufen | | |
+| M2b | offen, zusammen mit M3b | | |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; der Endstand von `ex` ist im Gast noch nicht gebaut.  `csh` (2.11BSD) in Arbeit | | siehe git log |
 | M3 | begonnen auf einem Schnappschuss von M2 (Zweig `plan68-m3`); breite Abnahme erst nach der von M2 | | |
