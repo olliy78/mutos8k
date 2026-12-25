@@ -1,6 +1,6 @@
 # GAL-Terme, die nur wegen des Zeitverhaltens da sind
 
-Stand: 2026-12-24.  Quellen: `../gal/*.pld`; die Kennung `[Zn]` steht dort am Term.
+Stand: 2026-12-25.  Quellen: `../gal/*.pld`; die Kennung `[Zn]` steht dort am Term.
 `tests/test_em1024mmu_gal.py::test_timing_terms_are_documented` verlangt jede Kennung an beiden Stellen.
 
 **Wozu:** Diese Terme ändern die logische Funktion nicht.  Wer nur die Logik liest, hält sie für überflüssig und kürzt sie weg; die Logiktests blieben dann zum Teil grün.
@@ -89,6 +89,7 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 * **Problem:** `/NOEBYP` hing an `MAPACT`, das selbst erst aus dem GAL kommt.  Zu Beginn jedes abgebildeten Zyklus war die Durchreiche (74HCT244) deshalb eine GAL-Laufzeit lang offen und lief gegen das Mapper-SRAM.
 * **Term:** `/NOEBYP = MEMC*/MAPEN*/WIN`.  Seit bei `MAPEN` = 1 alle Speicherzyklen außer dem Tabellenfenster abgebildet werden (`segsel_systemdaten.md`), ist das dieselbe Funktion ohne den Umweg.
 * **Beleg:** R mit Leitungslängen: `Z-RD-MAP` 295,5 -> 301,5 ns, `Z-WR-ADR` 165,1 -> 174,8 ns, alle anderen Prüfungen unverändert.
+  N: MUTOS mit dem EM1024-Kernel (K0), zwei Startzahlen, je 260,9 Mio. Zyklen, davon 8,7 Mio. mit Zeiten: keine Abweichung, keine Verletzung (2026-12-25).
 
 ## Zusammenspiel in U601
 

@@ -885,3 +885,23 @@ je 44 Tests, **0 Abweichungen** (Selbstbau-Fixpunkt eingeschlossen).  Kontrolle 
 
 Fuer den EM256-Kernel gibt es den durchgehenden gruenen Lauf vom 2026-12-23 (oben).  Eine Wiederholung in einem Durchgang entfiel auf Anweisung des Projektinhabers.
 **Ueberlast:** ein erster Lauf war unbrauchbar, weil die CPU neben anderen Sitzungen bei 100 Grad drosselte (`m80` ueber 60 s).
+
+## 16. Sicherheitsnetz fuer den Umbau der Speicherverwaltung (Plan 68, 2026-12-25)
+
+Pruefung der Aenderungen aus Plan 61 und Plan 68 K0 (*gelesen*, nicht mit `cover` gemessen): Kernelanlauf, `mapinit`, Tabellengroessen und Zaehler waren abgedeckt; kein kregress-Test nutzte
+die Segmente 4..14, und es fehlten `ptrace`, der Inhalt der core-Datei, u-Daten ueber Swap, `sbrk`, die Argumentgrenze, falsche Zeiger und Roh-E/A unter Swaplast.  Neu (`stufe_p68()` im Katalog):
+
+| Stufe, Job | Tests | Gegenprobe (`gastbau.py --var`), rot |
+|---|---|---|
+| 1, `um` (neben `s1`) | `umem`: Daten, BSS, Heap, Stapel, Register, u-Daten ueber `fork`, viele Wechsel und Swap | `swshort`, `swapseg` (EM1024) |
+| 2, `mm` | `sleep` tiefe Schlaefer; `grow` `sbrk`; `args` argv-Grenze | `pipew`; `nozero`; `ncargs` |
+| 2, `mm` | `badptr` falsche Zeiger; `ptrace`; `corefile` Inhalt | `iomodd`; `pokeoff`; `coreu` |
+| 2, `mm` | `phys` Roh-E/A; `kh_mm` Pruefung der Disketten | `physseg` (EM1024); `kh_mm` ohne |
+
+* Die Programme pruefen nur von aussen Sichtbares, nicht die Umsetzung im Kernel.  Soll vom Originalkernel aufgenommen.
+* Eigene Jobs, weil weitere Dateien auf `/mnt` und `/tmp` die Ausgaben von `b1`, `b6` und `pi` veraendern.
+* *Gemessen* mit dem Emulator nach M0 (`8b823279`): `plus-p7` und `plus-p7-em1024` je Stufe 1 27 Tests, `mm` und `exec` 9 Tests, 0 Abweichungen.
+* **Swap der Diskette:** 244 Bloecke; speicherhungrige Tests laufen dort leicht in `panic: out of swap space` (V7-Verhalten).
+
+**Nicht abgedeckt:** dass ein Prozess waehrend Roh-E/A nicht ausgelagert wird (Kernel ohne `SLOCK` in `physio` blieb bei `phys` gruen); Ueberlauf des Swaps als eigener Test.
+`badptr` haelt fest, dass beide Kernel Zeiger in die Luecke zwischen Daten und Stapel annehmen; mit Plan 68 M2 aendert sich das auf der EM1024 (eigenes Soll).

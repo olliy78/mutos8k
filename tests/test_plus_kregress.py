@@ -295,8 +295,8 @@ def test_stufe0_r5_jobs_und_gruppen():
     import kregress
     import kregress_katalog as kat
     k = {t["name"]: t for t in kat.katalog()}
-    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM", "FP"}
-    assert all(t["job"] == "s1" and t["boot"] == 1 and t["kern"] == "alle" for t in k.values() if t["stufe"] == 1)     # stage 1 stays one boot
+    assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM", "FP", "PROC", "SIG"}
+    assert all(t["job"] in ("s1", "um") and t["boot"] == 1 and t["kern"] == "alle" for t in k.values() if t["stufe"] == 1)     # stage 1: one boot each, side by side
     assert all(k[n]["kern"] == "plus" for n in k if k[n]["job"] in ("t3", "sw3"))          # the original kernel cannot boot a type 3 root
     assert all(k[n]["boot"] == 2 for n in ("kons2", "t2kons2", "t3kons2"))
     # stage N contains stage 1 ... N; plus-only tests drop out for the original kernel
@@ -304,10 +304,10 @@ def test_stufe0_r5_jobs_und_gruppen():
     s2 = kregress.auswaehlen(2)
     assert [t["name"] for t in s2[:len(s1)]] == [t["name"] for t in s1]
     assert not [t for t in kregress.auswaehlen(2, None, "original") if t["kern"] == "plus"]
-    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "g2", "sw", "t2", "mem"}
+    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "um", "g2", "sw", "t2", "mem", "mm"}
     assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS) - {"la", "bau", "ergA", "ergB", "xcc", "fpa"}      # stage 3 adds these
     assert {t["job"] for t in kregress.auswaehlen(3)} == set(kat.JOBS)
-    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "g2", "sw", "t2", "mem", "la"}      # BAU, LAST, type 3: plus only
+    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "um", "g2", "sw", "t2", "mem", "mm", "la"}      # BAU, LAST, type 3: plus only
     assert kregress.stufe0() == [] or all("expected output missing" in x for x in kregress.stufe0())
 
 
@@ -561,6 +561,7 @@ def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
     assert gastbau.lage_kollision(0x8CA2 + 28, bss) == (38, 38)
     assert gastbau.lage_kollision(0x8D36 + 28, bss) == (43, 42)     # plan 51 P5: the old pad misses (measured: control stayed green)
     assert gastbau.lage_kollision(0x8D36 + 40, bss) == (43, 43)
+    assert gastbau.lage_kollision(0x8D52 + 40, bss) == (44, 44)     # plan 68 F1 (measured text+data of the f8lage kernel): pad 40 still hits
     import re
     assert re.search(r'"f8lage": \{"slp": \("KREGV_F8", \(\)\), "daten": \("KREG_PAD=40", \(\)\)\}', (PROJECT_ROOT / "tools" / "plus" / "gastbau.py").read_text())
 
@@ -719,15 +720,17 @@ def test_em1024_f8lage_eigene_lage(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em256")
     assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=40" and gastbau.F8_EINTRAG["em256"] == 46
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
-    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=800"
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=768"
     assert gastbau.variante_schalter("pad256") == gastbau.VARIANTEN["pad256"]
     mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
-    assert "-DKREG_PAD=800 " in gastbau.variante_anwenden(mk, "f8lage")
+    assert "-DKREG_PAD=768 " in gastbau.variante_anwenden(mk, "f8lage")
     bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
     inode = dict((n, a) for n, a, _ in seg0karte.unten("em1024"))["_inode"]
-    # measured (build log of --var f8lage without padding would be text+data 34980 + 1652 = 8F18H): pad 800 -> 9238H, both in chain 18
+    # plan 68 F1 (measured, build log of --var f8lage: text+data 9258H with pad 800, so 8F38H without): pad 768 -> 9238H, both in chain 18
     assert gastbau.lage_kollision(0x9238, bss, 34, inode) == (18, 18)
-    a, b = gastbau.lage_kollision(0x9238 - 800, bss, 34, inode)
+    a, b = gastbau.lage_kollision(0x8F38 + 800, bss, 34, inode)
+    assert b == 18 and a != b                     # the pad of plan 61 (800) misses with this layout
+    a, b = gastbau.lage_kollision(0x8F38, bss, 34, inode)
     assert b == 18 and a != b
     # the table is in bss.s for the EM256: the address argument is not used
     alt = pfade.pfad("kernel", "plus", "bss.s").read_text()

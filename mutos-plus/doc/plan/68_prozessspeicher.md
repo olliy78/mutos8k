@@ -239,5 +239,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 |---|---|---|---|
 | K0 | erledigt: (D, Segment 0) 1:1 eingetragen, Kernel laeuft mit altem **und** neuem SEGSEL-Verhalten (`em1024.md` §11).  Gegenprobe: der Kernel aus Plan 61 laeuft mit dem neuen nicht an | 2026-12-25 | siehe git log |
 | M0 | umgesetzt, seit 2026-12-25 auf `main` beider Projekte; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
-| F1 | in Arbeit | | |
-| M1 bis M7 | offen | | |
+| F1 | **Teil 1 erledigt** (2026-12-25): `ld -n` (`mutos-plus/userspace/ld`), `E810` in beiden Kerneln, `too big` fuer `E811`/`E831`.  Kernel `plus-p7` (sha256 `fe216f6c4b27...`) und `plus-p7-em1024` (`b760f73c26ba...`), je +24 B; Bau Platte = Diskette, kregress Stufe 2 je 64 Tests, 0 Abweichungen; `tests/test_plus_e810.py`, kregress-Test `exec`.  `_etext` bleibt ungerundet, `-i` geht vor `-n`, `-r` schaltet `-n` ab.  Nicht gelaufen: Stufe 3, Fixpunkt.  **Teil 2 offen:** `adb`, `size`, `nm`, `strip`, `file`, `nlist`, `ranlib`, `vmake`, `mkfs`; Befund: die plus-`sh` haengt, wenn sie mit `cc -O` gebaut ist, auch als `E807` auf `plus-p6` (vor M7 zu klaeren) | | |
+| Tests | Sicherheitsnetz fuer M1 bis M3: kregress `umem` (Stufe 1) und Job `mm` (Stufe 2), `kregress.md` §16.  Stufe 1 beider Kernel auf dem Emulator nach M0 ohne Abweichung, damit ist M0 abgenommen | 2026-12-25 | siehe git log |
+| M1 | in Arbeit | | |
+| M4 | Binder und Laufzeit vorgezogen, in Arbeit; Kernelteil nach M3 | | |
+| M2, M3, M5 bis M7 | offen | | |

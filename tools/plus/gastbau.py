@@ -100,6 +100,7 @@ VARIANTEN = {
     # plan 65 L4 (BSS +156): with pad 0 the chains are 7/6 (control not built, stage 3 2026-12-19); pad 20 (middle of the window 12..26) -> both 7
     # plan 50 R3 (text+data +982 moves the BSS to 8C9E, F8 +4): the chains agree for pad 22..36 (38/38); 20 no longer does
     # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
+    # plan 68 F1 (f8lage text+data 8D52 without padding, measured): pad 38..52 give 44/44, so 40 stays
     "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
     # plan 61 T4: the u slots at D400 instead of EC00 (param.h USLBAS; abs.s _uslot follows), so that a forgotten slot access shows
     "uslbas": {"slp": ("KREGV_UB", ()), "text": ("KREGV_UB", ())},
@@ -110,10 +111,10 @@ VARIANTEN = {
 }
 # plan 61 T8: variants that need another value for a target (--ziel); everything else of VARIANTEN is the same for both kernels.
 # f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
-# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding: 8F2CH (chain 57)
-# + 4 (original wakeup) + KREG_PAD is in chain 18 for pad 784..815.
+# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
+# the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=800", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=768", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -154,6 +155,14 @@ QUELL_VARIANTEN = {
     "physseg": ("bio.c", "bp->b_xmem = (u.u_procp->p_addr >> 8) & 0377;", "bp->b_xmem = (u.u_procp->p_addr >> 8) & 3;"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
+    # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
+    "swshort": ("bio.c", "c = up->u_tsize + up->u_dsize;", "c = up->u_tsize + up->u_dsize - 2;"),      # swap loses the top of the data
+    "nozero": ("sys1.c", "\t\t\tclearseg(--a);", "\t\t\t--a;"),                                        # sbreak() does not clear new memory
+    "ncargs": ("sys1.c", "if (nc >= NCARGS-1)", "if (nc >= NCARGS-3)"),
+    "pokeoff": ("sig.c", "\t\tsuword((caddr_t)ipc.ip_addr, ipc.ip_data);\n\t\tbreak;\n\n\t/* write u */",
+                "\t\tbreak;\n\n\t/* write u */"),                                                     # ptrace: poke of data is lost
+    "coreu": ("sig.c", "u.u_count = 0x400;", "u.u_count = 0x3F0;"),                                        # core: wrong size of the u area
+    "iomodd": ("rdwri.c", "((int)u.u_base&(NBPW-1)) == 0) {", "1) {"),                                      # odd user address copied as words
 }
 VARIANTE = "none"
 PARAM = {}         # --param NAME=VALUE (EM1024 only)
