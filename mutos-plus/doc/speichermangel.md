@@ -32,8 +32,8 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | Programm | Datei:Zeile | Aufruf | geprueft | Folge bei 0 / -1 |
 |---|---|---|---|---|
 | adb | `mutos-plus/userspace/adb/pcs.c:64` | `sbrk` | ja | Meldung `error(SZBKPT)` (adb-Fehlerpfad), adb laeuft weiter |
-| adb | `mutos-plus/userspace/adb/setup.c:78` | `sbrk` | ja | Meldung `BADNAM`, Symboltabelle leer |
-| adb | `mutos-plus/userspace/adb/setup.c:81` | `sbrk` | ja (Schritt 3) | Rueckfall-`sbrk` nach Fehlschlag: bei -1 `symvec` = 0, kein Symbolvektor (`findsym` kennt 0); vorher `symptr` = -1 und Schreiben ueber -1 (im Test ohne sichtbare Folge, Abschnitt 6) |
+| adb | `mutos-plus/userspace/adb/setup.c:92` | `sbrk` | ja | Meldung `BADNAM`, Symboltabelle leer |
+| adb | `mutos-plus/userspace/adb/setup.c:95` | `sbrk` | ja (Schritt 3) | Rueckfall-`sbrk` nach Fehlschlag: bei -1 `symvec` = 0, kein Symbolvektor (`findsym` kennt 0); vorher `symptr` = -1 und Schreiben ueber -1 (im Test ohne sichtbare Folge, Abschnitt 6) |
 | c0 | `mutos8000/userspace/c0/c00.c:89` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
 | c0 | `mutos8000/userspace/c0/c01.c:479` | `sbrk` | ja | `error("Out of space")`, `exit(1)` |
 | c1 | `mutos-plus/userspace/c1/c10.c:80` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
@@ -47,6 +47,10 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | dd | `mutos-plus/userspace/dd/dd.c:270` | `sbrk` | nein | `sbrk(64)` "for good measure", Ergebnis ungeprueft; folgenlos |
 | ed | `mutos-plus/userspace/ed/ed.c:145` | `malloc` | ja (Schritt 3) | Anfangspuffer `zero`: bei NULL `?MEM?` und `exit(1)` (noch kein Text im Puffer, nichts geht verloren); vorher `dol = zero` auf Adresse 0 |
 | ed | `mutos-plus/userspace/ed/ed.c:754` | `realloc` | ja | `error("MEM?")`, alter Zeiger `ozero` bleibt (nach `free`, V7-Verfahren), Befehl abgelehnt, Puffer behalten |
+| em1024/ex | `mutos-plus/userspace/em1024/ex/ex.c:247` | `sbrk` | nein | `sbrk(0)`, fragt nur den Break ab |
+| em1024/ex | `mutos-plus/userspace/em1024/ex/ex_subr.c:396` | `sbrk` | ja | `morelines()` gibt -1, `ex` meldet `Out of memory`; `ex_vops.c:221` (Undo im Bildschirmmodus) prueft das Ergebnis nicht (Plan 68 M5) |
+| em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:30` | `malloc` | ja | `panic("Cannot get %d bytes")` (Plan 68 M5) |
+| em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:42` | `realloc` | ja | `panic("Cannot reallocate %d bytes")` (Plan 68 M5) |
 | erg/col | `mutos-plus/userspace/ergaenzung/col/col.c:215` | `malloc` | ja | `col: no storage`, `exit(2)` |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc2.c:319` | `malloc` | nein | `dummy = malloc(1)`: Reserve, die vor Fehlerbehandlung freigegeben wird; NULL harmlos |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc3.c:439` | `malloc` | ja | `garbage()` und zweiter Versuch |
@@ -108,11 +112,11 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | libc | `mutos-plus/userspace/libc/malloc.c:98` | `sbrk` | ja | `-1` -> NULL; zuvor Ueberlaufpruefung in malloc, jetzt zusaetzlich in `sbrk` (B2a) |
 | ls | `mutos8000/userspace/ls/ls.c:338` | `malloc` | ja | `ls: out of memory`, `nomocore`: macht mit schon gelesenen Eintraegen weiter |
 | make | `mutos8000/userspace/make/make.c:107` | `malloc` | ja | `fatal("kein Speicher")` (deutsche Meldung, nach Sprachregel zu migrieren) |
-| nm | `mutos8000/userspace/nm/nm.c:166` | `malloc` | ja | `nm: out of memory on FILE`, `exit(2)` |
-| nm | `mutos8000/userspace/nm/nm.c:168` | `realloc` | ja | wie 166 |
+| nm | `mutos-plus/userspace/nm/nm.c:172` | `malloc` | ja | `nm: out of memory on FILE`, `exit(2)` |
+| nm | `mutos-plus/userspace/nm/nm.c:174` | `realloc` | ja | wie 172 |
 | ps | `mutos-plus/userspace/ps/ps.c:96` | `malloc` | ja | `ps: no memory`, `exit(1)` (Plan 61 T6) |
 | pstat | `mutos-plus/userspace/pstat/pstat.c:157` | `malloc` | ja | `pstat: no memory`, `exit(1)` (Plan 61 T6) |
-| sh | `mutos-plus/userspace/sh/setbrk.c:14` | `sbrk` | ja (Schritt 3) | `setbrk` gibt bei -1 ohne `brkend` zu aendern -1 zurueck; `stak.c` `locstak` ruft dann `error(nospace)` (Prompt bzw. Abbruch mit `no space`), `main.c` meldet `sh: no space`, `exit(1)` wenn schon der Anfang fehlt; `fault.c` (`MEMF`) prueft wie bisher |
+| sh | `mutos-plus/userspace/sh/setbrk.c:49` | `sbrk` | ja (Schritt 3) | `setbrk` gibt bei -1 ohne `brkend` zu aendern -1 zurueck; `stak.c` `locstak` ruft dann `error(nospace)` (Prompt bzw. Abbruch mit `no space`), `main.c` meldet `sh: no space`, `exit(1)` wenn schon der Anfang fehlt; `fault.c` (`MEMF`) prueft wie bisher |
 | tar | `mutos8000/userspace/tar/tar.c:414` | `malloc` | ja | `Out of memory. Link information lost`, macht weiter |
 
 ## 3. Zusammenfassung je Programm
@@ -123,7 +127,7 @@ Von den 27 ungeprueften sind 6 folgenlos (Reserveblock `dummy`: `dc2.c:319`, `di
 * **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:973`), `c2` (`c21.c:777`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).
 * **`ed`:** Anfangspuffer ungeprueft (`ed.c:145`), Wachstum geprueft (`MEM?`, Puffer bleibt).  Mindestforderung nach Plan erfuellt bis auf den Anfang.
 * **`dd`:** Meldung `not enough memory`, aber **Exitstatus 0** (V7-Verhalten); nach Plan zu aendern.
-* **`adb`:** zwei Stellen geprueft, der Rueckfall `setup.c:81` nicht.
+* **`adb`:** zwei Stellen geprueft, der Rueckfall `setup.c:95` nicht.
 * **`sh`:** `setbrk` prueft nicht; nur der Signalpfad `MEMF` (`fault.c`) reagiert auf -1.  Die Shell ist ueberall; Folge eines Fehlschlags *Annahme*: Halde lauft in den Stapel.
 * **Ergaenzungen:** ungeprueft `quot`, `expr` (9 Stellen, `expr.c` und `expr.y` gleichzeitig), `deroff:183`, `diff:201`, `tsort:61`, `find -cpio`, `lex` (alle Tabellen ueber `myalloc`); geprueft `col`, `dc`, `diffh`, `fsck`, `m4`, `vmake`, `tsort` (Teil), `diff` (Teil), `sort` (Schleife).
 * **Programme:** `cc`, `dcheck`, `icheck` (arbeitet weiter ohne Doppelpruefung), `ls` (arbeitet mit den gelesenen Eintraegen weiter), `make`, `nm`, `tar` pruefen und melden.
@@ -137,7 +141,7 @@ Reihenfolge nach Plan: Werkzeugkette und kleinster Abstand zur 64-KB-Grenze (`co
 |---|---|---|---|
 | 1 | `c0`, `c1`, `c2` | 25088 / 26624 / 41728 | Werkzeugkette; Stellen geprueft, **Luecke nur im libc-`sbrk`** (jetzt behoben); danach pruefen, ob `Out of space` als Status ankommt (Test mit Testbau mit begrenzter Halde) |
 | 2 | `lex` | 22784 | kleinster Abstand unter den ungeprueften; alle Tabellen ueber `myalloc`, 0 wird zurueckgegeben, nicht geprueft |
-| 3 | `adb` | 33280 | Rueckfall `setup.c:81` ungeprueft; `adb` fordert die Symboltabelle nach Dateigroesse an |
+| 3 | `adb` | 33280 | Rueckfall `setup.c:95` ungeprueft; `adb` fordert die Symboltabelle nach Dateigroesse an |
 | 4 | `quot` | 41984 | ungeprueft, Zeichenkettenkopie auf NULL |
 | 5 | `ed` | 47616 | Anfang ungeprueft; die Anwenderdaten stehen im Puffer (Datenverlust-Klasse), Wachstumspfad ist vorbildlich |
 | 6 | `dd` | 55552 | Meldung vorhanden, Exitstatus 0 (laut Plan: Status != 0) |
@@ -187,7 +191,7 @@ scheitert, so trifft ein Binary mehrere Stellen), `sbfail.s` (ersetzt `_sbrk`/`_
 | expr | `expr.y:116` (`emalloc`), 10 Stellen in `.y`/`.c` | `emalloc`: `yyerror("no space")`, Status 2; `expr.c` mit dem Gast-yacc neu erzeugt | 5 Faelle (`+`, `length`, `index`, `:` ohne/mit `\(`), je eine Anforderungsgroesse | alt 5x `null`/Ergebnis `rc=0`, fix 5x `no space` `rc=2` | +44 |
 | lex | `parser.y:298` (`%k`) | NULL: `error("Too little core for size classes")`; **die uebrigen Stellen waren schon geprueft** (die Liste von Schritt 1 war hier zu pessimistisch) | `%k 50`, `MFAILSZ=50` | alt laeuft mit NULL weiter, fix Meldung `rc=1` | +52 |
 | sh | `setbrk.c`, `stak.c` `locstak`, `main.c` | `setbrk` -1 ohne `brkend` zu aendern; `locstak`: `error(nospace)`; `main`: `sh: no space`, `exit(1)` | `sh -c ...`, sbrk scheitert sofort (K=0) bzw. nach der ersten Anforderung (K=1) | K=0: alt `: is not an identifier`, fix `sh: no space` `rc=1`; K=1: alt `: cannot execute`, fix `no space` `rc=1` | +78 |
-| adb | `setup.c:81` | bei -1: `symvec` = 0 (kein Symbolvektor; `findsym` kennt das), kein Schreiben ueber -1 | `0?x` und `$q` bei scheiternder sbrk | **alt und fix gleich** (siehe unten) | +24 |
+| adb | `setup.c:95` | bei -1: `symvec` = 0 (kein Symbolvektor; `findsym` kennt das), kein Schreiben ueber -1 | `0?x` und `$q` bei scheiternder sbrk | **alt und fix gleich** (siehe unten) | +24 |
 
 **adb:** der Fehlerfall ist im Gast nicht sichtbar: ohne Pruefung steht `symvec` = -1 und `symptr->typslave = ESYM` schreibt an Adresse -1+2 (16-Bit-Ueberlauf, Adresse 1); das Programm laeuft mit gleicher Ausgabe weiter, auch der Text (Adressen 0..15, `guard.c` vergleicht ihn beim Beenden mit der Datei) bleibt gleich.
 Es gibt also keinen roten Test; die Behebung ist durch den gruenen Lauf (Meldung `not enough space for symbols`, `0?x` und `$q` laufen sauber, Status 0, kein verfaelschter Text) und die Quelle belegt, die Wirkung des alten Fehlers *nicht gemessen* (Annahme: Schreiben auf eine unbeobachtete Adresse).
