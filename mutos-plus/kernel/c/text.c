@@ -58,6 +58,7 @@ register struct proc *p;
 		panic("out of swap space");
 	p->p_flag |= SLOCK;
 	kcnt[KC_SWOUT] += 1;
+	xccdec(p->p_textp);	/* plan 68 M3: the text goes with its last loaded user (may sleep; t was taken before) */
 	swimage(p, a, p->p_addr, B_WRITE);
 	if(ff) {
 		mfree(coremap, PGCL, p->p_addr);
@@ -411,5 +412,357 @@ xrele()
 xstub2()
 {
 	register i;
+}
+#endif
+
+#ifdef EM1024
+/*
+ * plan 68 M3: shared, write protected text of E810 and E811 programs (V7 text.c).  The text is its own piece of core
+ * (x_caddr, x_size clicks = whole pages).  x_count = processes using it, x_ccount = those of them in core.
+ * Differs from V7: swap space is allocated only when the text really leaves the core (x_daddr 0 until then); a text of a
+ * traced or patched program (XTRC) is never joined by a later exec but keeps ITEXT; the lock of xexpand() is released by
+ * xexpand() itself; a waiter for the lock looks again whether the entry still is the one it wanted.
+ */
+
+/* first click of the data of p: E810 shares the address space with the text, the data lie behind it */
+xdbase(p)
+struct proc *p;
+{
+	register struct text *xp;
+
+	xp = p->p_textp;
+	if (xp == NULL || (xp->x_flag & XSEP))
+		return(0);
+	return(xp->x_size);
+}
+
+xlock(xp)
+register struct text *xp;
+{
+
+	while (xp->x_flag & XLOCK) {
+		xp->x_flag |= XWANT;
+		sleep((caddr_t)xp, PSWP);
+	}
+	xp->x_flag |= XLOCK;
+}
+
+xunlock(xp)
+register struct text *xp;
+{
+
+	if (xp->x_flag & XWANT)
+		wakeup((caddr_t)xp);
+	xp->x_flag &= ~(XLOCK|XWANT);
+}
+
+/* the entry of ip that may be joined, or NULL */
+struct text *
+xfind(ip)
+struct inode *ip;
+{
+	register struct text *xp;
+
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)
+			return(xp);
+	return(NULL);
+}
+
+/* exec, before the old image is given up: will xalloc(ip) find an entry?  (an unused sticky one can be given up) */
+xroom(ip)
+struct inode *ip;
+{
+	register struct text *xp;
+
+	if ((u.u_procp->p_flag & STRC) == 0 && xfind(ip))
+		return(1);
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_iptr == NULL || xp->x_count == 0)
+			return(1);
+	return(0);
+}
+
+/*
+ * Attach the current process to the text of ip (ts clicks, sep: separate instruction space, u.u_ex[1] bytes behind the
+ * header of 16 bytes), reading it if nobody uses it yet.  The process has no data and no stack piece here.
+ * The inode is locked (exec): nobody else can attach to a text while it is being read.
+ * A failure leaves p_textp NULL or sets u_error; the caller ends the process then.
+ */
+xalloc(ip, ts, sep)
+register struct inode *ip;
+{
+	register struct text *xp;
+	register struct proc *p;
+	register n;
+
+	p = u.u_procp;
+loop:
+	if ((p->p_flag & STRC) == 0 && (xp = xfind(ip))) {
+		xlock(xp);
+		if (xp->x_iptr != ip || (xp->x_flag & XTRC)) {
+			xunlock(xp);
+			goto loop;
+		}
+		xp->x_count++;
+		p->p_textp = xp;
+		if (xp->x_ccount == 0)
+			xexpand(xp);
+		else {
+			xp->x_ccount++;
+			xunlock(xp);
+		}
+		sureg(p);
+		return;
+	}
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_iptr == NULL)
+			goto found;
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_count == 0) {
+			xuntext(xp);
+			goto loop;
+		}
+	printf("out of text\n");
+	u.u_error = ENOMEM;
+	return;
+
+found:
+	xp->x_flag = XLOAD|XLOCK;
+	if (sep)
+		xp->x_flag |= XSEP;
+	if (p->p_flag & STRC)
+		xp->x_flag |= XTRC;
+	xp->x_count = 1;
+	xp->x_ccount = 0;
+	xp->x_daddr = 0;
+	xp->x_size = ts;
+	xp->x_iptr = ip;
+	ip->i_flag |= ITEXT;
+	ip->i_count++;
+	p->p_textp = xp;
+	xexpand(xp);
+	p->p_flag |= SLOCK;
+	for (n = 0; n < ts; n++)
+		clearseg(xp->x_caddr + n);
+	u.u_xload = 1;
+	sureg(p);
+	u.u_base = 0;
+	u.u_count = u.u_ex[1];
+	u.u_offset = 16;
+	u.u_segflg = 0;
+	readi(ip);
+	u.u_xload = 0;
+	sureg(p);
+	p->p_flag &= ~SLOCK;
+	if (u.u_count && u.u_error == 0)
+		u.u_error = EIO;
+	if (u.u_error)
+		xp->x_flag |= XTRC;	/* incomplete: nobody else gets it */
+	xp->x_flag &= ~XLOAD;
+	xp->x_flag |= XWRIT;
+}
+
+/*
+ * Assure core for the text of the current process (V7 xexpand).  Entered with the text locked and x_ccount 0, returns
+ * with it unlocked and counted.  Without core the process swaps itself out; swapin() brings the text back.
+ */
+xexpand(xp)
+register struct text *xp;
+{
+	register struct proc *p;
+
+	if ((xp->x_caddr = malloc(coremap, xp->x_size)) != NULL) {
+		if ((xp->x_flag & XLOAD) == 0)
+			swap(xp->x_daddr, xp->x_caddr, xp->x_size, B_READ);
+		xp->x_ccount++;
+		xunlock(xp);
+		return;
+	}
+	if (savu(u.u_ssav)) {
+		sureg(u.u_procp);
+		return;
+	}
+	p = u.u_procp;
+	xswap(p, 1, 0);
+	xunlock(xp);
+	p->p_flag |= SSWAP;
+	qswtch();
+	/* no return */
+}
+
+/* swapin(), process 0: one more loaded user of xp, its core read from the swap device if it has none -> 0: no core */
+xjoin(xp)
+register struct text *xp;
+{
+	register x;
+
+	xlock(xp);
+	if (xp->x_ccount == 0) {
+		if ((x = malloc(coremap, xp->x_size)) == NULL) {
+			xunlock(xp);
+			return(0);
+		}
+		xp->x_caddr = x;
+		if ((xp->x_flag & XLOAD) == 0)
+			swap(xp->x_daddr, x, xp->x_size, B_READ);
+	}
+	xp->x_ccount++;
+	xunlock(xp);
+	return(1);
+}
+
+/* give up the text of the current process (exec, exit) */
+xfree()
+{
+	register struct text *xp;
+	register struct inode *ip;
+
+	if ((xp = u.u_procp->p_textp) == NULL)
+		return;
+	xlock(xp);
+	u.u_procp->p_textp = NULL;
+	ip = xp->x_iptr;
+	/* not kept: not sticky, incomplete or patched (never joined again), or no swap space for a sticky one */
+	if (--xp->x_count == 0 && ((ip->i_mode & ISVTX) == 0 || (xp->x_flag & XTRC) ||
+	    (xp->x_ccount && xp->x_daddr == 0 && (xp->x_daddr = malloc(swapmap, ctod(xp->x_size))) == 0))) {
+		if (xp->x_ccount) {
+			xp->x_ccount = 0;
+			mfree(coremap, xp->x_size, xp->x_caddr);
+		}
+		xdrop(xp);
+	} else {
+		xunlock(xp);
+		xccdec(xp);	/* a sticky text goes to the swap device here */
+	}
+}
+
+/*
+ * Before the image of p goes out: make sure xccdec() will find swap space for its text.  Call it when the swap space
+ * of the image is taken, without sleeping until xswap().  -> 0: no room, nothing changed.
+ * Nothing to do when others stay loaded, unless the text is locked (xccdec() would sleep and they might leave).
+ * A reserved copy is not yet written (XWRIT is still set); xdrop() frees it with the entry.
+ */
+xswroom(p)
+struct proc *p;
+{
+	register struct text *xp;
+
+	xp = p->p_textp;
+	if (xp == NULL || xp->x_ccount == 0 || xp->x_daddr || (xp->x_ccount > 1 && (xp->x_flag & XLOCK) == 0))
+		return(1);
+	return((xp->x_daddr = malloc(swapmap, ctod(xp->x_size))) != 0);
+}
+
+/* one loaded user less; the last one writes the text out (if the swap copy is not good) and frees the core */
+xccdec(xp)
+register struct text *xp;
+{
+
+	if (xp == NULL || xp->x_ccount == 0)
+		return;
+	xlock(xp);
+	if (--xp->x_ccount == 0) {
+		if ((xp->x_flag & XLOAD) == 0 && ((xp->x_flag & XWRIT) || xp->x_daddr == 0)) {
+			xp->x_flag &= ~XWRIT;
+			if (xp->x_daddr == 0 && (xp->x_daddr = malloc(swapmap, ctod(xp->x_size))) == 0)
+				panic("out of swap space");
+			swap(xp->x_daddr, xp->x_caddr, xp->x_size, B_WRITE);
+		}
+		mfree(coremap, xp->x_size, xp->x_caddr);
+	}
+	xunlock(xp);
+}
+
+/* release the entry of a text nobody uses and that is not in core; entered with it locked */
+xdrop(xp)
+register struct text *xp;
+{
+	register struct inode *ip;
+	register struct text *q;
+
+	ip = xp->x_iptr;
+	if (xp->x_daddr)
+		mfree(swapmap, ctod(xp->x_size), xp->x_daddr);
+	xp->x_iptr = NULL;
+	xunlock(xp);
+	for (q = &text[0]; q < &text[NTEXT]; q++)
+		if (q->x_iptr == ip)
+			break;
+	if (q == &text[NTEXT])
+		ip->i_flag &= ~ITEXT;
+	if (ip->i_flag & ILOCK)
+		ip->i_count--;
+	else
+		iput(ip);
+}
+
+xuntext(xp)
+register struct text *xp;
+{
+
+	xlock(xp);
+	if (xp->x_iptr == NULL || xp->x_count) {
+		xunlock(xp);
+		return;
+	}
+	xdrop(xp);
+}
+
+/* umount: give up the unused (sticky) texts of device dev */
+xumount(dev)
+register dev;
+{
+	register struct text *xp;
+
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_iptr != NULL && dev == xp->x_iptr->i_dev)
+			xuntext(xp);
+}
+
+/* the file ip is going to be written, removed or loses its sticky bit: give up its text if unused */
+xrele(ip)
+register struct inode *ip;
+{
+	register struct text *xp;
+
+	if ((ip->i_flag & ITEXT) == 0)
+		return;
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (ip == xp->x_iptr)
+			xuntext(xp);
+}
+
+/*
+ * n bytes (even) at the even address from of the INSTRUCTION space of the current process into the kernel -> 0, -1.
+ * With one address space this is copyin.  (M4: overlays have to be mapped here.)
+ */
+copyiin(from, to, n)
+register unsigned from;
+register int *to;
+register n;
+{
+	register struct text *xp;
+
+	xp = u.u_procp->p_textp;
+	if (xp == NULL || (xp->x_flag & XSEP) == 0)
+		return(copyin((caddr_t)from, (caddr_t)to, n));
+	if ((from >> 8) >= xp->x_size)
+		return(-1);
+	/* words behind the end of the text read as 0 (fpemu fetches 4 words, an instruction may be the last one) */
+	for (; n > 0; n -= 2, from += 2)
+		*to++ = (from >> 8) < xp->x_size ? mpeek(xp->x_caddr + (from >> 8), from & 0xFE) : 0;
+	return(0);
+}
+
+/* a word of the instruction space, -1 when there is none (as fuword) */
+fuiword(a)
+unsigned a;
+{
+	int w;
+
+	if (copyiin(a, &w, 2))
+		return(-1);
+	return(w);
 }
 #endif

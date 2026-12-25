@@ -254,6 +254,9 @@ core()
 		/* MUTOS (Z8001): data size from u_dsize, stack segment from the saved SP (u_ar0[8]); V7 computes
 		 * s = u.u_procp->p_size - USIZE and calls estabur((unsigned)0, s, (unsigned)0, 0, RO) */
 		u.u_base = 0;
+#ifdef EM1024
+		u.u_base = (caddr_t)(xdbase(u.u_procp) << 8);	/* plan 68 M3: without the shared text (V7) */
+#endif
 		u.u_count = u.u_dsize << 8;
 		u.u_segflg = 0;
 		writei(ip);
@@ -311,20 +314,21 @@ register pg;
 {
 	register struct proc *p;
 	register n;
-	int sp, pd;
+	int sp, pd, db;
 
 	p = u.u_procp;
 	if (p->p_ssize == 0)		/* flat image */
 		return(0);
-	pd = p->p_dsize >> 4;
+	db = xdbase(p);			/* plan 68 M3 */
+	pd = (db + p->p_dsize) >> 4;
 	sp = (unsigned)u.u_ar0[8] >> 12;
 	if (sp >= pd && sp < pg)
 		pg = sp;
 	if (pg < pd)
 		return(0);
 	n = (17 - pg) << 4;
-	if (n > 240 - p->p_dsize)
-		n = 240 - p->p_dsize;
+	if (n > 240 - db - p->p_dsize)
+		n = 240 - db - p->p_dsize;
 	if (n <= p->p_ssize)
 		return(0);
 	expand(p->p_dsize, n);
@@ -401,6 +405,14 @@ procxmt()
 	/* read user I */
 	/* MUTOS: no separate I and D space; requests 1 and 2 are the same (V7: fuibyte/fuiword for 1) */
 	case 1:
+#ifdef EM1024
+		/* plan 68 M3: separate instruction space (E811) */
+		if ((xp = u.u_procp->p_textp) && (xp->x_flag & XSEP)) {
+			if (copyiin((unsigned)ipc.ip_addr, &ipc.ip_data, 2))
+				goto error;
+			break;
+		}
+#endif
 	/* read user D */
 	case 2:
 		if (fubyte((caddr_t)ipc.ip_addr) == -1)
@@ -419,6 +431,25 @@ procxmt()
 	/* write user I */
 	/* Must set up to allow writing */
 	case 4:
+#ifdef EM1024
+		/*
+		 * plan 68 M3: a word of the shared text is written through a physical window, the user mapping stays read
+		 * only.  Exclusive use as V7 (or a text that is private already); the text becomes private and keeps ITEXT.
+		 */
+		if (xp = u.u_procp->p_textp) {
+			i = (unsigned)ipc.ip_addr >> 8;
+			if (i < xp->x_size) {
+				if ((xp->x_count != 1 && (xp->x_flag & XTRC) == 0) || (xp->x_iptr->i_mode & ISVTX))
+					goto error;
+				xp->x_flag |= XTRC|XWRIT;
+				mpoke(xp->x_caddr + i, ipc.ip_addr & 0xFE, ipc.ip_data);
+				break;
+			}
+			if (xp->x_flag & XSEP)
+				goto error;
+		}
+		xp = NULL;
+#else
 		/*
 		 * If text, must assure exclusive use
 		 */
@@ -427,6 +458,7 @@ procxmt()
 				goto error;
 			xp->x_iptr->i_flag &= ~ITEXT;
 		}
+#endif
 		estabur(u.u_tsize, u.u_dsize, u.u_ssize, u.u_sep, 6);	/* MUTOS: V7 RW; suword (V7 suiword) */
 		i = suword((caddr_t)ipc.ip_addr, 0);
 		suword((caddr_t)ipc.ip_addr, ipc.ip_data);

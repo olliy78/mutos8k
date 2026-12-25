@@ -30,7 +30,7 @@ from test_plus_em1024 import _kern, _lauf  # noqa: E402
 gast = pytest.mark.gast
 M1_KERN = PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-m1-em1024"
 
-# the proc table and the coremap as a program sees them (export table version 3)
+# the proc table and the coremap as a program sees them (export table version 3 or 4)
 KOPF_C = r"""
 #include <stdio.h>
 extern int errno;
@@ -59,7 +59,7 @@ kopen()
 	rrk = nl[16];
 	kread(w + 2 + 22 * 2, (char *)&p, 2);
 	kread(p, (char *)x, sizeof x);
-	if (x[0] != 3) {
+	if (x[0] < 3) {
 		printf("export %d\n", x[0]);
 		exit(1);
 	}

@@ -454,10 +454,10 @@ class Messen:
         if p:
             e = dbg.speicher(p, 20)
             ver = int.from_bytes(e[0:2], "big")
-            if ver not in (0, 1, 2, 3):
+            if ver not in (0, 1, 2, 3, 4):
                 raise Fehler("export table version %d unknown" % ver)    # never fall back to the defaults silently
             if ver:
-                if ver == 3:        # plan 68 M2: struct proc is longer, the table says how long
+                if ver >= 3:        # plan 68 M2: struct proc is longer, the table says how long
                     self.breite["proc"] = int.from_bytes(e[18:20], "big")
                 for t, off in (("proc", 6), ("inode", 8), ("file", 10)):
                     self.anzahl[t] = int.from_bytes(e[off:off + 2], "big")

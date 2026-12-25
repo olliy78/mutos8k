@@ -91,7 +91,11 @@ register unsigned ident;
 	 */
 	case 1+USER: /* illegal instruction */
 		pc += 2;
+#ifdef EM1024
+		if (fuiword(pc-4) == 0xF009 && u.u_signal[SIGINS] == 0)	/* plan 68 M3: instruction space */
+#else
 		if (fuword(pc-4) == 0xF009 && u.u_signal[SIGINS] == 0)
+#endif
 			goto out;
 #ifdef PLUSCFG
 		/* Plan 64 U2: floating point emulation (kernel/plus/fpemu.s): 0 = instruction done (frame pc and flags set), else the signal */

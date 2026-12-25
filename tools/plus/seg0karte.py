@@ -223,6 +223,10 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
         t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, _zeile(name, n), t)
         if k != 1:
             raise ValueError("%s not once in bss.s" % name)
+    if ziel == "em1024":                          # plan 68 M3: the text table (struct text, 12 bytes)
+        t, k = re.subn(r"(?m)^(G\t_cf_a464\tA\[%[0-9A-F]+ B\]\n)", lambda m: m.group(1) + _zeile("_text", 12 * param("NTEXT", ziel)), t)
+        if k != 1:
+            raise ValueError("_cf_a464 not once in bss.s")
     return t
 
 

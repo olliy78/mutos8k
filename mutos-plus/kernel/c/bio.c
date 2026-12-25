@@ -661,7 +661,7 @@ register struct user *up;
 {
 	register t;
 
-	t = up->u_tsize + up->u_dsize;
+	t = up->u_dsize;		/* plan 68 M3: u_dsize is without the shared text */
 	t = 2 + ctod(t);
 	return(t + ctod(256 - swstk(up)));
 }
@@ -680,7 +680,7 @@ int blkno, ua, rdflg;
 
 	swap(blkno, ua + UCLOFF, 4, rdflg);
 	up = uwin(ua >> 4);	/* swap() slept: take the window again; nothing is read through it behind the next sleep */
-	d = up->u_tsize + up->u_dsize;
+	d = up->u_dsize;
 	c = swstk(up);
 	t = 2;
 	if (d)
@@ -690,7 +690,7 @@ int blkno, ua, rdflg;
 		if (p->p_ssize)
 			a = p->p_saddr + (c - (256 - p->p_ssize));
 		else
-			a = p->p_daddr + c;
+			a = p->p_daddr + (c - xdbase(p));
 		swap(blkno + t, a, 256 - c, rdflg);
 		t += ctod(256 - c);
 	}
@@ -853,14 +853,15 @@ phaddr(base, count)
 unsigned base, count;
 {
 	register struct proc *p;
-	register bot;
+	register bot, db;
 
 	p = u.u_procp;
 	bot = 256 - p->p_ssize;
 	if (p->p_ssize && (base >> 8) >= bot)
 		return(((long)p->p_saddr << 8) + (base - (bot << 8)));
-	if (((base + count - 1) >> 8) < p->p_dsize)
-		return(((long)p->p_daddr << 8) + base);
+	db = xdbase(p);		/* plan 68 M3: the data piece starts behind a shared text */
+	if ((base >> 8) >= db && ((base + count - 1) >> 8) < db + p->p_dsize)
+		return(((long)p->p_daddr << 8) + base - ((long)db << 8));
 	return(-1L);
 }
 
@@ -909,7 +910,7 @@ register struct buf *bp;
 	if (((u.u_count + 0377) >> 8) > 16 || phaddr(base, u.u_count) < 0)
 		goto bad;
 	/* as below: a buffer past the break has to lie above the stack pointer (the data piece ends on a page boundary) */
-	if ((((base + u.u_count) >> 8) & 0377) >= u.u_tsize + u.u_dsize && *(unsigned *)((char *)u.u_ar0 + 16) > base)
+	if ((((base + u.u_count) >> 8) & 0377) >= xdbase(u.u_procp) + u.u_dsize && *(unsigned *)((char *)u.u_ar0 + 16) > base)
 		goto bad;
 	spl6();
 	while (bp->b_flags & B_BUSY) {

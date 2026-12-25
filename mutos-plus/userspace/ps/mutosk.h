@@ -20,7 +20,8 @@
  * entry CEXIDX of the table of addresses behind the word at 023CH; 0 there (EM256 and original kernel) = no export.
  */
 #define CEXIDX	22
-#define CEXVER	3	/* plan 68 M2: pieces per process; 1 (slots) and 2 (u pages of fixed segments) are read too */
+#define CEXVER	4	/* plan 68 M3: text table; 3 (pieces per process), 1 (slots) and 2 (u pages of fixed segments)
+			 * are read too */
 #define	PSIZE	28	/* struct proc of the kernels without ce_psize */
 
 struct	cexport {
@@ -34,8 +35,30 @@ struct	cexport {
 	int	ce_nbuf;
 	int	ce_ncnt;
 	unsigned ce_cnt;	/* address of long kcnt[] */
-	int	ce_psize;	/* 3 only: size of struct proc */
+	int	ce_psize;	/* 3 and later: size of struct proc */
+	unsigned ce_cmap;	/* 3 and later: coremap */
+	int	ce_ntext;	/* 4: entries of the text table, their address and size */
+	unsigned ce_text;
+	int	ce_tsize;
 };
+
+struct	text
+{
+	short	x_daddr;	/* swap block, 0 = none yet */
+	unsigned x_caddr;	/* click in core */
+	unsigned x_size;	/* clicks */
+	struct inode *x_iptr;
+	char	x_count;
+	char	x_ccount;
+	char	x_flag;
+};
+
+#define	XTRC	01
+#define	XWRIT	02
+#define	XLOAD	04
+#define	XLOCK	010
+#define	XWANT	020
+#define	XSEP	040
 
 struct	proc {
 	char	p_stat;

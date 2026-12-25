@@ -21,6 +21,9 @@
 #include "inode.h"
 #include "callo.h"
 #include "buf.h"
+#ifdef EM1024
+#include "text.h"
+#endif
 
 extern struct devtab fdtab, rktab;	/* 8E6A, 8E82 */
 extern struct buf buf[], swbuf1, swbuf2, rrkbuf, bfreelist;
@@ -103,7 +106,7 @@ int *cf_nlist[22] = {				/* 888C */
  * defined behind cf_proctop: the table ps reads (cf_nlist, cf_x8b8, cf_proctop) has to stay in one piece.
  */
 struct cfem {
-	int	ce_ver;			/* 3 (plan 68 M2; 1 = u slots, 2 = u pages of fixed segments) */
+	int	ce_ver;			/* 4 (plan 68 M3: text table; 3 pieces, 1 u slots, 2 u pages of fixed segments) */
 	unsigned ce_uslb;		/* click of the u area inside the u page p_addr of a process */
 	int	ce_npage;		/* pages (4 KB) handed out from coremap, filled at startup */
 	int	ce_nproc;
@@ -114,6 +117,9 @@ struct cfem {
 	long	*ce_cnt;		/* kcnt */
 	int	ce_psize;		/* size of struct proc */
 	char	*ce_cmap;		/* coremap: pairs of size and address in clicks, size 0 ends */
+	int	ce_ntext;		/* 4: entries of the text table, their address and size */
+	struct text *ce_text;
+	int	ce_tsize;
 };
 extern struct cfem cf_em;
 extern char coremap[];
@@ -123,5 +129,6 @@ int cf_x8b8[6] = { 0, 0, 0, 0, 0, 0 };		/* 88B8 */
 #endif
 struct proc *cf_proctop = (struct proc *)&max_proc;	/* 88C4; ps reads the ADDRESS of max_proc from nlist[28] (a name, not 0x8A8C: it moves with the build) */
 #ifdef EM1024
-struct cfem cf_em = { 3, UCLOFF, 0, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt, sizeof(struct proc), coremap };
+struct cfem cf_em = { 4, UCLOFF, 0, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt, sizeof(struct proc), coremap,
+	NTEXT, text, sizeof(struct text) };
 #endif

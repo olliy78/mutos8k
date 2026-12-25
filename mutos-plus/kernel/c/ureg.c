@@ -20,6 +20,7 @@
 #include "conf.h"
 #ifdef EM1024
 #include "proc.h"
+#include "text.h"
 #endif
 
 #define NCLIST	49		/* MUTOS original: 50, V7 param.h: 100 (plan 47 P1.3) */
@@ -99,32 +100,52 @@ extern struct user *uwin();
 
 /*
  * plan 68 M2 (V7 sureg): the mapper words of segment 1 of process p from its pieces: 16 words for data accesses at F000
- * in its u page, 16 for instruction fetches behind them (the same until text is separate).  Word: page << 8 | protection
- * (1 valid, 2 write, 4 warning).  The lowest page of the stack carries the warning as long as the stack can still grow
- * (an invalid page stays between data and stack).  The current process gets its words into the mapper at once.
+ * in its u page, 16 for instruction fetches behind them.  Word: page << 8 | protection (1 valid, 2 write, 4 warning).
+ * The lowest page of the stack carries the warning as long as the stack can still grow (an invalid page stays between
+ * data and stack).  The current process gets its words into the mapper at once.
+ * Plan 68 M3, shared text (p_textp): read only pages.  E810: at the bottom of the one address space, the data behind them,
+ * both tables alike.  E811 (XSEP): the instruction table holds the text only, the data table data and stack.
+ * While exec reads the text (u_xload) the data table shows the text pages writable and nothing else.
  */
 sureg(p)
 register struct proc *p;
 {
 	register unsigned *up;
 	register i, v;
-	int pd, ps;
+	int pd, ps, pt, db, x;
+	struct text *xp;
 
 	up = (unsigned *)0xF000;
 	if (p != u.u_procp)
 		up = (unsigned *)((char *)uwin(p->p_addr >> 4) - 0xC00);
 	pd = p->p_dsize >> 4;
 	ps = p->p_ssize >> 4;
+	pt = 0;
+	db = 0;
+	x = 0;
+	if (xp = p->p_textp) {
+		pt = xp->x_size >> 4;
+		if (xp->x_flag & XSEP)
+			x = 1;
+		else
+			db = pt;
+	}
 	for (i = 0; i < 16; i++) {
 		v = 0;
-		if (i < pd)
-			v = (((p->p_daddr >> 4) + i) << 8) | 3;
+		if (i < db)
+			v = (((xp->x_caddr >> 4) + i) << 8) | 1;
+		else if (i < db + pd)
+			v = (((p->p_daddr >> 4) + i - db) << 8) | 3;
 		else if (i >= 16 - ps)
 			v = (((p->p_saddr >> 4) + i - (16 - ps)) << 8) | 3;
 		up[i + 16] = v;
-		if (ps && i == 16 - ps && pd + ps < 15)
+		if (x)
+			up[i + 16] = i < pt ? (((xp->x_caddr >> 4) + i) << 8) | 1 : 0;
+		if (ps && i == 16 - ps && db + pd + ps < 15)
 			v |= 4;
 		up[i] = v;
+		if (p == u.u_procp && u.u_xload)
+			up[i] = i < pt ? (((xp->x_caddr >> 4) + i) << 8) | 3 : 0;
 	}
 	if (p == u.u_procp)
 		mload();
@@ -148,6 +169,10 @@ register struct proc *p;
 estabur(nt, nd, ns, sep, xrw)
 unsigned nt, nd, ns;
 {
+#ifdef EM1024
+	if (sep)		/* plan 68 M3: the text has its own 64 KB (nt <= 256 by the header word) */
+		nt = 0;
+#endif
 	if (nt + nd + ns <= 256)
 		return(0);
 	/* The doubled assignment is deliberate: only a used assignment value makes the MUTOS cc load the constant into r2

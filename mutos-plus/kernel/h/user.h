@@ -70,7 +70,8 @@ struct	user
 #ifdef EM1024
 	int	u_stkb;			/* plan 68 M2: lowest click of the stack region in the swap image */	/* 054 */
 	int	u_segw;			/* pending warning of the stack page (10H + page), mapinit.s */		/* 056 */
-	char	u_x58[10];		/* filler */								/* 058 */
+	int	u_xload;		/* plan 68 M3: the text is being loaded (sureg, ureg.c) */		/* 058 */
+	char	u_x5a[8];		/* filler */								/* 05A */
 #else
 	char	u_x54[14];		/* filler, no access */		/* 054 (V7: u_uisa/u_uisd) */
 #endif

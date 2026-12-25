@@ -7,7 +7,7 @@
           same links with the shipped ld and `ldn` without -n (byte compare).  Then
           test_gast_dateien    header, fill, symbols and data of the files of that run (parsed on the host)
           test_gast_neu        the new kernel (em256 and em1024+mapper): E807 and E810 print the same, the E810 shell runs a script,
-                               E811 and E831 give "too big"
+                               E811 and E831 give "too big" (EM1024 from plan 68 M3 on: E811 prints the same)
           test_gast_alt        counter-check: the kernels before plan 68 (plus-p6, plus-k0-em1024) do not run E810 and do not say
                                "too big"
 Kernels: $K1520_E810_KERNEL / $K1520_E810_KERNEL_EM1024, else mutos-plus/disks/gebaut/mutos_1216.plus-p7[-em1024].
@@ -140,9 +140,20 @@ def test_quellen():
     ld = pfade.pfad("userspace", "ld", "ld.c", system="plus").read_text()
     assert "#define\tNMAGIC\t0xE810" in ld and "case 'n':" in ld
     sys1 = pfade.pfad("kernel", "c", "sys1.c", system="plus").read_text()
-    for wort in ("0xE810", "0xE811", "0xE831"):
-        i = sys1.index("(int)" + wort)
-        assert sys1.rfind("#ifdef PLUSCFG", 0, i) > sys1.rfind("#endif", 0, i), wort
+    stapel, gesehen = [], set()
+    for z in sys1.split("\n"):
+        w = z.split()
+        if w and w[0] in ("#ifdef", "#ifndef", "#if"):
+            stapel.append(w[1] if w[0] == "#ifdef" else "")
+        elif w and w[0] == "#else":
+            stapel[-1] = ""
+        elif w and w[0] == "#endif":
+            stapel.pop()
+        for wort in ("0xE810", "0xE811", "0xE831"):
+            if "(int)" + wort in z:           # both plus kernels, or EM1024 (plan 68 M3): never the original
+                assert "PLUSCFG" in stapel or "EM1024" in stapel, z
+                gesehen.add(wort)
+    assert len(gesehen) == 3, gesehen
     assert "0xE810" not in pfade.pfad("kernel", "c", "sys1.c", system="mutos8000").read_text()
 
 
@@ -307,7 +318,7 @@ def _text(b):
 
 @gast
 @pytest.mark.parametrize("ziel,env,name,em", [("em256", "K1520_E810_KERNEL", "mutos_1216.plus-p7", "em256"),
-                                              ("em1024", "K1520_E810_KERNEL_EM1024", "mutos_1216.plus-p7-em1024", "em1024+mapper")])
+                                              ("em1024", "K1520_E810_KERNEL_EM1024", "mutos_1216.plus-m3-em1024", "em1024+mapper")])
 def test_gast_neu(bau, tmp_path, ziel, env, name, em):
     hdrun = _werkzeug()
     kern = _kernel(env, name)
@@ -331,7 +342,9 @@ def test_gast_neu(bau, tmp_path, ziel, env, name, em):
         assert aus["o_" + p] == ERWARTET, (p, aus["o_" + p])
     assert aus["o_sh807"].split("\n")[:-1] == aus["o_sh810"].split("\n")[:-1]
     assert [z.strip() for z in aus["o_sh810"].split("\n")[:-1]] == SH_AUS, aus["o_sh810"]
-    for p in ("p811", "p831"):
+    if ziel == "em1024":                                                            # plan 68 M3: separate spaces
+        assert aus["o_p811"] == ERWARTET.replace("arg yz\n", ""), aus["o_p811"]      # run as `p811 x`
+    for p in ("p831",) if ziel == "em1024" else ("p811", "p831"):
         assert aus["o_" + p].strip().endswith("%s: too big" % p), (p, aus["o_" + p])
         assert aus["r_" + p].strip() != "0"
 

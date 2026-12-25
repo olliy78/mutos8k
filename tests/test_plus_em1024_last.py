@@ -66,7 +66,7 @@ kopen()
 		exit(1);
 	}
 	kread(tab, (char *)t, 22);
-	if (t[0] != 3) {
+	if (t[0] < 3) {
 		printf("export %d\n", t[0]);
 		exit(1);
 	}
