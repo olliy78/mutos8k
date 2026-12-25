@@ -238,6 +238,6 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
 | K0 | erledigt: (D, Segment 0) 1:1 eingetragen, Kernel laeuft mit altem **und** neuem SEGSEL-Verhalten (`em1024.md` §11).  Gegenprobe: der Kernel aus Plan 61 laeuft mit dem neuen nicht an | 2026-12-25 | siehe git log |
-| M0 | umgesetzt auf dem Zweig `em1024-n6` beider Projekte, der Merge ist frei, K0 ist auf `main`; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
+| M0 | umgesetzt, seit 2026-12-25 auf `main` beider Projekte; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
 | F1 | in Arbeit | | |
 | M1 bis M7 | offen | | |

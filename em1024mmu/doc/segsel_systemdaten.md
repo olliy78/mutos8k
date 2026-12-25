@@ -2,7 +2,7 @@
 
 Stand 2026-12-24.  Der Inhaber hat die Änderung freigegeben.  **Umsetzung, Laufzeitsimulation und Optimierung macht ein eigener Agent**; dieses Dokument beschreibt Ziel, Sollverhalten und Abnahme.
 Die Gleichungen in Abschnitt 5 sind ein Vorschlag, bindend ist die Tabelle in Abschnitt 3.
-**Umgesetzt am 2026-12-24** auf dem Zweig `em1024-n6` beider Projekte, Ergebnis in Abschnitt 9.  "Heute" meint unten den Stand davor.
+**Umgesetzt am 2026-12-24** seit 2026-12-25 auf `main` beider Projekte, Ergebnis in Abschnitt 9.  "Heute" meint unten den Stand davor.
 
 ## 1. Ziel
 
