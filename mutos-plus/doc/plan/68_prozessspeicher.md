@@ -192,6 +192,8 @@ der Nummer fuehrt ins falsche Overlay, "a tenable solution has yet to be found".
 | `ex`/`vi` 3.7 | 2 (mit `-i`, *gelesen* im Makefile) | Text ohne Overlays *voraussichtlich* 66 bis 72 KB (`codegroesse_z8000_pdp11.md`): **`E811` allein reicht wahrscheinlich nicht**, mit Overlays sicher |
 | `hack` (2.11BSD) | 5 zu je 24 KB, Grundteil 40 KB (*gelesen* im Makefile) = bis 160 KB Text | machbar |
 | Pascal `pi` | 6 | machbar |
+| `csh` (2.11BSD) | 2 (*gelesen* im Makefile) | machbar; ohne Jobsteuerung (MUTOS hat keine 4BSD-Signale, *Annahme*, bei der Portierung zu klaeren).  Vorschlag des Projektinhabers 2026-12-25 |
+| `tcsh` 6.00 (2.11BSD, braucht `termlib`) | 6, ein siebtes ist leer (*gelesen* im Makefile) | guter Belastungstest fuer viele Overlays; nach `csh`, Daten in 64 KB zu pruefen.  Vorschlag des Projektinhabers 2026-12-25 |
 | NetHack bis 2.3e | zu ermitteln | lief nach Angabe des Projektinhabers auf der PDP-11 (hier nicht an einer Quelle belegt), also **moegliches Ziel**.  Zuerst Groessenprobe: Overlays helfen nur beim Code, Daten samt C-Zeichenketten muessen in 64 KB passen; sonst Texte in Dateien (`mkstr`/`xstr`, wie bei `ex`) |
 
 NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich fuer die Auslegung ist, dass 15 Overlays und rund 160 KB Text (`hack`) sicher gehen.
@@ -223,7 +225,7 @@ Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-pl
 | **M2** | Drei Stuecke, `estabur`, `expand`, `sbreak`, `grow` mit Warnzone, Swap, `newproc`, `physio`, `core`; `ps`/`pstat` | neue Gasttests: Zugriff in die Luecke -> `SIGSEGV`, Rekursion laesst den Stapel wachsen, Roh-E/A ueber die Segmentgrenze, > 30 Prozesse im Kern; Gegenproben rot; Messmatrix wie Plan 61 T7 |
 | **M3** | `text.c` (geteilter Text fuer `E810` und `E811`), `E811` im `exec`, Durchsicht `libc`/`libm`, `ptrace`, `adb` fuer getrennte Raeume | `-i`-Programm mit 47 KB Text und 51 KB Daten (`ldtest` liegt vor); zwei `sh` teilen Text; Schreiben in Text -> Signal; `yacc` MEDIUM |
 | **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
-| **M5** | Anwendung: `ex`/`vi`, dann `hack`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
+| **M5** | Anwendung: `ex`/`vi`, dann `hack`, `csh`, `tcsh`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
 | **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
 | **M7** | Auslieferung nach §5.1 bis §5.3: `E810`-Programme des Grundsystems, Datentraeger der EM1024-Ergaenzungen, Pruefung der Koepfe je Datentraeger, Doku, kregress Stufe 3 | wie Plan 61 T8 |
 
