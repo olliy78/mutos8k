@@ -1,6 +1,7 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_put.c:
  *   ostart/ostop switch the paging of the tty driver off and on again (ex_mutos.c)
+ *   the MUTOS c1 miscompiles "reg *= f()" (the result is f() * f()): the call is stored in a variable first
  */
 /*
  * Copyright (c) 1980 Regents of the University of California.
@@ -513,7 +514,7 @@ plod(cnt)
 		i = destcol;
 /*
 	if (BT && outcol > destcol && (j = (((outcol+7) & ~7) - destcol - 1) >> 3)) {
-		j *= (k = strlen(BT));
+		k = strlen(BT), j *= k;
 		if ((k += (destcol&7)) > 4)
 			j += 8 - (destcol&7);
 		else

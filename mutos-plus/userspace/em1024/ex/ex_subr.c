@@ -1,4 +1,9 @@
 /*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_subr.c:
+ *   merror1(): the messages stay in the data segment (no mkstr), so copy the string; before, every message
+ *   was printed as "ERROR"
+ */
+/*
  * Copyright (c) 1980 Regents of the University of California.
  * All rights reserved.  The Berkeley software License Agreement
  * specifies the terms and conditions for redistribution.
@@ -381,7 +386,7 @@ merror1(seekpt)
 #endif
 {
 
-#ifdef VMUNIX
+#if 1	/* mutos-plus: the messages are not extracted with mkstr, seekpt is the string itself */
 	strcpy(linebuf, seekpt);
 #else
 	lseek(erfile, (long) seekpt, 0);

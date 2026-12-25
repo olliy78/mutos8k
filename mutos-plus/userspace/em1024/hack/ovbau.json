@@ -7,7 +7,8 @@
   "hack.mon",
   "hack.engrave",
   "rnd",
-  "hack.track"
+  "hack.track",
+  "xs"
  ],
  "overlays": [
   [
@@ -78,5 +79,13 @@
  "libs": [
   "termlib"
  ],
- "grosse_werkzeuge": true
+ "grosse_werkzeuge": true,
+ "xstr": [
+  "pline",
+  "impossible",
+  "panic",
+  "printf",
+  "puts",
+  "You"
+ ]
 }
