@@ -266,7 +266,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M2 | in Arbeit | | |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  `csh` in Arbeit | | siehe git log |
-| M3, M6, M7 | offen | | |
+| M3 | begonnen auf einem Schnappschuss von M2 (Zweig `plan68-m3`); breite Abnahme erst nach der von M2 | | |
+| M6, M7 | offen | | |
 
 ## 12. M5: Portierungen (2026-12-25)
 
