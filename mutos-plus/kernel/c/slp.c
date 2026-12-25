@@ -252,6 +252,10 @@ register struct proc *pp;
  * selected swapped process.  It is awakened when the
  * core situation changes and in any case once per second.
  */
+#ifdef EM1024
+extern struct user *uwin();
+#endif
+
 /* KERNEL 1B34 */
 sched()
 {
@@ -338,9 +342,23 @@ loop:
 	 * Otherwise wait a bit and try again.
 	 */
 	if (maxsize>=0 || (outage>=3 && inage>=2)) {
+#ifdef EM1024
+		/*
+		 * plan 68 M2: take the swap area first.  Without one the victim stays; try again when something changes
+		 * (clock wakes runin each second, mfree of core at once).
+		 */
+		register a;
+
+		if (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4)))) {
+			p->p_flag &= ~SLOAD;
+			xswap(p, 1, a);
+			goto loop;
+		}
+#else
 		p->p_flag &= ~SLOAD;
 		xswap(p, 1, 0);
 		goto loop;
+#endif
 	}
 	spl6();
 	runin++;
@@ -353,6 +371,40 @@ loop:
  * Allocate data and possible text separately.
  * It would be better to do largest first.
  */
+#ifdef EM1024
+/* plan 68 M2: u page, data and stack piece are allocated separately; the image is read piece by piece (swimage) */
+swapin(p)
+register struct proc *p;
+{
+	register a, d, s;
+
+	d = 0;
+	s = 0;
+	if ((a = malloc(coremap, PGCL)) == NULL)
+		return(0);
+	if (p->p_dsize && (d = malloc(coremap, p->p_dsize)) == NULL) {
+		mfree(coremap, PGCL, a);
+		return(0);
+	}
+	if (p->p_ssize && (s = malloc(coremap, p->p_ssize)) == NULL) {
+		if (d)
+			mfree(coremap, p->p_dsize, d);
+		mfree(coremap, PGCL, a);
+		return(0);
+	}
+	pclear(d, p->p_dsize);		/* the image holds only the used parts */
+	pclear(s, p->p_ssize);
+	p->p_daddr = d;
+	p->p_saddr = s;
+	swimage(p, p->p_addr, a, B_READ);	/* also frees the swap area */
+	kcnt[KC_SWIN] += 1;
+	p->p_addr = a;
+	p->p_flag |= SLOAD;
+	p->p_time = 0;
+	sureg(p);			/* the mapper words in its u page */
+	return(1);
+}
+#else
 /* KERNEL 1CCA */
 swapin(p)
 register struct proc *p;
@@ -386,9 +438,6 @@ register struct proc *p;
 		xunlock(xp);
 	}
 #endif
-#ifdef EM1024
-	swap(p->p_addr, a, 0x104, B_READ, 0);	/* plan 68 M1: swap() reads the u area into the u page of segment a >> 8 */
-#else
 	/* MUTOS (Z8001): the process image is read into the segment with the u area at USLBAS + 4*a; the image size is
 	 * the fixed u size 0x104.  V7: "swap(p->p_addr, a, p->p_size, B_READ);
 	 * mfree(swapmap, ctod(p->p_size), p->p_addr);" */
@@ -400,15 +449,12 @@ register struct proc *p;
 	t += USLBAS;
 #endif
 	swap(p->p_addr, a, 0x104, B_READ, t);
-#endif
-#ifdef EM1024
-	kcnt[KC_SWIN] += 1;
-#endif
 	p->p_addr = a;
 	p->p_flag |= SLOAD;
 	p->p_time = 0;
 	return(1);
 }
+#endif
 
 /*
  * put the current process on
@@ -591,6 +637,39 @@ retry:
 	rpp = p;
 	u.u_procp = rpp;
 	rip = up;
+#ifdef EM1024
+	/* plan 68 M2: the child gets pieces of the sizes of the parent */
+	rpp->p_dsize = rip->p_dsize;
+	rpp->p_ssize = rip->p_ssize;
+	rpp->p_size = PGCL + rip->p_dsize + rip->p_ssize;
+	/*
+	 * When the resume is executed for the new process,
+	 * here's where it will resume.
+	 */
+	if (savu(u.u_ssav))
+		return(1);
+	if (u.u_fpsaved==0) {	/* MUTOS only: save the floating point state */
+		savfp(u.u_fparea);
+		u.u_fpsaved = 1;
+	}
+	if (palloc(rpp) == 0) {
+		/*
+		 * No core: the child is swapped out from the pieces of the parent (the u area is the current one).
+		 */
+		rip->p_stat = SIDL;
+		rpp->p_addr = rip->p_addr;
+		rpp->p_daddr = rip->p_daddr;
+		rpp->p_saddr = rip->p_saddr;
+		xswap(rpp, 0, 0);
+		rip->p_stat = SRUN;
+	} else {
+		pcopy(rip->p_daddr, rpp->p_daddr, rpp->p_dsize);
+		pcopy(rip->p_saddr, rpp->p_saddr, rpp->p_ssize);
+		pcopy(rip->p_addr + UCLOFF, rpp->p_addr + UCLOFF, PGCL - UCLOFF);
+		u.u_procp = rip;	/* sureg() of the child must write into the child's u page, not at F000 */
+		sureg(rpp);
+	}
+#else
 	n = 256;		/* MUTOS: fixed image size in 256-byte units (V7: rip->p_size) */
 	a1 = rip->p_addr;
 	rpp->p_size = n;
@@ -630,19 +709,10 @@ retry:
 	}
 	/* MUTOS (Z8001): the u area (4 segment units from the page above &u) is copied into the image of the new process */
 	n = 4;
-#ifdef EM1024
-	/* plan 68 M1: from the u page of the parent to the u page of the child (in the swap branch the same page) */
-	a1 = UCLICK(rip->p_addr >> 8);
-	a = UCLICK(rpp->p_addr >> 8);
-#ifdef KREGV_S4
-	a = UCLICK((rpp->p_addr >> 8) & 3);	/* spoiled kernel of plan 61: only four u pages */
-#endif
-#else
 	a1 = ((unsigned)&u + 0xFF) >> 8;
 	a = (rpp->p_addr >> 8) * 0x400;
 	a += USLBAS + 0xFF;
 	a = (unsigned)a >> 8;
-#endif
 	while(n--)
 		copyseg(a1++, a++);
 	if(rip->p_stat == SIDL) {
@@ -680,11 +750,199 @@ retry:
 			copyseg(a1++, a++);
 	}
 #endif
+#endif
 	u.u_procp = rip;
 	setrq(rpp);
 	rpp->p_flag |= SSWAP;
 	return(0);
 }
+
+#ifdef EM1024
+/* plan 68 M2: the pieces of a process.  Sizes are in clicks, always whole pages (PGCL) */
+pclear(a, n)
+register unsigned a, n;
+{
+	while (n--)
+		clearseg(a++);
+}
+
+pcopy(from, to, n)
+register unsigned from, to, n;
+{
+	while (n--)
+		copyseg(from++, to++);
+}
+
+/* allocate u page, data and stack piece for p (sizes set) -> 0: no core, nothing allocated */
+palloc(p)
+register struct proc *p;
+{
+	register a, d, s;
+
+	d = 0;
+	s = 0;
+	if ((a = malloc(coremap, PGCL)) == NULL)
+		return(0);
+	if (p->p_dsize && (d = malloc(coremap, p->p_dsize)) == NULL) {
+		mfree(coremap, PGCL, a);
+		return(0);
+	}
+	if (p->p_ssize && (s = malloc(coremap, p->p_ssize)) == NULL) {
+		if (d)
+			mfree(coremap, p->p_dsize, d);
+		mfree(coremap, PGCL, a);
+		return(0);
+	}
+	p->p_addr = a;
+	p->p_daddr = d;
+	p->p_saddr = s;
+	return(1);
+}
+
+/* data piece of p to n clicks: in place when the core behind it is free, else moved.  -> 0: no core */
+dresize(p, n)
+register struct proc *p;
+register n;
+{
+	register o;
+	unsigned a;
+
+	o = p->p_dsize;
+	if (n < o) {
+		mfree(coremap, o - n, p->p_daddr + n);
+		if (n == 0)
+			p->p_daddr = 0;
+	} else if (n > o) {
+		if (o && mallocat(coremap, n - o, p->p_daddr + o))
+			pclear(p->p_daddr + o, n - o);
+		else {
+			if ((a = malloc(coremap, n)) == NULL)
+				return(0);
+			pcopy(p->p_daddr, a, o);
+			pclear(a + o, n - o);
+			if (o)
+				mfree(coremap, o, p->p_daddr);
+			p->p_daddr = a;
+		}
+	}
+	p->p_dsize = n;
+	return(1);
+}
+
+/* stack piece of p to n clicks; it ends at the top of the address space, so it grows at its front.  -> 0: no core */
+sresize(p, n)
+register struct proc *p;
+register n;
+{
+	register o;
+	unsigned a;
+
+	o = p->p_ssize;
+	if (n < o) {
+		mfree(coremap, o - n, p->p_saddr);
+		p->p_saddr += o - n;
+		if (n == 0)
+			p->p_saddr = 0;
+	} else if (n > o) {
+		if (o && mallocat(coremap, n - o, p->p_saddr - (n - o))) {
+			p->p_saddr -= n - o;
+			pclear(p->p_saddr, n - o);
+		} else {
+			if ((a = malloc(coremap, n)) == NULL)
+				return(0);
+			pclear(a, n - o);
+			pcopy(p->p_saddr, a + (n - o), o);
+			if (o)
+				mfree(coremap, o, p->p_saddr);
+			p->p_saddr = a;
+		}
+	}
+	p->p_ssize = n;
+	return(1);
+}
+
+/* data and stack of p into one flat 64 KB piece.  -> 0: no core */
+flatten(p)
+register struct proc *p;
+{
+	register o;
+	unsigned a;
+
+	if ((a = malloc(coremap, 256)) == NULL)
+		return(0);
+	o = p->p_dsize;
+	pcopy(p->p_daddr, a, o);
+	pclear(a + o, 256 - o);
+	if (o)
+		mfree(coremap, o, p->p_daddr);
+	o = p->p_ssize;
+	pcopy(p->p_saddr, a + (256 - o), o);
+	mfree(coremap, o, p->p_saddr);
+	p->p_daddr = a;
+	p->p_dsize = 256;
+	p->p_saddr = 0;
+	p->p_ssize = 0;
+	return(1);
+}
+
+/*
+ * plan 68 M2, V7 expand: give the current process a data piece of nd and a stack piece of ns clicks (nd 256 with
+ * ns 0 and a stack piece before: one flat image).  Without core the process swaps itself out with the pieces it has
+ * and comes back with the new ones.  u.u_dsize and u.u_stkb must still describe the used parts of the old pieces.
+ * Only one process at a time grows over the swap area (xgrow), so that the images do not add up there.  Without a
+ * swap area, or while another one grows, it is tried again each second, XTRIES times (a bounded wait: the grower may
+ * need the core that the waiting processes hold); nothing is kept in between.  -> 1 done, 0 no memory
+ * (the sizes are unchanged).
+ */
+#define	XTRIES	30
+
+char	xgrow = 0;	/* a process grows over the swap area (initialised: in data, bss.s stays) */
+
+expand(nd, ns)
+{
+	register struct proc *p;
+	register ok, a;
+	int n, o;
+
+	p = u.u_procp;
+	n = XTRIES;
+loop:
+	o = p->p_dsize;
+	if (nd == 256 && ns == 0 && p->p_ssize)
+		ok = flatten(p);
+	else if (ok = dresize(p, nd)) {
+		if ((ok = sresize(p, ns)) == 0 && nd > o)
+			dresize(p, o);		/* shrinking cannot fail */
+	}
+	if (ok) {
+		p->p_size = PGCL + p->p_dsize + p->p_ssize;
+		sureg(p);
+		return(1);
+	}
+	sureg(p);		/* the data piece may have moved */
+	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
+	a = xgrow ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
+	if (a == 0) {
+		if (--n < 0)
+			return(0);
+		sleep((caddr_t)&lbolt, PSWP+1);
+		goto loop;
+	}
+	xgrow = 1;
+	if (savu(u.u_ssav)) {
+		xgrow = 0;
+		sureg(u.u_procp);
+		return(1);
+	}
+	p = u.u_procp;
+	xswap(p, 1, a);
+	p->p_dsize = nd;
+	p->p_ssize = ns;
+	p->p_size = PGCL + nd + ns;
+	p->p_flag |= SSWAP;
+	qswtch();
+}
+#endif
 
 /*
  * Change the size of the data+stack regions of the process.

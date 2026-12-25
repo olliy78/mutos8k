@@ -72,7 +72,12 @@ main()
 	 * set up system process
 	 */
 
+#ifdef EM1024
+	proc[0].p_addr = UCLICK0;	/* plan 68 M2: its u page (mapinit.s), no data and no stack piece */
+	u.u_stkb = 256;
+#else
 	proc[0].p_addr = 0;	/* MUTOS: V7 ka6->r[0] */
+#endif
 	proc[0].p_size = 0;	/* MUTOS: V7 USIZE */
 	proc[0].p_stat = SRUN;
 	proc[0].p_flag |= SLOAD|SSYS;
@@ -109,6 +114,10 @@ main()
 		expand(USIZE + (int)btoc(szicode));	/* empty stub, left out with -DPLUSCFG (plan 62 O2) */
 #endif
 		estabur((unsigned)0, btoc(szicode), (unsigned)0, 0, RO);
+#ifdef EM1024
+		expand(PGUP(btoc(szicode)), 0);		/* plan 68 M2: init runs in one data page, without stack */
+		u.u_dsize = btoc(szicode);
+#endif
 		copyout((caddr_t)icode, (caddr_t)0, szicode);
 		/*
 		 * Return goes to loc. 0 of user init

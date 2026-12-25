@@ -323,9 +323,32 @@ register struct inode *ip;
 #ifndef PLUSCFG
 		xfree();
 #endif
+#ifdef EM1024
+		/*
+		 * plan 68 M2 (V7: expand(USIZE), expand(i)): drop the old pieces, then take the new ones (cleared).  The stack
+		 * piece gets one page for the arguments and one below with the warning bit; without room for an invalid page
+		 * between it and the data the image is one flat piece.
+		 */
+		u.u_segw = 0;
+		u.u_dsize = 0;
+		u.u_ssize = 0;
+		u.u_stkb = 256;
+		expand(0, 0);
+		i = PGUP(btoc(nargc + ns + NBPW)) + PGCL;
+		if (PGUP(ds) + i + PGCL > 256 ? expand(256, 0) == 0 : expand(PGUP(ds), i) == 0) {
+			/* the old image is gone: the process cannot go on */
+			printf("exec: out of memory, pid %d\n", u.u_procp->p_pid);
+			psignal(u.u_procp, SIGKIL);
+			u.u_error = ENOMEM;
+			goto bad;
+		}
+		u.u_ssize = u.u_procp->p_ssize;
+		u.u_stkb = u.u_procp->p_dsize == 256 ? 0 : 256 - u.u_ssize;
+#else
 		/* MUTOS: no expand(); the whole 256-click segment of the process is cleared (V7: i = USIZE+ds+ss; expand(i)) */
 		for (i = 0x100; --i >= 0; )
 			clearseg(u.u_procp->p_addr + i);
+#endif
 #ifndef PLUSCFG
 		xalloc(ip);	/* xfree/xalloc: no shared text, left out with -DPLUSCFG (plan 62 O2) */
 #endif
@@ -370,7 +393,9 @@ register struct inode *ip;
 	}
 	u.u_tsize = ts;
 	u.u_dsize = ds;
+#ifndef EM1024		/* plan 68 M2: u_ssize is the size of the stack piece, entered above */
 	u.u_ssize = ss;
+#endif
 	u.u_sep = sep;
 	estabur(ts, ds, ss, sep, 2);
 bad:
@@ -466,7 +491,15 @@ exit(rv)
 #ifndef PLUSCFG
 	xfree();	/* no shared text (plan 62 O2) */
 #endif
+#ifdef EM1024
+	mfree(coremap, PGCL, p->p_addr);	/* plan 68 M2: the three pieces; the zombie fields below overlay p_addr.. */
+	if (p->p_dsize)
+		mfree(coremap, p->p_dsize, p->p_daddr);
+	if (p->p_ssize)
+		mfree(coremap, p->p_ssize, p->p_saddr);
+#else
 	mfree(coremap, p->p_size, p->p_addr);
+#endif
 	p->p_stat = SZOMB;
 	((struct xproc *)p)->xp_xstat = rv;
 	((struct xproc *)p)->xp_utime = u.u_cutime + u.u_utime;
@@ -541,6 +574,10 @@ loop:
 	u.u_error = ECHILD;
 }
 
+#ifdef EM1024
+extern struct user *uwin();
+#endif
+
 /*
  * fork system call.
  */
@@ -555,8 +592,12 @@ fork()
 	 * core image, thus reducing chances of running out
 	 * MUTOS: the size of the actual image (data part, the user area, the used stack) instead of ctod(MAXMEM)
 	 */
+#ifdef EM1024
+	size = swblks(uwin(u.u_procp->p_addr >> 4));	/* plan 68 M2: exactly what xswap() takes in newproc() */
+#else
 	size = ctod2(u.u_dsize) + 2;
 	size += ctod2(0x100 - ((unsigned)u.u_ar0[8] >> 8));
+#endif
 	a = malloc(swapmap, size);
 	if (a == 0) {
 		u.u_error = ENOMEM;
@@ -629,10 +670,35 @@ sbreak()
 #endif
 	n = btoc(*u.u_ap);
 	d = n - u.u_dsize;
+#ifdef EM1024
+	/*
+	 * plan 68 M2: the data piece follows the break.  Without an invalid page left between data and stack the process
+	 * becomes one flat image (and stays it until the next exec).
+	 */
+	if (u.u_procp->p_dsize != 256 || u.u_procp->p_ssize != 0) {
+		if (u.u_procp->p_ssize && PGUP(n) + u.u_procp->p_ssize + PGCL > 256) {
+			if (expand(256, 0) == 0) {
+				u.u_error = ENOMEM;
+				return;
+			}
+			u.u_ssize = 0;
+			u.u_stkb = 0;
+		} else if (expand(PGUP(n), u.u_procp->p_ssize) == 0) {
+			u.u_error = ENOMEM;
+			return;
+		}
+	}
+	if (d > 0) {
+		a = u.u_procp->p_daddr + u.u_dsize;
+		while (d--)
+			clearseg(a++);
+	}
+#else
 	if (d > 0) {
 		a = u.u_procp->p_addr + n;
 		while (d--)
 			clearseg(--a);
 	}
+#endif
 	u.u_dsize = n;
 }

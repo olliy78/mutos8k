@@ -80,21 +80,25 @@
  * C uses USLBAS, low.s the symbol _uslot of abs.s, which tools/plus/seg0karte.py makes from this value.
  * KREGV_UB: spoiled kernel of the regression set (gastbau.py --var uslbas, EM256 only), the slots at D400.
  *
- * plan 68 M1, EM1024: no slots.  The mapper shows the running process as segment USEG (instructions and data) and its u page
- * as page F of segment 0 (u stays at FC00).  The u area of the process with core segment s (0 = process 0) is the last 1 KB of
- * the physical 4 KB page UPAGE0 + s (segment 14); UCLICK(s) is its core address in clicks.  UWIN is a page of segment 0 the
- * kernel uses as a window on the u page of another process (uwin(s), probe/mapinit.s).  Process segments are 1..NSLOT-1.
- * The routines that depend on this are those of probe/mapinit.s: resume, copyseg and clearseg are replaced by name.
+ * plan 68 M1/M2, EM1024: no slots and no fixed process segments.  The mapper shows the running process as segment USEG
+ * and its u page as page F of segment 0 (u stays at FC00).  Memory is handed out from coremap in whole 4 KB pages
+ * (PGCL clicks): per process a u page (the u area in its last 1 KB, the mapper prototype at its start), a data piece
+ * (text + data + bss) and a stack piece (slp.c, doc/em1024.md).  UWIN is a page of segment 0 the kernel uses as a window on
+ * the u page of another process (uwin(page), asm/mapinit.s); resume, copyseg and clearseg are replaced by name.
  */
 #ifdef EM1024
-#define	NSLOT	14		/* segments 1..13 for processes; 14 holds the u pages, 15 the kernel text */
-#define	UPAGE0	0xE0
+#define	PGCL	16		/* clicks per mapper page */
+#define	PGUP(c)	(((c) + 15) & ~15)	/* clicks rounded up to whole pages */
+#define	UCLOFF	12		/* click of the u area inside the u page */
+#define	UCLICK0	0x0E00		/* u page of process 0: segment 14, page 0 (mapinit.s) */
+#define	CMAPSIZ	120		/* entries of coremap, more than the holes 230 pages can have */
+#define	SMAPSIZ	60		/* entries of swapmap */
 #define	UWIN	0xD000
-#define	UCLICK(s)	((UPAGE0 + (s)) * 16 + 12)
 #define	USEG	0x0100
 #define	resume	mresume
 #define	copyseg	mcopyseg
 #define	clearseg	mclrseg
+#define	NSLOT	14		/* only for the resume of low.s, which this kernel does not call */
 #else
 #define	NSLOT	4
 #endif

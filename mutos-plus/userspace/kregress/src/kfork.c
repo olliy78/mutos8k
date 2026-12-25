@@ -1,6 +1,7 @@
 /* kfork.c -- Plan 60 R2, group PROC: fork up to the limits.  Root is limited by the process table (NPROC 30) or by free
  * swap space (fork reserves swap for the image first, ENOMEM); a non-root user additionally by MAXUPRC (15, sys1.c:
- * u_uid != 0 && (table full || count > MAXUPRC)).  On the original kernel the swap limit comes first (measured 12
+ * u_uid != 0 && (table full || count > MAXUPRC)).  A kernel that hands out memory as it is used (plan 68 M2, NPROC 50)
+ * runs into the process table.  On the original kernel the swap limit comes first (measured 12
  * children as root, 11 as user: ENOMEM, not EAGAIN), so NPROC/MAXUPRC themselves are not reached.
  *
  * Children block in read() on a pipe and leave when the parent closes the write end; the parent reaps all of them and
@@ -85,7 +86,7 @@ char **argv;
 	nroot = n;
 	eroot = e;
 	chk("fork_root_limit", e == 11 || e == 12, 1);
-	chk("fork_root_count", n >= 5 && n < 30, 1);
+	chk("fork_root_count", n >= 5 && n < 50, 1);	/* 50 = NPROC of the largest kernel */
 	good = drain(p[1], n);
 	chk("fork_root_reaped", good, n);
 	close(p[0]);

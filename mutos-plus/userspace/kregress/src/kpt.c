@@ -54,10 +54,14 @@ int b;
 	pstr("\n");
 }
 
+/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: hogs are started until the traced child is out */
+int ballast;			/* each hog takes this much more */
+int psize = 28;			/* size of struct proc */
+
 nslot()
 {
 	unsigned w, p;
-	int t[3], f;
+	int t[10], f;
 
 	f = open("/dev/kmem", 0);
 	lseek(f, (long)0x23C, 0);
@@ -70,7 +74,18 @@ nslot()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
+	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+		ballast = 4096;
+		psize = t[9];
+		return (40 - HOGS + 4);
+	}
+	if (t[0] == 1 || t[0] == 2)
+		return (t[2]);
+	if (t[0] != 0) {
+		write(1, "export?\n", 8);
+		exit(1);
+	}
+	return (4);
 }
 
 /* wait for the stop of the traced child -> the signal, -1 if it did something else */
@@ -86,23 +101,30 @@ int pid;
 }
 
 /* push the stopped child out of memory: more busy processes than segments */
-press()
+press(out)
+int out;
 {
 	register int i, j;
-	int n, st, go[2], pid[20], w;
+	int n, st, go[2], pid[40], w;
 	char c, *p;
 
 	n = HOGS + nslot() - 4;
 	pipe(go);
-	for (i = 0; i < n; i++)
+	for (i = 0; i < n; i++) {
 		if ((pid[i] = fork()) == 0) {
 			close(go[1]);
-			p = sbrk(2000);
+			p = sbrk(2000 + ballast);
 			for (j = 0; j < 2000; j++)
 				p[j] = 0125;
 			read(go[0], &c, 1);
 			exit(0);
 		}
+		if (ballast) {
+			sleep(1);
+			if (isout(out))
+				n = i + 1;
+		}
+	}
 	sleep(4);
 	close(go[1]);
 	close(go[0]);
@@ -136,7 +158,7 @@ int pid;
 	}
 	r = 0;
 	for (i = 0; i < np; i++) {
-		lseek(f, (long)(unsigned)(tab + i * 28), 0);
+		lseek(f, (long)(unsigned)(tab + i * psize), 0);
 		read(f, pr, 28);
 		if (pr[0] && ((pr[12] & 0377) << 8 | pr[13] & 0377) == pid)
 			r = (pr[1] & 1) == 0;
@@ -183,7 +205,7 @@ kid()
 	say("stop", stopped(pid) != SIGTRC);
 	say("peek_data", ptrace(RDATA, pid, &dval, 0) != 0x1357);
 	say("peek_text", ptrace(RITEXT, pid, (int *)child, 0) != *(int *)child);
-	press();
+	press(pid);
 	say("swapped", !isout(pid));
 	/* the child is out: every access has to bring it in again */
 	say("peek_swapped", ptrace(RDATA, pid, &bval[199], 0) != 199 * 3);
@@ -207,7 +229,7 @@ kid()
 	say("u_protect", ptrace(WUAREA, pid, 0, 1) != -1 || errno != 5);
 	say("bad_req", ptrace(77, pid, 0, 0) != -1 || errno != 5);
 	say("no_child", ptrace(RDATA, 1, 0, 0) != -1 || errno != 3);
-	press();
+	press(pid);
 	ptrace(WDATA, pid, &dval, 0x1111);
 	say("poke_data", errno != 0 || ptrace(RDATA, pid, &dval, 0) != 0x1111);
 	ptrace(WTEXT, pid, tval, 0x2222);
@@ -216,7 +238,7 @@ kid()
 	ptrace(WDATA, pid, sval, 0x4444);
 	ptrace(WDATA, pid, &bval[100], 0x5555);
 	say("parent_own", dval != 0x1357 || tval[0] != 0x2468);
-	press();
+	press(pid);
 	ptrace(CONT, pid, 1, 0);
 	wait(&i);
 	say("cont", i >> 8 == 40 ? 0 : i);
@@ -232,7 +254,7 @@ killed()
 		exit(0);
 	}
 	say("stop_int", stopped(pid) != SIGINT);
-	press();
+	press(pid);
 	ptrace(KILL_, pid, 0, 0);
 	say("kill", wait(&st) != pid || (st & 0177) != SIGINT);
 }

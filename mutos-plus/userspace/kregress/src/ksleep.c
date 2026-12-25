@@ -57,10 +57,18 @@ int n;
 	read(kfd, b, n);
 }
 
+/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: hogs are started until two of them are swapped out
+ * (the swap space holds only 244 blocks) */
+#define MAXHOG	40
+
+int ballast;			/* export version 3: each hog takes this much more */
+int psize = 28;			/* size of struct proc */
+int hid[MAXHOG];
+
 nslot()
 {
 	unsigned w, p;
-	int t[3];
+	int t[10];
 
 	kfd = open("/dev/kmem", 0);
 	kread(0x23C, (char *)&w, 2);
@@ -69,7 +77,18 @@ nslot()
 	if (p != 0)
 		kread(p, (char *)t, sizeof t);
 	close(kfd);
-	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
+	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+		ballast = 4096;
+		psize = t[9];
+		return (MAXHOG - HOGS + 4);
+	}
+	if (t[0] == 1 || t[0] == 2)
+		return (t[2]);
+	if (t[0] != 0) {
+		write(1, "export?\n", 8);
+		exit(1);
+	}
+	return (4);
 }
 
 hsig(s)
@@ -180,8 +199,9 @@ int k;
 	exit(r);
 }
 
-/* number of sleepers that are swapped out */
-nout()
+/* number of the n processes l[] that are swapped out */
+nout(l, n)
+int *l;
 {
 	unsigned w, tab, p;
 	char pr[28];
@@ -199,10 +219,10 @@ nout()
 	}
 	r = 0;
 	for (i = 0; i < np; i++) {
-		kread(tab + i * 28, pr, 28);
+		kread(tab + i * psize, pr, 28);
 		pid = (pr[12] & 0377) << 8 | pr[13] & 0377;
-		for (k = 0; k < KINDS; k++)
-			if (pr[0] && kid[k] == pid && (pr[1] & 1) == 0)
+		for (k = 0; k < n; k++)
+			if (pr[0] && l[k] == pid && (pr[1] & 1) == 0)
 				r++;
 	}
 	close(kfd);
@@ -217,7 +237,7 @@ int *go;
 	char c;
 
 	close(go[1]);
-	heap = sbrk(NHEAP);
+	heap = sbrk(NHEAP + ballast);
 	for (j = 0; j < 8; j++) {
 		fillh(100 + j);
 		sleep(1);
@@ -248,12 +268,19 @@ main()
 	}
 	sleep(3);
 	pipe(go);
-	for (i = 0; i < nh; i++)
-		if (fork() == 0)
+	for (i = 0; i < nh; i++) {
+		if ((pid = fork()) == 0)
 			hog(go);
+		if (ballast) {
+			hid[i] = pid;
+			sleep(1);
+			if (nout(hid, i + 1) >= 2)
+				break;
+		}
+	}
 	close(go[0]);
 	sleep(10);
-	say("swapped", nout() == 0);
+	say("swapped", nout(kid, KINDS) == 0);
 	/* wake them, the last one first */
 	kill(kid[4], SIGTERM);
 	kill(kid[3], SIGTERM);

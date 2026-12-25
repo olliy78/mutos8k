@@ -38,6 +38,10 @@ G
 _uwin	L
 G
 _memwin	L
+G
+_mload	L
+G
+_segtrap	L
 G	_mapinit	PR
 E
 _mapinit:
@@ -84,6 +88,13 @@ miok:
 	sll	r11,#11
 	ld	r12,r8
 	srl	r12,#1
+! plan 68 M2: the segment trap gets its own entry (PSA entry 20h, PC word at 26h).  The address of trapent found there goes !
+! into the jp of _segtrap (trapent is local to low.s); both before the text is copied !
+! and before the switch to segmented mode (there a direct address is a segmented one) !
+	ld	r0,%0026
+	ld	stjump+2,r0
+	ld	r0,#_segtrap
+	ld	%0026,r0
 	ldctl	r10,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
@@ -209,11 +220,11 @@ mimsg2:
 	BV %68;BV %61;BV %6C;BV %74;BV %0A;BV %00
 end _mapinit
 ! ------------------------------------------------------------------------------------------------------------------ !
-! plan 68 M1.  All routines write the table window with FCW %C000 (segmented, interrupts off) and register pairs. !
-! mresume(addr, save): resume() of low.s.  addr = core address of the new process (segment << 8), save = label in its u. !
-! First the user segment 1 (I and D) is loaded from the process (the prototype is the segment, pages in order; process 0: !
-! invalid), then the data entry (0, F) is switched to the u page of the new segment: from that instruction on the stack !
-! is the one of the new process, no stack access until the registers of the save area are loaded. !
+! plan 68 M1/M2.  All routines write the table window with FCW %C000 (segmented, interrupts off) and register pairs. !
+! mresume(addr, save): resume() of low.s.  addr = core address of the u page of the new process, save = label in its u.  First !
+! the data entry (0, F) is switched to that page: from that instruction on the stack is the one of the new process, no stack !
+! access until the registers of the save area are loaded.  Then segment 1 is loaded from the mapper words the u page holds !
+! at F000 (16 for data, 16 for instruction fetches; sureg() in ureg.c). !
 G	_mresume	PR
 E
 _mresume:
@@ -223,36 +234,105 @@ _mresume:
 	ldctl	r0,fcw
 	ld	r1,#%C000
 	ldctl	fcw,r1
-	ld	r4,r8
-	sll	r4,#4
-	inc	r4,#3
-	ld	r5,#%0100
-	test	r8
-	jr	ne,mruser
+	ld	r1,r8
+	sll	r1,#4
+	inc	r1,#3
+	ld	r2,#%4000
+	ld	r3,#%F000
+	ld	@r2,r1
 	clr	r4
-	clr	r5
-mruser:
+	ld	r5,#%F000
 	ld	r2,#%4100
 	clr	r3
 	ld	r1,#%0010
-mrpage:
-	ld	@r2,r4
-	add	r3,#%0800
-	ld	@r2,r4
-	add	r3,#%0800
-	add	r4,r5
-	djnz	r1,mrpage
-	ld	r6,#%E003
-	add	r6,r8
-	ld	r2,#%4000
-	ld	r3,#%F000
+mrdata:
+	ld	r6,@r4
 	ld	@r2,r6
+	inc	r5,#2
+	add	r3,#%1000
+	djnz	r1,mrdata
+	ld	r3,#%0800
+	ld	r1,#%0010
+mrtext:
+	ld	r6,@r4
+	ld	@r2,r6
+	inc	r5,#2
+	add	r3,#%1000
+	djnz	r1,mrtext
 	ldctl	fcw,r0
 	ldm	r7,@r9,#9
 	call	_spl0
 	ldk	r2,#1
 	jp	@r7
 end _mresume
+! mload(): segment 1 from the mapper words of the current u page (sureg) !
+G	_mload	PR
+E
+_mload:
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	clr	r4
+	ld	r5,#%F000
+	ld	r2,#%4100
+	clr	r3
+	ld	r1,#%0010
+mldata:
+	ld	r6,@r4
+	ld	@r2,r6
+	inc	r5,#2
+	add	r3,#%1000
+	djnz	r1,mldata
+	ld	r3,#%0800
+	ld	r1,#%0010
+mltext:
+	ld	r6,@r4
+	ld	@r2,r6
+	inc	r5,#2
+	add	r3,#%1000
+	djnz	r1,mltext
+	ldctl	fcw,r0
+	ret
+end _mload
+! ------------------------------------------------------------------------------------------------------------------ !
+! plan 68 M2: segment trap.  SIN from any port reads the fault word: low byte segment and A15..A12, bit 9 read, bit 11 !
+! valid, bit 12 writable, bit 13 warning of the entry.  Violation (not valid, or write without W): the access is suppressed, !
+! and trapent makes SIGSEG (user) or takes the fault exit (copyin, fubyte ..).  Warning (the lowest stack page): the access !
+! is done; u.u_segw (0FC56h) notes the page.  From user mode trap() grows the stack at once, from system mode (copyout on !
+! the stack) the instruction just goes on and trap() grows at the end of the system call.  trapent takes the kind of the !
+! trap from the flags: FCW 4024h as in the PSA. !
+G	_segtrap	PR
+E
+_segtrap:
+	pushl	@r15,rr0
+	WV	%3B05;WV %0000
+	bit	r0,#11
+	jr	eq,stviol
+	bit	r0,#9
+	jr	ne,stwarn
+	bit	r0,#12
+	jr	ne,stwarn
+stviol:
+	bit	%0006(r15),#14
+	jr	ne,stgo
+	clr	%FC56
+	jr	stgo
+stwarn:
+	ld	r1,r0
+	and	r1,#%000F
+	add	r1,#%0010
+	ld	%FC56,r1
+	bit	%0006(r15),#14
+	jr	eq,stgo
+	popl	rr0,@r15
+	iret
+stgo:
+	ld	r0,#%4024
+	ldctl	fcw,r0
+	popl	rr0,@r15
+stjump:
+	jp	stjump
+end _segtrap
 ! mcopyseg(src, dst): 256 bytes from click src to click dst (physical), through the windows segment 3 and 4 !
 G	_mcopyse	PR
 E
@@ -322,13 +402,13 @@ _mclrseg:
 	ldctl	fcw,r0
 	ret
 end _mclrseg
-! uwin(s): page D of segment 0 shows the u page of segment s; returns the address of the u area in it (%DC00) !
+! uwin(pg): page D of segment 0 shows the u page in physical page pg; returns the address of the u area in it (%DC00) !
 G	_uwin	PR
 E
 _uwin:
 	ld	r1,%0002(r15)
 	sll	r1,#8
-	add	r1,#%E003
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3

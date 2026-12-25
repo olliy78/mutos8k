@@ -42,8 +42,39 @@
  */
 #ifdef EM1024
 extern struct user *uwin();
-#endif
 
+/*
+ * plan 68 M2: only the used parts go out (swimage in bio.c), ff frees the three pieces with the sizes they have now.
+ * os: swap block that expand() has already taken for the image (swblks() of it), 0: take one here.
+ */
+xswap(p, ff, os)
+register struct proc *p;
+{
+	register a, t;
+
+	t = swblks(uwin(p->p_addr >> 4));	/* u area of p through the window; no sleep before this value is used */
+	a = os;
+	if(a == 0 && (a = malloc(swapmap, t)) == NULL)
+		panic("out of swap space");
+	p->p_flag |= SLOCK;
+	kcnt[KC_SWOUT] += 1;
+	swimage(p, a, p->p_addr, B_WRITE);
+	if(ff) {
+		mfree(coremap, PGCL, p->p_addr);
+		if (p->p_dsize)
+			mfree(coremap, p->p_dsize, p->p_daddr);
+		if (p->p_ssize)
+			mfree(coremap, p->p_ssize, p->p_saddr);
+	}
+	p->p_addr = a;
+	p->p_flag &= ~(SLOAD|SLOCK);
+	p->p_time = 0;
+	if(runout) {
+		runout = 0;
+		wakeup((caddr_t)&runout);
+	}
+}
+#else
 /* KERNEL 562C */
 xswap(p, ff, os)
 register struct proc *p;
@@ -54,12 +85,8 @@ register os;
 
 	if(os == 0)
 		os = p->p_size;
-#ifdef EM1024
-	up = uwin(p->p_addr >> 8);	/* user area of p through the window (plan 68 M1); no sleep before the last access */
-#else
 	t = p->p_addr << 2;
 	up = (struct user *)(t + USLBAS);	/* user area of p: segment base USLBAS + 1 KB per user area */
-#endif
 	t = up->u_dsize;
 	t = ctodu(t) + 2;
 	a = (int)up->u_ar0;
@@ -74,9 +101,6 @@ register os;
 #ifndef PLUSCFG
 	xccdec(p->p_textp);	/* mutos-plus: empty stub, no shared text (plan 62 O2) */
 #endif
-#ifdef EM1024
-	kcnt[KC_SWOUT] += 1;
-#endif
 	swap(a, p->p_addr, 0x104, B_WRITE, up);	/* V7: swap(a, p->p_addr, os, B_WRITE) */
 	if(ff)
 		mfree(coremap, os, p->p_addr);
@@ -88,6 +112,7 @@ register os;
 		wakeup((caddr_t)&runout);
 	}
 }
+#endif
 
 /*
  * mutos-plus (plan 62 O2), only with -DPLUSCFG: everything below is left out.  MUTOS has no shared text table (p_textp stays NULL for

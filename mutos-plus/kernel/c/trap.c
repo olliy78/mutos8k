@@ -162,6 +162,10 @@ register unsigned ident;
 #endif
 		/* plan 68 M1 (EM1024): a violation in user mode is SIGSEG and nothing else (backup is sigret, it would load PC and FCW
 		 * from the user stack before the signal) */
+#ifdef EM1024
+		if (u.u_segw)		/* plan 68 M2: a warning only (mapinit.s), the stack grows behind "out" */
+			goto out;
+#endif
 #else
 		a = sp;
 		if (backup(u.u_ar0) == 0)
@@ -212,6 +216,14 @@ register unsigned ident;
 	}
 	psignal(u.u_procp, i);
 out:
+#ifdef EM1024
+	/* plan 68 M2: the warning page of the stack was touched, by the program or by the kernel (copyout) */
+	if (u.u_segw) {
+		i = u.u_segw & 15;
+		u.u_segw = 0;
+		grow(i);
+	}
+#endif
 	if (issig())
 		psig();
 	curpri = setpri(u.u_procp);
