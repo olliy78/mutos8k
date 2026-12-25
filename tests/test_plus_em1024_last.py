@@ -6,13 +6,13 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
           test_programm_cache_fertige_programme  hdrun.programm_cache() with programs that are checked in ready built
   guest   test_gast_voll[floppy,hd]    13 processes in segments 1..13 without swapping, then more: swapped out of and into 4..13
           test_gast_voll_kaputt        control: one word of one child is spoiled, the same program must report it
-          test_gast_voll_gegenprobe    controls: --var slot4 (four u pages) and --var swapseg (swap() sends segment n to n & 3)
+          test_gast_voll_gegenprobe    control: --var swapseg (swap() sends segment n to n & 3)
           test_gast_hoch[floppy,hd]    fork, pipes and raw I/O of processes in the segments 4..13
           test_gast_hoch_kaputt        control: one byte of the pipe stream is spoiled
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
           test_gast_f9[em1024,f9]      fault F9 (swapped out during exec): the kernel is right, --var f9 is not
           test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p7
-Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|slot4|swapseg|
+Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|swapseg|
 physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
 is plus-p7 since plan 68 F1 (E810): $K1520_PLUS_KERNEL_P7 or mutos-plus/disks/gebaut/mutos_1216.plus-p7.
 """
@@ -42,6 +42,7 @@ KOPF = r"""#include <stdio.h>
 long lseek();
 int kfd;		/* /dev/kmem */
 unsigned proct, cnt;	/* proc[], kcnt[] */
+int psize;			/* size of struct proc */
 int nproc;
 
 kread(a, b, n)
@@ -54,7 +55,7 @@ char *b;
 
 kopen()
 {
-	unsigned w, tab, t[9];
+	unsigned w, tab, t[11];
 
 	kfd = open("/dev/kmem", 0);
 	kread(0x23C, (char *)&w, 2);
@@ -64,7 +65,12 @@ kopen()
 		printf("no export table\n");
 		exit(1);
 	}
-	kread(tab, (char *)t, 18);
+	kread(tab, (char *)t, 22);
+	if (t[0] != 3) {
+		printf("export %d\n", t[0]);
+		exit(1);
+	}
+	psize = t[9];
 	nproc = t[3];
 	cnt = t[8];
 }
@@ -77,24 +83,47 @@ long zaehl(n)
 	return(z);
 }
 
-/* segment of the process pid when it is in core, else 0; *m collects the occupied segments */
+/* plan 68 M2: a process has a u page, a data piece and a stack piece (p_addr, p_daddr/p_dsize at 1CH, p_saddr/p_ssize at
+   20H); -> the segments they touch */
+unsigned stueck(a, n)
+unsigned a, n;
+{
+	unsigned m;
+	int s;
+
+	m = 0;
+	if (n)
+		for (s = a >> 8; s <= (a + n - 1) >> 8; s++)
+			m |= 1 << s;
+	return(m);
+}
+
+unsigned segs(pr)
+char *pr;
+{
+	unsigned *w;
+
+	w = (unsigned *)pr;
+	return(stueck(w[8], 16) | stueck(w[14], w[15]) | stueck(w[16], w[17]));
+}
+
+/* segment of the data of the process pid when it is in core, else 0; *m collects the occupied segments */
 segvon(pid, m)
 unsigned *m;
 {
-	int i, s, r;
-	char pr[28];
+	int i, r;
+	int w[18];
+	char *pr;
 
+	pr = (char *)w;
 	r = 0;
 	for (i = 0; i < nproc; i++) {
-		kread(proct + i * 28, pr, 28);
-		if (pr[0] == 0 || (pr[1] & 1) == 0)
+		kread(proct + i * psize, pr, psize);
+		if (pr[0] == 0 || (pr[1] & 1) == 0 || w[9] == 0)	/* free, swapped, process 0 */
 			continue;
-		s = pr[16] & 0377;
-		if (s == 0)
-			continue;
-		*m |= 1 << s;
+		*m |= segs(pr);
 		if (((pr[12] & 0377) << 8 | pr[13] & 0377) == pid)
-			r = s;
+			r = (unsigned)w[14] >> 8;
 	}
 	return(r);
 }
@@ -210,24 +239,25 @@ neu(von)
 	read(rep[0], &c, 1);
 }
 
-char tafel[50 * 28];	/* proc[] in one read: one read per child would take minutes under load */
+int tafel[50 * 18];	/* proc[] in one read: one read per child would take minutes under load */
 
 schau()
 {
 	register char *pr;
-	register int i, s;
+	register int i;
+	unsigned s;
 	int k, pid;
 
-	kread(proct, tafel, nproc * 28);
-	for (i = 0, pr = tafel; i < nproc; i++, pr += 28) {
-		s = pr[16] & 0377;
-		if (pr[0] == 0 || (pr[1] & 1) == 0 || s == 0)
+	kread(proct, (char *)tafel, nproc * psize);
+	for (i = 0, pr = (char *)tafel; i < nproc; i++, pr += psize) {
+		if (pr[0] == 0 || (pr[1] & 1) == 0 || ((int *)pr)[9] == 0)
 			continue;
-		alle |= 1 << s;
+		s = segs(pr);
+		alle |= s;
 		pid = (pr[12] & 0377) << 8 | pr[13] & 0377;
 		for (k = 0; k < nkid; k++)
 			if (kid[k] == pid)
-				kinder |= 1 << s;
+				kinder |= s;
 	}
 }
 
@@ -567,7 +597,7 @@ def test_gast_voll_kaputt(tmp_path):
 
 
 @gast
-@pytest.mark.parametrize("var", ["slot4", "swapseg"])
+@pytest.mark.parametrize("var", ["swapseg"])
 def test_gast_voll_gegenprobe(tmp_path, var):
     _need()
     _, wort, extra = ORTE["hd"]

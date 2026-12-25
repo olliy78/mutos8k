@@ -32,6 +32,15 @@
 extern int usegm;
 extern int maxmem;
 
+#ifdef EM1024
+/* the head of the export table of conf.c, its full form is there */
+extern struct cfem {
+	int	ce_ver;
+	unsigned ce_uslb;
+	int	ce_npage;
+} cf_em;
+#endif
+
 /*
  * Machine-dependent startup code
  *
@@ -47,16 +56,29 @@ startup()
 	register unsigned c;
 #ifndef EM1024
 	register char t;	/* char: the kernel loads t into r3 before the compare with the fubyte() result */
+#else
+	register i;
+	int textpg;
+	extern char etext[];
 #endif
 
 	mchinit();
 #ifdef EM1024
-	/* plan 68 M1: segments 1..13; clearseg works on physical memory, the mapper of the running process is set by resume */
-	for (c = 0x100; c < NSLOT << 8; c++) {
-		clearseg(c);
-		maxmem++;
-		mfree(coremap, 1, c);
+	/*
+	 * plan 68 M2: all 4 KB pages of segments 1..15 except the u page of process 0 and the kernel text in segment 15
+	 * go into coremap (clicks).  The mapper words of process 0 are zero.
+	 */
+	textpg = ((unsigned)etext + 0x0FFF) >> 12;
+	clearseg(UCLICK0);
+	for (c = 0x100; c < 0x1000; c += PGCL) {
+		if (c == UCLICK0 || (c >= 0x0F00 && ((c >> 4) & 15) < textpg))
+			continue;
+		for (i = 0; i < PGCL; i++)
+			clearseg(c + i);
+		maxmem += PGCL;
+		mfree(coremap, PGCL, c);
 	}
+	cf_em.ce_npage = maxmem / PGCL;
 #else
 	c = 0xFCFF;
 	c >>= 8;
@@ -89,8 +111,10 @@ startup()
 #else
 	usegm = 0;
 #endif
+#ifndef EM1024
 	if (maxmem > 256)
 		maxmem = 256;
+#endif
 #ifdef PLUSCFG
 	swapcfg();	/* mutos-plus (plan 54a 7): swplo/nswap by the format of the root disk (rk.c) */
 #endif
@@ -143,10 +167,21 @@ sendsig(p, n)
 #ifndef PLUSCFG
 	grow(sp);	/* mutos-plus: grow() only returns 0, the result is not used (plan 62 O2) */
 #endif
+#ifdef EM1024
+	/* plan 68 M2 (V7: grow(n)); a frame that cannot be written (stack into the data) ends the process */
+	grow((unsigned)sp >> 12);
+	if (suword(sp+6, u.u_ar0[12]) || suword(sp+4, u.u_ar0[11]) || suword(sp+2, u.u_ar0[10]) || suword(sp, u.u_ar0[-1])) {
+		n = SIGSEG;
+		if (core())
+			n += 0200;
+		exit(n);
+	}
+#else
 	suword(sp+6, u.u_ar0[12]);
 	suword(sp+4, u.u_ar0[11]);
 	suword(sp+2, u.u_ar0[10]);
 	suword(sp, u.u_ar0[-1]);
+#endif
 	u.u_ar0[8] = sp;
 	u.u_ar0[12] = p;
 }

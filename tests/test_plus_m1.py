@@ -33,16 +33,14 @@ from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_em1024 import EM, _kern, _lauf, mapper_soll  # noqa: E402
 
 gast = pytest.mark.gast
-UPAGE0 = seg0karte.param("UPAGE0", "em1024")
-NSLOT = seg0karte.param("NSLOT", "em1024")
+UCLICK0 = seg0karte.param("UCLICK0", "em1024")
 
 
 # ---------------------------------------------------------------------------------------------------------------- host
 
 def test_parameter():
-    assert (NSLOT, UPAGE0, seg0karte.param("UWIN", "em1024")) == (14, 0xE0, 0xD000)
-    # the u pages of segments 0..NSLOT-1 fit into segment 14, which is no process segment
-    assert UPAGE0 >> 4 == NSLOT and UPAGE0 + NSLOT <= (NSLOT + 1) * 16
+    # plan 68 M2: no fixed process segments any more; the u page of process 0 stays in segment 14, page 0
+    assert (UCLICK0, seg0karte.param("PGCL", "em1024"), seg0karte.param("UWIN", "em1024")) == (0x0E00, 16, 0xD000)
     seg0karte.fenster_pruefen(0xD000)
     with pytest.raises(ValueError, match="window"):
         seg0karte.fenster_pruefen(0xD001)
@@ -247,7 +245,10 @@ main()
 {
 	register fd;
 	int st, p, nul;
+	char *sbrk();
 
+	/* plan 68 M2: page 7 has to be data of the process, else it is the gap between data and stack */
+	sbrk(0x8000 - (unsigned)sbrk(0));
 	fd = open("/etc/passwd", 0);
 	nul = creat("/tmp/efw", 0666);		/* a file: /dev/null does not look at the buffer */
 	aus("read", read(fd, LOCH, 16));
@@ -338,11 +339,13 @@ struct proc {
 	char x[12];
 	int pid, ppid, addr, size;
 	char y[8];
+	unsigned daddr, dsize, saddr, ssize;	/* plan 68 M2 */
 };
 
 mem()
 {
 	int fm, fk, i, v, seg;
+	unsigned upage;
 	unsigned w, ptab;
 	struct proc pr;
 	long adr;
@@ -356,20 +359,22 @@ mem()
 	for (i = 0; i < 50 && seg < 0; i++) {
 		lseek(fk, (long)(ptab + i * sizeof pr), 0);
 		read(fk, (char *)&pr, sizeof pr);
-		if (pr.pid == getpid())
-			seg = (unsigned)pr.addr >> 8;
+		if (pr.pid == getpid()) {
+			seg = 0;
+			upage = pr.addr;
+			adr = (long)pr.daddr << 8;	/* the data piece */
+		}
 	}
 	fm = open("/dev/mem", 2);
-	adr = (long)seg << 16;
 	lseek(fm, adr + (unsigned)&zelle, 0);
 	read(fm, (char *)&v, 2);
-	printf("mem seg %d read %d\n", seg > 0, v);
+	printf("mem seg %d read %d\n", seg == 0, v);
 	v = 4321;
 	lseek(fm, adr + (unsigned)&zelle, 0);
 	write(fm, (char *)&v, 2);
 	printf("mem write %d\n", zelle);
-	/* u_procp (offset 1E) of the own u area: physical u page of the segment, and the kernel's view */
-	lseek(fm, 0xE0C1EL + ((long)seg << 12), 0);
+	/* u_procp (offset 1E) of the own u area: physical u page p_addr, and the kernel's view */
+	lseek(fm, ((long)upage << 8) + 0xC1EL, 0);
 	read(fm, (char *)&w, 2);
 	lseek(fk, 0xFC1EL, 0);		/* a long constant: the int 0xFC1E is negative */
 	read(fk, (char *)&ptab, 2);
@@ -497,7 +502,7 @@ def test_gast_tabelle(tmp_path, monkeypatch):
     zeilen = ["keys r", 'gscreen "login:" 600000000']
     n = 12
     for i in range(n):
-        zeilen += ["g 400000", "dev emmap 0 all", "save %s/s%d.bin em:00000 %d" % (tmp_path, i, 15 * 65536)]
+        zeilen += ["g 400000", "dev emmap 0 all", "save %s/s%d.bin em:00000 %d" % (tmp_path, i, 16 * 65536)]
     haken.write_text("\n".join(zeilen + ["q"]) + "\n")
     monkeypatch.setenv("MUTOS_CPA_HOOK", str(haken))
     # the hook starts a command line of its own: log in and start a busy loop before the snapshots
@@ -509,24 +514,26 @@ def test_gast_tabelle(tmp_path, monkeypatch):
     assert len(tabs) == n, (len(tabs), log[-3000:])
     laufend = []
     for i, tab in enumerate(tabs):
-        s = tab["D", 0, 15][0] - UPAGE0
-        assert 0 <= s < NSLOT, tab["D", 0, 15]
+        upage = tab["D", 0, 15][0]
         with open(tmp_path / ("s%d.bin" % i), "rb") as f:
             em = f.read()
-        procp = struct.unpack_from(">H", em, (UPAGE0 + s) * 0x1000 + 0xC1E)[0]
+        procp = struct.unpack_from(">H", em, upage * 0x1000 + 0xC1E)[0]
         pid, ppid, p_addr = struct.unpack_from(">3H", em, procp + 0xC)
-        if p_addr >> 8 != s:        # newproc(): u.u_procp is the child while the u area is copied to it
-            eltern = [struct.unpack_from(">H", em, q + 0x10)[0] >> 8 for q in range(procp % 28, len(em) // 16, 28)
-                      if struct.unpack_from(">H", em, q + 0xC)[0] == ppid and em[q] and abs(q - procp) < 50 * 28]
-            assert s in eltern, (i, s, pid, ppid, p_addr, eltern)
-        soll = mapper_soll(seiten, s)
+        if p_addr >> 4 != upage:        # newproc(): u.u_procp is the child while the u area is copied to it
+            eltern = [struct.unpack_from(">H", em, q + 0x10)[0] >> 4 for q in range(procp % 36, len(em) // 16, 36)
+                      if struct.unpack_from(">H", em, q + 0xC)[0] == ppid and em[q] and abs(q - procp) < 50 * 36]
+            assert upage in eltern, (i, upage, pid, ppid, p_addr, eltern)
+            procp = [q for q in range(procp % 36, len(em) // 16, 36)
+                     if struct.unpack_from(">H", em, q + 0x10)[0] >> 4 == upage and abs(q - procp) < 50 * 36 and em[q]][0]
+        teile = struct.unpack_from(">4H", em, procp + 0x1C)
+        soll = mapper_soll(seiten, upage, teile)
         # page D of segment 0 is the window of uwin(): 1:1 until the first swap, then some u page
         # the copy windows (page 0 of the data segments 3 and 4) are open while fork() copies: then they show some click
         falsch = {k: (tab[k], soll[k]) for k in soll if tab[k] != soll[k] and k != ("D", 0, 13)
-                  and not (k in (("D", 3, 0), ("D", 4, 0)) and tab[k][1:] == (1, 1, 0) and 16 <= tab[k][0] < UPAGE0 + NSLOT)}
-        assert not falsch, (i, s, sorted(falsch.items())[:10])
-        laufend.append(s)
-    assert any(laufend), laufend                # at least one snapshot with a user process running
+                  and not (k in (("D", 3, 0), ("D", 4, 0)) and tab[k][1:] == (1, 1, 0) and 16 <= tab[k][0] < 256)}
+        assert not falsch, (i, upage, sorted(falsch.items())[:10])
+        laufend.append(upage)
+    assert any(u != UCLICK0 >> 4 for u in laufend), laufend     # at least one snapshot with a user process running
 
 
 def gastbau_textlaenge(lk):

@@ -83,15 +83,27 @@ extern char rkmnt[8];			/* plan 57 F4: block device opens (mount, root) per unit
  */
 #ifdef EM1024
 /*
- * plan 68 M1: a byte of physical memory (/dev/mem) through the copy window, segment 3.  Segment 15 (kernel text) is not
- * reachable, as before; segments above 15 do not exist.  Called at spl7 (the window must stay until the access is done).
+ * plan 68 M1: a byte of physical memory (/dev/mem) through the copy window, segment 3.  The pages of the kernel text in
+ * segment 15 are not reachable; segments above 15 do not exist.  Called at spl7 (the window must stay until the access
+ * is done).
  */
+extern char etext[];
+
+/* is the byte (bn, on) of physical memory readable through /dev/mem? */
+physok(bn, on)
+unsigned bn, on;
+{
+	if (bn < 15)
+		return (1);
+	return (bn == 15 && (on >> 12) >= (((unsigned)etext + 0x0FFF) >> 12));
+}
+
 physrd(bn, on)
 unsigned bn, on;
 {
 	register c;
 
-	if (bn >= 15)
+	if (physok(bn, on) == 0)
 		return (-1);
 	memwin(((bn << 4 | on >> 12) << 8) | 3);
 	usrseg = 0x0300;
@@ -105,7 +117,7 @@ unsigned bn, on;
 {
 	register r;
 
-	if (bn >= 15)
+	if (physok(bn, on) == 0)
 		return (-1);
 	memwin(((bn << 4 | on >> 12) << 8) | 3);
 	usrseg = 0x0300;

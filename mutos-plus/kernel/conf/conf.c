@@ -103,22 +103,25 @@ int *cf_nlist[22] = {				/* 888C */
  * defined behind cf_proctop: the table ps reads (cf_nlist, cf_x8b8, cf_proctop) has to stay in one piece.
  */
 struct cfem {
-	int	ce_ver;			/* 2 (plan 68 M1; 1 = u slots in segment 0 at ce_uslb + segment * 400H) */
-	unsigned ce_uslb;		/* physical click of the u area of segment 0; segment s: 16 * s clicks higher */
-	int	ce_nslot;		/* NSLOT: process segments 0..NSLOT-1 */
+	int	ce_ver;			/* 3 (plan 68 M2; 1 = u slots, 2 = u pages of fixed segments) */
+	unsigned ce_uslb;		/* click of the u area inside the u page p_addr of a process */
+	int	ce_npage;		/* pages (4 KB) handed out from coremap, filled at startup */
 	int	ce_nproc;
 	int	ce_ninod;
 	int	ce_nfile;
 	int	ce_nbuf;
 	int	ce_ncnt;		/* number of counters */
 	long	*ce_cnt;		/* kcnt */
+	int	ce_psize;		/* size of struct proc */
+	char	*ce_cmap;		/* coremap: pairs of size and address in clicks, size 0 ends */
 };
 extern struct cfem cf_em;
+extern char coremap[];
 struct cfem *cf_x8b8[6] = { &cf_em, 0, 0, 0, 0, 0 };
 #else
 int cf_x8b8[6] = { 0, 0, 0, 0, 0, 0 };		/* 88B8 */
 #endif
 struct proc *cf_proctop = (struct proc *)&max_proc;	/* 88C4; ps reads the ADDRESS of max_proc from nlist[28] (a name, not 0x8A8C: it moves with the build) */
 #ifdef EM1024
-struct cfem cf_em = { 2, UCLICK(0), NSLOT, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt };
+struct cfem cf_em = { 3, UCLOFF, 0, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt, sizeof(struct proc), coremap };
 #endif

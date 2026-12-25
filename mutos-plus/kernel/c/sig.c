@@ -26,6 +26,9 @@
 #include "text.h"
 #include "inode.h"
 #include "reg.h"
+#ifdef EM1024
+#include "buf.h"
+#endif
 
 /*
  * Priority for tracing
@@ -224,6 +227,9 @@ core()
 {
 	register struct inode *ip;
 	register s;	/* MUTOS: int (V7: unsigned) */
+#ifdef EM1024
+	struct buf *bp;
+#endif
 	extern schar();
 
 	u.u_error = 0;
@@ -252,6 +258,23 @@ core()
 		u.u_segflg = 0;
 		writei(ip);
 		s = u.u_ar0[8] & 0xFF00;
+#ifdef EM1024
+		/* plan 68 M2: a stack pointer below the stack piece (overflow): zeros up to the piece, the format stays */
+		if (u.u_ssize)
+			while ((unsigned)s && (unsigned)s < (u.u_stkb << 8) && u.u_error == 0) {
+				bp = geteblk();
+				clrbuf(bp);
+				u.u_segflg = 1;
+				u.u_base = (caddr_t)bp->b_un.b_addr;
+				u.u_count = (u.u_stkb << 8) - (unsigned)s;
+				if (u.u_count > 256)
+					u.u_count = 256;
+				s += u.u_count;
+				writei(ip);
+				u.u_segflg = 0;
+				brelse(bp);
+			}
+#endif
 		u.u_base = (caddr_t)s;
 		u.u_count = 0 - s;
 		writei(ip);
@@ -274,6 +297,41 @@ grow()
 	 * clearseg) is absent, the function only returns 0 */
 
 	return(0);
+}
+#endif
+
+#ifdef EM1024
+/*
+ * plan 68 M2 (V7 grow): page pg of the address space was touched in the warning page of the stack (or a signal frame is
+ * going there): give the stack piece one page below the lowest page needed.  It never comes closer to the data than one
+ * invalid page; then the warning goes and the next step down is a violation (SIGSEG).  -> 1: grown.
+ */
+grow(pg)
+register pg;
+{
+	register struct proc *p;
+	register n;
+	int sp, pd;
+
+	p = u.u_procp;
+	if (p->p_ssize == 0)		/* flat image */
+		return(0);
+	pd = p->p_dsize >> 4;
+	sp = (unsigned)u.u_ar0[8] >> 12;
+	if (sp >= pd && sp < pg)
+		pg = sp;
+	if (pg < pd)
+		return(0);
+	n = (17 - pg) << 4;
+	if (n > 240 - p->p_dsize)
+		n = 240 - p->p_dsize;
+	if (n <= p->p_ssize)
+		return(0);
+	if (expand(p->p_dsize, n) == 0)
+		return(0);
+	u.u_ssize = n;
+	u.u_stkb = 256 - n;
+	return(1);
 }
 #endif
 

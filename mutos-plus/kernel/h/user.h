@@ -67,7 +67,13 @@ struct	user
 	caddr_t	u_dirp;			/* pathname pointer */		/* 040 */
 	struct direct u_dent;		/* current directory entry */	/* 042 */
 	struct inode *u_pdir;		/* inode of parent directory of dirp */	/* 052 */
+#ifdef EM1024
+	int	u_stkb;			/* plan 68 M2: lowest click of the stack region in the swap image */	/* 054 */
+	int	u_segw;			/* pending warning of the stack page (10H + page), mapinit.s */		/* 056 */
+	char	u_x58[10];		/* filler */								/* 058 */
+#else
 	char	u_x54[14];		/* filler, no access */		/* 054 (V7: u_uisa/u_uisd) */
+#endif
 	struct file *u_ofile[NOFILE];	/* pointers to file structures of open files */	/* 062 */
 	char	u_pofile[NOFILE];	/* per-process flags of open files */	/* 08A */
 	int	u_arg[5];		/* arguments to current system call */	/* 09E */
