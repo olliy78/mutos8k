@@ -81,6 +81,40 @@ extern char rkmnt[8];			/* plan 57 F4: block device opens (mount, root) per unit
  *	UISD->r[0] = d;
  *	spl0();
  */
+#ifdef EM1024
+/*
+ * plan 68 M1: a byte of physical memory (/dev/mem) through the copy window, segment 3.  Segment 15 (kernel text) is not
+ * reachable, as before; segments above 15 do not exist.  Called at spl7 (the window must stay until the access is done).
+ */
+physrd(bn, on)
+unsigned bn, on;
+{
+	register c;
+
+	if (bn >= 15)
+		return (-1);
+	memwin(((bn << 4 | on >> 12) << 8) | 3);
+	usrseg = 0x0300;
+	c = fubyte(on & 0x0FFF);
+	memwin(0);
+	return (c);
+}
+
+physwr(bn, on, c)
+unsigned bn, on;
+{
+	register r;
+
+	if (bn >= 15)
+		return (-1);
+	memwin(((bn << 4 | on >> 12) << 8) | 3);
+	usrseg = 0x0300;
+	r = subyte(on & 0x0FFF, c);
+	memwin(0);
+	return (r);
+}
+#endif
+
 /* KERNEL 69CE */
 mmread(dev)
 dev_t dev;
@@ -95,10 +129,18 @@ dev_t dev;
 		on = u.u_offset;
 		a = usrseg;
 		spl7();
+#ifdef EM1024
+		if (minor(dev) == 1) {
+			usrseg = 0;	/* kernel memory: segment 0 as the kernel sees it */
+			c = fubyte(on);
+		} else
+			c = physrd(bn, on);
+#else
 		usrseg = bn << 8;
 		if (minor(dev) == 1)
 			usrseg = 0;
 		c = fubyte(on);
+#endif
 		if (c < 0)
 			u.u_error = ENXIO;
 		usrseg = a;
@@ -127,11 +169,20 @@ dev_t dev;
 			return;
 		a = usrseg;
 		spl7();
+#ifdef EM1024
+		if (minor(dev) == 1) {
+			usrseg = 0;
+			if (subyte(on, c) < 0)
+				u.u_error = ENXIO;
+		} else if (physwr(bn, on, c) < 0)
+			u.u_error = ENXIO;
+#else
 		usrseg = bn << 8;
 		if (minor(dev) == 1)
 			usrseg = 0;
 		if (subyte(on, c) < 0)
 			u.u_error = ENXIO;
+#endif
 		usrseg = a;
 		spl0();
 	}

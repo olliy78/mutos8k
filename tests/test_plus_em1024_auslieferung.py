@@ -38,7 +38,7 @@ from test_plus_gide_werkzeuge import FS  # noqa: E402
 
 gast = pytest.mark.gast
 MEM256 = r"(?m)^\s*\|?mem = 196608 MUTOS-PLUS \S+ \d\s*\|?\s*$"
-MEM1024 = r"(?m)^\s*\|?mem = 917504 MUTOS-PLUS \S+ \d EM1024"
+MEM1024 = r"(?m)^\s*\|?mem = 851968 MUTOS-PLUS \S+ \d EM1024"
 FRAGE = "any key cancels"
 
 

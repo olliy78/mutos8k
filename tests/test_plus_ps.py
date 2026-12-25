@@ -113,8 +113,9 @@ char **argv;
 }
 """
 
-# u areas read with `pstat -u`: the running one and two slots (base + segment * 400H); on the EM1024 kernel segments above 4
-SLOTS = {"em1024": {5: 0xBC00, 7: 0xC400}, "em256": {1: 0xF000, 2: 0xF400}, "original": {1: 0xF000, 2: 0xF400}}
+# u areas read with `pstat -u`: the running one and two of other segments: slots (base + segment * 400H) through /dev/kmem, on the
+# EM1024 kernel (plan 68 M1) the u pages in physical memory through /dev/mem
+SLOTS = {"em1024": {5: 0xE5C00, 7: 0xE7C00}, "em256": {1: 0xF000, 2: 0xF400}, "original": {1: 0xF000, 2: 0xF400}}
 # name of the case -> (board, children, files per child)
 FAELLE = {"em1024": ("em1024+mapper", 10, 6), "em256": ("em256", 6, 3), "original": ("em256", 6, 3)}
 TMPDEV = 4 * 256 + 0          # i_dev of /tmp: /dev/rk0
@@ -157,7 +158,8 @@ def _lauf(tmp_path, monkeypatch, fall):
     befehle = ["cc -O -o /tmp/kvs kvs.c >/tmp/cc.log 2>&1", "/tmp/kvs %d %d >/tmp/kvs.log 2>&1" % (n, f),
                "ps >/tmp/ps", "pstat -p >/tmp/pp", "pstat -i >/tmp/pi", "pstat -f >/tmp/pf",
                "pstat -t >/tmp/pt 2>&1", "pstat -u FC00 >/tmp/pu 2>&1",
-               "pstat -u %X >/tmp/pu1 2>&1; pstat -u %X >/tmp/pu2 2>&1" % (slot[0], slot[1]),
+               "pstat -u %X %s>/tmp/pu1 2>&1; pstat -u %X %s>/tmp/pu2 2>&1" % (
+                   slot[0], "/dev/mem " if fall == "em1024" else "", slot[1], "/dev/mem " if fall == "em1024" else ""),
                "oldps >/tmp/ops; oldpstat -i >/tmp/opi", "kstat cat /etc/passwd >/dev/null 2>/tmp/ksc",
                "kstat >/tmp/ks 2>&1"]
     if fall == "em1024":                  # another version of the export table; restored before the dump
@@ -301,7 +303,7 @@ def test_gast_ps(tmp_path, monkeypatch, fall):
         assert "processes" in t["vnach"], t["vnach"]
 
     if fall == "em1024":
-        assert a.export[1] == 0xA800 and len(drin) == n and len(pi) > 50, (len(drin), len(pi))
+        assert a.export[:3] == (2, 0x0E0C, 14) and len(drin) == n and len(pi) > 50, (len(drin), len(pi))
         assert max(proc[p][2] >> 8 for p in pids.values()) >= 10
         # control: the programs of the cmd disk know four u slots and 50 inodes
         old = _ps_kinder(t["ops"])
