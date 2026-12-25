@@ -1,0 +1,10 @@
+status: ok
+exists: ok
+size: ok
+u_read: ok
+u_name: ok
+data: ok
+bss: ok
+heap: ok
+stack: ok
+end: ok
