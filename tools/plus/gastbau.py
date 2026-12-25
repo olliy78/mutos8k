@@ -141,6 +141,14 @@ QUELL_VARIANTEN = {
     "physseg": ("bio.c", "bp->b_xmem = (usrseg >> 8) & 0377;", "bp->b_xmem = (usrseg >> 8) & 3;"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
+    # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
+    "swshort": ("bio.c", "c = up->u_tsize + up->u_dsize;", "c = up->u_tsize + up->u_dsize - 2;"),      # swap loses the top of the data
+    "nozero": ("sys1.c", "\t\t\tclearseg(--a);", "\t\t\t--a;"),                                        # sbreak() does not clear new memory
+    "ncargs": ("sys1.c", "if (nc >= NCARGS-1)", "if (nc >= NCARGS-3)"),
+    "pokeoff": ("sig.c", "\t\tsuword((caddr_t)ipc.ip_addr, ipc.ip_data);\n\t\tbreak;\n\n\t/* write u */",
+                "\t\tbreak;\n\n\t/* write u */"),                                                     # ptrace: poke of data is lost
+    "coreu": ("sig.c", "u.u_count = 0x400;", "u.u_count = 0x3F0;"),                                        # core: wrong size of the u area
+    "iomodd": ("rdwri.c", "((int)u.u_base&(NBPW-1)) == 0) {", "1) {"),                                      # odd user address copied as words
 }
 VARIANTE = "none"
 PARAM = {}         # --param NAME=VALUE (EM1024 only)

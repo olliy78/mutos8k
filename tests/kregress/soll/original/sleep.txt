@@ -1,0 +1,9 @@
+swapped: ok
+pipedata: ok
+read: ok
+pipefull: ok
+waitchld: ok
+pause: ok
+eintr: ok
+hogs: ok
+end: ok

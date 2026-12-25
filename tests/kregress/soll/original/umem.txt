@@ -1,0 +1,15 @@
+data: ok
+bss: ok
+heap: ok
+stack: ok
+regs: ok
+ids: ok
+cwd: ok
+umask: ok
+signal: ok
+file: ok
+times: ok
+exits: ok
+swapped: ok
+highseg: ok
+end: ok

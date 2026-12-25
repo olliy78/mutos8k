@@ -166,8 +166,30 @@ def katalog():
     # kernel with "not a mutos-plus kernel": a wanted difference between the references (plan 60 section 2, rule 1)
     k.append(test("uname", "BOOT", 1, ["/mnt/uname -a >/tmp/uname 2>&1"], regel="uname", seit="Plan 60 R3",
                   extern={"uname": "userspace/ergaenzung/uname/fertig/uname.bin"}))
+    k += stufe_p68()
     k += stufe2()
     k += stufe3()
+    return k
+
+
+# ---- plan 68: safety net for the rebuild of the memory management ----------------------------------------------------------------
+# All programs check what a process can see from outside (contents, results, errno), not how the kernel keeps its memory.
+# Own sessions: more programs on /mnt (also a change of the floppy: marker files on /mnt and /tmp) would change the file sizes and inode
+# numbers that other tests expect (b1, pi).  Job um: the one test of stage 1, side by side with s1; job mm: stage 2.
+JOBS["um"] = {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 1500}
+JOBS["mm"] = {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 2400}
+JOB_REIHE = JOB_REIHE + ("mm", "um")
+
+
+def stufe_p68():
+    k = [test("umem", "MEM", 1, ["/mnt/kumem >/tmp/umem 2>&1"], fertig=("kumem",), regel="zeilen", job="um", seit="Plan 68")]
+    for name, gruppe, progs in (("sleep", "PROC", ("ksleep",)), ("grow", "MEM", ("kgrow",)), ("args", "PROC", ("kargs", "kxs")),
+                                ("badptr", "MEM", ("kbad",)), ("ptrace", "PROC", ("kpt",)), ("corefile", "SIG", ("kcore",)),
+                                ("phys", "DEV", ("kphys",))):
+        # badptr: outcome lines, they differ between kernels on purpose: the expected output alone judges them
+        k.append(test(name, gruppe, 2, ["/mnt/%s >/tmp/%s 2>&1" % (progs[0], name)], fertig=progs,
+                      regel=None if name == "badptr" else "zeilen", job="mm", seit="Plan 68"))
+    k.append(test("kh_mm", "KONS", 2, [], host="diskcheck", regel="diskcheck", job="mm", seit="Plan 68"))
     return k
 
 

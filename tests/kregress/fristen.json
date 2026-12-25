@@ -1,6 +1,7 @@
 {
  "hinweis": "longest time per test (cycles) of one marker in healthy runs; cap = FRIST_FAKTOR x this, at least FRIST_MIN (tools/plus/kregress_katalog.py); written by `kregress.py fristen --schreiben`",
  "gemessen": {
+  "args": 66806652,
   "b1": 45404526,
   "b10": 62456411,
   "b11": 120661869,
@@ -12,9 +13,11 @@
   "b7": 68006515,
   "b8": 545353206,
   "b9": 518951053,
+  "badptr": 123363331,
   "boot": 109761691,
   "bootmsg": 13651334,
   "brk": 57455899,
+  "corefile": 56305000,
   "dev": 69356839,
   "fork": 458446635,
   "fs": 75457579,
@@ -22,6 +25,7 @@
   "fsb": 427745922,
   "gr": 291980188,
   "grinode": 92309542,
+  "grow": 223825365,
   "grspace": 701827469,
   "kons1": 125561684,
   "kons2": 123211359,
@@ -45,12 +49,15 @@
   "mntf7": 232524835,
   "mount": 165666142,
   "pf": 45554486,
+  "phys": 741014265,
   "pi": 48054670,
   "pipe": 395944079,
   "pp": 46554429,
   "proc": 181368197,
+  "ptrace": 346583799,
   "raw": 1345184744,
   "sig": 108811047,
+  "sleep": 251274085,
   "swap": 502750040,
   "swap3": 588302539,
   "swapps": 88108393,
@@ -69,6 +76,7 @@
   "t3kons1": 118411163,
   "t3kons2": 125410795,
   "t3msg": 13501265,
+  "umem": 406288537,
   "uname": 31453094
  }
 }
