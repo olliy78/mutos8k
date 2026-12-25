@@ -142,17 +142,24 @@ MODULE_DAZU = {
 # --ziel em1024.  seg2offen/winoffen: user mode reaches another segment; invpage: page 7 of the user segment stays invalid (a test setup, the
 # kernel must answer EFAULT); ufest: the u page is not switched with the process.
 ASM_VARIANTEN = {
-    "seg2offen": (("\tdjnz\tr1,mrpage\n", "\tdjnz\tr1,mrpage\n\tld\tr2,#%4200\n\tclr\tr3\n\tld\t@r2,#%0003\n"),),
+    "seg2offen": (("\tdjnz\tr1,mrdata\n", "\tdjnz\tr1,mrdata\n\tld\tr2,#%4200\n\tclr\tr3\n\tld\t@r2,#%0003\n\tld\tr2,#%4100\n"),),
     "winoffen": (("\tld\tr2,#%4300\n\tld\t@r2,#%0000\n\tld\tr2,#%4400\n\tld\t@r2,#%0000\n", ""),),
-    "invpage": (("mrpage:\n\tld\t@r2,r4\n\tadd\tr3,#%0800\n\tld\t@r2,r4\n",
-                 "mrpage:\n\tld\tr6,r4\n\tcp\tr1,#%0009\n\tjr\tne,mrset\n\tclr\tr6\nmrset:\n\tld\t@r2,r6\n\tadd\tr3,#%0800\n\tld\t@r2,r6\n"),),
-    "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r6\n", "\tld\tr3,#%F000\n"),),
+    "invpage": (("mrdata:\n\tld\tr6,@r4\n", "mrdata:\n\tld\tr6,@r4\n\tcp\tr1,#%0009\n\tjr\tne,mrset\n\tclr\tr6\nmrset:\n"),
+                ("mldata:\n\tld\tr6,@r4\n", "mldata:\n\tld\tr6,@r4\n\tcp\tr1,#%0009\n\tjr\tne,mlset\n\tclr\tr6\nmlset:\n")),
+    "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r1\n", "\tld\tr3,#%F000\n"),),
+    # plan 68 M2, controls of the segment trap: the warning is taken as a violation / the warning is ignored (the stack never grows)
+    "warnviol": (("\tjr\tne,stwarn\n\tbit\tr0,#12\n\tjr\tne,stwarn\n", "\tbit\tr0,#12\n"),),
+    "nogrow": (("\tld\t%FC56,r1\n", ""),),
 }
 # Plan 61 T7: controls that need another source line; applied to the copy on the source disk only: {name: (C file, old, new)}
 QUELL_VARIANTEN = {
     # swap() / physio() send segment n to n & 3, as the EM256 mirrors it: wrong data as soon as a segment >= 4 is used
     "swapseg": ("bio.c", "bp->b_xmem = (coreaddr >> 8) & 0177;", "bp->b_xmem = (coreaddr >> 8) & 3;"),
-    "physseg": ("bio.c", "bp->b_xmem = (u.u_procp->p_addr >> 8) & 0377;", "bp->b_xmem = (u.u_procp->p_addr >> 8) & 3;"),
+    "physseg": ("bio.c", "bp->b_xmem = pa >> 16;", "bp->b_xmem = (pa >> 16) & 3;"),
+    # plan 68 M2, controls of the pieces (EM1024): raw I/O without SLOCK; without the split at 64 KB; new memory of expand not cleared
+    "noslock": ("bio.c", "u.u_procp->p_flag |= SLOCK;\t/* before", ";\t/* before"),
+    "nosplit": ("bio.c", "if ((pa & 0xFFFFL) + left > 0x10000L) {", "if (0) {"),
+    "leak": ("sys1.c", "\t\tmfree(coremap, p->p_ssize, p->p_saddr);", "\t\t;"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
     # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
@@ -163,6 +170,11 @@ QUELL_VARIANTEN = {
                 "\t\tbreak;\n\n\t/* write u */"),                                                     # ptrace: poke of data is lost
     "coreu": ("sig.c", "u.u_count = 0x400;", "u.u_count = 0x3F0;"),                                        # core: wrong size of the u area
     "iomodd": ("rdwri.c", "((int)u.u_base&(NBPW-1)) == 0) {", "1) {"),                                      # odd user address copied as words
+}
+# the same controls where the line of the target differs
+QUELL_ZIEL = {
+    "em1024": {"swshort": ("bio.c", "d = up->u_tsize + up->u_dsize;", "d = up->u_tsize + up->u_dsize;\n\tif (d > 2)\n\t\td -= 2;"),
+               "nozero": ("sys1.c", "\t\t\tclearseg(a++);", "\t\t\ta++;")},
 }
 VARIANTE = "none"
 PARAM = {}         # --param NAME=VALUE (EM1024 only)
@@ -318,7 +330,7 @@ def quellen(arbeit):
             d[x + ".c"] = lies(G.cpfad(x))
         disks.append(d)
     if VARIANTE in QUELL_VARIANTEN:
-        datei, alt, neu = QUELL_VARIANTEN[VARIANTE]
+        datei, alt, neu = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
         d = next(d for d in disks if datei in d)
         if d[datei].count(alt.encode("ascii")) != 1:
             raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))

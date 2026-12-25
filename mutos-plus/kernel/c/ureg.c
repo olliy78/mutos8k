@@ -18,6 +18,9 @@
 #include "dir.h"
 #include "user.h"
 #include "conf.h"
+#ifdef EM1024
+#include "proc.h"
+#endif
 
 #define NCLIST	49		/* MUTOS original: 50, V7 param.h: 100 (plan 47 P1.3) */
 #define CBSIZE	14		/* MUTOS: V7 has 6 (8-byte cblock) */
@@ -88,6 +91,43 @@ cinit()
 /* KERNEL 3D40 */
 sureg()
 {
+}
+#endif
+
+#ifdef EM1024
+extern struct user *uwin();
+
+/*
+ * plan 68 M2 (V7 sureg): the mapper words of segment 1 of process p from its pieces: 16 words for data accesses at F000
+ * in its u page, 16 for instruction fetches behind them (the same until text is separate).  Word: page << 8 | protection
+ * (1 valid, 2 write, 4 warning).  The lowest page of the stack carries the warning as long as the stack can still grow
+ * (an invalid page stays between data and stack).  The current process gets its words into the mapper at once.
+ */
+sureg(p)
+register struct proc *p;
+{
+	register unsigned *up;
+	register i, v;
+	int pd, ps;
+
+	up = (unsigned *)0xF000;
+	if (p != u.u_procp)
+		up = (unsigned *)((char *)uwin(p->p_addr >> 4) - 0xC00);
+	pd = p->p_dsize >> 4;
+	ps = p->p_ssize >> 4;
+	for (i = 0; i < 16; i++) {
+		v = 0;
+		if (i < pd)
+			v = (((p->p_daddr >> 4) + i) << 8) | 3;
+		else if (i >= 16 - ps)
+			v = (((p->p_saddr >> 4) + i - (16 - ps)) << 8) | 3;
+		up[i + 16] = v;
+		if (ps && i == 16 - ps && pd + ps < 15)
+			v |= 4;
+		up[i] = v;
+	}
+	if (p == u.u_procp)
+		mload();
 }
 #endif
 

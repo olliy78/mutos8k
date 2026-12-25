@@ -199,6 +199,9 @@ class Abzug:
         p = self.nl[22]
         self.export = struct.unpack(">hHhhhhhhH", d[p:p + 18]) if p else None
         _, _, _, self.nproc, self.ninode, self.nfile = self.export[:6] if p else (0, 0, 0, 30, 50, 50)
+        # size of struct proc: export version 3 (plan 68 M2) carries it behind the address of the counters
+        assert p == 0 or self.export[0] in (1, 2, 3), self.export
+        self.psize = self.wort(p + 18) if p and self.export[0] == 3 else 28
 
     def wort(self, a):
         return struct.unpack(">H", self.d[a:a + 2])[0]
@@ -207,7 +210,7 @@ class Abzug:
         """{pid: (address of the entry, p_flag, p_addr)}"""
         r = {}
         for i in range(self.nproc):
-            a = self.nl[0] + 28 * i
+            a = self.nl[0] + self.psize * i
             if self.d[a]:
                 r[self.wort(a + 12)] = (a, self.d[a + 1], self.wort(a + 16))
         return r

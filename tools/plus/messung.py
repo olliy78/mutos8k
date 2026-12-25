@@ -165,9 +165,10 @@ def segmente(anfragen, swap):
     return {k: sorted(v) for k, v in aus.items()}
 
 
-def belegt(dump, tabelle, n=None):
+def belegt(dump, tabelle, n=None, breite=None):
     t = TABELLEN[tabelle]
-    return sum(1 for i in range(t["n"] if n is None else n) if len(dump) >= (i + 1) * t["bytes"] and dump[i * t["bytes"] + t["belegt"]] != 0)
+    w = breite or t["bytes"]
+    return sum(1 for i in range(t["n"] if n is None else n) if len(dump) >= (i + 1) * w and dump[i * w + t["belegt"]] != 0)
 
 
 def dump_bytes(zeilen):
@@ -448,10 +449,16 @@ class Messen:
         # plan 61: the EM1024 kernel exports its table sizes and counters (cf_x8b8[0]); 0 or no such entry = EM256 / original
         self.anzahl = {t: d["n"] for t, d in TABELLEN.items()}
         self.kcnt = 0
+        self.breite = {t: d["bytes"] for t, d in TABELLEN.items()}
         p = int.from_bytes(dbg.speicher(w + 2 + 2 * 22, 2), "big")
         if p:
-            e = dbg.speicher(p, 18)
-            if int.from_bytes(e[0:2], "big") == 1:
+            e = dbg.speicher(p, 20)
+            ver = int.from_bytes(e[0:2], "big")
+            if ver not in (0, 1, 2, 3):
+                raise Fehler("export table version %d unknown" % ver)    # never fall back to the defaults silently
+            if ver:
+                if ver == 3:        # plan 68 M2: struct proc is longer, the table says how long
+                    self.breite["proc"] = int.from_bytes(e[18:20], "big")
                 for t, off in (("proc", 6), ("inode", 8), ("file", 10)):
                     self.anzahl[t] = int.from_bytes(e[off:off + 2], "big")
                 self.kcnt = int.from_bytes(e[16:18], "big")
@@ -466,7 +473,7 @@ class Messen:
     def probe(self):
         for t, d in TABELLEN.items():
             n = self.anzahl[t]
-            self.max[t] = max(self.max[t], belegt(self.dbg.speicher(self.adr[t], d["bytes"] * n), t, n))
+            self.max[t] = max(self.max[t], belegt(self.dbg.speicher(self.adr[t], self.breite[t] * n), t, n, self.breite[t]))
         s = self.dbg.schirm()
         for z in s.splitlines():
             if MELDUNGEN.search(z) and z.strip() not in self.meldungen:

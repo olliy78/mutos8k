@@ -71,18 +71,46 @@ int n;
 	read(kfd, b, n);
 }
 
+/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: a process that shall fill memory grows its stack
+ * (about 36 KB stay with it, a swap writes only what lies above the stack pointer) */
+int fat;
+int psize = 28;		/* size of struct proc */
+
+bloat(n)
+int n;
+{
+	char f[1000];
+
+	f[0] = n;
+	f[999] = n;
+	if (n > 0)
+		bloat(n - 1);
+	return (f[0] + f[999]);
+}
+
 /* number of memory segments the kernel exports, 4 without export table */
 nslot()
 {
 	unsigned w, p;
-	int t[3];
+	int t[10];
 
 	kread(0x23C, (char *)&w, 2);
 	kread(w + 2 + 22 * 2, (char *)&p, 2);
 	t[0] = 0;
 	if (p != 0)
 		kread(p, (char *)t, sizeof t);
-	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
+	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+		fat = 35;
+		psize = t[9];
+		return (t[2] >> 4);
+	}
+	if (t[0] == 1 || t[0] == 2)
+		return (t[2]);
+	if (t[0] != 0) {
+		write(1, "nslot: unknown export table\n", 28);
+		exit(1);
+	}
+	return (4);
 }
 
 hsig(s)
@@ -228,6 +256,8 @@ int i;
 	int w;
 
 	me = i;
+	if (fat)
+		bloat(fat);
 	for (r = 0; r < ROUNDS; r++)
 		close(go[r][1]);
 	close(rep[0]);
@@ -279,7 +309,7 @@ int *kid, n, *hi, *out;
 		np = t[3];
 	}
 	for (i = 0; i < np; i++) {
-		kread(tab + i * 28, pr, 28);
+		kread(tab + i * psize, pr, 28);
 		if (pr[0] == 0)
 			continue;
 		pid = (pr[12] & 0377) << 8 | pr[13] & 0377;

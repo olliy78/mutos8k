@@ -203,7 +203,8 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
     alt = sum(int(x, 16) for x in re.findall(r"\[%([0-9A-F]+) B\]", proc.group(0))) if proc else 0
     if alt != EINTRAG["_proc"] * param("NPROC", "em256"):
         raise ValueError("proc table of bss.s not found")
-    t = t[:proc.start()] + _zeile("_proc", EINTRAG["_proc"] * param("NPROC", ziel)) + t[proc.end():]
+    # plan 68 M2: struct proc of the EM1024 kernel carries the two pieces (h/proc.h)
+    t = t[:proc.start()] + _zeile("_proc", (EINTRAG["_proc"] + (8 if ziel == "em1024" else 0)) * param("NPROC", ziel)) + t[proc.end():]
     weg = {"_buf": ("_buf",), "_inode": ("_inode",), "_buffers": ("_buffers", "LB1E0", "LB7FE")}
     for name, marken in weg.items():
         summe = 0
@@ -215,7 +216,10 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
         if summe != EINTRAG[name] * param(zahl, "em256"):
             raise ValueError("%s of bss.s has an unexpected size %d" % (name, summe))
     nmap = param("NPROC", ziel) // 2 + 1          # MAPSIZ + 1 entries
-    for name, n in (("_file", EINTRAG["_file"] * param("NFILE", ziel)), ("_coremap", EINTRAG["_map"] * nmap), ("_swapmap", EINTRAG["_map"] * nmap)):
+    ncmap, nsmap = nmap, nmap
+    if ziel == "em1024":                          # plan 68 M2: CMAPSIZ / SMAPSIZ entries and the end entry
+        ncmap, nsmap = param("CMAPSIZ", ziel) + 1, param("SMAPSIZ", ziel) + 1
+    for name, n in (("_file", EINTRAG["_file"] * param("NFILE", ziel)), ("_coremap", EINTRAG["_map"] * ncmap), ("_swapmap", EINTRAG["_map"] * nsmap)):
         t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, _zeile(name, n), t)
         if k != 1:
             raise ValueError("%s not once in bss.s" % name)

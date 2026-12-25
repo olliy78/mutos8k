@@ -46,10 +46,27 @@ int b;
 	pstr("\n");
 }
 
+/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: a process that shall fill memory grows its stack
+ * (about 36 KB stay with it, a swap writes only what lies above the stack pointer) */
+int fat;
+int psize = 28;		/* size of struct proc */
+
+bloat(n)
+int n;
+{
+	char f[1000];
+
+	f[0] = n;
+	f[999] = n;
+	if (n > 0)
+		bloat(n - 1);
+	return (f[0] + f[999]);
+}
+
 nslot()
 {
 	unsigned w, p;
-	int t[3], f;
+	int t[10], f;
 
 	f = open("/dev/kmem", 0);
 	lseek(f, (long)0x23C, 0);
@@ -62,7 +79,18 @@ nslot()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
+	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+		fat = 35;
+		psize = t[9];
+		return (t[2] >> 4);
+	}
+	if (t[0] == 1 || t[0] == 2)
+		return (t[2]);
+	if (t[0] != 0) {
+		write(1, "nslot: unknown export table\n", 28);
+		exit(1);
+	}
+	return (4);
 }
 
 same(a, b, n)
@@ -205,6 +233,8 @@ int *stop;
 	char c;
 
 	close(stop[1]);
+	if (fat)
+		bloat(fat);
 	p = sbrk(3000);
 	for (r = 0; access("/tmp/kphys.end", 0) != 0; r++) {
 		for (j = 0; j < 3000; j++)

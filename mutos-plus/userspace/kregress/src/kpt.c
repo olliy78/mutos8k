@@ -54,10 +54,27 @@ int b;
 	pstr("\n");
 }
 
+/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: a process that shall fill memory grows its stack
+ * (about 36 KB stay with it, a swap writes only what lies above the stack pointer) */
+int fat;
+int psize = 28;		/* size of struct proc */
+
+bloat(n)
+int n;
+{
+	char f[1000];
+
+	f[0] = n;
+	f[999] = n;
+	if (n > 0)
+		bloat(n - 1);
+	return (f[0] + f[999]);
+}
+
 nslot()
 {
 	unsigned w, p;
-	int t[3], f;
+	int t[10], f;
 
 	f = open("/dev/kmem", 0);
 	lseek(f, (long)0x23C, 0);
@@ -70,7 +87,18 @@ nslot()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	return (t[0] == 1 || t[0] == 2 ? t[2] : 4);
+	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+		fat = 35;
+		psize = t[9];
+		return (t[2] >> 4);
+	}
+	if (t[0] == 1 || t[0] == 2)
+		return (t[2]);
+	if (t[0] != 0) {
+		write(1, "nslot: unknown export table\n", 28);
+		exit(1);
+	}
+	return (4);
 }
 
 /* wait for the stop of the traced child -> the signal, -1 if it did something else */
@@ -97,6 +125,8 @@ press()
 	for (i = 0; i < n; i++)
 		if ((pid[i] = fork()) == 0) {
 			close(go[1]);
+			if (fat)
+				bloat(fat);
 			p = sbrk(2000);
 			for (j = 0; j < 2000; j++)
 				p[j] = 0125;
@@ -136,7 +166,7 @@ int pid;
 	}
 	r = 0;
 	for (i = 0; i < np; i++) {
-		lseek(f, (long)(unsigned)(tab + i * 28), 0);
+		lseek(f, (long)(unsigned)(tab + i * psize), 0);
 		read(f, pr, 28);
 		if (pr[0] && ((pr[12] & 0377) << 8 | pr[13] & 0377) == pid)
 			r = (pr[1] & 1) == 0;
@@ -151,6 +181,8 @@ child()
 	register int i;
 	register char *p;
 
+	if (fat)
+		bloat(fat);
 	for (i = 0; i < 200; i++)
 		bval[i] = i * 3;
 	*hval = 0x4321;

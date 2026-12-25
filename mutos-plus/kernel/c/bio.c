@@ -567,21 +567,13 @@ register struct user *up;
 	register struct buf *bp;
 	register c, t;
 
+#ifndef EM1024		/* plan 68 M2: the EM1024 kernel swaps with swimage() */
 	if (count >= 0x104) {
-#ifdef EM1024
-		/* plan 68 M1: the u area lies in the u page of the segment, it is reached through the window */
-		swap(blkno, UCLICK(coreaddr >> 8), 4, rdflg);
-		up = uwin(coreaddr >> 8);
-#else
 		swap(blkno, ((unsigned)up + 0xFF) >> 8, 4, rdflg);
-#endif
 		blkno += 2;
 		t = 2;
 		c = up->u_tsize + up->u_dsize;
 		swap(blkno, coreaddr, c, rdflg);
-#ifdef EM1024
-		up = uwin(coreaddr >> 8);	/* another process may have moved the window while this one slept */
-#endif
 		c = ctod(c);
 		t += c;
 		blkno += c;
@@ -599,6 +591,7 @@ register struct user *up;
 			mfree(swapmap, t, blkno - t);
 		return;
 	}
+#endif
 	bp = &swbuf1;
 	if ((bp->b_flags & B_BUSY) && (swbuf2.b_flags & B_WANTED) == 0)
 		bp = &swbuf2;
@@ -613,6 +606,12 @@ register struct user *up;
 		c = count;
 		if (c > 16)
 			c = 16;
+#ifdef EM1024
+		/* a request must not cross a physical 64 KB boundary (the U880 wraps): end it at the page boundary */
+		t = 16 - (coreaddr & 15);
+		if (c > t)
+			c = t;
+#endif
 		bp->b_bcount = c << 8;
 		bp->b_blkno = (daddr_t)blkno + swplo;
 		bp->b_un.b_addr = (caddr_t)(coreaddr << 8);
@@ -632,6 +631,73 @@ register struct user *up;
 	if (bp->b_flags & B_ERROR)
 		panic("IO err in swap");
 }
+
+#ifdef EM1024
+/*
+ * plan 68 M2: the swap image of a process: u area (2 blocks), the u_dsize clicks of the data piece, the stack region from
+ * the saved stack pointer (not below u_stkb) to the top, in one swap area.  u_dsize and u_stkb are part of the image,
+ * so that reading it needs no other values than writing it.
+ */
+
+/* first click of the stack region of the process with the u area up (seen through uwin) */
+swstk(up)
+register struct user *up;
+{
+	register a, c;
+
+	a = (int)up->u_ar0;
+	a += 0x400;
+	a += (int)up;
+	a = *(int *)(a + 0x10);		/* saved stack pointer */
+	c = ((unsigned)a >> 8) & ~1;
+	if (c < up->u_stkb)
+		c = up->u_stkb;
+	return(c);
+}
+
+/* swap blocks of the image */
+swblks(up)
+register struct user *up;
+{
+	register t;
+
+	t = up->u_tsize + up->u_dsize;
+	t = 2 + ctod(t);
+	return(t + ctod(256 - swstk(up)));
+}
+
+/*
+ * transfer the image of p between the swap area at blkno and the u page at click ua and the pieces of p; a read frees the
+ * swap area.
+ */
+swimage(p, blkno, ua, rdflg)
+register struct proc *p;
+int blkno, ua, rdflg;
+{
+	register struct user *up;
+	register d, c;
+	int a, t;
+
+	swap(blkno, ua + UCLOFF, 4, rdflg);
+	up = uwin(ua >> 4);	/* swap() slept: take the window again; nothing is read through it behind the next sleep */
+	d = up->u_tsize + up->u_dsize;
+	c = swstk(up);
+	t = 2;
+	if (d)
+		swap(blkno + t, p->p_daddr, d, rdflg);
+	t += ctod(d);
+	if (c < 256) {
+		if (p->p_ssize)
+			a = p->p_saddr + (c - (256 - p->p_ssize));
+		else
+			a = p->p_daddr + c;
+		swap(blkno + t, a, 256 - c, rdflg);
+		t += ctod(256 - c);
+	}
+	if (rdflg == B_READ)
+		mfree(swapmap, t, blkno);
+}
+#endif
 
 /*
  * make sure all write-behind blocks
@@ -777,6 +843,125 @@ loop:
  * not rounded, the stack test uses the saved stack pointer u_ar0[8]); the physical address is the user segment usrseg
  * (the device sees base and b_xmem).
  */
+#ifdef EM1024
+/*
+ * plan 68 M2: the physical address of the user bytes base .. base+count-1 of the current process, -1 when they do not lie
+ * in one piece.
+ */
+long
+phaddr(base, count)
+unsigned base, count;
+{
+	register struct proc *p;
+	register bot;
+
+	p = u.u_procp;
+	bot = 256 - p->p_ssize;
+	if (p->p_ssize && (base >> 8) >= bot)
+		return(((long)p->p_saddr << 8) + (base - (bot << 8)));
+	if (((base + count - 1) >> 8) < p->p_dsize)
+		return(((long)p->p_daddr << 8) + base);
+	return(-1L);
+}
+
+/* one transfer with the raw header, waited for -> != 0: error */
+phyio(strat, bp, rw, pa, n, bn)
+int (*strat)();
+register struct buf *bp;
+long pa;
+daddr_t bn;
+{
+
+	bp->b_flags = B_BUSY | B_PHYS | rw;
+	bp->b_un.b_addr = (caddr_t)(int)pa;
+	bp->b_xmem = pa >> 16;
+	bp->b_blkno = bn;
+	bp->b_bcount = n;
+	bp->b_error = 0;
+	bp->b_resid = 0;
+	(*strat)(bp);
+	spl6();
+	while ((bp->b_flags & B_DONE) == 0)
+		sleep((caddr_t)bp, PRIBIO);
+	spl0();
+	return(bp->b_flags & B_ERROR);
+}
+
+/*
+ * Raw I/O: the checks are those of the form below.  The user bytes lie in one piece of the process, contiguous in
+ * physical memory; SLOCK keeps the piece in place.  The U880 side runs around inside a 64 KB segment, so a transfer is
+ * split at a physical 64 KB boundary and the sector across it goes through a system buffer.
+ */
+physio(strat, bp, dev, rw)
+int (*strat)();
+register struct buf *bp;
+{
+	register unsigned base;
+	register n;
+	int left, err;
+	long pa, phaddr();
+	daddr_t bn;
+	struct buf *ep;
+
+	base = (unsigned)u.u_base;
+	if ((base & 01) || (u.u_count & 0777) || u.u_count == 0 || base >= base + u.u_count)
+		goto bad;
+	if (((u.u_count + 0377) >> 8) > 16 || phaddr(base, u.u_count) < 0)
+		goto bad;
+	/* as below: a buffer past the break has to lie above the stack pointer (the data piece ends on a page boundary) */
+	if ((((base + u.u_count) >> 8) & 0377) >= u.u_tsize + u.u_dsize && *(unsigned *)((char *)u.u_ar0 + 16) > base)
+		goto bad;
+	spl6();
+	while (bp->b_flags & B_BUSY) {
+		bp->b_flags |= B_WANTED;
+		sleep((caddr_t)bp, PRIBIO+1);
+	}
+	bp->b_flags = B_BUSY;
+	bp->b_dev = dev;
+	u.u_procp->p_flag |= SLOCK;	/* before the physical address is taken: a swapped image comes back elsewhere */
+	spl0();
+	pa = phaddr(base, u.u_count);
+	left = u.u_count;
+	bn = u.u_offset >> BSHIFT;
+	err = 0;
+	ep = NULL;
+	while (left && err == 0) {
+		n = left;
+		if ((pa & 0xFFFFL) + left > 0x10000L) {
+			n = 0x10000L - (pa & 0xFFFFL);
+			n &= ~0777;
+		}
+		if (n) {
+			err = phyio(strat, bp, rw, pa, n, bn);
+		} else {
+			n = 512;
+			ep = geteblk();
+			if (rw == B_WRITE && copyin((caddr_t)base, ep->b_un.b_addr, 512))
+				u.u_error = EFAULT;
+			else
+				err = phyio(strat, bp, rw, (long)(unsigned)ep->b_un.b_addr, 512, bn);
+			if (err == 0 && rw == B_READ && copyout(ep->b_un.b_addr, (caddr_t)base, 512))
+				u.u_error = EFAULT;
+			brelse(ep);
+		}
+		if (err || bp->b_resid)
+			break;
+		base += n;
+		pa += n;
+		left -= n;
+		bn += n >> BSHIFT;
+	}
+	u.u_procp->p_flag &= ~SLOCK;
+	if (bp->b_flags & B_WANTED)
+		wakeup((caddr_t)bp);
+	bp->b_flags &= ~(B_BUSY|B_WANTED);
+	u.u_count = err ? left : bp->b_resid;
+	geterror(bp);
+	return;
+bad:
+	u.u_error = EFAULT;
+}
+#else
 /* KERNEL 5F56 */
 physio(strat, bp, dev, rw)
 int (*strat)();
@@ -807,11 +992,7 @@ register struct buf *bp;
 	bp->b_flags = B_BUSY | B_PHYS | rw;
 	bp->b_dev = dev;
 	bp->b_un.b_addr = (caddr_t)base;
-#ifdef EM1024
-	bp->b_xmem = (u.u_procp->p_addr >> 8) & 0377;	/* plan 68 M1: usrseg is USEG, the device needs the physical segment */
-#else
 	bp->b_xmem = (usrseg >> 8) & 0377;
-#endif
 	bp->b_blkno = u.u_offset >> BSHIFT;
 	bp->b_bcount = u.u_count;
 	bp->b_error = 0;
@@ -831,6 +1012,7 @@ register struct buf *bp;
 bad:
 	u.u_error = EFAULT;
 }
+#endif
 
 /*
  * Pick up the device's error number and pass it to the user;

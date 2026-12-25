@@ -20,18 +20,21 @@
  * entry CEXIDX of the table of addresses behind the word at 023CH; 0 there (EM256 and original kernel) = no export.
  */
 #define CEXIDX	22
-#define CEXVER	2	/* plan 68 M1: ce_uslb is a physical click; 1 (slots in segment 0) is read too */
+#define CEXVER	3	/* plan 68 M2: pieces per process; 1 (slots) and 2 (u pages of fixed segments) are read too */
+#define	PSIZE	28	/* struct proc of the kernels without ce_psize */
 
 struct	cexport {
 	int	ce_ver;
-	unsigned ce_uslb;	/* 1: base of the u slots; 2: physical click of the u area of segment 0, +16 per segment */
-	int	ce_nslot;
+	unsigned ce_uslb;	/* 1: base of the u slots; 2: click of the u area of segment 0, +16 per segment; 3: click of the u area
+				 * inside the u page p_addr */
+	int	ce_nslot;	/* 3: managed pages */
 	int	ce_nproc;
 	int	ce_ninod;
 	int	ce_nfile;
 	int	ce_nbuf;
 	int	ce_ncnt;
 	unsigned ce_cnt;	/* address of long kcnt[] */
+	int	ce_psize;	/* 3 only: size of struct proc */
 };
 
 struct	proc {
@@ -46,12 +49,17 @@ struct	proc {
 	short	p_pgrp;
 	short	p_pid;
 	short	p_ppid;
-	short	p_addr;
+	unsigned p_addr;
 	short	p_size;
 	caddr_t	p_wchan;
 	struct text *p_textp;
 	struct proc *p_link;
 	int	p_clktim;
+	/* EM1024 kernel, export version 3: data and stack piece (clicks); p_addr is the u page */
+	unsigned p_daddr;
+	unsigned p_dsize;
+	unsigned p_saddr;
+	unsigned p_ssize;
 };
 
 /* stat codes */
@@ -95,7 +103,8 @@ struct	user
 	caddr_t	u_dirp;
 	struct direct u_dent;
 	struct inode *u_pdir;
-	char	u_x54[14];
+	int	u_stkb;		/* EM1024, plan 68 M2: lowest click of the stack region in the swap image */
+	char	u_x56[12];
 	struct file *u_ofile[NOFILE];
 	char	u_pofile[NOFILE];
 	int	u_arg[5];
