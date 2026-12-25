@@ -69,7 +69,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 * **Systemdaten durch den Mapper (2026-12-24, Auftrag `segsel_systemdaten.md`, Paket M0 von Plan 68):** bei `MAPEN` = 1 laufen alle Speicherzyklen des U8001 außer dem Tabellenfenster durch den Mapper; nur `gal/segsel.pld`.
   Abweichung vom Vorschlag dort: auch `/NOEBYP` geändert (Z8).  Laufzeiten: 59 Prüfungen, keine negativ; geändert haben sich nur `Z-RD-MAP` 295,5 -> 301,5 ns und `Z-WR-ADR` 165,1 -> 174,8 ns;
   kleinste Reserven unverändert `Z-SN-SU` 2,7 und `K-INTA` 5,4 ns.
-  **Darf erst auf `main`, wenn der Kernel mit Paket K0 dort ist:** der ausgelieferte EM1024-Kernel (`MUTOS1M.SYS`) hat keinen gültigen Eintrag (D, Segment 0).
+  Braucht den Kernel mit Paket K0 von Plan 68; ein `MUTOS1M.SYS` aus der Zeit davor hat keinen gültigen Eintrag (D, Segment 0) und läuft nicht an.
 * **IDE lesen (2026-12-24, Vergleich mit Rehs GIDE-Karte):** U602 trieb am Ende eines Registerzugriffs bis 16 ns gegen die Platte (33 Ohm in Reihe).  `/IORD` endet jetzt nach `/NG1`; nur `gal/gide.pld`.  Ohne Gleichlauf im GAL bleiben seltene Fälle bis 24 ns.
 * **Bestückung als EM256 (2026-12-24):** durchgerechnet (42 Prüfungen, kleinste Reserve 7,5 ns) und im Netzmodell mit Laufzeiten geprüft, kein Befund; `em256.md` 6.
 * **Störimpulse an `NCEH`/`NCEL`:** harmlos, während `/WE` ändert sich keiner ihrer Eingänge (aus den Gleichungen gelesen).

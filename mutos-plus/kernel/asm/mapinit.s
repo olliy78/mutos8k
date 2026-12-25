@@ -20,6 +20,9 @@ constant
 ! tables below the end of the text (buffers, buffer headers, inodes; abs.s) start as zero like the BSS.  Nothing may use them !
 ! before.  Every start does all of this, a warm start too (the mapper keeps its contents over a reset).  Stops with a message !
 ! without an EM1024 with mapper.  The probe variants mapprobe/mapbad of gastbau.py fill a trap pattern instead of zeros. !
+! Context 0: instruction entries of segment 0 = text pages in segment 15 (V); all 16 data entries of segment 0 = segment 0 !
+! 1:1 (V W), needed by a SEGSEL that maps system data cycles too (plan 68 K0), without effect on the older one; segments !
+! 1..14 1:1 (V W, I and D); segment 15 invalid. !
 ! Table window: segment 64+s, offset page*1000h, +800h = instruction entry; word = page number, protection (V 1, W 2). !
 ! Mapper register: SOUT, bits 0..3 context, 10h MAPEN, 40h PROTEN; the assembler has no SOUT, so it is given as WV %3B07;port. !
 ! Code run while the CPU is in segmented mode uses register pairs and relative jumps only. !
@@ -99,6 +102,9 @@ mipage:
 	jr	eq,miput
 	cp	r0,#%0000
 	jr	ne,miuser
+	ld	r6,r1
+	sll	r6,#8
+	inc	r6,#3
 	cp	r1,r9
 	jr	uge,miput
 	ld	r7,r1
@@ -130,7 +136,7 @@ miput:
 	ld	r0,#%0050
 	WV	%3B07;WV %0000
 	ldctl	fcw,r10
-! clear the old text 0400h..etext in segment 0 (data space, never mapped) !
+! clear the old text 0400h..etext in segment 0 (data space: not mapped or mapped 1:1) !
 	ld	r4,#%0400
 	ld	@r4,#%0000
 	ld	r5,#%0402

@@ -56,7 +56,9 @@ Fuer den Kernel heisst das: `mapinit` traegt (D, Segment 0) heute als ungueltig 
 | 3, 4 | -- | Kopierfenster fuer `copyseg`, `clearseg`, `/dev/mem` |
 | uebrige | ungueltig | ungueltig |
 
-* **u-Seite:** `u` bleibt bei FC00H.  F000H..FBFFH ist im EM1024-Kernel frei (Plan 61 §2.3) und gehoert dann je Prozess: Seitenprototyp (V7 `u_uisa`/`u_uisd`), Overlaytabelle, Reserve fuer den Kernelstapel.
+* **u-Seite:** `u` bleibt bei FC00H.  F000H..FBFFH ist im EM1024-Kernel frei (Plan 61 §2.3) und gehoert dann je Prozess: Seitenprototyp (V7 `u_uisa`/`u_uisd`), Overlaytabelle, zusammen unter 200 B (*gerechnet*).
+  Der Rest bleibt frei.  Als Kernelstapel ist er **nicht** ohne weiteres nutzbar: der Stapel waechst von FFFFH auf `struct user` bei FC00H zu, F000H..FBFFH liegt dahinter.  Dafuer muesste `u` nach F000H umziehen
+  (betrifft `abs.s`, `ps`, `adb`, U880-Seite); heute nicht noetig, gemessen sind hoechstens 332 B Stapel (Plan 61 M0b).
   Preis 4 KB statt 1 KB je Prozess; dafuer entfallen die 15 Slots, **15 KB in Segment 0 werden frei** (Reserve heute 2 850 B).
 * **Ein Kontext, bei jedem Wechsel nachgeladen** (V7 `sureg`): hoechstens 32 Benutzereintraege und die u-Seite.  Die uebrigen 15 Kontexte koennen spaeter als Zwischenspeicher dienen; erst messen.
 
@@ -91,13 +93,74 @@ Der Z8001 kann einen abgebrochenen Befehl nicht wiederholen, V7-`grow` nach eine
 |---|---|---|---|---|
 | `E807` | wie heute | nicht geteilt, beschreibbar | ja | kleine Einzelprogramme |
 | **`E810`** | `ld -n` (neu) | geteilt, schreibgeschuetzt; Daten ab naechster 4-KB-Grenze | **ja**, wenn `ld` den Text in der Datei auffuellt: dann ist es dort ein gewoehnliches Programm | `sh`, `make`, `ed`, Compilerdurchgaenge |
-| `E811` | `ld -i` | geteilt, eigener Raum | nein, `ENOEXEC` | `vi`, `yacc`/`lex` in voller Groesse |
+| `E811` | `ld -i` | geteilt, eigener Raum | nein, Meldung `too big` (`ENOMEM`) | `vi`, `yacc`/`lex` in voller Groesse |
 | `E831` | `ld -i -Z .. -Y` (neu) | geteilt, mit Overlays | nein | `hack`, Pascal, `csh` |
 
 * **Warum `E810`:** dieselbe Diskette soll auf beiden Karten laufen.  Preis: hoechstens 4 KB mehr Datei und Adressraum,
   eine zusaetzliche Kopfkennung im EM256-Kernel.  Er ist danach nicht mehr bytegleich `plus-p6`; das ist frei, `plus-p6` wurde nie ausgeliefert (Projektinhaber 2026-12-24).
 * `430` (Overlays ohne Trennung) entfaellt: wer den Mapper hat, hat auch die Trennung.  `405` (Text tauschen) wird nicht gebraucht.
 * `E811` setzt voraus, dass kein Programm Daten aus dem Textabschnitt liest.  Der Compiler legt Sprungtabellen in Daten ab (*gelesen*, `mmu_studie.md` 5.2); **die Assemblerteile von `libc`/`libm` sind durchzusehen.**
+
+### 5.1 Grundsystem und Ergaenzungen (Zielbild, Projektinhaber 2026-12-25)
+
+**Ein Grundsystem fuer beide Karten, dazu Ergaenzungen nur fuer die EM1024.**
+
+| Teil | Formate | EM256 | EM1024 |
+|---|---|---|---|
+| Bootdiskette | beide Kernel: `MUTOS.SYS`, `MUTOS1M.SYS` | `MUTOS.SYS` | `MUTOS1M.SYS` (`MUTOS.SYS` laeuft auch, nutzt dann 256 KB) |
+| Wurzel, `usr`, `cmd`, Compiler, `v7erg1`..`v7erg4` | nur `E807` und `E810` | alles laeuft | alles laeuft, `E810`-Text geteilt |
+| **EM1024-Ergaenzungen**, eigene Disketten oder Festplatte | `E811`, `E831` | `NAME: too big` | laeuft |
+
+* **Regel:** ein `E811`- oder `E831`-Programm kommt **nie** auf eine Diskette des Grundsystems.  Ein Test prueft die Koepfe aller Programme der gebauten Datentraeger.
+* **Kernelwahl** von Hand in `M8KCFG` (`m8kcfg_bedienung.md` Abschnitt 4c), keine Automatik.
+* **Beschriftung:** Etikett und Verzeichnis der Ergaenzungen nennen die EM1024.  *Vorschlag:* eigenes Verzeichnis `/m1/bin`, das nur auf EM1024-Systemen in den `PATH` kommt, und zwar **vor** `/bin`.
+  So kann ein Programm in beiden Fassungen vorliegen: `yacc`/`lex` mit kleinen Tabellen im Grundsystem, mit vollen unter `/m1/bin`.
+* Umfangreiche Pakete gehoeren auf die Festplatte; was auf Disketten kommt, wird je Paket entschieden.
+
+### 5.2 Szenarien
+
+| Szenario | Verhalten |
+|---|---|
+| EM256, `MUTOS.SYS`, Grundsystem | wie heute: 64 KB je Prozess, 3 Prozesse im Kern, `E810` laeuft ungeteilt |
+| EM1024, `MUTOS1M.SYS`, Grundsystem | dieselben Disketten; Speicher nach Bedarf, geteilter Text, rund 46 statt 14 Prozesse (§2, *gerechnet*).  Tempo schon ohne Plan 68: `em1024.md` §9.2 |
+| EM1024 mit Ergaenzungen | dazu `vi`, volle `yacc`/`lex`, Overlay-Programme |
+| EM256, Ergaenzung eingelegt | Shell meldet `vi: too big`, sonst passiert nichts |
+| EM1024 mit `MUTOS.SYS` | laeuft wie EM256, Ergaenzungen ebenfalls `too big` |
+| EM256 mit `MUTOS1M.SYS` | Halt mit Meldung (Plan 61); in `M8KCFG` auf `MUTOS.SYS` umstellen |
+
+### 5.3 Welches Programm in welchem Format
+
+**Entscheidungsregel:**
+1. Text + Daten + BSS + Stapel (+ Heap) ueber 64 KB?  Dann `E811`; Text allein ueber 64 KB: `E831`.  Beides nur Ergaenzung.
+2. Sonst `E810`, wenn das Programm **oft mehrfach zugleich** laeuft **und** der Text mindestens rund 2 Seiten hat.
+3. Sonst `E807`.
+
+`E810` kostet Plattenplatz (Text auf 4 KB aufgefuellt) und spart erst ab dem zweiten Prozess.  Ein einzelner Prozess belegt gleich viel oder eine Seite mehr.
+
+*Gerechnet* aus den a.out-Koepfen (Seiten zu 4 KB einschliesslich 1 Seite u und 2 Seiten Stapel, ohne Heap; Mehrbedarf in Bloecken zu 512 B):
+
+| Programm | `E807` je Prozess | `E810`: Text + je Prozess | Ersparnis je weiterem Prozess | Datei |
+|---|---|---|---|---|
+| `sh` | 8 | 5 + 4 | 4 Seiten | +8 |
+| `ed` | 7 | 3 + 5 | 2 | +3 |
+| V7-`make` (`vmake`) | 11 | 5 + 6 | 5 | +4 |
+| `cc` | 6 | 2 + 4 | 2 | +5 |
+| `cpp` | 12 | 4 + 9 | 3 | +7 |
+| `c0` | 13 | 6 + 7 | 6 | +2 |
+| `c1` | 13 | 8 + 5 | 8 | +6 |
+| `c2` | 9 | 5 + 5 | 4 | +7 |
+| `as` | 17 | 6 + 11 | 6 | +5 |
+| `ld` | 15 | 3 + 13 | 2 | +6 |
+
+| Format | Programme (*Vorschlag*, endgueltig in M7) |
+|---|---|
+| `E810` | die zehn der Tabelle, zusammen +53 Bloecke; auf der Wurzel davon nur `sh`.  Kandidaten bei Bedarf: `nroff`, `ls`, V7-`sed`, `grep` |
+| `E807` | alles uebrige: `cat`, `echo`, `cp`, `mv`, `date`, `mount`, `init`, `getty`, `login`, `ps`, `pstat`, `adb` ... |
+| `E811` | `yacc`, `lex` mit vollen Tabellen; weitere, die an 64 KB stossen |
+| `E831` | `ex`/`vi` (falls der Text wie erwartet 64 KB uebersteigt, sonst `E811`), `hack`, `pi`, `csh`; NetHack nach Groessenprobe |
+
+* `getty` laeuft je Leitung, lohnt aber nicht: 940 B Text, `E807` 4 Seiten, `E810` 1 + 4.
+* Die Compilerdurchgaenge bleiben `E810`, obwohl `E811` mehr Platz fuer Tabellen gaebe: sie gehoeren zum Grundsystem und muessen auf der EM256 laufen.
 
 ## 6. Geteilter Text
 
@@ -139,14 +202,14 @@ NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich 
 |---|---|---|
 | **K0** | `mapinit` traegt (D, Segment 0) 1:1 mit V und W ein, alle 16 Seiten.  Wirkungslos mit dem alten SEGSEL, noetig fuer den neuen; **deshalb zuerst und vor M0 auf `main`** | Test ueber die Tabelleneintraege; kregress Stufe 1 und 2 mit `--referenz em1024` |
 | **M0** | **Anderer Agent:** SEGSEL, Laufzeitsimulation und -optimierung, GAL-Tests, EMTEST, Emulator, Netzmodell | `segsel_systemdaten.md` Abschnitt 8; danach kregress Stufe 1 fuer beide Kernel auf dem neuen Emulator |
-| **F1** | `E810`: `ld -n`, Annahme im **EM256- und EM1024-Kernel** (dort zunaechst als gewoehnliches Programm, noch nicht geteilt), `adb`, `size`, `nm`, `strip`, `file`.  Haengt nicht an M0 | dasselbe `E810`-Programm laeuft auf beiden Kerneln; Gegenprobe alter Kernel `ENOEXEC`; kregress Stufe 2 fuer beide, Bau mit `--diskette` bytegleich zum Plattenbau |
+| **F1** | `E810`: `ld -n`, Annahme im **EM256- und EM1024-Kernel** (dort zunaechst als gewoehnliches Programm, noch nicht geteilt), `adb`, `size`, `nm`, `strip`, `file`.  Dazu lehnen beide Kernel `E811`/`E831` bis M3/M4 (EM256: dauerhaft) mit `ENOMEM` ab statt `ENOEXEC`, wie V7 `estabur` auf einer PDP-11 ohne getrennte Raeume: die Shell meldet dann `too big`, statt die Datei als Skript zu lesen (`exp_ldi`).  Haengt nicht an M0 | `E811` -> Meldung `too big` von der Shell; dasselbe `E810`-Programm laeuft auf beiden Kerneln; Gegenprobe alter Kernel `ENOEXEC`; kregress Stufe 2 fuer beide, Bau mit `--diskette` bytegleich zum Plattenbau |
 | **M1** | Benutzer fest in Segment 1, u-Seite eingeblendet, `resume`/`sureg` neu, Slots weg.  Weiter 64 KB je Prozess | kregress Stufe 2; Prozesswechsel und L4 gemessen; EM256-Kernel bytegleich zum Stand nach F1 |
 | **M2** | Drei Stuecke, `estabur`, `expand`, `sbreak`, `grow` mit Warnzone, Swap, `newproc`, `physio`, `core`; `ps`/`pstat` | neue Gasttests: Zugriff in die Luecke -> `SIGSEGV`, Rekursion laesst den Stapel wachsen, Roh-E/A ueber die Segmentgrenze, > 30 Prozesse im Kern; Gegenproben rot; Messmatrix wie Plan 61 T7 |
 | **M3** | `text.c` (geteilter Text fuer `E810` und `E811`), `E811` im `exec`, Durchsicht `libc`/`libm`, `ptrace`, `adb` fuer getrennte Raeume | `-i`-Programm mit 47 KB Text und 51 KB Daten (`ldtest` liegt vor); zwei `sh` teilen Text; Schreiben in Text -> Signal; `yacc` MEDIUM |
 | **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
 | **M5** | Anwendung: `ex`/`vi`, dann `hack`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
 | **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
-| **M7** | Auslieferung: Programme als `E810` binden (`sh`, `make`, `ed`, Compilerdurchgaenge), Doku, kregress Stufe 3 | wie Plan 61 T8 |
+| **M7** | Auslieferung nach §5.1 bis §5.3: `E810`-Programme des Grundsystems, Datentraeger der EM1024-Ergaenzungen, Pruefung der Koepfe je Datentraeger, Doku, kregress Stufe 3 | wie Plan 61 T8 |
 
 Reihenfolge: K0 -> M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7; F1 jederzeit vor M3, sinnvoll waehrend M0 laeuft.  Ein Commit je AP.
 Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3.  Jedes Paket ist fuer sich auslieferbar.
@@ -165,12 +228,16 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 1. **Projektinhaber 2026-12-24:** SEGSEL darf geaendert werden; Umsetzung samt Laufzeitsimulation durch einen anderen Agenten nach `segsel_systemdaten.md`.
 2. **Projektinhaber 2026-12-24:** `E810` als gemeinsames Format fuer beide Karten wird umgesetzt, der EM256-Kernel darf sich dafuer aendern.
 3. **Projektinhaber 2026-12-24:** NetHack war ein Beispiel fuer viele Overlays; bis 2.3e moegliches Ziel.
-4. **Vorgeschlagen, kein Einwand:** drei Stuecke wie 2.11BSD (§4), Overlays mit Nebenstapel ohne Compileraenderung (§7).
+4. **Projektinhaber 2026-12-25:** keine automatische Kernelwahl, der Kernel wird weiter in `M8KCFG` eingestellt.  Eine Hilfe dafuer in `M8KCFG` ist denkbar, aber zurueckgestellt.
+5. **Projektinhaber 2026-12-25:** Programme fuer die EM1024 (`E811`, `E831`) lehnt der EM256-Kernel mit `too big` ab (`ENOMEM`).
+6. **Projektinhaber 2026-12-25:** ein Grundsystem (`E807`/`E810`) fuer beide Karten, `E811`/`E831` nur auf eigenen Ergaenzungen fuer die EM1024 (§5.1).
+7. **Vorgeschlagen, kein Einwand:** drei Stuecke wie 2.11BSD (§4), Overlays mit Nebenstapel ohne Compileraenderung (§7).
 
 ## 11. Stand
 
 | AP | Stand | Datum | Commit |
 |---|---|---|---|
-| K0 | offen, **naechstes Paket** | | |
-| M0 | umgesetzt auf dem Zweig `em1024-n6` beider Projekte, wartet mit dem Merge auf K0; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
-| F1, M1 bis M7 | offen | | |
+| K0 | erledigt: (D, Segment 0) 1:1 eingetragen, Kernel laeuft mit altem **und** neuem SEGSEL-Verhalten (`em1024.md` §11).  Gegenprobe: der Kernel aus Plan 61 laeuft mit dem neuen nicht an | 2026-12-25 | siehe git log |
+| M0 | umgesetzt auf dem Zweig `em1024-n6` beider Projekte, der Merge ist frei, K0 ist auf `main`; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
+| F1 | in Arbeit | | |
+| M1 bis M7 | offen | | |

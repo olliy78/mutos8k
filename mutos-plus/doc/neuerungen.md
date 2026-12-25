@@ -63,6 +63,10 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **`exec` unter Swaplast**: ein Programm, das waehrend des Ladens ausgelagert wurde, lief bisher beschaedigt weiter (Fehler des Originals, F9) | verlaessliche Ergebnisse bei vielen Prozessen | fertig (`plus-p6`) |
 | Speichermangel wird gemeldet statt Absturz (dd, sh, ed, diff, find, lex, adb u. a.) | verlaessliche Fehlermeldungen | fertig (Plan 53 B2a) |
 
+**Geplant (Plan 68, noch nicht umgesetzt):** ein Grundsystem, das auf EM256 und EM1024 mit denselben Disketten laeuft, und Ergaenzungen nur fuer die EM1024 (z. B. `vi`).  Auf der EM1024 belegt
+ein Programm dann nur noch den Speicher, den es braucht, und mehrere Prozesse teilen sich den Programmtext.  Auf der EM256 melden die Ergaenzungen `too big`.
+Aufteilung und Formate: `plan/68_prozessspeicher.md` §5.1 bis §5.3.
+
 ## 6. Programme (aus V7 und dem V7-Addendaband ergaenzt)
 
 Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`; `cu`, `uucp`, `gkermit`: `v7erg4`): `grep egrep fgrep sed lex yacc m4 make` (V7), `diff diff3 diffh comm join sort uniq tr tail tee split rev look`,

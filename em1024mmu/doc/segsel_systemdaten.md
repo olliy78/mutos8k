@@ -85,6 +85,7 @@ Kürzer wäre `MAPACT = MEMC*MAPEN*/WIN`: ein Term, weil `WIN` schon gespeichert
 |---|---|
 | `gal/segsel.pld` | Gleichung und Kommentar |
 | `tests/test_em1024mmu_gal.py` | Sollmodell nach Abschnitt 3 |
+| `tests/test_plus_mapprobe.py` | `_mapper_fehlt()` erkennt den Emulator am Quelltext von `mapTranslates`.  Ändert sich die Zeile, werden die Gasttests **still übersprungen**; Erkennung mitziehen |
 | `tools/em1024/laufzeit.py` | Pfade für Systemdaten, falls sie fehlen |
 | EMTEST (`emtest/src/fwmain.s`, `emtest.mac`, `doc/emtest.md`) | Stufe 9: Teilschritt 3 erwartet heute "Daten nicht abgebildet", Teilschritt 5 "Segment 1 bis 15 nicht"; beide kehren sich um.  Das Testprogramm braucht dafür selbst gültige D-Einträge für Segment 0 |
 | `doc/em1024_schaltung.md` | G3/G4, Abschnitt 7, Pflichten in 7.1 (Abschnitt 7 unten) |
@@ -97,7 +98,10 @@ Kürzer wäre `MAPACT = MEMC*MAPEN*/WIN`: ein Term, weil `WIN` schon gespeichert
 erste Stapelzugriff.  Deshalb:
 
 1. **Zuerst der Kernel** (Plan 68, Paket K0, macht MUTOS-plus): `mapinit` trägt (D, 0) 1:1 mit V und W ein.  Mit dem alten SEGSEL ist das wirkungslos, der neue Kernel läuft also mit **beiden** Fassungen.
+   **Erledigt 2026-12-25** (`../../mutos-plus/doc/em1024.md` §11), geprüft mit einer Emulatorkopie, in der `mapTranslates` nach Abschnitt 3 geändert war: kregress Stufe 1 ohne Abweichung, der alte Kernel scheitert dort.
 2. **Danach** SEGSEL und Emulator auf `main`.  Bis K0 dort ist, bitte nur auf Zweigen arbeiten.
+
+`/dev/mem` liefert mit dem neuen SEGSEL für das physische Segment 15 (Kerneltext) `ENXIO`, weil (D, 15) ungültig ist; gewollt.
 
 Neue Pflicht für jede Software, die `MAPEN` setzt: vorher auch (D, 0) und alle Segmente eintragen, die sie im Systembetrieb anspricht.  Der heutige Kernel hat Segment 1 bis 14 schon 1:1 eingetragen.
 
@@ -138,4 +142,4 @@ Abnahme nach Abschnitt 8, alles *gemessen* im Emulator, nichts an Hardware:
 | EM1024 ohne K0 (ausgeliefert) | **läuft nicht** | läuft |
 | EM256-Kernel `plus-p6` | läuft (Startzahl 7) | nicht gefahren |
 
-Der K0-Kernel war ein noch nicht committeter Zwischenstand aus dem Arbeitsbaum von MUTOS-plus; nach dem Commit von K0 mit dem endgültigen Kernel wiederholen.
+Der K0-Kernel ist der von `main` (`mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...`).

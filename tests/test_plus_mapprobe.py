@@ -41,11 +41,13 @@ def test_bad_variant_changes_the_source():
 
 
 def _mapper_fehlt():
-    """True when the emulator does not map the instruction fetch of system mode (GAL SEGSEL of 2026-12-23)"""
+    """True when the emulator does not map the instruction fetch of system mode (GAL SEGSEL since 2026-12-23)"""
     if emu.fehlt():
         return True
     with open(os.path.join(emu.emulator(), "core", "cards", "em", "em.h"), errors="replace") as f:
-        return not re.search(r"return !c\.system \|\| \(c\.isInstructionFetch\(\) && \(c\.seg & ", f.read())
+        t = f.read()
+    # GAL of plan 61 T1 (instruction fetch of segment 0), or GAL of plan 68 M0 (all of system mode except the table window)
+    return not re.search(r"return !c\.system \|\| \(c\.isInstructionFetch\(\) && \(c\.seg & |if \(c\.seg & 0x40\) return false;", t)
 
 
 def _kern(tmp_path, monkeypatch, var):
