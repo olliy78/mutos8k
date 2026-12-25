@@ -33,7 +33,7 @@ LEITUNGEN = pathlib.Path(__file__).resolve().parents[2] / "em1024mmu" / "kicad" 
 OHNE_ZEITEN = ("OSC14", "IDE40")
 
 # parts without a function in the model: capacitors, wires and pulls (handled as such), plugs driven from outside
-OHNE_BAUSTEIN = ("C", "CP", "D", "LED", "TP", "BAT", "R", "RN9", "F", "PWR4", "HDR2", "JP2", "JP3", "JP3S", "JP2x2", "EFS58", "Z8001")
+OHNE_BAUSTEIN = ("C", "CP", "D", "LED", "TP", "RAMPIN", "BAT", "R", "RN9", "F", "PWR4", "HDR2", "JP2", "JP3", "JP3S", "JP2x2", "EFS58", "Z8001")
 
 
 def _k(prefix, n):

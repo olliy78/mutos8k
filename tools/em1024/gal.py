@@ -5,6 +5,7 @@
         write the fuse maps of one fitting variant (default voll, em1024mmu/gal/jed/VARIANTE/, not committed)
         voll = everything, z8001 = without GIDE/RTC, gide = RAM disk + GIDE/RTC, ram = RAM disk only,
         em256 = z8001 without MMU, looks like the original EM256 (em1024mmu/doc/em256.md)
+        voll4m = voll for the 4 MB RAM board in the sockets of U302/U303 (em1024mmu/doc/ram4m.md)
         --em: base of the EM ports (multiple of 8), --latch: port of the segment latch (multiple of 8), --gide: multiple of 16
   gal.py netze  list every net with its driving and reading GAL pins
 
@@ -33,6 +34,7 @@ _OHNE_CPU = {"ramctl": {"SEL16": False, "NDS": True, "RW": True}}
 _OHNE_GIDE = {"kctl": {"NGIDERD": True}}
 VARIANTEN = {
     "voll": (_KERN + _CPU + ("gide",), {}),
+    "voll4m": (_KERN + _CPU + ("gide",), {}),
     "z8001": (_KERN + _CPU, _OHNE_GIDE),
     "gide": (_KERN + ("gide",), _OHNE_CPU),
     "ram": (_KERN, {**_OHNE_CPU, **_OHNE_GIDE}),
@@ -43,6 +45,10 @@ VARIANTEN = {
 # SG0..3 with MA16..19, which the U880 drives while M8 = H (MEMC contains /M8).  OHNE_LATCH: port B0H does not exist, software takes it for an EM1024.
 FREIGABE = {"em256": {"segsel": {f"SG{i}": ("MEMC", True) for i in range(4)}}}
 OHNE_LATCH = {"em256"}
+# ZUSATZ: product terms added to an output {GAL: {output: [term, ...]}}.  voll4m: MA20/MA21 are bits 3 and 4 of the protection table (U506).  Outside
+# mapped cycles nobody may drive them, so that the pull-downs of the RAM board select the lowest 1 MB: NOEPRO = WIN*/RW + /MAPACT*/WIN.
+# Only for that board: on the 1 MB card the protection table drives PD0..7 all the time and nothing pulls them down.
+ZUSATZ = {"voll4m": {"mapctl": {"NOEPRO": [{"MAPACT": False, "WIN": False}]}}}
 BASEN = {"em": 0xA8, "latch": 0xB0, "gide": 0xD0}      # as written in the sources
 
 
@@ -252,6 +258,12 @@ def lade(name, variante="voll", basen=None):
         if g.pin[out] in g.oe:
             raise Error(f"{name}: {out} has an enable already")
         g.oe[g.pin[out]] = {g.pin[signal]: level}
+    for out, neu in ZUSATZ.get(variante, {}).get(name, {}).items():
+        p = g.pin[out]
+        kind, high, terms = g.out[p]
+        if not high or len(terms) + len(neu) > TERMS[p]:
+            raise Error(f"{name}: no term can be added to {out}")
+        g.out[p] = (kind, high, terms + [{g.pin[s]: lv for s, lv in t.items()} for t in neu])
     if name == "iodec" and variante in OHNE_LATCH:
         latch = {**BASEN, **(basen or {})}["latch"]
         adr = {g.pin[f"AB{i}"]: bool(latch >> i & 1) for i in range(3, 8)}

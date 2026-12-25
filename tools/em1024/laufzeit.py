@@ -3,6 +3,7 @@
 
   laufzeit.py [tabelle] [--daten FILE] [--pfade] [--leitungen FILE]   table of all checks; --pfade lists every path part by part
   laufzeit.py annahmen [--daten FILE]              all values that have no data sheet value of the fitted part
+  laufzeit.py --variante voll4m                    with the 4 MB RAM board (em1024mmu/doc/ram4m.md)
   laufzeit.py --variante em256 [--ram 128|512]     the fitting variant em256 (wires in U502/U504, GALs of that variant,
                                                    2 x 128K or 512K RAM); checks of parts that are not fitted are left out
 
@@ -30,7 +31,7 @@ import platine  # noqa: E402
 
 DATEN = pathlib.Path(__file__).resolve().parents[2] / "em1024mmu" / "schaltung" / "laufzeiten.json"
 KNAPP = 10.0                        # a reserve below this is reported as small
-PASSIV = ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "BAT", "OSC14")
+PASSIV = ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "RAMPIN", "BAT", "OSC14")
 SRAM = ("AS6C4008", "SRAM28")
 # how often one path may pass a part (all others: as often as the nets differ); a path never repeats a net
 ONCE = {"74x245": 2, "74x573": 1, "74x574": 1, "74x273": 1, "AS6C4008": 1, "SRAM28": 1, "74HCT646": 1, "U855": 1, "RTC72421": 1}
@@ -401,6 +402,7 @@ def pruefungen(d, board):
     u = lambda n: d.b("bus880", n)                        # noqa: E731
     a = lambda n: d.b("ata", n)                           # noqa: E731
     em256 = board.variante == "em256"
+    ma = ["MA*"] + (["PD3", "PD4"] if board.variante == "voll4m" else [])      # address wires of the memory
 
     def w(ref, n, g="wert"):
         if em256 and ref not in board.b.parts:           # only used by checks that are left out below
@@ -452,7 +454,7 @@ def pruefungen(d, board):
       Const(ds_wr, "T2 falling (earliest /DS of a write)"), mapped)
     p("Z-PROT-CE", "U8001 write: /CE of the memory settled before the earliest /DS", Pfad(adr, ["NCEH", "NCEL"]),
       Const(ds_wr + w("U301", "pd", "min"), "earliest /DS + min GAL delay"), mapped)
-    p("Z-WR-ADR", "U8001 write: memory address before /WE (tAS = 0)", Pfad(adr, ["MA*"], add=w("U302", "as"), text="tAS"),
+    p("Z-WR-ADR", "U8001 write: memory address before /WE (tAS = 0)", Pfad(adr, ma, add=w("U302", "as"), text="tAS"),
       Const(ds_wr + w("U301", "pd", "min"), "earliest /DS + min GAL delay"), mapped)
     p("Z-TAB-WR-ADR", "U8001 table window write: table index before the table /WE", Pfad(adr, ["U505.A*", "U506.A*"]),
       Const(ds_wr + w("U502", "pd", "min"), "earliest /DS + min GAL delay"), lage(win, NDS=True, NE245M=True, NE245P=True))
@@ -619,11 +621,13 @@ def pruefungen(d, board):
 
 
 def rechne(daten=None, board=None, data_file=None, leitungen=None, variante="voll", ram=128):
-    """[Ergebnis] of all checks.  daten: a Daten object; board: a netlist model; leitungen: {net: mm}; variante "em256"
-    (with ram = 128 or 512) assembles the board that way, unless the given one already is."""
+    """[Ergebnis] of all checks.  daten: a Daten object; board: a netlist model; leitungen: {net: mm}; variante "voll4m" or "em256"
+    (the latter with ram = 128 or 512) assembles the board that way, unless the given one already is."""
     d = daten or lade(data_file)
     if variante == "em256" and getattr(board, "variante", None) != "em256":
         board = platine.bestuecke_em256(board or netzliste.bau(), ram)
+    if variante == "voll4m" and getattr(board, "variante", None) != "voll4m":
+        board = platine.bestuecke_4m(board or netzliste.bau())
     b = Board(d, board, leitungen=leitungen)
     return [Ergebnis(p, b) for p in pruefungen(d, b)]
 
@@ -640,7 +644,7 @@ def main():
     ap.add_argument("befehl", nargs="?", choices=("tabelle", "annahmen"), default="tabelle")
     ap.add_argument("--daten")
     ap.add_argument("--pfade", action="store_true")
-    ap.add_argument("--variante", choices=("voll", "em256"), default="voll")
+    ap.add_argument("--variante", choices=("voll", "voll4m", "em256"), default="voll")
     ap.add_argument("--ram", type=int, choices=(128, 512), default=128, help="RAM of the variant em256 in K x 8")
     ap.add_argument("--leitungen", help="net lengths in mm (json) of a routed board")
     a = ap.parse_args()

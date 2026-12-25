@@ -72,6 +72,12 @@
    "stelle": "p.4 AC electrical characteristics, -55",
    "url": "https://static.chipdip.ru/lib/388/DOC037388590.pdf"
   },
+  "LY62W": {
+   "hersteller": "Lyontek",
+   "dokument": "LY62W20488 Rev. 1.1",
+   "stelle": "AC electrical characteristics, -55",
+   "url": "https://www.lyontek.com.tw/pdf/lp/LY62W20488-1.1.pdf"
+  },
   "AS6C1": {
    "hersteller": "Alliance Memory",
    "dokument": "AS6C1008 Mar 2023 v1.2",
@@ -507,6 +513,45 @@
    "as": {
     "wert": 0,
     "quelle": "AS6C"
+   }
+  },
+  "LY62W20488ML-55": {
+   "aa": {
+    "min": 10,
+    "max": 55,
+    "quelle": "LY62W",
+    "notiz": "min = output hold tOH"
+   },
+   "ace": {
+    "min": 10,
+    "max": 55,
+    "quelle": "LY62W"
+   },
+   "oe": {
+    "min": 5,
+    "max": 30,
+    "quelle": "LY62W"
+   },
+   "ohz": {
+    "min": 0,
+    "max": 20,
+    "quelle": "LY62W"
+   },
+   "wp": {
+    "wert": 45,
+    "quelle": "LY62W"
+   },
+   "dw": {
+    "wert": 25,
+    "quelle": "LY62W"
+   },
+   "dh": {
+    "wert": 0,
+    "quelle": "LY62W"
+   },
+   "as": {
+    "wert": 0,
+    "quelle": "LY62W"
    }
   },
   "RTC72421": {

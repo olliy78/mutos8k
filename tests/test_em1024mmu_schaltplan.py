@@ -37,10 +37,13 @@ class Conflict(Exception):
 class Sim:
     pio_control = False         # True: control words set up port B; False: the first data write makes it an output
 
-    def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=()):
-        """ohne = parts not fitted; draehte = [(part, pin, pin)] wires in their sockets"""
+    def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=(), ram4m=False):
+        """ohne = parts not fitted; draehte = [(part, pin, pin)] wires in their sockets; ram4m = the 4 MB RAM board, variante says which GALs"""
+        self.ram4m = ram4m
         self.ram128 = ram128                                     # AS6C1008 in the RAM sockets: pin 1 (A18) open, pin 30 (A17) = CE2
         self.b = board or netzliste.bau()
+        if ram4m:
+            platine.bestuecke_4m(self.b)
         bruecken = [(self.b.parts[r].nets[p], self.b.parts[r].nets[q]) for r, p, q in draehte]
         for r in ohne:
             self.b.parts.pop(r)
@@ -73,6 +76,8 @@ class Sim:
                 for a, c in (("1", "2"), ("2", "1")):
                     if q.nets[a] in (netzliste.VCC, netzliste.GND):
                         self.weak[q.nets[c]] = q.nets[a] == netzliste.VCC
+        if ram4m:                                                # the two pull-downs on the RAM board
+            self.weak.update(PD3=False, PD4=False)
         for name in ("RDY", "MEMDI", "INT"):                     # open collector lines: pull-ups in the computer
             if self.b.parts["X1"].nets[X1[name]]:
                 self.weak[self.b.parts["X1"].nets[X1[name]]] = True
@@ -99,7 +104,7 @@ class Sim:
         self.ide = {}
         self.busy = []
         self.nets_of = {r: tuple(dict.fromkeys(self.net[r, p] for p in q.nets if (r, p) in self.net)) for r, q in self.b.parts.items()
-                        if not (q.typ.name in ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
+                        if not (q.typ.name in ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "RAMPIN", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
         self.ver, self.memo = {r: 0 for r in self.nets_of}, {}
         self.settle()
 
@@ -224,7 +229,7 @@ class Sim:
         return q.typ.name != "AS6C4008" or not self.ram128 or v[self.net[r, "30"]]
 
     def _adr(self, r, q, v):
-        n = (17 if self.ram128 else 19) if q.typ.name == "AS6C4008" else 13
+        n = (21 if self.ram4m else 17 if self.ram128 else 19) if q.typ.name == "AS6C4008" else 13
         return sum(v[self.net[r, q.typ.num[f"A{k}"]]] << k for k in range(n))
 
     def _step(self):
@@ -887,6 +892,72 @@ def test_system_cycles_are_mapped(s):
     assert s.cpu(CPU["SEGT"])
     s.mapreg(0)                                                  # MAPEN off: the fetch reads segment 0 again
     assert s.z(12, 0, 0x3246) == 0x0D0D and s.z(8, 5, 0x7246) == 0x1234
+
+
+def ram4m_card(variante):
+    x = Sim(ram4m=True, variante=variante)
+    x.u880(**Sim.IDLE)
+    x.u880(RESET=0)
+    x.u880(RESET=1)
+    x.m1()
+    x.clk()
+    return x
+
+
+def test_4m_every_frame_is_its_own_memory():
+    """4 MB RAM board with the GAL version voll4m: the frame has 10 bits, bits 3 and 4 of the protection byte are frame bits 8 and 9.  Every
+    address line of the RAMs is moved once; both bytes, reads, writes and the write protection."""
+    s = ram4m_card("voll4m")
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)
+    s.mapreg(0)
+    frames = [0x005] + [0x005 ^ 1 << i for i in range(10)] + [0x305, 0x3FF]
+
+    def entry(page, frame, w=1):
+        s.z(8, 0x43, page << 12, (frame & 0xFF) << 8 | frame >> 8 << 3 | w << 1 | 1)
+        assert s.z(8, 0x43, page << 12) == (frame & 0xFF) << 8 | frame >> 8 << 3 | w << 1 | 1
+    for p, f in enumerate(frames):
+        entry(p, f)
+    s.mapreg(0x50)
+    for p, f in enumerate(frames):
+        s.z(8, 3, p << 12 | 0x246, f * 0x21 & 0xFFFF)
+    for p, f in enumerate(frames):
+        assert s.z(8, 3, p << 12 | 0x246) == f * 0x21 & 0xFFFF, hex(f)
+    assert s.cpu(CPU["SEGT"])
+    s.mapreg(0)
+    for r in ("U302", "U303"):                                   # one cell per frame, in the quarter bits 8 and 9 say (lower lines and data are swapped)
+        assert sorted(a >> 19 for a in s.st[r]) == sorted(f >> 8 for f in frames)
+    for p, f in enumerate(frames):
+        entry(p, f, 0)
+    s.mapreg(0x50)
+    s.z(8, 3, 11 << 12 | 0x246, 0x1111)                          # frame 0x305, protected
+    assert not s.cpu(CPU["SEGT"])
+    s.z(4, 0, 0, mreq=False)
+    assert s.z(8, 3, 11 << 12 | 0x246) == 0x305 * 0x21 & 0xFFFF
+
+
+@pytest.mark.parametrize("variante", ("voll4m", "voll"))
+def test_4m_unmapped_cycles_stay_in_the_first_megabyte(variante):
+    """The table holds ones in bits 3 and 4 of every page: bypass, U880 window and table window must not see them.  With MAPCTL of the
+    1 MB card the protection table drives the two wires all the time, so the same test has to fail there."""
+    s = ram4m_card(variante)
+    s.start16()
+    s.z(2, 0, 0x80, 0x00E0, mreq=False)
+    s.mapreg(0)
+    for seg in (0, 2, 9):
+        for page in range(16):
+            for ins in (0, 1):
+                s.z(8, 0x40 | seg, page << 12 | ins << 11, 0x00FF)
+    for seg, adr in ((0, 0x1246), (2, 0x7246), (9, 0xF246)):
+        s.z(8, seg, adr, 0x4000 | seg)
+    high = [a for r in ("U302", "U303") for a in s.st[r] if a >> 19]
+    s.stop16()
+    for seg, adr in ((0, 0x1246), (2, 0x7246), (9, 0xF246)):
+        a = window(s, seg, adr)
+        s.poke(a, 0x55)
+        assert s.peek(a) == 0x55
+    high += [a for r in ("U302", "U303") for a in s.st[r] if a >> 19]
+    assert bool(high) == (variante == "voll"), high
 
 
 def test_fault_word(s):
