@@ -47,11 +47,12 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
-**Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  K0 (`mapinit`) ist erledigt, es laeuft F1 (`E810`).
+**Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  Stand der Pakete: dort §11.
 Die Hardwareaenderung (M0) ist erledigt und seit 2026-12-25 auf `main` beider Projekte (`em1024mmu/doc/segsel_systemdaten.md` Abschnitt 9).
 EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).  Seit Plan 68 M1: `mutos_1216.plus-m1-em1024`, sha256 `d8dd21e1e20d...` (`em1024.md` §12).
 
-1. Vorschlag nach Plan 61: Programme mit getrenntem Code und Daten auf der EM1024 (`em1024mmu/doc/mmu_studie.md` 5.5a, §6), eigener Plan noetig.
+1. **Nach Plan 68: Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
+   Ebenfalls danach, kleines Paket: Fehler im `c1` bei `register`-Variablen, `c *= f()` und `c /= f()` (Plan 68 §12); `times` in der libc gibt `EFAULT` nicht weiter.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).
