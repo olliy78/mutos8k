@@ -20,6 +20,8 @@ aller Schaltkreise stehen mit ihren Kondensatoren auf Blatt `power`.  Nur dort s
 | `ide` | GIDE, 74HCT646, RTC, Batterie, IDE-Stecker | 6xx |
 | `power` | Widerstandsnetze, LEDs, Messstifte, Abblockkondensatoren | 7xx |
 
+`ram4m/` ist ein eigenes Projekt: die RAM-Platine für 4 MB ([`../doc/ram4m.md`](../doc/ram4m.md)), erzeugt mit `tools/em1024/ram4m.py`.  Ihre zwei Zusatzstifte TP301 und TP302 stehen auf Blatt `ram`.
+
 Die Eigenschaft `Block` (K, Z, I) nennt den Bestückungsblock.
 
 Die Platine hat gleichwertige Pins getauscht (`tools/em1024/tausch.py`).  Treiber, Register und RAMs sind deshalb in der Reihenfolge der **Signale** gezeichnet, nicht der Pinnummern;
@@ -27,10 +29,10 @@ ein getauschter Baustein hat ein eigenes Symbol (`74x245_U103`).
 
 ## Prüfungen
 
-| Prüfung | Ergebnis 2026-12-23 |
+| Prüfung | Ergebnis 2026-12-23, die ersten drei Zeilen 2026-12-25 |
 |---|---|
 | KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
-| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 175 Teile, 311 Netze, gleich |
+| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 177 Teile, 311 Netze, gleich |
 | Verbindungen aus den gezeichneten Linien zurückgelesen, ohne KiCad (`tests/test_em1024mmu_zeichnung.py`) | gleich `em1024mmu.net` |
 | Gehäuse: vorhanden, Lötaugen = Symbolanschlüsse, keine SMD (`schaltplan.py gehaeuse FPDIR SYMDIR`) | alle 35 Bauteiltypen |
 | Anschlussnummern gegen KiCad-Symbole (74xx, AS6C4008, 62256, Oszillator) | gleich |

@@ -1,6 +1,6 @@
 # EM1024 mit 4 MB: RAM-Platine statt der beiden DIP-RAMs
 
-Stand 2026-12-25.  **Entwurf, nicht gebaut und nicht an Hardware geprüft.**  Zweig `em1024-4mb`.
+Stand 2026-12-25.  **Entwurf, nicht gebaut und nicht an Hardware geprüft.**
 
 Statt der zwei AS6C4008 (512K x 8, DIP-32) sitzt eine kleine Platine mit zwei SRAMs 2M x 8 in den Fassungen von U302 und U303, oder sie wird statt der Fassungen eingelötet.
 Mischen geht nicht: entweder zwei DIP-RAMs (1 MB) oder die RAM-Platine (4 MB).  Eine Karte ohne RAM-Platine bleibt, wie sie ist.
@@ -29,7 +29,12 @@ Die Fassung `voll4m` schaltet U506 deshalb außerhalb der abgebildeten Zyklen ab
 * `PD5..PD7` schweben mit `voll4m` außerhalb der abgebildeten Zyklen; sie führen nur zu U508, der dann abgeschaltet ist.  `PV`, `PW`, `PX` halten die Pin-Keeper von U502.
 
 **Zeit der Widerstände** (*gerechnet* mit den Annahmen aus `laufzeiten.json`, 8 pF je Pin und 0,08 pF/mm; 4 Pins, bis 155 mm Bahn): etwa 45 pF an 1 kOhm, von 5 V auf 0,6 V (`VIL` des RAMs) rund 0,1 µs.
-Umgeschaltet wird beim Prozessorwechsel und beim Schreiben des Mapperregisters; zwischen dem Ende des letzten abgebildeten Zyklus und dem nächsten unabgebildeten RAM-Zugriff liegt dann mindestens ein ganzer E/A-Zyklus (*aus dem Ablauf gelesen*, 1 µs bei 4 MHz).
+Gebraucht wird L erst beim nächsten **unabgebildeten** RAM-Zugriff.  Dazu muss der Prozessor wechseln oder das Mapperregister geschrieben werden; dazwischen liegt mindestens ein ganzer E/A-Zyklus (*aus dem Ablauf gelesen*, 1 µs bei 4 MHz).
+Diese Zeit prüft `laufzeit.py` nicht; am Aufbau an TP301 und TP302 nachmessen.
+
+**Wiedereinschalten der Tabelle:** `MAPACT` fällt auch in jedem Zyklus ohne Speicherzugriff ab (E/A, Refresh, intern).  Im folgenden abgebildeten Zyklus muss U506 erst wieder treiben: Status -> `MEMC` -> `MAPACT` -> `NOEPRO` -> `/OE` von U506 -> `PV`, `PW` und `MA20`, `MA21`.
+*Gerechnet* mit den Leitungslängen: an der engsten Stelle, der Schutzprüfung `Z-VIOL`, ist dieser Weg nach rund 180 ns fertig, nötig sind 250 ns.  Bestimmend bleibt dort `/MREQ` mit 25,9 ns Reserve, deshalb erscheint der Weg nicht in der Tabelle.
+Gegenprobe (2026-12-25, von Hand, kein fester Test): `NOEPRO` um 5 m verlängert ergibt mit `voll4m` bei `Z-VIOL` -3,2 ns und bei `Z-FAULT` -7,1 ns, mit `voll` ändert sich nichts; bis 1 m ändert sich keine Prüfung.
 
 ## Die RAM-Platine
 
