@@ -4,6 +4,8 @@
  * swaps).  Every child keeps patterns in initialised data, bss, a growing heap, a deep stack and register variables, and an
  * own uid, gid, working directory, umask, signal table, open file (position) and CPU times.  In ROUNDS rounds all children
  * sleep at the bottom of their recursion until the parent lets them go on, then check everything and write new patterns.
+ * Plan 68 M2 (export version 3): memory is handed out as it is used, so the number of children is not known before; the
+ * parent starts one after the other until two of them are swapped out (the swap space holds only 244 blocks).
  * One line per property: "name: ok" | "name: FAIL n=<bad checks>".  No stdio: a small image keeps the swap load low.
  */
 #include <signal.h>
@@ -12,7 +14,7 @@
 
 #define ROUNDS	4
 #define BASIS	6
-#define MAXN	17
+#define MAXN	40
 #define NDAT	300
 #define NBSS	500
 #define NWHAT	11
@@ -71,22 +73,8 @@ int n;
 	read(kfd, b, n);
 }
 
-/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: a process that shall fill memory grows its stack
- * (about 36 KB stay with it, a swap writes only what lies above the stack pointer) */
-int fat;
 int psize = 28;		/* size of struct proc */
-
-bloat(n)
-int n;
-{
-	char f[1000];
-
-	f[0] = n;
-	f[999] = n;
-	if (n > 0)
-		bloat(n - 1);
-	return (f[0] + f[999]);
-}
+int paged;			/* export version 3 */
 
 /* number of memory segments the kernel exports, 4 without export table */
 nslot()
@@ -99,10 +87,10 @@ nslot()
 	t[0] = 0;
 	if (p != 0)
 		kread(p, (char *)t, sizeof t);
-	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
-		fat = 35;
+	if (t[0] == 3) {		/* t[9] = size of struct proc; n is found in main() */
 		psize = t[9];
-		return (t[2] >> 4);
+		paged = 1;
+		return (MAXN - BASIS + 4);
 	}
 	if (t[0] == 1 || t[0] == 2)
 		return (t[2]);
@@ -256,8 +244,6 @@ int i;
 	int w;
 
 	me = i;
-	if (fat)
-		bloat(fat);
 	for (r = 0; r < ROUNDS; r++)
 		close(go[r][1]);
 	close(rep[0]);
@@ -271,6 +257,8 @@ int i;
 	signal(SIGINT, i % 3 ? SIG_DFL : SIG_IGN);
 	setgid(50 + i);
 	setuid(100 + i);
+	if (paged)
+		sbrk(4096);		/* ballast: fewer children fill the memory */
 	nheap = 256 * (1 + i % 4);
 	heap = sbrk(nheap);
 	fill(0);
@@ -328,7 +316,7 @@ int kid[MAXN], sum[NWHAT];
 main()
 {
 	char name[12], z[64];
-	int n, i, j, r, w, st, good, pid, high, out, seg;
+	int n, i, j, r, w, st, good, pid, high, out, seg, x;
 
 	kfd = open("/dev/kmem", 0);
 	seg = nslot();
@@ -347,6 +335,7 @@ main()
 	pipe(rep);
 	for (r = 0; r < ROUNDS; r++)
 		pipe(go[r]);
+	high = out = 0;
 	for (i = 0; i < n; i++) {
 		if ((pid = fork()) == 0)
 			child(i);
@@ -355,11 +344,23 @@ main()
 			exit(1);
 		}
 		kid[i] = pid;
+		if (paged) {	/* first report here: the child sleeps now */
+			w = -1;
+			read(rep[0], (char *)&w, 2);
+			for (j = 0; j < NWHAT; j++)
+				if (w & (1 << j))
+					sum[j]++;
+			x = 0;
+			look(kid, i + 1, &high, &x);
+			if (x >= 2)
+				n = i + 1;
+		}
 	}
 	close(rep[1]);
-	high = out = 0;
 	for (r = 0; r <= ROUNDS; r++) {
 		for (i = 0; i < n; i++) {
+			if (paged && r == 0)
+				break;
 			w = -1;
 			read(rep[0], (char *)&w, 2);
 			for (j = 0; j < NWHAT; j++)

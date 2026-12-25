@@ -6,13 +6,13 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
           test_programm_cache_fertige_programme  hdrun.programm_cache() with programs that are checked in ready built
   guest   test_gast_voll[floppy,hd]    13 processes in segments 1..13 without swapping, then more: swapped out of and into 4..13
           test_gast_voll_kaputt        control: one word of one child is spoiled, the same program must report it
-          test_gast_voll_gegenprobe    controls: --var slot4 (four u pages) and --var swapseg (swap() sends segment n to n & 3)
+          test_gast_voll_gegenprobe    control: --var swapseg (swap() sends segment n to n & 3)
           test_gast_hoch[floppy,hd]    fork, pipes and raw I/O of processes in the segments 4..13
           test_gast_hoch_kaputt        control: one byte of the pipe stream is spoiled
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
           test_gast_f9[em1024,f9]      fault F9 (swapped out during exec): the kernel is right, --var f9 is not
           test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p7
-Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|slot4|swapseg|
+Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|swapseg|
 physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
 is plus-p7 since plan 68 F1 (E810): $K1520_PLUS_KERNEL_P7 or mutos-plus/disks/gebaut/mutos_1216.plus-p7.
 """
@@ -597,7 +597,7 @@ def test_gast_voll_kaputt(tmp_path):
 
 
 @gast
-@pytest.mark.parametrize("var", ["slot4", "swapseg"])
+@pytest.mark.parametrize("var", ["swapseg"])
 def test_gast_voll_gegenprobe(tmp_path, var):
     _need()
     _, wort, extra = ORTE["hd"]

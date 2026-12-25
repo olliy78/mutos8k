@@ -394,9 +394,8 @@ register struct inode *ip;
 		}
 		db = xdbase(u.u_procp);
 		i = PGUP(btoc(nargc + ns + NBPW)) + PGCL;
-		/* expand() of the merged M2: 0 = no memory, sizes unchanged, u_error not set */
 		if (db + PGUP(ds) + i + PGCL > 256 ? expand(256 - db, 0) == 0 : expand(PGUP(ds), i) == 0) {
-			/* the old image is gone: exit() releases the text and the pieces */
+			/* the old image is gone: the process cannot go on, exit() releases the text and the pieces */
 			printf("exec: out of memory, pid %d\n", u.u_procp->p_pid);
 			psignal(u.u_procp, SIGKIL);
 			u.u_error = ENOMEM;
@@ -640,6 +639,10 @@ loop:
 	u.u_error = ECHILD;
 }
 
+#ifdef EM1024
+extern struct user *uwin();
+#endif
+
 /*
  * fork system call.
  */
@@ -654,13 +657,10 @@ fork()
 	 * core image, thus reducing chances of running out
 	 * MUTOS: the size of the actual image (data part, the user area, the used stack) instead of ctod(MAXMEM)
 	 */
-	size = ctod2(u.u_dsize) + 2;
 #ifdef EM1024
-	a = ((unsigned)u.u_ar0[8] >> 8) & ~1;		/* plan 68 M2: as swstk() of bio.c */
-	if (a < u.u_stkb)
-		a = u.u_stkb;
-	size += ctod2(0x100 - a);
+	size = swblks(uwin(u.u_procp->p_addr >> 4));	/* plan 68 M2: exactly what xswap() takes in newproc() */
 #else
+	size = ctod2(u.u_dsize) + 2;
 	size += ctod2(0x100 - ((unsigned)u.u_ar0[8] >> 8));
 #endif
 	a = malloc(swapmap, size);
@@ -755,11 +755,16 @@ sbreak()
 	 */
 	if (u.u_procp->p_dsize != 256 - db || u.u_procp->p_ssize != 0) {
 		if (u.u_procp->p_ssize && db + PGUP(n) + u.u_procp->p_ssize + PGCL > 256) {
-			expand(256 - db, 0);
+			if (expand(256 - db, 0) == 0) {
+				u.u_error = ENOMEM;
+				return;
+			}
 			u.u_ssize = 0;
 			u.u_stkb = db;
-		} else
-			expand(PGUP(n), u.u_procp->p_ssize);
+		} else if (expand(PGUP(n), u.u_procp->p_ssize) == 0) {
+			u.u_error = ENOMEM;
+			return;
+		}
 	}
 	if (d > 0) {
 		a = u.u_procp->p_daddr + u.u_dsize;

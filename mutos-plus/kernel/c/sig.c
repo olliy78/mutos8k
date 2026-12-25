@@ -331,7 +331,8 @@ register pg;
 		n = 240 - db - p->p_dsize;
 	if (n <= p->p_ssize)
 		return(0);
-	expand(p->p_dsize, n);
+	if (expand(p->p_dsize, n) == 0)
+		return(0);
 	u.u_ssize = n;
 	u.u_stkb = 256 - n;
 	return(1);

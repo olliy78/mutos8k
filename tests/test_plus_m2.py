@@ -339,6 +339,7 @@ main()
 
 FORK_C = KOPF_C + r"""
 #define KINDER 32
+int aus;
 
 /* free clicks plus the pieces of all loaded processes: constant as long as no page is lost (sh and init may be swapped
  * out in between) */
@@ -420,10 +421,13 @@ int *kern;
 		read(rdy[0], &c, 1);
 	sleep(2);
 	*kern = 0;
+	aus = 0;
 	for (i = 0; i < nproc; i++) {
 		kread(tab + i * psize, (char *)&q, sizeof q);
 		if (q.p_stat && (q.p_flag & 1))
 			(*kern)++;
+		else if (q.p_stat && q.p_ppid == getpid())
+			aus++;		/* a child that is swapped out */
 	}
 	close(go[1]);
 	close(go[0]);
@@ -452,7 +456,7 @@ main()
 	/* 32 KB each, one or two more than the core holds.  Not more: data and stack want contiguous pages, sched swaps out
 	 * until a hole fits, and the 244 blocks of swap space hold only a few images */
 	g = runde(26, 4, &kern);
-	printf("dick 26 good %d incore %d eltern %d\n", g, kern, pruef(100));
+	printf("dick 26 good %d out %d eltern %d\n", g, aus, pruef(100));
 	printf("coremap %d %d\n", v, summe());
 	printf("ende\n");
 }
@@ -647,6 +651,285 @@ def _usr_c2():
     return _USR[0]
 
 
+SWAPB_C = KOPF_C + r"""
+/* several rounds of a load that swaps: after each one swapmap holds all 244 blocks again in one entry */
+#define MAXK	40
+#define SWAPW	244
+
+unsigned smap;
+int kid[MAXK];
+char dat[1500] = { 1 };
+
+/* swapmap has no export: at the start nothing is swapped and it holds {244, 1}, {0, 0} */
+suche()
+{
+	static unsigned b[260];
+	unsigned a;
+	int i;
+
+	for (a = 0x8000; a < 0xC800; a += 512) {
+		kread(a, (char *)b, sizeof b);
+		for (i = 0; i < 256; i++)
+			if (b[i] == SWAPW && b[i + 1] == 1 && b[i + 2] == 0)
+				return (smap = a + i * 2);
+	}
+	return (0);
+}
+
+/* the books of swapmap and coremap: free blocks + images of the swapped processes are the 244 blocks, without overlap;
+ * free clicks + pieces of the loaded processes are all managed clicks */
+#define W(o)	(*(unsigned *)(ub + (o)))
+
+char belegt[SWAPW + 1];
+char ub[1024];
+
+marke(a, n)
+unsigned a, n;
+{
+	int r;
+
+	r = 0;
+	while (n--) {
+		if (a < 1 || a > SWAPW || belegt[a])
+			r++;
+		else
+			belegt[a] = 1;
+		a++;
+	}
+	return (r);
+}
+
+bilanz()
+{
+	struct pr q;
+	static unsigned m[124];
+	unsigned fr, bild, ueber, geladen, c, sp, d, bl;
+	int i, fd;
+
+	for (i = 0; i <= SWAPW; i++)
+		belegt[i] = 0;
+	fr = bild = ueber = geladen = 0;
+	kread(smap, (char *)m, sizeof m);
+	for (i = 0; i < 122 && m[i]; i += 2) {
+		fr += m[i];
+		ueber += marke(m[i + 1], m[i]);
+	}
+	fd = open("/dev/rrk2", 0);
+	for (i = 0; i < nproc; i++) {
+		kread(tab + i * psize, (char *)&q, sizeof q);
+		if (q.p_stat == 0 || q.p_stat == 5)
+			continue;
+		if (q.p_flag & 1) {
+			geladen += q.p_size;
+			continue;
+		}
+		lseek(fd, (long)(250 + q.p_addr) * 512, 0);
+		read(fd, ub, 1024);
+		sp = W(W(OFF_AR0) - 0xFC00 + 16);
+		c = (sp >> 8) & ~1;
+		if (c < W(OFF_STKB))
+			c = W(OFF_STKB);
+		d = W(OFF_TSIZE) + W(OFF_DSIZE);
+		bl = 2 + ((d + 1) >> 1) + ((256 - c + 1) >> 1);
+		bild += bl;
+		ueber += marke(q.p_addr, bl);
+		printf("aus %d blk %u %u\n", q.p_pid, q.p_addr, bl);
+	}
+	close(fd);
+	printf("bilanz swap %u %u %u core %u %u\n", fr, bild, ueber, frei(), geladen);
+	fflush(stdout);
+}
+
+tief(n)
+int n;
+{
+	char f[1000];
+
+	f[0] = n;
+	f[999] = n;
+	if (n > 0)
+		tief(n - 1);
+	return (f[0] == n && f[999] == n);
+}
+
+kind(nr, rep, go)
+int nr, *rep, *go;
+{
+	char c, *p;
+	int i, st, bad;
+
+	close(go[1]);
+	for (i = 0; i < 1500; i++)
+		dat[i] = nr + i;
+	write(rep[1], "r", 1);
+	read(go[0], &c, 1);
+	p = sbrk(8192);		/* expand with the memory full */
+	bad = (int)p == -1;
+	for (i = 0; !bad && i < 8192; i += 256)
+		p[i] = i >> 8;
+	if (!tief(12))		/* the stack grows by 3 pages */
+		bad = 1;
+	if (nr % 3 == 0) {	/* fork with the memory full */
+		if (fork() == 0)
+			exit(0);
+		wait(&st);
+	}
+	for (i = 0; i < 1500; i++)
+		if (dat[i] != (char)(nr + i))
+			bad = 1;
+	exit(bad);
+}
+
+/* children that are swapped out */
+draussen(n)
+int n;
+{
+	struct pr q;
+	int i, r;
+
+	r = 0;
+	for (i = 0; i < n; i++)
+		if (pread(kid[i], &q) && (q.p_flag & 1) == 0)
+			r++;
+	return (r);
+}
+
+main()
+{
+	int rep[2], go[2], r, i, n, st, gut, aus;
+	char c;
+
+	kopen();
+	if (!suche()) {
+		printf("swapmap not found\n");
+		exit(1);
+	}
+	bilanz();
+	for (r = 0; r < 3; r++) {
+		pipe(rep);
+		pipe(go);
+		aus = 0;
+		for (n = 0; n < MAXK && aus < 2; n++) {
+			fflush(stdout);
+			if ((kid[n] = fork()) == 0)
+				kind(n, rep, go);
+			if (kid[n] == -1)
+				break;
+			read(rep[0], &c, 1);
+			aus = draussen(n + 1);
+		}
+		gut = 0;
+		for (i = 0; i < n; i++) {
+			write(go[1], "g", 1);
+			if (wait(&st) != -1 && st == 0)
+				gut++;
+		}
+		close(rep[0]);
+		close(rep[1]);
+		close(go[0]);
+		close(go[1]);
+		printf("runde %d alle %d out %d\n", r, gut == n, aus);
+		sleep(5);
+		bilanz();
+	}
+	printf("ende\n");
+}
+"""
+
+DICK_C = SWAPB_C.split("kind(nr, rep, go)")[0] + r"""
+/* many processes with thick, growing stacks at the same time: the memory and the swap area are not enough for all */
+#define NDICK	18
+
+extern int errno;
+
+/* 36 KB of stack; at the bottom the others get the same, then every frame is checked */
+rek(n, k)
+int n, k;
+{
+	char f[1000];
+
+	f[0] = n + k;
+	f[999] = n - k;
+	if (n > 0) {
+		if (!rek(n - 1, k))
+			return (0);
+	} else
+		sleep(20);
+	return (f[0] == (char)(n + k) && f[999] == (char)(n - k));
+}
+
+kind(k)
+int k;
+{
+	char *p;
+	int i;
+
+	p = sbrk(8192);
+	if ((int)p == -1)
+		exit(errno == 12 ? 2 : 3);
+	for (i = 0; i < 8192; i += 256)
+		p[i] = k + i / 256;
+	if (!rek(35, k))
+		exit(1);
+	for (i = 0; i < 8192; i += 256)
+		if (p[i] != (char)(k + i / 256))
+			exit(1);
+	exit(0);
+}
+
+main()
+{
+	int i, n, st, ok, segv, nomem, rest;
+
+	kopen();
+	if (!suche()) {
+		printf("swapmap not found\n");
+		exit(1);
+	}
+	bilanz();
+	for (n = 0; n < NDICK; n++) {
+		fflush(stdout);
+		if ((i = fork()) == 0)
+			kind(n);
+		if (i == -1)
+			break;
+	}
+	ok = segv = nomem = rest = 0;
+	while (wait(&st) != -1) {
+		if (st == 0)
+			ok++;
+		else if ((st & 0177) == 11)
+			segv++;
+		else if (st == 2 << 8)
+			nomem++;
+		else
+			rest++;
+	}
+	printf("dick %d fork %d ok %d segv %d nomem %d rest %d\n", NDICK, n, ok, segv, nomem, rest);
+	sleep(30);
+	bilanz();
+	printf("ende\n");
+}
+"""
+
+def _u_offsets(quelle):
+    """the u area offsets the books need, from the plus headers"""
+    import test_header_layout
+    off = test_header_layout.build(em1024=True).structs["user"][1]
+    for n, o in (("OFF_AR0", off["u_ar0"]), ("OFF_STKB", 0x54), ("OFF_TSIZE", off["u_tsize"]), ("OFF_DSIZE", off["u_dsize"])):
+        quelle = quelle.replace(n, str(o))
+    return quelle
+
+
+def _bilanzen(t):
+    """-> [(free swap, images, overlaps, free clicks, clicks of loaded processes)]"""
+    return [tuple(map(int, z)) for z in re.findall(r"(?m)^bilanz swap (\d+) (\d+) (\d+) core (\d+) (\d+)", t)]
+
+
+def _stimmt(z, n):
+    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 229 * 16 for a, b, c, d, e in z), z
+
+
 def _programm(tmp_path, kern, name, quelle, extra=()):
     """compile (cc -O) and run `quelle` on the kernel -> output of the program"""
     usr = _usr_c2()
@@ -708,13 +991,44 @@ def test_gast_fork(tmp_path):
     t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "fk", FORK_C)
     m = re.search(r"klein 32 good 32 incore (\d+) eltern 1", t)
     assert m and int(m.group(1)) > 30, t
-    m = re.search(r"dick 26 good 26 incore (\d+) eltern 1", t)
-    assert m and int(m.group(1)) < 26, t            # some were swapped out
+    m = re.search(r"dick 26 good 26 out (\d+) eltern 1", t)
+    assert m and int(m.group(1)) > 0, t            # some were swapped out
     m = re.search(r"coremap (\d+) (\d+)", t)
     assert m and m.group(1) == m.group(2) and "ende" in t, t
     t = _programm(tmp_path / "b", _k(tmp_path, "leak"), "fk", FORK_C)
     m = re.search(r"coremap (\d+) (\d+)", t)
     assert not m or m.group(1) != m.group(2), t
+
+
+@gast
+def test_gast_swapbilanz(tmp_path):
+    """plan 68 M2: expand over swap, the swap branch of fork and sched leave no swap block and no page behind, over three
+    rounds with the swap area full; no panic, no hang (single children may fail with SIGSEGV or ENOMEM)"""
+    _need()
+    t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "sb", _u_offsets(SWAPB_C))
+    z = re.findall(r"runde \d alle [01] out (\d+)", t)      # a child may get no memory (clean error)
+    assert len(z) == 3 and all(int(x) > 0 for x in z) and "ende" in t, t
+    _stimmt(_bilanzen(t), 4)
+    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C))
+    with pytest.raises(AssertionError):
+        _stimmt(_bilanzen(t), 4)
+
+
+@gast
+def test_gast_dick(tmp_path):
+    """plan 68 M2: many growing stacks do not stop the system; every process ends right or with a clean error (SIGSEGV from
+    grow(), ENOMEM from sbreak()), swapmap and coremap add up as before.  Control: the kernel before expand() reserved the
+    swap area."""
+    _need()
+    t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "di", _u_offsets(DICK_C))
+    m = re.search(r"dick (\d+) fork (\d+) ok (\d+) segv (\d+) nomem (\d+) rest 0", t)
+    assert m and int(m.group(3)) > 0 and int(m.group(3)) + int(m.group(4)) + int(m.group(5)) == int(m.group(2)) and "ende" in t, t
+    _stimmt(_bilanzen(t), 2)
+    vorher = os.path.join(os.environ.get("K1520_PLUS_EM1024DIR", ""), "vorher", "mutos_1216")
+    if not os.path.isfile(vorher):
+        pytest.skip("control kernel (kernel 1a565724) not given: $K1520_PLUS_EM1024DIR/vorher")
+    with pytest.raises(AssertionError, match="panic|haenger|out of swap"):
+        _programm(tmp_path / "b", vorher, "di", _u_offsets(DICK_C))
 
 
 @gast

@@ -57,22 +57,13 @@ int n;
 	read(kfd, b, n);
 }
 
-/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: a process that shall fill memory grows its stack
- * (about 36 KB stay with it, a swap writes only what lies above the stack pointer) */
-int fat;
-int psize = 28;		/* size of struct proc */
+/* plan 68 M2: the kernel of export version 3 hands out memory as it is used: hogs are started until two of them are swapped out
+ * (the swap space holds only 244 blocks) */
+#define MAXHOG	40
 
-bloat(n)
-int n;
-{
-	char f[1000];
-
-	f[0] = n;
-	f[999] = n;
-	if (n > 0)
-		bloat(n - 1);
-	return (f[0] + f[999]);
-}
+int ballast;			/* export version 3: each hog takes this much more */
+int psize = 28;			/* size of struct proc */
+int hid[MAXHOG];
 
 nslot()
 {
@@ -87,14 +78,14 @@ nslot()
 		kread(p, (char *)t, sizeof t);
 	close(kfd);
 	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
-		fat = 35;
+		ballast = 4096;
 		psize = t[9];
-		return (t[2] >> 4);
+		return (MAXHOG - HOGS + 4);
 	}
 	if (t[0] == 1 || t[0] == 2)
 		return (t[2]);
 	if (t[0] != 0) {
-		write(1, "nslot: unknown export table\n", 28);
+		write(1, "export?\n", 8);
 		exit(1);
 	}
 	return (4);
@@ -195,8 +186,6 @@ int k;
 	int r;
 
 	me = k;
-	if (fat)
-		bloat(fat);
 	for (i = 0; i < KINDS; i++)
 		if (i != k) {
 			close(pp[i][0]);
@@ -210,8 +199,9 @@ int k;
 	exit(r);
 }
 
-/* number of sleepers that are swapped out */
-nout()
+/* number of the n processes l[] that are swapped out */
+nout(l, n)
+int *l;
 {
 	unsigned w, tab, p;
 	char pr[28];
@@ -231,8 +221,8 @@ nout()
 	for (i = 0; i < np; i++) {
 		kread(tab + i * psize, pr, 28);
 		pid = (pr[12] & 0377) << 8 | pr[13] & 0377;
-		for (k = 0; k < KINDS; k++)
-			if (pr[0] && kid[k] == pid && (pr[1] & 1) == 0)
+		for (k = 0; k < n; k++)
+			if (pr[0] && l[k] == pid && (pr[1] & 1) == 0)
 				r++;
 	}
 	close(kfd);
@@ -247,9 +237,7 @@ int *go;
 	char c;
 
 	close(go[1]);
-	if (fat)
-		bloat(fat);
-	heap = sbrk(NHEAP);
+	heap = sbrk(NHEAP + ballast);
 	for (j = 0; j < 8; j++) {
 		fillh(100 + j);
 		sleep(1);
@@ -280,12 +268,19 @@ main()
 	}
 	sleep(3);
 	pipe(go);
-	for (i = 0; i < nh; i++)
-		if (fork() == 0)
+	for (i = 0; i < nh; i++) {
+		if ((pid = fork()) == 0)
 			hog(go);
+		if (ballast) {
+			hid[i] = pid;
+			sleep(1);
+			if (nout(hid, i + 1) >= 2)
+				break;
+		}
+	}
 	close(go[0]);
 	sleep(10);
-	say("swapped", nout() == 0);
+	say("swapped", nout(kid, KINDS) == 0);
 	/* wake them, the last one first */
 	kill(kid[4], SIGTERM);
 	kill(kid[3], SIGTERM);

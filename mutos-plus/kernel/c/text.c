@@ -45,7 +45,7 @@ extern struct user *uwin();
 
 /*
  * plan 68 M2: only the used parts go out (swimage in bio.c), ff frees the three pieces with the sizes they have now.
- * os is not used.
+ * os: swap block that expand() has already taken for the image (swblks() of it), 0: take one here.
  */
 xswap(p, ff, os)
 register struct proc *p;
@@ -53,8 +53,8 @@ register struct proc *p;
 	register a, t;
 
 	t = swblks(uwin(p->p_addr >> 4));	/* u area of p through the window; no sleep before this value is used */
-	a = malloc(swapmap, t);
-	if(a == NULL)
+	a = os;
+	if(a == 0 && (a = malloc(swapmap, t)) == NULL)
 		panic("out of swap space");
 	p->p_flag |= SLOCK;
 	kcnt[KC_SWOUT] += 1;

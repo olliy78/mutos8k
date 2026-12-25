@@ -156,7 +156,7 @@ getnl()
 	lseek(core, (long)nl[NSYMB].n_value, 0);
 	read(core, (char *)&max_proc, sizeof(max_proc));
 	kexport(a[CEXIDX]);
-	nproc = max_proc - (struct proc *)nl[0].n_value + 1;
+	nproc = ((unsigned)max_proc - nl[0].n_value) / psize + 1;	/* the kernel's entry size, not sizeof */
 	if(nproc > maxnproc)
 		nproc = maxnproc;
 }
@@ -450,7 +450,7 @@ register struct proc *pp;
 		nlp = gwchan(pp->p_wchan);
 		switch(nlp - &nl[0]) {
 		case 0:
-			i = (pp->p_wchan - nl[0].n_value)/sizeof(*pp);
+			i = ((unsigned)pp->p_wchan - nl[0].n_value)/psize;
 			printf(i < 10 ? "proc[0%d] ": "proc[%2d] ", i);
 			return;
 		case 2:

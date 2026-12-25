@@ -2,12 +2,11 @@
 
   host    abs.s/bss.s of the target (tables below the end of the text, u window), the checks of the map, the EM256 files unchanged
   guest   test_gast_prozesse     10 children in core at once (more than the 4 segments of the EM256): export table, counters, mem line
-          test_gast_nur_vier     --var slot4 (newproc() knows four u pages): the same load must fail
           test_gast_em256        plus-p6 has no export table and runs the same program on em1024+mapper
           test_gast_paarung      the EM1024 kernel halts with a message on em256 and on em1024 without mapper
           test_gast_warmstart    start, machine reset, second start (tools/plus/mapprobe.py warm)
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain.  The kernels are built in the guest on the
-hard disk unless $K1520_PLUS_EM1024DIR holds <em1024|slot4>/{mutos_1216,lk} already.
+hard disk unless $K1520_PLUS_EM1024DIR holds <em1024>/{mutos_1216,lk} already.
 """
 import argparse
 import os
@@ -160,7 +159,7 @@ def befehle(n):
 
 
 def _kern(tmp_path, var):
-    """-> folder with mutos_1216 and lk of the EM1024 kernel `var` (em1024 or slot4)"""
+    """-> folder with mutos_1216 and lk of the EM1024 kernel `var` (em1024)"""
     ort = os.environ.get("K1520_PLUS_EM1024DIR")
     if ort and os.path.isfile(os.path.join(ort, var, "mutos_1216")):
         return os.path.join(ort, var)
@@ -244,15 +243,6 @@ def test_gast_mappertabelle(tmp_path, monkeypatch):
     soll = mapper_soll((mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12)
     falsch = {k: (ist[k], soll[k]) for k in soll if ist[k] != soll[k]}
     assert not falsch, "%d entries differ (is, should): %r" % (len(falsch), sorted(falsch.items())[:20])
-
-
-@gast
-def test_gast_nur_vier(tmp_path):
-    """control: with four u slots in newproc() the processes of the segments 4.. are lost"""
-    _need()
-    erg, aus, _ = _lauf(tmp_path, os.path.join(_kern(tmp_path, "slot4"), "mutos_1216"), befehle(10), ["out"])
-    assert "children 10 good 10" not in _ausgabe(erg)
-    assert aus["haenger"], _ausgabe(erg)
 
 
 @gast

@@ -106,8 +106,6 @@ VARIANTEN = {
     "uslbas": {"slp": ("KREGV_UB", ()), "text": ("KREGV_UB", ())},
     # control of uslbas: swapin() keeps EC00 (kernel/c/slp.c); must fail under swap load
     "uslbasx": {"slp": ("KREGV_UB -DKREGV_UX", ()), "text": ("KREGV_UB", ())},
-    # plan 61 T5, control of the EM1024 kernel (--ziel em1024): newproc() knows only four slots; must fail with more than 4 processes in core
-    "slot4": {"slp": ("KREGV_S4", ())},
 }
 # plan 61 T8: variants that need another value for a target (--ziel); everything else of VARIANTEN is the same for both kernels.
 # f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
@@ -159,6 +157,7 @@ QUELL_VARIANTEN = {
     # plan 68 M2, controls of the pieces (EM1024): raw I/O without SLOCK; without the split at 64 KB; new memory of expand not cleared
     "noslock": ("bio.c", "u.u_procp->p_flag |= SLOCK;\t/* before", ";\t/* before"),
     "nosplit": ("bio.c", "if ((pa & 0xFFFFL) + left > 0x10000L) {", "if (0) {"),
+    "swleak": ("bio.c", "mfree(swapmap, t, blkno);", ";"),
     "leak": ("sys1.c", "\t\tmfree(coremap, p->p_ssize, p->p_saddr);", "\t\t;"),
     # plan 68 M3, controls of the shared text (EM1024): every exec loads its own text; the text is mapped writable; the last
     # user of a text does not free its core

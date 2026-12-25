@@ -252,6 +252,10 @@ register struct proc *pp;
  * selected swapped process.  It is awakened when the
  * core situation changes and in any case once per second.
  */
+#ifdef EM1024
+extern struct user *uwin();
+#endif
+
 /* KERNEL 1B34 */
 sched()
 {
@@ -338,9 +342,23 @@ loop:
 	 * Otherwise wait a bit and try again.
 	 */
 	if (maxsize>=0 || (outage>=3 && inage>=2)) {
+#ifdef EM1024
+		/*
+		 * plan 68 M2: take the swap area first.  Without one the victim stays; try again when something changes
+		 * (clock wakes runin each second, mfree of core at once).
+		 */
+		register a;
+
+		if (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4)))) {
+			p->p_flag &= ~SLOAD;
+			xswap(p, 1, a);
+			goto loop;
+		}
+#else
 		p->p_flag &= ~SLOAD;
 		xswap(p, 1, 0);
 		goto loop;
+#endif
 	}
 	spl6();
 	runin++;
@@ -880,34 +898,58 @@ register n;
  * plan 68 M2, V7 expand: give the current process a data piece of nd and a stack piece of ns clicks (nd = 256 - data
  * base with ns 0 and a stack piece before: one flat image).  Without core the process swaps itself out with the pieces it has
  * and comes back with the new ones.  u.u_dsize and u.u_stkb must still describe the used parts of the old pieces.
+ * Only one process at a time grows over the swap area (xgrow), so that the images do not add up there.  Without a
+ * swap area, or while another one grows, it is tried again each second, XTRIES times (a bounded wait: the grower may
+ * need the core that the waiting processes hold); nothing is kept in between.  -> 1 done, 0 no memory
+ * (the sizes are unchanged).
  */
+#define	XTRIES	30
+
+char	xgrow = 0;	/* a process grows over the swap area (initialised: in data, bss.s stays) */
+
 expand(nd, ns)
 {
 	register struct proc *p;
-	register ok;
+	register ok, a;
+	int n, o;
 
 	p = u.u_procp;
+	n = XTRIES;
+loop:
+	o = p->p_dsize;
 	if (nd == 256 - xdbase(p) && ns == 0 && p->p_ssize)
 		ok = flatten(p, nd);
-	else
-		ok = dresize(p, nd) && sresize(p, ns);
+	else if (ok = dresize(p, nd)) {
+		if ((ok = sresize(p, ns)) == 0 && nd > o)
+			dresize(p, o);		/* shrinking cannot fail */
+	}
 	if (ok) {
 		p->p_size = PGCL + p->p_dsize + p->p_ssize;
 		sureg(p);
-		return;
+		return(1);
 	}
+	sureg(p);		/* the data piece may have moved */
+	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
+	a = xgrow ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
+	if (a == 0) {
+		if (--n < 0)
+			return(0);
+		sleep((caddr_t)&lbolt, PSWP+1);
+		goto loop;
+	}
+	xgrow = 1;
 	if (savu(u.u_ssav)) {
+		xgrow = 0;
 		sureg(u.u_procp);
-		return;
+		return(1);
 	}
 	p = u.u_procp;
-	xswap(p, 1, 0);
+	xswap(p, 1, a);
 	p->p_dsize = nd;
 	p->p_ssize = ns;
 	p->p_size = PGCL + nd + ns;
 	p->p_flag |= SSWAP;
 	qswtch();
-	/* no return */
 }
 #endif
 
