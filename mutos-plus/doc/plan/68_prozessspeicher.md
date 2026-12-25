@@ -265,7 +265,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
 | M2 | in Arbeit | | |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
-| M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  `csh` in Arbeit | | siehe git log |
+| M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; der Endstand von `ex` ist im Gast noch nicht gebaut.  `csh` zurueckgestellt (Lizenz, §12) | | siehe git log |
 | M3 | begonnen auf einem Schnappschuss von M2 (Zweig `plan68-m3`); breite Abnahme erst nach der von M2 | | |
 | M6, M7 | offen | | |
 
@@ -274,9 +274,13 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | Programm | Grundtext | Overlays (je auf 4 KB) | Daten + BSS | Datei | Bauzeit im Gast |
 |---|---|---|---|---|---|
 | `ex`/`vi` mit `termlib` | 24 576 | 32 768, 28 672 | 25 260 | 96 364 | 6 606 s |
-| `hack` | 36 864 | 28 672, 24 576, 24 576, 20 480, 20 480 | **58 160** | 201 000 | 4 065 s |
+| `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 | 10 788 s (Rechner ausgelastet) |
 
-* **`hack` ist bei den Daten knapp:** rund 7 KB fuer Heap und Stapel.  Ein langes Spiel kann mit `Cannot get n bytes` enden; Ausweg: Zeichenketten in eine Datei auslagern (`mkstr`).
+* **`hack`:** die Meldungen (21 388 B) liegen in der Datei `strings` im Spielverzeichnis und muessen mit installiert werden (`tools/userspace/xstr.py`, `hack/xs.c`, Schluessel `xstr` in `ovbau.json`).
+* **Fehler im MUTOS-`c1`** (*gemessen* im Host-Laeufer): mit `register int c` rechnet `c *= f()` als `f() * f()`, `c /= f()` gibt 0.  `+=`, `c = c * f()` und Variablen ohne `register` sind richtig.
+  In `ex` umgangen (`ex_voper.c`: `d3w` loeschte 9 Woerter).  Die plus-`c1` hat den Fehler noch; eigenes Paket, betrifft auch andere Programme moeglicherweise.
+* **Korrekturen in `ex`:** `\1`..`\9` in `:s` (Test auf negatives `char`), alle Fehlermeldungen erschienen als `ERROR`, Abbruch mit `Out of memory` statt Endlosschleife beim Undo eines Makros.
+* **`csh` zurueckgestellt:** die Fassungen in 2.11BSD und 4.3BSD-Reno verweisen nur auf das Berkeley-Lizenzabkommen, ohne Freigabetext; ausdruecklich frei sind erst Net/2 und 4.4BSD.  Entscheidung des Projektinhabers.
 * `ex`: eigene Aufteilung (Overlay 1 Bildschirmteil, 2 Kommandoteil), die des 2.11BSD-Makefiles gibt `text overflow`.  `hack`: Aufteilung wie 2.11BSD.
 * **`char` ist im MUTOS-`cc` vorzeichenlos;** `hack` lief deshalb in `mklev` endlos (`schar` ist jetzt `short`).
 * **Seitenpause:** der Terminaltreiber haelt die Ausgabe nach 24 Zeilen oder `^L` bis zum naechsten Tastendruck an.  Vollbildprogramme schalten das mit `sg_length = 0` (`TIOCSETA`) ab;
@@ -289,7 +293,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 
 | Programm | Ergebnis | Lizenz |
 |---|---|---|
-| `csh` | Text 51,4 KB + rund 4,5 KB (`sh.o`, *geschaetzt*) ohne libc, Daten 6 KB: machbar.  Jobsteuerung, `sigvec`, `wait3`, `vfork`, `getrusage`, `opendir` fehlen | 3-Klausel-BSD in der Fassung von 4.4BSD/NetBSD |
+| `csh` (2.11BSD) | Text 51,4 KB + rund 4,5 KB (`sh.o`, *geschaetzt*) ohne libc, Daten 6 KB: machbar.  Jobsteuerung, `sigvec`, `wait3`, `vfork`, `getrusage`, `opendir` fehlen | offen, siehe oben; 3-Klausel-BSD nur in der spaeteren Fassung von 4.4BSD/NetBSD |
 | `tcsh` 6.00 | *grob geschaetzt* 200 KB Text, 25 KB Daten; nur 5 von 48 Dateien uebersetzt | 4-Klausel-BSD |
 | `pi` | *hochgerechnet* 40 KB Text, 15 KB Daten; `px` ist PDP-11-Assembler und waere neu zu schreiben | wie `ex` |
 | NetHack 2.3e | *hochgerechnet* 155 KB Text, 84 KB Daten: **passt nicht** in 64 KB Daten | unklar, wird nicht aufgenommen |

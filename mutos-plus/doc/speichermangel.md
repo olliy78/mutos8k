@@ -48,7 +48,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | ed | `mutos-plus/userspace/ed/ed.c:145` | `malloc` | ja (Schritt 3) | Anfangspuffer `zero`: bei NULL `?MEM?` und `exit(1)` (noch kein Text im Puffer, nichts geht verloren); vorher `dol = zero` auf Adresse 0 |
 | ed | `mutos-plus/userspace/ed/ed.c:754` | `realloc` | ja | `error("MEM?")`, alter Zeiger `ozero` bleibt (nach `free`, V7-Verfahren), Befehl abgelehnt, Puffer behalten |
 | em1024/ex | `mutos-plus/userspace/em1024/ex/ex.c:247` | `sbrk` | nein | `sbrk(0)`, fragt nur den Break ab |
-| em1024/ex | `mutos-plus/userspace/em1024/ex/ex_subr.c:396` | `sbrk` | ja | `morelines()` gibt -1, `ex` meldet `Out of memory`; `ex_vops.c:221` (Undo im Bildschirmmodus) prueft das Ergebnis nicht (Plan 68 M5) |
+| em1024/ex | `mutos-plus/userspace/em1024/ex/ex_subr.c:401` | `sbrk` | ja | `morelines()` gibt -1; alle Rufer pruefen es (`ex_cmdsub.c`, `save()`, seit Plan 68 M5 auch `vmacchng()`): `Out of memory`, Puffer bleibt |
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:30` | `malloc` | ja | `panic("Cannot get %d bytes")` (Plan 68 M5) |
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:42` | `realloc` | ja | `panic("Cannot reallocate %d bytes")` (Plan 68 M5) |
 | erg/col | `mutos-plus/userspace/ergaenzung/col/col.c:215` | `malloc` | ja | `col: no storage`, `exit(2)` |
