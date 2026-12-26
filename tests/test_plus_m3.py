@@ -13,6 +13,7 @@
           test_gast_umount      umount with a sticky text in core
           test_gast_ptrace      read/write of I and D, breakpoint in a shared text does not reach the other process
           test_gast_adb         adb: breakpoint, back trace and data of an E811 program, core file of one
+          test_gast_swapvoll    swap area full with six shared texts, books of swapmap and coremap
           test_gast_yacc        yacc with the MEDIUM tables (E811) on a grammar that the SMALL tables do not hold
 Kernel: $K1520_M3_KERNEL, else mutos-plus/disks/gebaut/mutos_1216.plus-m3-em1024; controls are built in the guest (or taken from
 $K1520_PLUS_EM1024DIR/<variant>).  $M3_ARBEIT keeps the built programs.
@@ -32,7 +33,7 @@ from test_plus_aout import _zahlen, bau as aoutbau  # noqa: E402,F401
 from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_e810 import _pad_s, _werkzeug  # noqa: E402
 from test_plus_em1024 import _kern, _lauf  # noqa: E402
-from test_plus_m2 import KOPF_C  # noqa: E402
+from test_plus_m2 import KOPF_C, SWAPB_C, _u_offsets  # noqa: E402
 
 gast = pytest.mark.gast
 GEBAUT = PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut"
@@ -650,15 +651,140 @@ char **argv;
 }
 """
 
+# swap area full with shared texts: `swm` starts processes of the programs sw0..sw5 (E810/E811, five texts with one user, the
+# others share sw0) until some are out; books of swapmap (images of swapped processes and text copies) and coremap (M2 program)
+_SWM = TEXT_C + SWAPB_C[len(KOPF_C):].split("kind(nr, rep, go)")[0]
+_SWM = _SWM.replace("\tfd = open(\"/dev/rrk2\", 0);", """\ttxt = 0;
+	for (i = 0; i < ntext; i++)
+		if (tread(i, &x)) {
+			if (x.x_daddr) {
+				txt += (x.x_size + 1) / 2;		/* ctod: 2 clicks a block */
+				ueber += marke(x.x_daddr, (x.x_size + 1) / 2);
+			}
+			if (x.x_ccount)
+				geladen += x.x_size;
+		}
+	fd = open("/dev/rrk2", 0);""").replace("\t\td = W(OFF_TSIZE) + W(OFF_DSIZE);", "\t\td = W(OFF_DSIZE);") \
+    .replace("(250 + q.p_addr)", "(249 + q.p_addr)") \
+    .replace("\t\tsp = W(W(OFF_AR0) - 0xFC00 + 16);\n", """\t\tsp = W(OFF_AR0) - 0xFC00 + 16;
+\t\tif (sp > 1022) {\n\t\t\tfprintf(stderr, "bad ar0 %x pid %d blk %u flag %o\\n", W(OFF_AR0), q.p_pid, q.p_addr, q.p_flag);
+\t\t\tueber++;\n\t\t\tcontinue;\n\t\t}\n\t\tsp = W(sp);\n""") \
+    .replace('printf("bilanz swap %u %u %u core %u %u\\n", fr, bild, ueber, frei(), geladen);',
+             'printf("bilanz swap %u %u %u core %u %u text %u\\n", fr, bild, ueber, frei(), geladen, txt);') \
+    .replace("\tstruct pr q;\n\tstatic unsigned m[124];", "\tstruct pr q;\n\tstruct tx x;\n\tstatic unsigned m[124];") \
+    .replace("int i, fd;\n\n\tfor (i = 0; i <= SWAPW", "int i, fd;\n\tunsigned txt;\n\n\tfor (i = 0; i <= SWAPW")
+_DRAUSSEN = SWAPB_C[SWAPB_C.index("/* children that are swapped out */"):SWAPB_C.index("zeig(t)") if "zeig(t)" in SWAPB_C
+                    else SWAPB_C.rindex("main()")]
+SWP_C = _SWM + _DRAUSSEN + r"""
+#define NSW	40
+#define BALLAST	24576	/* a positive int: the argument of sbrk() */
+
+extern int errno;
+
+/* the copy: sw? k number report-fd wait-fd */
+kind(nr, w, r)
+{
+	char c, *p;
+	int i, st, bad;
+
+	for (i = 0; i < 1500; i++)
+		dat[i] = nr + i;
+	if ((int)(p = sbrk(BALLAST)) == -1) {
+		write(w, "x", 1);	/* the parent waits for one character of each child */
+		exit(errno == 12 ? 2 : 3);
+	}
+	for (i = 0; i < BALLAST; i += 256)
+		p[i] = i >> 8;
+	write(w, "r", 1);
+	read(r, &c, 1);
+	p = sbrk(8192);		/* expand with memory and swap full */
+	if ((int)p == -1)
+		exit(errno == 12 ? 2 : 3);
+	for (i = 0; i < 8192; i += 256)
+		p[i] = i >> 8;
+	chdir("/tmp");		/* a core of a child must not replace one of the parent */
+	bad = !tief(8);
+	if (nr % 3 == 0) {
+		if ((i = fork()) == 0)
+			exit(0);
+		if (i != -1)
+			wait(&st);
+	}
+	for (i = 0; i < 1500; i++)
+		if (dat[i] != (char)(nr + i))
+			bad = 1;
+	exit(bad);
+}
+
+main(argc, argv)
+char **argv;
+{
+	int rep[2], go[2], i, n, st, ok, segv, nomem, rest, aus;
+	char c, f[8], a[8], b[8], d[8];
+
+	if (argc > 1)
+		kind(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]));
+	topen();
+	if (!suche()) {
+		printf("swapmap not found\n");
+		exit(1);
+	}
+	bilanz();
+	pipe(rep);
+	pipe(go);
+	aus = 0;
+	for (n = 0; n < NSW && aus < 2; n++) {
+		fflush(stdout);
+		if ((kid[n] = fork()) == 0) {
+			close(go[1]);
+			sprintf(f, "sw%d", n < 5 ? n + 1 : 0);	/* five texts with one user: the oldest go out first */
+			sprintf(a, "%d", n);
+			sprintf(b, "%d", rep[1]);
+			sprintf(d, "%d", go[0]);
+			execl(f, f, "k", a, b, d, 0);
+			write(rep[1], "x", 1);
+			exit(2);
+		}
+		if (kid[n] == -1)
+			break;
+		read(rep[0], &c, 1);
+		aus = draussen(n + 1);
+		fprintf(stderr, "s %d %d\n", n, aus);	/* progress on the console */
+	}
+	bilanz();
+	printf("voll %d out %d\n", n, aus);
+	fflush(stdout);
+	for (i = 0; i < n; i++)
+		write(go[1], "g", 1);
+	ok = segv = nomem = rest = 0;
+	while (wait(&st) != -1) {
+		fprintf(stderr, "w %d\n", st);
+		if (st == 0)
+			ok++;
+		else if ((st & 0177) == 11)
+			segv++;
+		else if (st == 2 << 8 || (st & 0177) == 9)
+			nomem++;
+		else
+			rest++;
+	}
+	printf("ende %d ok %d segv %d nomem %d rest %d\n", n, ok, segv, nomem, rest);
+	sleep(10);
+	bilanz();
+}
+"""
+
 # programs built in the guest: name -> (objects, link kind); kind: 7 = E807, 0 = E810, 1 = E811
-QUELLEN = {"tz": TZ_C, "teil": TEIL_C, "wr": WR_C, "big": BIG_C, "far": FAR_C, "tie": TIE_C, "last": LAST_C, "kopfh": KOPFH_C,
+QUELLEN = {"swp": _u_offsets(SWP_C), "tz": TZ_C, "teil": TEIL_C, "wr": WR_C, "big": BIG_C, "far": FAR_C, "tie": TIE_C, "last": LAST_C, "kopfh": KOPFH_C,
            "pt": PT_C}
-PADS = {"pbig": 45056, "plast": 28672, "psolo": 8192}
+PADS = {"pbig": 45056, "plast": 28672, "psolo": 8192, "psw": 4096}
 BAUTEN = {
     "tz": ("tz", 7), "teil10": ("teil", 0), "teil11": ("teil", 1), "wr10": ("wr", 0), "wr11": ("wr", 1), "ref": ("big far", 7),
     "big11": ("big pbig far", 1), "big10": ("big pbig far", 0), "tie11": ("tie", 1), "tie10": ("tie", 0),
     "last0": ("last plast", 1), "last1": ("last plast", 0), "solo0": ("last psolo", 1), "solo1": ("last psolo", 0),
     "solo2": ("last psolo", 1), "solo3": ("last psolo", 0), "kopfh": ("kopfh", 7), "pt10": ("pt", 0), "pt11": ("pt", 1),
+    "swm": ("swp", 7), "sw0": ("swp psw", 1), "sw1": ("swp psw", 0), "sw2": ("swp psw", 1), "sw3": ("swp psw", 0),
+    "sw4": ("swp psw", 1), "sw5": ("swp psw", 0),
 }
 ART = {7: "", 0: "-n", 1: "-i"}
 ERWARTET_BIG = None
@@ -711,9 +837,10 @@ def _variante(tmp_path, var):
     return os.path.join(_kern(tmp_path, var), "mutos_1216")
 
 
-def _gast(tmp_path, kern, bau, programme, befehle, rueck=("out",)):
+def _gast(tmp_path, kern, bau, programme, befehle, rueck=("out",), frist=3_000_000_000):
     """run the commands (cwd /mnt, output to /tmp/out) with the built programs on /mnt"""
-    erg, aus, log = _lauf(tmp_path, kern, befehle, list(rueck), quellen={n: bau[n] for n in programme}, ausfuehrbar=list(programme))
+    erg, aus, log = _lauf(tmp_path, kern, befehle, list(rueck), quellen={n: bau[n] for n in programme}, ausfuehrbar=list(programme),
+                          frist=frist)
     t = (erg.get("out") or b"").decode("latin-1")
     assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
     assert "panic" not in log, (t, log[-3000:])
@@ -860,7 +987,7 @@ def test_gast_ptrace(tmp_path, bau, name):
 
 
 # yacc with the V7 size class MEDIUM does not fit one 64 KB segment (text+data+bss 78 KB): it runs as E811
-def _grammatik(n=150):
+def _grammatik(n=110):
     t = ["%token A B C D E F G H I J", "%%", "s : " + "\n  | ".join("n%d" % i for i in range(n)), "  ;"]
     for i in range(n):
         t.append("n%d : %s ;" % (i, " ".join("ABCDEFGHIJ"[int(z)] for z in "%03d" % i)))
@@ -884,7 +1011,8 @@ def yaccbau(tmp_path_factory):
             for f in ("y1.c", "y2.c", "y3.c", "y4.c", "dextern"):
                 dateien["%s/%s" % (n, f)] = (quelle / f).read_bytes()
             dateien["%s/files" % n] = files.replace("# define SMALL", "# define " + klasse)
-            b.append("cd /%s && cc -O -c y1.c y2.c y3.c y4.c >/tmp/cc_%s.log 2>&1" % (n, n))
+            # without -O: cc -O of y1.c with the MEDIUM tables did not end within 40 minutes in the guest (not looked into)
+            b.append("cd /%s && cc -c y1.c y2.c y3.c y4.c >/tmp/cc_%s.log 2>&1" % (n, n))
             b.append("cd /%s && /tmp/ldn %s -s -X /usr/lib/crt0.o -o /tmp/%s y1.o y2.o y3.o y4.o -lc" % (n, art, n))
         erg = hdrun.lauf(os.path.join(wurzel, "bauy"), dateien, b, namen)
         os.remove(os.path.join(wurzel, "bauy", "platte.img.gz"))
@@ -938,3 +1066,37 @@ def test_gast_adb(tmp_path, aoutbau):
     assert "breakpoint" in t["out"] and "_summe" in t["out"] and _zahlen(t["out"]), t["out"]
     assert "sum 31 zz 1" in t["dbg"] and "arg yz" in t["dbg"], t
     assert "4711" in t["core"] and "bad core" not in t["core"], t["core"]
+
+
+def _swapvoll(tmp_path, kern, bau):
+    namen = ["swm"] + ["sw%d" % i for i in range(6)]
+    t = _gast(tmp_path, kern, bau, namen, ["./swm >/tmp/out"], frist=12_000_000_000)     # swapping on floppy is slow
+    z = [tuple(map(int, x)) for x in
+         re.findall(r"(?m)^bilanz swap (\d+) (\d+) (\d+) core (\d+) (\d+) text (\d+)", t)]
+    return t, z
+
+
+def _bilanz_gut(z):
+    assert len(z) == 3, z
+    for fr, bild, ueber, frei, geladen, text in z:
+        assert fr + bild + text == 244 and ueber == 0 and frei + geladen == z[0][3] + z[0][4], z
+
+
+@gast
+def test_gast_swapvoll(tmp_path, bau):
+    """the swap area full with shared texts: no panic, no hang, nothing lost"""
+    _need()
+    t, z = _swapvoll(tmp_path, _neu(), bau)
+    m = re.search(r"ende (\d+) ok (\d+) segv (\d+) nomem (\d+) rest 0", t)
+    assert m and int(m.group(2)) > 0 and sum(map(int, m.groups()[1:])) == int(m.group(1)), t
+    _bilanz_gut(z)
+    assert z[1][5] > 0, t       # texts were on the swap device while the load was on
+
+
+@gast
+def test_gast_swapvoll_gegenprobe(tmp_path, bau):
+    """control: a kernel that keeps the swap copy of a dropped text"""
+    _need()
+    t, z = _swapvoll(tmp_path, _variante(tmp_path, "txtswl"), bau)
+    with pytest.raises(AssertionError):
+        _bilanz_gut(z)

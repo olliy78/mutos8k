@@ -173,14 +173,14 @@ def _kern(tmp_path, var):
     return str(d)
 
 
-def _lauf(tmp_path, kern, befehle, rueck, em=EM, quellen=None, ausfuehrbar=()):
+def _lauf(tmp_path, kern, befehle, rueck, em=EM, quellen=None, ausfuehrbar=(), frist=3_000_000_000):
     arbeit = str(tmp_path / "lauf")
     os.makedirs(arbeit, exist_ok=True)
     with open(kern, "rb") as f:
         platte = cpa_disk.bootdiskette(arbeit, kernel=f.read())
     aus = {}
     erg = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [quellen or {"kvp.c": KVP_C}], befehle, rueck, boot_hfe=platte,
-                        ausgabe=aus, schirm=True, em=em, haenger=True, frist=3_000_000_000, ausfuehrbar=ausfuehrbar)
+                        ausgabe=aus, schirm=True, em=em, haenger=True, frist=frist, ausfuehrbar=ausfuehrbar)
     with open(aus["log"], errors="replace") as f:
         return erg, aus, f.read()
 

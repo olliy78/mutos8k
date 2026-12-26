@@ -506,9 +506,15 @@ loop:
 		}
 		xp->x_count++;
 		p->p_textp = xp;
-		if (xp->x_ccount == 0)
-			xexpand(xp);
-		else {
+		if (xp->x_ccount == 0) {
+			if (xexpand(xp) == 0) {
+				xp->x_count--;	/* the swap copy and the entry stay as they were */
+				p->p_textp = NULL;
+				xunlock(xp);
+				u.u_error = ENOMEM;
+				return;
+			}
+		} else {
 			xp->x_ccount++;
 			xunlock(xp);
 		}
@@ -541,7 +547,13 @@ found:
 	ip->i_flag |= ITEXT;
 	ip->i_count++;
 	p->p_textp = xp;
-	xexpand(xp);
+	if (xexpand(xp) == 0) {
+		p->p_textp = NULL;
+		xp->x_count = 0;
+		xdrop(xp);
+		u.u_error = ENOMEM;
+		return;
+	}
 	p->p_flag |= SLOCK;
 	for (n = 0; n < ts; n++)
 		clearseg(xp->x_caddr + n);
@@ -565,26 +577,40 @@ found:
 
 /*
  * Assure core for the text of the current process (V7 xexpand).  Entered with the text locked and x_ccount 0, returns
- * with it unlocked and counted.  Without core the process swaps itself out; swapin() brings the text back.
+ * with it unlocked and counted -> 1.  Without core the process swaps itself out; swapin() brings the text back.
+ * Without swap space either it is tried again each second, XTRIES times -> 0, still locked and not counted.
  */
+#define	XTRIES	30
+
 xexpand(xp)
 register struct text *xp;
 {
 	register struct proc *p;
+	register a;
+	int n;
 
-	if ((xp->x_caddr = malloc(coremap, xp->x_size)) != NULL) {
-		if ((xp->x_flag & XLOAD) == 0)
-			swap(xp->x_daddr, xp->x_caddr, xp->x_size, B_READ);
-		xp->x_ccount++;
-		xunlock(xp);
-		return;
+	p = u.u_procp;
+	n = XTRIES;
+	while ((xp->x_caddr = malloc(coremap, xp->x_size)) == NULL) {
+		/* x_ccount is 0: xswap() does not touch the text, only the image needs swap space */
+		if (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4))))
+			goto out;
+		if (--n < 0)
+			return(0);
+		sleep((caddr_t)&lbolt, PSWP+1);
 	}
+	if ((xp->x_flag & XLOAD) == 0)
+		swap(xp->x_daddr, xp->x_caddr, xp->x_size, B_READ);
+	xp->x_ccount++;
+	xunlock(xp);
+	return(1);
+out:
 	if (savu(u.u_ssav)) {
 		sureg(u.u_procp);
-		return;
+		return(1);
 	}
 	p = u.u_procp;
-	xswap(p, 1, 0);
+	xswap(p, 1, a);
 	xunlock(xp);
 	p->p_flag |= SSWAP;
 	qswtch();

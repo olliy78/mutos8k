@@ -163,6 +163,7 @@ QUELL_VARIANTEN = {
     # user of a text does not free its core
     "noshare": ("text.c", "if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)", "if (0)"),
     "textrw": ("ureg.c", "v = (((xp->x_caddr >> 4) + i) << 8) | 1;", "v = (((xp->x_caddr >> 4) + i) << 8) | 3;"),
+    "txtswl": ("text.c", "\tif (xp->x_daddr)\n\t\tmfree(swapmap, ctod(xp->x_size), xp->x_daddr);", "\t;"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),

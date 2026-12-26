@@ -201,7 +201,7 @@ class Abzug:
         _, _, _, self.nproc, self.ninode, self.nfile = self.export[:6] if p else (0, 0, 0, 30, 50, 50)
         # size of struct proc: export version 3 (plan 68 M2) carries it behind the address of the counters
         assert p == 0 or self.export[0] in (1, 2, 3), self.export
-        self.psize = self.wort(p + 18) if p and self.export[0] == 3 else 28
+        self.psize = self.wort(p + 18) if p and self.export[0] in (3, 4) else 28
 
     def wort(self, a):
         return struct.unpack(">H", self.d[a:a + 2])[0]

@@ -349,7 +349,7 @@ loop:
 		 */
 		register a;
 
-		if (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4)))) {
+		if (xswroom(p) && (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4))))) {
 			p->p_flag &= ~SLOAD;
 			xswap(p, 1, a);
 			goto loop;
@@ -930,7 +930,7 @@ loop:
 	}
 	sureg(p);		/* the data piece may have moved */
 	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
-	a = xgrow ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
+	a = xgrow || xswroom(p) == 0 ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
 	if (a == 0) {
 		if (--n < 0)
 			return(0);

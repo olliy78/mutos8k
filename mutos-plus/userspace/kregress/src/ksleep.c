@@ -77,7 +77,7 @@ nslot()
 	if (p != 0)
 		kread(p, (char *)t, sizeof t);
 	close(kfd);
-	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+	if (t[0] >= 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
 		ballast = 4096;
 		psize = t[9];
 		return (MAXHOG - HOGS + 4);
