@@ -13,7 +13,7 @@
 #include <signal.h>
 
 #define CEXIDX	22		/* index of the export pointer in the kernel's table of addresses */
-#define CEXVER	3
+#define CEXVER	4
 #define NC	5		/* counters this program knows */
 
 struct cexport {

@@ -366,7 +366,7 @@ loop:
 		if (rp->p_stat==SZOMB
 		 || (rp->p_flag&(SSYS|SLOCK|SULOCK|SLOAD))!=SLOAD)
 			continue;
-#ifndef PLUSCFG
+#ifdef SHTEXT
 		if (rp->p_textp && rp->p_textp->x_flag&XLOCK)	/* mutos-plus: p_textp is always NULL (plan 62 O2) */
 			continue;
 #endif
@@ -397,7 +397,7 @@ loop:
 		 */
 		register a;
 
-		if (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4)))) {
+		if (xswroom(p) && (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4))))) {
 			swstill = 0;
 			p->p_flag &= ~SLOAD;
 			xswap(p, 1, a);
@@ -438,6 +438,14 @@ register struct proc *p;
 		return(0);
 	}
 	if (p->p_ssize && (s = malloc(coremap, p->p_ssize)) == NULL) {
+		if (d)
+			mfree(coremap, p->p_dsize, d);
+		mfree(coremap, PGCL, a);
+		return(0);
+	}
+	if (p->p_textp && xjoin(p->p_textp) == 0) {	/* plan 68 M3: the text first */
+		if (s)
+			mfree(coremap, p->p_ssize, s);
 		if (d)
 			mfree(coremap, p->p_dsize, d);
 		mfree(coremap, PGCL, a);
@@ -655,7 +663,7 @@ retry:
 	rpp->p_uid = rip->p_uid;
 	rpp->p_pgrp = rip->p_pgrp;
 	rpp->p_nice = rip->p_nice;
-#ifndef PLUSCFG
+#ifdef SHTEXT
 	rpp->p_textp = rip->p_textp;
 #endif
 	rpp->p_pid = mpid;
@@ -671,7 +679,7 @@ retry:
 	for(n=0; n<NOFILE; n++)
 		if(u.u_ofile[n] != NULL)
 			u.u_ofile[n]->f_count++;
-#ifndef PLUSCFG
+#ifdef SHTEXT
 	if(up->p_textp != NULL) {	/* mutos-plus: p_textp is always NULL (plan 62 O2) */
 		up->p_textp->x_count++;
 		up->p_textp->x_ccount++;
@@ -912,33 +920,34 @@ register n;
 	return(1);
 }
 
-/* data and stack of p into one flat 64 KB piece.  -> 0: no core */
-flatten(p)
+/* data and stack of p into one flat piece of n clicks (the space up to 64 KB, behind a shared text).  -> 0: no core */
+flatten(p, n)
 register struct proc *p;
+register n;
 {
 	register o;
 	unsigned a;
 
-	if ((a = malloc(coremap, 256)) == NULL)
+	if ((a = malloc(coremap, n)) == NULL)
 		return(0);
 	o = p->p_dsize;
 	pcopy(p->p_daddr, a, o);
-	pclear(a + o, 256 - o);
+	pclear(a + o, n - o);
 	if (o)
 		mfree(coremap, o, p->p_daddr);
 	o = p->p_ssize;
-	pcopy(p->p_saddr, a + (256 - o), o);
+	pcopy(p->p_saddr, a + (n - o), o);
 	mfree(coremap, o, p->p_saddr);
 	p->p_daddr = a;
-	p->p_dsize = 256;
+	p->p_dsize = n;
 	p->p_saddr = 0;
 	p->p_ssize = 0;
 	return(1);
 }
 
 /*
- * plan 68 M2, V7 expand: give the current process a data piece of nd and a stack piece of ns clicks (nd 256 with
- * ns 0 and a stack piece before: one flat image).  Without core the process swaps itself out with the pieces it has
+ * plan 68 M2, V7 expand: give the current process a data piece of nd and a stack piece of ns clicks (nd = 256 - data
+ * base with ns 0 and a stack piece before: one flat image).  Without core the process swaps itself out with the pieces it has
  * and comes back with the new ones.  u.u_dsize and u.u_stkb must still describe the used parts of the old pieces.
  * Only one process at a time grows over the swap area (xgrow), so that the images do not add up there.  Without a
  * swap area, or while another one grows, it is tried again each second, XTRIES times (a bounded wait: the grower may
@@ -959,8 +968,8 @@ expand(nd, ns)
 	n = XTRIES;
 loop:
 	o = p->p_dsize;
-	if (nd == 256 && ns == 0 && p->p_ssize)
-		ok = flatten(p);
+	if (nd == 256 - xdbase(p) && ns == 0 && p->p_ssize)
+		ok = flatten(p, nd);
 	else if (ok = dresize(p, nd)) {
 		if ((ok = sresize(p, ns)) == 0 && nd > o)
 			dresize(p, o);		/* shrinking cannot fail */
@@ -972,7 +981,7 @@ loop:
 	}
 	sureg(p);		/* the data piece may have moved */
 	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
-	a = xgrow ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
+	a = xgrow || xswroom(p) == 0 ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
 	if (a == 0) {
 		if (--n < 0)
 			return(0);

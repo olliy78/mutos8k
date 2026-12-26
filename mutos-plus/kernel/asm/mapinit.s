@@ -419,6 +419,58 @@ _uwin:
 	ld	r2,#%DC00
 	ret
 end _uwin
+! mpeek(click, off): the word at byte off (even) of the 256 bytes at click (physical), through the window segment 3 !
+G	_mpeek	PR
+E
+_mpeek:
+	ld	r4,%0002(r15)
+	ld	r5,%0004(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r1,r4
+	and	r1,#%FFF0
+	sll	r1,#4
+	inc	r1,#3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	and	r4,#%000F
+	sll	r4,#8
+	add	r5,r4
+	ld	r4,#%0300
+	ld	r6,@r4
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ld	r2,r6
+	ret
+end _mpeek
+! mpoke(click, off, word): store there (ptrace writes into a shared text) !
+G	_mpoke	PR
+E
+_mpoke:
+	ld	r4,%0002(r15)
+	ld	r5,%0004(r15)
+	ld	r6,%0006(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r1,r4
+	and	r1,#%FFF0
+	sll	r1,#4
+	inc	r1,#3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	and	r4,#%000F
+	sll	r4,#8
+	add	r5,r4
+	ld	r4,#%0300
+	ld	@r4,r6
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ret
+end _mpoke
 ! memwin(entry): data entry of page 0 of segment 3 (0 = closed), the window of /dev/mem !
 G	_memwin	PR
 E

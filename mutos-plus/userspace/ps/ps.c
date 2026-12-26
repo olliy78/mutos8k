@@ -170,13 +170,13 @@ unsigned p;
 		return;
 	lseek(core, (long)p, 0);
 	if(read(core, (char *)&x, sizeof x) != sizeof x || x.ce_ver < 1 || x.ce_ver > CEXVER ||
-	   (x.ce_ver == 3 && (x.ce_psize < PSIZE || x.ce_psize > sizeof(struct proc)))) {
+	   (x.ce_ver >= 3 && (x.ce_psize < PSIZE || x.ce_psize > sizeof(struct proc)))) {
 		printf("ps: unknown export table of the kernel\n");
 		exit(1);
 	}
 	cever = x.ce_ver;
 	uslot = x.ce_uslb;
-	if(cever == 3)
+	if(cever >= 3)
 		psize = x.ce_psize;
 	maxnproc = x.ce_nproc;
 }
@@ -196,12 +196,12 @@ struct INFO *ip;
 
 	if(pp->p_flag & (SLOAD|SLOCK)) {
 		stkaddr = ((long)pp->p_addr << 8) + 0xFE00L;
-		if(cever == 3) {	/* plan 68 M2: u page p_addr, the stack in its own piece or at the end of a flat image */
+		if(cever >= 3) {	/* plan 68 M2: u page p_addr, the stack in its own piece or at the end of a flat image */
 			addr = ((long)pp->p_addr + uslot) << 8;
 			if(pp->p_ssize)
 				stkaddr = (((long)pp->p_saddr + pp->p_ssize) << 8) - 512;
-			else if(pp->p_dsize == 256)
-				stkaddr = (((long)pp->p_daddr + 256) << 8) - 512;
+			else if(pp->p_dsize == 256 || pp->p_textp && pp->p_dsize)	/* M3: flat behind a shared text */
+				stkaddr = (((long)pp->p_daddr + pp->p_dsize) << 8) - 512;
 			else
 				stkaddr = -1;
 		} else if(cever == 2)	/* physical: the u page of the segment (plan 68 M1) */
@@ -233,7 +233,7 @@ struct INFO *ip;
 		i = (int *)(cp + (int)&u);
 		j = (unsigned)i[8] >> 8;
 		j &= ~1;
-		if(cever == 3 && j < u.u_stkb)
+		if(cever >= 3 && j < u.u_stkb)
 			j = u.u_stkb;
 		c = 0xFE - j;
 		if(c >= 0)

@@ -118,16 +118,17 @@ setcor()
 	 * but from the saved user SP: the kernel core() writes the stack segment from (SP & 0xFF00) to 0x10000 (kernel/c/sig.c, 0D56),
 	 * so stksiz = 0x10000 - (SP & 0xFF00) (measured 4806..481E: LDL #00010000 ; endhdr[-5] & FF00 ; SUBL); the data map starts at 0
 	 * and E807 has no separate text (u_tsize is 0 there: sys1.c getxfile folds text into data), see also setsym */
-	THEN	txtsiz = corhdr->u_tsize << 8;
-		datsiz = corhdr->u_dsize << 8;
+	THEN	txtsiz = leng(corhdr->u_tsize) << 8;	/* mutos-plus (plan 68 M3): a text may fill 64 KB */
+		datsiz = leng(corhdr->u_dsize) << 8;
 		stksiz = 65536L - (endhdr[sp]&0xFF00);
-		datmap.b1 = datbas = 0;
-		datmap.e1=(magic==A_MAGIC1?txtsiz:datmap.b1)+datsiz;
+		/* mutos-plus (plan 68 M3): the core of E810 holds the data behind the shared text, that of E811 the data from 0;
+		 * E807 has no text of its own (u_tsize 0) */
+		datmap.b1 = datbas = (magic==A_MAGIC2 ? txtsiz : 0);
+		datmap.e1 = datmap.b1+datsiz;
 		datmap.f1 = ctob(USIZE);
 		datmap.b2 = maxstor-stksiz;
 		datmap.e2 = maxstor;
-		/* the 0410 test is still the V7 constant (measured 4868: CP %6ED2,#0108), it is never true with the MUTOS magics */
-		datmap.f2 = ctob(USIZE)+(magic==0410?datsiz:datmap.e1);
+		datmap.f2 = ctob(USIZE)+datsiz;	/* the stack follows the data in the core file */
 		/* Differs from V7: the MUTOS user structure keeps the header words in u_ex[] (kernel/h/user.h: u_ex at 0x118, measured:
 		 * CP magic,%7082 = corhdr+0x118 at 488E) */
 		IF magic ANDF magic!=corhdr[0].u_ex[0]

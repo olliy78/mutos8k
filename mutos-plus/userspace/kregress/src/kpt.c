@@ -74,7 +74,7 @@ nslot()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	if (t[0] == 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
+	if (t[0] >= 3) {		/* t[2] pages are managed, t[9] the size of struct proc */
 		ballast = 4096;
 		psize = t[9];
 		return (40 - HOGS + 4);

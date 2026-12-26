@@ -169,7 +169,7 @@ register struct inode *ip;
 			return(1);
 		}
 /* mutos-plus (plan 62 O2): ITEXT is never set (xalloc is empty), xrele is an empty stub */
-#ifndef PLUSCFG
+#ifdef SHTEXT
 		if (ip->i_flag&ITEXT)		/* try to free text */
 			xrele(ip);
 		if(ip->i_flag & ITEXT) {

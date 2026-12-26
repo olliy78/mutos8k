@@ -76,7 +76,7 @@
 
 /* a.out magic numbers (measured: setsym 45AC compares with #E807 #E811 #E805; the same values are in include/a.out.h of the
  * disk: A_MAGIC1 0xE807 normal, A_MAGIC3 0xE811 separate I and D, A_MAGIC4 0xE805 overlay).  mutos-plus (plan 68) adds
- * A_MAGIC2 and A_MAGIC5 below.  The kernel (sys1.c getxfile) executes neither 0xE811 nor 0xE831 (yet); adb knows neither the
+ * A_MAGIC2 and A_MAGIC5 below.  The EM1024 kernel runs E810 and E811 (plan 68 M3), no kernel runs 0xE831 yet; adb knows neither the
  * large 40-byte header nor 0xE707. */
 #define A_MAGIC1	0xE807
 #define A_MAGIC3	0xE811

@@ -128,7 +128,7 @@ char **argv;
 		printf("table none\n");
 	else {
 		kread(tab, (char *)t, 22);
-		if (t[0] == 3)
+		if (t[0] >= 3)
 			psize = t[9];
 		printf("table %d uslb %x npage %d nproc %d ninode %d nfile %d nbuf %d ncnt %d\n",
 		    t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);

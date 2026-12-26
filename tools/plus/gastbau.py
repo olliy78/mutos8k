@@ -159,6 +159,12 @@ QUELL_VARIANTEN = {
     "nosplit": ("bio.c", "if ((pa & 0xFFFFL) + left > 0x10000L) {", "if (0) {"),
     "swleak": ("bio.c", "mfree(swapmap, t, blkno);", ";"),
     "leak": ("sys1.c", "\t\tmfree(coremap, p->p_ssize, p->p_saddr);", "\t\t;"),
+    # plan 68 M3, controls of the shared text (EM1024): every exec loads its own text; the text is mapped writable; the last
+    # user of a text does not free its core
+    "noshare": ("text.c", "if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)", "if (0)"),
+    "textrw": ("ureg.c", "v = (((xp->x_caddr >> 4) + i) << 8) | 1;", "v = (((xp->x_caddr >> 4) + i) << 8) | 3;"),
+    "txtswl": ("text.c", "\tif (xp->x_daddr)\n\t\tmfree(swapmap, ctod(xp->x_size), xp->x_daddr);", "\t;"),
+    "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
     # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
@@ -172,7 +178,7 @@ QUELL_VARIANTEN = {
 }
 # the same controls where the line of the target differs
 QUELL_ZIEL = {
-    "em1024": {"swshort": ("bio.c", "d = up->u_tsize + up->u_dsize;", "d = up->u_tsize + up->u_dsize;\n\tif (d > 2)\n\t\td -= 2;"),
+    "em1024": {"swshort": ("bio.c", "d = up->u_dsize;", "d = up->u_dsize;\n\tif (d > 2)\n\t\td -= 2;"),
                "nozero": ("sys1.c", "\t\t\tclearseg(a++);", "\t\t\ta++;")},
 }
 VARIANTE = "none"
@@ -181,6 +187,26 @@ BOARD = "em1024+mapper"      # the board of an EM1024 kernel
 ZIEL = "em256"     # plan 61 T4: "em256" or "em1024" (seg0karte.ZIELE)
 # targets that link an additional assembler module, as in MODULE_DAZU
 ZIEL_MODULE = {"em1024": (MAPDIR, "mapinit", ())}
+
+
+# plan 68 M3: fpemu.s is one source for both kernels and the assembler has no conditionals.  The EM1024 kernel fetches the
+# instruction words from the instruction space (copyiin, text.c): the two fetch calls of fpemu go to `geti`, which is added.
+FPEMU_EM1024 = (("\tcalr\tgetu\n\tjr\tne,sbus\n\tld\tr11,%48(r13)\n", "\tcalr\tgeti\n\tjr\tne,sbus\n\tld\tr11,%48(r13)\n"),
+                # the address word of a memory operand is part of the instruction, too
+                ("\tadd\tr0,#4\n\tld\tr1,#2\n\tcalr\tgetu\n", "\tadd\tr0,#4\n\tld\tr1,#2\n\tcalr\tgeti\n"),
+                ("\ngetu:\n", "\ngeti:\n\tld\tr2,r13\n\tadd\tr2,#%48\n\tpush\t@r15,r1\n\tpush\t@r15,r2\n\tpush\t@r15,r0\n"
+                               "\tcall\t_copyiin\n\tinc\tr15,#6\n\ttest\tr2\n\tret\ngetu:\n"))
+
+
+def fpemu_ziel(text):
+    """the source of fpemu.s for the active target (bytes)"""
+    if ZIEL != "em1024":
+        return text
+    for alt, neu in FPEMU_EM1024:
+        if text.count(alt.encode("ascii")) != 1:
+            raise Fehler("fpemu.s: %r not found once" % alt)
+        text = text.replace(alt.encode("ascii"), neu.encode("ascii"))
+    return text
 
 
 def zusatzmodul():
@@ -340,6 +366,9 @@ def quellen(arbeit):
             continue
         ziel = next((i for i, t in enumerate(texte) if "$(SRC)/%s" % n in t), len(texte) - 1)
         disks[ziel][n] = lies(os.path.join(PLUS, n))
+    for d in disks:
+        if "fpemu.s" in d:
+            d["fpemu.s"] = fpemu_ziel(d["fpemu.s"])
     # abs.s and bss.s of this kernel (the checked-in ones are those of the EM256 without variant)
     schalter = seg0karte.schalter()
     disks[1]["abs.s"] = seg0karte.abs_s_erzeugen(schalter, basis=uslot_basis(), ziel=ZIEL).encode("ascii")

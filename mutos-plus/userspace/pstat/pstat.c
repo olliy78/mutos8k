@@ -56,6 +56,8 @@ long	ubase;
 int	filf;
 int	allflg;
 unsigned nlbase;
+int	ntext, tsize;		/* plan 68 M3: the text table of the export table */
+unsigned textat;
 long	oatoi();
 int	nproc = NPROC;
 int	ninode = NINODE;
@@ -141,12 +143,17 @@ unsigned p;
 		return;
 	lseek(fc, (long)p, 0);
 	if (read(fc, (char *)&x, sizeof x) != sizeof x || x.ce_ver < 1 || x.ce_ver > CEXVER ||
-	    (x.ce_ver == 3 && (x.ce_psize < PSIZE || x.ce_psize > sizeof(struct proc)))) {
+	    (x.ce_ver >= 3 && (x.ce_psize < PSIZE || x.ce_psize > sizeof(struct proc)))) {
 		printf("pstat: unknown export table of the kernel\n");
 		exit(1);
 	}
-	if (x.ce_ver == 3)
+	if (x.ce_ver >= 3)
 		psize = x.ce_psize;
+	if (x.ce_ver >= 4) {	/* plan 68 M3 */
+		ntext = x.ce_ntext;
+		textat = x.ce_text;
+		tsize = x.ce_tsize;
+	}
 	nproc = x.ce_nproc;
 	ninode = x.ce_ninod;
 	nfile = x.ce_nfile;
@@ -217,6 +224,27 @@ putf(v, n)
 
 dotext()
 {
+	struct text xt;
+	register loc, i;
+	int n;
+
+	n = 0;
+	for (i = 0; i < ntext; i++) {
+		lseek(fc, (long)textat + (long)i * tsize, 0);
+		read(fc, (char *)&xt, sizeof xt);
+		if (xt.x_iptr)
+			n++;
+	}
+	printf("%d text segments\n", n);
+	printf(" LOC FLAGS DADDR CADDR SIZE  IPTR CNT CCNT\n");
+	for (i = 0, loc = textat; i < ntext; i++, loc += tsize) {
+		lseek(fc, (long)textat + (long)i * tsize, 0);
+		read(fc, (char *)&xt, sizeof xt);
+		if (xt.x_iptr == 0)
+			continue;
+		printf("%4x %4x %5x %5x %4x %5x", loc, xt.x_flag&0377, xt.x_daddr, xt.x_caddr, xt.x_size, xt.x_iptr);
+		printf("%4d %4d\n", xt.x_count&0377, xt.x_ccount&0377);
+	}
 }
 
 doproc()

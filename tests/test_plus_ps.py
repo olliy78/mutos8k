@@ -163,9 +163,9 @@ def _lauf(tmp_path, monkeypatch, fall):
                "oldps >/tmp/ops; oldpstat -i >/tmp/opi", "kstat cat /etc/passwd >/dev/null 2>/tmp/ksc",
                "kstat >/tmp/ks 2>&1"]
     if fall == "em1024":                  # another version of the export table; restored before the dump
-        befehle[-2:-2] = ["cc -O -o /tmp/kver kver.c >>/tmp/cc.log 2>&1", "/tmp/kver 3",             # 1 and 2 are known (plan 68 M1)
+        befehle[-2:-2] = ["cc -O -o /tmp/kver kver.c >>/tmp/cc.log 2>&1", "/tmp/kver 9",             # 1 to 4 are known (plan 68 M1..M3)
                           "ps >/tmp/vps 2>&1 || ls /etc/init >>/tmp/vps; pstat -p >/tmp/vpp 2>&1 || ls /etc/init >>/tmp/vpp",
-                          "kstat >/tmp/vks 2>&1 || ls /etc/init >>/tmp/vks", "/tmp/kver 2", "pstat -p >/tmp/vnach 2>&1"]
+                          "kstat >/tmp/vks 2>&1 || ls /etc/init >>/tmp/vks", "/tmp/kver 4", "pstat -p >/tmp/vnach 2>&1"]
     orig = cpa_lauf.skript
 
     def mit_abzug(a, d, b, frist, schirm=False):
@@ -201,7 +201,7 @@ class Abzug:
         _, _, _, self.nproc, self.ninode, self.nfile = self.export[:6] if p else (0, 0, 0, 30, 50, 50)
         # size of struct proc: export version 3 (plan 68 M2) carries it behind the address of the counters
         assert p == 0 or self.export[0] in (1, 2, 3), self.export
-        self.psize = self.wort(p + 18) if p and self.export[0] == 3 else 28
+        self.psize = self.wort(p + 18) if p and self.export[0] in (3, 4) else 28
 
     def wort(self, a):
         return struct.unpack(">H", self.d[a:a + 2])[0]

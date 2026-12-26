@@ -59,7 +59,7 @@ mehr()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
-	if (t[0] == 3) {
+	if (t[0] >= 3) {
 		fat = 35;
 		return ((t[2] >> 4) - 4);
 	}

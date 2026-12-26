@@ -215,7 +215,7 @@ unlink()
 		goto out;
 	}
 /* mutos-plus (plan 62 O2): ITEXT is never set (xalloc is empty), xrele is an empty stub */
-#ifndef PLUSCFG
+#ifdef SHTEXT
 	if (ip->i_flag&ITEXT)
 		xrele(ip);	/* try once to free text */
 	if (ip->i_flag&ITEXT && ip->i_nlink==1) {
@@ -297,7 +297,7 @@ chmod()
 	ip->i_mode |= uap->fmode&07777;
 	ip->i_flag |= ICHG;
 /* mutos-plus (plan 62 O2): ITEXT is never set */
-#ifndef PLUSCFG
+#ifdef SHTEXT
 	if (ip->i_flag&ITEXT && (ip->i_mode&ISVTX)==0)
 		xrele(ip);
 #endif

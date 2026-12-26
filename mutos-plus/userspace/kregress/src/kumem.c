@@ -87,7 +87,7 @@ nslot()
 	t[0] = 0;
 	if (p != 0)
 		kread(p, (char *)t, sizeof t);
-	if (t[0] == 3) {		/* t[9] = size of struct proc; n is found in main() */
+	if (t[0] >= 3) {		/* t[9] = size of struct proc; n is found in main() */
 		psize = t[9];
 		paged = 1;
 		return (MAXN - BASIS + 4);

@@ -175,6 +175,29 @@ bad:
 	iput(ip);
 }
 
+#ifdef EM1024
+/*
+ * plan 68 M3: a header E810/E811 is checked before the old image is given up: text length (E810: whole pages), the file
+ * holds text and data, nobody has the file open for writing, a text table entry is to be had.  -> 0, else u_error set.
+ */
+txtchk(ip)
+register struct inode *ip;
+{
+	register unsigned ts;
+
+	ts = u.u_ex[1];
+	if (ts == 0 || (u.u_ex[0] == (int)0xE810 && (ts & 0x0FFF) != 0))
+		u.u_error = ENOEXEC;
+	else if (ip->i_size < (long)ts + (unsigned)u.u_ex[2] + 16)
+		u.u_error = ENOEXEC;
+	else if ((ip->i_flag & ITEXT) == 0 && ip->i_count != 1)
+		u.u_error = ETXTBSY;
+	else if (xroom(ip) == 0)
+		u.u_error = ENOMEM;
+	return(u.u_error);
+}
+#endif
+
 /*
  * Read in and set up memory for executed file.
  * Zero return is normal;
@@ -191,6 +214,9 @@ register struct inode *ip;
 	register i;
 #ifndef PLUSCFG
 	int overlay;
+#endif
+#ifdef EM1024
+	int shared, db;
 #endif
 	long lsize;
 
@@ -228,10 +254,23 @@ register struct inode *ip;
 #ifndef PLUSCFG
 	overlay = 0;
 #endif
+#ifdef EM1024
+	shared = 0;
+#endif
 	/* MUTOS: only the plain (407-like) formats; sep stays 0 and overlay stays 0 (V7 also knows 410, 411, 405) */
 #ifdef PLUSCFG
 	/* mutos-plus (plan 68 F1): E810 (ld -n: text filled up to 4 KB in the file, data right behind it) is loaded like
 	   E807, the text is not shared or protected yet */
+#ifdef EM1024
+	/* plan 68 M3: E810 and E811 get a shared text of their own, u_ex[1] stays the text size */
+	if (u.u_ex[0] == (int)0xE810 || u.u_ex[0] == (int)0xE811) {
+		if (u.u_ex[0] == (int)0xE811)
+			sep = 1;
+		if (txtchk(ip))
+			goto bad;
+		shared = 1;
+	} else
+#endif
 	if (u.u_ex[0] == (int)0xE807 || u.u_ex[0] == (int)0xE810) {
 #else
 	if (u.u_ex[0] == (int)0xE807) {
@@ -290,6 +329,15 @@ register struct inode *ip;
 		goto bad;
 	}
 	ds = btoc((unsigned)lsize);
+#ifdef EM1024
+	if (shared) {		/* whole pages */
+		if ((unsigned)lsize > 0xFF00) {
+			u.u_error = ENOMEM;
+			goto bad;
+		}
+		ts = (((unsigned)u.u_ex[1] >> 12) + (((unsigned)u.u_ex[1] & 0x0FFF) != 0)) << 4;
+	}
+#endif
 	ss = btoc(nargc + ns) + 5;	/* MUTOS: V7 SSIZE + btoc(nargc), SSIZE is 5 */
 #ifdef PLUSCFG
 	{	/* mutos-plus (plan 62 O2): overlay is always 0, the overlay branch is left out */
@@ -334,16 +382,27 @@ register struct inode *ip;
 		u.u_ssize = 0;
 		u.u_stkb = 256;
 		expand(0, 0);
+		xfree();		/* plan 68 M3: the old text, then the new one; the process holds nothing but u */
+		u.u_tsize = 0;
+		if (shared) {
+			xalloc(ip, ts, sep);
+			if (u.u_error) {	/* committed: the old image is gone */
+				psignal(u.u_procp, SIGKIL);
+				goto bad;
+			}
+			u.u_tsize = ts;
+		}
+		db = xdbase(u.u_procp);
 		i = PGUP(btoc(nargc + ns + NBPW)) + PGCL;
-		if (PGUP(ds) + i + PGCL > 256 ? expand(256, 0) == 0 : expand(PGUP(ds), i) == 0) {
-			/* the old image is gone: the process cannot go on */
+		if (db + PGUP(ds) + i + PGCL > 256 ? expand(256 - db, 0) == 0 : expand(PGUP(ds), i) == 0) {
+			/* the old image is gone: the process cannot go on, exit() releases the text and the pieces */
 			printf("exec: out of memory, pid %d\n", u.u_procp->p_pid);
 			psignal(u.u_procp, SIGKIL);
 			u.u_error = ENOMEM;
 			goto bad;
 		}
 		u.u_ssize = u.u_procp->p_ssize;
-		u.u_stkb = u.u_procp->p_dsize == 256 ? 0 : 256 - u.u_ssize;
+		u.u_stkb = u.u_ssize == 0 ? db : 256 - u.u_ssize;
 #else
 		/* MUTOS: no expand(); the whole 256-click segment of the process is cleared (V7: i = USIZE+ds+ss; expand(i)) */
 		for (i = 0x100; --i >= 0; )
@@ -376,6 +435,12 @@ register struct inode *ip;
 			u.u_offset = (unsigned)u.u_ex[1] + 16;
 			u.u_count = u.u_ex[2];
 		}
+#ifdef EM1024
+		if (shared) {		/* plan 68 M3: behind a text of up to 65535 bytes; E810 data behind the text pages */
+			u.u_offset = (long)(unsigned)u.u_ex[1] + 16;
+			u.u_base = (caddr_t)(db << 8);
+		}
+#endif
 		readi(ip);
 		/*
 		 * set SUID/SGID protections, if no tracing
@@ -488,7 +553,7 @@ exit(rv)
 		plock(u.u_rdir);
 		iput(u.u_rdir);
 	}
-#ifndef PLUSCFG
+#ifdef SHTEXT
 	xfree();	/* no shared text (plan 62 O2) */
 #endif
 #ifdef EM1024
@@ -656,6 +721,9 @@ sbreak()
 {
 	register a, n, d;
 	int x;
+#ifdef EM1024
+	int db;
+#endif
 
 #ifdef PLUSCFG
 	/*
@@ -663,26 +731,36 @@ sbreak()
 	 * a break at or below the current size is always accepted.  The address is checked, not n (btoc wraps above FF00).
 	 */
 	a = *u.u_ap;
+#ifdef EM1024
+	db = xdbase(u.u_procp);		/* plan 68 M3: the break is an address, u_dsize counts from the data base */
+	if ((unsigned)a > (db + u.u_dsize) << 8 && (unsigned)a > (unsigned)u.u_ar0[8] - BRKGAP) {
+#else
 	if ((unsigned)a > u.u_dsize << 8 && (unsigned)a > (unsigned)u.u_ar0[8] - BRKGAP) {
+#endif
 		u.u_error = ENOMEM;
 		return;
 	}
 #endif
 	n = btoc(*u.u_ap);
+#ifdef EM1024
+	n -= db;
+	if (n < 0)
+		n = 0;
+#endif
 	d = n - u.u_dsize;
 #ifdef EM1024
 	/*
 	 * plan 68 M2: the data piece follows the break.  Without an invalid page left between data and stack the process
 	 * becomes one flat image (and stays it until the next exec).
 	 */
-	if (u.u_procp->p_dsize != 256 || u.u_procp->p_ssize != 0) {
-		if (u.u_procp->p_ssize && PGUP(n) + u.u_procp->p_ssize + PGCL > 256) {
-			if (expand(256, 0) == 0) {
+	if (u.u_procp->p_dsize != 256 - db || u.u_procp->p_ssize != 0) {
+		if (u.u_procp->p_ssize && db + PGUP(n) + u.u_procp->p_ssize + PGCL > 256) {
+			if (expand(256 - db, 0) == 0) {
 				u.u_error = ENOMEM;
 				return;
 			}
 			u.u_ssize = 0;
-			u.u_stkb = 0;
+			u.u_stkb = db;
 		} else if (expand(PGUP(n), u.u_procp->p_ssize) == 0) {
 			u.u_error = ENOMEM;
 			return;

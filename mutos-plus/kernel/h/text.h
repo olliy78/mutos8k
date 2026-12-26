@@ -33,4 +33,5 @@ extern struct text text[];
 #define	XLOAD	04		/* Currently being read from file */
 #define	XLOCK	010		/* Being swapped in or out */
 #define	XWANT	020		/* Wanted for swapping */
+#define	XSEP	040		/* plan 68 M3: separate instruction space (E811) */
 #endif
