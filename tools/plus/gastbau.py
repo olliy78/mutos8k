@@ -145,6 +145,8 @@ ASM_VARIANTEN = {
     "invpage": (("mrdata:\n\tld\tr6,@r4\n", "mrdata:\n\tld\tr6,@r4\n\tcp\tr1,#%0009\n\tjr\tne,mrset\n\tclr\tr6\nmrset:\n"),
                 ("mldata:\n\tld\tr6,@r4\n", "mldata:\n\tld\tr6,@r4\n\tcp\tr1,#%0009\n\tjr\tne,mlset\n\tclr\tr6\nmlset:\n")),
     "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r1\n", "\tld\tr3,#%F000\n"),),
+    # plan 68 M4e: the fast path of sc #80H does not write the instruction words of the u page (mresume loads old ones)
+    "ovproto": (("ovnew:\n\tld\t@r6,r1\n", "ovnew:\n"), ("ovclr:\n\tld\t@r6,r1\n", "ovclr:\n")),
     # plan 68 M2, controls of the segment trap: the warning is taken as a violation / the warning is ignored (the stack never grows)
     "warnviol": (("\tjr\tne,stwarn\n\tbit\tr0,#12\n\tjr\tne,stwarn\n", "\tbit\tr0,#12\n"),),
     "nogrow": (("\tld\t%FC56,r1\n", ""),),
