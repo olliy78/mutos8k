@@ -1,6 +1,6 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-25.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-26.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 
@@ -56,6 +56,24 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 
 Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt 8.  Im Emulator entwickelbar, unabhängig von der Platine.
 
+### Offen: 4 MB und 8 MHz im Kernel und in EMTEST (Inhaber, 2026-12-26)
+
+Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht.  **Voraussetzung für 4 MB:** die Karte `EM` im Emulator bekommt 4 MB (a5120emu, `doc/open_points.md` 5.1); bisher kennt sie nur das Netzmodell.
+
+**Kernel von MUTOS-plus, `--ziel em1024`:**
+
+* **4 MB:** `startup` in `mutos-plus/kernel/c/machdep.c` gibt fest die Segmente 1 bis `NSLOT`-1 frei, ohne die Größe zu messen.  Seitennummern brauchen 10 statt 8 Bit: Bit 8 und 9 stehen in Bit 3 und 4 des **Schutzbytes**, nicht im Rahmenbyte.
+  Betroffen ist alles, was Rahmen in die Tabelle schreibt, kopiert oder löscht, und die Programme, die Speichergrößen lesen (`ps`, `pstat`).  Die Größe der Karte muss der Kernel selbst feststellen: mit 1 MB haben die beiden Bits keine Wirkung, der Speicher spiegelt.
+* **`mutos_io` (U880-Seite):** Port B0H Bit 3 und 4 mitführen, sobald ein Puffer oberhalb von 1 MB liegen darf; sonst muss der Kernel solche Puffer im untersten Megabyte halten.
+* **8 MHz:** *simuliert* laufen MUTOS und die K0-Arbeitstests unverändert.  Zu prüfen sind Stellen, die von der Befehlszeit abhängen, bekannt ist der `INT16`-Impuls (halb so lang, 5,8 PIO-Takte; der Emulator prüft die Mindestbreite nicht).
+* Tests: Stufen 1 bis 3 der Regression (Plan 60) auch mit 4 MB und mit 8 MHz; ein Kernel für 1 MB und 4 MB.
+* Reihenfolge: nach Plan 68 (Prozessspeicher), der dieselben Stellen gerade umbaut.
+
+**EMTEST:**
+
+* **4 MB:** Speicherprüfung über alle vier Megabytes, vom U880 über B0H Bit 3 und 4 und vom U8001 über den Mapper; Spiegelung bei 1 MB erkennen und die gefundene Größe anzeigen; Prüffälle für vertauschte oder fehlende `MA20`, `MA21` (TP301, TP302, R303, R304).
+* **8 MHz:** die Stufe „Takt“ nennt als Sollwert an Pin 35 fest 4 MHz; sie muss beide Stellungen von JP401 kennen.  Sonst läuft EMTEST im Emulator auch mit 8 MHz vollständig (`takt8.md`).
+
 ## E. Aufräumen
 
 * `../kicad/layout200/` ist überholt (13 Eingänge ohne Netz, dort gekennzeichnet) und kann nach Zustimmung des Inhabers gelöscht werden.
@@ -84,7 +102,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 * **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
 * **RAM-Größe:** Lötbrücke JP301, 2 x 512K (Auslieferung) oder 2 x 128K; Pin 1 und 30 von U302/U303 deshalb nicht mehr tauschen.
 * **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 und zwei Widerstände (R303, R304) auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.
-  Der U880 erreicht über Port B0H Bit 3 und 4 alle vier Megabytes (2026-12-26).  Emulator, Kernel und EMTEST kennen 4 MB noch nicht.
+  Der U880 erreicht über Port B0H Bit 3 und 4 alle vier Megabytes (2026-12-26).  Emulator, Kernel und EMTEST kennen 4 MB noch nicht: offener Punkt in Abschnitt D.
 * **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
   (Handbuch 6.6.1: BS-PIO A6); das Boot-ROM maskiert den Eingang (`K2526ROM.MAC`, Bitmaske 7FH) und schaltet keinen Interrupt ein, die CP/A-Quellen 890925 sprechen die BS-PIO nicht an.  Die `WAIT`-Bildung hängt nicht daran.
   Folge: TGL 37271/01 2.3.3 verlangt es für E/A-Einheiten, die Karte weicht dort ab wie Rehs GIDE; ein Testprogramm, das E/A-Tore über `RDY` sucht, fände die GIDE nicht.
