@@ -3,10 +3,12 @@
 The full state is made through /dev/kmem: coremap and/or swapmap are emptied for a moment and then written back, while the
 other processes sleep.  That is exact and takes seconds instead of the minutes a real load needs.
 
-  guest   test_gast_warnung     a growth from the warning page returns at once; sbrk still waits (control --var warnwait)
+  guest   test_gast_warnung     a growth from the warning page waits once, not for each access; sbrk still waits (control --var
+                                warnwait)
+          test_gast_tief        memory comes back while the warning waits: the stack grows on (control --var warnimm: SIGSEGV)
           test_gast_execswap    exece without swap blocks for the arguments waits and then fails with ENOMEM, or goes on when
                                 blocks come back (control --var execpanic: panic "Out of swap")
-The kernels are built in the guest unless $K1520_PLUS_EM1024DIR holds <em1024|warnwait|execpanic>/mutos_1216 already.
+The kernels are built in the guest unless $K1520_PLUS_EM1024DIR holds <em1024|warnwait|warnimm|execpanic>/mutos_1216 already.
 """
 import re
 import sys
@@ -85,7 +87,7 @@ main()
 	p = (char *)0xE100;	/* the warning page below the first page of the arguments */
 	t0 = time((long *)0);
 	for (i = 0; i < 4; i++)
-		p[i] = i + 5;
+		p[i] = i + 5;		/* four warnings */
 	t1 = time((long *)0);
 	q = sbrk(8192);
 	r = (int)q == -1 ? errno : 0;
@@ -98,6 +100,38 @@ main()
 	printf("warn %ld gut %d\n", t1 - t0, gut);
 	printf("sbrk %d sec %ld\n", r, t2 - t1);
 	printf("ende\n");
+}
+"""
+
+TIEF_C = MAPS_C + r"""
+/* a child gives the memory back after 6 seconds; the stack then has to be three pages deeper */
+main()
+{
+	int pp[2], st;
+
+	start();
+	printf("start\n");
+	fflush(stdout);
+	pipe(pp);
+	if (fork() == 0) {
+		read(pp[0], score, 4);
+		read(pp[0], sswap, 4);
+		sleep(6);
+		kwrite(cmap, score, 4);
+		kwrite(smap, sswap, 4);
+		_exit(0);
+	}
+	kread(cmap, score, 4);		/* after the fork, which took memory */
+	kread(smap, sswap, 4);
+	write(pp[1], score, 4);
+	write(pp[1], sswap, 4);
+	kwrite(cmap, leer, 4);
+	kwrite(smap, leer, 4);
+	*(char *)0xE100 = 1;
+	*(char *)0xD100 = 2;
+	*(char *)0xC100 = 3;
+	wait(&st);
+	printf("tief %d %d %d\nende\n", *(char *)0xE100, *(char *)0xD100, *(char *)0xC100);
 }
 """
 
@@ -164,7 +198,7 @@ def _warn(tmp_path, var):
 def test_gast_warnung(tmp_path):
     _need()
     warn, gut, err, sek, t = _warn(tmp_path, "em1024")
-    assert gut == 4 and warn <= 5, t                  # four warnings, no waiting
+    assert gut == 4 and 25 <= warn <= 60, t           # four warnings, one wait
     assert err == 12 and 25 <= sek <= 60, t           # real demand: ENOMEM after XTRIES seconds as before
 
 
@@ -173,6 +207,20 @@ def test_gast_warnung_gegenprobe(tmp_path):
     _need()
     warn, gut, err, sek, t = _warn(tmp_path, "warnwait")
     assert gut == 4 and warn >= 100, t                # 30 s for each access
+
+
+@gast
+def test_gast_tief(tmp_path):
+    _need()
+    t = _programm(tmp_path, _k(tmp_path, "em1024"), "ti", TIEF_C)
+    assert "tief 1 2 3" in t and "ende" in t, t
+
+
+@gast
+def test_gast_tief_gegenprobe(tmp_path):
+    _need()
+    t = _programm(tmp_path, _k(tmp_path, "warnimm"), "ti", TIEF_C)
+    assert "start" in t and "ende" not in t, t
 
 
 @gast

@@ -990,17 +990,19 @@ execmap()
 }
 
 char	xgrow = 0;	/* a process grows over the swap area (initialised: in data, bss.s stays) */
-char	xwarn = 0;	/* set by trap() for the growth from a warning: the access is done, do not wait (plan 68 M2c) */
+char	xwarn = 0;	/* set by trap() for the growth from a warning (plan 68 M2c) */
 
 expand(nd, ns)
 {
 	register struct proc *p;
 	register ok, a;
-	int n, o, nw, t;
+	int n, o, nw, t, w;
 
-	nw = xwarn;	/* taken before any sleep, it is only for this call */
+	w = xwarn;	/* taken before any sleep, it is only for this call */
 	xwarn = 0;
 	p = u.u_procp;
+	/* a warning waits once; after that not again until a growth succeeds */
+	nw = w && (p->p_flag & SNWAIT);
 	n = XTRIES;
 loop:
 	o = p->p_dsize;
@@ -1012,6 +1014,7 @@ loop:
 	}
 	if (ok) {
 		p->p_size = PGCL + p->p_dsize + p->p_ssize;
+		p->p_flag &= ~SNWAIT;
 		sureg(p);
 		return(1);
 	}
@@ -1028,8 +1031,11 @@ loop:
 	} else if (a == 0 && nw)
 		return(0);
 	if (a == 0) {
-		if (--n < 0)
+		if (--n < 0) {
+			if (w)
+				p->p_flag |= SNWAIT;
 			return(0);
+		}
 		sleep((caddr_t)&lbolt, PSWP+1);
 		goto loop;
 	}
@@ -1044,6 +1050,7 @@ loop:
 	p->p_dsize = nd;
 	p->p_ssize = ns;
 	p->p_size = PGCL + nd + ns;
+	p->p_flag &= ~SNWAIT;
 	p->p_flag |= SSWAP;
 	qswtch();
 }

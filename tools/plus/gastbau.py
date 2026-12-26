@@ -169,6 +169,7 @@ QUELL_VARIANTEN = {
     "swpinod": ("slp.c", " && rp->p_pri != PINOD) {", ") {"),
     # plan 68 M2c: the growth from a warning waits like a real demand; exece panics without swap blocks for the arguments
     "warnwait": ("trap.c", "xwarn = 1;", "xwarn = 0;"),
+    "warnimm": ("slp.c", "nw = w && (p->p_flag & SNWAIT);", "nw = w;"),     # it never waits
     "execpanic": ("sys1.c", "if ((bno = execmap()) == 0) {", "if ((bno = malloc(swapmap, 10)) == 0) {\n\t\tpanic(\"Out of swap\");"),
     "txtswl": ("text.c", "\tif (xp->x_daddr)\n\t\tmfree(swapmap, ctod(xp->x_size), xp->x_daddr);", "\t;"),
     # plan 68 M4b, controls of the overlays (EM1024): sigret does not map the saved overlay; a switch to an absent overlay is
