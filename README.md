@@ -72,7 +72,8 @@ und jede Änderung ist durch Tests abgesichert.  Fertig sind unter anderem:
 * zwei zusätzliche Terminalleitungen mit schnellem Empfang
 * viele V7-Programme, die auf den MUTOS-Disketten fehlen (`grep`, `sed`, `lex`, `make`, `fsck` ...)
 * Echtzeituhr und Festplatte (GIDE), auch als Wurzel und zum Start ohne Diskette
-* eigener Kernel für die 1-MB-Speicherkarte EM1024 mit Mapper
+* eigener Kernel für die 1-MB-Speicherkarte EM1024 mit Mapper: Speicher nach Bedarf, geteilter Programmtext, Overlays
+* `vi`, `csh` und `hack` für die EM1024
 * behobene Fehler des Originals
 
 Alles ist nur im Emulator gemessen, nicht auf echter Hardware.  Mehr dazu:

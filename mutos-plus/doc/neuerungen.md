@@ -1,12 +1,12 @@
 # MUTOS-plus: funktionale Neuerungen gegenueber MUTOS 8000
 
-Stand 2026-12-22.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
+Stand 2026-12-27.  Diese Uebersicht ist fuer Anwender gedacht: Was kann MUTOS-plus, was das ausgelieferte MUTOS 8000 nicht konnte?
 Die technische Einzelliste aller Abweichungen mit Grund, Stelle und Pruefung steht in `mutos-plus/doc/abweichungen.md`; die Plaene in `doc/plan/`.
 
 Status: **fertig** = umgesetzt und durch Tests belegt (Emulator; an der echten Maschine nur, wo vermerkt); **in Arbeit**; **geplant**.
 
-Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Programme aus V7 und dem V7-Addendaband (dazu wenige Eigenentwuerfe wie
-`format` und `uname`), nichts aus System III.  Der Original-Kernel laesst sich mit dem neuen Lader weiter starten.
+Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden vor allem Programme aus V7 und dem V7-Addendaband, dazu wenige Eigenentwuerfe
+(`format`, `uname`), G-Kermit und fuer die EM1024 Programme aus 2.11BSD (§6.1); nichts aus System III.  Der Original-Kernel laesst sich mit dem neuen Lader weiter starten.
 
 ## 1. Start und Konfiguration
 
@@ -37,7 +37,21 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **Schneller Kernel**: rund 4 % weniger ausgefuehrte Befehle beim Selbstbau | spuerbar bei Last | fertig (Plan 62) |
 | **Fehlerbehebungen**: Prozessverlust in `wakeup` unter Swap-Last, Speicherwachstum ueber den Stapel (`sbreak`), Fehler aus dem Original-`c2` im tty-Treiber | stabil unter Last | fertig (Plan 54d, 53, 47) |
 | **Selbstbau aus Quellen**: der Kernel entsteht vollstaendig im Gast aus eingecheckten Quellen und baut sich selbst bitgleich nach (Fixpunkt) | aenderbares, nachvollziehbares System | fertig (Plan 47) |
-| **Kernel fuer die 1-MB-Karte EM1024 mit Mapper** (`MUTOS1M.SYS`, in `M8KCFG` waehlbar): 14 statt 3 Prozesse zugleich im Speicher, 48 statt 20 Plattenpuffer, groessere Tabellen; `kstat` zeigt Puffertreffer und Auslagerungen | parallele Arbeiten bis zum Mehrfachen schneller, ein einzelner Kernelbau 3 bis 8 % (`em1024.md` §9).  Ein Programm bleibt auf 64 KB begrenzt | fertig im Emulator (Plan 61); echte Karte offen |
+| **Kernel fuer die 1-MB-Karte EM1024 mit Mapper** (`MUTOS1M.SYS`, in `M8KCFG` waehlbar): rund 900 KB fuer Programme statt Platz fuer 3 Prozesse, 48 statt 20 Plattenpuffer, groessere Tabellen; `kstat` zeigt Puffertreffer und Auslagerungen | parallele Arbeiten bis zum Mehrfachen schneller, ein einzelner Kernelbau 3 bis 8 % (`em1024.md` §9).  Mehr dazu in §3.1 | fertig im Emulator (Plan 61, 68); echte Karte offen |
+
+### 3.1 Speicher der Programme auf der EM1024 (Plan 68)
+
+| Neuerung | Nutzen | Status |
+|---|---|---|
+| **Speicher nach Bedarf**: ein Prozess belegt 4-KB-Seiten statt immer 64 KB | viel mehr Prozesse zugleich im Speicher, weniger Auslagern | fertig im Emulator |
+| **Geteilter Programmtext** (Format `E810`): mehrere Prozesse benutzen denselben Text, er ist schreibgeschuetzt | 12 Uebersetzungen zugleich 95 statt 148 s, Shellskript 118 statt 156 s (Platte, `em1024.md` §23) | fertig im Emulator; `sh ed vmake cc cpp c0 c1 c2 as` werden so geliefert |
+| **Text und Daten getrennt** (`E811`): 64 KB Text und 64 KB Daten mit Stapel | groessere Programme | fertig im Emulator |
+| **Overlays** (`E831`, `ld -Z`/`-Y`): Grundteil und bis zu 15 Overlays, alle im Speicher; ein Wechsel dauert rund 89 us | mehr als 64 KB Programmtext | fertig im Emulator |
+| **Schneller Prozesswechsel**: der Kernel blendet den Verwaltungsbereich ein statt ihn zu kopieren | 1 296 statt 11 344 Takte je Wechsel | fertig im Emulator |
+| **Schutz**: Zugriffe neben Daten und Stapel enden mit `SIGSEGV`, `sigret` und `ptrace` pruefen ihre Angaben | ein fehlerhaftes Programm stoert die anderen nicht | fertig im Emulator, nur EM1024 |
+
+**Ein Grundsystem fuer beide Karten:** dieselben Disketten laufen auf EM256 und EM1024.  Auch die EM256 laedt `E810`, aber ohne den Text zu teilen; `E811` und `E831` lehnt sie mit `too big` ab.
+Auf der EM1024 muessen `sh` und `c2` die plus-Fassungen sein (Diskette `m1erg4`), die Originale greifen in Speicher, den es dort nicht gibt.
 
 ## 4. Serielle Schnittstellen
 
@@ -63,9 +77,8 @@ Was gleich bleibt: MUTOS-plus ist weiterhin ein UNIX V7.  Ergaenzt werden nur Pr
 | **`exec` unter Swaplast**: ein Programm, das waehrend des Ladens ausgelagert wurde, lief bisher beschaedigt weiter (Fehler des Originals, F9) | verlaessliche Ergebnisse bei vielen Prozessen | fertig (`plus-p6`) |
 | Speichermangel wird gemeldet statt Absturz (dd, sh, ed, diff, find, lex, adb u. a.) | verlaessliche Fehlermeldungen | fertig (Plan 53 B2a) |
 
-**Geplant (Plan 68, noch nicht umgesetzt):** ein Grundsystem, das auf EM256 und EM1024 mit denselben Disketten laeuft, und Ergaenzungen nur fuer die EM1024 (z. B. `vi`).  Auf der EM1024 belegt
-ein Programm dann nur noch den Speicher, den es braucht, und mehrere Prozesse teilen sich den Programmtext.  Auf der EM256 melden die Ergaenzungen `too big`.
-Aufteilung und Formate: `plan/68_prozessspeicher.md` §5.1 bis §5.3.
+**`ld`** bindet mit `-n` geteilten Text, mit `-i` getrennten Text und mit `-Z`/`-Y` Overlays; `nm`, `size`, `strip`, `adb`, `ranlib` und `file` kennen die Formate (Plan 68; `adb` zeigt bei Overlays nur den Grundtext).
+Welches Format fuer welches Programm: `plan/68_prozessspeicher.md` §5, Aufruf von `ld`: §7.1.
 
 ## 6. Programme (aus V7 und dem V7-Addendaband ergaenzt)
 
@@ -74,9 +87,20 @@ Fertig (Plan 45, 56; Disketten `v7erg1`..`v7erg3`; `cu`, `uucp`, `gkermit`: `v7e
 `lpr lpd` (Druckerwarteschlange), **`fsck`** (Addendaband), `update`; Eigenentwuerfe `format`, `uname`.
 Geplant (Plan 56): `cron`/`at`, `mail`, `awk`, `units`, `bas`, Spiele u. a.
 
+### 6.1 Ergaenzungen nur fuer die EM1024 (Plan 68)
+
+| Diskette | Inhalt |
+|---|---|
+| `m1erg1` | **`ex`/`vi`** 3.7 (auch `view`, `edit`) und **`csh`** aus 2.11BSD |
+| `m1erg2`, `m1erg3` | das Spiel **`hack`** 1.0.3 und sein Spielverzeichnis |
+| `m1erg4` | Grundprogramme mit geteiltem Text; laufen auch auf der EM256 |
+
+Einrichten: Datei `LIESMICH` auf jeder Diskette (Quelle `mutos-plus/userspace/em1024/m1/`).  Auf der Festplatte liegen sie unter `/m1` (`bau_wurzel_platte.py --ergaenzungen`).
+Bekannte Einschraenkungen und Bedienzeiten von `vi`: `plan/68_prozessspeicher.md` §12.1.  `Strg-Z`, `fg` und `bg` gibt es noch nicht (Plan 69).
+
 ## 7. Geplant
 
 | Vorhaben | Nutzen | Plan |
 |---|---|---|
 | **Diskettensatz** fuer die echte Maschine (ohne GIDE), zu Meilensteinen | die Neuerungen auf echter Hardware | 51 |
-| Programme mit getrenntem Code und Daten (64 KB + 64 KB) auf der EM1024, *Vorschlag* | groessere Programme | - |
+| **Jobsteuerung** (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi` | Programme anhalten und fortsetzen | 69 |

@@ -1,21 +1,23 @@
-# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-24)
+# `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-27)
 
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
 hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anwender anders macht: `neuerungen.md`; jede Abweichung: `abweichungen.md`.
 
 ## 1. Stand
 
-**Plan 61 ist umgesetzt (T1 bis T8).**  Zwei Kernel aus denselben Quellen: `MUTOS.SYS` (EM256, = `plus-p6`) und `MUTOS1M.SYS` (EM1024 mit Mapper, `gastbau.py bauen --ziel em1024`,
-36 864 B, sha256 `85134ac4099aa52b...`).  Ergebnisse `em1024.md` §5 bis §10.  Offen: echte Karte, CP/A-Suite `voll`
+**Plan 61 (zwei Kernel) und Plan 68 (Speicher der Programme) sind umgesetzt.**  Zwei Kernel aus denselben Quellen: `MUTOS.SYS` (EM256) und `MUTOS1M.SYS` (EM1024 mit Mapper,
+`gastbau.py bauen --ziel em1024`).  Ergebnisse `em1024.md` §5 bis §24.  Offen: echte Karte, CP/A-Suite `voll`
 auf dem Endstand (zuletzt in M2; die U880-Seite und der EM256-Kernel sind seither unveraendert).
 
 | Was | Wert |
 |---|---|
 | Zweig | `plus-plattenbau` (Worktree `/home/olliy/projects/mutos8k-plus`), geht nach `main` zurueck |
-| Kernel | `mutos-plus/disks/gebaut/mutos_1216.plus-p6` (nicht eingecheckt; `tools/plus/gastbau.py bauen --arbeit DIR` erzeugt ihn), 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926` |
-| Kernel EM1024 | `mutos-plus/disks/gebaut/mutos_1216.plus-p6-em1024` (nicht eingecheckt), 36 864 B, sha256 `85134ac4099aa52b...`; Gegenproben `slot4 swapseg physseg f9` in `work/plan61/t7/kern` (= `K1520_PLUS_EM1024DIR`, sonst mit `gastbau.py --ziel em1024 --var` neu bauen) |
+| Kernel EM256 | `mutos-plus/disks/gebaut/mutos_1216.plus-p7`, sha256 `fe216f6c4b27...` (nicht eingecheckt) |
+| Kernel EM1024 | `mutos-plus/disks/gebaut/mutos_1216.plus-m7-em1024`, 46 592 B, sha256 `36a7385258014b8d...`, Reserve 2 428 B (nicht eingecheckt) |
+| Baukernel | `mutos-plus/disks/gebaut/mutos_1216.plus-p6` (nicht eingecheckt; `tools/plus/gastbau.py bauen --arbeit DIR` erzeugt ihn), 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926` |
+| EM1024 vor Plan 68 | `mutos_1216.plus-p6-em1024`, 36 864 B, sha256 `85134ac4099aa52b...`; Gegenproben `slot4 swapseg physseg f9` in `work/plan61/t7/kern` (= `K1520_PLUS_EM1024DIR`, sonst mit `gastbau.py --ziel em1024 --var` neu bauen) |
 | Kennung | `MUTOS-PLUS 1.0 4` (4 = Wurzel auf der Festplatte); `MAXCAP` im Lader 4 |
-| Segment 0 | BSS-Ende CF44, fester Block ab E672, Postfach E838, **Reserve 5 934 B** (`speicher_seg0.md` §10f) |
+| Segment 0 (EM256, `plus-p6`) | BSS-Ende CF44, fester Block ab E672, Postfach E838, **Reserve 5 934 B** (`speicher_seg0.md` §10f) |
 | Gegenproben | `plus-l1kopt` (Faehigkeit 2) als `K1520_PLUS_KERNEL_ALT`; `plus-p5` = letzter Stand **mit** dem Fehler F9 |
 
 ### 1.1 Abgeschlossen am 2026-12-22 und 2026-12-23
@@ -48,8 +50,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 ## 2. Naechste Schritte
 
 **Plan 68 ist umgesetzt (K0 bis M7, 2026-12-26)**, M6 entfaellt nach Messung: Speicher in Seiten, geteilter und getrennter Text, Overlays, `ex`/`vi`, `csh`, `hack`, neun Grundprogramme als `E810`
-(`plan/68_prozessspeicher.md` §11, `em1024.md` §11 bis §24).  Die Tabelle in §1 nennt den Stand von Plan 61; **aktuelle Kernel:** EM256 `mutos_1216.plus-p7` (`fe216f6c4b27...`),
-EM1024 `mutos_1216.plus-m7-em1024` (`36a738525801...`).  Baukernel bleibt `plus-p6`.  Offen aus Plan 68: FM-Fassungen von `m1erg1`..`m1erg4` im Gast, echte Hardware.
+(`plan/68_prozessspeicher.md` §11, `em1024.md` §11 bis §24).  Kernel: Tabelle in §1.  Offen aus Plan 68: FM-Fassungen von `m1erg1`..`m1erg4` im Gast, echte Hardware.
 
 1. Zuerst `sleep`/`longjmp` der libc (§3), dann **Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
    Ebenfalls danach, eigenes Paket **`c1`-Fehler**: ein Funktionsergebnis als Faktor oder Dividend (`f(x) * 3`, `v * f(x)`, `f(x) % n`, `c *= f()`, `c /= f()`) wird aus dem falschen

@@ -12,6 +12,7 @@ Kopf 16 B:  magic text data bss syms entry unused flag     (8 x u16)
 text | data | Relokation Text | Relokation Daten | Symbole
 ```
 * Magics `E807` (A_MAGIC1), `E811`, `E805` (`a.out.h`); alle gemessenen Dateien tragen `E807`.  `AF_STRIP` = `flag` Bit 0.
+  MUTOS-plus ergänzt `E810` (geteilter Text) und `E831` (Overlays) und benutzt `E811`: `mutos-plus/doc/plan/68_prozessspeicher.md` §5 und §7.1.
 * Objekt (`flag 0`): hinter `text`+`data` steht **je Wort ein Relokationswort** (Text: `text/2` Wörter, danach Daten: `k1520emu: data/2` Wörter), dann `syms` Bytes Symbole.
   Belegt: `crt0.o` 200 B = 16 + 48 + 2 + (48+2) + 84; `getgrgid.o` 228 = 16 + 40 + 40 + 132.
 * Gestrippte Programme (`flag 1`: `bin/ld`, `bin/as`, `mutos_*`-Werkzeuge): **keine Relokation, keine Symbole**; Dateilänge = 16 + text + data
