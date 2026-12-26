@@ -823,15 +823,14 @@ register unsigned n;
 /*
  * sc #80H (trap.c): r0 = overlay 0..15 to map, the old number is returned in r0, nothing else changes.  A number of an
  * overlay the program does not have, or a program without overlays, is SIGSEG; nothing is switched then.
+ * The valid switches are done by _ovfast (mapinit.s).
  */
 ovsw()
 {
 	register unsigned n;
-	register all;
 
 	n = u.u_ar0[0];
-	all = ovsum(&u, 16);
-	if (all == 0 || ovok(n) == 0) {
+	if (((unsigned *)0xF000)[49] == 0 || ovok(n) == 0) {
 		psignal(u.u_procp, SIGSEG);
 		return;
 	}

@@ -28,8 +28,6 @@ tty.o: $(SRC)/tty.c $(SRC)/param.h
 	xcc -XQRLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/tty.c
 tty2.o: $(SRC)/tty2.c $(SRC)/param.h
 	xcc -XQRLNU -O -I$(SRC) -c $(SRC)/tty2.c
-ureg.o: $(SRC)/ureg.c $(SRC)/param.h
-	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/ureg.c
 conf.o: $(SRC)/conf.c $(SRC)/param.h
 	xcc -XQRCLNU -O -DPLUSCFG -Dcf_a620=ipc -Dcf_a628=buffers -Dcf_ceac=rfdbuf -I$(SRC) -c $(SRC)/conf.c
 sysent.o: $(SRC)/sysent.c $(SRC)/param.h
