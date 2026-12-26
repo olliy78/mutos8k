@@ -17,12 +17,16 @@ H = pfade.pfad("kernel", "h")
 BASE = {"char": 1, "short": 2, "int": 2, "unsigned": 2, "long": 4}
 
 
-def strip_comments(t):
-    return re.sub(r"/\*.*?\*/", " ", t, flags=re.S)
+def strip_comments(t, em1024=False):
+    """without comments and with the `#ifdef EM1024` blocks resolved for the EM256 or the EM1024 kernel"""
+    t = re.sub(r"/\*.*?\*/", " ", t, flags=re.S)
+    return re.sub(r"^#ifdef[ \t]+EM1024\b[^\n]*\n(.*?)(?:^#else\b[^\n]*\n(.*?))?^#endif[^\n]*$",
+                  lambda m: (m.group(1) if em1024 else m.group(2)) or "", t, flags=re.S | re.M)
 
 
 class Layout:
-    def __init__(self):
+    def __init__(self, em1024=False):
+        self.em1024 = em1024
         self.macros = {}
         self.typedefs = {}      # name -> (size, align)
         self.structs = {}       # tag -> (size, {member: offset})
@@ -30,7 +34,7 @@ class Layout:
             self.read_macros_and_typedefs((H / name).read_text())
 
     def read_macros_and_typedefs(self, text):
-        text = strip_comments(text)
+        text = strip_comments(text, self.em1024)
         for m in re.finditer(r"^#define\s+(\w+)\s+(.+)$", text, re.M):
             self.macros[m.group(1)] = m.group(2).strip()
         for m in re.finditer(r"typedef\s+([\w ]+?)\s*(\*?)\s*(\w+)(\[(\w+)\])?\s*;", text):
@@ -55,7 +59,7 @@ class Layout:
 
     # --- parser -------------------------------------------------------------------------------
     def parse_header(self, name):
-        text = strip_comments((H / name).read_text())
+        text = strip_comments((H / name).read_text(), self.em1024)
         self.read_macros_and_typedefs(text)
         for m in re.finditer(r"\bstruct\s+(\w+)\s*\{", text):
             tag = m.group(1)
@@ -148,8 +152,8 @@ class Layout:
         return size * n, al if not dim else (1 if size == 1 else 2), name
 
 
-def build():
-    lay = Layout()
+def build(em1024=False):
+    lay = Layout(em1024)
     for h in ("buf.h", "inode.h", "file.h", "proc.h", "filsys.h", "mount.h", "text.h", "callo.h", "ino.h", "dir.h",
               "fblk.h", "map.h", "mbx.h", "conf.h", "systm.h", "tty.h", "user.h", "m8kc.h"):
         if h == "m8kc.h" and not (H / h).is_file():
@@ -213,3 +217,17 @@ def test_layout(lay, tag):
 
 def test_cdevsw_size(lay):
     assert lay.structs["cdevsw"][0] == 14
+
+
+def test_layout_em1024():
+    """plan 68 M2: the EM1024 kernel appends the pieces to struct proc and uses two words of the filler u_x54"""
+    if "EM1024" not in (H / "proc.h").read_text():
+        pytest.skip("only the plus headers have the EM1024 fields")
+    lay = build(em1024=True)
+    size, off = lay.structs["proc"]
+    want = dict(EXPECT["proc"][1], p_daddr=0x1C, p_dsize=0x1E, p_saddr=0x20, p_ssize=0x22)
+    assert size == 0x24 and off == want
+    size, off = lay.structs["user"]
+    assert size == EXPECT["user"][0]
+    want = dict(EXPECT["user"][1], u_stkb=0x54, u_segw=0x56)
+    assert {k: off.get(k) for k in want} == want

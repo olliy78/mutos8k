@@ -118,7 +118,7 @@ def anwenden(profil, arbeit):
 def default_usr(arbeit, texte):
     """gastbau hook: when the cc lines of the checked-in mk1/Makefile (texte) use xcc, put the usr disk COPY with xcc and c2xkopt on the guest
     (MUTOS_USR_DISK, unless the caller has set one).  Returns the path or None."""
-    if not any(re.search(r"^\txcc ", x, re.M) for x in texte) or os.environ.get("MUTOS_USR_DISK"):
+    if not any(re.search(r"^\txcc ", x, re.M) for x in texte) or (os.environ.get("MUTOS_USR_DISK") and not os.environ.get("MUTOS_USR_C2")):
         return None
     os.makedirs(arbeit, exist_ok=True)
     os.environ["MUTOS_USR_DISK"] = usr_platte("c2xkopt", arbeit)

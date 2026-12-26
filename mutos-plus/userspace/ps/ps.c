@@ -76,6 +76,7 @@ struct INFO {
 char	*malloc();
 unsigned uslot = USLOT, cever;	/* cever: version of the export table, 0 = none */
 int	maxnproc = NPROC;
+int	psize = PSIZE;		/* stride of the proc table */
 
 struct proc *max_proc;
 int nproc = NPROC;
@@ -108,12 +109,12 @@ char *argv[];
 		exit(1);
 	}
 	getdev();
-	lseek(core, (long)nl[0].n_value, 0);
 	ip = &info[0];
 	totalusage = 0;
 	totalsize = 0;
 	for(j = 0; j < nproc; j++) {
-		read(core, (char *)&(ip->p), sizeof(struct proc));
+		lseek(core, (long)nl[0].n_value + (long)j * psize, 0);
+		read(core, (char *)&(ip->p), psize);
 		if(j == 0)
 			memorg = ctob((long)ip->p.p_addr);
 		if(ip->p.p_stat == 0) continue;
@@ -155,7 +156,7 @@ getnl()
 	lseek(core, (long)nl[NSYMB].n_value, 0);
 	read(core, (char *)&max_proc, sizeof(max_proc));
 	kexport(a[CEXIDX]);
-	nproc = max_proc - (struct proc *)nl[0].n_value + 1;
+	nproc = ((unsigned)max_proc - nl[0].n_value) / psize + 1;	/* the kernel's entry size, not sizeof */
 	if(nproc > maxnproc)
 		nproc = maxnproc;
 }
@@ -168,12 +169,15 @@ unsigned p;
 	if(p == 0)
 		return;
 	lseek(core, (long)p, 0);
-	if(read(core, (char *)&x, sizeof x) != sizeof x || (x.ce_ver != 1 && x.ce_ver != CEXVER)) {
+	if(read(core, (char *)&x, sizeof x) != sizeof x || x.ce_ver < 1 || x.ce_ver > CEXVER ||
+	   (x.ce_ver == 3 && (x.ce_psize < PSIZE || x.ce_psize > sizeof(struct proc)))) {
 		printf("ps: unknown export table of the kernel\n");
 		exit(1);
 	}
 	cever = x.ce_ver;
 	uslot = x.ce_uslb;
+	if(cever == 3)
+		psize = x.ce_psize;
 	maxnproc = x.ce_nproc;
 }
 
@@ -191,8 +195,16 @@ struct INFO *ip;
 	register c, j;
 
 	if(pp->p_flag & (SLOAD|SLOCK)) {
-		stkaddr = ctob((long)pp->p_addr) + 0xFE00L;
-		if(cever == CEXVER)	/* physical: the u page of the segment (plan 68 M1) */
+		stkaddr = ((long)pp->p_addr << 8) + 0xFE00L;
+		if(cever == 3) {	/* plan 68 M2: u page p_addr, the stack in its own piece or at the end of a flat image */
+			addr = ((long)pp->p_addr + uslot) << 8;
+			if(pp->p_ssize)
+				stkaddr = (((long)pp->p_saddr + pp->p_ssize) << 8) - 512;
+			else if(pp->p_dsize == 256)
+				stkaddr = (((long)pp->p_daddr + 256) << 8) - 512;
+			else
+				stkaddr = -1;
+		} else if(cever == 2)	/* physical: the u page of the segment (plan 68 M1) */
 			addr = ((long)uslot << 8) + ((long)(pp->p_addr >> 8) << 12);
 		else {
 			addr = (long)uslot - (memorg >> 6) + (pp->p_addr << 2);
@@ -221,11 +233,21 @@ struct INFO *ip;
 		i = (int *)(cp + (int)&u);
 		j = (unsigned)i[8] >> 8;
 		j &= ~1;
+		if(cever == 3 && j < u.u_stkb)
+			j = u.u_stkb;
 		c = 0xFE - j;
-		stkaddr += c << 8;
+		if(c >= 0)
+			stkaddr += c << 8;
+		else
+			stkaddr = -1;
 	}
-	lseek(mf, stkaddr, 0);
-	read(mf, stbuf, 512);
+	if(stkaddr < 0) {	/* no stack (init code, scheduler) */
+		for(cp = stbuf; cp < &stbuf[512];)
+			*cp++ = 1;
+	} else {
+		lseek(mf, stkaddr, 0);
+		read(mf, stbuf, 512);
+	}
 	for(i = (int *)&stbuf[512]-2; i > (int *)stbuf;) {
 		if(*--i == -1 || *i == 0) {
 			cp = (char *)(i + 1);
@@ -428,7 +450,7 @@ register struct proc *pp;
 		nlp = gwchan(pp->p_wchan);
 		switch(nlp - &nl[0]) {
 		case 0:
-			i = (pp->p_wchan - nl[0].n_value)/sizeof(*pp);
+			i = ((unsigned)pp->p_wchan - nl[0].n_value)/psize;
 			printf(i < 10 ? "proc[0%d] ": "proc[%2d] ", i);
 			return;
 		case 2:

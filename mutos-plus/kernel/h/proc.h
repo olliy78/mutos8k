@@ -38,6 +38,14 @@ struct	proc {
 	struct text *p_textp;	/* pointer to text structure */		/* +16 */
 	struct proc *p_link;	/* linked list of running processes */	/* +18 */
 	int	p_clktim;	/* time to alarm clock signal */	/* +1A */
+#ifdef EM1024
+	/* plan 68 M2: p_addr = u page; data and stack piece (click address and size in clicks, whole pages), p_size = sum
+	 * of the three.  p_dsize 256 with p_ssize 0: one flat 64 KB image. */
+	unsigned short p_daddr;		/* +1C */
+	unsigned short p_dsize;		/* +1E */
+	unsigned short p_saddr;		/* +20 */
+	unsigned short p_ssize;		/* +22 */
+#endif
 };
 
 extern struct proc proc[];	/* the proc table itself */

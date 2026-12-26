@@ -19,6 +19,8 @@ struct nlist {
 	unsigned n_value;
 };
 
+int	psize = PSIZE;		/* stride of the proc table */
+
 struct nlist nl[] = {
 	{"_proc"},
 	{"_file"},
@@ -138,10 +140,13 @@ unsigned p;
 	if (p == 0)
 		return;
 	lseek(fc, (long)p, 0);
-	if (read(fc, (char *)&x, sizeof x) != sizeof x || (x.ce_ver != 1 && x.ce_ver != CEXVER)) {
+	if (read(fc, (char *)&x, sizeof x) != sizeof x || x.ce_ver < 1 || x.ce_ver > CEXVER ||
+	    (x.ce_ver == 3 && (x.ce_psize < PSIZE || x.ce_psize > sizeof(struct proc)))) {
 		printf("pstat: unknown export table of the kernel\n");
 		exit(1);
 	}
+	if (x.ce_ver == 3)
+		psize = x.ce_psize;
 	nproc = x.ce_nproc;
 	ninode = x.ce_ninod;
 	nfile = x.ce_nfile;
@@ -221,15 +226,17 @@ doproc()
 	register loc, np;
 
 	xproc = (struct proc *)table(nproc * sizeof(struct proc));
-	lseek(fc, (long)nl[0].n_value, 0);
-	read(fc, (char *)xproc, nproc * sizeof(struct proc));
+	for (loc = 0; loc < nproc; loc++) {
+		lseek(fc, (long)nl[0].n_value + (long)loc * psize, 0);
+		read(fc, (char *)&xproc[loc], psize);
+	}
 	np = 0;
 	for (pp=xproc; pp < &xproc[nproc]; pp++)
 		if (pp->p_stat)
 			np++;
 	printf("%d processes\n", np);
 	printf(" LOC S  F PY  SIG UI TI CP NI PGR  PI PPI ADD SIZ  WCH LINK TEXT CLKT\n");
-	for (loc=nl[0].n_value,pp=xproc; pp<&xproc[nproc]; pp++,loc+=sizeof(xproc[0])) {
+	for (loc=nl[0].n_value,pp=xproc; pp<&xproc[nproc]; pp++,loc+=psize) {
 		if (pp->p_stat==0 && allflg==0)
 			continue;
 		printf("%4x", loc);

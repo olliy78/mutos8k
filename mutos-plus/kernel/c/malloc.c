@@ -18,6 +18,13 @@
 #include "systm.h"
 #include "map.h"
 
+#ifdef EM1024
+/* plan 68 M2: coremap has more entries than swapmap (param.h) */
+#define	MAPLIM(mp)	((mp) == coremap ? CMAPSIZ : SMAPSIZ)
+#else
+#define	MAPLIM(mp)	MAPSIZ
+#endif
+
 /*
  * Allocate 'size' units from the given
  * map. Return the base of the allocated
@@ -35,7 +42,7 @@ struct map *mp;
 	register unsigned int a;
 	register struct map *bp;
 
-	for(bp=mp;bp->m_size && ((bp-mp) < MAPSIZ);bp++) {
+	for(bp=mp;bp->m_size && ((bp-mp) < MAPLIM(mp));bp++) {
 		if (bp->m_size >= size) {
 			a = bp->m_addr;
 			bp->m_addr += size;
@@ -86,7 +93,7 @@ register int a;
 			bp->m_size += size;
 		} else if (size) {
 			do {
-				if((bp-mp) > MAPSIZ)
+				if((bp-mp) > MAPLIM(mp))
 					panic("map overflow\n");	/* Hippe: panic("map overflow"); MUTOS text has the newline (8AE4) */
 				t = bp->m_addr;
 				bp->m_addr = a;
@@ -98,3 +105,43 @@ register int a;
 		}
 	}
 }
+
+#ifdef EM1024
+/*
+ * plan 68 M2: allocate exactly the units a .. a+size-1 of the map (to grow a piece in place).  -> 1 done, 0 not free.
+ * The free block that holds them is cut: the part in front stays, the part behind goes back with mfree().
+ */
+mallocat(mp, size, a)
+struct map *mp;
+int size;
+unsigned a;
+{
+	register struct map *bp;
+	register unsigned t, e;
+
+	for (bp = mp; bp->m_size && (bp-mp) < MAPLIM(mp); bp++) {
+		if (bp->m_addr > a)
+			break;
+		e = bp->m_addr + bp->m_size;
+		if (a + size > e)
+			continue;
+		t = a - bp->m_addr;
+		if (t) {
+			bp->m_size = t;
+			t = e - (a + size);
+			if (t)
+				mfree(mp, t, a + size);
+		} else {
+			bp->m_addr += size;
+			if ((bp->m_size -= size) == 0) {
+				do {
+					bp++;
+					(bp-1)->m_addr = bp->m_addr;
+				} while ((bp-1)->m_size = bp->m_size);
+			}
+		}
+		return(1);
+	}
+	return(0);
+}
+#endif

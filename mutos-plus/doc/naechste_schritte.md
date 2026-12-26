@@ -49,7 +49,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 **Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  Stand der Pakete: dort §11.
 Die Hardwareaenderung (M0) ist erledigt und seit 2026-12-25 auf `main` beider Projekte (`em1024mmu/doc/segsel_systemdaten.md` Abschnitt 9).
-EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).  Seit Plan 68 M1: `mutos_1216.plus-m1-em1024`, sha256 `d8dd21e1e20d...` (`em1024.md` §12).
+EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).  Seit Plan 68 M1: `mutos_1216.plus-m1-em1024`, sha256 `d8dd21e1e20d...` (`em1024.md` §12).  Seit M2a: `mutos_1216.plus-m2-em1024`, sha256 `3a0bec393ac2...` (`em1024.md` §13).
 
 1. **Nach Plan 68: Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
    Ebenfalls danach, kleines Paket: Fehler im `c1` bei `register`-Variablen, `c *= f()` und `c /= f()` (Plan 68 §12); `times` in der libc gibt `EFAULT` nicht weiter.
