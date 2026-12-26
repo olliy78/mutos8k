@@ -278,6 +278,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1) | | |
 | M4b | erledigt (`em1024.md` §16): Kernel `plus-m4b-em1024` (`6e1998b7758f...`, 45 568 B, Reserve 3 166 B); Umschaltung 3,7 ms, Schnellweg M4e folgt | 2026-12-26 | siehe git log |
 | M4e | erledigt (`em1024.md` §17): Kernel `plus-m4e-em1024` (`c0ae67abfa0f...`, 46 080 B, Reserve 2 836 B), Wechsel 89 us statt 3,7 ms | 2026-12-26 | siehe git log |
+| M4d | erledigt (§12.1): `vi`, `csh` und `hack` auf `plus-m4e` bedient, kein Kernelfehler; `test_plus_{vi,csh,hack}` gruen mit im Gast gebauten Programmen | 2026-12-26 | siehe git log |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; Endstand von `ex` am 2026-12-26 im Gast gebaut (96 406 B, sha256 `b517c01323ca...`).  `csh` (2.11BSD) portiert und im Host-Laeufer bedient (Text: Wurzel 24 576, Overlays 20 480 und 16 384; Daten 12,2 KB), Gastbau laeuft; `sh.parse` und `sh.set` ohne `-O` (`c2` uebersetzt sie falsch).  `hack` muss wegen des `c1`-Fehlers im Gast neu gebaut werden | | siehe git log |
 | M3a | erledigt (`em1024.md` §15), Kernel mit M4a zusammen `plus-m3m4a-em1024` (`32e30740e926...`): Stufe 2 73 Tests, 0 Abweichungen, voller Swap mit exakter Bilanz und Gegenprobe | 2026-12-26 | siehe git log |
 | M3b | offen, zusammen mit M2b | | |
@@ -309,6 +310,33 @@ Verklemmung.  Test: viele gleichzeitige `exec` derselben Datei bei vollem Swap.
 * Konsole (CP/A-BIOS, 80x24): `^A` Home, `^H` links, `^Z` hoch, `^U` rechts, `^T` Rest des Schirms loeschen, `^V` Rest der Zeile, `ESC Zeile Spalte` (binaer ab 0); kein Zeileneinfuegen.
 * **Uebersetzer:** `cpp` und `c0` brauchen groessere Tabellen, `ovbau.py` baut sie dafuer voruebergehend.  `ex_io`, `hack.mhitu`, `hack.shk`, `hack.o_init` werden ohne `-O` uebersetzt,
   weil `c2` dort nicht fertig wird oder `out of space` meldet.
+
+### 12.1 M4d: Bedienung im Gast (2026-12-26, Kernel `plus-m4e-em1024`)
+
+* **Konsole:** sie meldet Geschwindigkeit 0; `ex` behandelt das als schnell (sonst nur 8 Zeilen Fenster).  Vollbildprogramme setzen neben `sg_length` auch `sg_width` auf 0: der Treiber
+  zaehlt die Zeichen der Cursoradressierung mit und fuegt sonst nach 80 Zeichen einen Zeilenumbruch ein.
+* **`termlib`:** wer `tgoto` benutzt, muss deren `UP` und `BC` setzen.  `hack` hatte eigene `static` daneben, die Zeilen 0, 4 und 10 wurden falsch adressiert.
+* **Vorab getippte Zeichen gehen verloren,** wenn ein Programm das Terminal umstellt (`TIOCSETA`/`TIOCSETP` verwerfen die Eingabe), bei `vi` also beim Ein- und Austritt aus dem visuellen Modus.
+  Gastskripte warten deshalb, bis der Schirm aufgebaut ist.  In `screen`/`gscreen` erscheint die Cursorstelle als `.`.
+* **Einschraenkungen:** ohne Zeileneinfuegen und -loeschen der Konsole zeigt `vi` geloeschte Zeilen als `@`; die BIOS-Uhr ueberschreibt die letzten 8 Spalten der ersten Zeile.
+  *Vermutet, nicht geprueft:* wird `vi` oder `hack` abgeschossen, bleiben Seitenpause und Zeilenumbruch aus.
+* **`ovbau.py`, Objektcache:** Objekte frueherer Laeufe werden wiederverwendet (`$MUTOS_OVCACHE`, sonst `mutos-plus/arbeit/em1024/objcache`).  Schluessel ist die Pruefsumme von Quelle, Kopfdateien,
+  Uebersetzungsskript und Werkzeugen.  Hosttest `tests/test_plus_ovbau.py`.  *Gemessen:* `hack` ganz aus dem Cache in 8 min statt rund 95 min, Datei gleich.
+* **Im Gast gebaut** (2026-12-26): `ex` 96 406 B, sha256 `92fc97b43930...`; `hack` 183 362 B, sha256 `d1ab03a062e3...`.  Beide werden mit der `ovl.o` aus M4c (`longjmp`) noch einmal gebunden.
+
+Bedienzeiten (*gemessen* in Gastsekunden bei 2,4576 MHz, Host-gebaute Programme; `vi` noch mit eingeschaltetem Zeilenumbruch; `csh` nicht gemessen):
+
+| Vorgang | Zeit |
+|---|---|
+| `vi`: Start mit 1500 Zeilen | 5,3 s |
+| Seite blaettern | 0,9 bis 1,5 s |
+| `G` bei 150 / 1500 Zeilen | 0,5 / 3,7 s |
+| Suche bis Zeile 77 / 1400 | 1,3 / 9,2 s |
+| `:1,$s` ueber 1500 Zeilen | 13,5 s |
+| `:w` bei 150 / 1500 Zeilen | 0,5 / rund 8 s |
+| `:!echo` | 2,0 s |
+| `hack`: Charakterwahl bis Karte | 1,2 s |
+| `hack`: ein Zug | unter 0,4 s |
 
 **Groessenproben** (Host):
 
