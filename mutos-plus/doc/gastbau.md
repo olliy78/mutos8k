@@ -435,6 +435,9 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
   Ohne die Fremdlast, mit drei GIDE-Tests daneben: Platte 606 s (560 s Gast, 46 s Abbild; `work/p67/end/alles.log`); ein Diskettenbau unter gleichen Bedingungen ist nicht gemessen.
   Ein 256-MB-Abbild auspacken kostet 1,4 s, einpacken 0,7 bis 2,1 s.
 * **Vor jedem Merge mit Kernel- oder Bauaenderung ein Bau mit `--diskette`**, byteweise verglichen: sonst prueft sich der Plattenweg nur selbst.
+  Zuletzt *gemessen* (Plan 68 M3b, 2026-12-26): EM256 `fe216f6c...` und EM1024 `0ae4b65c...`, beide bytegleich zum Plattenbau.
+* **Laufwerk A ist fuer den EM1024-Kernel zu klein:** Objekte, `lk` und `mutos_1216` passen seit Plan 68 nicht mehr zusammen auf die Diskette (`write: No space left on device`, Datei nach 30 720 B zu
+  Ende).  `bau_befehle()` leert deshalb nach dem Binden die Objekte mit `cat /dev/null >DATEI`; `: >DATEI` tut in der MUTOS-Shell nichts (*gemessen*).
 * **Weiter auf Diskette:** `kprofil.py` (das Profil ist eine usr-Diskette), `kopt_profil.py` und `mutos-plus/versuche/seg0/` (eigene Ladediskette).
 * **Programme** (H4): `pipeline.py` und `erg.py` bauen mit `--hd` auf der Platte, mehrere in einer Sitzung, bytegleich; Vorgabe bleibt dort die Diskette (Messwerte und Gruende: `plan/67_bau_auf_festplatte.md` §7, §8).
 
