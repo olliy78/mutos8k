@@ -111,8 +111,9 @@ VARIANTEN = {
 # f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
 # in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
 # the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
+# Plan 68 M7c: text+data B406H without padding (computed from the measured B706H), chain 18 for pad 1570..1601.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=768", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1584", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -618,6 +619,9 @@ def fixpunkt_platte(arbeit, baukernel=None, em=None):
     print("K1 sha256 %s (%d B)\nK2 sha256 %s (%d B)" % (hashlib.sha256(k1).hexdigest(), len(k1), hashlib.sha256(k2).hexdigest(), len(k2)))
     ok = not f and gleich(k1, k2)
     print("=== work tests on K1")
+    if ZIEL == "em1024":         # only now: the hard disk builds above refuse MUTOS_USR_DISK, `cc -O` of b9 needs the c2 of mutos-plus
+        import basisbau
+        basisbau.usr_em1024(arbeit)
     ok = boot(os.path.join(arbeit, "test"), k1) and ok
     print("FIXPUNKT:", "ja" if ok else "NEIN")
     return ok

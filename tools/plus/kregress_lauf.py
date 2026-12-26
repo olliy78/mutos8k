@@ -75,7 +75,7 @@ def bereitstellen(arbeit, tests):
     import gastbau
     import swap_last
     pool = gastbau.testdateien(arbeit)
-    pool["swl.c"] = swap_last.SWL_C
+    pool["swl.c"] = swap_last.swl_c(os.environ.get("MUTOS_EM"))
     pool["swv.c"] = swap_last.SWV_C
     brauch = set()
     for t in tests:

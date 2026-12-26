@@ -9,6 +9,7 @@ Start guest runs in the background.
 """
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
+import re
 import subprocess
 import sys
 
@@ -364,6 +365,11 @@ def test_swap_last_gemeinsam():
     import swap_last
     assert "int main" not in swap_last.SWL_C and "children %d good %d bad %d" in swap_last.SWL_C
     assert swap_last.SWAP[3] == (1026, 414)
+    # plan 68 M7c: the larger processes only on the EM1024, 4 of them do not fit into the swap area of a type 1 floppy
+    assert swap_last.swl_c() == swap_last.swl_c("em256") == swap_last.SWL_C
+    assert swap_last.swl_c("em1024+mapper") == "#define FAT\n" + swap_last.SWL_C
+    ohne = re.sub(r"(?s)#ifdef FAT\n.*?(?:#else\n(.*?))?#endif\n", lambda m: m.group(1) or "", swap_last.SWL_C)
+    assert "bloat" not in ohne and "fat" not in ohne and "int f, t[3];" in ohne
     log = "".join("[wp16] x WR em:%04X)=%02X U8001\n" % (seg0karte.postfach()[0] + i, v) for i, v in [(0, 0), (1, 2), (4, 0), (5, 0), (6, 0xC0), (7, 0), (8, 2), (9, 0), (10, 0),
                                                                                   (11, 0), (12, 4), (13, 0), (2, 1)])
     anf = swap_last.anfragen(log)
@@ -530,7 +536,7 @@ def test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden():
     import difflib
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
     import kregress_last as KL
-    assert set(KL.XCC_ORIGINAL) == {"date", "dd", "ed"}
+    assert set(KL.XCC_ORIGINAL) == {"date", "dd", "ed", "size"}
     for n, rel in KL.XCC_ORIGINAL.items():
         alt = pfade.pfad(rel).read_text(encoding="latin-1").splitlines()
         neu = pfade.pfad("userspace", n, n + ".c").read_text(encoding="latin-1").splitlines()
@@ -539,8 +545,9 @@ def test_xcc_originalquellen_nur_an_markierten_zeilen_verschieden():
         added = [z for z in diff if z[0] == "+"]
         # every added line is part of a marked change: the marker is on the added lines of the block (see the comments in the sources)
         assert any("mutos-plus" in z for z in added), n
-        assert len(diff) <= (40 if n == "date" else 8), (n, diff)        # date: plan 50 R4, four-digit years
-    assert pfade.pfad(KL.XCC_ORIGINAL["date"]).read_bytes() == (PROJECT_ROOT / "mutos8000" / "userspace" / "date" / "date.c").read_bytes()
+        assert len(diff) <= {"date": 40, "size": 40}.get(n, 8), (n, diff)        # date: plan 50 R4, four-digit years; size: plan 68 F1
+    for n in ("date", "size"):
+        assert pfade.pfad(KL.XCC_ORIGINAL[n]).read_bytes() == (PROJECT_ROOT / "mutos8000" / "userspace" / n / (n + ".c")).read_bytes()
 
 
 def test_f8lage_kontrolle_kollidiert_im_aktuellen_layout():
@@ -721,14 +728,14 @@ def test_em1024_f8lage_eigene_lage(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em256")
     assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=40" and gastbau.F8_EINTRAG["em256"] == 46
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
-    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=768"
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=1584"
     assert gastbau.variante_schalter("pad256") == gastbau.VARIANTEN["pad256"]
     mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
-    assert "-DKREG_PAD=768 " in gastbau.variante_anwenden(mk, "f8lage")
+    assert "-DKREG_PAD=1584 " in gastbau.variante_anwenden(mk, "f8lage")
     bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
     inode = dict((n, a) for n, a, _ in seg0karte.unten("em1024"))["_inode"]
-    # plan 68 F1 (measured, build log of --var f8lage: text+data 9258H with pad 800, so 8F38H without): pad 768 -> 9238H, both in chain 18
-    assert gastbau.lage_kollision(0x9238, bss, 34, inode) == (18, 18)
+    # plan 68 M7c (measured, build log of --var f8lage: text+data B706H with pad 768, so B406H without): pad 1584 -> BA36H, both in chain 18
+    assert gastbau.lage_kollision(0xBA36, bss, 34, inode) == (18, 18)
     a, b = gastbau.lage_kollision(0x8F38 + 800, bss, 34, inode)
     assert b == 18 and a != b                     # the pad of plan 61 (800) misses with this layout
     a, b = gastbau.lage_kollision(0x8F38, bss, 34, inode)
@@ -769,6 +776,24 @@ def test_em1024_last_karte(tmp_path, monkeypatch):
     for em in (None, "em256"):
         assert kregress_last.kandidat_einsetzen(str(k), str(tmp_path), em) == "udos.hfe"
     assert len(gesehen) == 1
+
+
+@pytest.mark.parametrize("name, aus", [
+    ("fsck", [("479 blocks 8 free", "481 blocks 6 free")]), ("quot", [("  469\troot", "  471\troot")]),
+    ("find", [("total 337", "total 339"), ("-rwxr-x--x 1 root    18976 Mar 17  1987 c2", "-rwxr-xr-x 1 root    20374 Jan  1  1987 c2"), ("/usr/lib/c2\n", "")])])
+def test_em1024_c2_bekannter_unterschied(name, aus):
+    """the other c2 on the usr disk is accepted, anything else is not"""
+    import kregress_last as KL
+    import pfade
+    soll = open(pfade.ort("userspace", "ergaenzung", name, "test", "erwartet.txt"), encoding="latin-1").read().replace("\r", "")
+    ist = soll
+    for a, b in aus:
+        assert a in ist
+        ist = ist.replace(a, b)
+    assert KL.bekannt(name, ist, "em1024+mapper", soll)
+    assert KL.bekannt(name, ist, None, soll) is None
+    assert KL.bekannt(name, ist + "x\n", "em1024+mapper", soll) is None
+    assert KL.bekannt(name, ist.replace("root", "wurz", 1), "em1024+mapper", soll) is None
 
 
 def test_em1024_kstat_bekannter_unterschied():
