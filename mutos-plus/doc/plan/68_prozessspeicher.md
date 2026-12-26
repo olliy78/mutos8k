@@ -286,6 +286,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 |---|---|---|---|---|---|
 | `ex`/`vi` mit `termlib` | 24 576 | 32 768, 28 672 | 25 260 | 96 406 | 6 606 s (allein), 5,7 h unter Volllast |
 | `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 | 10 788 s (Rechner ausgelastet) |
+| `csh` (sha256 `19a0f35834a6...`, codegleich mit dem Host-Bau) | 24 576 | 20 480, 20 480, 16 384 | 12 214 | 68 264 | rund 1,8 h unter Last |
 
 * **`hack`:** die Meldungen (21 388 B) liegen in der Datei `strings` im Spielverzeichnis und muessen mit installiert werden (`tools/userspace/xstr.py`, `hack/xs.c`, Schluessel `xstr` in `ovbau.json`).
 * **Fehler im MUTOS-`c1`** (*gemessen* im Host-Laeufer): mit `register int c` rechnet `c *= f()` als `f() * f()`, `c /= f()` gibt 0.  `+=`, `c = c * f()` und Variablen ohne `register` sind richtig.
