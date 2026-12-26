@@ -359,6 +359,15 @@ def test_regeln_swapps_und_diskcheck():
     assert kregress.diskcheck_regel("tmp: ok\nend: ok\n")
 
 
+def test_b6_sekundengrenze():
+    """`date` may fall on the next second (plan 68 M7c), another ten seconds are a deviation"""
+    import kregress
+    import kregress_katalog as kat
+    b6 = [t for t in kat.katalog() if t["name"] == "b6"][0]
+    n = [kregress.normalisieren(b6, "Mon Oct 26 13:06:%s GMT 2026\n" % s) for s in ("22", "23", "32")]
+    assert n[0] == n[1] != n[2]
+
+
 def test_swap_last_gemeinsam():
     """test_plus_cpa_k65.py and kregress use the same swap logic (tools/plus/swap_last.py)."""
     import seg0karte

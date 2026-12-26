@@ -289,7 +289,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M7b | erledigt (`em1024.md` §22): Disketten `m1erg1`..`m1erg3` mit `ex`/`vi`, `csh` und `hack`, Platte mit `--ergaenzungen`, plus-`sh` und plus-`c2` auf EM1024-Datentraegern, Kopfpruefung aller Datentraeger | 2026-12-26 | siehe git log |
 | M7a | erledigt (`em1024.md` §23): neun Grundprogramme als `E810`, `ld` bleibt `E807` | 2026-12-26 | siehe git log |
 | M6 | **entfaellt** nach Messung (`em1024.md` §23) | 2026-12-26 | |
-| M7c | offen: Auslieferung der `E810`-Programme, Abnahme beider Kernel | | |
+| M7c | erledigt (`em1024.md` §24, `kregress.md` §17): `E810`-Programme ausgeliefert, Warten beim Wachsen behoben, Stufe 3 beider Kernel; Kernel `plus-m7-em1024` (`36a738525801...`) | 2026-12-26 | siehe git log |
 
 ## 12. M5: Portierungen (2026-12-25)
 

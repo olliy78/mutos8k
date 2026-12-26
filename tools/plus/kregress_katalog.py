@@ -140,7 +140,7 @@ def katalog():
     # group ALT: taken over unchanged from gastbau.TESTS (b1..b11, pp, pi, pf); gastbau.bewerten is kept as plausibility rule next to the expected output (R4)
     # normalisation (plan 60 section 2.4, only what legitimately differs): ls -l time stamps of /mnt and /tmp/e1 (b1, b7), ps columns pid,
     # CPU share, cptime (b10), kernel addresses / pid / CPU usage in the pstat columns (pp, pi, pf)
-    norm = {"b1": ("zeit",), "b7": ("zeit",), "b10": ("ps", "laufzeit"), "pp": ("pstat_p",), "pi": ("adressen",), "pf": ("pstat_f",)}
+    norm = {"b1": ("zeit",), "b6": ("sekunde",), "b7": ("zeit",), "b10": ("ps", "laufzeit"), "pp": ("pstat_p",), "pi": ("adressen",), "pf": ("pstat_f",)}
     for name, befehl in gastbau.TESTS:
         k.append(test(name, "ALT", 1, [befehl], dateien=ALT_DATEIEN, regel=name, normal=norm.get(name, ()), seit="Plan 47 P1 / Plan 60 R1"))
     # AP R2 (Plan 60 section 7): groups PROC, SIG, PIPE, MEM -- prebuilt programs of userspace/kregress/src, started from /mnt.

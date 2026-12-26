@@ -47,11 +47,11 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 
 ## 2. Naechste Schritte
 
-**Neu: Plan 68** (`plan/68_prozessspeicher.md`): Speicher fuer Anwendungsprogramme in Seiten, getrennter und geteilter Text, Overlays.  Stand der Pakete: dort §11.
-Die Hardwareaenderung (M0) ist erledigt und seit 2026-12-25 auf `main` beider Projekte (`em1024mmu/doc/segsel_systemdaten.md` Abschnitt 9).
-EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).  Seit Plan 68 M1: `mutos_1216.plus-m1-em1024`, sha256 `d8dd21e1e20d...` (`em1024.md` §12).  Seit M2a: `mutos_1216.plus-m2-em1024`, sha256 `3a0bec393ac2...` (`em1024.md` §13).
+**Plan 68 ist umgesetzt (K0 bis M7, 2026-12-26)**, M6 entfaellt nach Messung: Speicher in Seiten, geteilter und getrennter Text, Overlays, `ex`/`vi`, `csh`, `hack`, neun Grundprogramme als `E810`
+(`plan/68_prozessspeicher.md` §11, `em1024.md` §11 bis §24).  Die Tabelle in §1 nennt den Stand von Plan 61; **aktuelle Kernel:** EM256 `mutos_1216.plus-p7` (`fe216f6c4b27...`),
+EM1024 `mutos_1216.plus-m7-em1024` (`36a738525801...`).  Baukernel bleibt `plus-p6`.  Offen aus Plan 68: FM-Fassungen von `m1erg1`..`m1erg4` im Gast, echte Hardware.
 
-1. **Nach Plan 68: Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
+1. Zuerst `sleep`/`longjmp` der libc (§3), dann **Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
    Ebenfalls danach, eigenes Paket **`c1`-Fehler**: ein Funktionsergebnis als Faktor oder Dividend (`f(x) * 3`, `v * f(x)`, `f(x) % n`, `c *= f()`, `c /= f()`) wird aus dem falschen
    Register genommen (*gemessen* mit dem Original-`c1` auf dem Host).  In `ex`, `hack` und `csh` umgangen; der Kernel enthaelt das Muster nicht (Quellensuche).  Verdaechtig: `dc` (`dc1.c`, `dc2.c`, `dc3.c`),
    `uuclean.c:52`, `uucico/pk1.c:366`, `gkermit.c:631`, `dd.c:407`, `ls.c:423`, `adb/output.c:263`; ob dort falscher Code entsteht, ist nicht geprueft.  Im plus-`c1` beheben, betroffene Programme neu bauen.

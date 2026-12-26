@@ -7,7 +7,7 @@
                              an ed script, a run of V7 make, a shell script with pipelines, background and here document.
                              On em256 and em1024+mapper.
 The programs are read from $K1520_M7A_PROG (default mutos-plus/arbeit/e810); without them the tests skip.
-Kernels: $K1520_M7A_KERNEL / $K1520_M7A_KERNEL_EM1024, else mutos-plus/disks/gebaut/mutos_1216.plus-p7 / plus-m4c-em1024.
+Kernels: $K1520_M7A_KERNEL / $K1520_M7A_KERNEL_EM1024, else mutos-plus/disks/gebaut/mutos_1216.plus-p7 / plus-m7-em1024.
 """
 import os
 import sys
@@ -165,7 +165,7 @@ def _befehle(f):
 
 @gast
 @pytest.mark.parametrize("env,name,em", [("K1520_M7A_KERNEL", "mutos_1216.plus-p7", "em256"),
-                                         ("K1520_M7A_KERNEL_EM1024", "mutos_1216.plus-m4c-em1024", "em1024+mapper")],
+                                         ("K1520_M7A_KERNEL_EM1024", "mutos_1216.plus-m7-em1024", "em1024+mapper")],
                          ids=["em256", "em1024"])
 def test_gast_gleich(tmp_path, env, name, em):
     prog = _programme()

@@ -53,6 +53,11 @@ def _zeit(t):
     return t
 
 
+def _sekunde(t):
+    """Last digit of the seconds of a `date` line: a kernel that starts 0.3 s later may be on the other side of the second (plan 68 M7c)."""
+    return re.sub(r"\b(\d\d:\d\d:\d)\d\b", r"\1<S>", t)
+
+
 def _adressen(t):
     """Kernel addresses (4 hex digits, upper case) at the start of a line (pstat -p/-i/-f)."""
     return re.sub(r"(?m)^([0-9A-F]{4})(?=\s)", "<ADR>", t)
@@ -138,7 +143,7 @@ def _pstat_p_lage(t):
     return _spalten(t, "LOC S", 18, a)
 
 
-NORMAL = {"zeit": _zeit, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr, "ps": _ps, "pstat_p": _pstat_p, "pstat_f": _pstat_f}
+NORMAL = {"zeit": _zeit, "sekunde": _sekunde, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr, "ps": _ps, "pstat_p": _pstat_p, "pstat_f": _pstat_f}
 
 
 def normalisieren(test, text, lage=False):

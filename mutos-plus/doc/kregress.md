@@ -918,4 +918,5 @@ Alle Lagevarianten `pad2 pad16 pad64 pad256` und die Selbstbauten bytegleich in 
   laufen ohne `MUTOS_USR_DISK`, weil sie diese Variable ablehnen.
 * **`find`, `fsck`, `quot` (EM1024)** zeigen Groesse und Rechte dieses `c2`; erlaubt sind genau diese Stellen (`kregress_last.C2_EM1024`).
 * **`f8lage` (EM1024):** Fuellung 1584 statt 768, sonst liegen `runout` und der Pipe-Kanal in verschiedenen Ketten.
-* **`b6` in `pad2` und `pad16` (EM256):** die Uhrzeit wich um 1 s ab, in den anderen Varianten nicht.
+* **`b6` in `pad2` und `pad16` (EM256):** die Uhrzeit wich reproduzierbar um 1 s ab.  Diese Kernel sind schon beim Anmelden 0,3 s spaeter, der Abstand waechst nicht;
+  `date` fiel ueber die Sekundengrenze.  Die letzte Sekundenziffer wird nicht mehr verglichen.
