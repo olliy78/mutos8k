@@ -7,12 +7,13 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
   guest   test_gast_hoch[floppy,hd]    fork, pipes and raw I/O of processes in the segments 4..13
           test_gast_hoch_kaputt        control: one byte of the pipe stream is spoiled
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
-          test_gast_f9[em1024,f9]      fault F9 (swapped out during exec): the kernel is right, --var f9 is not
+          test_gast_f9[exswap,f9]      fault F9 (swapped out during exec, forced): right with the correction, wrong without it
+          test_gast_druck              more processes than memory: every exec gets its turn, nobody is killed
           test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p7
 Memory full, swapping of all processes and their data (test_gast_voll until plan 68 M2: "the segments 1..13 are full" no longer
 exists): tests/test_plus_m4c.py test_gast_swap with its control swapseg, test_gast_gross, tests/test_plus_m2.py test_gast_dick.
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|
-physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
+physseg|exswap|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
 is plus-p7 since plan 68 F1 (E810): $K1520_PLUS_KERNEL_P7 or mutos-plus/disks/gebaut/mutos_1216.plus-p7.
 """
 import hashlib
@@ -348,9 +349,9 @@ def test_param_und_quellvarianten():
     assert [gastbau.seg0karte.param(n, "em256", param_h=neu) for n in ("NBUF", "NINODE")] == [20, 50]
     with pytest.raises(gastbau.Fehler):
         gastbau.param_anwenden(t, {"MAXUPRC": 9})
-    for name, (datei, alt, _) in gastbau.QUELL_VARIANTEN.items():
+    for name, (datei, *paare) in gastbau.QUELL_VARIANTEN.items():
         q = gastbau.pfade.pfad("kernel", "c", datei).read_text(encoding="latin-1")
-        assert q.count(alt) == 1, name
+        assert len(paare) % 2 == 0 and all(q.count(alt) == 1 for alt in paare[::2]), name
 
 
 # ---------------------------------------------------------------------------------------------------------------- guest
@@ -378,47 +379,69 @@ def test_gast_physseg(tmp_path):
     assert _hoch_urteil(s) != [], s["res"]
 
 
-# F9: 16 busy processes keep the swapper busy on 13 segments (no sleeper in core, so sched() takes the oldest); each child waits a
-# different time before exec, so that some are the oldest while they read the 58 KB of the new program.  The driver runs at nice -4
-# and forks everything: among 17 equal CPU bound processes one can starve for ever (V7: preempted processes go to the head of
+# Memory and swap area under pressure: 22 busy processes of 44 KB (15 fit into the memory) and 24 times exec of a 58 KB program.  Nobody
+# may be killed: there is swap space for all, they only wait for their turn in expand().  Before plan 68 M7c expand() gave up after
+# 30 s although images came in all the time (`exec: out of memory`, status 9, 2 of 24).  The driver runs at nice -4
+# and forks everything: among equal CPU bound processes one can starve for ever (V7: preempted processes go to the head of
 # runq), so a pauser process makes the others sleep for 5 s every 45 s.
-F9_DRUCK = """char f[8000];
+# not sleep(3): longjmp() of the MUTOS libc loads r8..r13 from the signal frame when the signal came in pause(), so sleep() leaves
+# the handler 0100 and an alarm of 418 s behind, and a program that still runs then goes astray (measured, plan 68 M7c)
+SCHLAFE_C = """
+tick()
+{
+\tsignal(14, tick);
+\talarm(1);
+}
+
+schlafe(n)
+{
+\tlong t, ende, time();
+
+\ttime(&ende);
+\tende += n;
+\ttick();
+\tdo {
+\t\tpause();
+\t\ttime(&t);
+\t} while (t < ende);
+\talarm(0);
+}
+"""
+DRUCK_C = """int f[22000];
 
 main()
 {
-\tregister int i;
+\tregister unsigned i;
 
 \tfor (;;) {
-\t\tfor (i = 0; i < 8000; i++)
+\t\tfor (i = 0; i < 22000; i++)
 \t\t\tf[i] = 0125;
 \t\tif (access("/tmp/stop", 0) == 0)
 \t\t\texit(0);
 \t\tif (access("/tmp/pause", 0) == 0)
-\t\t\tsleep(3);
+\t\t\tschlafe(3);
 \t}
 }
 """
-F9_START = """#include <stdio.h>
-
-long time();
+START_C = """#include <stdio.h>
 
 main()
 {
 \tint i, st, pid, p;
-\tlong t, ende;
+\tchar z[8];
 
 \tnice(-4);
 \tif (fork() == 0) {\t/* the pauser: stays at nice -4 and sleeps nearly all the time */
 \t\tfor (;;) {
-\t\t\tsleep(40);
+\t\t\tschlafe(40);
 \t\t\tif (access("/tmp/stop", 0) == 0)
 \t\t\t\texit(0);
 \t\t\tclose(creat("/tmp/pause", 0644));
-\t\t\tsleep(5);
+\t\t\tschlafe(5);
 \t\t\tunlink("/tmp/pause");
 \t\t}
 \t}
-\tfor (i = 0; i < 16; i++)
+\tfor (i = 0; i < 22; i++)
 \t\tif (fork() == 0) {
 \t\t\tnice(4);
 \t\t\texecl("/tmp/druck", "druck", 0);
@@ -427,15 +450,12 @@ main()
 \tfor (i = 0; i < 24; i++) {
 \t\tif ((pid = fork()) == 0) {
 \t\t\tnice(4);
-\t\t\ttime(&t);
-\t\t\tende = t + 4 + i % 12;
-\t\t\twhile (t < ende)
-\t\t\t\ttime(&t);
-\t\t\texecl("/tmp/gross", "gross", 0);
+\t\t\tsprintf(z, "%d", 4 + i % 12);
+\t\t\texecl("/tmp/warte", "warte", z, 0);
 \t\t\texit(9);
 \t\t}
 \t\twhile ((p = wait(&st)) != pid && p != -1)
-\t\t\t;
+\t\t\tprintf("lost process, status %d\\n", st);\t/* the load must run until the end */
 \t\tif (st != 0) {
 \t\t\tprintf("status %d\\n", st);
 \t\t\tfflush(stdout);
@@ -448,9 +468,30 @@ main()
 """
 
 
-def _f9():
+WARTE_C = """int f[28500];
+long time();
+
+main(argc, argv)
+char **argv;
+{
+\tregister unsigned i;
+\tlong t, ende;
+
+\tfor (i = 0; i < 28500; i++)
+\t\tf[i] = 0125;
+\ttime(&t);
+\tende = t + atoi(argv[1]);
+\twhile (t < ende)
+\t\ttime(&t);
+\texecl("/tmp/gross", "gross", 0);
+\texit(9);
+}
+"""
+
+
+def _druck():
     from test_plus_swapexec import GROSS
-    q = {"gross.c": GROSS, "druck.c": F9_DRUCK, "start.c": F9_START}
+    q = {"gross.c": GROSS, "druck.c": DRUCK_C + SCHLAFE_C, "warte.c": WARTE_C, "start.c": START_C + SCHLAFE_C}
     namen = [n[:-2] for n in sorted(q)]
     return {"dateien": q,
             "vor": ["cp /mnt/%s.c /tmp/%s.c" % (n, n) for n in namen] + ["cc -o %s %s.c >cc%s.log 2>&1" % (n, n, n) for n in namen],
@@ -458,13 +499,25 @@ def _f9():
 
 
 @gast
-@pytest.mark.parametrize("var", ["em1024", "f9"])
-def test_gast_f9(tmp_path, var):
+def test_gast_druck(tmp_path):
     _need()
-    s = _messen(tmp_path, "hd", _f9(), var)
-    assert s["anfragen"]["klassen"]["swap"]["schreiben"][0] > 0, "no swapping, the test shows nothing"
+    s = _messen(tmp_path, "hd", _druck())
+    assert s["anfragen"]["klassen"]["swap"]["schreiben"][0] > 1000, "not enough swapping, the test shows nothing"
+    assert s["ok"], (s["ende"], s["res"], s["meldungen"], s.get("schirm"))
+
+
+@gast
+@pytest.mark.parametrize("var", ["exswap", "f9"])
+def test_gast_f9(tmp_path, var):
+    """swapped out in the middle of exec: both test kernels force it for `gross`; exswap has the correction of F9, f9 has not"""
+    from test_plus_swapexec import GROSS
+    _need()
+    p = {"dateien": {"gross.c": GROSS}, "vor": ["cp /mnt/gross.c /tmp/gross.c", "cc -o gross gross.c >cc.log 2>&1"],
+         "last": ["(for i in 1 2 3; do ./gross; done) >res 2>&1"], "nach": [":"], "erwartet": r"^(ok\n){3}$", "n": 0, "direkt": True}
+    s = _messen(tmp_path, "hd", p, var)
+    assert s["zaehler"]["swout"] >= 3 and s["zaehler"]["swin"] >= 3, "no swapping, the test shows nothing"
     if var == "f9":
-        assert not s["ok"], "the fault did not show: %s" % s["res"]
+        assert re.match(r"((bad \d+|.*core dumped)\n){3}$", s["res"]), "the fault did not show: %s" % s["res"]
     else:
         assert s["ok"], (s["ende"], s["res"], s["meldungen"], s.get("schirm"))
 

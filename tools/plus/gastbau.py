@@ -154,6 +154,32 @@ ASM_VARIANTEN = {
 # Plan 61 T7: controls that need another source line; applied to the copy on the source disk only: {name: (C file, old, new)}
 # sigret as before plan 68 M4a: the FCW comes from the user stack, so a program can switch itself to segmented mode
 _SIGFCW = ("machdep.c", "u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[1] & FCWFLAG);", "u.u_ar0[10] = frame[1];")
+# plan 68 M7c: a program with more than 50 KB of data is swapped out in the middle of its exec, after the file is read
+# exec() of a program above 225 clicks (none of the tool chain, `as` has 210) swaps the process out once the new size is set
+_EXSWAP = ("\t\treadi(ip);\n\t\t/*\n\t\t * set SUID", "\t\treadi(ip);\n\t\tif (ds > 225)\n\t\t\texswp();\n\t\t/*\n\t\t * set SUID",
+           "\nexece()\n", """
+exswp()
+{
+	register struct proc *p;
+	register a;
+	struct user *uwin();
+
+	p = u.u_procp;
+	if ((a = malloc(swapmap, swblks(uwin(p->p_addr >> 4)))) == 0)
+		return;
+	if (savu(u.u_ssav)) {
+		sureg(u.u_procp);
+		return;
+	}
+	p = u.u_procp;
+	xswap(p, 1, a);
+	p->p_flag |= SSWAP;
+	qswtch();
+}
+
+exece()
+""")
+# (C file, old, new [, old, new ...])
 QUELL_VARIANTEN = {
     # plan 68 M3b, the segment test of tests/test_plus_m1.py (only this way a user program can name another segment); seg2offen and
     # winoffen are its controls and need the same sigret besides their line of the MMU module (ASM_VARIANTEN)
@@ -187,8 +213,10 @@ QUELL_VARIANTEN = {
     # plan 68 M4c: the kernel reads and writes the instruction space (ptrace, copyiin) always through overlay 1
     "ovtxc": ("text.c", "k = u.u_curov;\n\tif (all == 0", "k = 1;\n\tif (all == 0"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
-    # fault F9 back: getxfile() enters u_dsize only after the read
-    "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
+    # fault F9: the swap out during exec is forced, once with the correction (exswap) and once without (f9: getxfile() enters u_dsize
+    # only after the read)
+    "exswap": ("sys1.c",) + _EXSWAP,
+    "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;") + _EXSWAP,
     # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
     "swshort": ("bio.c", "c = up->u_tsize + up->u_dsize;", "c = up->u_tsize + up->u_dsize - 2;"),      # swap loses the top of the data
     "nozero": ("sys1.c", "\t\t\tclearseg(--a);", "\t\t\t--a;"),                                        # sbreak() does not clear new memory
@@ -377,11 +405,12 @@ def quellen(arbeit):
             d[x + ".c"] = lies(G.cpfad(x))
         disks.append(d)
     if VARIANTE in QUELL_VARIANTEN:
-        datei, alt, neu = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
+        datei, *paare = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
         d = next(d for d in disks if datei in d)
-        if d[datei].count(alt.encode("ascii")) != 1:
-            raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
-        d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
+        for alt, neu in zip(paare[::2], paare[1::2]):
+            if d[datei].count(alt.encode("ascii")) != 1:
+                raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
+            d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
     # the other files of kernel/asm go to the disk whose makefile names them; the rest (daten.c, ...) to the last disk
     for n in sorted(os.listdir(PLUS)):
         if n in NICHT_AUF_DISK or n in MAKEDATEIEN:

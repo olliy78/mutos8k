@@ -970,7 +970,8 @@ register n;
  * and comes back with the new ones.  u.u_dsize and u.u_stkb must still describe the used parts of the old pieces.
  * Only one process at a time grows over the swap area (xgrow), so that the images do not add up there.  Without a
  * swap area, or while another one grows, it is tried again each second, XTRIES times (a bounded wait: the grower may
- * need the core that the waiting processes hold); nothing is kept in between.  -> 1 done, 0 no memory
+ * need the core that the waiting processes hold; plan 68 M7c: while another one grows, only seconds without a swap in
+ * count, under load the turn can take longer than XTRIES); nothing is kept in between.  -> 1 done, 0 no memory
  * (the sizes are unchanged).
  */
 #define	XTRIES	30
@@ -996,8 +997,9 @@ expand(nd, ns)
 {
 	register struct proc *p;
 	register ok, a;
-	int n, o, nw, t, w;
+	int n, o, nw, t, w, in;
 
+	in = 0;
 	w = xwarn;	/* taken before any sleep, it is only for this call */
 	xwarn = 0;
 	p = u.u_procp;
@@ -1031,6 +1033,10 @@ loop:
 	} else if (a == 0 && nw)
 		return(0);
 	if (a == 0) {
+		if (xgrow && (t = (int)kcnt[KC_SWIN]) != in) {
+			in = t;
+			n = XTRIES;
+		}
 		if (--n < 0) {
 			if (w)
 				p->p_flag |= SNWAIT;
