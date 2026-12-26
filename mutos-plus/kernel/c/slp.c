@@ -957,14 +957,31 @@ register n;
  */
 #define	XTRIES	30
 
+/*
+ * plan 68 M2c: the swap blocks for the arguments of exece (V7 and MUTOS: panic "Out of swap" without them).  It is tried
+ * again each second, XTRIES times.  -> first block, 0: none
+ */
+execmap()
+{
+	register a, n;
+
+	n = XTRIES;
+	while ((a = malloc(swapmap, (NCARGS + BSIZE - 1) / BSIZE)) == 0 && --n >= 0)
+		sleep((caddr_t)&lbolt, PSWP+1);
+	return(a);
+}
+
 char	xgrow = 0;	/* a process grows over the swap area (initialised: in data, bss.s stays) */
+char	xwarn = 0;	/* set by trap() for the growth from a warning: the access is done, do not wait (plan 68 M2c) */
 
 expand(nd, ns)
 {
 	register struct proc *p;
 	register ok, a;
-	int n, o;
+	int n, o, nw, t;
 
+	nw = xwarn;	/* taken before any sleep, it is only for this call */
+	xwarn = 0;
 	p = u.u_procp;
 	n = XTRIES;
 loop:
@@ -982,7 +999,16 @@ loop:
 	}
 	sureg(p);		/* the data piece may have moved */
 	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
-	a = xgrow || xswroom(p) == 0 ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
+	a = 0;
+	if ((nw || xgrow == 0) && xswroom(p)) {
+		t = swblks(uwin(p->p_addr >> 4));
+		a = malloc(swapmap, t);
+	}
+	if (a && xgrow) {		/* there is room: only wait for the turn, also from a warning */
+		mfree(swapmap, t, a);
+		a = 0;
+	} else if (a == 0 && nw)
+		return(0);
 	if (a == 0) {
 		if (--n < 0)
 			return(0);
