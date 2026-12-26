@@ -706,10 +706,10 @@ def boot(arbeit, kernel_bytes, frist=20_000_000_000):
     return auswerten(erg)
 
 
-def auswerten(erg):
-    """Print and judge the test outputs in erg.  -> True when no failure."""
+def auswerten(erg, tests=None):
+    """Print and judge the test outputs in erg (tests: those that ran, default TESTS).  -> True when no failure."""
     fehler = []
-    for n, b in TESTS:
+    for n, b in tests or TESTS:
         v = erg.get(n)
         print("--- %s  (%s)" % (b, "missing" if v is None else "ok"))
         t = None if v is None else v.decode("latin-1")

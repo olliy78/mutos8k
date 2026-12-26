@@ -72,7 +72,7 @@ Die Tests vergleichen beide.
 
 ## Simulation
 
-Netzmodell der Platine mit Laufzeiten (Projekt a5120emu, Entwurf 53, Abschnitt 8.9).  Buszeiten und Bauteile kommen für jeden Takt aus denselben Daten.
+Netzmodell der Platine mit Laufzeiten (Projekt a5120emu, Entwurf 53, Abschnitt 8.9); Aufrufe: [`werkzeuge.md`](werkzeuge.md).  Buszeiten und Bauteile kommen für jeden Takt aus denselben Daten.
 
 Systemläufe mit der Karte `EM` als Vergleich, Laufzeiten gewürfelt, Fenster von 2000 je 60000 Zyklen:
 

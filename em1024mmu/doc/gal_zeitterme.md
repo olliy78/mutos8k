@@ -127,6 +127,8 @@ Am Ende eines Zugriffs gilt die Reihenfolge (Pfeil = "danach"):
 
 ## Prüfen nach einer Änderung
 
+Vollständige Reihenfolge mit allen Bestückungen und Takten: [`werkzeuge.md`](werkzeuge.md) Abschnitt 3.  Das Nötigste:
+
 ```
 python3 -m pytest -q tests/test_em1024mmu_gal.py                                  # Logik, Selbsthaltung, Doku-Kennungen
 python3 -I tools/em1024/laufzeit.py --leitungen em1024mmu/kicad/layout170/leitungen.json

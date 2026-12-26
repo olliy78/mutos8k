@@ -20,6 +20,7 @@ All disk images live in <arbeit> as copies.
 import argparse
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -205,7 +206,7 @@ def lauf_ueberwacht(cmd, lf, log, wanduhr=None, takt=1.0):
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
          wanduhr=None, haenger=False, em=None, gide=None):
     """Like gastlauf.lauf, but the guest boots over CP/A.  em: emulator board ("em256", "em1024" or "em1024+mapper", plan 61; default: env MUTOS_EM, else
-    em256; env MUTOS_EMZUFALL = seed of --em-zufall).  boot_hfe: CP/A boot disk (default: original kernel).
+    em256; env MUTOS_EMZUFALL = seed of --em-zufall, MUTOS_EMOPT = more emulator options, e.g. "--em-mhz 8 --em-schatten=zufall").  boot_hfe: CP/A boot disk (default: original kernel).
     wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed).
     gide: GIDE hard disk image (gzip) to start from (plan 51: second boot); default: the one of the emulator project.  The run
     writes into the copy <arbeit>/platte.img.gz.
@@ -232,7 +233,7 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
     t0 = time.time()
     em = em or os.environ.get("MUTOS_EM") or "em256"
     zufall = os.environ.get("MUTOS_EMZUFALL")
-    cmd = [emu.binary("k1520dbg"), "--em", em] + (["--em-zufall", zufall] if zufall else []) + ["--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
+    cmd = [emu.binary("k1520dbg"), "--em", em] + (["--em-zufall", zufall] if zufall else []) + shlex.split(os.environ.get("MUTOS_EMOPT", "")) + ["--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
            "--laufwerke", cpa_disk.LAUFWERKE, boot_hfe, "-x", skf]
     h = None
     with open(log, "w") as lf:
@@ -265,18 +266,20 @@ def gast_befehle(arbeit, quellen, befehle, rueck, frist=FRIST, extra_dateien=Non
                 schirm=schirm, wanduhr=wanduhr, em=em)
 
 
-def boot(arbeit, kernel_bytes, frist=20_000_000_000, em=None):
-    """Boot `kernel_bytes` over CP/A, run the work tests (gastbau.TESTS), judge them.  -> True when no failure."""
+def boot(arbeit, kernel_bytes, frist=20_000_000_000, em=None, nur=None):
+    """Boot `kernel_bytes` over CP/A, run the work tests (gastbau.TESTS), judge them.  -> True when no failure.
+    nur: names of the tests to run (default: all)."""
     import gastbau
     arbeit = os.path.abspath(arbeit)
     os.makedirs(arbeit, exist_ok=True)
     platte = cpa_disk.bootdiskette(arbeit, kernel=kernel_bytes)
     aus = {}
-    erg = gast_befehle(os.path.join(arbeit, "boot"), gastbau.testdateien(arbeit), [b for _, b in gastbau.TESTS],
-                       [n for n, _ in gastbau.TESTS], frist=frist, ausgabe=aus, boot_hfe=platte, schirm=True,
+    tests = [t for t in gastbau.TESTS if nur is None or t[0] in nur]
+    erg = gast_befehle(os.path.join(arbeit, "boot"), gastbau.testdateien(arbeit), [b for _, b in tests],
+                       [n for n, _ in tests], frist=frist, ausgabe=aus, boot_hfe=platte, schirm=True,
                        ausfuehrbar=["ps", "pstat"], em=em)
     print("boot test run time (wall clock): %.0f s, log %s" % (aus["dauer"], aus["log"]))
-    return gastbau.auswerten(erg)
+    return gastbau.auswerten(erg, tests)
 
 
 def probe(arbeit):

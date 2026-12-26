@@ -26,6 +26,7 @@ Von Hand verschoben oder verlegt wurde nichts.  Das letzte Wort hatte immer der 
 | Autorouter | Freerouting 2.6.0, Austausch über DSN/SES | fremd, freie Software |
 | Sitzung einlesen, Flächen füllen | `layout/einlesen.py` | eigen, `pcbnew` |
 | Restlücken | `layout/luecken.py`, `luecken.cpp`, `flaechen.py` | eigen |
+| Änderung der verlegten Platine | `layout/aendern.py`, `umlegen.py`, `umlegen.cpp` | eigen |
 | Bahnen verbreitern | `layout/breiten.py` | eigen |
 | +5-V-Gitter | `layout/gitter.py` | eigen, numpy/scipy |
 | Drahtbrücken W401 bis W403 | `layout/draht.py` | eigen |
@@ -67,7 +68,10 @@ tools/em1024/layout/verlegen.py platine DIR/best.json FPDIR DIR NAME            
 tools/em1024/layout/verlegen.py versorgung DIR/NAME-r.kicad_pcb DIR NAME         Versorgung, Ergebnis NAME-v
 tools/em1024/layout/verlegen.py pruefen DIR/NAME-v.kicad_pcb                     alle Prüfungen der Platine
 tools/em1024/tausch.py uebernehmen DIR/best.json                                 Pins in die Schaltung
+tools/em1024/layout/verlegen.py aendern BASIS FERTIG ANORDNUNG FPDIR DIR NAME    fertige Platine ändern (3.6)
 ```
+
+Aufruf mit KiCad aus Flatpak und die Reihenfolge aller Schritte nach einer Änderung: [`werkzeuge.md`](werkzeuge.md).
 
 ### 3.1 Anordnungssuche
 
@@ -114,6 +118,29 @@ Findet ein Text keinen Platz, verdrängt er andere, die dann neu suchen.  Ein St
 Namen ändern: `druck.json` bearbeiten und `druck.py BOARD BOARD` neu laufen lassen; die Texte des vorigen Laufs werden ersetzt (auch von Hand verschobene).
 Der Schriftzug der Karte steht im Seitenstreifen neben X1: vorn gedruckt, auf der Lötseite in Kupfer ohne Lötstopp (Wunsch des Inhabers).  Er ist das einzige Kupfer im Streifen und mit keinem Netz verbunden, die Metallschiene darf ihn berühren.
 Auf der Lötseite stehen unter den Steckerkörpern von X1 und X2 zwei Tabellen (`felder` in `druck.json`, englisch): Brücken mit Grundstellung und Messpunkte.  Die Grundstellungen folgen der Notiz im Schaltplan (`schaltplan.py`, "Default jumpers").  Passt eine Zeile nicht, bricht `druck.py` ab und nennt sie.
+
+### 3.6 Die verlegte Platine ändern
+
+`verlegen.py aendern` (seit 2026-12-26) bringt eine Änderung der Schaltung auf die fertige Platine, ohne sie neu zu verlegen:
+
+1. `aendern.py einsetzen`: fehlende Teile an den Platz aus `anordnung.json`, geänderte Netze an die Pins; Bahnen im Weg werden aufgetrennt.
+2. `aendern.py bruecken`: die Lötaugen von W401 bis W403 **vor** dem Verlegen, sonst liegen dort danach neue Bahnen.
+3. `umlegen.py`: schließt alle offenen Verbindungen und verlegt dabei Signale um, die im Weg sind.  Takt, Strobes und Versorgung bleiben liegen (Liste `FEST`).  Vier Einstellungen laufen nebeneinander; es gewinnt die ohne Lücke mit der kürzesten Gesamtlänge.
+4. `aendern.py stumpf`: lose Enden weg, jedes nur, wenn dadurch nichts aufgeht.
+5. Versorgung neu: `breiten.py`, `gitter.py`, `aendern.py massevias` (die alten Masse-Durchkontaktierungen, wo noch Platz ist), `naehen.py`, `aendern.py lose`, `druck.py`.
+6. Dieselben Signalbahnen ohne Drahtbrücken und Versorgungsumbau ergeben die neue Grundplatine für das nächste Mal.
+
+Gelernt an R303/R304 (zwei Leitungen, für die es zuerst keinen Weg zu geben schien):
+
+* **Auf der Grundplatine verlegen, nicht auf der fertigen.**  Dort sperren über 1400 Masse-Durchkontaktierungen und die verbreiterten Bahnen den Platz.  Das war der Grund, nicht die Dichte der Signale.
+* **Danach die Versorgung messen.**  Ein neuer Weg kann die Masse eines Kondensators zerschneiden, ohne dass die Regelprüfung etwas meldet; bei C710 war es so.  Dann die Stelle mit `--sperre` schützen und neu verlegen.
+* **Kein +5-V-Via löschen, weil es doppelt aussieht:** ein Versuch ergab 386 statt 106 mV Abfall.  `massevias` entfernt nur Vias am selben Ort.
+* `sauber.py` hat hier eine Verbindung geöffnet; deshalb `stumpf` und `lose`.
+
+*Gemessen* (2026-12-26, Probe der Kette): Von der Platine vor JP401, R303 und R304 (Commit `365fbb67`) aus, mit `--sperre 101,47,120,72`: 0 offene Verbindungen, keine Abstandsfehler, 180 Teile ohne Abweichung von der Schaltung,
+106 mV auf +5 V, 12 mV auf Masse, längster Kondensatorweg 98 mm, wie die eingebaute Platine.  Dauer 13,5 min auf einem stark belasteten Rechner.
+Nur eine der vier Einstellungen schloss alles, die übrigen brauchten ihre 60 s auf und ließen 33 oder 34 Verbindungen offen.  Bleibt überall etwas offen, hilft zuerst mehr `--zeit`; die Suche ist durch die Uhr begrenzt, ihr Ergebnis hängt also auch von der Last ab.
+Übrig blieben zwei Meldungen `track_dangling` (lose Enden, deren Entfernen eine Verbindung öffnen würde); solche Reste sieht man in KiCad an und kürzt sie von Hand.  Die eingebaute Platine hat keine.
 
 ## 4. Wie in den Runden entschieden wurde
 
@@ -193,13 +220,13 @@ Durchkontaktierungen und dünne Masseanbindungen.
 |---|---|
 | offene Verbindungen, Abstandsfehler | 0 / 0 |
 | Lötaugen, die von der Netzliste abweichen | 0 |
-| Durchkontaktierungen | 2011, davon 1460 an Masse, die meisten nur zum Verbinden der Masseflächen |
+| Durchkontaktierungen | 3158, davon 2467 an Masse, die meisten nur zum Verbinden der Masseflächen |
 | dünne Masseanbindungen | 18 |
 | größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 12 mV |
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
 | Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 98 mm (C732), mit den Drahtbrücken W402 und W403 |
-| Signalleitungen | 27,6 m in 309 Netzen, längste `M8` mit 477 mm |
-| Laufzeiten mit echten Längen | 59 Prüfungen, keine negativ; knappste `Z-SN-SU` mit 2,7 ns, dann `K-INTA` mit 5,4 ns |
+| Signalleitungen | 28,3 m in 312 Netzen, längste `M8` mit 375 mm |
+| Laufzeiten mit echten Längen | 66 Prüfungen, keine negativ; knappste `Z-VIOL-H` mit 0,2 ns, dann `K-INTA` mit 5,4 ns; 8 MHz: `takt8.md` |
 
 `K-INTA` (Interruptvektor der PIO) stand zuerst bei 0,4 ns: gerechnet war mit Datenblattwerten für 50 pF Last, das Datenblatt der U855D gilt aber für 100 pF.  Die Norm lässt der ganzen Karte 365 ns, die PIO allein
 braucht bis zu 350; mehr als 15 ns Reserve kann keine K1520-Karte mit U855D haben.
