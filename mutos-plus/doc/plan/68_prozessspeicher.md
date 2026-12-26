@@ -274,7 +274,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | sh | erledigt: kein Zugriff mehr hinter den Break (`abweichungen.md` 68 sh), 6 Tests gruen auf `plus-p7` und `plus-m1-em1024`; `E807` 18 738 B, `E810` 22 062 B.  **Folgen fuer M7:** die Original-`/bin/sh` duerfte unter M2 bei langen Zeilen scheitern (*Annahme*), die EM1024-Datentraeger brauchen diese Fassung.  Als `E810` hat die Shell 3,3 KB weniger Heap; eine Parameterersetzung mit 5 120 Zeichen gibt dort `no space`, als `E807` nicht.  Nach M2 `test_plus_shell.py` auf dem neuen Kernel wiederholen | 2026-12-25 | siehe git log |
 | M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
 | M2a | erledigt (`em1024.md` §13): Kernel `plus-m2-em1024` (`3a0bec393ac2...`, 40 960 B), Stufe 2 73 Tests, 0 Abweichungen, Bilanztest gruen, EM256 bytegleich `plus-p7` | 2026-12-26 | siehe git log |
-| M2b | offen, zusammen mit M3b | | |
+| M2b | erledigt (`em1024.md` §18): Verklemmung bei `exec` und vollem Swap belegt und behoben, Zufallsspeicher in Ordnung | 2026-12-26 | siehe git log |
+| M2c | offen: Wartezeit beim Stapelwachstum, `test_gast_fork`, `panic` in `exece` bei vollem Swap | | |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1) | | |
 | M4b | erledigt (`em1024.md` §16): Kernel `plus-m4b-em1024` (`6e1998b7758f...`, 45 568 B, Reserve 3 166 B); Umschaltung 3,7 ms, Schnellweg M4e folgt | 2026-12-26 | siehe git log |
 | M4e | erledigt (`em1024.md` §17): Kernel `plus-m4e-em1024` (`c0ae67abfa0f...`, 46 080 B, Reserve 2 836 B), Wechsel 89 us statt 3,7 ms | 2026-12-26 | siehe git log |
@@ -284,10 +285,6 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M3b | offen, zusammen mit M2b | | |
 | M4a | erledigt (`em1024.md` §14): `sigret` und `ptrace` gehaertet, mit M3a zusammengefuehrt | 2026-12-26 | siehe git log |
 | M6, M7 | offen | | |
-
-**Offener Punkt fuer M2b/M3b, `exec` bei vollem Speicher und Swap** (*gelesen*, nicht beobachtet): `getxfile` lagert sich in `expand`/`xexpand` aus und haelt dabei die Sperre
-der Programmdatei.  Schlafen alle geladenen Prozesse auf dieser Sperre (PINOD < PZERO), sieht `swfull` sie als bald lauffaehig an, `sched` ruft es dann gar nicht auf: moegliche
-Verklemmung.  Test: viele gleichzeitige `exec` derselben Datei bei vollem Swap.
 
 ## 12. M5: Portierungen (2026-12-25)
 

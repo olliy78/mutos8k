@@ -29,6 +29,9 @@
 
 #define USER	16
 #define EBIT	0200
+#ifdef EM1024
+extern char xwarn;	/* slp.c */
+#endif
 
 int nested;
 int *argp = u.u_arg;
@@ -231,7 +234,9 @@ out:
 	if (u.u_segw) {
 		i = u.u_segw & 15;
 		u.u_segw = 0;
+		xwarn = 1;	/* plan 68 M2c: growth from a warning does not wait, see expand() */
 		grow(i);
+		xwarn = 0;
 	}
 #endif
 	if (issig())
