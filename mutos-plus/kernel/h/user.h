@@ -43,7 +43,11 @@ struct	user
 	char	u_segflg;		/* IO flag: 0:user D; 1:system; 2:user I */	/* 012 */
 	char	u_error;		/* return error code */		/* 013 */
 	char	u_deverr;		/* (MUTOS; used once) */	/* 014 */
+#ifdef EM1024
+	char	u_curov;		/* plan 68 M4: overlay mapped in the instruction space, 0 = none */	/* 015 */
+#else
 	char	u_x15;			/* filler */			/* 015 */
+#endif
 	short	u_uid;			/* effective user id */		/* 016 */
 	short	u_gid;			/* effective group id */	/* 018 */
 	short	u_ruid;			/* real user id */		/* 01A */
@@ -71,7 +75,7 @@ struct	user
 	int	u_stkb;			/* plan 68 M2: lowest click of the stack region in the swap image */	/* 054 */
 	int	u_segw;			/* pending warning of the stack page (10H + page), mapinit.s */		/* 056 */
 	int	u_xload;		/* plan 68 M3: the text is being loaded (sureg, ureg.c) */		/* 058 */
-	char	u_x5a[8];		/* filler */								/* 05A */
+	char	u_ovn[8];		/* plan 68 M4: pages of overlay k, a nibble each (odd k low); all 0: no overlays */	/* 05A */
 #else
 	char	u_x54[14];		/* filler, no access */		/* 054 (V7: u_uisa/u_uisd) */
 #endif

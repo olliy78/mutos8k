@@ -438,8 +438,8 @@ procxmt()
 		 * only.  Exclusive use as V7 (or a text that is private already); the text becomes private and keeps ITEXT.
 		 */
 		if (xp = u.u_procp->p_textp) {
-			i = (unsigned)ipc.ip_addr >> 8;
-			if (i < xp->x_size) {
+			i = txclick((unsigned)ipc.ip_addr >> 8);	/* plan 68 M4: the mapped overlay */
+			if (i >= 0) {
 				if ((xp->x_count != 1 && (xp->x_flag & XTRC) == 0) || (xp->x_iptr->i_mode & ISVTX))
 					goto error;
 				xp->x_flag |= XTRC|XWRIT;

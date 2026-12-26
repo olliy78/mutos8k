@@ -42,6 +42,8 @@ G
 _mload	L
 G
 _segtrap	L
+G
+_ovfast	L
 G	_mapinit	PR
 E
 _mapinit:
@@ -95,6 +97,10 @@ miok:
 	ld	stjump+2,r0
 	ld	r0,#_segtrap
 	ld	%0026,r0
+! plan 68 M4e: the system call trap (PSA entry 18h, PC word at 1Eh) goes to _ovfast, which passes everything else on to !
+! trapent through the same jp !
+	ld	r0,#_ovfast
+	ld	%001E,r0
 	ldctl	r10,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
@@ -333,6 +339,92 @@ stgo:
 stjump:
 	jp	stjump
 end _segtrap
+! ------------------------------------------------------------------------------------------------------------------ !
+! plan 68 M4e: fast path of sc #80H (switch the overlay; r0 = 0..15, returns the old number in r0, nothing else changes). !
+! Entered for EVERY system call, interrupts off (PSA FCW 4018h), stack: identifier, FCW, PC segment, PC.  Taken only for !
+! identifier 7F80h from normal mode without single step, a program with overlays and a present overlay (or 0); all the !
+! rest (and the refusals) goes on to trapent with the flags of the PSA entry, from which trapent takes the trap type. !
+! The table behind the mapper words of the u page (ovtab, ureg.c): F040h+2k = first page << 8 | pages of overlay k, !
+! F060h = address of the instruction word behind the root, F062h = mapper offset of that entry, 0 = no overlays. !
+! Only the instruction entries root .. root + max(old, new) - 1 change: written into the mapper and into the u page !
+! (mresume loads them from there).  No runrun/signal check: a pending interrupt is taken in normal mode behind iret. !
+G	_ovfast	PR
+E
+_ovfast:
+	WV	%0DF1;WV	%7F80		! cp @r15,#%7F80 !
+	jr	ne,ovnot
+	dec	r15,#14
+	ldm	@r15,r1,#7
+	ld	r1,%0010(r15)
+	and	r1,#%4800
+	jr	ne,ovrest
+	test	%F062
+	jr	eq,ovrest
+	cp	r0,#%000F
+	jr	ugt,ovrest
+	ld	r1,r0
+	add	r1,r1
+	ld	r2,%F040(r1)
+	testb	rl2
+	jr	ne,ovhave
+	test	r0
+	jr	ne,ovrest
+ovhave:
+	ldb	rl1,%FC15		! u_curov !
+	clrb	rh1
+	ld	r3,r1
+	add	r3,r3
+	ld	r3,%F040(r3)
+	ld	r4,r2
+	and	r4,#%00FF		! r4 = pages of the new overlay !
+	ld	r5,r3
+	and	r5,#%00FF
+	sub	r5,r4			! r5 = pages of the old one behind them !
+	jr	ge,ovcnt
+	clr	r5
+ovcnt:
+	ldb	%FC15,rl0
+	ld	r0,r1			! the result: the old number !
+	ld	r1,r2
+	ldb	rl1,#%01		! r1 = mapper word of the first new page: valid, read only !
+	ld	r7,%F060
+	ld	r3,%F062
+	ld	r2,#%C000
+	ldctl	fcw,r2
+! segmented: rr2 = mapper window of segment 1, rr6 = the word in the u page, rr14 = stack !
+	ld	r2,#%4100
+	clr	r6
+	test	r4
+	jr	eq,ovzero
+ovnew:
+	ld	@r6,r1
+	ld	@r2,r1
+	inc	r7,#2
+	add	r3,#%1000
+	incb	rh1,#1
+	djnz	r4,ovnew
+ovzero:
+	test	r5
+	jr	eq,ovdone
+	clr	r1
+ovclr:
+	ld	@r6,r1
+	ld	@r2,r1
+	inc	r7,#2
+	add	r3,#%1000
+	djnz	r5,ovclr
+ovdone:
+	ldm	r1,@r14,#7
+	inc	r15,#14
+	iret
+ovrest:
+	ldm	r1,@r15,#7
+	inc	r15,#14
+ovnot:
+	WV	%8DE3			! resflg c,z,s !
+	WV	%8D11			! setflg v: with d (untouched) the flags of 4018h !
+	jr	stjump
+end _ovfast
 ! mcopyseg(src, dst): 256 bytes from click src to click dst (physical), through the windows segment 3 and 4 !
 G	_mcopyse	PR
 E

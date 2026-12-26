@@ -145,6 +145,8 @@ ASM_VARIANTEN = {
     "invpage": (("mrdata:\n\tld\tr6,@r4\n", "mrdata:\n\tld\tr6,@r4\n\tcp\tr1,#%0009\n\tjr\tne,mrset\n\tclr\tr6\nmrset:\n"),
                 ("mldata:\n\tld\tr6,@r4\n", "mldata:\n\tld\tr6,@r4\n\tcp\tr1,#%0009\n\tjr\tne,mlset\n\tclr\tr6\nmlset:\n")),
     "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r1\n", "\tld\tr3,#%F000\n"),),
+    # plan 68 M4e: the fast path of sc #80H does not write the instruction words of the u page (mresume loads old ones)
+    "ovproto": (("ovnew:\n\tld\t@r6,r1\n", "ovnew:\n"), ("ovclr:\n\tld\t@r6,r1\n", "ovclr:\n")),
     # plan 68 M2, controls of the segment trap: the warning is taken as a violation / the warning is ignored (the stack never grows)
     "warnviol": (("\tjr\tne,stwarn\n\tbit\tr0,#12\n\tjr\tne,stwarn\n", "\tbit\tr0,#12\n"),),
     "nogrow": (("\tld\t%FC56,r1\n", ""),),
@@ -166,6 +168,11 @@ QUELL_VARIANTEN = {
     # plan 68 M2b: swfull() counts a process that waits for an inode lock as progress (standstill in exec with memory and swap full)
     "swpinod": ("slp.c", " && rp->p_pri != PINOD) {", ") {"),
     "txtswl": ("text.c", "\tif (xp->x_daddr)\n\t\tmfree(swapmap, ctod(xp->x_size), xp->x_daddr);", "\t;"),
+    # plan 68 M4b, controls of the overlays (EM1024): sigret does not map the saved overlay; a switch to an absent overlay is
+    # accepted; sureg() forgets the mapped overlay (lost on every process switch)
+    "ovsig": ("machdep.c", "\t\tu.u_curov = k;\n\t\tovmap();\n", ""),
+    "ovnochk": ("text.c", "return(n <= 15 && ovpg(&u, n) != 0);", "return(n <= 15);"),
+    "ovfork": ("ureg.c", "k = q->u_curov;", "k = 0;"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),

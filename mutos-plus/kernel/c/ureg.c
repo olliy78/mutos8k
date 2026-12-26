@@ -105,19 +105,24 @@ extern struct user *uwin();
  * data and stack).  The current process gets its words into the mapper at once.
  * Plan 68 M3, shared text (p_textp): read only pages.  E810: at the bottom of the one address space, the data behind them,
  * both tables alike.  E811 (XSEP): the instruction table holds the text only, the data table data and stack.
- * While exec reads the text (u_xload) the data table shows the text pages writable and nothing else.
+ * While exec reads the text (u_xload = 1 + first page) the data table shows 8 text pages writable and nothing else.
+ * Plan 68 M4, overlays (ovfill): the instruction table holds the root and behind it the pages of the mapped overlay.
  */
 sureg(p)
 register struct proc *p;
 {
 	register unsigned *up;
 	register i, v;
-	int pd, ps, pt, db, x;
+	int pd, ps, pt, db, x, w;
 	struct text *xp;
+	struct user *q;
 
 	up = (unsigned *)0xF000;
-	if (p != u.u_procp)
-		up = (unsigned *)((char *)uwin(p->p_addr >> 4) - 0xC00);
+	q = &u;
+	if (p != u.u_procp) {
+		q = uwin(p->p_addr >> 4);
+		up = (unsigned *)((char *)q - 0xC00);
+	}
 	pd = p->p_dsize >> 4;
 	ps = p->p_ssize >> 4;
 	pt = 0;
@@ -139,16 +144,83 @@ register struct proc *p;
 		else if (i >= 16 - ps)
 			v = (((p->p_saddr >> 4) + i - (16 - ps)) << 8) | 3;
 		up[i + 16] = v;
-		if (x)
-			up[i + 16] = i < pt ? (((xp->x_caddr >> 4) + i) << 8) | 1 : 0;
 		if (ps && i == 16 - ps && db + pd + ps < 15)
 			v |= 4;
 		up[i] = v;
-		if (p == u.u_procp && u.u_xload)
-			up[i] = i < pt ? (((xp->x_caddr >> 4) + i) << 8) | 3 : 0;
+		if (p == u.u_procp && u.u_xload) {
+			w = u.u_xload - 1 + i;
+			up[i] = i < 8 && w < pt ? (((xp->x_caddr >> 4) + w) << 8) | 3 : 0;
+		}
 	}
+	if (x) {
+		ovtab(q, xp, up);
+		ovfill(q, xp, up);
+	} else
+		up[49] = 0;		/* no sc #80H fast path */
 	if (p == u.u_procp)
 		mload();
+}
+
+/*
+ * plan 68 M4e: the table of the fast path of sc #80H (_ovfast, mapinit.s), behind the 32 mapper words of the u page (up):
+ *   up[32..47] (F040H)  overlay k: first physical page << 8 | pages; 0: the program has no overlay k (up[32] = 0: none)
+ *   up[48]     (F060H)  address of the instruction word of the first page behind the root (F020H + 2 * root pages)
+ *   up[49]     (F062H)  mapper window offset of that entry (root pages << 12 | 800H); 0: the program has no overlays
+ * It lives as long as the instruction words: sureg() writes both after every change of the pieces, the text or u_ovn.
+ * The u page is not swapped as a whole, sureg() of the swap-in builds it again.
+ */
+ovtab(q, xp, up)
+struct user *q;
+struct text *xp;
+register unsigned *up;
+{
+	register k, n, pg;
+	int rp;
+
+	n = ovsum(q, 16);
+	rp = (xp->x_size >> 4) - n;
+	up[48] = 0xF020 + (rp << 1);
+	up[49] = n ? (rp << 12) | 0x800 : 0;
+	up[32] = 0;
+	pg = (xp->x_caddr >> 4) + rp;
+	for (k = 1; k < 16; k++) {
+		n = ovpg(q, k);
+		up[k + 32] = n ? (pg << 8) | n : 0;
+		pg += n;
+	}
+}
+
+/* the 16 instruction words of a text with separate space: root, then the pages of the mapped overlay q->u_curov */
+ovfill(q, xp, up)
+struct user *q;
+struct text *xp;
+register unsigned *up;
+{
+	register i, pg;
+	int k, rp, n;
+	unsigned w;
+
+	pg = xp->x_caddr >> 4;
+	rp = (up[48] - 0xF020) >> 1;
+	k = q->u_curov;
+	w = up[k + 32];			/* entry 0 is empty */
+	n = w & 255;
+	w = (w >> 8) - rp;		/* text page of instruction page i >= rp: w + i */
+	for (i = 0; i < 16; i++)
+		if (i < rp)
+			up[i + 16] = ((pg + i) << 8) | 1;
+		else if (i < rp + n)
+			up[i + 16] = ((w + i) << 8) | 1;
+		else
+			up[i + 16] = 0;
+}
+
+/* the overlay of the current process changed: its instruction words and the mapper */
+ovmap()
+{
+
+	ovfill(&u, u.u_procp->p_textp, (unsigned *)0xF000);
+	mload();
 }
 #endif
 
