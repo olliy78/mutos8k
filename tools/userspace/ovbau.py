@@ -8,12 +8,19 @@ literal first argument goes into the message file NAME.strings, xstr.py).
 One session on the GIDE hard disk (hdrun): the tools, then every module pass by pass, then
 `ld -i -X -s ... -Z ... -Y ovl.o -lc` with the ld of mutos-plus.
 
+Objects of earlier runs are used again (cache $MUTOS_OVCACHE, default mutos-plus/arbeit/em1024/objcache): the name of an
+entry is the checksum of the module's source, of every header it includes from the program folder and h/inc, of its
+pass script (switches, -O or not) and of the tools (cpp and c0 sources as built here, the MUTOS disks c1, c2, as and the
+system headers come from).  Only the other modules are compiled; without any, cpp and c0 are not built either.
+
 Why own cpp and c0: the tables of the MUTOS compiler are too small for these sources ("Symbol table overflow" of c0 with
 420 entries, "too many defines" of cpp with 500).  They are built from the reconstructed sources in mutos8000/ with only
 the constants below changed; nothing of this is installed in the system.
 """
+import hashlib
 import json
 import os
+import re
 import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -52,9 +59,60 @@ def quellen(name, k):
     return {f: t.encode("latin-1") for f, t in q.items()}, blob
 
 
-def dateien(namen):
-    """-> (guest files of the session, commands, result names)"""
+def cacheordner():
+    return os.environ.get("MUTOS_OVCACHE") or os.path.join(ROOT, "mutos-plus", "arbeit", "em1024", "objcache")
+
+
+def plattenstand():
+    """-> checksum of the MUTOS disks the guest takes c1, c2, as and /usr/include from; "" without the emulator."""
+    import emu
+    h = hashlib.sha256()
+    try:
+        for n in ("root", "cmd", "usr"):
+            h.update(lesen(str(emu.mutos_disk("a5120_mutos8000_%s_mfm.hfe" % n))))
+    except (OSError, SystemExit, RuntimeError):
+        return ""
+    return h.hexdigest()
+
+
+def huelle(datei, d, ordner_):
+    """-> {guest path: bytes} of the headers `datei` (guest path in `d`) includes, directly or not.  "x" is searched in
+    the folder of the program and in h/inc, <x> in h/inc; what is in neither comes from the MUTOS disks."""
+    erg, offen = {}, [d[datei]]
+    while offen:
+        for zeichen, name in re.findall(rb'^[ \t]*#[ \t]*include[ \t]*(["<])([^">]+)[">]', offen.pop(), re.M):
+            name = name.decode("latin-1")
+            for k in ([ordner_ + "/" + name] if zeichen == b'"' else []) + ["h/inc/" + name]:
+                if k in d:
+                    if k not in erg:
+                        erg[k] = d[k]
+                        offen.append(d[k])
+                    break
+    return erg
+
+
+def schluessel(d, quelle, ordner_, skript, werkzeuge):
+    h = hashlib.sha256()
+    for name, inhalt in [("script", skript), ("tools", werkzeuge), (quelle, d[quelle])] + sorted(huelle(quelle, d, ordner_).items()):
+        h.update(("%s %d\n" % (name, len(inhalt))).encode("latin-1") + inhalt)
+    return h.hexdigest()
+
+
+def speichern(erg, neu):
+    """erg: results of the session, neu: {result name: cache file} of the compiled objects."""
+    for n, ziel in neu.items():
+        if erg.get(n):
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            with open(ziel + ".%d" % os.getpid(), "wb") as f:
+                f.write(erg[n])
+            os.replace(ziel + ".%d" % os.getpid(), ziel)
+
+
+def dateien(namen, cache=None):
+    """-> (guest files of the session, commands, result names, {result name: cache file} of the objects to compile)"""
     d, b = {"tmp/o/.d": b""}, []
+    objekte = {}
+    cache = cache or cacheordner()
     comp = ordner("em1024", "compat")
     for w, _, fs in os.walk(comp):
         for f in fs:
@@ -74,14 +132,14 @@ def dateien(namen):
     d["h/t/ovl.s"] = lesen(ordner("ovl", "ovl.s"))
     for f in ("termcap.c", "tgoto.c", "tputs.c"):
         d["h/tl/" + f] = lesen(os.path.join(ordner("em1024", "termlib"), f))
-    b += ["cd /h/cpp && cc -O -s -o /tmp/cpp cpp.c cpy.c >/tmp/tools.log 2>&1",
-          "cd /h/c0 && cc -O -s -o /tmp/c0 c00.c c01.c c02.c c03.c c04.c c05.c >>/tmp/tools.log 2>&1",
-          "cd /tmp; cc -O -s -o /tmp/ldn /h/t/ld.c >>/tmp/tools.log 2>&1",
-          "as -u -o /tmp/ovl.o /h/t/ovl.s >>/tmp/tools.log 2>&1",
-          "cd /tmp/o"]
+    werkzeuge = b"".join(d[k] for k in sorted(d) if k.startswith(("h/cpp/", "h/c0/"))) + plattenstand().encode("ascii")
+    eigene = ["cd /h/cpp && cc -O -s -o /tmp/cpp cpp.c cpy.c >>/tmp/tools.log 2>&1",
+              "cd /h/c0 && cc -O -s -o /tmp/c0 c00.c c01.c c02.c c03.c c04.c c05.c >>/tmp/tools.log 2>&1"]
+    b += ["cd /tmp; cc -O -s -o /tmp/ldn /h/t/ld.c >/tmp/tools.log 2>&1",
+          "as -u -o /tmp/ovl.o /h/t/ovl.s >>/tmp/tools.log 2>&1"]
+    anfang = len(b)
     # nothing may go to the console: the tty driver stops after 24 lines until a key is typed (paging), and the run hangs
     # one script per pass chain: sh /h/m MODULE FOLDER (cpp options are written into the script)
-    libs = []
     rueck = ["tools.log"]
     for name in namen:
         src = ordner("em1024", name)
@@ -91,27 +149,36 @@ def dateien(namen):
         kopf = "/tmp/cpp -I/h/inc %s $2/$1.c t.i && /tmp/c0 t.i t.1 t.2 && /usr/lib/c1 t.1 t.2 t.5" % " ".join(k["defs"])
         d["h/m_" + name] = (kopf + " && /usr/lib/c2 t.5 t.3 && /usr/bin/as -u -o $1.o t.3\nrm -f t.i t.1 t.2 t.3 t.5\n").encode("ascii")
         d["h/n_" + name] = (kopf + " && /usr/bin/as -u -o $1.o t.5\nrm -f t.i t.1 t.2 t.5\n").encode("ascii")
-        b.append("rm -f *.o")
-        if "termlib" in k["libs"]:
-            libs = ["termcap", "tgoto", "tputs"]
-            b += ["echo == %s >>%s.log; sh /h/m_%s %s /h/tl >>%s.log 2>&1" % (m, name, name, m, name) for m in libs]
+        d["tmp/o/%s/.d" % name] = b""
+        b += ["cd /tmp/o/" + name, ": >%s.log" % name]
+        libs = ["termcap", "tgoto", "tputs"] if "termlib" in k["libs"] else []
         mods = k["root"] + [m for o in k["overlays"] for m in o]
-        b += ["echo == %s >>%s.log; sh /h/%s_%s %s /h/%s >>%s.log 2>&1" % (m, name, "n" if m in k["noopt"] else "m", name, m, name, name)
-              for m in mods]
+        for m, ordner_, art in [(m, "h/tl", "m") for m in libs] + [(m, "h/" + name, "n" if m in k["noopt"] else "m") for m in mods]:
+            key = schluessel(d, "%s/%s.c" % (ordner_, m), ordner_, d["h/%s_%s" % (art, name)], werkzeuge)
+            alt = os.path.join(cache, key + ".o")
+            if os.path.isfile(alt):
+                d["tmp/o/%s/%s.o" % (name, m)] = lesen(alt)
+            else:
+                objekte["o/%s/%s.o" % (name, m)] = alt
+                b.append("echo == %s >>%s.log; sh /h/%s_%s %s /%s >>%s.log 2>&1" % (m, name, art, name, m, ordner_, name))
         obj = lambda ms: " ".join(m + ".o" for m in ms)
-        b.append("/tmp/ldn -i -X -s -o /tmp/%s /usr/lib/crt0.o %s %s %s -Y /tmp/ovl.o -lc >>%s.log 2>&1"
-                 % (name, obj(k["root"]), obj(libs if "termlib" in k["libs"] else []),
+        b.append("/tmp/ldn -i -X -s -o /tmp/%s /usr/lib/crt0.o %s %s %s -Y /tmp/ovl.o -lc >>%s.log 2>&1 || :"
+                 % (name, obj(k["root"]), obj(libs),
                     " ".join("-Z " + obj(o) for o in k["overlays"]), name))
         b.append("cp %s.log /tmp/%s.log" % (name, name))
         rueck += [name, name + ".log"]
-    return d, b, rueck
+    if objekte:
+        b[anfang:anfang] = eigene
+    return d, b, rueck + sorted(objekte), objekte
 
 
 def bauen(namen, arbeit):
     import hdrun
-    d, b, rueck = dateien(namen)
+    d, b, rueck, neu = dateien(namen)
+    print("%d modules to compile" % len(neu), flush=True)
     aus = {}
     erg = hdrun.lauf(arbeit, d, b, rueck, programme=False, frist=600_000_000_000, wanduhr=28800, ausgabe=aus)
+    speichern(erg, neu)
     if aus.get("bild") and os.path.isfile(aus["bild"]):
         os.remove(aus["bild"])
     print("session %d s wall clock, %d machine cycles" % (aus.get("dauer", 0), aus.get("takte", 0)))

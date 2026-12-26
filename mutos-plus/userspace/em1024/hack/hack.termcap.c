@@ -1,6 +1,7 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.termcap.c:
- *   names that coincide in 8 (externals 7) characters renamed (hack_ren list in HERKUNFT)
+ *   names that coincide in 8 (externals 7) characters renamed (hack_ren list in HERKUNFT);
+ *   UP and BC are those of termlib (plan 68 M4d)
  */
 /* Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985. */
 /* hack.termcap.c - version 1.0.3 */
@@ -16,7 +17,10 @@ extern			/* it is defined in libtermlib (libtermcap) */
 #endif lint
 	short ospeed;		/* terminal baudrate; used by tputs */
 static char tbuf[512];
-static char *HO, *CL, *CE, *UP, *CM, *ND, *XD, *BC, *SO, *SE, *TI, *TE;
+/* mutos-plus: UP and BC are those of termlib: tgoto() needs them for the rows and columns it must not send as they
+   are (0, ^D, newline; the MUTOS tty driver drops ^D and makes CR LF of a newline) */
+extern char *UP, *BC;
+static char *HO, *CL, *CE, *CM, *ND, *XD, *SO, *SE, *TI, *TE;
 static char *VS, *VE;
 static int SG;
 static char PC = '\0';

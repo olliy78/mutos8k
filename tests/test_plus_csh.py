@@ -6,8 +6,8 @@
          redirections, pipes, background/wait, backquote, glob, ~, arithmetic, job control messages; .cshrc and a
          script called with arguments; history at the prompt
 
-Status: the guest part has never run -- there is no kernel with E831 yet.  The expected output was taken from the same
-sources run on the host (z8000 core with a V7 system call layer); adjust it only if the difference is explained.
+The expected output was taken from the same sources run on the host (z8000 core with a V7 system call layer); adjust it only
+if the difference is explained.
 """
 import pytest
 
@@ -118,9 +118,10 @@ def test_csh_skript_und_history(tmp_path):
     dateien = {"tmp/csh": csh, "tmp/t.csh": SKRIPT, "tmp/.cshrc": b"set rc=gelesen\n",
                "tmp/arg.csh": b"echo $0 $1 $#argv $rc\n"}
     schritte = [
-        ("HOME=/tmp;export\\sHOME;csh t.csh >t.out 2>&1;echo\\sfertig\\r", "fertig"),
+        ('HOME=/tmp;export\\sHOME;csh t.csh >t.out 2>&1;echo\\sfer""tig\\r', "fertig"),     # not in the echo
         ("csh arg.csh p q\\r", "gelesen"),
-        ("csh\\r", "% "),
+        ("csh\\r", "# "),                                  # root: the prompt of csh is "# " like that of sh
+        ('set\\sprompt="C""S>\\s"\\r', "CS> "),
         ("echo ha llo welt\\r", "ha llo welt"),
         ("!!\\r", "ha llo welt"),
         ("echo !$\\r", "welt"),
@@ -131,5 +132,5 @@ def test_csh_skript_und_history(tmp_path):
     aus = b"".join(z for z in erg["t.out"].splitlines(True) if not z.startswith(b"["))     # "[1] pid" of the background job
     assert aus.startswith(ERWARTET), erg["t.out"]
     assert any(z.startswith("arg.csh p 2 gelesen") for z in schirme[1]), schirme[1]
-    bild = [z.rstrip() for z in schirme[6]]
+    bild = [z.rstrip() for z in schirme[7]]
     assert bild.count("ha llo welt") == 2 and "welt" in bild and "ende" in bild, bild
