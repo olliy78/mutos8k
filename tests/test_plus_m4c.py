@@ -14,6 +14,8 @@
           test_gast_gross_exec    a second such program is started with the memory full: no hang, no panic
           test_gast_ptrace        read/write words of the mapped overlay, breakpoint in it, single steps over sc #80H, core
                                   after a fault in an overlay; control --var ovtxc
+          test_gast_core          adb (built in the guest) reads that core file: data and registers; code in an overlay is not
+                                  accessible to adb (only the base text)
 Kernel: $K1520_M4C_KERNEL, else mutos-plus/disks/gebaut/mutos_1216.plus-m4c-em1024; controls are built in the guest (or taken
 from $K1520_PLUS_EM1024DIR/<variant>).  $M4C_ARBEIT keeps the built programs.
 """
@@ -28,6 +30,7 @@ from conftest import PROJECT_ROOT
 
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+from test_plus_aout import V7INC, _quelle  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_e810 import _werkzeug  # noqa: E402
 from test_plus_m2 import _u_offsets  # noqa: E402
@@ -881,6 +884,8 @@ int g[2][2], *fd;
 	fflush(stdout);
 	if ((pid = fork()) == 0) {
 		execl(name, name, a, prog, b, c, d, ov, kb, 0);
+		printf("exec %d\n", errno);
+		fflush(stdout);
 		write(fd[1], "X", 1);
 		_exit(9);
 	}
@@ -1019,12 +1024,34 @@ main()
 GC_C = _buecher(244, "/dev/rrk2", 249) + CT_C + r"""
 #define NC	13
 
+char kbuf[512];
+
+/* the second big program: wa as another file */
+kopie()
+{
+	int a, b, n;
+
+	a = open("wa", 0);
+	b = creat("/tmp/wa2", 0755);
+	while ((n = read(a, kbuf, 512)) > 0)
+		if (write(b, kbuf, n) != n)
+			break;
+	if (a < 0 || b < 0 || n != 0) {
+		printf("copy failed %d\n", errno);
+		exit(1);
+	}
+	close(a);
+	close(b);
+}
+
 main(argc, argv)
 char **argv;
 {
 	int i, eigen[2], gross[2], n;
 	char e;
 
+	if (argc > 1)
+		kopie();
 	anfang();
 	pipe(gross);		/* its own report pipe: end of file when it is gone */
 	e = starte("wa", "1", ga, "4444444444", "52", gross);
@@ -1048,7 +1075,7 @@ char **argv;
 	n = NC + 1;
 	if (argc > 1) {
 		pipe(eigen);
-		e = starte("wa2", "1", ga, "4444444444", "8", eigen);
+		e = starte("/tmp/wa2", "1", ga, "4444444444", "8", eigen);
 		printf("zweit %c\n", e ? e : '-');
 		fflush(stdout);
 		n++;
@@ -1075,6 +1102,7 @@ char **argv;
 PT_C = KLEIN_C + r"""
 extern int errno;
 int schr();
+int marke;		/* read by adb in the core file */
 
 struct sbuf { int dev, ino, mode, nl, uid, gid, rdev; long size; long a, m, c; };
 
@@ -1162,6 +1190,7 @@ char **argv;
 		;
 	meld("ende", (long)st);
 	if ((pid = fork()) == 0) {
+		marke = 4711;
 		rawsw(3);
 		hier(0x1006);		/* access into the gap from overlay 3 */
 		_exit(9);
@@ -1238,7 +1267,6 @@ def bau(tmp_path_factory):
     for n in PROGRAMME:
         with open(os.path.join(fertig, n), "rb") as f:
             aus[n] = f.read()
-    aus["wa2"] = aus["wa"]          # the same program as another file: another text
     return aus
 
 
@@ -1408,8 +1436,11 @@ def test_gast_swap_gegenprobe(tmp_path, bau, var):
 
 
 def _gross(tmp_path, kern, bau, zweit):
-    namen = ["gc", "wa", "wc"] + (["wa2"] if zweit else [])
-    erg, aus, log = M._lauf(tmp_path, kern, ["./gc %s >/tmp/out 2>&1" % ("x" if zweit else "")], ["out"],
+    namen = ["gc", "wa", "wc"]
+    # the second big program is a copy that gc makes (another file, another text): both do not fit on the source disk,
+    # and the guest has no cp
+    befehl = "./gc %s>/tmp/out 2>&1" % ("x " if zweit else "")
+    erg, aus, log = M._lauf(tmp_path, kern, [befehl], ["out"],
                             quellen={n: bau[n] for n in namen}, ausfuehrbar=namen, frist=30_000_000_000)
     return (erg.get("out") or b"").decode("latin-1"), aus, log
 
@@ -1450,12 +1481,15 @@ def test_gast_gross_gegenprobe(tmp_path, bau):
 
 @gast
 def test_gast_gross_exec(tmp_path, bau):
-    """a second program of this size with the memory full: it runs or somebody is killed, the system goes on"""
+    """a second program of this size with the memory full: it runs, somebody is killed or exec fails cleanly with ENOMEM
+    (12; its text needs a swap copy and the swap area is too full); the system goes on"""
     _need()
     t, aus, log = _gross(tmp_path, _neu(), bau, True)
     print(t, re.findall(r"out of swap space.*", log))
     assert not aus["haenger"] and "panic" not in log, (aus["haenger"], t, log[-3000:])
-    assert re.search(r"(?m)^zweit [r\-mk]$", t) and t.rstrip().endswith("fertig"), (t, log[-3000:])
+    assert re.search(r"(?m)^(zweit [r\-mk]|exec 12\nzweit X)$", t) and t.rstrip().endswith("fertig"), (t, log[-3000:])
+    if "zweit X" in t:          # only the refused child ends with a status
+        assert "status 900\nkinder 15 gut 14 rest 1\n" in t, t
     assert re.search(r"(?m)^cv2 r+$", t), t
     _bilanz(_stand(t), 244)
 
@@ -1471,11 +1505,34 @@ def _ptrace(tmp_path, kern, bau, frei=True):
     return M._gast(tmp_path, kern, bau, ["pt"], ["./pt >/tmp/out 2>&1 || cat /dev/null"], ["out"], frei=frei)["out"]
 
 
-@gast
-def test_gast_ptrace(tmp_path, bau):
+# Single step (request 9) does not get anywhere on this hardware: the kernel arms the NVI counter of the EM card (A53, load
+# value 11, measured on the device) and makes four stack accesses before the iret, so NVI is taken before the first
+# instruction of the user.  Not a matter of overlays or of this kernel: `:s` of the original adb stays at its breakpoint
+# (tests/laufprobe/adb/soll.txt).  The values that depend on a step are checked by test_gast_ptrace_schritt (xfail).
+SCHRITT = ("s1", "s2", "s3", "r0", "nun")
+
+
+def _ohne_schritt(zeilen):
+    return [z for z in zeilen if z.split(" ")[0] not in SCHRITT]
+
+
+@pytest.fixture(scope="module")
+def ptlauf(tmp_path_factory, bau):
+    """one run of pt on the kernel under test for both tests of ptrace -> its output lines"""
     _need()
-    t = _ptrace(tmp_path, _neu(), bau)
-    assert t.split("\n")[:-1] == PTRACE, t
+    return _ptrace(tmp_path_factory.mktemp("m4cpt"), _neu(), bau).split("\n")[:-1]
+
+
+@gast
+def test_gast_ptrace(ptlauf):
+    """all but the progress of the single steps; every step still has to stop with SIGTRC (halt 5)"""
+    assert _ohne_schritt(ptlauf) == _ohne_schritt(PTRACE), ptlauf
+
+
+@gast
+@pytest.mark.xfail(strict=True, reason="single step: NVI of the EM card comes before the user instruction (load value 11)")
+def test_gast_ptrace_schritt(ptlauf):
+    assert ptlauf == PTRACE, ptlauf
 
 
 @gast
@@ -1483,4 +1540,51 @@ def test_gast_ptrace_gegenprobe(tmp_path, bau):
     """control: ptrace reads and writes through overlay 1, whatever is mapped"""
     _need()
     t = _ptrace(tmp_path, M._variante(tmp_path, "ovtxc"), bau, frei=False)
-    assert t.split("\n")[:-1] != PTRACE, t
+    print(t)
+    assert _ohne_schritt(t.split("\n")[:-1]) != _ohne_schritt(PTRACE), t
+
+
+# ------------------------------------------------------------------------------------------------------------------- core
+
+@pytest.fixture(scope="module")
+def adbbau(tmp_path_factory):
+    """adb of the plus sources, built in the guest (as test_plus_aout.py does)"""
+    wurzel = os.environ.get("M4C_ARBEIT") or str(tmp_path_factory.mktemp("m4cadb"))
+    ziel = os.path.join(wurzel, "fertig", "adb")
+    if not os.path.isfile(ziel):
+        hdrun = _werkzeug()
+        dateien = {}
+        for p in sorted(pfade.pfad("userspace", "adb", system="plus").iterdir()):
+            if p.suffix in (".c", ".h"):
+                dateien["b/adb/" + p.name] = p.read_bytes()
+        for h in ("types.h", "param.h", "dir.h", "reg.h", "user.h"):
+            dateien["b/adb/" + h] = _quelle("kernel", "h", h)
+        dateien["b/adb/setjmp.h"] = (V7INC / "setjmp.h").read_bytes()
+        erg = hdrun.lauf(os.path.join(wurzel, "bauadb"), dateien,
+                         ["cd /b/adb && cc -O -s -I. -o /tmp/adb *.c >/tmp/adb.log 2>&1"], ["adb", "adb.log"],
+                         frist=40_000_000_000)
+        os.remove(os.path.join(wurzel, "bauadb", "platte.img.gz"))
+        assert erg["adb"] is not None, (erg["adb.log"] or b"").decode("latin-1")[-3000:]
+        os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        with open(ziel, "wb") as f:
+            f.write(erg["adb"])
+    with open(ziel, "rb") as f:
+        return f.read()
+
+
+@gast
+def test_gast_core(tmp_path, bau, adbbau):
+    """the core file of a process that faults in overlay 3 exists and adb reads its data and registers"""
+    _need()
+    erg, aus, log = M._lauf(tmp_path, _neu(), ["./pt >/tmp/out 2>&1 || cat /dev/null",
+                                               "./adb pt core <cmds >/tmp/adb 2>&1 || cat /dev/null"], ["out", "adb"],
+                            quellen={"pt": bau["pt"], "adb": adbbau, "cmds": "$r\nmarke/d\n$c\n$q\n"},
+                            ausfuehrbar=["pt", "adb"], frist=3_000_000_000)
+    t = {n: (erg.get(n) or b"").decode("latin-1") for n in ("out", "adb")}
+    print(t["adb"])
+    assert not aus["haenger"] and "panic" not in log, (aus["haenger"], t, log[-3000:])
+    assert "core 139\ngross 1\n" in t["out"], t
+    assert "overlaid program" in t["adb"] and "bad core" not in t["adb"], t["adb"]
+    assert re.search(r"(?m)^_marke:\s+4711\b", t["adb"]), t["adb"]
+    # registers at the fault: the address 1006H called in overlay 3 and the pointer A000H loaded there
+    assert re.search(r"(?m)^r1\s+#1006$", t["adb"]) and re.search(r"(?m)^r2\s+#a000$", t["adb"]), t["adb"]
