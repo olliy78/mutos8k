@@ -97,8 +97,8 @@ struct Machine {
     // the kernel's sendsig: PC, FCW and the overlay number go to the user stack
     bool deliver(int sig) {
         if (handler[sig] <= 1) return false;
-        unsigned sp = (cpu.r(15) - 10) & 0xFFFF;
-        ww(sp, ovl); ww(sp + 2, 0); ww(sp + 4, cpu.fcw); ww(sp + 6, 0); ww(sp + 8, cpu.pc);
+        unsigned sp = (cpu.r(15) - 8) & 0xFFFF;   // frame of sendsig: overlay, FCW, segment, PC
+        ww(sp, ovl); ww(sp + 2, cpu.fcw); ww(sp + 4, 0); ww(sp + 6, cpu.pc);
         cpu.setR(15, sp);
         cpu.pc = handler[sig];
         handler[sig] = 0;
@@ -118,8 +118,8 @@ struct Machine {
         case 0: {                       // sigret
             unsigned sp = cpu.r(15);
             if (restore) ovl = rw(sp) & 15;
-            cpu.fcw = rw(sp + 4); cpu.pc = rw(sp + 8);
-            cpu.setR(15, (sp + 10) & 0xFFFF);
+            cpu.fcw = rw(sp + 2); cpu.pc = rw(sp + 6);
+            cpu.setR(15, (sp + 8) & 0xFFFF);
             return -1;
         }
         case 1: return r0 & 0xFF;

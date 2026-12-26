@@ -161,6 +161,9 @@ kstub()
 sendsig(p, n)
 {
 	register sp;
+#ifdef EM1024
+	int k, all;
+#endif
 
 	sp = u.u_ar0[8];
 	sp -= 8;
@@ -170,7 +173,12 @@ sendsig(p, n)
 #ifdef EM1024
 	/* plan 68 M2 (V7: grow(n)); a frame that cannot be written (stack into the data) ends the process */
 	grow((unsigned)sp >> 12);
-	if (suword(sp+6, u.u_ar0[12]) || suword(sp+4, u.u_ar0[11]) || suword(sp+2, u.u_ar0[10]) || suword(sp, u.u_ar0[-1])) {
+	/* plan 68 M4: the first word of the frame keeps the mapped overlay of an overlay program, one for each signal level */
+	k = u.u_ar0[-1];
+	all = ovsum(&u, 16);
+	if (all)
+		k = u.u_curov;
+	if (suword(sp+6, u.u_ar0[12]) || suword(sp+4, u.u_ar0[11]) || suword(sp+2, u.u_ar0[10]) || suword(sp, k)) {
 		n = SIGSEG;
 		if (core())
 			n += 0200;
@@ -196,20 +204,32 @@ sigret()
 {
 	register sp;
 #ifdef EM1024
-	int frame[3];	/* FCW, segment, PC */
+	int frame[4];	/* overlay, FCW, segment, PC */
+	int k, all;
 
 	/*
 	 * plan 68 M4a: the frame is user data (any program may issue sc #0).  An odd stack pointer, a frame running over FFFF
 	 * or one that cannot be read is SIGSEG; only the condition flags and the PC offset are taken from it.
+	 * Plan 68 M4: an overlay program also gets its overlay back, checked (a missing one is SIGSEG).
 	 */
 	sp = u.u_ar0[8];
-	if ((sp & 1) || (unsigned)sp > 0xFFF8 || copyin((caddr_t)(sp+2), (caddr_t)frame, 6)) {
+	if ((sp & 1) || (unsigned)sp > 0xFFF8 || copyin((caddr_t)sp, (caddr_t)frame, 8)) {
 		psignal(u.u_procp, SIGSEG);
 		return;
 	}
-	u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[0] & FCWFLAG);
+	all = ovsum(&u, 16);
+	if (all) {
+		k = frame[0] & 15;
+		if (ovok(k) == 0) {
+			psignal(u.u_procp, SIGSEG);
+			return;
+		}
+		u.u_curov = k;
+		ovmap();
+	}
+	u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[1] & FCWFLAG);
 	u.u_ar0[11] = USEG;
-	u.u_ar0[12] = frame[2] & ~1;
+	u.u_ar0[12] = frame[3] & ~1;
 	u.u_ar0[8] = sp + 8;
 #else
 
