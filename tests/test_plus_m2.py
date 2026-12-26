@@ -942,8 +942,11 @@ def _bilanzen(t):
     return [tuple(map(int, z)) for z in re.findall(r"(?m)^bilanz swap (\d+) (\d+) (\d+) core (\d+) (\d+)", t)]
 
 
+STILL = "'grund': 'cap'"       # the record of a standstill in the message of _programm()
+
+
 def _stimmt(z, n):
-    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 229 * 16 for a, b, c, d, e in z), z
+    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 228 * 16 for a, b, c, d, e in z), z      # mem = 933888: the M3 kernel is one page bigger
 
 
 def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
@@ -1027,9 +1030,8 @@ def test_gast_swapbilanz(tmp_path):
     z = re.findall(r"runde \d alle [01] out (\d+)", t)      # a child may get no memory (clean error)
     assert len(z) == 3 and all(int(x) > 0 for x in z) and "ende" in t, t
     _stimmt(_bilanzen(t), 4)
-    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)
-    with pytest.raises(AssertionError):
-        _stimmt(_bilanzen(t), 4)
+    with pytest.raises(AssertionError, match=r"%s|\(244" % STILL):     # the books are wrong or the swap area runs out
+        _stimmt(_bilanzen(_programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)), 4)
 
 
 @gast
@@ -1045,7 +1047,7 @@ def test_gast_dick(tmp_path):
     vorher = os.path.join(os.environ.get("K1520_PLUS_EM1024DIR", ""), "vorher", "mutos_1216")
     if not os.path.isfile(vorher):
         pytest.skip("control kernel (kernel 1a565724) not given: $K1520_PLUS_EM1024DIR/vorher")
-    with pytest.raises(AssertionError, match="panic|haenger|out of swap"):
+    with pytest.raises(AssertionError, match="panic|out of swap|%s" % STILL):
         _programm(tmp_path / "b", vorher, "di", _u_offsets(DICK_C))
 
 
