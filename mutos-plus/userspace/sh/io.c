@@ -122,10 +122,10 @@ copy(ioparg)
 		cline=locstak();
 
 		LOOP	clinep=cline; chkpr(NL);
-			WHILE (c = (nosubst ? readc() :  nextc(*ends)),  !eolchar(c)) DO *clinep++ = c OD
-			*clinep=0;
+			WHILE (c = (nosubst ? readc() :  nextc(*ends)),  !eolchar(c)) DO stakfit(clinep); *clinep++ = c OD	/* mutos-plus: stakfit() */
+			stakfit(clinep); *clinep=0;
 			IF eof ORF eq(cline,ends) THEN break FI
-			*clinep++=NL;
+			stakfit(clinep); *clinep++=NL;
 			write(fd,cline,clinep-cline);
 		POOL
 		close(fd);

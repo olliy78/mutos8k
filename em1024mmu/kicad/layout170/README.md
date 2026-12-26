@@ -53,6 +53,10 @@ Plus-Lötaugen eckig, Minus-Lötaugen rund, `+` und `-` daneben auf beiden Seite
 Nicht passend: Takachi BCR20H4 (Plus-Stifte 15 mm auseinander), stehende Halter und SMD-Halter.  Der Halter liegt rund 0,7 mm versetzt; `VBAT` ist dort neu verlegt, die Massebahn daneben auf 3 mm Länge
 von 2 auf 1 mm verschmälert.  Regelprüfung und Spannungsabfall wie vorher.  Eingesetzt mit einem einmaligen Skript (nicht im Baum), in beiden Platinen.
 
+**Stifte TP301 und TP302 (2026-12-25):** `MA20` (Netz `PD3`) und `MA21` (Netz `PD4`) für die RAM-Platine mit 4 MB (`../../doc/ram4m.md`), bei (102,2/114) und (102,2/119) in der Lücke zwischen U302 und U303, Bohrung 1,0 mm; bei 1 MB leer.
+Dafür sind 14 bestehende Netze örtlich neu verlegt, am meisten `NCS1` (+9 mm) und `BD4` (+5 mm); eine Masseverbindung an U409 liegt jetzt als Bahn.  Laufzeiten: 59 Prüfungen, keine negativ, Änderung höchstens 0,1 ns (*gerechnet*).
+Regelprüfung: 0 offen, keine Abstandsfehler, 18 Lötaugen mit nur einem Steg wie vorher.  Verlegt mit einem einmaligen Router (nicht im Baum), in beiden Platinen dieselben Signalbahnen.
+
 **Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  363 Texte, 7 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
 Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
 

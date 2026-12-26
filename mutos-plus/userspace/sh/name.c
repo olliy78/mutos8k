@@ -250,6 +250,7 @@ LOCAL STRING	staknam(n)
 {
 	REG STRING	p;
 
+	stakfit(staktop+length(n->namid)+length(n->namval));	/* mutos-plus: name=value */
 	p=movstr(n->namid,staktop);
 	p=movstr("=",p);
 	p=movstr(n->namval,p);

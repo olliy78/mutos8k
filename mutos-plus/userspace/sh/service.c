@@ -98,11 +98,11 @@ STRING	catpath(path,name)
 	REG STRING	scanp = path,
 			argp = locstak();
 
-	WHILE *scanp ANDF *scanp!=COLON DO *argp++ = *scanp++ OD
-	IF scanp!=path THEN *argp++='/' FI
+	WHILE *scanp ANDF *scanp!=COLON DO stakfit(argp); *argp++ = *scanp++ OD	/* mutos-plus: stakfit() */
+	IF scanp!=path THEN stakfit(argp); *argp++='/' FI
 	IF *scanp==COLON THEN scanp++ FI
 	path=(*scanp ? scanp : 0); scanp=name;
-	WHILE (*argp++ = *scanp++) DONE
+	WHILE (stakfit(argp), *argp++ = *scanp++) DONE
 	return(path);
 }
 
@@ -346,7 +346,7 @@ LOCAL INT	split(s)
 
 	LOOP	sigchk(); argp=locstak()+BYTESPERWORD;
 		WHILE (c = *s++, !any(c,ifsnod.namval) && c)
-		DO *argp++ = c OD
+		DO stakfit(argp); *argp++ = c OD	/* mutos-plus: stakfit() */
 		IF argp==staktop+BYTESPERWORD
 		THEN	IF c
 			THEN	continue;
