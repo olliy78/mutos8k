@@ -263,9 +263,10 @@ int	swlast = 0;	/* second of the last count */
 /*
  * plan 68 M2: core and swap area are full.  A process that could run is out and finds no core, and there is no swap area
  * for the image of a victim (V7: panic "out of swap space").  As long as a loaded process runs or waits for a device it
- * may still give something back.  If none does for STILL seconds and nothing was swapped in or out, all wait for each
- * other for ever: the largest sleeper at bad priority is killed, it frees its core in exit().  Stopped and locked
- * processes and init are left alone.
+ * may still give something back.  A process waiting for an inode lock does not count (plan 68 M2b): exec swaps itself out
+ * while it holds the lock of the program file, and all others may sleep on it.  If none does for STILL seconds and nothing
+ * was swapped in or out, all wait for each other for ever: the largest sleeper at bad priority is killed, it frees its
+ * core in exit().  Stopped and locked processes and init are left alone.
  */
 swfull()
 {
@@ -277,7 +278,7 @@ swfull()
 	for (rp = &proc[1]; rp <= MAX_PROC; rp++) {
 		if ((rp->p_flag & SLOAD) == 0)
 			continue;
-		if (rp->p_stat == SRUN || rp->p_stat == SSLEEP && rp->p_pri < PZERO) {
+		if (rp->p_stat == SRUN || rp->p_stat == SSLEEP && rp->p_pri < PZERO && rp->p_pri != PINOD) {
 			swstill = 0;
 			return;
 		}
@@ -306,6 +307,10 @@ sched()
 	register struct proc *rp, *p;
 	register outage, inage;
 	register maxsize;	/* Hippe: int maxsize; register needed (int: sched 185 of 212 words differ) */
+
+#ifdef EM1024
+	int fest;
+#endif
 
 	/*
 	 * find user to swap in;
@@ -362,6 +367,9 @@ loop:
 	p = NULL;
 	maxsize = -1;
 	inage = -1;
+#ifdef EM1024
+	fest = 0;
+#endif
 	for (rp = &proc[0]; rp <= MAX_PROC; rp++) {
 		if (rp->p_stat==SZOMB
 		 || (rp->p_flag&(SSYS|SLOCK|SULOCK|SLOAD))!=SLOAD)
@@ -369,6 +377,13 @@ loop:
 #ifdef SHTEXT
 		if (rp->p_textp && rp->p_textp->x_flag&XLOCK)	/* mutos-plus: p_textp is always NULL (plan 62 O2) */
 			continue;
+#endif
+#ifdef EM1024
+		/* M4c: a victim that cannot leave must not hide the smaller ones */
+		if (xsfest(rp)) {
+			fest = 1;
+			continue;
+		}
 #endif
 		if (rp->p_stat==SSLEEP&&rp->p_pri>=PZERO || rp->p_stat==SSTOP) {
 			if (maxsize < rp->p_size) {
@@ -411,6 +426,10 @@ loop:
 		goto loop;
 #endif
 	}
+#ifdef EM1024
+	if (fest && maxsize < 0)	/* M4c: no sleeper fits */
+		swfull();
+#endif
 	spl6();
 	runin++;
 	sleep((caddr_t)&runin, PSWP);
@@ -956,15 +975,34 @@ register n;
  */
 #define	XTRIES	30
 
+/*
+ * plan 68 M2c: the swap blocks for the arguments of exece (V7 and MUTOS: panic "Out of swap" without them).  It is tried
+ * again each second, XTRIES times.  -> first block, 0: none
+ */
+execmap()
+{
+	register a, n;
+
+	n = XTRIES;
+	while ((a = malloc(swapmap, (NCARGS + BSIZE - 1) / BSIZE)) == 0 && --n >= 0)
+		sleep((caddr_t)&lbolt, PSWP+1);
+	return(a);
+}
+
 char	xgrow = 0;	/* a process grows over the swap area (initialised: in data, bss.s stays) */
+char	xwarn = 0;	/* set by trap() for the growth from a warning (plan 68 M2c) */
 
 expand(nd, ns)
 {
 	register struct proc *p;
 	register ok, a;
-	int n, o;
+	int n, o, nw, t, w;
 
+	w = xwarn;	/* taken before any sleep, it is only for this call */
+	xwarn = 0;
 	p = u.u_procp;
+	/* a warning waits once; after that not again until a growth succeeds */
+	nw = w && (p->p_flag & SNWAIT);
 	n = XTRIES;
 loop:
 	o = p->p_dsize;
@@ -976,15 +1014,28 @@ loop:
 	}
 	if (ok) {
 		p->p_size = PGCL + p->p_dsize + p->p_ssize;
+		p->p_flag &= ~SNWAIT;
 		sureg(p);
 		return(1);
 	}
 	sureg(p);		/* the data piece may have moved */
 	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
-	a = xgrow || xswroom(p) == 0 ? 0 : malloc(swapmap, swblks(uwin(p->p_addr >> 4)));
+	a = 0;
+	if ((nw || xgrow == 0) && xsfest(p) == 0 && xswroom(p)) {	/* no text copy without the image */
+		t = swblks(uwin(p->p_addr >> 4));
+		a = malloc(swapmap, t);
+	}
+	if (a && xgrow) {		/* there is room: only wait for the turn, also from a warning */
+		mfree(swapmap, t, a);
+		a = 0;
+	} else if (a == 0 && nw)
+		return(0);
 	if (a == 0) {
-		if (--n < 0)
+		if (--n < 0) {
+			if (w)
+				p->p_flag |= SNWAIT;
 			return(0);
+		}
 		sleep((caddr_t)&lbolt, PSWP+1);
 		goto loop;
 	}
@@ -999,6 +1050,7 @@ loop:
 	p->p_dsize = nd;
 	p->p_ssize = ns;
 	p->p_size = PGCL + nd + ns;
+	p->p_flag &= ~SNWAIT;
 	p->p_flag |= SSWAP;
 	qswtch();
 }

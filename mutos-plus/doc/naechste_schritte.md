@@ -66,6 +66,9 @@ EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (di
 * **Emulator:** die volle Regression von `a5120emu` lief vor dem letzten Merge (N5); auf `daacf324`/`a0209767` nur eine Auswahl.
 * **EM256-Kernel, Schutzluecken** (*gelesen*, nicht getestet; fuer EM1024 in Plan 68 M4a behoben): `sigret` uebernimmt FCW und PC ungeprueft vom Benutzerstapel, auch ueber
   `backup` nach einer Segmentverletzung; `ptrace` liest `regloc[]` 8 Bytes ueber das Ende hinaus.  Im EM256 zu beheben kostet Text; nach Plan 68 entscheiden.
+* **libc, `longjmp`** (*gemessen* in Plan 68 M4c, `em1024.md` §20): SP wandert je Ruecksprung um einige Byte, und nach einem Signal in `kill` oder `signal` sind die Registervariablen des
+  `setjmp`-Rufers unbrauchbar.  Fuer Overlayprogramme ist der erste Fehler in `ovl.o` behoben; die libc von plus nach Plan 68 (danach alle Programme mit `longjmp` neu binden).
+* **`c2` bricht gelegentlich ab** (`cc -O ld.c`: `Fatal error in /usr/lib/c2`, zweimal beobachtet, auch auf `plus-p6`/EM256): Ursache offen, in Plan 68 M3b ansehen.
 * **V7-Verdraengung:** von vielen dauernd rechnenden Prozessen gleicher Prioritaet kann einer beliebig lange nicht laufen (`em1024.md` §9.1), Originalverhalten, nicht geaendert.
 * `kregress.py soll --test NAME` erzeugt falsche Sollwerte: nur aus vollen Laeufen aufnehmen.
 * `test_plus_mapprobe.py` endete einmal unter Parallellast mit rc=1 (Wiederholung gruen), Ursache ungeklaert.
