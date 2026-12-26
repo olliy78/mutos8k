@@ -275,7 +275,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
 | M2a | erledigt (`em1024.md` §13): Kernel `plus-m2-em1024` (`3a0bec393ac2...`, 40 960 B), Stufe 2 73 Tests, 0 Abweichungen, Bilanztest gruen, EM256 bytegleich `plus-p7` | 2026-12-26 | siehe git log |
 | M2b | erledigt (`em1024.md` §18): Verklemmung bei `exec` und vollem Swap belegt und behoben, Zufallsspeicher in Ordnung | 2026-12-26 | siehe git log |
-| M2c | erledigt (`em1024.md` §19): keine Wartezeit bei der Stapelwarnung, kein `panic` in `exece`, `fork`-Test geklaert | 2026-12-26 | siehe git log |
+| M2c | erledigt (`em1024.md` §19): die Stapelwarnung wartet einmal statt bei jeder Wiederholung, kein `panic` in `exece`, `fork`-Test geklaert | 2026-12-26 | siehe git log |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1) | | |
 | M4b | erledigt (`em1024.md` §16): Kernel `plus-m4b-em1024` (`6e1998b7758f...`, 45 568 B, Reserve 3 166 B); Umschaltung 3,7 ms, Schnellweg M4e folgt | 2026-12-26 | siehe git log |
 | M4e | erledigt (`em1024.md` §17): Kernel `plus-m4e-em1024` (`c0ae67abfa0f...`, 46 080 B, Reserve 2 836 B), Wechsel 89 us statt 3,7 ms | 2026-12-26 | siehe git log |
@@ -286,7 +286,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M3a | erledigt (`em1024.md` §15), Kernel mit M4a zusammen `plus-m3m4a-em1024` (`32e30740e926...`): Stufe 2 73 Tests, 0 Abweichungen, voller Swap mit exakter Bilanz und Gegenprobe | 2026-12-26 | siehe git log |
 | M3b | offen, zusammen mit M2b | | |
 | M4a | erledigt (`em1024.md` §14): `sigret` und `ptrace` gehaertet, mit M3a zusammengefuehrt | 2026-12-26 | siehe git log |
-| M6, M7 | offen | | |
+| M7b | erledigt (`em1024.md` §22): Disketten `m1erg1`..`m1erg3` mit `ex`/`vi`, `csh` und `hack`, Platte mit `--ergaenzungen`, plus-`sh` und plus-`c2` auf EM1024-Datentraegern, Kopfpruefung aller Datentraeger | 2026-12-26 | siehe git log |
+| M6, M7a, M7c | offen | | |
 
 ## 12. M5: Portierungen (2026-12-25)
 

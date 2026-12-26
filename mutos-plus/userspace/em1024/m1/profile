@@ -1,0 +1,6 @@
+# MUTOS-plus, EM1024 supplement: . $M1/etc/profile
+M1=${M1-/m1}
+PATH=$M1/bin:/bin:/usr/bin:/etc:/mnt/bin:.
+TERM=console
+TERMCAP=$M1/etc/termcap
+export M1 PATH TERM TERMCAP

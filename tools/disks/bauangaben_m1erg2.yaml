@@ -1,0 +1,8 @@
+# Bauangaben der EM1024-Ergaenzungsdiskette m1erg2 (Plan 68 M7b: hack).  Gebaut von bau_m1erg.py; Mountpunkt /m1.
+# Programm und Daten passen nicht zusammen auf eine Diskette (494 Bloecke): das Spielverzeichnis ist m1erg3.
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 32
+bloecke: 494
+prog: bin/hack=hack/hack.bin
+dat: etc/termcap=termlib/termcap etc/profile=m1/profile.hack lib/hack.lizenz=hack/COPYRIGHT LIESMICH=m1/LIESMICH.2

@@ -177,3 +177,9 @@ auf eine Kopie von `dateien/` angewandt (Funktionen aus `mutos_patch.py`, jedes 
 Die ersten drei Ladedisketten (`mf3200`, `k5601`, `mf3200_k5601`) tragen keine Patchzeile und sind byteweise unverändert (Wächter: eingecheckt = frischer Bau).
 Neue Variante: `variante_<name>` und `patch_<name>_<n>`-Zeilen in `bauangaben_ladediskette.yaml`, `VARIANTEN` in `bau_ladediskette.py`, `LADEDISKETTEN` in `bau_alle.py`,
 dann `archiv_erzeugen.py --art ladediskette --force`.
+
+## EM1024-Ergänzungen (Plan 68 M7b)
+
+`python3 -I tools/disks/bau_m1erg.py --ziel-ordner DIR` baut `a5120_mutos8000_m1erg{1,2,3}_{fm,mfm}.hfe`: `ex`/`vi` und `csh`, `hack`, Spielverzeichnis.  Die Programme (`E831`, nur EM1024)
+kommen aus `--programme-em1024` (Vorgabe `$MUTOS_EM1024_BIN`, sonst `mutos-plus/arbeit/em1024`, gebaut mit `tools/userspace/ovbau.py`).  Das Einrichten im Gast steht als `LIESMICH` auf den Disketten.
+`bau_wurzel_platte.py --ergaenzungen` legt dieselben Programme auf die Festplatte (`mutos-plus/doc/em1024.md` §22).
