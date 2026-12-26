@@ -177,23 +177,74 @@ bad:
 
 #ifdef EM1024
 /*
- * plan 68 M3: a header E810/E811 is checked before the old image is given up: text length (E810: whole pages), the file
- * holds text and data, nobody has the file open for writing, a text table entry is to be had.  -> 0, else u_error set.
+ * plan 68 M3/M4: check a header E810/E811/E831 before the old image is given up: text length (E810: whole pages), file
+ * size, not open for writing, a text table entry free.  -> 0, else u_error set.
+ * E831: ov is the overlay header (longest, 15 lengths, 0 = absent); whole pages, root + longest <= 64 KB, all of the
+ * text fits the memory.  Returns the pages of each overlay in pages[], the clicks of the whole text in *tc.
  */
-txtchk(ip)
+extern int maxmem;
+
+txtchk(ip, ov, pages, tc)
 register struct inode *ip;
+unsigned *ov;
+char *pages;
+int *tc;
 {
-	register unsigned ts;
+	register unsigned ts, n;
+	register k;
+	unsigned big;
+	int tot, m, all;
+	long len, need;
 
 	ts = u.u_ex[1];
+	len = ts;
+	tot = 0;
+	for (k = 0; k < 8; k++)
+		pages[k] = 0;
 	if (ts == 0 || (u.u_ex[0] == (int)0xE810 && (ts & 0x0FFF) != 0))
 		u.u_error = ENOEXEC;
-	else if (ip->i_size < (long)ts + (unsigned)u.u_ex[2] + 16)
-		u.u_error = ENOEXEC;
-	else if ((ip->i_flag & ITEXT) == 0 && ip->i_count != 1)
-		u.u_error = ETXTBSY;
-	else if (xroom(ip) == 0)
-		u.u_error = ENOMEM;
+	else if (u.u_ex[0] == (int)0xE831) {
+		big = 0;
+		if (ts & 0x0FFF)
+			u.u_error = ENOEXEC;
+		for (k = 1; k < 16; k++) {
+			n = ov[k];
+			if (n & 0x0FFF)
+				u.u_error = ENOEXEC;
+			if (n > big)
+				big = n;
+			len += n;
+			m = n >> 12;
+			tot += m;
+			if (k & 1)
+				pages[k >> 1] |= m;
+			else
+				pages[k >> 1] |= m << 4;
+		}
+		need = (long)ts + big;
+		if (big == 0 || big != ov[0] || need > 65536L)
+			u.u_error = ENOEXEC;
+	}
+	if (u.u_error)
+		return(u.u_error);
+	if (u.u_ex[0] == (int)0xE831) {
+		all = (ts >> 12) + tot;		/* pages of root and overlays */
+		*tc = all << 4;
+		/* text, u page, data and two stack pages have to fit into the memory at all */
+		need = (long)(unsigned)u.u_ex[2] + (unsigned)u.u_ex[3];
+		need = ((long)all << 4) + (need >> 8) + 4 * PGCL;
+		if (need > maxmem)
+			u.u_error = ENOMEM;
+		len += 32;
+	}
+	if (u.u_error == 0) {
+		if (ip->i_size < len + (unsigned)u.u_ex[2] + 16)
+			u.u_error = ENOEXEC;
+		else if ((ip->i_flag & ITEXT) == 0 && ip->i_count != 1)
+			u.u_error = ETXTBSY;
+		else if (xroom(ip) == 0)
+			u.u_error = ENOMEM;
+	}
 	return(u.u_error);
 }
 #endif
@@ -217,6 +268,9 @@ register struct inode *ip;
 #endif
 #ifdef EM1024
 	int shared, db;
+	unsigned ov[16];		/* plan 68 M4: overlay header of an E831 file */
+	char ovn[8];
+	int tc;
 #endif
 	long lsize;
 
@@ -256,17 +310,31 @@ register struct inode *ip;
 #endif
 #ifdef EM1024
 	shared = 0;
+	for (i = 0; i < 8; i++)
+		ovn[i] = 0;
 #endif
 	/* MUTOS: only the plain (407-like) formats; sep stays 0 and overlay stays 0 (V7 also knows 410, 411, 405) */
 #ifdef PLUSCFG
 	/* mutos-plus (plan 68 F1): E810 (ld -n: text filled up to 4 KB in the file, data right behind it) is loaded like
 	   E807, the text is not shared or protected yet */
 #ifdef EM1024
-	/* plan 68 M3: E810 and E811 get a shared text of their own, u_ex[1] stays the text size */
-	if (u.u_ex[0] == (int)0xE810 || u.u_ex[0] == (int)0xE811) {
-		if (u.u_ex[0] == (int)0xE811)
+	/* plan 68 M3: E810, E811 and (M4) E831 get a shared text of their own, u_ex[1] stays the text size */
+	if (u.u_ex[0] == (int)0xE810 || u.u_ex[0] == (int)0xE811 || u.u_ex[0] == (int)0xE831) {
+		if (u.u_ex[0] != (int)0xE810)
 			sep = 1;
-		if (txtchk(ip))
+		if (u.u_ex[0] == (int)0xE831) {
+			u.u_base = (caddr_t)ov;
+			u.u_count = 32;
+			u.u_offset = 16;
+			u.u_segflg = 1;
+			readi(ip);
+			u.u_segflg = 0;
+			if (u.u_count && u.u_error == 0)
+				u.u_error = ENOEXEC;
+			if (u.u_error)
+				goto bad;
+		}
+		if (txtchk(ip, ov, ovn, &tc))
 			goto bad;
 		shared = 1;
 	} else
@@ -336,6 +404,8 @@ register struct inode *ip;
 			goto bad;
 		}
 		ts = (((unsigned)u.u_ex[1] >> 12) + (((unsigned)u.u_ex[1] & 0x0FFF) != 0)) << 4;
+		if (u.u_ex[0] == (int)0xE831)
+			ts = tc;	/* root and all overlays in one piece */
 	}
 #endif
 	ss = btoc(nargc + ns) + 5;	/* MUTOS: V7 SSIZE + btoc(nargc), SSIZE is 5 */
@@ -384,6 +454,9 @@ register struct inode *ip;
 		expand(0, 0);
 		xfree();		/* plan 68 M3: the old text, then the new one; the process holds nothing but u */
 		u.u_tsize = 0;
+		for (i = 0; i < 8; i++)		/* plan 68 M4: the overlays of the new program, none mapped */
+			u.u_ovn[i] = ovn[i];
+		u.u_curov = 0;
 		if (shared) {
 			xalloc(ip, ts, sep);
 			if (u.u_error) {	/* committed: the old image is gone */
@@ -438,6 +511,8 @@ register struct inode *ip;
 #ifdef EM1024
 		if (shared) {		/* plan 68 M3: behind a text of up to 65535 bytes; E810 data behind the text pages */
 			u.u_offset = (long)(unsigned)u.u_ex[1] + 16;
+			if (u.u_ex[0] == (int)0xE831)
+				u.u_offset = ((long)tc << 8) + 48;
 			u.u_base = (caddr_t)(db << 8);
 		}
 #endif

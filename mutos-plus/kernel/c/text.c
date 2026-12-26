@@ -495,6 +495,7 @@ register struct inode *ip;
 	register struct text *xp;
 	register struct proc *p;
 	register n;
+	long len, off, cnt;
 
 	p = u.u_procp;
 loop:
@@ -557,13 +558,30 @@ found:
 	p->p_flag |= SLOCK;
 	for (n = 0; n < ts; n++)
 		clearseg(xp->x_caddr + n);
-	u.u_xload = 1;
-	sureg(p);
-	u.u_base = 0;
-	u.u_count = u.u_ex[1];
-	u.u_offset = 16;
-	u.u_segflg = 0;
-	readi(ip);
+	/* plan 68 M4: up to 32 KB at a time through a window at 0 of the data space; an overlay text is longer than 64 KB */
+	if (u.u_ex[0] == (int)0xE831) {
+		off = 48;
+		len = (long)ts << 8;
+	} else {
+		off = 16;
+		len = (unsigned)u.u_ex[1];
+	}
+	for (n = 0; len > 0; n += 8) {
+		cnt = 32768L;
+		if (len < cnt)
+			cnt = len;
+		u.u_xload = n + 1;
+		sureg(p);
+		u.u_base = 0;
+		u.u_count = cnt;
+		u.u_offset = off;
+		u.u_segflg = 0;
+		readi(ip);
+		if (u.u_count || u.u_error)
+			break;
+		off += cnt;
+		len -= cnt;
+	}
 	u.u_xload = 0;
 	sureg(p);
 	p->p_flag &= ~SLOCK;
@@ -762,8 +780,95 @@ register struct inode *ip;
 }
 
 /*
+ * plan 68 M4: overlay programs E831.  The text of a process is one shared piece: the root (mapped from address 0) and
+ * behind it the overlays 1..15 one after the other, all whole pages.  One overlay at a time is mapped behind the root.
+ * The pages of each overlay are in u.u_ovn (a process without overlays has none), the mapped one is u.u_curov.
+ */
+
+/* pages of overlay k (1..15) of the u area q */
+ovpg(q, k)
+struct user *q;
+{
+	register n;
+
+	n = q->u_ovn[k >> 1];
+	if (k & 1)
+		return(n & 15);
+	return((n >> 4) & 15);
+}
+
+/* pages of the overlays 1..k-1 */
+ovsum(q, k)
+struct user *q;
+register k;
+{
+	register i, n;
+
+	n = 0;
+	for (i = 1; i < k; i++)
+		n += ovpg(q, i);
+	return(n);
+}
+
+/* may the current process map overlay n?  (0 = none) */
+ovok(n)
+register unsigned n;
+{
+
+	if (n == 0)
+		return(1);
+	return(n <= 15 && ovpg(&u, n) != 0);
+}
+
+/*
+ * sc #80H (trap.c): r0 = overlay 0..15 to map, the old number is returned in r0, nothing else changes.  A number of an
+ * overlay the program does not have, or a program without overlays, is SIGSEG; nothing is switched then.
+ */
+ovsw()
+{
+	register unsigned n;
+	register all;
+
+	n = u.u_ar0[0];
+	all = ovsum(&u, 16);
+	if (all == 0 || ovok(n) == 0) {
+		psignal(u.u_procp, SIGSEG);
+		return;
+	}
+	u.u_ar0[0] = u.u_curov;
+	u.u_curov = n;
+	ovmap();
+}
+
+/* click c (256 bytes) of the instruction space of the current process -> click of its text, -1 when nothing is there */
+txclick(c)
+register c;
+{
+	register struct text *xp;
+	register k;
+	int all, rc, n;
+
+	xp = u.u_procp->p_textp;
+	all = 0;
+	if (xp->x_flag & XSEP)
+		all = ovsum(&u, 16);
+	rc = xp->x_size - (all << 4);		/* clicks of the root */
+	if (c < rc)
+		return(c);
+	k = u.u_curov;
+	if (all == 0 || k == 0)
+		return(-1);
+	n = ovpg(&u, k);
+	c -= rc;
+	if (c >= (n << 4))
+		return(-1);
+	n = ovsum(&u, k);
+	return(rc + (n << 4) + c);
+}
+
+/*
  * n bytes (even) at the even address from of the INSTRUCTION space of the current process into the kernel -> 0, -1.
- * With one address space this is copyin.  (M4: overlays have to be mapped here.)
+ * With one address space this is copyin.  Behind the root the mapped overlay is read (plan 68 M4).
  */
 copyiin(from, to, n)
 register unsigned from;
@@ -771,15 +876,19 @@ register int *to;
 register n;
 {
 	register struct text *xp;
+	register c;
 
 	xp = u.u_procp->p_textp;
 	if (xp == NULL || (xp->x_flag & XSEP) == 0)
 		return(copyin((caddr_t)from, (caddr_t)to, n));
-	if ((from >> 8) >= xp->x_size)
+	c = txclick(from >> 8);
+	if (c < 0)
 		return(-1);
 	/* words behind the end of the text read as 0 (fpemu fetches 4 words, an instruction may be the last one) */
-	for (; n > 0; n -= 2, from += 2)
-		*to++ = (from >> 8) < xp->x_size ? mpeek(xp->x_caddr + (from >> 8), from & 0xFE) : 0;
+	for (; n > 0; n -= 2, from += 2) {
+		c = txclick(from >> 8);
+		*to++ = c < 0 ? 0 : mpeek(xp->x_caddr + c, from & 0xFE);
+	}
 	return(0);
 }
 

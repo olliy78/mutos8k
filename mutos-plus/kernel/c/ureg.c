@@ -105,19 +105,24 @@ extern struct user *uwin();
  * data and stack).  The current process gets its words into the mapper at once.
  * Plan 68 M3, shared text (p_textp): read only pages.  E810: at the bottom of the one address space, the data behind them,
  * both tables alike.  E811 (XSEP): the instruction table holds the text only, the data table data and stack.
- * While exec reads the text (u_xload) the data table shows the text pages writable and nothing else.
+ * While exec reads the text (u_xload = 1 + first page) the data table shows 8 text pages writable and nothing else.
+ * Plan 68 M4, overlays (ovfill): the instruction table holds the root and behind it the pages of the mapped overlay.
  */
 sureg(p)
 register struct proc *p;
 {
 	register unsigned *up;
 	register i, v;
-	int pd, ps, pt, db, x;
+	int pd, ps, pt, db, x, w;
 	struct text *xp;
+	struct user *q;
 
 	up = (unsigned *)0xF000;
-	if (p != u.u_procp)
-		up = (unsigned *)((char *)uwin(p->p_addr >> 4) - 0xC00);
+	q = &u;
+	if (p != u.u_procp) {
+		q = uwin(p->p_addr >> 4);
+		up = (unsigned *)((char *)q - 0xC00);
+	}
 	pd = p->p_dsize >> 4;
 	ps = p->p_ssize >> 4;
 	pt = 0;
@@ -139,16 +144,54 @@ register struct proc *p;
 		else if (i >= 16 - ps)
 			v = (((p->p_saddr >> 4) + i - (16 - ps)) << 8) | 3;
 		up[i + 16] = v;
-		if (x)
-			up[i + 16] = i < pt ? (((xp->x_caddr >> 4) + i) << 8) | 1 : 0;
 		if (ps && i == 16 - ps && db + pd + ps < 15)
 			v |= 4;
 		up[i] = v;
-		if (p == u.u_procp && u.u_xload)
-			up[i] = i < pt ? (((xp->x_caddr >> 4) + i) << 8) | 3 : 0;
+		if (p == u.u_procp && u.u_xload) {
+			w = u.u_xload - 1 + i;
+			up[i] = i < 8 && w < pt ? (((xp->x_caddr >> 4) + w) << 8) | 3 : 0;
+		}
 	}
+	if (x)
+		ovfill(q, xp, up + 16);
 	if (p == u.u_procp)
 		mload();
+}
+
+/* the 16 instruction words of a text with separate space: root, then the pages of the mapped overlay q->u_curov */
+ovfill(q, xp, up)
+struct user *q;
+struct text *xp;
+register unsigned *up;
+{
+	register i, pg;
+	int k, rp, n, d, all;
+
+	pg = xp->x_caddr >> 4;
+	all = ovsum(q, 16);
+	rp = (xp->x_size >> 4) - all;
+	k = q->u_curov;
+	n = 0;
+	d = 0;
+	if (k) {
+		n = ovpg(q, k);
+		d = ovsum(q, k);	/* text page of instruction page i >= rp: i + d */
+	}
+	for (i = 0; i < 16; i++)
+		if (i < rp)
+			up[i] = ((pg + i) << 8) | 1;
+		else if (i < rp + n)
+			up[i] = ((pg + i + d) << 8) | 1;
+		else
+			up[i] = 0;
+}
+
+/* the overlay of the current process changed: its instruction words and the mapper */
+ovmap()
+{
+
+	ovfill(&u, u.u_procp->p_textp, (unsigned *)0xF020);
+	mload();
 }
 #endif
 

@@ -164,6 +164,11 @@ QUELL_VARIANTEN = {
     "noshare": ("text.c", "if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)", "if (0)"),
     "textrw": ("ureg.c", "v = (((xp->x_caddr >> 4) + i) << 8) | 1;", "v = (((xp->x_caddr >> 4) + i) << 8) | 3;"),
     "txtswl": ("text.c", "\tif (xp->x_daddr)\n\t\tmfree(swapmap, ctod(xp->x_size), xp->x_daddr);", "\t;"),
+    # plan 68 M4b, controls of the overlays (EM1024): sigret does not map the saved overlay; a switch to an absent overlay is
+    # accepted; sureg() forgets the mapped overlay (lost on every process switch)
+    "ovsig": ("machdep.c", "\t\tu.u_curov = k;\n\t\tovmap();\n", ""),
+    "ovnochk": ("text.c", "return(n <= 15 && ovpg(&u, n) != 0);", "return(n <= 15);"),
+    "ovfork": ("ureg.c", "k = q->u_curov;", "k = 0;"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),

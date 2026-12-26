@@ -123,6 +123,12 @@ register unsigned ident;
 		break;
 
 	case 6+USER: /* sys call */
+#ifdef EM1024
+		if ((ident & 0377) == 0200) {	/* plan 68 M4: sc #80H, switch the overlay (text.c); r0 only */
+			ovsw();
+			goto out;
+		}
+#endif
 		u.u_error = 0;
 		ps &= ~EBIT;
 		a = pc;
