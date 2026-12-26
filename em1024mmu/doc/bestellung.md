@@ -42,7 +42,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 60 | 51 | 33 Ω Metallschicht | METALL 33,0 | 0,08 | 4,80 | C |
 | 30 | 24 | 1,5 k | METALL 1,50K | 0,08 | 2,40 | C |
 | 10 | 3 | 2,7 k | METALL 2,70K | 0,08 | 0,80 | C |
-| 10 | 3 | 1 k | METALL 1,00K | 0,08 | 0,80 | C |
+| 10 | 9 | 1 k | METALL 1,00K | 0,08 | 0,80 | C |
 | 10 | 3 | 5,6 k | METALL 5,60K | 0,08 | 0,80 | C |
 | 10 | 6 | 10 k | METALL 10,0K | 0,08 | 0,80 | C |
 | 10 | 6 | 22 k | METALL 22,0K | 0,08 | 0,80 | C |

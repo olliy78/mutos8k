@@ -240,32 +240,6 @@
     "1": "+5V",
     "2": "GND"
    }
-  },
-  "R1": {
-   "value": "1k",
-   "footprint": "Resistor_SMD:R_0805_2012Metric",
-   "at": [
-    26.5,
-    11.5
-   ],
-   "turn": 0,
-   "nets": {
-    "1": "PD3",
-    "2": "GND"
-   }
-  },
-  "R2": {
-   "value": "1k",
-   "footprint": "Resistor_SMD:R_0805_2012Metric",
-   "at": [
-    26.5,
-    13.7
-   ],
-   "turn": 0,
-   "nets": {
-    "1": "PD4",
-    "2": "GND"
-   }
   }
  }
 }

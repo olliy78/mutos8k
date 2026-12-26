@@ -186,7 +186,7 @@ def baue(best, fpdir, luftlinien=False, oval=False, caps=False, gnd=0.6):
         for name, f in muster.items():
             ovale_augen(f, name)
     for r, p in schaltung.parts.items():
-        f = muster[p.fp].Duplicate().Cast()          # Duplicate gives new UUIDs; with equal ones KiCad reports the wrong part
+        f = muster[p.fp].Duplicate(False).Cast()          # Duplicate gives new UUIDs; with equal ones KiCad reports the wrong part
         f.SetReference(r)
         f.SetValue(p.value)
         x, y, deg = best["parts"][r]

@@ -6,6 +6,9 @@
   verlegen.py versorgung BOARD DIR NAME [--netze]
         wide supply tracks, +5 V mesh, wire bridges, stitched ground planes, silkscreen -> DIR/NAME-v.kicad_pcb
         --netze: first put the nets of the circuit on pads without a net and connect them
+  verlegen.py aendern BASE FINISHED PLACEMENT.json FPDIR DIR NAME [--zeit S] [--sperre X0,Y0,X1,Y1]...
+        change the circuit of a routed board: put in new parts and nets, move the tracks in the way, build the supply again
+        BASE = em1024.kicad_pcb, FINISHED = em1024_versorgung.kicad_pcb    -> DIR/NAME-b (new BASE), DIR/NAME-v (new FINISHED), DIR/NAME.json (lengths)
   verlegen.py pruefen BOARD
         rule check, nets against the circuit, voltage drop and capacitor paths
 
@@ -17,6 +20,7 @@ import collections
 import json
 import os
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -44,7 +48,7 @@ def regeln(pcb, pro):
 
 def drc(pcb):
     out = pcb.with_suffix(".drc.json")
-    subprocess.run([*KICAD, "pcb", "drc", "--format", "json", "-o", str(out), str(pcb)], check=True, capture_output=True, timeout=300)
+    subprocess.run([*KICAD, "pcb", "drc", "--refill-zones", "--format", "json", "-o", str(out), str(pcb)], check=True, capture_output=True, timeout=300)
     d = json.loads(out.read_text())
     kinds = collections.Counter(v["type"] for v in d["violations"] if not v["type"].startswith(("silk", "lib_")))
     print(f"-- rule check {pcb.name}: {len(d['unconnected_items'])} open, {dict(kinds)}", flush=True)
@@ -98,6 +102,53 @@ def versorgung(a):
     pruefe(f("v"))
 
 
+# settings of umlegen.py that run side by side: penalty, history, passes over loose ends
+VERSUCHE = ((20, .3, 2), (30, .3, 2), (12, .3, 2), (8, .5, 2))
+
+
+def aendern(a):
+    """Route on BASE, not on FINISHED: there the ground vias and the widened supply leave no room.  The joints of the wire bridges go in first."""
+    d, n, basis, fertig = pathlib.Path(a.dir), a.name, pathlib.Path(a.basis), pathlib.Path(a.fertig)
+    d.mkdir(parents=True, exist_ok=True)
+
+    def f(k, pro=fertig):
+        p = d / f"{n}-{k}.kicad_pcb"
+        regeln(p, pro.with_suffix(".kicad_pro"))
+        return p
+    schritt("aendern.py", "einsetzen", basis, f("0"), a.placement, a.fpdir)
+    schritt("aendern.py", "bruecken", fertig, f("0"), f("1"))
+    laeufe = []
+    for i, (strafe, haeufung, stummel) in enumerate(VERSUCHE):
+        cmd = [sys.executable, str(HIER / "umlegen.py"), str(f("1")), str(f(f"2{'abcd'[i]}")), f"--strafe={strafe}", f"--haeufung={haeufung}", f"--stummel={stummel}",
+               f"--zeit={a.zeit}", *(f"--sperre={x}" for x in a.sperre)]
+        laeufe.append((f(f"2{'abcd'[i]}"), subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)))
+    gut = []
+    for pcb, p in laeufe:
+        text = p.communicate()[0]
+        pcb.with_suffix(".log").write_text(text)
+        e = re.search(r"^open (\d+) length (\d+) mm", text, re.M)
+        print(f"-- umlegen.py {pcb.name}: {e[0] if e else 'failed'}", flush=True)
+        if e:
+            gut.append((int(e[1]), int(e[2]), pcb))
+    if not gut or min(gut)[0]:
+        sys.exit("no setting closes every connection: more --zeit, other VERSUCHE or another place for the parts")
+    schritt("aendern.py", "stumpf", min(gut)[2], f("3"))
+    schritt("breiten.py", f("3"), f("4"))
+    schritt("gitter.py", f("4"), f("5"), 8)
+    schritt("aendern.py", "massevias", fertig, f("5"), f("6"))
+    schritt("naehen.py", f("6"), f("v"), "pitch=6", "area=2")
+    schritt("aendern.py", "lose", f("v"), drc(f("v"))[0])
+    schritt("druck.py", f("v"), f("v"))
+    schritt("aendern.py", "ohnebruecken", f("0"), f("3"), f("7", basis))
+    schritt("aendern.py", "stumpf", f("7", basis), f("8", basis))
+    schritt("druck.py", f("8", basis), f("b", basis))
+    drc(f("b", basis))
+    schritt("abgleich.py", f("b", basis))
+    schritt("aendern.py", "unterschied", basis, f("b", basis))
+    schritt("laengen.py", f("v"), d / f"{n}.json")
+    return pruefe(f("v"))
+
+
 def pruefe(pcb):
     _, kinds, open_ = drc(pcb)
     bad = schritt("abgleich.py", pcb, ok=(0, 1))
@@ -117,9 +168,14 @@ def main():
     for x in ("board", "dir", "name"):
         q.add_argument(x)
     q.add_argument("--netze", action="store_true")
+    q = s.add_parser("aendern")
+    for x in ("basis", "fertig", "placement", "fpdir", "dir", "name"):
+        q.add_argument(x)
+    q.add_argument("--zeit", type=int, default=120, help="seconds for each search; more on a busy machine")
+    q.add_argument("--sperre", action="append", default=[], help="rectangle in mm without new tracks")
     s.add_parser("pruefen").add_argument("board")
     a = p.parse_args()
-    return pruefe(pathlib.Path(a.board)) if a.cmd == "pruefen" else {"platine": platine, "versorgung": versorgung}[a.cmd](a)
+    return pruefe(pathlib.Path(a.board)) if a.cmd == "pruefen" else {"platine": platine, "versorgung": versorgung, "aendern": aendern}[a.cmd](a)
 
 
 if __name__ == "__main__":

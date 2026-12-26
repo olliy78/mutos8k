@@ -91,14 +91,36 @@ def test_heile_karte_besteht(tmp_path, args, kw):
     assert "FEHLER" not in s, s
 
 
-def _mit_zufall(monkeypatch, saat):
+def _mit_option(monkeypatch, *option):
+    """Further options for the debugger, e.g. "--em-mhz", "8"."""
     run = cpa.subprocess.run
 
-    def mit_zufall(args, *a, **k):
+    def mit_option(args, *a, **k):
         if os.path.basename(args[0]) == "k1520dbg":
-            args = [args[0], "--em-zufall", str(saat)] + list(args[1:])
+            args = [args[0], *option] + list(args[1:])
         return run(args, *a, **k)
-    monkeypatch.setattr(cpa.subprocess, "run", mit_zufall)
+    monkeypatch.setattr(cpa.subprocess, "run", mit_option)
+
+
+def _mit_zufall(monkeypatch, saat):
+    _mit_option(monkeypatch, "--em-zufall", str(saat))
+
+
+@pytest.fixture(autouse=True)
+def _takt(monkeypatch):
+    """EMTEST_MHZ=8 runs the guest tests of this file with a faster U8001 (em1024mmu/doc/takt8.md)."""
+    if os.environ.get("EMTEST_MHZ"):
+        _mit_option(monkeypatch, "--em-mhz", os.environ["EMTEST_MHZ"])
+
+
+@gast
+@pytest.mark.parametrize("mhz", ["7", "8"])
+def test_heile_karte_mit_schnellerem_u8001(tmp_path, monkeypatch, mhz):
+    _gast()
+    monkeypatch.delenv("EMTEST_MHZ", raising=False)
+    _mit_option(monkeypatch, "--em-mhz", mhz)
+    s, _ = _lauf(tmp_path, "VOLL A /N /S", gide=True)
+    assert "ALLE Stufen bestanden, Variante VOLL" in s and "FEHLER" not in s, s
 
 
 @gast

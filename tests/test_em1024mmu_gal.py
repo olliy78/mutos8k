@@ -85,7 +85,7 @@ def test_variant_ignores_missing_signals(variant, name):
         if variant == "em256" and name == "iodec" and sum(v[g.pin[f"AB{i}"]] << i for i in range(8)) == 0xB0:
             # nothing selected; the enable of NRDY reads the level at the pin CARDIO, here a random one
             want = {p: x if g.pins[p - 1] == "NRDY" else (g.pins[p - 1] != "CARDIO", True) for p, x in want.items()}
-        if variant == "voll4m" and name == "mapctl" and not v[g.pin["MAPACT"]] and not v[g.pin["WIN"]]:
+        if variant == "voll4m" and name == "mapctl" and not v[g.pin["MAPACT"]] and not (v[g.pin["WIN"]] and v[g.pin["MEMC"]]):
             want[g.pin["NOEPRO"]] = (True, True)       # the only difference: table silent outside mapped cycles
         assert g.comb(v, reg) == want and full.clock({**v, **fixed}, reg) == g.clock(v, reg)
         got = j.comb(v, reg)
@@ -192,8 +192,10 @@ def test_u8001_cycles(reg, rw):
             seg = sn & 15
         if win:
             seg = sn & 15
-        assert v["WIN"] == win and v["MAPACT"] == act
-        assert sum(v[f"SG{i}"] << i for i in range(4)) == seg
+        # WIN and SG open with /AS alone (8 MHz): outside memory cycles they may be anything, MAPCTL gates WIN with MEMC
+        assert (v["WIN"] and mem) == win and v["MAPACT"] == act
+        if mem:
+            assert sum(v[f"SG{i}"] << i for i in range(4)) == seg
         if win or act:
             assert v["IDX8"] == (bool(la11) if win else instr)
         bad = not pv or (not rw and not pw)

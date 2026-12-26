@@ -38,8 +38,8 @@ class Tabelle:
 
         self.gruppen, self.bus = gruppen("GRUPPEN"), gruppen("BUS")
         self.teile = {r: self.gruppen[int(i)] for r, i in re.findall(r'\{"(\w+)", &GRUPPEN\[(\d+)\]\}', feld("TEILE_" + name))}
-        self.netze = [(int(a), int(b)) for a, b in re.findall(r"\{(\d+), (\d+)\},  //", feld("NETZE_" + name))]
-        m = re.search(r"TABELLE_%s = \{TEILE_%s, (\d+), BUS, (\d+), NETZE_%s, ANZAHL_NETZE, (\d+)\};" % (name, name, name), text)
+        self.netze = [(int(a), int(b)) for a, b in re.findall(r"\{(\d+), (\d+)\},  //", feld("NETZE_" + name + "_D4"))]
+        m = re.search(r"TABELLE_%s = \{TEILE_%s, (\d+), BUS, (\d+), NETZE_%s_D4, ANZAHL_NETZE, (\d+)\};" % (name, name, name), text)
         assert (int(m[1]), int(m[2])) == (len(self.teile), len(self.bus))
         self.ns_je_pf = int(m[3])
 
@@ -73,7 +73,7 @@ def test_every_chip_and_bus_group_has_its_values(modell):
 def test_the_parts_with_clock_or_latch_have_a_minimum_pulse_width(modell):
     t = modell[0]
     for key, _, werte in t.gruppen:
-        assert ("tw" in werte) == (key.startswith(("ATF", "74ACT74", "74ACT573")) or key in
+        assert ("tw" in werte) == (key.startswith(("ATF", "74ACT74", "74ACT573", "74ACT574")) or key in
                                    ("74HCT573", "74HCT574", "74HCT273", "74HCT646")), key
         assert ("twr" in werte) == (key.startswith("ATF") or key in ("74ACT74", "74HCT273")), key
 

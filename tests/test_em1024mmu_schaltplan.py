@@ -37,8 +37,8 @@ class Conflict(Exception):
 class Sim:
     pio_control = False         # True: control words set up port B; False: the first data write makes it an output
 
-    def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=(), ram4m=False):
-        """ohne = parts not fitted; draehte = [(part, pin, pin)] wires in their sockets; ram4m = the 4 MB RAM board, variante says which GALs"""
+    def __init__(self, board=None, mode="mode", mdi_crossed=False, ram128=False, jp301=None, variante="voll", ohne=(), draehte=(), ram4m=False, takt8=False):
+        """ohne = parts not fitted; draehte = [(part, pin, pin)] wires in their sockets; ram4m = the 4 MB RAM board, variante says which GALs; takt8 = JP401 on 8 MHz"""
         self.ram4m = ram4m
         self.ram128 = ram128                                     # AS6C1008 in the RAM sockets: pin 1 (A18) open, pin 30 (A17) = CE2
         self.b = board or netzliste.bau()
@@ -76,8 +76,7 @@ class Sim:
                 for a, c in (("1", "2"), ("2", "1")):
                     if q.nets[a] in (netzliste.VCC, netzliste.GND):
                         self.weak[q.nets[c]] = q.nets[a] == netzliste.VCC
-        if ram4m:                                                # the two pull-downs on the RAM board
-            self.weak.update(PD3=False, PD4=False)
+        self.folger = [(a, c) for _, a, c, _ in platine.folger(self.b)]      # R303, R304: the level of an output behind a resistor
         for name in ("RDY", "MEMDI", "INT"):                     # open collector lines: pull-ups in the computer
             if self.b.parts["X1"].nets[X1[name]]:
                 self.weak[self.b.parts["X1"].nets[X1[name]]] = True
@@ -88,6 +87,8 @@ class Sim:
         wires += [(q.nets["2"], q.nets["1" if (jp301 or ("2-3" if ram128 else "1-2")) == "1-2" else "3"])]      # the supply keeps its name
         jp = next(q for q in self.b.parts.values() if q.typ.name == "JP2x2")
         wires += [(jp.nets["1"], jp.nets["3" if mdi_crossed else "2"]), (jp.nets["2" if mdi_crossed else "3"], jp.nets["4"])]
+        q = self.b.parts["JP401"]                                # clock of the U8001: both caps on one side
+        wires += [(q.nets[x], q.nets[y]) for x, y in (("35", "46") if takt8 else ("13", "24"))]
         wires += bruecken
         root = {}
 
@@ -99,6 +100,7 @@ class Sim:
             root[find(a)] = find(c)
         self.net = {k: find(n) for k, n in self.net.items()}
         self.weak = {find(k): w for k, w in self.weak.items()}
+        self.folger = [(find(a), find(c)) for a, c in self.folger]
         self.find = find
         self.v = {find(n): w for n, w in self.v.items()}
         self.ide = {}
@@ -239,6 +241,7 @@ class Sim:
             if n:
                 strong.setdefault(n, []).append((lv, f"{r}.{p}"))
         new = {n: self.weak.get(n, old) for n, old in self.v.items()}      # bus keeper where nothing pulls
+        new.update({c: self.v[a] for a, c in self.folger})
         new[netzliste.VCC], new[netzliste.GND] = True, False
         self.busy = []
         for n, d in strong.items():
@@ -472,14 +475,15 @@ RESISTORS = [("33", "CLKQ", "CLK"), ("1k", "+5V", "IORDY"), ("5k6", "DMARQ", "GN
              *[("33", f"IDB{i}", f"IDED{i}") for i in range(16)],
              *[("1k5", "+5V", "LED_" + n) for n in ("5V", "8BIT", "RUN", "INT", "SEGT", "HDD")], ("2k7", "+5V", "LED_RAMEIN"),
              ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU"), ("470", "+5V", "LED_CASE"),
-             ("22k", "SG0P", "GND"), ("22k", "SG1P", "GND")]
+             ("22k", "SG0P", "GND"), ("22k", "SG1P", "GND"), ("1k", "SG4P", "PD3"), ("1k", "SG5P", "PD4")]
 PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS NDS NMREQ16 RW NWAIT16 NSEGT NMDI NIODI".split()
          + [f"BD{i}" for i in range(16)],
          ("10k", "GND"): "INT16 NS TREN LA0 LA12 LA13 LA14 LA15".split(), ("4k7", "+5V"): [f"KD{i}" for i in range(8)]}
 DIODES = [("GND", "LED_5V"), ("M8LED", "LED_8BIT"), ("NRAMEN", "LED_RAMEIN"), ("GND", "LED_TEST"), ("NLEDRUN", "LED_RUN"), ("NVIREQ", "LED_INT"),
           ("GND", "LED_MMU"), ("NSEGT", "LED_SEGT"), ("NDASP", "LED_HDD"), ("VRTC", "+5V"), ("VRTC", "VBAT")]          # (cathode, anode)
 JUMPERS = [("X1_NIEI", "NIEI", "X2_NIEI1"), ("X1_NIEO", "NIEO", "X2_NIEO1"), ("X1_NIEI", "X1_NIEO"), ("X2_NIEI1", "X2_NIEO1"), ("X1_NBAI", "X1_NBAO"),
-           ("MA18", "RA17", "+5V"), ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20")]
+           ("MA18", "RA17", "+5V"), ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20"),
+           ("CLK4", "DIVB", "CLKQ", "NCLK", "OSC8", "DIVA")]
 
 
 def _of(b, *types):
@@ -511,7 +515,7 @@ def test_passive_parts():
         pulls.setdefault((p.value, common), []).extend(rest)
     assert {k: sorted(v) for k, v in pulls.items()} == {k: sorted(v) for k, v in PULLS.items()}
     assert sorted(_nets(p) for p in _of(b, "D", "LED")) == sorted(DIODES)
-    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP3S", "JP2x2")) == sorted(JUMPERS)
+    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP3S", "JP2x2", "JP2x3")) == sorted(JUMPERS)
     assert [_nets(p) for p in _of(b, "BAT")] == [("VBAT", "GND")]
     assert sorted((p.value, *_nets(p)) for p in _of(b, "TP")) == [("+5V", "+5V"), ("CLK", "CLK"), ("GND", "GND"), ("GND", "GND"), ("NRST", "NRST")]
 
@@ -799,6 +803,24 @@ def test_single_step_counter(s):
     assert s.cpu(CPU["NVI"])
 
 
+@pytest.mark.parametrize("takt8, teiler", [(False, 4), (True, 2)])
+def test_clock_jumper(takt8, teiler):
+    """JP401: oscillator / 4 or / 2, and U509 always gets the inverted clock of the same divider stage."""
+    s = Sim(takt8=takt8)
+    osc = next(r for r, q in s.b.parts.items() if q.typ.name == "OSC14")
+    folge = []
+    for _ in range(16):
+        s.drive(osc, {"8": 1})
+        s.settle()
+        folge.append(s.cpu(CPU["CLK"]))
+        assert s.pin("U509", 3) == s.pin("U509", 11) == (not folge[-1]) and s.pin("U404", 3) == folge[-1]
+        s.drive(osc, {"8": 0})
+        s.settle()
+        assert s.cpu(CPU["CLK"]) == folge[-1]
+    h = teiler // 2
+    assert all(folge[i] != folge[i + h] for i in range(16 - h)) and sum(a != b for a, b in zip(folge, folge[1:])) in (16 // h - 1, 16 // h)
+
+
 def test_mode_switch(s):
     assert s.inp(0xA8) & 0x40
     s.start16()
@@ -958,6 +980,42 @@ def test_4m_unmapped_cycles_stay_in_the_first_megabyte(variante):
         assert s.peek(a) == 0x55
     high += [a for r in ("U302", "U303") for a in s.st[r] if a >> 19]
     assert bool(high) == (variante == "voll"), high
+
+
+def test_4m_the_u880_reaches_every_megabyte():
+    """Port B0H bits 3 and 4 are MA20 and MA21 of the U880 window.  Every megabyte is its own memory, the frames are those of the mapper, and
+    the U8001 does not see the two bits: its table drives the wires against the resistors."""
+    s = ram4m_card("voll4m")
+
+    def fenster(mb, seg, adr):
+        a = window(s, seg, adr)
+        s.out(0xB0, seg >> 2 | mb << 3)
+        return a
+    orte = [(mb, seg, adr) for mb in range(4) for seg, adr in ((0, 0x1246), (6, 0x7247), (15, 0xF246))]
+    for i, o in enumerate(orte):
+        s.poke(fenster(*o), 0x31 + 7 * i)
+        assert not s.busy
+    for i, o in enumerate(orte):
+        assert s.peek(fenster(*o)) == 0x31 + 7 * i, o
+    for bits in (0x00, 0x18):                                    # whatever the U880 left in the latch
+        s.out(0xB0, bits)
+        s.start16()
+        s.z(2, 0, 0x80, 0x00E0, mreq=False)
+        s.mapreg(0)
+        for i, (mb, seg, adr) in enumerate(orte):
+            s.z(8, 0x43, i << 12, (seg << 4 | adr >> 12) << 8 | mb << 3 | 3)
+        s.mapreg(0x50)
+        for i, (mb, seg, adr) in enumerate(orte):
+            got = s.z(8, 3, i << 12 | adr & 0xFFF, byte=True)
+            assert (got if adr & 1 else got >> 8) & 0xFF == 0x31 + 7 * i, (bits, mb, seg)
+            assert not s.busy
+        s.mapreg(0)
+        s.stop16()
+    s.out(0xB0, 0x1B)
+    assert s.inp(0xB0) == 0xFF                                   # bits 3 and 4 cannot be read back: 3 is /SEGT, 4 nobody drives
+    s.u880(RESET=0)
+    s.u880(RESET=1)
+    assert not s.v["SG4P"] and not s.v["SG5P"]
 
 
 def test_fault_word(s):

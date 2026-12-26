@@ -1,15 +1,16 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-25.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-26.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 
 Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
 
-* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 59 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
+* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 65 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
-* Zeitterme in den GALs (`[Z1]` bis `[Z8]`), Gründe und Zahlen: `gal_zeitterme.md`.
+* Zeitterme in den GALs (`[Z1]` bis `[Z9]`), Gründe und Zahlen: `gal_zeitterme.md`.
+* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in sieben Fassungen und eine schnellere CPU, umgeschaltet mit JP401; gerechnet und simuliert, knapp; 10 MHz geht nicht.  An Hardware ungeprüft.  `takt8.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
@@ -43,7 +44,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 1. **JP109:** `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen, erst danach stecken (Handbuch und Schaltplan widersprechen sich).
 2. **X4:** Mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt.  F602 (+12 V) bis dahin nicht einsetzen.
 3. **W403:** Ein Lötauge liegt zwischen den Beinen von C720; Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
-4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 93 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
+4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 98 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
@@ -54,6 +55,24 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 **Uhr:** Beim Lesen von D5H sind die oberen vier Bits auf der Karte offen, der Emulator liefert dort 0.  Immer mit `0FH` maskieren (`mutos_io` von MUTOS-plus und das CP/A-BIOS tun es).
 
 Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt 8.  Im Emulator entwickelbar, unabhängig von der Platine.
+
+### Offen: 4 MB und 8 MHz im Kernel und in EMTEST (Inhaber, 2026-12-26)
+
+Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht.  **Voraussetzung für 4 MB:** die Karte `EM` im Emulator bekommt 4 MB (a5120emu, `doc/open_points.md` 5.1); bisher kennt sie nur das Netzmodell.
+
+**Kernel von MUTOS-plus, `--ziel em1024`:**
+
+* **4 MB:** `startup` in `mutos-plus/kernel/c/machdep.c` gibt fest die Segmente 1 bis `NSLOT`-1 frei, ohne die Größe zu messen.  Seitennummern brauchen 10 statt 8 Bit: Bit 8 und 9 stehen in Bit 3 und 4 des **Schutzbytes**, nicht im Rahmenbyte.
+  Betroffen ist alles, was Rahmen in die Tabelle schreibt, kopiert oder löscht, und die Programme, die Speichergrößen lesen (`ps`, `pstat`).  Die Größe der Karte muss der Kernel selbst feststellen: mit 1 MB haben die beiden Bits keine Wirkung, der Speicher spiegelt.
+* **`mutos_io` (U880-Seite):** Port B0H Bit 3 und 4 mitführen, sobald ein Puffer oberhalb von 1 MB liegen darf; sonst muss der Kernel solche Puffer im untersten Megabyte halten.
+* **8 MHz:** *simuliert* laufen MUTOS und die K0-Arbeitstests unverändert.  Zu prüfen sind Stellen, die von der Befehlszeit abhängen, bekannt ist der `INT16`-Impuls (halb so lang, 5,8 PIO-Takte; der Emulator prüft die Mindestbreite nicht).
+* Tests: Stufen 1 bis 3 der Regression (Plan 60) auch mit 4 MB und mit 8 MHz; ein Kernel für 1 MB und 4 MB.
+* Reihenfolge: nach Plan 68 (Prozessspeicher), der dieselben Stellen gerade umbaut.
+
+**EMTEST:**
+
+* **4 MB:** Speicherprüfung über alle vier Megabytes, vom U880 über B0H Bit 3 und 4 und vom U8001 über den Mapper; Spiegelung bei 1 MB erkennen und die gefundene Größe anzeigen; Prüffälle für vertauschte oder fehlende `MA20`, `MA21` (TP301, TP302, R303, R304).
+* **8 MHz:** die Stufe „Takt“ nennt als Sollwert an Pin 35 fest 4 MHz; sie muss beide Stellungen von JP401 kennen.  Sonst läuft EMTEST im Emulator auch mit 8 MHz vollständig (`takt8.md`).
 
 ## E. Aufräumen
 
@@ -82,7 +101,8 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   Dabei berichtigt: die Python-Simulation der Platine (`tests/test_em1024mmu_schaltplan.py`) trieb Port B schon vor der Programmierung der PIO, jetzt entscheiden dort die Widerstände.
 * **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
 * **RAM-Größe:** Lötbrücke JP301, 2 x 512K (Auslieferung) oder 2 x 128K; Pin 1 und 30 von U302/U303 deshalb nicht mehr tauschen.
-* **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.  Emulator, Kernel und EMTEST kennen 4 MB noch nicht.
+* **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 und zwei Widerstände (R303, R304) auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.
+  Der U880 erreicht über Port B0H Bit 3 und 4 alle vier Megabytes (2026-12-26).  Emulator, Kernel und EMTEST kennen 4 MB noch nicht: offener Punkt in Abschnitt D.
 * **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
   (Handbuch 6.6.1: BS-PIO A6); das Boot-ROM maskiert den Eingang (`K2526ROM.MAC`, Bitmaske 7FH) und schaltet keinen Interrupt ein, die CP/A-Quellen 890925 sprechen die BS-PIO nicht an.  Die `WAIT`-Bildung hängt nicht daran.
   Folge: TGL 37271/01 2.3.3 verlangt es für E/A-Einheiten, die Karte weicht dort ab wie Rehs GIDE; ein Testprogramm, das E/A-Tore über `RDY` sucht, fände die GIDE nicht.

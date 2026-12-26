@@ -12,15 +12,16 @@
    ["JP108", "/IODI: bus disables I/O", "closed"],
    ["JP109", "X2.A17 MDI:1-2,3-4 MDO:1-3,2-4", "open"],
    ["JP601", "+5V to IDE pin 20, DOM only", "open"]]},
-  {"unter": "X2", "titel": "TEST POINTS, RAM SIZE", "rechts": "", "zeilen": [
+  {"unter": "X2", "titel": "TEST POINTS, RAM SIZE, CPU CLOCK", "rechts": "", "zeilen": [
    ["TP701", "GND", ""],
    ["TP702", "GND", ""],
    ["TP703", "+5V supply", ""],
-   ["TP704", "CLK: U8001 clock, 4 MHz", ""],
+   ["TP704", "CLK: U8001 clock", ""],
    ["TP705", "/RST: bus reset", ""],
    ["TP301", "MA20 for 4 MB RAM board", ""],
    ["TP302", "MA21 for 4 MB RAM board", ""],
-   ["JP301", "1-2: 512Kx8, 2-3: 128Kx8", "1-2"]]}
+   ["JP301", "1-2: 512Kx8, 2-3: 128Kx8", "1-2"],
+   ["JP401", "4MHz:1-3,2-4  8MHz:3-5,4-6", "4 MHz"]]}
  ],
  "namen": {
   "U101": "GAL IOdec", "U102": "GAL Kctl", "U103": "Bus Driver", "U201": "Z80PIO", "U202": "Page Latch", "U203": "Attribute RAM",
@@ -39,8 +40,8 @@
   "F601": "T2A +5V", "F602": "T2A +12V", "X5": "HDD LED",
   "D701": "+5V", "D702": "8-BIT", "D703": "RAM EIN", "D704": "TEST", "D705": "RUN", "D706": "INT", "D707": "MMU", "D708": "SEGT", "D709": "HDD",
   "JP101": "IEI", "JP102": "IEO", "JP103": "IEI-IEO", "JP104": "IEI1-IEO1", "JP105": "BAI-BAO", "JP106": "INT", "JP107": "MEMDI", "JP108": "IODI",
-  "JP109": "MDI/MDO", "JP601": "IDE pin 20", "TP701": "GND", "TP702": "GND", "TP703": "+5V", "TP704": "CLK", "TP705": "/RST", "TP301": "MA20", "TP302": "MA21"
+  "JP109": "MDI/MDO", "JP601": "IDE pin 20", "JP401": "CPU CLOCK", "TP701": "GND", "TP702": "GND", "TP703": "+5V", "TP704": "CLK", "TP705": "/RST", "TP301": "MA20", "TP302": "MA21"
  },
  "vorn": {"JP301": "", "X1": "Systembus", "X2": "Koppelbus", "X4": ""},
- "stifte": {"X4": {"1": "+5V", "2": "GND", "3": "GND", "4": "+12V"}, "X5": {"1": "+", "2": "-"}}
+ "stifte": {"JP401": {"1": "4 MHz", "5": "8 MHz"}, "X4": {"1": "+5V", "2": "GND", "3": "GND", "4": "+12V"}, "X5": {"1": "+", "2": "-"}}
 }
