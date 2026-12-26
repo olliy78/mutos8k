@@ -460,7 +460,13 @@ def bau_befehle():
     for i, f in enumerate(MAKEDATEIEN):
         if i:
             befehle.append(("wechsel", i))
-        befehle.append("(cd /tmp; /mnt/%s -f /mnt/%s) >/tmp/make%d.log 2>&1" % (MAKE, f, i + 1))
+        bau = "/mnt/%s -f /mnt/%s" % (MAKE, f)
+        if ZIEL == "em1024" and f == MAKEDATEIEN[-1]:
+            # plan 68 M3b: objects, lk and kernel file together do not fit on drive A any more.  The objects are emptied after
+            # the link (no rm on the PATH of this session); vmake would then link again, so the rule of mutos_1216 is run here
+            regel = re.search(r"(?m)^mutos_1216: lk\n\t(.*)$", open(pfade.ort("kernel", "plus", f), encoding="ascii").read()).group(1)
+            bau += " lk; for i in *.o; do cat /dev/null >$i; done; " + regel      # the V7 sh does not redirect ":"
+        befehle.append("(cd /tmp; %s) >/tmp/make%d.log 2>&1" % (bau, i + 1))
     return befehle + ["ls -l /tmp >/tmp/ls.log 2>&1"]
 
 

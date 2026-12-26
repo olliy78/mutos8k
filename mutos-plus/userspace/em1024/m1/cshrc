@@ -1,0 +1,3 @@
+# example $HOME/.cshrc for the csh of m1erg1 (M1 set by etc/profile)
+set path=($M1/bin /bin /usr/bin /etc .)
+set shell=$M1/bin/csh
