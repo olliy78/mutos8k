@@ -195,10 +195,28 @@ sendsig(p, n)
 sigret()
 {
 	register sp;
+#ifdef EM1024
+	int frame[3];	/* FCW, segment, PC */
+
+	/*
+	 * plan 68 M4a: the frame is user data (any program may issue sc #0).  An odd stack pointer, a frame running over FFFF
+	 * or one that cannot be read is SIGSEG; only the condition flags and the PC offset are taken from it.
+	 */
+	sp = u.u_ar0[8];
+	if ((sp & 1) || (unsigned)sp > 0xFFF8 || copyin((caddr_t)(sp+2), (caddr_t)frame, 6)) {
+		psignal(u.u_procp, SIGSEG);
+		return;
+	}
+	u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[0] & FCWFLAG);
+	u.u_ar0[11] = USEG;
+	u.u_ar0[12] = frame[2] & ~1;
+	u.u_ar0[8] = sp + 8;
+#else
 
 	sp = u.u_ar0[8];
 	u.u_ar0[12] = fuword(sp+6);
 	u.u_ar0[11] = fuword(sp+4);
 	u.u_ar0[10] = fuword(sp+2);
 	u.u_ar0[8] = sp + 8;
+#endif
 }

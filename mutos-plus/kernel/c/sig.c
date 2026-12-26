@@ -452,6 +452,20 @@ procxmt()
 		/* the floating point save area (V7: u_fps .. u_fpregs[6]); MUTOS: u_fparea, 0x90 bytes */
 		if (p >= (int *)u.u_fparea && p < (int *)&u.u_fparea[0x90])
 			goto ok;
+#ifdef EM1024
+		/*
+		 * plan 68 M4a: the registers of the user by name: r0..r7 and SP (ar0[0..8]), r8..r14 (saved by csv of trap(),
+		 * ar0[-10..-4]), PC (ar0[12]) and the FCW (ar0[10], flags only).  Not the segment word, the mapper context or
+		 * anything else.  (The loop over regloc[] below reads 8 bytes beyond its 8 entries, max_proc and the start of
+		 * icode: it gave access to kernel addresses, and to other frame words depending on the value of max_proc.)
+		 */
+		if (p >= &u.u_ar0[-10] && p <= &u.u_ar0[-4] || p >= &u.u_ar0[0] && p <= &u.u_ar0[8] || p == &u.u_ar0[12])
+			goto ok;
+		if (p == &u.u_ar0[10]) {
+			ipc.ip_data = USERFCW | (u.u_ar0[10] & STEPBIT) | (ipc.ip_data & FCWFLAG);
+			goto ok;
+		}
+#else
 		/* MUTOS (Z8001): 16 registers via regloc[], status word at u_ar0[10] (V7: 8 registers, RPS) */
 		for (i=0; i<16; i++)
 			if (p == &u.u_ar0[regloc[i]])
@@ -461,6 +475,7 @@ procxmt()
 			ipc.ip_data |= 0x1000;
 			goto ok;
 		}
+#endif
 		goto error;
 
 	ok:
