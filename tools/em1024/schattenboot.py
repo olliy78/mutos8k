@@ -52,7 +52,7 @@ def main():
     ap.add_argument("--ohne", action="store_true", help="without the shadow")
     ap.add_argument("--mhz", choices=("4", "7", "8"), default="4", help="clock of the U8001")
     ap.add_argument("--zeit", help="options of --em-schatten=")
-    ap.add_argument("--bestueckung", choices=("voll", "em256"), help="of the net model; default em256 with --em em256")
+    ap.add_argument("--bestueckung", choices=("voll", "voll4m", "em256"), help="of the net model; default em256 with --em em256")
     ap.add_argument("--bis", choices=("ready", "login", "shell"), default="shell")
     ap.add_argument("--log", type=pathlib.Path)
     a = ap.parse_args()
@@ -74,7 +74,7 @@ def main():
             befehl += ["--em-mhz", a.mhz]
         if not a.ohne:
             art = a.bestueckung or ("em256" if a.em == "em256" else "voll")
-            angaben = [x for x in ("bestueckung=em256" if art == "em256" else None, a.zeit, f"mhz={a.mhz}" if a.zeit and a.mhz != "4" else None) if x]
+            angaben = [x for x in (f"bestueckung={art}" if art != "voll" else None, a.zeit, f"mhz={a.mhz}" if a.zeit and a.mhz != "4" else None) if x]
             befehl.append("--em-schatten=" + ",".join(angaben) if angaben else "--em-schatten")
         r = subprocess.run([*befehl, os.path.join(tmp, "boot.hfe"), "-x", datei], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, errors="replace")

@@ -74,9 +74,6 @@ def schaltung_pruefen(d):
             ist = [n.get(k) for k, nm in RAM.items() if re.fullmatch(art + r"\d+", nm)]
             if sorted(map(str, ist)) != sorted(soll):
                 fehler.append(f"{ref}: {art} pins carry {sorted(set(map(str, ist)) ^ set(soll))}")
-    for ref, net in (("R1", "PD3"), ("R2", "PD4")):
-        if set(teile[ref]["nets"].values()) != {net, "GND"}:
-            fehler.append(f"{ref}: not a pull-down of {net}")
     return fehler
 
 
@@ -120,7 +117,7 @@ def seiten(ref, p):
     return [(k, k) for k in h], [(k, k) for k in reversed(ks) if k not in h]
 
 
-PLATZ = {"X1": (9, 10), "X2": (9, 32), "X3": (9, 43), "X4": (9, 47), "U1": (33, 10), "U2": (57, 10), "R1": (33, 43), "R2": (33, 47), "C1": (57, 43), "C2": (57, 47)}
+PLATZ = {"X1": (9, 10), "X2": (9, 32), "X3": (9, 43), "X4": (9, 47), "U1": (33, 10), "U2": (57, 10), "C1": (57, 43), "C2": (57, 47)}
 
 
 def blatt(d):
@@ -151,7 +148,7 @@ def blatt(d):
                 else:
                     teile.append(f'(global_label "{n}" (shape passive) (at {f(px)} {f(py)} {180 if s < 0 else 0}) {eff("right" if s < 0 else "left")} (uuid "{uid(ref, k)}"))')
     text = ("4 MB RAM board of the EM1024: sits on the sockets of U302 and U303 (X1, X2), X3 and X4 go to TP301 and TP302.\\n"
-            "GAL MAPCTL of the version voll4m, JP301 on 1-2.  R1, R2: MA20 and MA21 are L outside mapped cycles.  See doc/ram4m.md")
+            "GAL MAPCTL of the version voll4m, JP301 on 1-2.  R303, R304 of the main board set MA20 and MA21 outside mapped cycles.  See doc/ram4m.md")
     return (f'(kicad_sch (version 20250114) (generator "ram4m") (generator_version "9.0") (uuid "{uid("blatt")}") (paper "A3")\n'
             f'(title_block (title "EM1024/MMU: 4 MB RAM board") (date "2026-12-25") (rev "1"))\n(lib_symbols\n' + "\n".join(lib) + ")\n" + "\n".join(teile)
             + f'\n(text "{text}" (exclude_from_sim no) (at 20 145 0) {eff("left")} (uuid "{uid("text")}"))\n(sheet_instances (path "/" (page "1")))\n(embedded_fonts no))\n')

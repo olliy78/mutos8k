@@ -94,7 +94,7 @@ def test_timing_of_the_em256_with_wires_in_two_sockets(ram):
     em = {e.id: e for e in laufzeit.rechne(leitungen=mm, variante="em256", ram=ram)}
     assert not [i for i, e in em.items() if e.reserve < 0]
     assert set(em) - set(full) == {"Z-SG-OE", "Z-SG-HOLD"}
-    assert set(full) - set(em) == {i for i in full if i.startswith(("Z-TAB", "I-"))} | {"Z-RD-MAP", "Z-VIOL", "Z-VIOL-E", "Z-SEGT", "Z-FAULT",
+    assert set(full) - set(em) == {i for i in full if i.startswith(("Z-TAB", "I-"))} | {"Z-RD-MAP", "Z-VIOL", "Z-VIOL-E", "Z-VIOL-H", "Z-SEGT", "Z-FAULT",
                                                                                        "Z-SPW", "Z-OVL-TAB"}
     assert all(em[i].reserve >= full[i] for i in ("Z-RD", "Z-RD-DS", "Z-WR-ADR", "Z-PROT-CE"))
     assert em["Z-RD"].reserve > full["Z-RD"] + 10

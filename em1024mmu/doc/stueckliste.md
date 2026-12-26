@@ -29,7 +29,7 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 **Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74HCT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
 und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
 
-**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF und 2 x 1 kOhm (SMD 0805) und 44 Stiften, dazu MAPCTL in eigener Fassung: `ram4m.md`.
+**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF (SMD 0805) und 44 Stiften, auf der Hauptplatine R303 und R304, dazu MAPCTL in eigener Fassung: `ram4m.md`.
 
 ## Fassungen (empfohlen: alle)
 
@@ -60,6 +60,7 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Widerstand 1 kOhm (IORDY nach 5 V), 5,6 kOhm (DMARQ nach Masse) | I | je 1 |
 | Widerstand 10 kOhm (IDE D7 nach Masse, `/DMACK` nach 5 V) | I | 2 |
 | Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse), RM 7,62 mm | K | 2 |
+| Widerstand 1 kOhm (`MA20`, `MA21` für den U880), RM 7,62 mm; nur mit 4 MB nötig, schadet sonst nicht | Z | 2 |
 | Widerstand 33 Ohm, Taktleitung | Z | 1 |
 | Schottky-Diode BAT43 o. ä., Umschaltung RTC-Versorgung | I | 2 |
 | Batterie CR2032 mit Halter, bedrahtet, **liegend** (Kartenhöhe) | I | je 1 |
@@ -70,13 +71,14 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Stiftleiste 1 x 2, abgewinkelt, und Widerstand 470 Ohm für die HDD-LED am Gehäuse | I | je 1 |
 | K1520-Steckverbinder 58-polig, X1 Rechnerbus | K | 1 |
 | K1520-Steckverbinder 58-polig, X2 Koppelbus (ohne ihn ist die zweite Interruptkette am Steckplatz unterbrochen) | K | 1 |
+| JP401: Stiftleiste 2 x 3, RM 2,54, und zwei Kurzschlussbrücken (Takt 4 oder 8 MHz) | Z | 1 |
 | Stiftleisten 2,54 mm für Wickelbrücken: `/INT`, Interruptketten, `/MDI`-`/MDO`, `/MEMDI`, `/BAI`-`/BAO`, `/IODI` | K | etwa 30 Stifte |
 | Messstifte: Masse (2), 5 V, CLK, `/RESET` | K, Z | 5 |
 | Leiterplatte 215 x 170 mm, zweilagig | K | 1 |
 | Drahtbrücke W401 auf der Lötseite: Schaltlitze oder Draht 0,5 mm², isoliert, 19 mm (+5 V, U401 Pin 11 nach C721/C746) | Z | 1 |
 | Drahtbrücken W402 und W403, ebenso, 30 und 47 mm (Masse, C702 Pin 2 nach U102 Pin 12 und C720 Pin 2 nach U303 Pin 16) | K | 2 |
 
-**Für 7,37 oder 8 MHz** kommen andere Teile in zehn Fassungen, dazu CPU und Oszillator: Liste in `takt8.md`.
+**Für 7,37 oder 8 MHz** kommen andere Teile in sieben Fassungen, dazu die CPU; der Oszillator bleibt, JP401 schaltet um: Liste in `takt8.md`.
 
 ## Beim Beschaffen beachten
 

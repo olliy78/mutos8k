@@ -86,7 +86,7 @@ vorher nur das Befehlsholen in Segment 0; `SN4`/`SN5` sind nicht verdrahtet): In
 gerades Byte = Abbildungs-SRAM ueber Tabellen-245 auf BD8-15, ungerades = Schutz-SRAM auf BD0-7; Wort = beide.
 
 **U880-Speicherzugriff** (8-Bit-Betrieb, Seite im Attributspeicher freigegeben): AB1..AB13, A14-8, A15-8, SG0P..SG3P ueber 3 x 244 auf MA1..MA19 (Latch und Durchreiche hochohmig),
-`AB0` waehlt H/L, Daten K1520-DB <-> ABT245 <-> BD8-15 bzw. BD0-7.  Zellenformel wie EM1024: `SG3P..SG0P * 64K + (A15-8, A14-8, AB13..0)`.
+`AB0` waehlt H/L, Daten K1520-DB <-> ABT245 <-> BD8-15 bzw. BD0-7.  Zellenformel wie EM1024: `SG3P..SG0P * 64K + (A15-8, A14-8, AB13..0)`; mit 4 MB `SG5P..SG0P * 64K + ...`, `SG4P` und `SG5P` über je 1 kOhm (R303, R304) auf `MA20` und `MA21` (ram4m.md).
 
 **U880-E/A** A8H..AFH, B0H: K1520-DB <-> A11 <-> KD; Register, PIO, Attributspeicher, B0H am KD-Bus.  AB8..15 werden wie im Original nicht dekodiert.
 
@@ -221,12 +221,12 @@ A29CLK   = !/M1 # !/RST                                  ! Takt A29 = M1 v RST (
 
 | FF | D / Takt | /S | /R | Ausgang |
 |---|---|---|---|---|
-| T1, T2 | Teiler :4 vom 16-MHz-Oszillator | -- | -- | CLK U8001 (AC-Pegel bis VCC) |
+| T1, T2 | Teiler :2 und :4 vom 16-MHz-Oszillator | -- | -- | ueber JP401 (4 oder 8 MHz, `takt8.md`): CLK U8001 (AC-Pegel bis VCC) und `NCLK` fuer VT, SEGT |
 | RS | D = RESET16, Takt CLK | -- | -- | RESET16 synchron -> `/RES` U8001, A33 `/MR`, G1, G3 |
 | A29 | D = H, Takt `A29CLK` (G8) | `!RESET16` | `A29R` (G2) | Q = M8 (8-Bit-Betrieb), LED V2 |
 | INT | D = H, Takt `/WR34` (Ende Schreiben ADH) | -- | `/INTCLR` (G1) | `/VI` an U8001 und PIO A3 |
-| VT | D = `VIOLM` (G6), Takt CLK steigend | -- | -- | /Q -> `/S` des SEGT-FF; Q taktet den Fehlerlatch (2 x 574) |
-| SEGT | -- | /Q von VT | `/SEGTCLR` (G1) | /Q -> `/SEGT` U8001 |
+| VT | D = `VIOLM` (G6), Takt CLK fallend (`NCLK`) | -- | -- | Q taktet den Fehlerlatch (2 x 574) |
+| SEGT | D = `VIOLM`, Takt CLK fallend (`NCLK`) | eigenes /Q (haelt sich) | `/SEGTCLR` (G1) | /Q -> `/SEGT` U8001 |
 
 ## 6. Zeitrechnung der kritischen Pfade (2026-12-18)
 
@@ -267,6 +267,8 @@ und steigt erst nach T3 fallend (Nr. 23), ist also nur bei **T2 und T3 steigend*
 `kicad/layout170`); nur `Z-RD-MAP` mit Leitungslaengen 295,6 -> 295,5 ns (Pfad ueber `INSTR`).  `Z-RD-MAP` schliesst das Befehlsholen im Systembetrieb ein (`N/S` ist dort frei).
 *Nachtrag 2026-12-24 (`MAPACT` ohne `INSTR` und `SN0..3`, `/OEBYP` aus `MAPEN`):* `Z-RD-MAP` 301,5 ns, `Z-WR-ADR` 174,8 ns (vorher 165,1), alle anderen der 59 Pruefungen unveraendert, keine negativ.
 *Nachtrag 2026-12-25:* `WIN` und `SG0..3` ohne `MEMC` (`gal_zeitterme.md` Z9): `Z-SN-SU` 2,7 -> 17,0 ns.  Jetzt 65 Pruefungen, darunter der Taktteiler; keine negativ.  U8001 mit 7,37 oder 8 MHz: `takt8.md`.
+*Nachtrag 2026-12-25, zweiter (ersetzt die Loesung oben):* VT und SEGT-FF tasten `VIOLM` beide mit dem **fallenden** CLK ab, in T2 also bei 375 statt 250 ns; SEGT haelt sich ueber `/S`.  Grund und Fehlalarmschutz: `gal_zeitterme.md` Z10.
+`Z-VIOL` 18 -> 121 ns, `Z-SEGT` 160 -> 36 ns (4 MHz, mit Leitungslaengen).  66 Pruefungen, keine negativ.
 
 **Ergebnis:** alle Pfade ohne Wartetakt mit mindestens 55 ns Reserve, sobald die Bausteinwerte an den Datenblaettern bestaetigt sind; einzige Aenderung: SEGT ueber das Abtast-FF VT.
 

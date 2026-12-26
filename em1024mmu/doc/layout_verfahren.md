@@ -197,7 +197,7 @@ Durchkontaktierungen und dünne Masseanbindungen.
 | dünne Masseanbindungen | 18 |
 | größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 12 mV |
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
-| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 93 mm (C712), mit den Drahtbrücken W402 und W403 |
+| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 98 mm (C732), mit den Drahtbrücken W402 und W403 |
 | Signalleitungen | 27,6 m in 309 Netzen, längste `M8` mit 477 mm |
 | Laufzeiten mit echten Längen | 59 Prüfungen, keine negativ; knappste `Z-SN-SU` mit 2,7 ns, dann `K-INTA` mit 5,4 ns |
 

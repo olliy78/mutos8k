@@ -79,8 +79,9 @@ Der Sockel MODE nimmt wahlweise `mode.jed` (Betrieb, mit Einzelbefehlszähler) o
 |---|---|---|
 | 0, 1 | SG2P, SG3P | dito |
 | 2 | `DGO` | `/WAIT`: 0 = steht im Schrittbetrieb |
-| 3 | frei, 0 schreiben | `/SEGT`: 0 = Speicherschutz hat ausgelöst |
-| 4..6 | frei, 0 schreiben | offener Bus |
+| 3 | SG4P = `MA20` des U880 (nur 4 MB, `ram4m.md`); sonst 0 schreiben | `/SEGT`: 0 = Speicherschutz hat ausgelöst, **nicht** Bit 3 des Latches |
+| 4 | SG5P = `MA21` des U880 (nur 4 MB); sonst 0 schreiben | offener Bus |
+| 5, 6 | frei, 0 schreiben | offener Bus |
 | 7 | LED TEST | offener Bus |
 
 Im Ruhezustand liest B0H wie bisher `FCH | Latch`.

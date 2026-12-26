@@ -20,7 +20,7 @@ def test_circuit_schematic_and_board_agree():
 
 @pytest.mark.parametrize("ref, pin, net, text", [
     ("X2", "17", "BD12", "main board U302.17"), ("U1", "6", "NCEH", "/CE"), ("U2", "9", "BD0", "DQ pins"), ("U1", "16", "MA19", "A pins"),
-    ("U2", "40", "GND", "CE2"), ("U1", "7", "GND", "NC"), ("R1", "2", "+5V", "pull-down")])
+    ("U2", "40", "GND", "CE2"), ("U1", "7", "GND", "NC")])
 def test_a_wrong_wire_is_found(ref, pin, net, text):
     d = copy.deepcopy(ram4m.lade())
     d["parts"][ref]["nets"][pin] = net

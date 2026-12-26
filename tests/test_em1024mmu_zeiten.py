@@ -38,8 +38,8 @@ class Tabelle:
 
         self.gruppen, self.bus = gruppen("GRUPPEN"), gruppen("BUS")
         self.teile = {r: self.gruppen[int(i)] for r, i in re.findall(r'\{"(\w+)", &GRUPPEN\[(\d+)\]\}', feld("TEILE_" + name))}
-        self.netze = [(int(a), int(b)) for a, b in re.findall(r"\{(\d+), (\d+)\},  //", feld("NETZE_" + name))]
-        m = re.search(r"TABELLE_%s = \{TEILE_%s, (\d+), BUS, (\d+), NETZE_%s, ANZAHL_NETZE, (\d+)\};" % (name, name, name), text)
+        self.netze = [(int(a), int(b)) for a, b in re.findall(r"\{(\d+), (\d+)\},  //", feld("NETZE_" + name + "_D4"))]
+        m = re.search(r"TABELLE_%s = \{TEILE_%s, (\d+), BUS, (\d+), NETZE_%s_D4, ANZAHL_NETZE, (\d+)\};" % (name, name, name), text)
         assert (int(m[1]), int(m[2])) == (len(self.teile), len(self.bus))
         self.ns_je_pf = int(m[3])
 

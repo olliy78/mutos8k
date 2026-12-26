@@ -29,6 +29,7 @@ Nichts davon ist an Hardware gemessen.  Negative Zahlen: um so viel wird die gef
 | Z6 | GIDE: `NG1`, `NG2` | Schreibdaten zur Platte halten | 3 ns bei geforderten 30 | mindestens 73 ns |
 | Z7 | GIDE: `SAB1` | nicht auf das falsche Byte umschalten | -57,5 ns | keine Verletzung |
 | Z9 | SEGSEL: `WIN`, `SG0..3`; MAPCTL: alle Terme mit `WIN` | Segment-Latch früher öffnen (nötig für 8 MHz) | Reserve 2,7 ns (4 MHz), -2,3 ns (8 MHz) | 17,0 ns (4 MHz), 4,5 ns (8 MHz) |
+| Z10 | MAPCTL: `VIOLA`, `VIOLM` | kein Fehlalarm des Speicherschutzes in T1 | `/MREQ` mindestens 4 ns nach CLK nötig | 1 ns |
 | Z8 | SEGSEL: `NOEBYP` | Durchreiche nicht kurz öffnen | Reserve 165,1 ns (`Z-WR-ADR`) | 174,8 ns |
 
 **Bauform:** fast alle nutzen die Selbsthaltung `/X = <Bedingung> + /Y*/X`: ein laufendes Signal bleibt, bis `Y` beendet ist, ein ruhendes startet dadurch nicht.
@@ -99,6 +100,16 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 * **Folge:** `WIN` kann außerhalb der Speicherzyklen H sein.  Wer `WIN` neu verwendet, muss `MEMC` dazunehmen; ohne `MEMC` in MAPCTL schriebe ein E/A-Zyklus in die Mappertabelle.
 * **Funktion:** in Speicherzyklen unverändert.  Beide GALs werden zusammen gebrannt, eine alte MAPCTL neben einer neuen SEGSEL ist falsch.
 * **Beleg:** R mit Leitungslängen `Z-SN-SU` 2,7 -> 17,0 ns.  N: alle `EmNetz*`-Fälle bei 4, 7,37 und 8 MHz ohne Verletzung, MUTOS siehe `takt8.md`.
+
+## Z10: Schutzentscheidung zweimal durch das GAL (MAPCTL, U502)
+
+* **Problem:** Seit 2026-12-25 tastet U509 `VIOLM` mit dem **fallenden** CLK ab (`NCLK`, über JP401 `DIVB` oder `DIVA`), einen halben Takt später als vorher; bei 8 MHz war die steigende Flanke zu knapp (0,4 ns).
+  Die fallende Flanke gibt es auch in T1.  Dort fällt gerade `/MREQ`, und die neue Adresse ist noch unterwegs: käme die Entscheidung vor der Flanke an, wäre das ein Verstoß, den es nicht gab.
+  `NCLK` und CLK sind zwei Ausgänge desselben Flipflops und dürfen laut Datenblatt um 6,1 ns verschieden schnell sein.
+* **Term:** `VIOLA` ist die Entscheidung, `VIOLM = VIOLA` nur ihre Wiederholung über den Rückführweg: mindestens 2 x 3 statt 3 ns.  Pin 21 (`VIOLA`) hat keine Leitung.  **Die beiden Gleichungen nicht zusammenfassen.**
+* **Schaltung dazu:** U509 Pin 2 = `VIOLM`, Pin 3 und 11 = `NCLK`, Pin 4 (`/S`) = Pin 6 (`/Q`, `NSEGT`): die Anforderung hält sich selbst, bis `NSEGCL` sie löscht.
+* **Rest:** `/MREQ` muss mindestens 1 ns nach CLK fallen (*angenommen*, das Datenbuch nennt nur den Höchstwert).  Das ist kein Messauftrag: ein Ausgang des U8001 mit seiner Buslast schaltet nicht in 1 ns.
+* **Beleg:** R `Z-VIOL-H` 0,2 ns (4 MHz), 0,0 ns (8 MHz).  N: `FruehesMreqGibtFehlalarm` (200 Würfe `ecken`): ohne Mindestzeit 6 bis 8 Fehlalarme, mit 1 ns keiner; auch ohne Mindestzeit keiner, wenn die beiden Ausgänge auf 2 ns gleich schnell sind.
 
 ## Nicht hier: der Zusatzterm für 4 MB
 

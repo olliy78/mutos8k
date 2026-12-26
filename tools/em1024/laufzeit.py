@@ -49,8 +49,9 @@ class Daten:
         self.q, self.parts, self.bus = data["quellen"], data["bauteile"], dict(data["bus"])
         if tempo is not None and str(tempo) not in data.get("tempo", {}):
             raise Error(f"no data for tempo {tempo}")
-        t = data["tempo"][str(tempo)] if tempo is not None else {"teile": {}, "u8001": self.bus["u8001"]}
+        t = data["tempo"][str(tempo)] if tempo is not None else {"teile": {}, "teiler": 4, "u8001": self.bus["u8001"]}
         self.tempo, self.tausch, self.bus["u8001"] = tempo, t["teile"], t["u8001"]      # tausch: {ref: other part type}
+        self.teiler = t["teiler"]                         # position of JP401: clock = oscillator / teiler
         for gruppe in (*self.parts.items(), *((f"bus.{k}", v) for k, v in self.bus.items())):
             for name, w in gruppe[1].items():
                 if w.get("quelle") not in self.q and w.get("quelle") != QUELLE_ANNAHME:
@@ -101,17 +102,18 @@ class Board:
     def __init__(self, daten, board=None, jp109=False, leitungen=None):
         """leitungen = {net: length in mm} of a routed board, None = no layout yet."""
         self.d, self.b = daten, board or netzliste.bau()
-        self.root = platine.vereinige(self.b, jp109)
+        self.root = platine.vereinige(self.b, jp109, daten.teiler)
         self.mm = None if leitungen is None else {}
         for n, x in (leitungen or {}).items():
             if n in self.root:                          # nets joined by a small resistor or a jumper count as one
                 self.mm[self.root[n]] = self.mm.get(self.root[n], 0.0) + x
         self.variante = getattr(self.b, "variante", "voll")
         self.gals = {r: platine.gal_info(n, self.variante) for r, n in self.b.gals.items()}
-        self.last = {}
+        self.last, self.stifte = {}, {}                 # joined net -> number of pins, of them pins of jumpers
         for n, pins in self.b.nets().items():
             r = self.root[n]
             self.last[r] = self.last.get(r, 0) + len(pins)
+            self.stifte[r] = self.stifte.get(r, 0) + sum(self.b.parts[ref].typ.name.startswith("JP") for ref, _ in pins)
         for r, p in self.b.parts.items():                # every part that could switch needs data, used or not
             if p.typ.name not in PASSIV + ("IDE40",) and not p.typ.name.startswith("JP"):
                 daten.teil(p)
@@ -135,9 +137,14 @@ class Board:
             raise Error(f"no net matches {muster!r}")
         return sorted(set(out))
 
+    def pf(self, net):
+        """Load of a net in pF without its driving pin."""
+        s = self.stifte.get(net, 0)
+        n = max(self.last.get(net, 1) - 1 - s, 0)
+        return n * self.d.b("last", "pf_je_pin") + s * self.d.b("last", "pf_je_stift") + self.leiter(net)
+
     def derating(self, net, part):
-        d, n = self.d, max(self.last.get(net, 1) - 1, 0)
-        pf = n * d.b("last", "pf_je_pin") + self.leiter(net)
+        d, pf = self.d, self.pf(net)
         return max(0.0, pf - d.last_pf(part)) * d.b("last", "ns_je_pf") + self.weg(net)
 
     def leiter(self, net):
@@ -160,7 +167,17 @@ class Board:
                 if src == dst or src in fest or dst in fest or src in ("+5V", "GND"):
                     continue
                 adj.setdefault(src, []).append((dst, ref, kind, lo, hi + self.derating(dst, p)))
+        if self.variante == "voll4m":                       # with 1 MB nothing listens to these two nets
+            for ref, src, dst, _ in platine.folger(self.b):
+                adj.setdefault(self.root[src], []).append((self.root[dst], ref, "rc", 0.0, self.rc(ref)))
         return adj
+
+    def rc(self, ref):
+        """ns until a net behind a resistor (platine.folger) is valid: 2.2 RC, from 5 V down to 0.55 V, below VIL of the RAMs.  The driver is
+        behind the resistor, so every pin of the net is load."""
+        _, _, dst, ohm = next(x for x in platine.folger(self.b) if x[0] == ref)
+        n = self.root[dst]
+        return 2.2 * ohm * (self.pf(n) + self.d.b("last", "pf_je_pin")) / 1000 + self.weg(n)
 
     def _part(self, ref, p, fest):
         t = p.typ.name
@@ -417,7 +434,7 @@ def pruefungen(d, board):
         return d.wert(board.b.parts[ref], n, g)
     # Falling CLK edge: half a cycle after the rising one, plus or minus the difference of the two edges of the divider (U403):
     # max - min of the data sheet, the load of the net counted for one of them only (pessimistic, as in the net model)
-    tcc, schiefe = z("tcc"), w("U403", "co", "max") - w("U403", "co", "min") + board.derating(board.net("U403", "2Q"), board.b.parts["U403"])
+    tcc, schiefe = z("tcc"), w("U403", "co", "max") - w("U403", "co", "min") + board.derating(board.net("R401", "1"), board.b.parts["U403"])
     half, spaet = z("tcc") / 2 - schiefe, z("tcc") / 2 + schiefe          # earliest, latest
     if "twchMax" in d.bus["u8001"]:                       # a tempo may demand a measured limit of the high time
         spaet = min(spaet, z("twchMax"))
@@ -478,19 +495,26 @@ def pruefungen(d, board):
       Pfad({"NDS": 0}, ["NWEMAP", "NWEPRO"], add=w("U505", "dh"), text="tDH"),
       Const(z("tdDS_DW") + w("U405", "pd", "min"), "tdDS(DW) + min buffer"), tabwr)
     mreq = lage(adr, NMREQ16=spaet + z("tdC_MRf"))
-    p("Z-VIOL", "protection: VIOLM stable at VT before CLK rising of T2", Pfad(mreq, ["VIOLM"], add=w("U509", "su"), text="tsu"),
-      Const(tcc, "CLK rising of T2"), lage(mapped, NDS=True))
-    p("Z-VIOL-E", "protection: VIOLM gone at VT before CLK rising of the next T1", Pfad({"NMREQ16": 2 * tcc + spaet + z("tdC_MRr")}, ["VIOLM"],
-      add=w("U509", "su"), text="tsu"), Const(3 * tcc, "CLK rising of the next T1"), lage(mapped, NDS=True))
-    p("Z-SEGT", "SEGT: VT and the request flip-flop -> /SEGT before T3 rising", Pfad({"CLK": tcc}, ["NSEGT"]),
+    # both flip-flops of U509 sample with NCLK rising = CLK falling (the other output of the divider stage JP401 selects: same edge, own load)
+    clk, nclk = board.net("R401", "1"), board.net("U509", "1C") if not em256 else None
+    dfrueh = tcc / 2 - schiefe - board.weg(clk)
+    dspaet = tcc / 2 + w("U403", "co", "max") - w("U403", "co", "min") + (0.0 if em256 else board.derating(nclk, board.b.parts["U403"]) + board.weg(nclk))
+    p("Z-VIOL", "protection: VIOLM stable at U509 before NCLK rising in T2", Pfad(mreq, ["VIOLM"], add=w("U509", "su"), text="tsu"),
+      Const(tcc + dfrueh, "CLK falling in T2, earliest"), lage(mapped, NDS=True))
+    p("Z-VIOL-E", "protection: VIOLM gone at VT before NCLK rising in the next T1", Pfad({"NMREQ16": 2 * tcc + spaet + z("tdC_MRr")}, ["VIOLM"],
+      add=w("U509", "su"), text="tsu"), Const(3 * tcc + dfrueh, "CLK falling in the next T1, earliest"), lage(mapped, NDS=True))
+    p("Z-VIOL-H", "protection: no decision of the new cycle at U509 before NCLK rising in T1 (t = 0 at CLK falling)",
+      Const(dspaet - tcc / 2 + w("U509", "h"), "max - min tco of the divider, load, th"),
+      Const(z("tdC_MRfn") + 2 * w("U502", "pd", "min"), "earliest /MREQ (ASSUMED) + min GAL delay, twice (VIOLA, VIOLM)"))
+    p("Z-SEGT", "SEGT: request flip-flop -> /SEGT before T3 rising", Pfad({nclk: tcc + dspaet}, ["NSEGT"]),
       Const(2 * tcc - z("tsSEGT"), "T3 rising - tsSEGT"), lage(mapped, NDS=True))
     p("Z-FAULT", "fault latch: its inputs stable before the edge of VT", Pfad(mreq, ["U510.D*", "U511.D*"], add=w("U510", "su"), text="tsu"),
-      Const(tcc + w("U509", "co", "min"), "CLK rising of T2 + min tco of VT"), lage(mapped, NDS=True))
+      Const(tcc + dfrueh + w("U509", "co", "min"), "CLK falling in T2 + min tco of VT"), lage(mapped, NDS=True))
     p("Z-WAIT", "/WAIT: WAIT flip-flop (CLK rising) -> /WAIT before CLK falling (step mode)", Pfad({"CLK": 0}, ["NWAIT16"]),
       Const(half - z("tsWAIT"), "CLK falling - tsW"), cpu)
-    # clock: ripple divider by 4 of two flip-flops, then the inputs the CPU samples with it
+    # clock: ripple divider of two flip-flops, JP401 takes the first or the second, then the inputs the CPU samples with it
     p("Z-OSC", "clock divider: feedback of the first flip-flop within one period of the oscillator",
-      Pfad({"OSC16": 0}, ["DIVA"], add=w("U403", "su"), text="tsu"), Const(tcc / 4, "period of the oscillator"))
+      Pfad({"OSC16": 0}, ["DIVA"], add=w("U403", "su"), text="tsu"), Const(tcc / d.teiler, "period of the oscillator"))
     p("Z-CLK-W", "clock of the U8001: high and low time, difference of the two edges of the divider",
       Const(schiefe, "max - min tco of the divider, load"),
       Const(tcc / 2 - z("twch"), "half a cycle - shortest TwCh, TwCl"))
@@ -524,8 +548,11 @@ def pruefungen(d, board):
         p("Z-SG-OE", "SEGSEL: status -> MEMC -> output enable -> SG at the pin before /AS closes the latch (t = 0 at /AS rising)",
           Freigabe({"ST*": -z("tdS_AS"), "NS": -z("tdS_AS")}, "MEMC", "U501", sg), Const(0, "/AS rising"),
           lage(cpu, frei=["WIN"], NAS=False))
-        p("Z-SG-HOLD", "SEGSEL: SG0..3 closed before SN0..SN3 become invalid in T2", Pfad({"NAS": spaet + z("tdC_ASr")}, sg),
-          Const(tcc + z("tdC_SNn") + w("U501", "pd", "min"), "tdC(SNn) + min GAL delay"), lage(cpu, frei=["WIN"]))
+        # The output keeps its level here, so the load of its net delays nothing: only the way through the array counts.
+        # (WIN of this variant has no term that sets it, it is always L.)
+        p("Z-SG-HOLD", "SEGSEL: SG0..3 closed before SN0..SN3 become invalid in T2",
+          Const(spaet + z("tdC_ASr") + board.weg(board.net("U401", "/AS")) + w("U501", "pd", "max"), "/AS rising + max GAL delay, output unchanged"),
+          Const(tcc + z("tdC_SNn") + w("U501", "pd", "min"), "tdC(SNn) + min GAL delay"))
     io16 = lage(cpu, SEL16=False, WIN=False, NE245M=True, NE245P=True, MAPACT=False, NDS=False, AS=False)
     p("Z-VI", "interrupt acknowledge: /DS -> vector and status-8", Pfad({"NDS": 0}, ["U401.AD*"]), Const(z("tdDSA_DR"), "tdDSA(DR)"),
       lage(io16, frei=["NDS", "NVIACK", "NRDA36"]))
@@ -601,6 +628,9 @@ def pruefungen(d, board):
     iowr = lage(u8, NM1=True, NMREQ=True, NRD=True, NCSPIO=True)
     p("K-IO-WR", "U880 I/O write: data held over the register clocks (t = 0 at /IORQ, /WR rising)",
       Pfad(hold, ["NWR34", "NWR36", "NWRB0"], add=w("U414", "h"), text="th"), held, lage(iowr, frei=["NIOSTB", "NWR34", "NWR36", "NWRB0"]))
+    if board.variante == "voll4m":
+        p("K-MA20", "U880 write to port B0H: MA20, MA21 valid before /MREQ of the next cycle (t = 0 at /IORQ rising)", Pfad({"NIORQ": 0}, ["PD3", "PD4"]),
+          Const(tc - u("tRDr_f"), "latest /IORQ rising after T3 falling -> T1 falling"), lage(iowr, frei=["NIOSTB", "NWRB0"]))
     p("K-ATT-WR", "U880 attribute write: data held over the end of the SRAM /WE",
       Pfad(hold, ["NWR22"], add=w("U203", "dh"), text="tDH"), held, lage(iowr, frei=["NIOSTB", "NWR22"]))
     intd = lage(u8, NM1=False, NPIOM1=False, NMREQ=True, NWR=True, NRD=True, NCSPIO=True)
@@ -686,7 +716,7 @@ def main():
         return 0
     erg = rechne(d, leitungen=mm, variante=a.variante, ram=a.ram)
     b = d.bus["last"]
-    print(f"Load: {b['pf_je_pin']['wert']} pF per pin + " + (f"{b['pf_je_mm']['wert']} pF and {b['ns_je_mm']['wert']} ns per mm of trace" if mm else f"{b['pf_leiter']['wert']} pF trace") + f", data sheet values up to "
+    print(f"Load: {b['pf_je_pin']['wert']} pF per pin, {b['pf_je_stift']['wert']} pF per jumper pin + " + (f"{b['pf_je_mm']['wert']} pF and {b['ns_je_mm']['wert']} ns per mm of trace" if mm else f"{b['pf_leiter']['wert']} pF trace") + f", data sheet values up to "
           f"{b['pf_datenblatt']['wert']} pF, +{b['ns_je_pf']['wert']} ns/pF above (ANNAHME)")
     print(f"{'check':13s} {'arrive':>7s} {'need':>7s} {'reserve':>8s}  what")
     for e in erg:

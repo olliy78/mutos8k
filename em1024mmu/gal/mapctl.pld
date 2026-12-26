@@ -1,7 +1,7 @@
 GAL22V10
 MAPCTL
 NMREQ16 SEGTQ  BW     RW     WIN    MAPACT PV   LA0    NDS PX    PROTEN GND
-PW      NOEMAP NWEMAP NWEPRO NOEPRO NE245M MEMC NE245P NC  SEL16 VIOLM  VCC
+PW      NOEMAP NWEMAP NWEPRO NOEPRO NE245M MEMC NE245P VIOLA SEL16 VIOLM  VCC
 
 ; Block Z (U8001).  Mapper table access, protection.  PV valid, PW writable, PX warning zone.
 ; MAPACT (GAL SEGSEL) = mapped cycle, since 2026-12-24 also the data and stack cycles of the system mode: the protection
@@ -15,8 +15,8 @@ PW      NOEMAP NWEMAP NWEPRO NOEPRO NE245M MEMC NE245P NC  SEL16 VIOLM  VCC
 ; table writes: even byte = page number (NWEMAP), odd byte = protection bits (NWEPRO)
 /NWEMAP = MEMC*WIN*/RW*/NDS*/BW + MEMC*WIN*/RW*/NDS*/LA0
 ; NOEPRO: H = protection table silent.  Here (1 MB) only while the table is written; otherwise it drives PD0..7 all the time.
-; 4 MB RAM board: bits 3 and 4 of the table are the addresses MA20 and MA21.  The U880 and unmapped cycles must see the lowest 1 MB, so the
-; table has to leave these wires outside mapped cycles; pull-downs on the RAM board make them L.  gal.py bauen --variante voll4m adds the term:
+; 4 MB RAM board: bits 3 and 4 of the table are the addresses MA20 and MA21.  The U880 selects its megabyte with port B0H bits 3, 4 (R303, R304), so the
+; table has to leave these wires outside mapped cycles; the latch sets them through 1 kOhm.  gal.py bauen --variante voll4m adds the term:
 ;   NOEPRO = MEMC*WIN*/RW + /MAPACT*/WIN + /MAPACT*/MEMC     (last term: WIN = H outside memory cycles, [Z9])
 ; It is not written here because a 1 MB card has no pull-downs.  Timing (the table switches on again in every mapped cycle): doc/ram4m.md
 NOEPRO  = MEMC*WIN*/RW
@@ -31,9 +31,13 @@ SEL16   = MEMC*/WIN*/MAPACT
         + MEMC*/WIN*/PROTEN
         + MEMC*/WIN*PV*RW
         + MEMC*/WIN*PV*PW
-; sampled by the flip-flop VT with the rising edge of CLK; a pure warning does not reload the latch while SEGT is pending
-VIOLM   = MAPACT*PROTEN*/PV*/NMREQ16 + MAPACT*PROTEN*/RW*/PW*/NMREQ16
+; [Z10] protection.  Both flip-flops of U509 sample VIOLM with the FALLING edge of CLK (NCLK, middle of T2): VT clocks the fault word, the
+; request flip-flop pulls /SEGT and holds itself (its /Q on its /S) until NSEGCL.  A pure warning (PX) does not reload the fault word while SEGT is pending.
+; The falling edge in T1 samples too, just when /MREQ falls and the new address is still on its way through the mapper.  The decision must
+; therefore come late: it passes the GAL twice (VIOLA -> feedback -> VIOLM), at least 2 x 3 ns.  Do NOT merge the two equations.
+VIOLA   = MAPACT*PROTEN*/PV*/NMREQ16 + MAPACT*PROTEN*/RW*/PW*/NMREQ16
         + MAPACT*PROTEN*PX*/SEGTQ*/NMREQ16
+VIOLM   = VIOLA
 
 DESCRIPTION
 EM1024/MMU: mapper table access and protection.

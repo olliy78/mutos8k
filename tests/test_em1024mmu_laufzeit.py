@@ -28,14 +28,15 @@ def ergebnisse():
 
 # worked out by hand from the netlist and the data sheet values (no load derating on these short nets unless noted)
 @pytest.mark.parametrize("ident, arrive, need, kette", [
-    # CLK rising -> U404 flip-flop 2 -> /WAIT: 8.6; CLK falling is at 125, less the edge difference of the divider 8.7, set-up 50
-    ("Z-WAIT", 8.6, 66.3, ["U404"]),
+    # CLK rising -> U404 flip-flop 2 -> /WAIT: 8.6; CLK falling is at 125, less the edge difference of the divider, set-up 50.
+    # Difference: 6.1 + load (6 pins of 8 pF, 2 jumper pins of 3 pF, trace 20 pF, less 50 pF) 24 pF x 0.1 = 8.5
+    ("Z-WAIT", 8.6, 66.5, ["U404"]),
     # /AS rising -> inverter U204 (32 + 0.2 load) -> LE of the address latch, hold 5; address stays 70 + 1
     ("Z-AS-HOLD", 37.2, 71.0, ["U204"]),
     # /DS rising -> STATUS GAL 15 -> mapper register clock; data stays 75 + 1
     ("Z-SPW", 15.0, 76.0, ["U409"]),
-    # CLK rising of T2 (250) -> VT 8.6 -> /S of the request flip-flop 11.4 (+ load); SEGT set-up 70 before T3 (500)
-    ("Z-SEGT", 270.2, 430.0, ["U509", "U509"]),
+    # CLK falling in T2 (375) + 6.1 between the outputs of the divider -> request flip-flop 8.6 (+ load 1.0); SEGT set-up 70 before T3 (500)
+    ("Z-SEGT", 390.7, 430.0, ["U509"]),
     # /DS rising -> RAMCTL 15 -> /OE, tOHZ 20; the CPU drives AD again after 80, + 1 buffer
     ("Z-OVL-BD", 35.0, 81.0, ["U301"]),
     # /RD rising -> PIO off after 170 (wired directly); next data at T1 falling: 407 - 180, + 1 buffer
@@ -79,7 +80,7 @@ def test_missing_data_is_an_error(change, message):
 
 def test_a_slower_part_turns_a_reserve_negative(ergebnisse):
     assert ergebnisse["Z-VIOL"].reserve > 0
-    slow = {e.id: e for e in laufzeit.rechne(daten(lambda d: d["bauteile"]["ATF22V10C-15"]["pd"].update(max=50)))}
+    slow = {e.id: e for e in laufzeit.rechne(daten(lambda d: d["bauteile"]["ATF22V10C-15"]["pd"].update(max=150)))}
     assert slow["Z-VIOL"].reserve < 0 and slow["Z-VIOL"].urteil == "NEGATIVE"
     assert slow["Z-VIOL"].reserve <= ergebnisse["Z-VIOL"].reserve - 35
 
@@ -105,7 +106,7 @@ def test_the_table_buffers_are_74hct245():
             b.parts[ref].value = typ
         return {e.id: e for e in laufzeit.rechne(daten(), b)}
     abt, hct = rechne("74ABT245"), rechne("74HCT245")
-    assert min(e.reserve for e in hct.values()) > 4          # Z-SN-SU 4.8, only if the segment mode is not 2
+    assert min(e.reserve for i, e in hct.items() if i != "Z-VIOL-H") > 4          # Z-SN-SU 4.8, only if the segment mode is not 2
     assert {i for i in abt if abs(abt[i].reserve - hct[i].reserve) > 0.05} == {"Z-TAB-RD", "Z-TAB-RD-DS", "Z-TAB-WR-DW", "Z-OVL-TAB"}
 
 
@@ -133,6 +134,9 @@ def test_4m_board_in_time():
     """LY62W20488 in the place of the RAMs, two more address wires from the protection table: nothing negative, and the wires are looked at."""
     base = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m")}
     assert not [e.id for e in base.values() if e.urteil == "NEGATIVE"]
+    mm = json.loads((ROOT / "em1024mmu/kicad/layout170/leitungen.json").read_text())
+    real = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m", leitungen=mm)}["K-MA20"]
+    assert base["K-MA20"].reserve > 0 and real.reserve > 15 and "rc" in real.weg     # resistor R304 against the load of MA21; flat and with the real tracks
     long = {"PD4": 5000.0}
     slow = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m", leitungen=long)}
     std = {e.id: e for e in laufzeit.rechne(daten(), leitungen=long)}

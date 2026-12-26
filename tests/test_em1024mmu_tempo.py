@@ -10,11 +10,12 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools" / "em1024"))
 import laufzeit  # noqa: E402
+import platine  # noqa: E402
 import tempo  # noqa: E402
 
 ROH = json.loads(laufzeit.DATEN.read_text(encoding="ascii"))
 LEITUNGEN = json.loads((ROOT / "em1024mmu" / "kicad" / "layout170" / "leitungen.json").read_text(encoding="ascii"))
-BEDINGUNG = {"twchMax"}                                       # a demand on the build, not a data sheet value
+ANGENOMMEN = {"tdC_MRfn"}                                     # not a data sheet value
 
 
 def rechne(d=None, t="8", **kw):
@@ -27,7 +28,7 @@ def negativ(res):
 
 @pytest.mark.parametrize("t, tcc", [("7", 135.6), ("8", 125)])
 def test_cpu_values_are_those_of_the_data_book(t, tcc):
-    werte = {n: w["wert"] for n, w in ROH["tempo"][t]["u8001"].items() if n not in BEDINGUNG}
+    werte = {n: w["wert"] for n, w in ROH["tempo"][t]["u8001"].items() if n not in ANGENOMMEN}
     buch = tempo.u8001(10, tcc)
     assert set(werte) == set(buch)
     for n, w in werte.items():
@@ -42,41 +43,63 @@ def test_a_grade_is_not_used_beyond_its_clock():
 
 
 @pytest.mark.parametrize("t", ["7", "8"])
-@pytest.mark.parametrize("kw", [{}, {"variante": "voll4m"}, {"variante": "em256", "ram": 128}],
-                         ids=["voll", "voll4m", "em256"])
+@pytest.mark.parametrize("kw", [{}, {"variante": "voll4m"}, {"variante": "em256", "ram": 128}, {"variante": "em256", "ram": 512}],
+                         ids=["voll", "voll4m", "em256", "em256-512"])
 def test_no_negative_reserve(t, kw):
     assert negativ(rechne(t=t, **kw)) == set()
 
 
-def test_em256_with_the_512k_rams_is_only_released_for_7_mhz():
-    """The larger RAMs load SG0..SG3 more: at 8 MHz the latch closes 0.5 ns too late in the worst case."""
-    assert negativ(rechne(t="7", variante="em256", ram=512)) == set()
-    res = rechne(t="8", variante="em256", ram=512)
-    assert negativ(res) == {"Z-SG-HOLD"} and res["Z-SG-HOLD"] > -1
-
-
-def test_without_the_limit_of_the_high_time_8_mhz_is_not_proven():
+@pytest.mark.parametrize("t", ["7", "8"])
+def test_protection_needs_a_minimum_delay_of_mreq(t):
+    """U509 samples with CLK falling in T1: a decision with the old address must not be there yet."""
     d = copy.deepcopy(ROH)
-    del d["tempo"]["8"]["u8001"]["twchMax"]
-    assert negativ(rechne(d)) == {"Z-VIOL", "Z-VIOL-E"}
+    assert 0 <= rechne(d, t)["Z-VIOL-H"] < 1
+    d["tempo"][t]["u8001"]["tdC_MRfn"]["wert"] = 0
+    assert negativ(rechne(d, t)) == {"Z-VIOL-H"}
 
 
-@pytest.mark.parametrize("ref", ["U204", "U301", "U407", "U409", "U414", "U501", "U502", "U507"])
+def test_em256_never_uses_the_way_over_win():
+    """Z-SG-HOLD of the em256 takes WIN as constant L: the equation of the variant has only the hold term left."""
+    e = platine.gal_info("segsel", "em256").outputs[23]
+    pin = {"NS": 7, "NAS": 13, "WIN": 23}
+    assert [dict(t) for t in e.terms] == [{pin["NS"]: False, pin["NAS"]: True, pin["WIN"]: True}]
+
+
+@pytest.mark.parametrize("kw", [{}, {"variante": "voll4m"}, {"variante": "em256", "ram": 128}, {"variante": "em256", "ram": 512}])
+def test_the_fast_parts_also_run_at_4_mhz(kw):
+    """One set of parts for both clocks: only JP401 decides."""
+    d = copy.deepcopy(ROH)
+    u = {n: {"wert": w, "quelle": "Z8001", "notiz": ""} for n, w in tempo.u8001(10, 250).items()}
+    d["tempo"]["4"] = {"titel": "trial", "teiler": 4, "teile": d["tempo"]["8"]["teile"], "u8001": {**d["tempo"]["8"]["u8001"], **u}}
+    assert negativ(rechne(d, "4", **kw)) == set()
+
+
+@pytest.mark.parametrize("ref", ["U204", "U301", "U409", "U414", "U501", "U507"])
 def test_each_faster_part_is_needed(ref):
-    """The original part in one socket makes a check negative (U407 with U408 and U507 with U508: the same buffer type)."""
+    """The original part in one socket makes a check negative (U507 with U508: the same buffer type)."""
     d = copy.deepcopy(ROH)
-    for r in {"U407": ("U407", "U408"), "U507": ("U507", "U508")}.get(ref, (ref,)):
+    for r in {"U507": ("U507", "U508")}.get(ref, (ref,)):
         del d["tempo"]["8"]["teile"][r]
     assert negativ(rechne(d))
 
 
+@pytest.mark.parametrize("kw", [{}, {"variante": "voll4m"}, {"variante": "em256", "ram": 512}])
+def test_other_position_of_the_clock_jumper(kw):
+    """8 MHz from a 32 MHz oscillator with JP401 on 4 MHz works too; the two positions join different nets."""
+    d = copy.deepcopy(ROH)
+    d["tempo"]["8"]["teiler"] = 4
+    a, b = rechne(d, **kw), rechne(**kw)
+    assert negativ(a) == set() and a["Z-CLK-W"] > b["Z-CLK-W"] > 0
+
+
 def test_10_mhz_does_not_work():
     d = copy.deepcopy(ROH)
-    d["tempo"]["10"] = {"titel": "trial", "teile": d["tempo"]["8"]["teile"],
+    d["tempo"]["10"] = {"titel": "trial", "teiler": 2, "teile": d["tempo"]["8"]["teile"],
                         "u8001": {n: {"wert": w, "quelle": "Z8001", "notiz": ""} for n, w in tempo.u8001(10, 100).items()}}
+    d["tempo"]["10"]["u8001"]["tdC_MRfn"] = d["tempo"]["8"]["u8001"]["tdC_MRfn"]
     res = rechne(d, "10")
-    assert {"Z-VIOL", "Z-FAULT", "Z-SN-SU", "Z-OVL-BD", "Z-BACK"} <= negativ(res)
-    assert min(res.values()) < -15
+    assert {"Z-SEGT", "Z-SN-SU", "Z-OVL-BD", "Z-BACK"} <= negativ(res)
+    assert min(res.values()) < -8
 
 
 def test_command_line():

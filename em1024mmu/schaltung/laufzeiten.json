@@ -843,6 +843,11 @@
     "quelle": "U8001",
     "notiz": "no.14"
    },
+   "tdC_MRfn": {
+    "wert": 1,
+    "quelle": "ANNAHME",
+    "notiz": "earliest /MREQ after CLK falling; the data book gives only the maximum (no.18). Needed because U509 samples with CLK falling"
+   },
    "tdC_MRf": {
     "wert": 80,
     "quelle": "U8001",
@@ -1072,6 +1077,11 @@
     "quelle": "ANNAHME",
     "notiz": "input or I/O pin load (ATF22V10C: CIN max 8 pF)"
    },
+   "pf_je_stift": {
+    "wert": 3,
+    "quelle": "ANNAHME",
+    "notiz": "pin of a jumper with its cap; not an input, a 2.54 mm header has about 1 to 2 pF"
+   },
    "pf_leiter": {
     "wert": 20,
     "quelle": "ANNAHME",
@@ -1218,16 +1228,14 @@
  },
  "tempo": {
   "7": {
-   "titel": "U8001 side at 7.3728 MHz: Z8001 of the 10 MHz grade, oscillator 29.4912 MHz",
+   "titel": "U8001 side at 7.3728 MHz: Z8001 of the 10 MHz grade, oscillator 14.7456 MHz, JP401 on 8 MHz",
+   "teiler": 2,
    "teile": {
     "U204": "74ACT240",
     "U301": "ATF22V10C-7",
-    "U407": "74ACT573",
-    "U408": "74ACT573",
     "U409": "ATF22V10C-7",
     "U414": "74ACT574",
     "U501": "ATF22V10C-7",
-    "U502": "ATF22V10C-7",
     "U507": "74ACT245",
     "U508": "74ACT245"
    },
@@ -1270,6 +1278,11 @@
      "wert": 60,
      "quelle": "Z8001",
      "notiz": "no.14"
+    },
+    "tdC_MRfn": {
+     "wert": 1,
+     "quelle": "ANNAHME",
+     "notiz": "earliest /MREQ after CLK falling, see the 4 MHz value"
     },
     "tdC_MRf": {
      "wert": 50,
@@ -1460,25 +1473,18 @@
      "wert": 47.8,
      "quelle": "Z8001",
      "notiz": "no.69"
-    },
-    "twchMax": {
-     "wert": 73,
-     "quelle": "ANNAHME",
-     "notiz": "CONDITION, to be measured at TP704: high time of CLK at most 73 ns (data sheet of the divider and load alone: 75.7)"
     }
    }
   },
   "8": {
-   "titel": "U8001 side at 8 MHz: Z8001 of the 10 MHz grade, oscillator 32 MHz",
+   "titel": "U8001 side at 8 MHz: Z8001 of the 10 MHz grade, oscillator 16 MHz, JP401 on 8 MHz",
+   "teiler": 2,
    "teile": {
     "U204": "74ACT240",
     "U301": "ATF22V10C-7",
-    "U407": "74ACT573",
-    "U408": "74ACT573",
     "U409": "ATF22V10C-7",
     "U414": "74ACT574",
     "U501": "ATF22V10C-7",
-    "U502": "ATF22V10C-7",
     "U507": "74ACT245",
     "U508": "74ACT245"
    },
@@ -1521,6 +1527,11 @@
      "wert": 60,
      "quelle": "Z8001",
      "notiz": "no.14"
+    },
+    "tdC_MRfn": {
+     "wert": 1,
+     "quelle": "ANNAHME",
+     "notiz": "earliest /MREQ after CLK falling, see the 4 MHz value"
     },
     "tdC_MRf": {
      "wert": 50,
@@ -1711,11 +1722,6 @@
      "wert": 42.5,
      "quelle": "Z8001",
      "notiz": "no.69"
-    },
-    "twchMax": {
-     "wert": 63,
-     "quelle": "ANNAHME",
-     "notiz": "CONDITION, to be measured at TP704: high time of CLK at most 63 ns (data sheet of the divider and load alone: 70.4)"
     }
    }
   }

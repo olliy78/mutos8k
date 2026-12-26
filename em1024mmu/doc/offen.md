@@ -10,7 +10,7 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
 * Zeitterme in den GALs (`[Z1]` bis `[Z9]`), Gründe und Zahlen: `gal_zeitterme.md`.
-* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in den Fassungen, gerechnet und simuliert, knapp; 10 MHz geht nicht.  Bedingung: H-Phase des CLK an TP704 messen.  `takt8.md`.
+* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in sieben Fassungen und eine schnellere CPU, umgeschaltet mit JP401; gerechnet und simuliert, knapp; 10 MHz geht nicht.  An Hardware ungeprüft.  `takt8.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
@@ -44,7 +44,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 1. **JP109:** `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen, erst danach stecken (Handbuch und Schaltplan widersprechen sich).
 2. **X4:** Mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt.  F602 (+12 V) bis dahin nicht einsetzen.
 3. **W403:** Ein Lötauge liegt zwischen den Beinen von C720; Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
-4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 93 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
+4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 98 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
@@ -83,7 +83,8 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   Dabei berichtigt: die Python-Simulation der Platine (`tests/test_em1024mmu_schaltplan.py`) trieb Port B schon vor der Programmierung der PIO, jetzt entscheiden dort die Widerstände.
 * **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
 * **RAM-Größe:** Lötbrücke JP301, 2 x 512K (Auslieferung) oder 2 x 128K; Pin 1 und 30 von U302/U303 deshalb nicht mehr tauschen.
-* **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.  Emulator, Kernel und EMTEST kennen 4 MB noch nicht.
+* **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 und zwei Widerstände (R303, R304) auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.
+  Der U880 erreicht über Port B0H Bit 3 und 4 alle vier Megabytes (2026-12-26).  Emulator, Kernel und EMTEST kennen 4 MB noch nicht.
 * **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
   (Handbuch 6.6.1: BS-PIO A6); das Boot-ROM maskiert den Eingang (`K2526ROM.MAC`, Bitmaske 7FH) und schaltet keinen Interrupt ein, die CP/A-Quellen 890925 sprechen die BS-PIO nicht an.  Die `WAIT`-Bildung hängt nicht daran.
   Folge: TGL 37271/01 2.3.3 verlangt es für E/A-Einheiten, die Karte weicht dort ab wie Rehs GIDE; ein Testprogramm, das E/A-Tore über `RDY` sucht, fände die GIDE nicht.

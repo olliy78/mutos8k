@@ -5,55 +5,60 @@ Stand: 2026-12-25.  Die 16-Bit-Seite der Karte läuft schneller, die 8-Bit-Seite
 
 ## Ergebnis
 
-| Takt | Karte voll, voll4m | Bestückung em256, 2 x 128K | em256, 2 x 512K |
-|---|---|---|---|
-| 4 MHz | freigegeben | freigegeben | freigegeben |
-| 7,3728 MHz | Rechnung ohne negative Reserve, knapp | ebenso | ebenso (0,1 ns) |
-| 8 MHz | Rechnung ohne negative Reserve, sehr knapp | ebenso | **nicht freigegeben** (`Z-SG-HOLD` -0,5 ns) |
-| 10 MHz | **geht nicht**, 8 Prüfungen negativ, bis -19,7 ns | nicht gerechnet | nicht gerechnet |
+| Takt | Karte voll (1 MB), voll4m (4 MB) | em256, 2 x 128K oder 2 x 512K |
+|---|---|---|
+| 4 MHz | freigegeben | freigegeben |
+| 7,3728 MHz | Rechnung ohne negative Reserve | ebenso |
+| 8 MHz | Rechnung ohne negative Reserve, knappste Zeiten 1,3 ns (Taktbreite) und 2,2 ns | ebenso, 1,3 und 2,2 ns (512K gleich) |
+| 10 MHz | **geht nicht** (`Z-SEGT`, `Z-SN-SU`, `Z-OVL-BD`, `Z-BACK` negativ) | nicht gerechnet |
 
-**Empfehlung:** erst mit 4 MHz in Betrieb nehmen, dann umrüsten.  Zwischen 7,37 und 8 MHz unterscheiden sich vor allem Buswechsel und Segment-Latch (rund 5 ns).
+**Empfehlung:** erst mit 4 MHz in Betrieb nehmen, dann umrüsten.
 
 ## Was geändert wird
 
-Keine Änderung an der Platine, kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.
+Kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.  Die Platine braucht den Stand vom 2026-12-25 (U509 am fallenden CLK, `gal_zeitterme.md` Z10, und JP401).
 
 | Platz | 4 MHz | 7,37 und 8 MHz |
 |---|---|---|
 | U401 | U8001 (4 MHz) | **Z8001 der 10-MHz-Sorte**; mit der 6-MHz-Sorte ist der Zyklus zu kurz |
-| Oszillator | 16 MHz | 29,4912 MHz oder 32 MHz (Teiler durch 4 auf der Karte) |
-| U301, U409, U501, U502 | ATF22V10C-15 | ATF22V10C-7, derselbe Inhalt |
+| JP401 | 4 MHz | 8 MHz, siehe unten |
+| U402, Oszillator | 16 MHz | 8 MHz: 16 MHz bleibt; 7,37 MHz: 14,7456 MHz |
+| U301, U409, U501 | ATF22V10C-15 | ATF22V10C-7, derselbe Inhalt |
 | U204 | 74HCT240 | 74ACT240 |
-| U407, U408 | 74HCT573 | 74ACT573 |
 | U414 | 74HCT574 | 74ACT574 |
 | U507, U508 | 74HCT245 | 74ACT245 |
 
-U501 und U502 brauchen die Terme vom 2026-12-25 (`[Z9]`, `gal_zeitterme.md`), und zwar **beide zusammen**.  Sie gelten auch für 4 MHz und vergrößern dort die kleinste Reserve des Segment-Latches von 2,7 auf 17,0 ns.
-Bei 8 MHz ist jedes Teil nötig, bei 7,37 MHz rechnerisch nicht U204, U301 und U409 (jeweils einzeln betrachtet).  Simuliert ist nur die ganze Liste.
+U501 und U502 brauchen die Terme vom 2026-12-25 (`[Z9]`, `[Z10]`), und zwar **beide zusammen**; U502 darf die langsame Sorte bleiben.
+Bei 8 MHz ist jedes Teil der Liste nötig.  Die schnellen Teile laufen auch mit 4 MHz (*gerechnet*, kleinste Reserve ohne `Z-VIOL-H` 3,0 ns): eine umgerüstete Karte braucht für 4 MHz nur JP401 umgesteckt.
 Die ACT-Typen schalten steiler: auf der zweilagigen Platine die Versorgung an diesen Plätzen mit dem Oszilloskop ansehen.
 
-## Bedingung an den Takt (vor dem Betrieb messen)
+## Bedingungen
 
-CLK kommt aus dem Teiler U403 (74ACT74).  Dessen beide Flanken dürfen laut Datenblatt verschieden schnell sein, mit der Last der Leitung um bis zu 7,9 ns.  Fällt CLK zu spät, kommt `/MREQ` zu spät für die Schutzprüfung.
-
-**An TP704 messen, H-Phase bei 1,5 V:** höchstens **73 ns** bei 7,37 MHz, höchstens **63 ns** bei 8 MHz (Mitte: 67,8 und 62,5 ns).
-Das Datenblatt allein lässt 75,7 und 70,4 ns zu, die Rechnung ist ohne diese Messung also **nicht** abgeschlossen: bei 8 MHz wären `Z-VIOL` und `Z-VIOL-E` negativ.
-Bei 8 MHz bleiben nur 0,5 ns über der Mitte.  Hält ein 74ACT74 das nicht ein, ein anderes Exemplar nehmen oder auf 7,37 MHz gehen.
+* **Taktbreite:** keine mehr.  Bis 2026-12-25 musste die H-Phase an TP704 gemessen werden; mit der späteren Abtastung reichen die Datenblattgrenzen des 74ACT74 (auch em256).
+* **`/MREQ` frühestens 1 ns nach CLK** (*angenommen*, nicht im Datenbuch): sonst Fehlalarm des Speicherschutzes in seltenen Grenzfällen, bei jedem Takt.  Durch den Aufbau des U8001 gegeben, Begründung `gal_zeitterme.md` Z10.
 
 ## Reserven
 
-*Gerechnet* mit `tools/em1024/laufzeit.py --tempo 7|8 --leitungen em1024mmu/kicad/layout170/leitungen.json`, schlechtester Fall in ns, 65 Prüfungen (em256: 47):
+*Gerechnet* mit `tools/em1024/laufzeit.py --tempo 7|8 --leitungen em1024mmu/kicad/layout170/leitungen.json`, schlechtester Fall in ns, 66 Prüfungen (em256: 47):
 
-| Prüfung | Bedeutung | 4 | 7,37 | 8 | 10 (Versuch) |
-|---|---|---|---|---|---|
-| `Z-VIOL`, `Z-VIOL-E` | Schutzverletzung am Flipflop VT | 18,0 | 1,0 | 0,4 | -19,5 |
-| `Z-CLK-W` | kürzeste H- und L-Phase | 12,1 | 2,1 | 2,1 | 2,1 |
-| `Z-OVL-BD` | RAM gibt BD frei, bevor die CPU treibt | über 25 | 9,7 | 4,4 | -8,1 |
-| `Z-SN-SU` | Segment-Latch vor `/AS` eingestellt | 17,0 | 9,8 | 4,5 | -8,0 |
-| `Z-FAULT` | Fehlerlatch | 52,5 | über 10 | 5,3 | -19,7 |
-| `K-INTA` | Interruptquittung, nur U880-Seite | 5,4 | 5,4 | 5,4 | 5,4 |
+| Prüfung | Bedeutung | 4 | 7,37 | 8 |
+|---|---|---|---|---|
+| `Z-CLK-W` | kürzeste H- und L-Phase | 12,3 | 1,3 | 1,3 |
+| `Z-SEGT` | Anforderung `/SEGT` am U8001 | 36 | 8,2 | 2,9 |
+| `Z-OVL-BD` | RAM gibt BD frei, bevor die CPU treibt | 44 | 9,7 | 4,4 |
+| `Z-SN-SU` | Segment-Latch vor `/AS` eingestellt | 17,0 | 9,8 | 4,5 |
+| `Z-SN-HOLD` | Segment-Latch zu, bevor SN ungültig wird | 33 | 7,5 | 2,2 |
+| `K-INTA` | Interruptquittung, nur U880-Seite | 5,4 | 5,4 | 5,4 |
+| `Z-VIOL`, `Z-VIOL-E` | Schutzverletzung am Flipflop VT | 120 | 33 | 20 |
+| `Z-VIOL-H` | Fehlalarm in T1, mit der Annahme 1 ns | 0,2 | 0,0 | 0,0 |
 
-em256: `Z-SG-HOLD` 0,9 (7,37 MHz) und 0,3 ns (8 MHz), `Z-SN-SU` und `Z-SG-OE` 7,9 und 2,6 ns.
+`Z-CLK-W` misst gegen eine selbst gesetzte Grenze (halbe Periode weniger 10 ns, daraus sind die CPU-Zeiten gerechnet).  Der Z8001 selbst verlangt nur 40 ns, bei 8 MHz sind es mindestens 53,8.
+`Z-VIOL-H` ist mit der Annahme 1 ns gerade erfüllt: jede längere Leitung an `NCLK` macht sie negativ.
+
+em256 bei 8 MHz, 128K und 512K gleich: `Z-SN-SU`, `Z-SG-OE` und `Z-SG-HOLD` je 2,6 ns.
+**`Z-SG-HOLD` berichtigt:** 0,3 ns (512K: -0,5) galten für einen Weg über `WIN`, das in dieser Fassung immer L ist; 8,2 ns galten nur mit gemessener Taktbreite.
+Jetzt zählt der Weg durch das GAL ohne die Last am Ausgang, denn der Ausgang ändert seinen Pegel beim Halten nicht.
+**Last eines Jumperstifts:** 3 pF (*angenommen*, üblich sind 1 bis 2), nicht 8 pF wie ein Eingang.  Das bringt an den Taktleitungen 1 ns.
 
 **Was eine zu kleine Reserve bei `Z-VIOL` hieße** (*aus der Schaltung gelesen*): der Verstoß wird erst einen Takt später erkannt.  Das Schreiben sperrt `SEL16` davon unabhängig; falsch werden könnten Fehlerwort und Zeitpunkt der Meldung.
 
@@ -62,32 +67,34 @@ em256: `Z-SG-HOLD` 0,9 (7,37 MHz) und 0,3 ns (8 MHz), `Z-SN-SU` und `Z-SG-OE` 7,
 `tools/em1024/tempo.py` enthält die Kennwerte des Z8001 für 4, 6 und 10 MHz (Zilog Data Book 1988) und die Formeln für einen langsameren Takt; `laufzeiten.json` (`tempo`) die daraus gerechneten Werte.
 Die Tests vergleichen beide.
 
-*Angenommen:* H- und L-Phase mindestens eine halbe Periode weniger 10 ns; die CPU treibt nach `/BUSACK` einen Takt später (`Z-BACK`); die Bedingung an die H-Phase.
+*Angenommen:* H- und L-Phase mindestens eine halbe Periode weniger 10 ns; die CPU treibt nach `/BUSACK` einen Takt später (`Z-BACK`); `/MREQ` frühestens 1 ns nach CLK.
 **Widerspruch im Datenbuch:** Kennwert 48 bei 10 MHz hat in Formel und Tabelle verschiedene Werte; genommen ist der strengere.
 
 ## Simulation
 
 Netzmodell der Platine mit Laufzeiten (Projekt a5120emu, Entwurf 53, Abschnitt 8.9).  Buszeiten und Bauteile kommen für jeden Takt aus denselben Daten.
 
-| Lauf mit Netzmodell, Laufzeiten in Fenstern (2000 von je 60000 Zyklen) | Zyklen | davon mit Zeiten |
-|---|---|---|
-| MUTOS 8000 bis zur Shell, 8 MHz, `lang` | 91.970.855 | 3.066.000 |
-| dasselbe, 8 MHz, `zufall,saat=3,neu=500` | 91.970.855 | 3.066.000 |
-| dasselbe, 7,37 MHz, `zufall,saat=5,neu=500` | 92.334.911 | 3.078.000 |
-| dasselbe, 4 MHz mit den neuen Termen, `zufall,saat=3,neu=500` | 94.429.002 | 3.148.000 |
-| dasselbe in der Bestückung em256, 8 MHz, `zufall,saat=3,neu=500` | 91.970.855 | 3.066.000 |
-| EM1024-Kernel `plus-k0` (mit Mapper) und Arbeitstests, 8 MHz, `zufall,saat=3,neu=500` | läuft noch | |
+Systemläufe mit der Karte `EM` als Vergleich, Laufzeiten gewürfelt, Fenster von 2000 je 60000 Zyklen:
 
-In allen fertigen Läufen 0 Abweichungen, 0 Konflikte, 0 Verletzungen (2026-12-25).
+| Lauf | Schaltung | Takt | verglichene Zyklen je Lauf | davon mit Laufzeiten | Abweichungen, Konflikte, verletzte Zeiten |
+|---|---|---|---|---|---|
+| MUTOS bis zur Shell: `em256`, 1 MB, 4 MB | endgültig (2026-12-26) | 8 MHz | 92,0 Mio. | 3,07 Mio. | 0 |
+| MUTOS bis zur Shell: `em256`, 1 MB, 4 MB | vor JP401 | 4 und 8 MHz | 92 bis 94 Mio. | rund 3,1 Mio. | 0 |
+| K0-Arbeitstests 4, 5: 1 MB, 4 MB | vor JP401 | 4 und 8 MHz | 379 bis 384 Mio. | 12,6 bis 12,8 Mio. | 0 |
+| K0-Arbeitstest 8: 1 MB | mit JP401, vor R303/R304 | 4 und 8 MHz | 454 bis 462 Mio. | 15,1 bis 15,4 Mio. | 0 |
+| K0-Arbeitstests 9, 11: 1 MB | mit JP401, vor R303/R304 | 4 und 8 MHz | 505 bis 522 Mio. | 16,8 bis 17,4 Mio. | 0 |
+| K0-Arbeitstests 1-3, 6, 7, 10, 12-14: 1 MB, 4 MB | endgültig (2026-12-26) | 8 MHz | 308 bis 336 Mio. | 10,3 bis 11,2 Mio. | 0 |
 
-* **Gezielte Zyklusfolgen** (`Takt/EmNetzZeitlauf.*`, `Takt/EmNetzEm256Takt.*`): je 200 Würfe `ecken` und `zufall` bei 4, 7,37 und 8 MHz, dazu `lang` und `kurz`; Daten, Schutz und Fehlerwort richtig, keine Zeit verletzt.
+*Nicht gelaufen:* MUTOS bei 4 MHz mit der endgültigen Schaltung (Entscheidung des Inhabers); dafür stehen die Läufe vor JP401 und die gezielten Folgen.  Die Software kennt nur 1 MB, die oberen 3 MB prüfen nur die gezielten Folgen.
+
+* **Gezielte Zyklusfolgen** (`Takt/EmNetzZeitlauf.*`, `Takt/EmNetzEm256Takt.*`): je 200 Würfe `ecken` und `zufall` bei 4, 7,37 und 8 MHz (4 MB: 4 und 8), dazu `lang` und `kurz`; Daten, Schutz und Fehlerwort richtig, keine Zeit verletzt.
 * **Ohne Netzmodell, 8 MHz:** `plus-k0` auf `em1024+mapper` (zufälliger Einschaltzustand) und `plus-p6` auf `em256`, beide mit Arbeitstests; EMTEST vollständig, auch alle Fälle mit eingebautem Fehler (`EMTEST_MHZ=8`).
 
 Die Fenster treffen nicht jede Zyklusfolge, dafür sind die gezielten Folgen da.
 
 ## Gegenproben
 
-* Jeweils nur ein Platz mit dem alten Teil, 8 MHz (*gerechnet*): jedes Mal wird mindestens eine Prüfung negativ, von -2,2 ns (U409) bis -25,8 ns (U507, U508).
+* Jeweils nur ein Platz mit dem alten Teil, 8 MHz (*gerechnet*): jedes Mal wird mindestens eine Prüfung negativ, `tests/test_em1024mmu_tempo.py`.
 * Latch in SEGSEL dauernd offen (`EmNetzZeitlauf.SegmentLatchNieZuFaelltAuf`): Schreibzugriffe landen falsch, bei allen Takten bemerkt.
 * Künstlich verlangsamte Bausteine (`reserven.py --sonde --tempo 8`): die Simulation bemerkt alle acht Gruppen, nie früher als die Rechnung.
 * `reserven.py --tempo 8`: gemessene Reserven nie unerklärt kleiner als gerechnete.
@@ -99,10 +106,27 @@ Die Fenster treffen nicht jede Zyklusfolge, dafür sind die gezielten Folgen da.
 * **Software mit Warteschleifen** auf der 16-Bit-Seite läuft schneller ab.  MUTOS nimmt die Zeit aus Interrupts (*nur Boot und Arbeitstests geprüft*).
 * **Strom:** *geschätzt* 0,3 bis 0,4 A mehr an +5 V.
 
+## Zwischen 4 und 8 MHz wechseln: JP401
+
+Stiftleiste 2 x 3 zwischen U403 und U509, zwei Kurzschlussbrücken.  Der Oszillator bleibt 16 MHz.
+
+| Stellung | Brücken | Takt des U8001 | Takt von U509 |
+|---|---|---|---|
+| **4 MHz** (Auslieferung), rechte Seite | 1-3 und 2-4 | U403 2Q (Oszillator / 4) | U403 /2Q (`DIVB`) |
+| 8 MHz, linke Seite | 3-5 und 4-6 | U403 1Q (Oszillator / 2) | U403 /1Q (`DIVA`) |
+
+* **Immer beide Brücken auf derselben Seite**, sonst tastet der Speicherschutz zum falschen Zeitpunkt ab.  Treiber gegen Treiber gibt es auch dann nicht (*aus der Schaltung gelesen*).
+* **Nur bei ausgeschaltetem Rechner umstecken.**  Ohne Brücken hat der U8001 keinen Takt.
+* **8 MHz nur mit den Teilen aus der Tabelle oben.**  Eine umgerüstete Karte läuft in beiden Stellungen, eine 4-MHz-Karte nur in der rechten.
+* Die GALs sind nicht beteiligt, ihr Inhalt ist für beide Stellungen derselbe.
+* 7,3728 MHz: Oszillator 14,7456 MHz, Stellung 8 MHz.  Die rechte Stellung ergibt dann 3,6864 MHz.
+* **Preis:** die erste Teilerstufe treibt in der Stellung 8 MHz zusätzlich die zweite, und die Taktleitungen sind länger.  `Z-CLK-W` sinkt dadurch von 3,0 auf 1,3 ns, `Z-SEGT` von 3,4 auf 2,9 ns.
+  Mit 32 MHz und der rechten Stellung geht es weiterhin, mit den alten Reserven bis auf rund 1 ns.
+
 ## Inbetriebnahme
 
 1. Karte mit 4-MHz-Bestückung und den neuen GAL-Inhalten für U501 und U502 prüfen (EMTEST, MUTOS).
 2. Alle Teile der Liste tauschen, dazu den Oszillator mit 29,4912 MHz.
-3. H-Phase an TP704 messen, Grenze oben.
+3. CLK an TP704 ansehen (saubere Flanken, 0 bis VCC).
 4. EMTEST, auch im Dauerlauf, danach MUTOS mit Plattenarbeit.
 5. Erst dann 32 MHz einsetzen und 3. und 4. wiederholen.

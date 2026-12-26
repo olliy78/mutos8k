@@ -700,6 +700,7 @@ NOTES = [
     "References: first digit = sheet.  All chips in sockets, no SMD.  Supply pins and decoupling capacitors are drawn on sheet 'power'.",
     "",
     "Default jumpers: JP101 1-2, JP102 1-2, JP103 open, JP104 to JP108 closed, JP109 see below, JP601 only for a DOM, JP301 1-2 (2-3 for 128K x 8).",
+    "JP401, clock of the U8001 from the 16 MHz oscillator: 1-3 and 2-4 = 4 MHz (default), 3-5 and 4-6 = 8 MHz.  Always move both caps, power off.",
     "JP109: A17/C17 of the Koppelbus are /MDI and /MDO; manual and original schematic contradict each other - measure before closing.",
     "X3, X4, X5 and all LEDs: angled, at the edge opposite to X1 and X2.  F602 only for a disk that needs +12 V.",
     "W401: wire bridge on the solder side of the board, +5V from pin 11 of U401 to C721/C746 (insulated, 0.5 mm2, 19 mm); both ends are the same net.",

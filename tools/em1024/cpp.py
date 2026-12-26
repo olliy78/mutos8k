@@ -16,6 +16,7 @@ import argparse
 import hashlib
 import itertools
 import json
+import math
 import pathlib
 import re
 import sys
@@ -34,7 +35,7 @@ LEITUNGEN = pathlib.Path(__file__).resolve().parents[2] / "em1024mmu" / "kicad" 
 OHNE_ZEITEN = ("OSC14", "IDE40")
 
 # parts without a function in the model: capacitors, wires and pulls (handled as such), plugs driven from outside
-OHNE_BAUSTEIN = ("C", "CP", "D", "LED", "TP", "RAMPIN", "BAT", "R", "RN9", "F", "PWR4", "HDR2", "JP2", "JP3", "JP3S", "JP2x2", "EFS58", "Z8001")
+OHNE_BAUSTEIN = ("C", "CP", "D", "LED", "TP", "RAMPIN", "BAT", "R", "RN9", "F", "PWR4", "HDR2", "JP2", "JP3", "JP3S", "JP2x2", "JP2x3", "EFS58", "Z8001")
 
 
 def _k(prefix, n):
@@ -122,15 +123,25 @@ def _gal(quelle, info):
 
 
 # assemblies: name -> (C++ condition on the options, bit)
-BESTUECKUNGEN = ("voll", "em256", "em256_512")
+BESTUECKUNGEN = ("voll", "em256", "em256_512", "voll4m")
 BEDINGUNG = {0b001: "!opt.em256", 0b010: "opt.em256 && !opt.ram512", 0b100: "opt.em256 && opt.ram512",
              0b110: "opt.em256", 0b101: "!opt.em256 || opt.ram512", 0b011: "!opt.em256 || !opt.ram512"}
+
+
+def bedingung(maske):
+    """C++ condition for a set of assemblies; voll4m counts as !opt.em256."""
+    drei, vier = maske & 0b111, bool(maske & 0b1000)
+    if vier == bool(drei & 1):
+        return BEDINGUNG[drei]
+    if vier:
+        return f"opt.ram4m || ({BEDINGUNG[drei]})" if drei else "opt.ram4m"
+    return "!opt.ram4m" if drei == 0b111 else f"!opt.ram4m && ({BEDINGUNG[drei]})"
 
 
 def bestueckungen(board, netz):
     """{name: netlist model} of the three assemblies; the full one is `board`."""
     return {"voll": board, "em256": platine.bestuecke_em256(netzliste.bau(netz), 128),
-            "em256_512": platine.bestuecke_em256(netzliste.bau(netz), 512)}
+            "em256_512": platine.bestuecke_em256(netzliste.bau(netz), 512), "voll4m": platine.bestuecke_4m(netzliste.bau(netz))}
 
 
 def _je(listen):
@@ -144,9 +155,9 @@ def _je(listen):
 
 def _wenn(zeilen, maske, einzug="    "):
     """The C++ lines, guarded if they do not belong to every assembly."""
-    if maske == 0b111:
+    if maske == 0b1111:
         return "".join(f"{einzug}{z}\n" for z in zeilen)
-    return f"{einzug}if ({BEDINGUNG[maske]}) {{\n" + "".join(f"{einzug}    {z}\n" for z in zeilen) + f"{einzug}}}\n"
+    return f"{einzug}if ({bedingung(maske)}) {{\n" + "".join(f"{einzug}    {z}\n" for z in zeilen) + f"{einzug}}}\n"
 
 
 def pruefsumme(netz, *weitere):
@@ -184,8 +195,10 @@ def _zeiten(m, netz, bretter):
     h = (kopf + "#pragma once\n\n#include \"zeitdaten.h\"\n\nnamespace emnetz {\nnamespace em1024 {\n\n"
          "/// Delays of the chips and the bus, loads of the nets, for the assembly given by the options of baue().  mhz = clock of\n"
          "/// the U8001 with the parts that belong to it: 4 (the board as drawn) or an entry of \"tempo\" in laufzeiten.json.\n"
-         "const Zeittabelle& zeiten(bool em256 = false, bool ram512 = false, int mhz = 4);\n"
-         "bool kenntTempo(int mhz);\n\n"
+         "const Zeittabelle& zeiten(bool em256 = false, bool ram512 = false, int mhz = 4, bool ram4m = false);\n"
+         "bool kenntTempo(int mhz);\n"
+         "/// Position of JP401 that belongs to it: clock of the U8001 = oscillator / teiler\n"
+         "int teiler(int mhz);\n\n"
          "}  // namespace em1024\n}  // namespace emnetz\n")
 
     teile, typen = {}, {}                                # per assembly (ref, type key); type key -> load of its values
@@ -223,26 +236,26 @@ def _zeiten(m, netz, bretter):
 
     for name, brett in bretter.items():
         gross = name.upper()
-        board = laufzeit.Board(daten, brett, leitungen=mm)
         for zusatz in tempi:
             c.append(f"const Teilzeit TEILE_{gross}{zusatz}[] = {{\n"
                      + "".join(f'    {{"{r}", &GRUPPEN[{keys.index(k)}]}},\n' for r, k in teile[name, zusatz]) + "};\n\n")
-        rows = []
-        for netzname in m.names:
-            root = board.root.get(netzname, netzname)        # open pins of chips are not in root: no load, no trace
-            pins = max(board.last.get(root, 1) - 1, 0)       # without the driving pin, as in Board.derating()
-            pf = pins * daten.b("last", "pf_je_pin") + board.leiter(root)
-            rows.append(f"    {{{round(pf * 10)}, {round(board.weg(root) * 10)}}},  // {netzname}\n")
-        c.append(f"const Netzlast NETZE_{gross}[] = {{\n" + "".join(rows) + "};\n"
-                 f"static_assert(sizeof(NETZE_{gross}) / sizeof(NETZE_{gross}[0]) == ANZAHL_NETZE, \"one entry per net\");\n\n")
+        for lage, d in {d.teiler: d for d in tempi.values()}.items():        # JP401 joins other nets
+            board = laufzeit.Board(d, brett, leitungen=mm)
+            feld, rows = f"NETZE_{gross}_D{lage}", []
+            for netzname in m.names:
+                root = board.root.get(netzname, netzname)    # open pins of chips are not in root: no load, no trace
+                rows.append(f"    {{{round(board.pf(root) * 10)}, {round(board.weg(root) * 10)}}},  // {netzname}\n")
+            c.append(f"const Netzlast {feld}[] = {{\n" + "".join(rows) + "};\n"
+                     f"static_assert(sizeof({feld}) / sizeof({feld}[0]) == ANZAHL_NETZE, \"one entry per net\");\n\n")
         for zusatz in tempi:
             c.append(f"const Zeittabelle TABELLE_{gross}{zusatz} = {{TEILE_{gross}{zusatz}, {len(teile[name, zusatz])}, BUS{zusatz}, {len(busse)}, "
-                     f"NETZE_{gross}, ANZAHL_NETZE, {zehntel(daten.b('last', 'ns_je_pf'), 'ns_je_pf')}}};\n")
+                     f"NETZE_{gross}_D{tempi[zusatz].teiler}, ANZAHL_NETZE, {zehntel(daten.b('last', 'ns_je_pf'), 'ns_je_pf')}}};\n")
         c.append("\n")
-    c.append("}  // namespace\n\nconst Zeittabelle& zeiten(bool em256, bool ram512, int mhz) {\n"
-             + "".join(f"    if (mhz == {z[2:]}) return !em256 ? TABELLE_VOLL{z} : ram512 ? TABELLE_EM256_512{z} : TABELLE_EM256{z};\n" for z in tempi if z)
-             + "    return !em256 ? TABELLE_VOLL : ram512 ? TABELLE_EM256_512 : TABELLE_EM256;\n}\n\n"
-             "bool kenntTempo(int mhz) { return mhz == 4" + "".join(f" || mhz == {z[2:]}" for z in tempi if z) + "; }\n\n"
+    c.append("}  // namespace\n\nconst Zeittabelle& zeiten(bool em256, bool ram512, int mhz, bool ram4m) {\n"
+             + "".join(f"    if (mhz == {z[2:]}) return ram4m ? TABELLE_VOLL4M{z} : !em256 ? TABELLE_VOLL{z} : ram512 ? TABELLE_EM256_512{z} : TABELLE_EM256{z};\n" for z in tempi if z)
+             + "    return ram4m ? TABELLE_VOLL4M : !em256 ? TABELLE_VOLL : ram512 ? TABELLE_EM256_512 : TABELLE_EM256;\n}\n\n"
+             "bool kenntTempo(int mhz) { return mhz == 4" + "".join(f" || mhz == {z[2:]}" for z in tempi if z) + "; }\n"
+             "int teiler(int mhz) { return " + "".join(f"mhz == {z[2:]} ? {d.teiler} : " for z, d in tempi.items() if z) + f"{tempi[''].teiler}; }}\n\n"
              "}  // namespace em1024\n}  // namespace emnetz\n")
     return h, "".join(c)
 
@@ -288,22 +301,32 @@ def erzeuge(board=None, netz=None):
             if anders.replace(f"{q}_em256", q) != text:
                 c.append(f"// ---- {q}.pld, variant em256\n" + anders + "\n")
                 varianten[q] = f"(opt.em256 ? {q}_em256_prog : {q}_prog)"
+        vier = _gal(f"{q}_voll4m", platine.gal_info(q, "voll4m"))
+        if vier.replace(f"{q}_voll4m", q) != text:
+            c.append(f"// ---- {q}.pld, variant voll4m\n" + vier + "\n")
+            varianten[q] = f"(opt.ram4m ? {q}_voll4m_prog : {varianten[q]})"
     c.append("}  // namespace\n\nvoid baue(Platine& p, const Optionen& opt) {\n    Netzwerk& n = p.netz;\n"
              "    for (const char* name : NETZNAMEN) n.neuesNetz(name);\n\n    // series resistors, jumpers (JP109 both ways, "
-             "JP301 by RAM size) and the wires of em256\n")
+             "JP301 by RAM size, JP401 by clock) and the wires of em256\n")
 
-    def draehte(gekreuzt):
+    def draehte(gekreuzt, teiler=4):
         idx = {n: i for i, n in enumerate(m.names)}
 
         def paar(a, b):                                  # the first net names the joined one: keep MAn (shadow reads it)
             if b == netzliste.VCC or re.fullmatch(r"MA\d+", b) and not re.fullmatch(r"MA\d+", a):
                 a, b = b, a
             return m.konst[idx[a]], m.konst[idx[b]]
-        return {name: [paar(a, b) for a, b in platine.draehte(brett, gekreuzt)] for name, brett in bretter.items()}
+        return {name: [paar(a, b) for a, b in platine.draehte(brett, gekreuzt, teiler)] for name, brett in bretter.items()}
 
     gerade, gekreuzt = draehte(False), draehte(True)
-    for (a, b), maske in _je({k: [x for x in v if x in gekreuzt[k]] for k, v in gerade.items()}):
+    halb = draehte(False, 2)                             # JP401 on 8 MHz
+    for (a, b), maske in _je({k: [x for x in v if x in gekreuzt[k] and x in halb[k]] for k, v in gerade.items()}):
         c.append(_wenn([f"n.verbinde({a}, {b});"], maske))
+    for bedingung, hier, dort in (("    if (opt.takt8) {\n", halb, gerade), ("    } else {\n", gerade, halb)):
+        c.append(bedingung)
+        for (a, b), maske in _je({k: [x for x in v if x not in dort[k]] for k, v in hier.items()}):
+            c.append(_wenn([f"n.verbinde({a}, {b});"], maske, "        "))
+    c.append("    }\n")
     for bedingung, hier, dort in (("    if (opt.jp109Gekreuzt) {\n", gekreuzt, gerade), ("    } else {\n", gerade, gekreuzt)):
         c.append(bedingung)
         for (a, b), maske in _je({k: [x for x in v if x not in dort[k]] for k, v in hier.items()}):
@@ -335,6 +358,11 @@ def erzeuge(board=None, netz=None):
             if fehlt:
                 raise netzliste.Error(f"{ref} ({t}): pin {', '.join(fehlt)} unknown")
             nums = [typ.num[x] for x in namen]
+            if brett.parts[ref].value == platine.RAM4M_VALUE:
+                k = namen.index("A18") + 1                     # A19, A20: wires TP301, TP302
+                return (f"p.teile[\"{ref}\"] = &n.neu<{cls}>(std::string(\"{ref}\"), std::vector<int>{{"
+                        + ", ".join([m.netz(ref, x) for x in nums[:k]] + [m.konst[m.names.index(brett.parts[ref].nets[a])] for a in ("A19", "A20")]
+                                    + [m.netz(ref, x) for x in nums[k:]]) + "}, 21);")
         else:
             return None
         args = ", ".join(m.netz(ref, k) for k in nums)
@@ -345,6 +373,16 @@ def erzeuge(board=None, netz=None):
         zeilen = _je({k: [z] if ref in v.parts and (z := baustein(ref, v)) else [] for k, v in bretter.items()})
         for z, maske in zeilen:
             c.append(_wenn([z], maske))
+
+    c.append("\n    // resistors between an output and a net that others drive at times\n")
+    mm, daten = json.loads(LEITUNGEN.read_text(encoding="ascii")), laufzeit.lade()
+
+    def ziehen(brett):
+        board = laufzeit.Board(daten, brett, leitungen=mm)
+        return [f"p.teile[\"{ref}\"] = &n.neu<Ziehwiderstand>(std::string(\"{ref}\"), std::vector<int>{{{m.konst[idx[a]]}, {m.konst[idx[b]]}}}, "
+                f"{math.ceil(board.rc(ref) * 10)});" for ref, a, b, _ in platine.folger(brett)]
+    for z, maske in _je({k: ziehen(v) for k, v in bretter.items()}):
+        c.append(_wenn([z], maske))
 
     c.append("\n    for (const PinEintrag& e : PINS)\n        if (!opt.em256 || e.em256) p.pins[std::string(e.ref) + \".\" + e.pin] = e.netz;\n"
              "}\n\n}  // namespace em1024\n}  // namespace emnetz\n")

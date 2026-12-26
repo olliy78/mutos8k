@@ -57,6 +57,22 @@ von 2 auf 1 mm verschmälert.  Regelprüfung und Spannungsabfall wie vorher.  Ei
 Dafür sind 14 bestehende Netze örtlich neu verlegt, am meisten `NCS1` (+9 mm) und `BD4` (+5 mm); eine Masseverbindung an U409 liegt jetzt als Bahn.  Laufzeiten: 59 Prüfungen, keine negativ, Änderung höchstens 0,1 ns (*gerechnet*).
 Regelprüfung: 0 offen, keine Abstandsfehler, 18 Lötaugen mit nur einem Steg wie vorher.  Verlegt mit einem einmaligen Router (nicht im Baum), in beiden Platinen dieselben Signalbahnen.
 
+**Abtastung des Speicherschutzes (2026-12-25):** U509 Pin 2 = `VIOLM`, Pin 3 und 11 = `DIVB`, Pin 4 = `NSEGT` (vorher `GND`, `GND`, `NVTQ`, `CLK`); Pin 8 frei, das Netz `NVTQ` gibt es nicht mehr.  Grund: `../../doc/gal_zeitterme.md` Z10.
+Neu verlegt: `DIVB` 11 -> 37 mm, `VIOLM` 7 -> 14 mm, `NSEGT` +11 mm; der Stich von `CLK` ab TP704 ist weg (76 -> 69 mm).  Die Massebahn auf der Rückseite neben Pin 2 und 3 ist auf 6 mm Länge von bis zu 2 auf 0,6 mm verschmälert.
+Regelprüfung: 0 offen, keine Abstandsfehler, sonst wie vorher.  Mit `luecken.py` verlegt, in beiden Platinen.
+
+**R303, R304 und der Zugriff des U880 auf 4 MB (2026-12-26):** 1 kOhm liegend, Raster 7,62 mm: R303 bei (109,5/96,3) oberhalb von U408, R304 bei (134/101,5).  Zuleitungen von U206 Pin 5 (`SG4P`, 160 mm) und Pin 6 (`SG5P`, 257 mm);
+sie ändern sich nur beim Umschalten, die Länge ist unkritisch.  Elf vorhandene Signale sind örtlich neu verlegt, Änderung höchstens 7 mm (`PD3`).
+Verlegt auf der Platine **ohne** nachbearbeitete Versorgung, die Lötaugen von W401 bis W403 schon gesetzt; danach `breiten.py`, `gitter.py`, `naehen.py`, `druck.py` neu.  Auf der fertigen Platine geht es nicht:
+dort sperren die Masse-Durchkontaktierungen und die breiten Bahnen den Weg.  Der Router, der vorhandene Bahnen aufnimmt, ist ein einmaliges Skript (nicht im Baum).  `SG5P` läuft nicht zwischen U207 und C710 durch:
+dort schnitt er die Masse auf (Masseweg von C710 über 150 mm).  Regelprüfung wie vorher (0 offen, keine Abstandsfehler, 18 Lötaugen mit nur einem Steg);
+Abfall auf +5 V 106 mV, Masse 12 statt 11 mV, längster Masseweg eines Kondensators 98 statt 93 mm (*gerechnet*).
+
+**JP401, Takt 4 oder 8 MHz (2026-12-25):** Stiftleiste 2 x 3 zwischen U403 und U509, Mitte (196,97/56,17), Pin 1 rechts oben.  Rechts gesteckt 4 MHz, links 8 MHz; beide Seiten sind beschriftet.  Bedeutung: `../../doc/takt8.md`.
+Der alte Taktweg ist dafür aufgeteilt: `CLK4` 9 mm, `CLKQ` 4 mm, `NCLK` 31 mm (vorher Teil von `DIVB`), `DIVA` 11 -> 32 mm, `OSC8` 9 -> 19 mm.  `NAS` und `SN6` machen einen Bogen um die Stifte (+3 mm).
+Die Bahn +5 V zu U403 Pin 10 (nur ein Eingang) ist 0,25 statt 0,7 bis 1,6 mm breit; vier Masse-Durchkontaktierungen der Fläche sind weg.  Mit `luecken.py` verlegt, in beiden Platinen dieselben Signalbahnen.
+Regelprüfung: 0 offen, keine Abstandsfehler, sonst wie vorher.  Spannungsabfall unverändert (*gerechnet*: +5 V 106 mV, Masse 11 mV).
+
 **Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  363 Texte, 7 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
 Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
 
