@@ -165,12 +165,20 @@ QUELL_VARIANTEN = {
     # user of a text does not free its core
     "noshare": ("text.c", "if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)", "if (0)"),
     "textrw": ("ureg.c", "v = (((xp->x_caddr >> 4) + i) << 8) | 1;", "v = (((xp->x_caddr >> 4) + i) << 8) | 3;"),
+    # plan 68 M2b: swfull() counts a process that waits for an inode lock as progress (standstill in exec with memory and swap full)
+    "swpinod": ("slp.c", " && rp->p_pri != PINOD) {", ") {"),
+    # plan 68 M2c: the growth from a warning waits like a real demand; exece panics without swap blocks for the arguments
+    "warnwait": ("trap.c", "xwarn = 1;", "xwarn = 0;"),
+    "warnimm": ("slp.c", "nw = w && (p->p_flag & SNWAIT);", "nw = w;"),     # it never waits
+    "execpanic": ("sys1.c", "if ((bno = execmap()) == 0) {", "if ((bno = malloc(swapmap, 10)) == 0) {\n\t\tpanic(\"Out of swap\");"),
     "txtswl": ("text.c", "\tif (xp->x_daddr)\n\t\tmfree(swapmap, ctod(xp->x_size), xp->x_daddr);", "\t;"),
     # plan 68 M4b, controls of the overlays (EM1024): sigret does not map the saved overlay; a switch to an absent overlay is
     # accepted; sureg() forgets the mapped overlay (lost on every process switch)
     "ovsig": ("machdep.c", "\t\tu.u_curov = k;\n\t\tovmap();\n", ""),
     "ovnochk": ("text.c", "return(n <= 15 && ovpg(&u, n) != 0);", "return(n <= 15);"),
     "ovfork": ("ureg.c", "k = q->u_curov;", "k = 0;"),
+    # plan 68 M4c: the kernel reads and writes the instruction space (ptrace, copyiin) always through overlay 1
+    "ovtxc": ("text.c", "k = u.u_curov;\n\tif (all == 0", "k = 1;\n\tif (all == 0"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),

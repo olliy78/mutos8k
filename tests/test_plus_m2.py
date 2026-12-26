@@ -339,7 +339,10 @@ main()
 
 FORK_C = KOPF_C + r"""
 #define KINDER 32
-int aus;
+#define DICK 20
+#define DSB 7000	/* bytes of sbrk() of a thick child */
+int aus, nomem, sig;
+unsigned maxd, maxs;
 
 /* free clicks plus the pieces of all loaded processes: constant as long as no page is lost (sh and init may be swapped
  * out in between) */
@@ -403,27 +406,42 @@ int *kern;
 	for (k = 0; k < n; k++)
 		if (fork() == 0) {
 			close(go[1]);
+			close(rdy[0]);
 			fuell(k);
-			p = sbrk(dick ? 3000 : 0);
-			for (i = 0; dick && i < 3000; i++)
+			p = sbrk(dick ? DSB : 0);
+			if (dick && (int)p == -1) {	/* no memory: report it, do not leave the parent waiting */
+				write(rdy[1], "m", 1);
+				exit(2);
+			}
+			for (i = 0; dick && i < DSB; i++)
 				p[i] = k * 3 + i;
 			bloat(dick);
 			write(rdy[1], "r", 1);
+			close(rdy[1]);		/* the parent sees the end of the pipe even if a child dies */
 			read(go[0], &c, 1);
 			bloat(2);
-			for (i = 0; dick && i < 3000; i++)
+			for (i = 0; dick && i < DSB; i++)
 				if (p[i] != (char)(k * 3 + i))
 					exit(1);
 			exit(pruef(k) ? 0 : 1);
 		}
 	fuell(100);		/* the parent writes its own pattern */
+	close(rdy[1]);
 	for (k = 0; k < n; k++)
-		read(rdy[0], &c, 1);
+		if (read(rdy[0], &c, 1) != 1)
+			break;
 	sleep(2);
 	*kern = 0;
 	aus = 0;
+	maxd = maxs = 0;
 	for (i = 0; i < nproc; i++) {
 		kread(tab + i * psize, (char *)&q, sizeof q);
+		if (q.p_stat && q.p_ppid == getpid()) {
+			if (q.p_dsize > maxd)
+				maxd = q.p_dsize;
+			if (q.p_ssize > maxs)
+				maxs = q.p_ssize;
+		}
 		if (q.p_stat && (q.p_flag & 1))
 			(*kern)++;
 		else if (q.p_stat && q.p_ppid == getpid())
@@ -431,12 +449,15 @@ int *kern;
 	}
 	close(go[1]);
 	close(go[0]);
-	gut = 0;
+	gut = nomem = sig = 0;
 	while (wait(&st) != -1)
 		if (st == 0)
 			gut++;
+		else if (st >> 8 == 2)
+			nomem++;
+		else if (st & 0177)
+			sig++;
 	close(rdy[0]);
-	close(rdy[1]);
 	return (gut);
 }
 
@@ -453,10 +474,12 @@ main()
 		printf("coremap %d %d\n", v, summe());
 		exit(1);
 	}
-	/* 32 KB each, one or two more than the core holds.  Not more: data and stack want contiguous pages, sched swaps out
-	 * until a hole fits, and the 244 blocks of swap space hold only a few images */
-	g = runde(26, 4, &kern);
-	printf("dick 26 good %d out %d eltern %d\n", g, aus, pruef(100));
+	/* 36 KB each (u 4, data 20, stack 12), more than the core holds: some are swapped out.  Measured (plan 68 M2c, M2a
+	 * and M2c kernel): 21 children all get their memory, of 22 one does not (the 244 blocks of swap space hold only a
+	 * few images).  20 leaves one child (9 pages) for a growing kernel and still swaps */
+	g = runde(DICK, 4, &kern);
+	printf("dick %d good %d out %d eltern %d\n", DICK, g, aus, pruef(100));
+	printf("fehl nomem %d sig %d data %u stack %u\n", nomem, sig, maxd, maxs);
 	printf("coremap %d %d\n", v, summe());
 	printf("ende\n");
 }
@@ -942,8 +965,11 @@ def _bilanzen(t):
     return [tuple(map(int, z)) for z in re.findall(r"(?m)^bilanz swap (\d+) (\d+) (\d+) core (\d+) (\d+)", t)]
 
 
+STILL = "'grund': 'cap'"       # the record of a standstill in the message of _programm()
+
+
 def _stimmt(z, n):
-    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 229 * 16 for a, b, c, d, e in z), z
+    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 228 * 16 for a, b, c, d, e in z), z      # mem = 933888: the M3 kernel is one page bigger
 
 
 def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
@@ -1007,8 +1033,9 @@ def test_gast_fork(tmp_path):
     t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "fk", FORK_C)
     m = re.search(r"klein 32 good 32 incore (\d+) eltern 1", t)
     assert m and int(m.group(1)) > 30, t
-    m = re.search(r"dick 26 good 26 out (\d+) eltern 1", t)
+    m = re.search(r"dick 20 good 20 out (\d+) eltern 1", t)
     assert m and int(m.group(1)) > 0, t            # some were swapped out
+    assert "fehl nomem 0 sig 0 " in t, t
     m = re.search(r"coremap (\d+) (\d+)", t)
     assert m and m.group(1) == m.group(2) and "ende" in t, t
     t = _programm(tmp_path / "b", _k(tmp_path, "leak"), "fk", FORK_C)
@@ -1027,9 +1054,8 @@ def test_gast_swapbilanz(tmp_path):
     z = re.findall(r"runde \d alle [01] out (\d+)", t)      # a child may get no memory (clean error)
     assert len(z) == 3 and all(int(x) > 0 for x in z) and "ende" in t, t
     _stimmt(_bilanzen(t), 4)
-    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)
-    with pytest.raises(AssertionError):
-        _stimmt(_bilanzen(t), 4)
+    with pytest.raises(AssertionError, match=r"%s|\(244" % STILL):     # the books are wrong or the swap area runs out
+        _stimmt(_bilanzen(_programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)), 4)
 
 
 @gast
@@ -1045,7 +1071,7 @@ def test_gast_dick(tmp_path):
     vorher = os.path.join(os.environ.get("K1520_PLUS_EM1024DIR", ""), "vorher", "mutos_1216")
     if not os.path.isfile(vorher):
         pytest.skip("control kernel (kernel 1a565724) not given: $K1520_PLUS_EM1024DIR/vorher")
-    with pytest.raises(AssertionError, match="panic|haenger|out of swap"):
+    with pytest.raises(AssertionError, match="panic|out of swap|%s" % STILL):
         _programm(tmp_path / "b", vorher, "di", _u_offsets(DICK_C))
 
 

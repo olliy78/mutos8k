@@ -72,6 +72,7 @@ extern struct proc *max_proc;
 #define	STRC	020		/* process is being traced */
 #define	SWTED	040		/* another tracing flag */
 #define	SULOCK	0100		/* user settable lock in core */
+#define	SNWAIT	0200		/* EM1024: no wait for stack */
 
 /*
  * parallel proc structure

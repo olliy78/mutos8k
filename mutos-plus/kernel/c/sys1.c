@@ -81,8 +81,16 @@ exece()
 	ne = 0;
 	nc = 0;
 	uap = (struct execa *)u.u_ap;
+#ifdef EM1024
+	if ((bno = execmap()) == 0) {	/* plan 68 M2c: no panic */
+		u.u_error = ENOMEM;
+		iput(ip);
+		return;
+	}
+#else
 	if ((bno = malloc(swapmap,(NCARGS+BSIZE-1)/BSIZE)) == 0)
 		panic("Out of swap");
+#endif
 	if (uap->argp) for (;;) {
 		ap = NULL;
 		if (uap->argp) {

@@ -698,6 +698,28 @@ struct proc *p;
 	return((xp->x_daddr = malloc(swapmap, ctod(xp->x_size))) != 0);
 }
 
+/* plan 68 M4c: has swap no room for text copy and image of p? takes nothing */
+xsfest(p)
+register struct proc *p;
+{
+	register struct text *xp;
+	register a, t;
+	int i, n;
+
+	t = 0;
+	xp = p->p_textp;
+	if (xp && xp->x_ccount && xp->x_daddr == 0 && (xp->x_ccount == 1 || (xp->x_flag & XLOCK)))
+		t = ctod(xp->x_size);
+	if (t && (a = malloc(swapmap, t)) == 0)
+		return(1);
+	n = swblks(uwin(p->p_addr >> 4));
+	if (i = malloc(swapmap, n))
+		mfree(swapmap, n, i);
+	if (t)
+		mfree(swapmap, t, a);
+	return(i == 0);
+}
+
 /* one loaded user less; the last one writes the text out (if the swap copy is not good) and frees the core */
 xccdec(xp)
 register struct text *xp;
