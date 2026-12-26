@@ -35,7 +35,8 @@ XCC_TEIL = ("echo", "wc", "cat", "df", "size", "ls", "cmp", "dd", "date", "ar", 
 # Programs whose source on mutos-plus differs from the original on purpose (plan 53 B2a step 3: dd.c `exit(1)`, ed.c `?MEM?` check; plan 50 R4: date.c years from 2000).  The xcc check compares with
 # the SHIPPED binaries byte for byte, so it builds the unchanged text (the state of `main`, copied to tests/data/xcc_original/; tests/test_plus_kregress.py
 # keeps the copies tied to the plus sources: they may differ only in the lines marked `mutos-plus`).
-XCC_ORIGINAL = {"date": "tests/data/xcc_original/date.c", "dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c"}
+XCC_ORIGINAL = {"date": "tests/data/xcc_original/date.c", "dd": "tests/data/xcc_original/dd.c", "ed": "tests/data/xcc_original/ed.c",
+                "size": "tests/data/xcc_original/size.c"}          # size: plan 68 F1, the new a.out formats
 
 
 # Programs whose expected output (test/erwartet.txt) was recorded on the ORIGINAL kernel and which a mutos-plus kernel answers differently on purpose
@@ -49,12 +50,40 @@ BEKANNT_EM1024 = {"kstat": re.compile(r"bread +[0-9]+\ncache hits +[0-9]+( +[0-9
                                       r"swap ins +[0-9]+\nr=0\naus\.err\naus\.txt\ncmd r=0\n\Z")}
 
 
-def bekannt(name, ist, em=None):
+# Plan 68 M7c: the usr disk of the EM1024 runs carries the c2 of mutos-plus (basisbau.usr_em1024), so the programs that look at that disk show
+# another size and mode of /usr/lib/c2 and other block counts.  (pattern in the expected output, pattern the output may have there).
+C2_EM1024 = {"find": [(r"(?m)^total 337$", r"total 3\d\d"), (r"(?m)^-rwxr-x--x 1 root    18976 Mar 17  1987 c2$", r"-rwxr-xr-x 1 root +\d+ Jan  1  1987 c2"),
+                      (r"(?m)^/usr/lib/c2\n", r"(?:/usr/lib/c2\n)?")],
+             "fsck": [(r"479 blocks 8 free", r"4\d\d blocks \d+ free")],
+             "quot": [(r"(?m)^  469\troot$", "  4\\d\\d\troot")]}
+
+
+def c2_muster(name, soll):
+    """Compiled pattern of the expected output SOLL of program NAME for the usr disk with the c2 of mutos-plus."""
+    teile, namen = [(soll, None)], C2_EM1024[name]
+    for alt, neu in namen:
+        weiter = []
+        for t, muster in teile:
+            if muster is not None:
+                weiter.append((t, muster))
+                continue
+            p = 0
+            for m in re.finditer(alt, t):
+                weiter += [(t[p:m.start()], None), (m.group(), neu)]
+                p = m.end()
+            weiter.append((t[p:], None))
+        teile = weiter
+    return re.compile("".join(re.escape(t) if muster is None else muster for t, muster in teile) + r"\Z")
+
+
+def bekannt(name, ist, em=None, soll=None):
     """Note for a known difference of the candidate kernel if the output IST of program NAME is the expected one, else None."""
     if BEKANNT_PLUS.get(name) == ist:
         return "known difference of the mutos-plus kernel: output as expected for it"
     if em == "em1024+mapper" and name in BEKANNT_EM1024 and BEKANNT_EM1024[name].match(ist):
         return "known difference of the EM1024 kernel: output as expected for it"
+    if em == "em1024+mapper" and name in C2_EM1024 and soll is not None and c2_muster(name, soll).match(ist):
+        return "known difference of the usr disk with the c2 of mutos-plus"
     return None
 
 
@@ -92,9 +121,10 @@ def cmd_erg(a):
             print("%s: %s" % (n, e))
             rc = 2
         zusatz = ""
-        if rc == 1 and (n in BEKANNT_PLUS or n in BEKANNT_EM1024):
+        if rc == 1 and (n in BEKANNT_PLUS or n in BEKANNT_EM1024 or n in C2_EM1024):
             ist = open(erg.pfad(n, "work", "test", n + ".ist"), encoding="latin-1").read().replace("\r", "")
-            grund = bekannt(n, ist, a.em)
+            with open(erg.pfad(n, "test", "erwartet.txt"), encoding="latin-1") as f:
+                grund = bekannt(n, ist, a.em, f.read().replace("\r", ""))
             if grund:
                 rc, zusatz = 0, " (%s)" % grund
         print("RESULT erg %s %s%s" % (n, "ok" if rc == 0 else "FAIL %s" % {1: "output differs", 2: "no build/test files"}.get(rc, "rc=%s" % rc), zusatz), flush=True)

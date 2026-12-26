@@ -905,3 +905,18 @@ die Segmente 4..14, und es fehlten `ptrace`, der Inhalt der core-Datei, u-Daten 
 
 **Nicht abgedeckt:** dass ein Prozess waehrend Roh-E/A nicht ausgelagert wird (Kernel ohne `SLOCK` in `physio` blieb bei `phys` gruen); Ueberlauf des Swaps als eigener Test.
 `badptr` haelt fest, dass beide Kernel Zeiger in die Luecke zwischen Daten und Stapel annehmen; mit Plan 68 M2 aendert sich das auf der EM1024 (eigenes Soll).
+
+## 17. Stufe 3 nach Plan 68 (M7c, 2026-12-26, *gemessen*)
+
+Kernel `plus-p7` (EM256, `fe216f6c...`, 3 954 s) und `plus-m7-em1024` (`36a73852...`, 3 861 s), nacheinander, sonst leerer Rechner; danach die betroffenen Jobs einzeln wiederholt.
+Alle Lagevarianten `pad2 pad16 pad64 pad256` und die Selbstbauten bytegleich in Ordnung.  Keine Abweichung lag am Kernel:
+
+* **`swap` auf Typ 1 (EM256) blieb stehen:** das Lastprogramm `swl.c` war fuer die EM1024 gewachsen, vier Kinder passten nicht mehr in 244 Swapbloecke (V7: Swap voll).  Neues Programm: auch in den
+  Wiederholungen Stillstand, frueheres Programm zweimal gruen.  Der Zusatz steht jetzt unter `FAT` und wird nur fuer die EM1024 uebersetzt (`swap_last.swl_c`).
+* **`last_xcc`:** `size` ist in plus seit Plan 68 F1 ein anderes Programm; verglichen wird der Originaltext (`tests/data/xcc_original/size.c`).  Die Bauartefakte (§12) fehlten wieder im Worktree.
+* **`bau_fix` (EM1024):** K1 = K2 bytegleich; danach stuerzte in `b9` der ausgelieferte `c2` ab.  Die Arbeitstests bekommen jetzt die usr-Diskette mit dem plus-`c2`; die Plattenbauten
+  laufen ohne `MUTOS_USR_DISK`, weil sie diese Variable ablehnen.
+* **`find`, `fsck`, `quot` (EM1024)** zeigen Groesse und Rechte dieses `c2`; erlaubt sind genau diese Stellen (`kregress_last.C2_EM1024`).
+* **`f8lage` (EM1024):** Fuellung 1584 statt 768, sonst liegen `runout` und der Pipe-Kanal in verschiedenen Ketten.
+* **`b6` in `pad2` und `pad16` (EM256):** die Uhrzeit wich reproduzierbar um 1 s ab.  Diese Kernel sind schon beim Anmelden 0,3 s spaeter, der Abstand waechst nicht;
+  `date` fiel ueber die Sekundengrenze.  Die letzte Sekundenziffer wird nicht mehr verglichen.

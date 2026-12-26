@@ -210,3 +210,15 @@ def test_kernelmodule_folgen_der_profilregel():
     # the guard turns red for a new module built with plain cc, for a hot module with A4 and for a normal module without it
     assert _profilfehler(["\tcc -O -I$(SRC) -c $(SRC)/neu.c"]) and _profilfehler(["\txcc -XQRCLNU -O -c $(SRC)/clock.c"]) \
         and _profilfehler(["\txcc -XQRLNU -O -c $(SRC)/iget.c"])
+
+
+def test_diskettenweg_em1024_macht_platz(monkeypatch):
+    """plan 68 M3b: drive A holds objects, lk and the kernel file of the EM1024 only without the objects; the EM256 way is unchanged"""
+    import gastbau
+    monkeypatch.setattr(gastbau, "ZIEL", "em256")
+    alt = gastbau.bau_befehle()
+    monkeypatch.setattr(gastbau, "ZIEL", "em1024")
+    neu = gastbau.bau_befehle()
+    assert len(neu) == len(alt) and [i for i in range(len(alt)) if alt[i] != neu[i]] == [len(alt) - 2]
+    lk, leer, dd = neu[-2].index("Makefile lk;"), neu[-2].index("do cat /dev/null >$i; done"), neu[-2].index("/mnt/dd if=lk")
+    assert lk < leer < dd and "of=mutos_1216" in neu[-2]

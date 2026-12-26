@@ -9,6 +9,9 @@ GIDE hard disk.
 Plan 61 T7: C2/C3 = EM1024 kernel with NBUF 20 / 48 on em1024+mapper, N32/N56 = further NBUF values (suffix P = hard disk); the
 kernel file is given with --kernel (built with gastbau.py --ziel em1024 [--param NBUF=n]).  Table sizes and counters of an EM1024
 kernel are read from its export table (em1024.md 7.4).  Every run is one emulator session (boot over CP/A, one load, quit), so no run sees the buffer cache of another.
+--ersatz TARGET=FILE[:MODE] (repeatable, plan 68 M7a) replaces a program of the disks, e.g. bin/sh=sh.e810 (mode default 0755, 1755
+keeps the text on the swap device); on floppies only targets of the root and usr disks.  On the hard disk the record gets
+"dateilesen": read requests of the window per program file, split into its text and the rest, with the time they took.
 
 What is measured (everything on the host, no kernel change):
   * MACHINE TIME = emulator cycles between two marker requests in the disk mailbox (a raw read of block 0 of the root unit,
@@ -91,10 +94,15 @@ class Postfach:
 
     def __init__(self, basis):
         self.basis, self.b, self.offen, self.anfragen = basis, bytearray(14), None, []
+        self.fertig = None               # cycle of the first status write of the U880: the request is done
 
     def zeile(self, z):
         m = WP.search(z)
-        if not m or "U8001" not in m.group(4):       # the U880 writes the status byte: not a request
+        if not m:
+            return
+        if "U8001" not in m.group(4):                # the U880 writes the status byte: not a request
+            if self.offen is not None and self.fertig is None and int(m.group(2), 16) - self.basis == 3:
+                self.fertig = int(m.group(1))
             return
         off = int(m.group(2), 16) - self.basis
         if not 0 <= off < 14:
@@ -111,7 +119,9 @@ class Postfach:
         b = self.b
         self.anfragen.append({"takt": self.offen, "unit": b[1], "dir": b[2], "seg": b[4] << 8 | b[5], "cnt": b[8] << 8 | b[9],
                               "blk": int.from_bytes(bytes(b[10:14]), "big")})
-        self.offen = None
+        if self.fertig is not None:
+            self.anfragen[-1]["fertig"] = self.fertig
+        self.offen = self.fertig = None
 
 
 def ist_marke(r, wurzel):
@@ -151,6 +161,87 @@ def zaehlen(anfragen, swap):
             z[0] += 1
             z[1] += bl
     return erg
+
+
+# programs whose reads are attributed (plan 68 M7a)
+LADBAR = ("bin/sh", "bin/ed", "v7/bin/vmake", "usr/bin/cc", "usr/lib/cpp", "usr/lib/c0", "usr/lib/c1", "usr/lib/c2", "usr/bin/as",
+          "usr/bin/ld", "bin/cat", "bin/ls", "bin/cp", "bin/rm", "bin/echo", "usr/lib/libc.a", "usr/lib/crt0.o")
+
+
+def dateikarte(fs, pfade_=LADBAR):
+    """-> {block: (path, "text"|"rest")} of the program files of the file system `fs` (a block with text bytes counts as text)"""
+    baum, aus = fs.walk(), {}
+    for p in pfade_:
+        nr = baum.get("/" + p)
+        if not nr:
+            continue
+        daten, ind = fs.blocks(nr)
+        kopf = fs.block(daten[0])[:4] if daten else b""
+        text = 16 + int.from_bytes(kopf[2:4], "big") if kopf[:1] == b"\xe8" else 0
+        for i, b in enumerate(daten):
+            aus[b] = (p, "text" if i * 512 < text else "rest")
+        for b in ind:
+            aus[b] = (p, "rest")
+    return aus
+
+
+def dateilesen(anfragen, karte, unit):
+    """read requests of `unit` per program file -> {path: {"text"|"rest": [requests, blocks, different blocks, cycles]}};
+    cycles = from the request to the status of the U880"""
+    aus, gesehen = {}, set()
+    for r in anfragen:
+        if r["unit"] != unit or r["dir"] != 0 or r["blk"] not in karte or r["seg"]:
+            continue
+        p, art = karte[r["blk"]]
+        z = aus.setdefault(p, {}).setdefault(art, [0, 0, 0, 0])
+        n = (r["cnt"] + 511) // 512
+        z[0] += 1
+        z[1] += n
+        z[2] += sum(1 for b in range(r["blk"], r["blk"] + n) if b not in gesehen)
+        gesehen.update(range(r["blk"], r["blk"] + n))
+        z[3] += r.get("fertig", r["takt"]) - r["takt"]
+    return aus
+
+
+def ersatz_lesen(liste):
+    """["bin/sh=FILE[:MODE]", ...] -> {target: (bytes, mode)}"""
+    aus = {}
+    for e in liste or []:
+        ziel, _, datei = e.partition("=")
+        modus = 0o755
+        m = re.match(r"(.*):([0-7]{3,4})$", datei)
+        if m:
+            datei, modus = m.group(1), int(m.group(2), 8)
+        if not datei:                      # "TARGET=": floppies only, remove the file (room for larger replacements)
+            aus[ziel] = (None, 0)
+            continue
+        with open(datei, "rb") as f:
+            aus[ziel] = (f.read(), modus)
+    return aus
+
+
+def ersatz_diskette(arbeit, ersatz):
+    """put the replacements on the copies of the floppies (root: bin/, etc/; usr: usr/)"""
+    import gast_as
+    dt = gast_as.disktool()
+    for ziel, (daten, modus) in sorted(ersatz.items(), key=lambda x: x[1][0] is not None):     # removals first
+        bild, pf = ("usr.hfe", ziel[4:]) if ziel.startswith("usr/") else ("root.hfe", ziel)
+        d = os.path.join(arbeit, "ersatz")
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(os.path.join(d, os.path.dirname(pf)))
+        if daten is not None:
+            with open(os.path.join(d, pf), "wb") as f:
+                f.write(daten)
+        bild = os.path.join(arbeit, bild)
+        gast_as._lauf([dt, "rm", bild, pf])
+        if daten is None:
+            continue
+        for befehl in ([dt, "put", bild, d],            # the tree below d goes to the root of the disk
+                       [dt, "attr", bild, pf, "--mode", "%04o" % modus, "--mtime", "536457600"]):
+            rc, meldung = gast_as._lauf(befehl)
+            if rc:
+                raise Fehler("replacement %s does not go on the disk: %s" % (ziel, meldung.strip()))
+    shutil.rmtree(os.path.join(arbeit, "ersatz"), ignore_errors=True)
 
 
 def segmente(anfragen, swap):
@@ -588,7 +679,7 @@ def schritte_l1(arbeit, wurzel):
 class Gast:
     """one boot of a configuration: prepares the images in `arbeit`, boots, runs the steps, fetches /tmp files"""
 
-    def __init__(self, arbeit, konfig, em, kernel, disks, marken, zusatz=None, tmp_programme=()):
+    def __init__(self, arbeit, konfig, em, kernel, disks, marken, zusatz=None, tmp_programme=(), ersatz=None):
         """tmp_programme: tools that go on the /tmp disk instead of the source disks (floppy build L1)"""
         import cpa_disk
         import cpa_lauf
@@ -613,6 +704,7 @@ class Gast:
             usr = os.environ.get("MUTOS_USR_DISK")          # L1: usr disk with xcc and c2xkopt
             if usr:
                 shutil.copyfile(usr, os.path.join(arbeit, "usr.hfe"))
+            ersatz_diskette(arbeit, ersatz or {})
             qa = os.path.join(arbeit, "qa")
             os.makedirs(qa, exist_ok=True)
             for n, t in marken.items():
@@ -638,6 +730,7 @@ class Gast:
             dateien.update({"tmp/" + n: (t, 0o644) for n, t in marken.items()})
             dateien.update({p: (t, 0o755) for p, t in (zusatz or {}).items()})
             dateien = {p: (d if isinstance(d, bytes) else d.encode("latin-1"), m) for p, (d, m) in dateien.items()}
+            dateien.update({p: v for p, v in (ersatz or {}).items() if v[0] is not None})
             BAU.bauen(self.platte, hdrun.programm_cache(arbeit), zusatz=dateien, ausgabe=lambda *a: None)
             boot = hdrun.boot_disk(arbeit, self.sha and self._kerndatei(kern))
             self.vorspann = ['gscreen "A>" 300000000', "keys M8KBOOT\\r", 'gscreen "login:" 1800000000', "g 10000000"]
@@ -744,7 +837,7 @@ class Gast:
             shutil.rmtree(os.path.join(self.arbeit, n), ignore_errors=True)
 
 
-def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=False, p=None, wanduhr=7200):
+def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=False, p=None, wanduhr=7200, ersatz=None):
     """One run -> record for the JSON.  p: a profile dict (tests), else profil(name, n)."""
     arbeit = os.path.abspath(arbeit)
     shutil.rmtree(arbeit, ignore_errors=True)
@@ -766,9 +859,14 @@ def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=F
         p = p or profil(name, n)
         disks, schritte, marken = schritte_profil(p, wurzel)
         frist, abstand = 30_000_000_000, 2_000_000
+    if KONFIG[konfig]["kernel"] == "em1024" and wurzel == "platte":
+        # plan 68: the shipped c2 reads behind its break, which is no memory on this kernel (floppy: basisbau.usr_em1024)
+        import basisbau
+        with open(os.environ.get("K1520_PLUS_C2") or basisbau.C2_EM1024, "rb") as f:
+            zusatz = dict(zusatz or {}, **{"usr/lib/c2": f.read()})
     try:
         g = Gast(arbeit, konfig, em, kernel, disks, marken, zusatz,
-                 ("dd",) if name == "L1" and wurzel == "diskette" else ())
+                 ("dd",) if name == "L1" and wurzel == "diskette" else (), ersatz=ersatz)
     finally:
         if alt_usr is None:
             os.environ.pop("MUTOS_USR_DISK", None)
@@ -784,6 +882,10 @@ def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=F
             "segmente": segmente(anfragen, swap), "zaehler": erg["zaehler"]}
     if "schirm" in erg:
         satz["schirm"] = erg["schirm"]
+    satz["ersatz"] = {z: [d and hashlib.sha256(d).hexdigest()[:16], "%04o" % m] for z, (d, m) in (ersatz or {}).items()}
+    if wurzel == "platte":
+        import hdfs
+        satz["dateilesen"] = dateilesen(anfragen, dateikarte(hdfs.FS(g.platte, 1)), swap["unit"])
     if name == "L1":
         logs = ["make.log"] if wurzel == "platte" else ["make1.log", "make2.log", "make3.log"]
         dat = g.holen(logs + ["mutos_1216"])
@@ -869,7 +971,7 @@ def laeufe(a):
             for w in range(a.wdh):
                 verz = os.path.join(a.arbeit, "%s-%s-n%d-w%d" % (a.konfig, name, n, w))
                 try:
-                    s = messen(verz, a.konfig, name, n, w, a.em, a.kernel, a.behalten)
+                    s = messen(verz, a.konfig, name, n, w, a.em, a.kernel, a.behalten, ersatz=ersatz_lesen(a.ersatz))
                 except Exception as e:                      # a run that cannot be done is reported, the others go on
                     print("FAILED %s: %s" % (verz, str(e)[-3000:]), flush=True)
                     fehler = True
@@ -900,6 +1002,7 @@ def main(argv=None):
     la.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), default="em256")
     la.add_argument("--kernel", help="kernel file instead of the one of the configuration")
     la.add_argument("--behalten", action="store_true", help="keep the disk images")
+    la.add_argument("--ersatz", action="append", help="TARGET=FILE[:MODE], replaces a program of the disks")
     be = sub.add_parser("bericht")
     be.add_argument("dateien", nargs="+")
     be.add_argument("--json")

@@ -1,0 +1,11 @@
+# Bauangaben der EM1024-Ergaenzungsdiskette m1erg3 (Plan 68 M7b): Spielverzeichnis von hack, beschreibbar einhaengen.
+# prog: strings entsteht beim Bau von hack (tools/userspace/xstr.py) und passt nur zu diesem Binaerprogramm.
+# leer: leere Dateien (Mode 0666); ordner: leere Verzeichnisse (Mode 0777)
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 48
+bloecke: 494
+prog: strings=hack/hack.strings
+dat: data=hack/data help=hack/help hh=hack/hh rumors=hack/rumors hack.lizenz=hack/COPYRIGHT LIESMICH=m1/LIESMICH.3
+leer: perm record
+ordner: save

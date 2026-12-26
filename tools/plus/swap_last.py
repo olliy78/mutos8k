@@ -25,6 +25,7 @@ int n, gut, schlecht;
 int fd[2];
 long lseek();
 
+#ifdef FAT
 /* plan 68 M2: a kernel of export version 3 hands out memory as it is used; a grown stack (about 36 KB, kept by fork) makes
    every process as large as the fixed 64 KB segments made it before */
 int fat;
@@ -40,11 +41,16 @@ int n;
 		bloat(n - 1);
 	return (f[0] + f[999]);
 }
+#endif
 
 /* memory segments for processes (and the kernel) beyond the 4 of the EM256 */
 mehr()
 {
+#ifdef FAT
 	int f, t[10];
+#else
+	int f, t[3];
+#endif
 	unsigned w, p;
 
 	f = open("/dev/kmem", 0);
@@ -59,6 +65,7 @@ mehr()
 		read(f, (char *)t, sizeof t);
 	}
 	close(f);
+#ifdef FAT
 	if (t[0] >= 3) {
 		fat = 35;
 		return ((t[2] >> 4) - 4);
@@ -68,6 +75,9 @@ mehr()
 		exit(1);
 	}
 	return (t[0] ? t[2] - 4 : 0);
+#else
+	return (t[0] == 1 ? t[2] - 4 : 0);
+#endif
 }
 
 zaehle(p, st)
@@ -106,8 +116,10 @@ char **argv;
 	n = atoi(argv[1]) + mehr();
 	if (n > 16)
 		n = 16;
+#ifdef FAT
 	if (fat)
 		bloat(fat);
+#endif
 	pipe(fd);
 	for (i = 0; i < n; i++) {
 		if ((kind[i] = fork()) == 0) {
@@ -134,6 +146,14 @@ char **argv;
 """
 
 # the kernel's table of addresses as ps reads it; entry 20 = &swplo, nswap lies behind it (conf.c)
+
+
+def swl_c(em=None):
+    """The load for the board `em` (None: the EM256).  Only the EM1024 gets the part FAT: 4 children fill the 244 swap blocks of a type 1
+    root so tightly that the EM256 kernel ran out of swap and stood still with the longer program (plan 68 M7c, measured)."""
+    return ("#define FAT\n" if em and em.startswith("em1024") else "") + SWL_C
+
+
 SWV_C = """long lseek();
 
 main()

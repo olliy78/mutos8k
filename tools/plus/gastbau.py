@@ -111,8 +111,9 @@ VARIANTEN = {
 # f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
 # in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
 # the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
+# Plan 68 M7c: text+data B406H without padding (computed from the measured B706H), chain 18 for pad 1570..1601.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=768", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1584", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -152,7 +153,40 @@ ASM_VARIANTEN = {
     "nogrow": (("\tld\t%FC56,r1\n", ""),),
 }
 # Plan 61 T7: controls that need another source line; applied to the copy on the source disk only: {name: (C file, old, new)}
+# sigret as before plan 68 M4a: the FCW comes from the user stack, so a program can switch itself to segmented mode
+_SIGFCW = ("machdep.c", "u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[1] & FCWFLAG);", "u.u_ar0[10] = frame[1];")
+# plan 68 M7c: a program with more than 50 KB of data is swapped out in the middle of its exec, after the file is read
+# exec() of a program above 225 clicks (none of the tool chain, `as` has 210) swaps the process out once the new size is set
+_EXSWAP = ("\t\treadi(ip);\n\t\t/*\n\t\t * set SUID", "\t\treadi(ip);\n\t\tif (ds > 225)\n\t\t\texswp();\n\t\t/*\n\t\t * set SUID",
+           "\nexece()\n", """
+exswp()
+{
+	register struct proc *p;
+	register a;
+	struct user *uwin();
+
+	p = u.u_procp;
+	if ((a = malloc(swapmap, swblks(uwin(p->p_addr >> 4)))) == 0)
+		return;
+	if (savu(u.u_ssav)) {
+		sureg(u.u_procp);
+		return;
+	}
+	p = u.u_procp;
+	xswap(p, 1, a);
+	p->p_flag |= SSWAP;
+	qswtch();
+}
+
+exece()
+""")
+# (C file, old, new [, old, new ...])
 QUELL_VARIANTEN = {
+    # plan 68 M3b, the segment test of tests/test_plus_m1.py (only this way a user program can name another segment); seg2offen and
+    # winoffen are its controls and need the same sigret besides their line of the MMU module (ASM_VARIANTEN)
+    "sigfcw": _SIGFCW,
+    "seg2offen": _SIGFCW,
+    "winoffen": _SIGFCW,
     # swap() / physio() send segment n to n & 3, as the EM256 mirrors it: wrong data as soon as a segment >= 4 is used
     "swapseg": ("bio.c", "bp->b_xmem = (coreaddr >> 8) & 0177;", "bp->b_xmem = (coreaddr >> 8) & 3;"),
     "physseg": ("bio.c", "bp->b_xmem = pa >> 16;", "bp->b_xmem = (pa >> 16) & 3;"),
@@ -180,8 +214,10 @@ QUELL_VARIANTEN = {
     # plan 68 M4c: the kernel reads and writes the instruction space (ptrace, copyiin) always through overlay 1
     "ovtxc": ("text.c", "k = u.u_curov;\n\tif (all == 0", "k = 1;\n\tif (all == 0"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
-    # fault F9 back: getxfile() enters u_dsize only after the read
-    "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
+    # fault F9: the swap out during exec is forced, once with the correction (exswap) and once without (f9: getxfile() enters u_dsize
+    # only after the read)
+    "exswap": ("sys1.c",) + _EXSWAP,
+    "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;") + _EXSWAP,
     # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
     "swshort": ("bio.c", "c = up->u_tsize + up->u_dsize;", "c = up->u_tsize + up->u_dsize - 2;"),      # swap loses the top of the data
     "nozero": ("sys1.c", "\t\t\tclearseg(--a);", "\t\t\t--a;"),                                        # sbreak() does not clear new memory
@@ -370,11 +406,12 @@ def quellen(arbeit):
             d[x + ".c"] = lies(G.cpfad(x))
         disks.append(d)
     if VARIANTE in QUELL_VARIANTEN:
-        datei, alt, neu = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
+        datei, *paare = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
         d = next(d for d in disks if datei in d)
-        if d[datei].count(alt.encode("ascii")) != 1:
-            raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
-        d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
+        for alt, neu in zip(paare[::2], paare[1::2]):
+            if d[datei].count(alt.encode("ascii")) != 1:
+                raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
+            d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
     # the other files of kernel/asm go to the disk whose makefile names them; the rest (daten.c, ...) to the last disk
     for n in sorted(os.listdir(PLUS)):
         if n in NICHT_AUF_DISK or n in MAKEDATEIEN:
@@ -453,7 +490,13 @@ def bau_befehle():
     for i, f in enumerate(MAKEDATEIEN):
         if i:
             befehle.append(("wechsel", i))
-        befehle.append("(cd /tmp; /mnt/%s -f /mnt/%s) >/tmp/make%d.log 2>&1" % (MAKE, f, i + 1))
+        bau = "/mnt/%s -f /mnt/%s" % (MAKE, f)
+        if ZIEL == "em1024" and f == MAKEDATEIEN[-1]:
+            # plan 68 M3b: objects, lk and kernel file together do not fit on drive A any more.  The objects are emptied after
+            # the link (no rm on the PATH of this session); vmake would then link again, so the rule of mutos_1216 is run here
+            regel = re.search(r"(?m)^mutos_1216: lk\n\t(.*)$", open(pfade.ort("kernel", "plus", f), encoding="ascii").read()).group(1)
+            bau += " lk; for i in *.o; do cat /dev/null >$i; done; " + regel      # the V7 sh does not redirect ":"
+        befehle.append("(cd /tmp; %s) >/tmp/make%d.log 2>&1" % (bau, i + 1))
     return befehle + ["ls -l /tmp >/tmp/ls.log 2>&1"]
 
 
@@ -576,6 +619,9 @@ def fixpunkt_platte(arbeit, baukernel=None, em=None):
     print("K1 sha256 %s (%d B)\nK2 sha256 %s (%d B)" % (hashlib.sha256(k1).hexdigest(), len(k1), hashlib.sha256(k2).hexdigest(), len(k2)))
     ok = not f and gleich(k1, k2)
     print("=== work tests on K1")
+    if ZIEL == "em1024":         # only now: the hard disk builds above refuse MUTOS_USR_DISK, `cc -O` of b9 needs the c2 of mutos-plus
+        import basisbau
+        basisbau.usr_em1024(arbeit)
     ok = boot(os.path.join(arbeit, "test"), k1) and ok
     print("FIXPUNKT:", "ja" if ok else "NEIN")
     return ok
@@ -841,7 +887,7 @@ def main(argv=None):
     ap.add_argument("--arbeit", required=True)
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
-    ap.add_argument("--var", choices=sorted(list(VARIANTEN) + list(QUELL_VARIANTEN) + list(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
+    ap.add_argument("--var", choices=sorted(set(VARIANTEN) | set(QUELL_VARIANTEN) | set(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")

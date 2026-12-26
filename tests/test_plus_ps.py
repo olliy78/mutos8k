@@ -29,7 +29,7 @@ import erg  # noqa: E402
 import gastbau  # noqa: E402
 import pipeline  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
-from test_plus_em1024 import _kern  # noqa: E402
+from test_plus_em1024 import _kern, plus_c2  # noqa: E402,F401
 
 gast = pytest.mark.gast
 
@@ -113,9 +113,51 @@ char **argv;
 }
 """
 
-# u areas read with `pstat -u`: the running one and two of other segments: slots (base + segment * 400H) through /dev/kmem, on the
-# EM1024 kernel (plan 68 M1) the u pages in physical memory through /dev/mem
-SLOTS = {"em1024": {5: 0xE5C00, 7: 0xE7C00}, "em256": {1: 0xF000, 2: 0xF400}, "original": {1: 0xF000, 2: 0xF400}}
+# EM1024 (plan 68 M2): the u page of a process is any page of coremap, so its address is only known at run time: `kpu k` looks up
+# the process of child k of kvs in the export table and runs `pstat -u <address of its u area> /dev/mem`
+KPU_C = r"""#include <stdio.h>
+long lseek();
+char zeile[40], adr[12];
+
+main(argc, argv)
+char **argv;
+{
+	FILE *f;
+	int i, k, nr, pid, fd;
+	unsigned w, tab, proct, t[11], pr[18];
+
+	k = atoi(argv[1]);
+	pid = 0;
+	f = fopen("/tmp/kvs.log", "r");
+	while (fgets(zeile, sizeof zeile, f) != NULL)
+		if (strncmp(zeile, "child ", 6) == 0 && atoi(zeile + 6) == k) {
+			for (i = 6; zeile[i] != ' '; i++)
+				;
+			pid = atoi(zeile + i + 1);
+		}
+	fd = open("/dev/kmem", 0);
+	lseek(fd, (long)0x23C, 0);
+	read(fd, (char *)&w, 2);
+	lseek(fd, (long)(unsigned)(w + 2), 0);
+	read(fd, (char *)&proct, 2);
+	lseek(fd, (long)(unsigned)(w + 2 + 22 * 2), 0);
+	read(fd, (char *)&tab, 2);
+	lseek(fd, (long)tab, 0);
+	read(fd, (char *)t, 22);
+	for (i = 0; i < t[3]; i++) {
+		lseek(fd, (long)(unsigned)(proct + i * t[9]), 0);
+		read(fd, (char *)pr, sizeof pr);
+		if (pid && pr[6] == pid) {
+			sprintf(adr, "%lx", ((long)pr[8] + t[1]) << 8);
+			execl("./pstat", "pstat", "-u", adr, "/dev/mem", 0);
+		}
+	}
+	printf("kpu: no process of child %d (pid %d)\n", k, pid);
+}
+"""
+KINDER_PU = (0, 5)          # the children whose u areas are read this way
+# u areas read with `pstat -u` through /dev/kmem on the other kernels: slots (base + segment * 400H)
+SLOTS = {"em256": {1: 0xF000, 2: 0xF400}, "original": {1: 0xF000, 2: 0xF400}}
 # name of the case -> (board, children, files per child)
 FAELLE = {"em1024": ("em1024+mapper", 10, 6), "em256": ("em256", 6, 3), "original": ("em256", 6, 3)}
 TMPDEV = 4 * 256 + 0          # i_dev of /tmp: /dev/rk0
@@ -154,12 +196,16 @@ def _lauf(tmp_path, monkeypatch, fall):
         with open(kern, "rb") as fh:
             daten = fh.read()
     platte = cpa_disk.bootdiskette(arbeit, kernel=daten)
-    slot = sorted(SLOTS[fall].values())
+    if fall == "em1024":
+        fremd = "cc -O -o /tmp/kpu kpu.c >>/tmp/cc.log 2>&1; " + "; ".join(
+            "/tmp/kpu %d >/tmp/pu%d 2>&1" % (k, i + 1) for i, k in enumerate(KINDER_PU))
+    else:
+        slot = sorted(SLOTS[fall].values())
+        fremd = "pstat -u %X >/tmp/pu1 2>&1; pstat -u %X >/tmp/pu2 2>&1" % tuple(slot)
     befehle = ["cc -O -o /tmp/kvs kvs.c >/tmp/cc.log 2>&1", "/tmp/kvs %d %d >/tmp/kvs.log 2>&1" % (n, f),
                "ps >/tmp/ps", "pstat -p >/tmp/pp", "pstat -i >/tmp/pi", "pstat -f >/tmp/pf",
                "pstat -t >/tmp/pt 2>&1", "pstat -u FC00 >/tmp/pu 2>&1",
-               "pstat -u %X %s>/tmp/pu1 2>&1; pstat -u %X %s>/tmp/pu2 2>&1" % (
-                   slot[0], "/dev/mem " if fall == "em1024" else "", slot[1], "/dev/mem " if fall == "em1024" else ""),
+               fremd,
                "oldps >/tmp/ops; oldpstat -i >/tmp/opi", "kstat cat /etc/passwd >/dev/null 2>/tmp/ksc",
                "kstat >/tmp/ks 2>&1"]
     if fall == "em1024":                  # another version of the export table; restored before the dump
@@ -178,6 +224,7 @@ def _lauf(tmp_path, monkeypatch, fall):
     monkeypatch.setattr(cpa_lauf, "skript", mit_abzug)
     q = _programme(tmp_path)
     q["kver.c"] = KVER_C
+    q["kpu.c"] = KPU_C
     aus = {}
     erg_ = cpa_lauf.lauf(os.path.join(arbeit, "boot"), [q], befehle, RUECK, boot_hfe=platte, ausfuehrbar=[k for k in q if not k.endswith(".c")],
                          ausgabe=aus, schirm=True, em=em, haenger=True, frist=3_000_000_000)
@@ -200,7 +247,7 @@ class Abzug:
         self.export = struct.unpack(">hHhhhhhhH", d[p:p + 18]) if p else None
         _, _, _, self.nproc, self.ninode, self.nfile = self.export[:6] if p else (0, 0, 0, 30, 50, 50)
         # size of struct proc: export version 3 (plan 68 M2) carries it behind the address of the counters
-        assert p == 0 or self.export[0] in (1, 2, 3), self.export
+        assert p == 0 or self.export[0] in (1, 2, 3, 4), self.export
         self.psize = self.wort(p + 18) if p and self.export[0] in (3, 4) else 28
 
     def wort(self, a):
@@ -289,25 +336,29 @@ def test_gast_ps(tmp_path, monkeypatch, fall):
     assert t["pt"].split()[:2] == [str(nkl), "terminals"] and len(zeilen) == nkl > 0, t["pt"]
     assert "O" in zeilen[0][30:-4] and int(zeilen[0].split()[-1]) == 2, zeilen
 
-    # pstat -u: the own u area, and slots: procp is the entry of the process that owns the segment in the dump
+    # pstat -u: the own u area, and those of other processes: procp is the entry of the process that owns it in the dump
     assert re.search(r"(?m)^comm pstat\s*$", t["pu"]) and "user structure at FC00" in t["pu"], t["pu"]
-    geprueft = 0
-    for datei, (seg, adr) in zip(("pu1", "pu2"), sorted(SLOTS[fall].items())):
-        assert "user structure at %X" % adr in t[datei], t[datei]
-        eigner = [v[0] for p, v in proc.items() if v[2] == seg << 8 and v[1] & 1 and p in pids.values()]
-        if eigner:                        # a child holds this segment from the start to the dump (paused)
-            assert "procp %X\n" % eigner[0] in t[datei] and re.search(r"(?m)^comm kvs\s*$", t[datei]), (t[datei], eigner)
-            geprueft += 1
+    if fall == "em1024":
+        for datei, k in zip(("pu1", "pu2"), KINDER_PU):
+            eintrag, _, upage = proc[pids[k]]
+            assert "user structure at %X" % ((upage + a.export[1]) << 8) in t[datei], (t[datei], upage)
+            assert "procp %X\n" % eintrag in t[datei] and re.search(r"(?m)^comm kvs\s*$", t[datei]), (t[datei], eintrag)
+    else:
+        for datei, (seg, adr) in zip(("pu1", "pu2"), sorted(SLOTS[fall].items())):
+            assert "user structure at %X" % adr in t[datei], t[datei]
+            eigner = [v[0] for p, v in proc.items() if v[2] == seg << 8 and v[1] & 1 and p in pids.values()]
+            if eigner:                        # a child holds this segment from the start to the dump (paused)
+                assert "procp %X\n" % eigner[0] in t[datei] and re.search(r"(?m)^comm kvs\s*$", t[datei]), (t[datei], eigner)
     if fall == "em1024":                  # no echo on the MUTOS root: `/etc/init` behind the message = the program failed
-        assert geprueft == 2, (t["pu1"], t["pu2"], proc)
         assert t["vps"].splitlines() == ["ps: unknown export table of the kernel", "/etc/init"], t["vps"]
         assert t["vpp"].splitlines() == ["pstat: unknown export table of the kernel", "/etc/init"], t["vpp"]
         assert t["vks"].splitlines() == ["kstat: unknown export table of the kernel", "/etc/init"], t["vks"]
         assert "processes" in t["vnach"], t["vnach"]
 
     if fall == "em1024":
-        assert a.export[:3] == (2, 0x0E0C, 14) and len(drin) == n and len(pi) > 50, (len(drin), len(pi))
-        assert max(proc[p][2] >> 8 for p in pids.values()) >= 10
+        mem = int(re.search(r"mem = (\d+) ", log).group(1))
+        assert a.export[:3] == (4, 0x0C, mem // 4096) and len(drin) == n and len(pi) > 50, (a.export, len(drin), len(pi))
+        assert max(proc[p][2] >> 8 for p in pids.values()) >= 4       # beyond the 4 segments of the EM256
         # control: the programs of the cmd disk know four u slots and 50 inodes
         old = _ps_kinder(t["ops"])
         assert {i: (k[0], k[2]) for i, k in old.items()} != {i: (p, "C") for i, p in pids.items()}, t["ops"]

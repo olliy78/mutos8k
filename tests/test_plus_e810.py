@@ -344,9 +344,15 @@ def test_gast_neu(bau, tmp_path, ziel, env, name, em):
     assert [z.strip() for z in aus["o_sh810"].split("\n")[:-1]] == SH_AUS, aus["o_sh810"]
     if ziel == "em1024":                                                            # plan 68 M3: separate spaces
         assert aus["o_p811"] == ERWARTET.replace("arg yz\n", ""), aus["o_p811"]      # run as `p811 x`
-    for p in ("p831",) if ziel == "em1024" else ("p811", "p831"):
-        assert aus["o_" + p].strip().endswith("%s: too big" % p), (p, aus["o_" + p])
-        assert aus["r_" + p].strip() != "0"
+    if ziel == "em1024":
+        # plan 68 M4b: E831 is the overlay format here; p831 has no overlay header, so exec says ENOEXEC and the shell reads the
+        # file as a script (kernel without E831: "too big", as the EM256 kernel below)
+        assert "syntax error" in aus["o_p831"] and "arg x" not in aus["o_p831"], aus["o_p831"]
+        assert aus["r_p831"].strip() != "0"
+    else:
+        for p in ("p811", "p831"):
+            assert aus["o_" + p].strip().endswith("%s: too big" % p), (p, aus["o_" + p])
+            assert aus["r_" + p].strip() != "0"
 
 
 @gast

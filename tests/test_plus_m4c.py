@@ -16,7 +16,7 @@
                                   after a fault in an overlay; control --var ovtxc
           test_gast_core          adb (built in the guest) reads that core file: data and registers; code in an overlay is not
                                   accessible to adb (only the base text)
-Kernel: $K1520_M4C_KERNEL, else mutos-plus/disks/gebaut/mutos_1216.plus-m4c-em1024; controls are built in the guest (or taken
+Kernel: $K1520_M4C_KERNEL, else mutos-plus/disks/gebaut/mutos_1216.plus-m7-em1024; controls are built in the guest (or taken
 from $K1520_PLUS_EM1024DIR/<variant>).  $M4C_ARBEIT keeps the built programs.
 """
 import os
@@ -1271,7 +1271,7 @@ def bau(tmp_path_factory):
 
 
 def _neu():
-    k = os.environ.get("K1520_M4C_KERNEL") or str(GEBAUT / "mutos_1216.plus-m4c-em1024")
+    k = os.environ.get("K1520_M4C_KERNEL") or str(GEBAUT / "mutos_1216.plus-m7-em1024")
     if not os.path.isfile(k):
         pytest.skip("kernel %s missing" % k)
     return k

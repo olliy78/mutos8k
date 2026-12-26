@@ -30,7 +30,7 @@ import emu  # noqa: E402  (tools)
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "disks"))
 import bau_wurzel_wega as wega  # noqa: E402
 # plan 60 R5: the swap load and the swap checks live in tools/plus/swap_last.py (shared with tools/plus/kregress.py)
-from swap_last import SWAP, SWL_C, SWV_C, anfragen as _anfragen, pruefe_zugriffe as _pruefe_zugriffe  # noqa: E402,F401
+from swap_last import SWAP, SWV_C, swl_c, anfragen as _anfragen, pruefe_zugriffe as _pruefe_zugriffe  # noqa: E402,F401
 
 gast = pytest.mark.gast
 WURZEL1 = ((1, 1, 3, 1), (0xFF,) * 4)
@@ -136,7 +136,7 @@ def _lauf65(arbeit, monkeypatch, name, fmt, wurzel=None, com=None, last=8, tests
     monkeypatch.setattr(cpa_lauf, "vorspann", vorspann)
     quellen = gastbau.testdateien(dir_)
     quellen.update(gastbau._cmd_programme(dir_, ("cmp",)))
-    quellen["swl.c"] = SWL_C
+    quellen["swl.c"] = swl_c(os.environ.get("MUTOS_EM"))
     quellen["swv.c"] = SWV_C
     befehle = [b for _, b in tests]
     befehle += ["cc -o /tmp/swv swv.c >/tmp/cc1.log 2>&1", "/tmp/swv >/tmp/swv.out"]

@@ -1,0 +1,11 @@
+# Bauangaben der EM1024-Ergaenzungsdiskette m1erg1 (Plan 68 M7b: ex/vi, csh).  Gebaut von bau_m1erg.py; Mountpunkt /m1.
+# Nur "schluessel: wert", ein Wert je Zeile; Listen durch Leerzeichen.  Die Programme sind E831: nur EM1024.
+# prog: Ziel=Datei unter dem Ordner der EM1024-Programme (mutos-plus/arbeit/em1024, nicht versioniert)
+# dat: Ziel=Datei unter mutos-plus/userspace/em1024; links: Name=Ziel (harter Verweis)
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 32
+bloecke: 494
+prog: bin/ex=ex/ex.bin bin/csh=csh/csh.bin
+links: bin/vi=bin/ex bin/view=bin/ex bin/edit=bin/ex
+dat: etc/termcap=termlib/termcap etc/profile=m1/profile etc/cshrc=m1/cshrc lib/ex.lizenz=ex/COPYRIGHT lib/csh.lizenz=csh/COPYRIGHT LIESMICH=m1/LIESMICH.1

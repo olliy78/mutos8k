@@ -11,7 +11,7 @@
                                   program, the system goes on
           test_gast_core_ptrace   core file (u area, data, stack), ptrace (peek, poke, u area), /dev/mem through the copy window
 Guest tests need the emulator with the mapper and SEGSEL of plan 68 M0 (K1520EMU) and the CP/M tool chain.  The kernels are built in
-the guest on the hard disk unless $K1520_PLUS_EM1024DIR holds <em1024|ufest|seg2offen|winoffen|invpage>/{mutos_1216,lk} already.
+the guest on the hard disk unless $K1520_PLUS_EM1024DIR holds <em1024|sigfcw|ufest|seg2offen|winoffen|invpage>/{mutos_1216,lk} already.
 """
 import os
 import re
@@ -30,7 +30,7 @@ import emu  # noqa: E402
 import gastbau  # noqa: E402
 import seg0karte  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
-from test_plus_em1024 import EM, _kern, _lauf, mapper_soll  # noqa: E402
+from test_plus_em1024 import EM, _kern, _lauf, mapper_soll, plus_c2  # noqa: E402,F401
 
 gast = pytest.mark.gast
 UCLICK0 = seg0karte.param("UCLICK0", "em1024")
@@ -428,8 +428,10 @@ def test_gast_wechsel_gegenprobe(tmp_path):
 
 @gast
 def test_gast_fremdsegment(tmp_path):
+    """kernel --var sigfcw (sigret of before plan 68 M4a): the only way a user program can name another segment; that the
+    normal kernel refuses the FCW is tests/test_plus_m4.py"""
     _need()
-    erg, aus, log = _prog(tmp_path, "em1024", _seg_c(), "s", "/tmp/s >/tmp/out 2>&1")
+    erg, aus, log = _prog(tmp_path, "sigfcw", _seg_c(), "s", "/tmp/s >/tmp/out 2>&1")
     t = _ausgabe(erg)
     assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
     assert t.splitlines() == ["seg 1 sig 0 exit 0"] + ["seg %d sig 11 exit 0" % s for s in (2, 3, 4, 5, 13, 14, 15)], t
@@ -502,7 +504,7 @@ def test_gast_tabelle(tmp_path, monkeypatch):
     zeilen = ["keys r", 'gscreen "login:" 600000000']
     n = 12
     for i in range(n):
-        zeilen += ["g 400000", "dev emmap 0 all", "save %s/s%d.bin em:00000 %d" % (tmp_path, i, 16 * 65536)]
+        zeilen += ["g 400000", "cpu u8000", "r", "cpu zve1", "dev emmap 0 all", "save %s/s%d.bin em:00000 %d" % (tmp_path, i, 16 * 65536)]
     haken.write_text("\n".join(zeilen + ["q"]) + "\n")
     monkeypatch.setenv("MUTOS_CPA_HOOK", str(haken))
     # the hook starts a command line of its own: log in and start a busy loop before the snapshots
@@ -512,8 +514,17 @@ def test_gast_tabelle(tmp_path, monkeypatch):
     _, _, log = _lauf(tmp_path, os.path.join(d, "mutos_1216"), ["sync"], [])
     tabs = _tabellen(log)
     assert len(tabs) == n, (len(tabs), log[-3000:])
+    # mresume() and mload() write the 32 words one by one (interrupts off): a snapshot between them shows half a switch
+    pcs = [int(x, 16) for x in re.findall(r"U8001 PC=(?:<<\d+>>)?%([0-9A-F]{4})", log)][-n:]
+    with open(os.path.join(d, "mutos_1216"), "rb") as f:
+        lader = [m.start() for m in re.finditer(re.escape(bytes.fromhex("2105f00021024100")), f.read())]
+    assert len(pcs) == n and len(lader) == 2, (pcs, lader)
+    halb = [i for i in range(n) if any(a - 4 <= pcs[i] < a + 0x30 for a in lader)]
+    assert len(halb) <= 2, (halb, pcs)
     laufend = []
     for i, tab in enumerate(tabs):
+        if i in halb:
+            continue
         upage = tab["D", 0, 15][0]
         with open(tmp_path / ("s%d.bin" % i), "rb") as f:
             em = f.read()
@@ -526,7 +537,11 @@ def test_gast_tabelle(tmp_path, monkeypatch):
             procp = [q for q in range(procp % 36, len(em) // 16, 36)
                      if struct.unpack_from(">H", em, q + 0x10)[0] >> 4 == upage and abs(q - procp) < 50 * 36 and em[q]][0]
         teile = struct.unpack_from(">4H", em, procp + 0x1C)
-        soll = mapper_soll(seiten, upage, teile)
+        textp = struct.unpack_from(">H", em, procp + 0x16)[0]
+        text = None
+        if textp:
+            text = struct.unpack_from(">2H", em, textp + 2) + (em[textp + 10],)
+        soll = mapper_soll(seiten, upage, teile, text)
         # page D of segment 0 is the window of uwin(): 1:1 until the first swap, then some u page
         # the copy windows (page 0 of the data segments 3 and 4) are open while fork() copies: then they show some click
         falsch = {k: (tab[k], soll[k]) for k in soll if tab[k] != soll[k] and k != ("D", 0, 13)

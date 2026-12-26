@@ -274,7 +274,7 @@ def test_gast_neu(shells, tmp_path, env, name, em):
     kernel = _kernel(env, name)
     dateien = {"t/" + n: shells[n] for n in NEU}
     dateien.update({"t/big1": BIG1, "t/big2": BIG2, "t/scr": SKRIPT})
-    b = ["/t/%s /t/scr >/tmp/o_%s 2>&1" % (n, n) for n in NEU]
+    b = ["/t/%s /t/scr >/tmp/o_%s 2>&1 || cat /dev/null" % (n, n) for n in NEU]    # a dead shell must not hide the others
     b.append("/t/sh807 -c 'kill -11 $$; echo no' >/tmp/o_f 2>&1 || cat /dev/null")
     erg = _lauf(hdrun, tmp_path, dateien, b, ["o_" + n for n in NEU] + ["o_f"], kernel=kernel,
                 ausfuehrbar=["t/" + n for n in NEU], em=em, frist=FRIST)
