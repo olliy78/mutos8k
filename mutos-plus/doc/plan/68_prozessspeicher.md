@@ -236,6 +236,8 @@ Abnahme lagen in einem Paket ohne Zwischencommit; der Agent lief gut 8 Stunden. 
 * **M2b** Lasttests, uebrige EM1024-Testdateien, Messmatrix, Durchsicht der Uebersetzerkette: **einmal zusammen mit M3** auf dessen Kernel, der den von M2 ersetzt.
 * **M3** ebenso: M3a Kernel mit Einzeltests und Stufe 2, M3b gemeinsame Abnahme (mit M2b).
 * **M4** geteilt: M4a `sigret` haerten, M4b Overlay-Umschaltung mit kleinem Testprogramm, M4c Signale/`fork`/Swap mit Overlays, M4d Bedientests `vi`, `hack`, `csh`.
+  Nachtrag 2026-12-26: der C-Weg braucht je Umschaltung 3,7 ms (*gemessen*; §7 nahm 50 us an), ein Overlayaufruf rund 7,6 ms.  Deshalb **M4e** Schnellweg in `low.s` mit vorberechneten
+  Tabellenworten, Reihenfolge M4b, M4e, M4c, M4d.
 * Regeln: Commit je Teilpaket; ein Teilpaket, das nach rund 2 Stunden nicht gruen ist, wird neu geschnitten; hoechstens 4 schwere Laeufe gleichzeitig ueber alle Pakete.
 
 Reihenfolge: K0 -> M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7; F1 jederzeit vor M3, sinnvoll waehrend M0 laeuft.  Ein Commit je AP.
@@ -276,15 +278,22 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M2b | offen, zusammen mit M3b | | |
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; Endstand von `ex` am 2026-12-26 im Gast gebaut (96 406 B, sha256 `b517c01323ca...`).  `csh` (2.11BSD) portiert und im Host-Laeufer bedient (Text: Wurzel 24 576, Overlays 20 480 und 16 384; Daten 12,2 KB), Gastbau laeuft; `sh.parse` und `sh.set` ohne `-O` (`c2` uebersetzt sie falsch).  `hack` muss wegen des `c1`-Fehlers im Gast neu gebaut werden | | siehe git log |
-| M3 | begonnen auf einem Schnappschuss von M2 (Zweig `plan68-m3`); breite Abnahme erst nach der von M2 | | |
+| M3a | erledigt (`em1024.md` §15), Kernel mit M4a zusammen `plus-m3m4a-em1024` (`32e30740e926...`): Stufe 2 73 Tests, 0 Abweichungen, voller Swap mit exakter Bilanz und Gegenprobe | 2026-12-26 | siehe git log |
+| M3b | offen, zusammen mit M2b | | |
+| M4a | erledigt (`em1024.md` §14): `sigret` und `ptrace` gehaertet, mit M3a zusammengefuehrt | 2026-12-26 | siehe git log |
 | M6, M7 | offen | | |
+
+**Offener Punkt fuer M2b/M3b, `exec` bei vollem Speicher und Swap** (*gelesen*, nicht beobachtet): `getxfile` lagert sich in `expand`/`xexpand` aus und haelt dabei die Sperre
+der Programmdatei.  Schlafen alle geladenen Prozesse auf dieser Sperre (PINOD < PZERO), sieht `swfull` sie als bald lauffaehig an, `sched` ruft es dann gar nicht auf: moegliche
+Verklemmung.  Test: viele gleichzeitige `exec` derselben Datei bei vollem Swap.
 
 ## 12. M5: Portierungen (2026-12-25)
 
 | Programm | Grundtext | Overlays (je auf 4 KB) | Daten + BSS | Datei | Bauzeit im Gast |
 |---|---|---|---|---|---|
 | `ex`/`vi` mit `termlib` | 24 576 | 32 768, 28 672 | 25 260 | 96 406 | 6 606 s (allein), 5,7 h unter Volllast |
-| `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 | 10 788 s (Rechner ausgelastet) |
+| `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 (Neubau 2026-12-26 mit umgangenem `c1`-Fehler, sha256 `38acfc016f62...`) | 5 900 bis 10 800 s |
+| `csh` (sha256 `19a0f35834a6...`, codegleich mit dem Host-Bau) | 24 576 | 20 480, 20 480, 16 384 | 12 214 | 68 264 | rund 1,8 h unter Last |
 
 * **`hack`:** die Meldungen (21 388 B) liegen in der Datei `strings` im Spielverzeichnis und muessen mit installiert werden (`tools/userspace/xstr.py`, `hack/xs.c`, Schluessel `xstr` in `ovbau.json`).
 * **Fehler im MUTOS-`c1`** (*gemessen* im Host-Laeufer): mit `register int c` rechnet `c *= f()` als `f() * f()`, `c /= f()` gibt 0.  `+=`, `c = c * f()` und Variablen ohne `register` sind richtig.

@@ -767,6 +767,7 @@ char **argv;
 		else
 			rest++;
 	}
+	fprintf(stderr, "\n");		/* the marker of the test script starts on a new line */
 	printf("ende %d ok %d segv %d nomem %d rest %d\n", n, ok, segv, nomem, rest);
 	sleep(10);
 	bilanz();
