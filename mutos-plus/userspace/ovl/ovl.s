@@ -17,7 +17,6 @@ constant
 	LV	:= lval
 	L	:= label
 X	csv	PR
-X	cret	PR
 X	cerror	PR;
 ! ovl.o -- runtime of the overlay programs E831 (plan 68 M4, mutos-plus). MUTOS own text; the scheme (thunk in the root, !
 ! common handler, switch by a system call) follows 2.11BSD: usr/src/lib/libc/pdp/csu/csv.s (ovhndlr1) and !
@@ -45,6 +44,10 @@ X	cerror	PR;
 ! handler that switched or did longjmp inside itself leaves no wrong cache behind sigret. !
 ! longjmp frees all entries deeper than the frame of the setjmp caller (key < its r14) and maps the k of the !
 ! innermost entry left, 0 if none. !
+! longjmp takes SP from the jmp_buf in every case. Differs from libc setjmp.s, which lets cret take down the frame !
+! found under the setjmp caller: SP then depends on the argument count of that callee, and if a signal hit the setjmp !
+! caller itself (ovcom and ovret included) that frame is the one of the handler and SP stays below the signal frame. !
+! From the frame only r8..r13 are taken, while SP is still deep, so a signal cannot overwrite them before. !
 G	ovcom	PR
 E
 ovcom:
@@ -268,9 +271,13 @@ $6:
 	pop	@r15,@r1
 	ret
 $7:
-	ld	r0,%0004(r1)
-	ld	%0002(r14),r0
-	jp	cret
+	ldm	r8,%FFF4(r14),#6
+	ld	r3,%0004(r1)
+	ld	r4,%0002(r1)
+	ld	r14,@r1
+	ld	r15,r4
+	inc	r15,#2
+	jp	@r3
 end _longjmp
 $SECTION BSS_B
 I
