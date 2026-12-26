@@ -142,7 +142,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | nm | `mutos-plus/userspace/nm/nm.c:174` | `realloc` | ja | wie 172 |
 | ps | `mutos-plus/userspace/ps/ps.c:97` | `malloc` | ja | `ps: no memory`, `exit(1)` (Plan 61 T6) |
 | pstat | `mutos-plus/userspace/pstat/pstat.c:169` | `malloc` | ja | `pstat: no memory`, `exit(1)` (Plan 61 T6) |
-| sh | `mutos-plus/userspace/sh/setbrk.c:49` | `sbrk` | ja (Schritt 3) | `setbrk` gibt bei -1 ohne `brkend` zu aendern -1 zurueck; `stak.c` `locstak` ruft dann `error(nospace)` (Prompt bzw. Abbruch mit `no space`), `main.c` meldet `sh: no space`, `exit(1)` wenn schon der Anfang fehlt; `fault.c` (`MEMF`) prueft wie bisher |
+| sh | `mutos-plus/userspace/sh/setbrk.c:54` | `sbrk` | ja (Schritt 3) | `setbrk` gibt bei -1 ohne `brkend` zu aendern -1 zurueck; `stak.c` `locstak` ruft dann `error(nospace)` (Prompt bzw. Abbruch mit `no space`), `main.c` meldet `sh: no space`, `exit(1)` wenn schon der Anfang fehlt; `fault.c` (`MEMF`) prueft wie bisher |
 | tar | `mutos8000/userspace/tar/tar.c:414` | `malloc` | ja | `Out of memory. Link information lost`, macht weiter |
 
 ## 3. Zusammenfassung je Programm
