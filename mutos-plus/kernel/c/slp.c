@@ -307,6 +307,10 @@ sched()
 	register outage, inage;
 	register maxsize;	/* Hippe: int maxsize; register needed (int: sched 185 of 212 words differ) */
 
+#ifdef EM1024
+	int fest;
+#endif
+
 	/*
 	 * find user to swap in;
 	 * of users ready, select one out longest
@@ -362,6 +366,9 @@ loop:
 	p = NULL;
 	maxsize = -1;
 	inage = -1;
+#ifdef EM1024
+	fest = 0;
+#endif
 	for (rp = &proc[0]; rp <= MAX_PROC; rp++) {
 		if (rp->p_stat==SZOMB
 		 || (rp->p_flag&(SSYS|SLOCK|SULOCK|SLOAD))!=SLOAD)
@@ -369,6 +376,13 @@ loop:
 #ifdef SHTEXT
 		if (rp->p_textp && rp->p_textp->x_flag&XLOCK)	/* mutos-plus: p_textp is always NULL (plan 62 O2) */
 			continue;
+#endif
+#ifdef EM1024
+		/* plan 68 M4c: one that cannot leave now (no swap area for image and text) must not hide the smaller ones */
+		if (xsfest(rp)) {
+			fest = 1;
+			continue;
+		}
 #endif
 		if (rp->p_stat==SSLEEP&&rp->p_pri>=PZERO || rp->p_stat==SSTOP) {
 			if (maxsize < rp->p_size) {
@@ -411,6 +425,10 @@ loop:
 		goto loop;
 #endif
 	}
+#ifdef EM1024
+	if (fest && maxsize < 0)	/* plan 68 M4c: no sleeper fits: this may be the standstill of swfull() */
+		swfull();
+#endif
 	spl6();
 	runin++;
 	sleep((caddr_t)&runin, PSWP);

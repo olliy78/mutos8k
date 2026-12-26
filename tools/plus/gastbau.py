@@ -171,6 +171,8 @@ QUELL_VARIANTEN = {
     "ovsig": ("machdep.c", "\t\tu.u_curov = k;\n\t\tovmap();\n", ""),
     "ovnochk": ("text.c", "return(n <= 15 && ovpg(&u, n) != 0);", "return(n <= 15);"),
     "ovfork": ("ureg.c", "k = q->u_curov;", "k = 0;"),
+    # plan 68 M4c: the kernel reads and writes the instruction space (ptrace, copyiin) always through overlay 1
+    "ovtxc": ("text.c", "k = u.u_curov;\n\tif (all == 0", "k = 1;\n\tif (all == 0"),
     "txtleak": ("text.c", "\t\t\tmfree(coremap, xp->x_size, xp->x_caddr);\n\t\t}\n\t\txdrop(xp);", "\t\t}\n\t\txdrop(xp);"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
