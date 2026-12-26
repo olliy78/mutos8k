@@ -629,26 +629,33 @@ _USR = []
 
 
 def _usr_c2():
-    """usr disk copy whose /usr/lib/c2 is the c2 of mutos-plus (plan 53 F2): the shipped one reads through a null pointer and
-    dies in the gap below the stack.  K1520_PLUS_C2 = an already built binary, else basisbau.py builds it once."""
+    """usr disk copy whose /usr/lib/c2 is the c2 of mutos-plus (basisbau.usr_em1024, plan 68 M2): the shipped one reads through a
+    null pointer and dies in the gap below the stack."""
     if not _USR:
-        d = tempfile.mkdtemp(prefix="m2c2_")
-        c2 = os.environ.get("K1520_PLUS_C2")
-        if not c2:
-            r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "basisbau.py"), "c2", "--stufen", "1",
-                                "--arbeit", d], capture_output=True, text=True, timeout=1800)
-            if r.returncode == 77:
-                pytest.skip(r.stdout[-300:])
-            assert r.returncode == 0, r.stdout[-2000:]
-            c2 = os.path.join(d, "c2", "stage1.bin")
-        usr = os.path.join(d, "usr.hfe")
-        r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path[:0] = sys.argv[1:4]; import basisbau; "
-                            "basisbau.usr_mit_c2(sys.argv[4], sys.argv[5])"]
-                           + [str(PROJECT_ROOT / "tools" / x) for x in ("", "plus", "userspace")] + [usr, os.path.abspath(c2)],
-                           capture_output=True, text=True, timeout=300)
-        assert r.returncode == 0, r.stderr[-2000:]
-        _USR.append(usr)
+        import basisbau
+        with pytest.MonkeyPatch.context() as mp:          # usr_em1024() sets the environment: undo it after the call
+            for n in ("MUTOS_USR_DISK", "MUTOS_USR_C2"):
+                if os.environ.get(n):
+                    mp.setenv(n, os.environ[n])
+                else:
+                    mp.setenv(n, "")
+            _USR.append(basisbau.usr_em1024(tempfile.mkdtemp(prefix="m2c2_")))
     return _USR[0]
+
+
+def test_usr_em1024_without_c2_build_names_the_command(tmp_path, monkeypatch):
+    import basisbau
+    monkeypatch.delenv("MUTOS_USR_DISK", raising=False)
+    monkeypatch.setenv("K1520_PLUS_C2", str(tmp_path / "missing.bin"))
+    with pytest.raises(SystemExit, match="basisbau.py c2 --stufen 1"):
+        basisbau.usr_em1024(str(tmp_path))
+    assert "MUTOS_USR_DISK" not in os.environ
+
+
+def test_usr_em1024_keeps_the_disk_of_the_caller(tmp_path, monkeypatch):
+    import basisbau
+    monkeypatch.setenv("MUTOS_USR_DISK", str(tmp_path / "own.hfe"))
+    assert basisbau.usr_em1024(str(tmp_path)) == str(tmp_path / "own.hfe")
 
 
 SWAPB_C = KOPF_C + r"""
@@ -723,7 +730,7 @@ bilanz()
 			geladen += q.p_size;
 			continue;
 		}
-		lseek(fd, (long)(250 + q.p_addr) * 512, 0);
+		lseek(fd, (long)(249 + q.p_addr) * 512, 0);	/* startup() does swplo--, map addresses start at 1 */
 		read(fd, ub, 1024);
 		sp = W(W(OFF_AR0) - 0xFC00 + 16);
 		c = (sp >> 8) & ~1;
@@ -780,17 +787,26 @@ int nr, *rep, *go;
 	exit(bad);
 }
 
-/* children that are swapped out */
+/* children that are swapped out.  The proc table is read with ONE read(): a read per entry and child took up to 9 s per
+ * fork with 36 children and three rounds did not end within the time limit of the test (plan 68 M2). */
+char ptab[64 * sizeof(struct pr)];
+
 draussen(n)
 int n;
 {
-	struct pr q;
-	int i, r;
+	struct pr *q;
+	int i, k, r;
 
+	kread(tab, ptab, nproc * psize);
 	r = 0;
-	for (i = 0; i < n; i++)
-		if (pread(kid[i], &q) && (q.p_flag & 1) == 0)
-			r++;
+	for (i = 0; i < nproc; i++) {
+		q = (struct pr *)(ptab + i * psize);
+		if (q->p_stat == 0 || (q->p_flag & 1))
+			continue;
+		for (k = 0; k < n; k++)
+			if (q->p_pid == kid[k])
+				r++;
+	}
 	return (r);
 }
 
@@ -930,13 +946,13 @@ def _stimmt(z, n):
     assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 229 * 16 for a, b, c, d, e in z), z
 
 
-def _programm(tmp_path, kern, name, quelle, extra=()):
+def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
     """compile (cc -O) and run `quelle` on the kernel -> output of the program"""
     usr = _usr_c2()
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("MUTOS_USR_DISK", usr)
         erg, aus, log = _lauf(tmp_path, kern, ["cc -O -o /tmp/%s %s.c >/tmp/cc.log 2>&1" % (name, name), "/tmp/%s >/tmp/out 2>&1" % name],
-                              ["cc.log", "out"] + list(extra), quellen={name + ".c": quelle})
+                              ["cc.log", "out"] + list(extra), quellen={name + ".c": quelle}, frist=frist)
     t = (erg.get("out") or b"").decode("latin-1")
     assert not aus["haenger"], (aus["haenger"], t, (erg.get("cc.log") or b"")[-1500:], log[-3000:])
     assert "panic" not in log, log[-3000:]
@@ -1003,13 +1019,15 @@ def test_gast_fork(tmp_path):
 @gast
 def test_gast_swapbilanz(tmp_path):
     """plan 68 M2: expand over swap, the swap branch of fork and sched leave no swap block and no page behind, over three
-    rounds with the swap area full; no panic, no hang (single children may fail with SIGSEGV or ENOMEM)"""
+    rounds with the swap area full; no panic, no hang (single children may fail with SIGSEGV or ENOMEM, or be killed by
+    swfull() when all wait for each other).  Kernel eab2adccd129 without swfull() stands still in round 2.  About 1030 s
+    of guest time, most of it with the core full: hence the longer limit."""
     _need()
-    t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "sb", _u_offsets(SWAPB_C))
+    t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)
     z = re.findall(r"runde \d alle [01] out (\d+)", t)      # a child may get no memory (clean error)
     assert len(z) == 3 and all(int(x) > 0 for x in z) and "ende" in t, t
     _stimmt(_bilanzen(t), 4)
-    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C))
+    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)
     with pytest.raises(AssertionError):
         _stimmt(_bilanzen(t), 4)
 

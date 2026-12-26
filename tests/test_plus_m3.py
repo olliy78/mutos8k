@@ -665,7 +665,6 @@ _SWM = _SWM.replace("\tfd = open(\"/dev/rrk2\", 0);", """\ttxt = 0;
 				geladen += x.x_size;
 		}
 	fd = open("/dev/rrk2", 0);""").replace("\t\td = W(OFF_TSIZE) + W(OFF_DSIZE);", "\t\td = W(OFF_DSIZE);") \
-    .replace("(250 + q.p_addr)", "(249 + q.p_addr)") \
     .replace("\t\tsp = W(W(OFF_AR0) - 0xFC00 + 16);\n", """\t\tsp = W(OFF_AR0) - 0xFC00 + 16;
 \t\tif (sp > 1022) {\n\t\t\tfprintf(stderr, "bad ar0 %x pid %d blk %u flag %o\\n", W(OFF_AR0), q.p_pid, q.p_addr, q.p_flag);
 \t\t\tueber++;\n\t\t\tcontinue;\n\t\t}\n\t\tsp = W(sp);\n""") \
@@ -673,7 +672,7 @@ _SWM = _SWM.replace("\tfd = open(\"/dev/rrk2\", 0);", """\ttxt = 0;
              'printf("bilanz swap %u %u %u core %u %u text %u\\n", fr, bild, ueber, frei(), geladen, txt);') \
     .replace("\tstruct pr q;\n\tstatic unsigned m[124];", "\tstruct pr q;\n\tstruct tx x;\n\tstatic unsigned m[124];") \
     .replace("int i, fd;\n\n\tfor (i = 0; i <= SWAPW", "int i, fd;\n\tunsigned txt;\n\n\tfor (i = 0; i <= SWAPW")
-_DRAUSSEN = SWAPB_C[SWAPB_C.index("/* children that are swapped out */"):SWAPB_C.index("zeig(t)") if "zeig(t)" in SWAPB_C
+_DRAUSSEN = SWAPB_C[SWAPB_C.index("/* children that are swapped out"):SWAPB_C.index("zeig(t)") if "zeig(t)" in SWAPB_C
                     else SWAPB_C.rindex("main()")]
 SWP_C = _SWM + _DRAUSSEN + r"""
 #define NSW	40
@@ -1070,7 +1069,7 @@ def test_gast_adb(tmp_path, aoutbau):
 
 def _swapvoll(tmp_path, kern, bau):
     namen = ["swm"] + ["sw%d" % i for i in range(6)]
-    t = _gast(tmp_path, kern, bau, namen, ["./swm >/tmp/out"], frist=12_000_000_000)     # swapping on floppy is slow
+    t = _gast(tmp_path, kern, bau, namen, ["./swm >/tmp/out"], frist=24_000_000_000)     # swapping on floppy is slow
     z = [tuple(map(int, x)) for x in
          re.findall(r"(?m)^bilanz swap (\d+) (\d+) (\d+) core (\d+) (\d+) text (\d+)", t)]
     return t, z

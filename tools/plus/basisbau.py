@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
 import pfade  # noqa: E402
 import argparse
 import concurrent.futures
+import hashlib
 import os
 import shutil
 import subprocess
@@ -135,6 +136,33 @@ def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
     for pf, _q, m in dateien:
         subprocess.run([dt, "attr", ziel_hfe, pf, "--mode", m, "--mtime", MTIME_1987], check=True, capture_output=True)
     shutil.rmtree(d, ignore_errors=True)
+
+
+# plan 68 M2: the reproducible c2 build that guest compiles on an EM1024 kernel use (`basisbau.py c2 --stufen 1`)
+C2_EM1024 = os.path.join(WURZEL, "work", "basisbau", "c2", "stage1.bin")
+
+
+def usr_em1024(ordner):
+    """usr disk for `cc -O` on an EM1024 kernel -> path, and MUTOS_USR_DISK points to it.  The shipped c2 reads through a null
+    pointer and dies in the gap below the stack (plan 68 M2), so /usr/lib/c2 of a COPY in `ordner` is replaced by the c2 of
+    mutos-plus (K1520_PLUS_C2, else C2_EM1024).  A MUTOS_USR_DISK set by the caller wins.  MUTOS_USR_C2 marks our copy:
+    kprofil.default_usr() still puts xcc on top of it."""
+    alt = os.environ.get("MUTOS_USR_DISK")
+    if alt:
+        if not os.environ.get("MUTOS_USR_C2"):
+            print("usr disk: %s (MUTOS_USR_DISK, its c2 is used as it is)" % alt, flush=True)
+        return os.path.abspath(alt)
+    c2 = os.path.abspath(os.environ.get("K1520_PLUS_C2") or C2_EM1024)
+    if not os.path.isfile(c2):
+        raise SystemExit("no c2 binary %s: build it with `python3 -I tools/plus/basisbau.py c2 --stufen 1` (or set K1520_PLUS_C2)" % c2)
+    os.makedirs(ordner, exist_ok=True)
+    usr = os.path.join(os.path.abspath(ordner), "usr_c2.hfe")
+    usr_mit_c2(usr, c2)
+    with open(c2, "rb") as f:
+        print("usr disk: %s with c2 %s sha256 %s" % (usr, c2, hashlib.sha256(f.read()).hexdigest()), flush=True)
+    os.environ["MUTOS_USR_DISK"] = usr
+    os.environ["MUTOS_USR_C2"] = "1"
+    return usr
 
 
 def umleiten(usr_hfe):

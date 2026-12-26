@@ -187,6 +187,7 @@ def stufe_p68():
                                 ("badptr", "MEM", ("kbad",)), ("ptrace", "PROC", ("kpt",)), ("corefile", "SIG", ("kcore",)),
                                 ("phys", "DEV", ("kphys",))):
         # badptr: outcome lines, they differ between kernels on purpose: the expected output alone judges them
+        # times_gap stays r=0 on every kernel: the libc stub times.s does not evaluate the error of the system call
         k.append(test(name, gruppe, 2, ["/mnt/%s >/tmp/%s 2>&1" % (progs[0], name)], fertig=progs,
                       regel=None if name == "badptr" else "zeilen", job="mm", seit="Plan 68"))
     k.append(test("kh_mm", "KONS", 2, [], host="diskcheck", regel="diskcheck", job="mm", seit="Plan 68"))

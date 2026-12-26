@@ -693,7 +693,15 @@ def cmd_lauf3(a, tests, kern):
     return 0 if ok_alle else 1
 
 
+def c2_platte(a):
+    """plan 68 M2: `cc -O` on an EM1024 kernel needs the c2 of mutos-plus on the usr disk."""
+    if kat.ziel_fuer(a.referenz) == "em1024":
+        import basisbau
+        basisbau.usr_em1024(a.arbeit)
+
+
 def cmd_lauf(a):
+    c2_platte(a)
     tests = auswaehlen(a.stufe, a.nur, a.kernel, a.jobs)
     if not tests:
         print("no tests selected")
@@ -717,6 +725,7 @@ def cmd_lauf(a):
 def cmd_soll(a):
     """Record expected outputs (deliberate: the diff is committed with a reason).  Only tests with soll True are written (--test NAME,...: only those; for
     the reference `plus` only the tests whose output differs wantedly from the original)."""
+    c2_platte(a)
     tests = [t for t in auswaehlen(a.stufe, a.nur, a.kernel, a.jobs) if t["soll"] and not t["soll_von"]]
     if a.test:
         w = {x.strip() for x in a.test.split(",")}

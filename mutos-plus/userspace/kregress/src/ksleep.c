@@ -7,7 +7,7 @@
 
 #define KINDS	5
 #define HOGS	3
-#define NHEAP	1500
+#define NHEAP	1100		/* plan 68 M2: was 1500; the program grew, and on an EM256 kernel its images fill the swap space */
 
 extern int errno;
 extern char *sbrk();
@@ -191,7 +191,7 @@ int k;
 			close(pp[i][0]);
 			close(pp[i][1]);
 		}
-	heap = sbrk(NHEAP);
+	heap = sbrk(NHEAP + ballast + ballast);	/* larger than a hog: sched() takes it first */
 	fillh(k);
 	r = deep(8, k, pp[k]);
 	if (!chkh(k))

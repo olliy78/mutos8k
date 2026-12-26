@@ -119,13 +119,17 @@ int out;
 			read(go[0], &c, 1);
 			exit(0);
 		}
-		if (ballast) {
+		if (pid[i] == -1)	/* neither core nor swap area for one more */
+			n = i;
+		else if (ballast) {
 			sleep(1);
 			if (isout(out))
 				n = i + 1;
 		}
 	}
 	sleep(4);
+	if (ballast && !isout(out))	/* no line when the child is out */
+		say("pressed", 1);
 	close(go[1]);
 	close(go[0]);
 	/* the traced child is stopped again after each request: wait() reports it too, count the hogs only */
@@ -173,6 +177,7 @@ child()
 	register int i;
 	register char *p;
 
+	sbrk(8192);		/* the largest process: sched() takes it first */
 	for (i = 0; i < 200; i++)
 		bval[i] = i * 3;
 	*hval = 0x4321;
@@ -249,6 +254,7 @@ killed()
 	int pid, st;
 
 	if ((pid = fork()) == 0) {
+		sbrk(8192);
 		ptrace(SETTRC, 0, 0, 0);
 		kill(getpid(), SIGINT);
 		exit(0);

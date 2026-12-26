@@ -254,6 +254,50 @@ register struct proc *pp;
  */
 #ifdef EM1024
 extern struct user *uwin();
+
+#define	STILL	30
+
+char	swstill = 0;	/* seconds without any progress in sched, see swfull (initialised: in data, bss.s stays) */
+int	swlast = 0;	/* second of the last count */
+
+/*
+ * plan 68 M2: core and swap area are full.  A process that could run is out and finds no core, and there is no swap area
+ * for the image of a victim (V7: panic "out of swap space").  As long as a loaded process runs or waits for a device it
+ * may still give something back.  If none does for STILL seconds and nothing was swapped in or out, all wait for each
+ * other for ever: the largest sleeper at bad priority is killed, it frees its core in exit().  Stopped and locked
+ * processes and init are left alone.
+ */
+swfull()
+{
+	register struct proc *rp, *p;
+	register max;
+
+	p = NULL;
+	max = 0;
+	for (rp = &proc[1]; rp <= MAX_PROC; rp++) {
+		if ((rp->p_flag & SLOAD) == 0)
+			continue;
+		if (rp->p_stat == SRUN || rp->p_stat == SSLEEP && rp->p_pri < PZERO) {
+			swstill = 0;
+			return;
+		}
+		if (rp->p_stat == SSLEEP && rp->p_pri > PZERO && (rp->p_flag & (SSYS|SLOCK|SULOCK)) == 0
+		 && rp->p_pid != 1 && rp->p_size > max) {
+			p = rp;
+			max = rp->p_size;
+		}
+	}
+	if (swlast == (int)time)
+		return;
+	swlast = (int)time;
+	if (++swstill < STILL)
+		return;
+	swstill = 0;
+	if (p) {
+		printf("out of swap space: pid %d killed\n", p->p_pid);
+		psignal(p, SIGKIL);
+	}
+}
 #endif
 
 /* KERNEL 1B34 */
@@ -300,8 +344,12 @@ loop:
 	 * if so, swap it in.
 	 */
 
-	if (swapin(p))
+	if (swapin(p)) {
+#ifdef EM1024
+		swstill = 0;
+#endif
 		goto loop;
+	}
 
 	/*
 	 * none found.
@@ -350,10 +398,13 @@ loop:
 		register a;
 
 		if (xswroom(p) && (a = malloc(swapmap, swblks(uwin(p->p_addr >> 4))))) {
+			swstill = 0;
 			p->p_flag &= ~SLOAD;
 			xswap(p, 1, a);
 			goto loop;
 		}
+		if (maxsize >= 0)
+			swfull();
 #else
 		p->p_flag &= ~SLOAD;
 		xswap(p, 1, 0);

@@ -684,6 +684,7 @@ struct proc *p;
 xccdec(xp)
 register struct text *xp;
 {
+	extern char swstill;
 
 	if (xp == NULL || xp->x_ccount == 0)
 		return;
@@ -694,6 +695,7 @@ register struct text *xp;
 			if (xp->x_daddr == 0 && (xp->x_daddr = malloc(swapmap, ctod(xp->x_size))) == 0)
 				panic("out of swap space");
 			swap(xp->x_daddr, xp->x_caddr, xp->x_size, B_WRITE);
+			swstill = 0;	/* plan 68 M2: progress, see swfull */
 		}
 		mfree(coremap, xp->x_size, xp->x_caddr);
 	}
