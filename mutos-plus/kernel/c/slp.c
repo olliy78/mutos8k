@@ -1018,7 +1018,7 @@ loop:
 	sureg(p);		/* the data piece may have moved */
 	/* the swap area is taken before anything is changed; no sleep up to its use in xswap */
 	a = 0;
-	if ((nw || xgrow == 0) && xswroom(p)) {
+	if ((nw || xgrow == 0) && xsfest(p) == 0 && xswroom(p)) {	/* no text copy without the image */
 		t = swblks(uwin(p->p_addr >> 4));
 		a = malloc(swapmap, t);
 	}
