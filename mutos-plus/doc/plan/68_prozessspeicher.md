@@ -277,6 +277,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; Endstand von `ex` am 2026-12-26 im Gast gebaut (96 406 B, sha256 `b517c01323ca...`).  `csh` (2.11BSD) portiert und im Host-Laeufer bedient (Text: Wurzel 24 576, Overlays 20 480 und 16 384; Daten 12,2 KB), Gastbau laeuft; `sh.parse` und `sh.set` ohne `-O` (`c2` uebersetzt sie falsch).  `hack` muss wegen des `c1`-Fehlers im Gast neu gebaut werden | | siehe git log |
 | M3 | begonnen auf einem Schnappschuss von M2 (Zweig `plan68-m3`); breite Abnahme erst nach der von M2 | | |
+| M4a | umgesetzt im Zweig `plan68-m4`, noch nicht zusammengefuehrt: `sigret` und `ptrace` gehaertet, Kernel `plus-m4a-em1024` (`3267c5f8995d...`, 41 472 B, auf M2a).  Stufe 1 27 Tests, 0 Abweichungen; `tests/test_plus_m4.py` 3 gruen mit Gegenprobe; EM256 bytegleich `plus-p7`.  Stufe 2 folgt auf dem mit M3 zusammengefuehrten Kernel | 2026-12-26 | siehe git log |
 | M6, M7 | offen | | |
 
 ## 12. M5: Portierungen (2026-12-25)
