@@ -748,7 +748,7 @@ char **argv;
 			break;
 		read(rep[0], &c, 1);
 		aus = draussen(n + 1);
-		fprintf(stderr, "s %d %d\n", n, aus);	/* progress on the console */
+		fprintf(stderr, "s%d:%d ", n, aus);	/* progress on the console: no lines, output stops after a page until a key is hit */
 	}
 	bilanz();
 	printf("voll %d out %d\n", n, aus);
@@ -757,7 +757,7 @@ char **argv;
 		write(go[1], "g", 1);
 	ok = segv = nomem = rest = 0;
 	while (wait(&st) != -1) {
-		fprintf(stderr, "w %d\n", st);
+		fprintf(stderr, "w%d ", st);
 		if (st == 0)
 			ok++;
 		else if ((st & 0177) == 11)
