@@ -449,12 +449,16 @@ def erg_namen(job):
     return kat.erg_teilung(erg.programme())[job]
 
 
+# The hard disk build refuses MUTOS_USR_DISK (compiler profile); a stage 3 run on an EM1024 kernel sets it for the job xcc (c2 of mutos-plus).
+GASTBAU = ["env", "-u", "MUTOS_USR_DISK", "-u", "MUTOS_USR_C2", sys.executable, "-I", os.path.join(HIER, "gastbau.py")]
+
+
 def extern_argv(job, kernel_arg, jd, ziel="em256"):
     """Command of an extern job.  BAU: the self-build fixpoint (gastbau.py fixpunkt, called, not copied); LAST: tools/plus/kregress_last.py.
     ziel "em1024" (plan 61): the fixpoint of the EM1024 kernel, LAST on the board with the mapper."""
     py = [sys.executable, "-I"]
     if job == "bau":
-        return py + [os.path.join(HIER, "gastbau.py"), "fixpunkt", "--arbeit", os.path.join(jd, "fix")] + (["--ziel", ziel] if ziel != "em256" else [])
+        return GASTBAU + ["fixpunkt", "--arbeit", os.path.join(jd, "fix")] + (["--ziel", ziel] if ziel != "em256" else [])
     last = py + [os.path.join(HIER, "kregress_last.py")]
     board = ["--em", kat.BOARD_EM1024] if ziel == "em1024" else []
     if job == "xcc":

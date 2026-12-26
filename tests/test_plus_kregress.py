@@ -662,6 +662,7 @@ def test_em1024_bauziel_und_extern_befehle():
         assert alt == L.extern_argv(job, "K", "/j", "em256") and "--em" not in alt and "--ziel" not in alt
         if job == "bau":
             assert neu == alt + ["--ziel", "em1024"]
+            assert alt[:3] == ["env", "-u", "MUTOS_USR_DISK"]       # the hard disk build refuses it (plan 68 M7c)
         else:
             i = neu.index("--em")
             assert neu[i + 1] == "em1024+mapper" and neu[:i] + neu[i + 2:] == alt

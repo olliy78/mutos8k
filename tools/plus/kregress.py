@@ -646,7 +646,7 @@ def cmd_lauf3(a, tests, kern):
         else:
             pf = os.path.join(arbeit, "lage", "bau_" + v, "mutos_1216")
             vk[v] = pf
-            items.append({"name": "bau_" + v, "argv": [sys.executable, "-I", os.path.join(HIER, "gastbau.py"), "bauen", "--arbeit", os.path.dirname(pf), "--var", v]
+            items.append({"name": "bau_" + v, "argv": L.GASTBAU + ["bauen", "--arbeit", os.path.dirname(pf), "--var", v]
                           + (["--ziel", ziel] if ziel != "em256" else []),
                           "deps": [], "limit": 3600, "log": os.path.join(arbeit, "lage", "bau_%s.log" % v)})
     for j, ts in jobs:

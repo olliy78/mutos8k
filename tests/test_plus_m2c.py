@@ -237,9 +237,10 @@ def test_gast_execswap(tmp_path):
 def test_gast_execswap_gegenprobe(tmp_path):
     _need()
     usr = _usr_c2()
+    k = _k(tmp_path, "execpanic")           # before MUTOS_USR_DISK is set: the hard disk build refuses it
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("MUTOS_USR_DISK", usr)
-        erg, aus, log = _lauf(tmp_path, _k(tmp_path, "execpanic"), ["cc -O -o /tmp/ex ex.c >/tmp/cc.log 2>&1", "/tmp/ex >/tmp/out 2>&1"],
+        erg, aus, log = _lauf(tmp_path, k, ["cc -O -o /tmp/ex ex.c >/tmp/cc.log 2>&1", "/tmp/ex >/tmp/out 2>&1"],
                               ["out"], quellen={"ex.c": EXEC_C}, frist=800_000_000)
     # "panic: Out of swap": the first characters are lost on the console
     assert aus["haenger"] and "ut of swap" in log, log[-3000:]
