@@ -236,6 +236,8 @@ Abnahme lagen in einem Paket ohne Zwischencommit; der Agent lief gut 8 Stunden. 
 * **M2b** Lasttests, uebrige EM1024-Testdateien, Messmatrix, Durchsicht der Uebersetzerkette: **einmal zusammen mit M3** auf dessen Kernel, der den von M2 ersetzt.
 * **M3** ebenso: M3a Kernel mit Einzeltests und Stufe 2, M3b gemeinsame Abnahme (mit M2b).
 * **M4** geteilt: M4a `sigret` haerten, M4b Overlay-Umschaltung mit kleinem Testprogramm, M4c Signale/`fork`/Swap mit Overlays, M4d Bedientests `vi`, `hack`, `csh`.
+  Nachtrag 2026-12-26: der C-Weg braucht je Umschaltung 3,7 ms (*gemessen*; §7 nahm 50 us an), ein Overlayaufruf rund 7,6 ms.  Deshalb **M4e** Schnellweg in `low.s` mit vorberechneten
+  Tabellenworten, Reihenfolge M4b, M4e, M4c, M4d.
 * Regeln: Commit je Teilpaket; ein Teilpaket, das nach rund 2 Stunden nicht gruen ist, wird neu geschnitten; hoechstens 4 schwere Laeufe gleichzeitig ueber alle Pakete.
 
 Reihenfolge: K0 -> M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7; F1 jederzeit vor M3, sinnvoll waehrend M0 laeuft.  Ein Commit je AP.
