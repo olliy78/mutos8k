@@ -208,11 +208,10 @@ Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-pl
   Direktwert im Befehl, weil der Text bei getrennten Raeumen nicht als Daten lesbar ist.
 * **Nebentabelle** in `ovl.o`: 128 Eintraege, Schluessel ist der SP des Aufrufs; Ueberlauf meldet `overlay stack overflow` und beendet das Programm.
 * **Grenzen von `ld`:** 800 Vorsaetze, 400 Funktionen je Objekt, `NSYM` 1 103 (fuer `hack` vermutlich zu klein); `ld` selbst belegt 57 462 B.
-* **Kernel (noch offen):** `sc #80H` mit r0 = 0..15 (0 = keins) schaltet um und liefert die alte Nummer in r0, uebrige Register unveraendert.  `trap.c` rechnet `ident & 077`, der Aufruf muss also
-  vorher abgefangen werden, sonst landet er in `sigret`.  Die Nummer gehoert **je Signalebene** in den Rahmen auf dem Benutzerstapel, `sigret` maskiert sie und blendet sie ein.  `fork` und Swap erhalten
-  sie.  `trap.c` und `fpemu` muessen Befehlsworte bei `E811`/`E831` aus dem Textraum mit dem eingeblendeten Overlay lesen.
+* **Kernel (M4b, `em1024.md` §16):** Grundtext und Overlays sind ein geteiltes Textstueck.  `sc #80H` laeuft ueber `trap.c`, ungueltige Nummer oder Programm ohne Overlays ergibt `SIGSEGV`.  Die Nummer
+  steht in `u_curov`, je Signalebene in Wort 0 des Signalrahmens.
 * *Gemessen* (`tests/test_plus_overlay_ld.py`, 27 Tests, Z8000-Kern auf dem Host mit nachgebildetem Kernelteil): Programm mit ueber 64 KB Text, Signal an rund 12 700 Befehlsstellen je Betriebsart
-  ohne Abweichung, Gegenproben rot.  **Nicht** auf einem echten Kernel gelaufen.
+  ohne Abweichung, Gegenproben rot.  Auf dem echten Kernel seit M4b.
 
 ## 8. Arbeitspakete
 
@@ -276,7 +275,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
 | M2a | erledigt (`em1024.md` §13): Kernel `plus-m2-em1024` (`3a0bec393ac2...`, 40 960 B), Stufe 2 73 Tests, 0 Abweichungen, Bilanztest gruen, EM256 bytegleich `plus-p7` | 2026-12-26 | siehe git log |
 | M2b | offen, zusammen mit M3b | | |
-| M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
+| M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1) | | |
+| M4b | erledigt (`em1024.md` §16): Kernel `plus-m4b-em1024` (`6e1998b7758f...`, 45 568 B, Reserve 3 166 B); Umschaltung 3,7 ms, Schnellweg M4e folgt | 2026-12-26 | siehe git log |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; Endstand von `ex` am 2026-12-26 im Gast gebaut (96 406 B, sha256 `b517c01323ca...`).  `csh` (2.11BSD) portiert und im Host-Laeufer bedient (Text: Wurzel 24 576, Overlays 20 480 und 16 384; Daten 12,2 KB), Gastbau laeuft; `sh.parse` und `sh.set` ohne `-O` (`c2` uebersetzt sie falsch).  `hack` muss wegen des `c1`-Fehlers im Gast neu gebaut werden | | siehe git log |
 | M3a | erledigt (`em1024.md` §15), Kernel mit M4a zusammen `plus-m3m4a-em1024` (`32e30740e926...`): Stufe 2 73 Tests, 0 Abweichungen, voller Swap mit exakter Bilanz und Gegenprobe | 2026-12-26 | siehe git log |
 | M3b | offen, zusammen mit M2b | | |
