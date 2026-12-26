@@ -378,7 +378,7 @@ loop:
 			continue;
 #endif
 #ifdef EM1024
-		/* plan 68 M4c: one that cannot leave now (no swap area for image and text) must not hide the smaller ones */
+		/* M4c: a victim that cannot leave must not hide the smaller ones */
 		if (xsfest(rp)) {
 			fest = 1;
 			continue;
@@ -426,7 +426,7 @@ loop:
 #endif
 	}
 #ifdef EM1024
-	if (fest && maxsize < 0)	/* plan 68 M4c: no sleeper fits: this may be the standstill of swfull() */
+	if (fest && maxsize < 0)	/* M4c: no sleeper fits */
 		swfull();
 #endif
 	spl6();

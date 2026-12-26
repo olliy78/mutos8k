@@ -698,10 +698,7 @@ struct proc *p;
 	return((xp->x_daddr = malloc(swapmap, ctod(xp->x_size))) != 0);
 }
 
-/*
- * plan 68 M4c, for the choice of a victim in sched(): would the swap area refuse p now -- the copy of its text (as
- * xswroom() takes it) or its image?  Both are tried together and given back: nothing changes.
- */
+/* plan 68 M4c: has swap no room for text copy and image of p? takes nothing */
 xsfest(p)
 register struct proc *p;
 {
