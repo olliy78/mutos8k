@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Build the supplement disks of the EM1024 (plan 68 M7b): m1erg1 (ex/vi, csh), m1erg2 (hack), m1erg3 (hack directory).
+"""Build the supplement disks of the EM1024 (plan 68 M7b): m1erg1 (ex/vi, csh), m1erg2 (hack), m1erg3 (hack directory),
+m1erg4 (sh, ed, vmake and the compiler with shared text, E810: they run on the EM256 too).
 
-The programs are E831 files and run on the EM1024 kernel only; they are not in the repository (built in the guest by
+The programs of m1erg1 and m1erg2 are E831 files and run on the EM1024 kernel only; they are not in the repository (built in the guest by
 tools/userspace/ovbau.py) and are taken from --programme-em1024 (default $MUTOS_EM1024_BIN, else
-mutos-plus/arbeit/em1024: ex/ex.bin, csh/csh.bin, hack/hack.bin, hack/hack.strings).  Contents of a disk: the keys prog, dat,
+mutos-plus/arbeit/em1024: ex/ex.bin, csh/csh.bin, hack/hack.bin, hack/hack.strings).  Those of m1erg4 are checked in
+(userspace/em1024/e810/fertig).  Contents of a disk: the keys prog, grund, dat,
 links, leer and ordner of tools/disks/bauangaben_m1erg<N>.yaml.  Per disk one FM (MF3200) and one MFM (K5601) image
 a5120_mutos8000_m1erg<N>_{fm,mfm}.hfe (not committed), built through bau_aus_archiv.bauen; the hard links (vi, view, edit)
 are then written into the raw image, because the DiskTool does not carry them.
 
-  python3 -I tools/disks/bau_m1erg.py [--ziel-ordner disks/gebaut] [--programme-em1024 DIR] [--ueberschreiben] [--nur 1|2|3]
+  python3 -I tools/disks/bau_m1erg.py [--ziel-ordner disks/gebaut] [--programme-em1024 DIR] [--ueberschreiben] [--nur 1|2|3|4]
 """
 import argparse
 import os
@@ -26,7 +28,7 @@ sys.path.insert(0, HIER)
 import bau_aus_archiv  # noqa: E402
 import m8k  # noqa: E402
 
-SCHEIBEN = ("1", "2", "3")
+SCHEIBEN = ("1", "2", "3", "4")
 MTIME_1987 = 536457600
 BSIZE = 512
 
@@ -73,6 +75,11 @@ def inhalt(n, ordner=None):
     """[(path on the disk, bytes, mode)] of disk n."""
     a = bauangaben(n)
     r = [(z, programm(q, ordner), 0o755 if q.endswith(".bin") else 0o644) for z, q in paare(a.get("prog", ""))]
+    for z, q in paare(a.get("grund", "")):
+        b = quelle(q)
+        if b[:2] != b"\xe8\x10":
+            raise Fehler("%s is not an E810 program" % q)
+        r.append((z, b, 0o755))
     r += [(z, quelle(q), 0o644) for z, q in paare(a.get("dat", ""))]
     r += [(z, b"", 0o666) for z in a.get("leer", "").split()]
     return r

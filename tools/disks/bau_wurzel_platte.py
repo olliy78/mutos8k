@@ -74,20 +74,20 @@ class Fehler(Exception):
     pass
 
 
-def _ersatz_sh(programm_ordner):
-    """The plus sh (E807, mutos-plus/userspace/sh), built in the guest once and kept in programm_ordner."""
-    return _gebaut(programm_ordner, "sh")
-
-
-def _ersatz_c2(programm_ordner):
-    """c2xkopt without -x behaves like the plus c2 (checked in; /usr/lib/c2 of the MUTOS disks dies on the EM1024)."""
-    with open(pfade.ort("userspace", "c2", "fertig", "c2xkopt.bin"), "rb") as f:
-        return f.read()
+def _e810(name):
+    """-> function(programm_ordner) that reads the checked-in E810 build (tools/plus/e810bau.py --ablegen)"""
+    def lesen(programm_ordner):
+        with open(pfade.ort("userspace", "em1024", "e810", "fertig", name + ".bin"), "rb") as f:
+            return f.read()
+    return lesen
 
 
 # programs of an image for the EM1024 that replace those of the MUTOS disks: path on the image -> function(programm_ordner)
-# -> bytes.  All of them are E807 or E810 and run on the EM256 as well.  Attributes of the replaced file stay.
-EM1024_ERSATZ = {"bin/sh": _ersatz_sh, "usr/lib/c2": _ersatz_c2}
+# -> bytes.  All of them are E810 (plan 68 M7a: shared text) and run on the EM256 as well.  Attributes of the replaced file stay.
+# The original c2 and sh do not run on the EM1024 kernel.
+EM1024_ERSATZ = {"bin/sh": _e810("sh"), "bin/ed": _e810("ed"), "v7/bin/vmake": _e810("vmake"), "usr/bin/cc": _e810("cc"),
+                 "usr/lib/cpp": _e810("cpp"), "usr/lib/c0": _e810("c0"), "usr/lib/c1": _e810("c1"), "usr/lib/c2": _e810("c2"),
+                 "usr/bin/as": _e810("as")}
 
 
 def ersetzen(fs, programm_ordner, tabelle=None):
@@ -303,10 +303,9 @@ def _gebaut(ordner, name):
     fertig = os.path.join(ordner, name + ".bin")
     if not os.path.isfile(fertig):
         arbeit = os.path.join(ordner, "bau_" + name)
-        hd = ["--hd"] if name == "sh" else []       # 20 modules: about 25 min on floppy disks, 19 min on the hard disk
-        r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name]
-                           + hd + ["--arbeit", arbeit], env=dict(os.environ, MUTOS_SYSTEM="plus"), capture_output=True, text=True,
-                           timeout=3600)
+        r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name,
+                            "--arbeit", arbeit], env=dict(os.environ, MUTOS_SYSTEM="plus"), capture_output=True, text=True,
+                           timeout=1800)
         if r.returncode:
             raise Fehler("pipeline bau %s: %s" % (name, (r.stdout + r.stderr)[-2000:]))
         shutil.copyfile(os.path.join(arbeit, "bau", "neu.bin"), fertig)

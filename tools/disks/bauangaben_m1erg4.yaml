@@ -1,0 +1,8 @@
+# Bauangaben der Diskette m1erg4 (Plan 68 M7c: Grundprogramme mit geteiltem Text, E810).  Gebaut von bau_m1erg.py.
+# grund: Ziel=Datei unter mutos-plus/userspace/em1024 (eingecheckt, gebaut von tools/plus/e810bau.py); uebrige Schluessel wie m1erg1
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 32
+bloecke: 494
+grund: bin/sh=e810/fertig/sh.bin bin/ed=e810/fertig/ed.bin bin/vmake=e810/fertig/vmake.bin bin/cc=e810/fertig/cc.bin bin/as=e810/fertig/as.bin lib/cpp=e810/fertig/cpp.bin lib/c0=e810/fertig/c0.bin lib/c1=e810/fertig/c1.bin lib/c2=e810/fertig/c2.bin
+dat: LIESMICH=m1/LIESMICH.4

@@ -284,10 +284,12 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M4d | erledigt (§12.1): `vi`, `csh` und `hack` auf `plus-m4e` bedient, kein Kernelfehler; `test_plus_{vi,csh,hack}` gruen mit im Gast gebauten Programmen | 2026-12-26 | siehe git log |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; Endstand von `ex` am 2026-12-26 im Gast gebaut (96 406 B, sha256 `b517c01323ca...`).  `csh` (2.11BSD) portiert und im Host-Laeufer bedient (Text: Wurzel 24 576, Overlays 20 480 und 16 384; Daten 12,2 KB), Gastbau laeuft; `sh.parse` und `sh.set` ohne `-O` (`c2` uebersetzt sie falsch).  `hack` muss wegen des `c1`-Fehlers im Gast neu gebaut werden | | siehe git log |
 | M3a | erledigt (`em1024.md` §15), Kernel mit M4a zusammen `plus-m3m4a-em1024` (`32e30740e926...`): Stufe 2 73 Tests, 0 Abweichungen, voller Swap mit exakter Bilanz und Gegenprobe | 2026-12-26 | siehe git log |
-| M3b | offen, zusammen mit M2b | | |
+| M3b | Messungen (`em1024.md` §21), Diskettenbau beider Kernel bytegleich, aeltere Gasttests nachgezogen; offen: Gegenprobe `f9` | 2026-12-26 | siehe git log |
 | M4a | erledigt (`em1024.md` §14): `sigret` und `ptrace` gehaertet, mit M3a zusammengefuehrt | 2026-12-26 | siehe git log |
 | M7b | erledigt (`em1024.md` §22): Disketten `m1erg1`..`m1erg3` mit `ex`/`vi`, `csh` und `hack`, Platte mit `--ergaenzungen`, plus-`sh` und plus-`c2` auf EM1024-Datentraegern, Kopfpruefung aller Datentraeger | 2026-12-26 | siehe git log |
-| M6, M7a, M7c | offen | | |
+| M7a | erledigt (`em1024.md` §23): neun Grundprogramme als `E810`, `ld` bleibt `E807` | 2026-12-26 | siehe git log |
+| M6 | **entfaellt** nach Messung (`em1024.md` §23) | 2026-12-26 | |
+| M7c | offen: Auslieferung der `E810`-Programme, Abnahme beider Kernel | | |
 
 ## 12. M5: Portierungen (2026-12-25)
 
