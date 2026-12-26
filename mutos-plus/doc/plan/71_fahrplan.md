@@ -1,0 +1,38 @@
+# Plan 71: Fahrplan nach Plan 68
+
+**Stand 2026-12-27.**  Auftrag (Projektinhaber 2026-12-27): die Pakete nacheinander selbstaendig mit Agenten abarbeiten, mit Abnahme- und Regressionstests, jedes abgeschlossene Paket committen.
+Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den genannten Plaenen.
+
+## 1. Entscheidungen (vom Ausfuehrenden getroffen, aenderbar)
+
+* Plan 70: transparenter Plattencache (write-through), keine RAM-Disk.
+* Plan 69 nach Plan 70, nur EM1024-Kernel.
+* Commits auf `plus-plattenbau`; **kein Push** ohne Auftrag.  Emulatorarbeit auf eigenem Zweig in `a5120emu`, ebenfalls ohne Push.
+
+## 2. Regeln je Paket
+
+* Je Aenderung ein Test, der ohne sie rot ist (Gegenprobe).
+* Kernelaenderung: kregress Stufe 1 laufend, Stufe 2 vor dem Commit (beide Kernel, soweit betroffen); Stufe 3 und Diskettenbau im Bytevergleich am Ende von A und von C, D.
+* Programm-, libc- oder Compileraenderung: Gasttest des Verhaltens, Neubau der betroffenen Programme, Smoke-Test gegen das bisherige Binaerprogramm; bei libc/c1 zusaetzlich Selbstbau-Fixpunkt des Kernels.
+* Uebersprungene Tests zaehlen nicht als gruen und werden genannt.
+
+## 3. Pakete und Stand
+
+| Nr. | Paket | Abnahme (Kern) | Stand |
+|---|---|---|---|
+| A1 | libc: `setjmp`/`longjmp`, `sleep`, `times`/`EFAULT` | SP und Register nach Ruecksprung, `sleep` unter Signalen, mit und ohne Overlays | offen |
+| A2 | `c1`: Funktionsergebnis als Faktor/Dividend | Testprogramm aller Formen; betroffene Programme im Codevergleich | offen |
+| A3 | Plan 53 B3-B6: `libc.a`, `c1`, `libm`, einmal neu binden | Plan 53; Fixpunkt | offen |
+| B | Reste Plan 68: FM-Fassungen `m1erg*`; `ld` `internal error`; `cc` nennt das Signal; `sigret`/`ptrace` im EM256 | je ein Test | offen |
+| C1 | Plan 70 P1: 8 MHz | kregress Stufe 2 beider Kernel mit `--em-mhz 8` | offen |
+| C2 | Plan 70 §3: Emulator, Karte `EM` mit 4 MB | Geraetetests in `a5120emu`, Vergleich mit dem Netzmodell | offen |
+| C3 | Plan 70 P2: U880 mit 64 Segmenten | `test_plus_cpa_m2.py` erweitert, CP/A-Suite `voll` | offen |
+| C4 | Plan 70 P3: Kernel adressiert 4 MB | Muster je Seite ueber 1 MB; Gegenproben | offen |
+| C5 | Plan 70 P5: fester Cache | Datenvergleich, `fsck`, Mediumwechsel, Messung | offen |
+| C6 | Plan 70 P4: Tabellen | mehr als 50 Prozesse | offen |
+| C7 | Plan 70 P5: dynamischer Cache | Speicherdruck: Cache gibt Seiten zurueck | offen |
+| C8 | Plan 70 P6/P7: EMTEST, Abnahme | Plan 70 §4 | offen |
+| D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | offen |
+| E | Plan 56 Reste, Plan 55 | dort | offen |
+
+Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).

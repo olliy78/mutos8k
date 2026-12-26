@@ -59,6 +59,8 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
    Dazu `times` in der libc: gibt `EFAULT` nicht weiter.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
+   **Plan 70** (`plan/70_4mb_8mhz.md`, Entwurf 2026-12-27): EM1024 mit 4 MB und 8 MHz.
+   **Reihenfolge und Stand aller Pakete: `plan/71_fahrplan.md`** (ersetzt die Reihenfolge dieses Abschnitts).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).
 4. Diskettensatz fuer die echte A5120.16 (ohne GIDE) an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 

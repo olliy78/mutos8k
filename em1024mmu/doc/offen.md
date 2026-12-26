@@ -58,6 +58,8 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
 
 ### Offen: 4 MB und 8 MHz im Kernel und in EMTEST (Inhaber, 2026-12-26)
 
+**Geplant in `../../mutos-plus/doc/plan/70_4mb_8mhz.md` (2026-12-27).**
+
 Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht.  **Voraussetzung für 4 MB:** die Karte `EM` im Emulator bekommt 4 MB (a5120emu, `doc/open_points.md` 5.1); bisher kennt sie nur das Netzmodell.
 
 **Kernel von MUTOS-plus, `--ziel em1024`:**
