@@ -220,5 +220,5 @@ def test_diskettenweg_em1024_macht_platz(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
     neu = gastbau.bau_befehle()
     assert len(neu) == len(alt) and [i for i in range(len(alt)) if alt[i] != neu[i]] == [len(alt) - 2]
-    lk, leer, dd = neu[-2].index("Makefile lk;"), neu[-2].index("do : >$i; done"), neu[-2].index("/mnt/dd if=lk")
+    lk, leer, dd = neu[-2].index("Makefile lk;"), neu[-2].index("do cat /dev/null >$i; done"), neu[-2].index("/mnt/dd if=lk")
     assert lk < leer < dd and "of=mutos_1216" in neu[-2]
