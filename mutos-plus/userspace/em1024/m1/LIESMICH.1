@@ -1,0 +1,16 @@
+m1erg1 -- MUTOS-plus, Ergaenzungen NUR fuer die EM1024 (Kernel MUTOS1M.SYS)
+
+Inhalt: bin/ex (auch als vi, view, edit), bin/csh, etc/termcap,
+etc/profile, etc/cshrc, lib/*.lizenz (Lizenzen, mitgeben).
+Auf der EM256 meldet die Shell "vi: too big"; sonst passiert nichts.
+
+Einrichten: Diskette einhaengen, am besten unter /m1:
+    mkdir /m1                   (einmal; mkdir ist auf der cmd-Diskette)
+    /etc/mount /dev/rk1 /m1
+    . /m1/etc/profile
+Anderes Verzeichnis, z. B. /usr:
+    M1=/usr; . /usr/etc/profile
+
+ex/vi 3.7: vi DATEI; Ende mit :wq oder :q!
+csh: beim Start wird $HOME/.cshrc gelesen, Muster: etc/cshrc.
+Vorab getippte Zeichen gehen verloren, waehrend vi das Terminal umstellt.

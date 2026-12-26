@@ -13,7 +13,12 @@ date, ncheck and mkfs are built in the guest (tools/userspace/pipeline.py); `--p
 
   python3 -I tools/disks/bau_wurzel_platte.py [--ziel FILE.img.gz] [--programme DIR]
       [--basis GIDE.img.gz] [--root F] [--usr2 G] [--startfaehig --kernel MUTOS.SYS [--kernel-em1024 MUTOS1M.SYS]]
-      [--ueberschreiben]
+      [--ergaenzungen [--programme-em1024 DIR]] [--ueberschreiben]
+
+--ergaenzungen (plan 68 M7b): the EM1024 supplements (contents of the m1erg disks, tools/disks/bau_m1erg.py): ex/vi, csh and
+hack below /m1 (/m1/bin in the PATH of /.profile), the hack directory in /usr/games/lib/hackdir, /etc/termcap.  With
+--ergaenzungen or --kernel-em1024 the programs of EM1024_ERSATZ replace those of the MUTOS disks (the original c2 and sh die on
+the EM1024 kernel).  Without both options the image is the same as before.
 
 --startfaehig (plan 51 P6): the machine starts from the hard disk alone (lade ROM UL4, no floppy).  In addition to the file
 systems, E: gets @OS.COM (CP/A with four floppy drives), M8KBOOT.COM (units 4 = root drive, 5 = /usr2 drive, root unit 4,
@@ -67,6 +72,58 @@ PROFILE = (b"PATH=:/mnt/bin:/usr/bin:/bin:/etc:/v7/bin:/mnt/etc:/tmp/bin:/mnt:/u
 
 class Fehler(Exception):
     pass
+
+
+def _ersatz_sh(programm_ordner):
+    """The plus sh (E807, mutos-plus/userspace/sh), built in the guest once and kept in programm_ordner."""
+    return _gebaut(programm_ordner, "sh")
+
+
+def _ersatz_c2(programm_ordner):
+    """c2xkopt without -x behaves like the plus c2 (checked in; /usr/lib/c2 of the MUTOS disks dies on the EM1024)."""
+    with open(pfade.ort("userspace", "c2", "fertig", "c2xkopt.bin"), "rb") as f:
+        return f.read()
+
+
+# programs of an image for the EM1024 that replace those of the MUTOS disks: path on the image -> function(programm_ordner)
+# -> bytes.  All of them are E807 or E810 and run on the EM256 as well.  Attributes of the replaced file stay.
+EM1024_ERSATZ = {"bin/sh": _ersatz_sh, "usr/lib/c2": _ersatz_c2}
+
+
+def ersetzen(fs, programm_ordner, tabelle=None):
+    for pfad, quelle in sorted((EM1024_ERSATZ if tabelle is None else tabelle).items()):
+        if pfad not in fs.pfade:
+            raise Fehler("replacement: %s is not on the image" % pfad)
+        i = fs.inodes[fs.pfade[pfad]]
+        fs.datei(pfad, quelle(programm_ordner), i["mode"] & 0o7777, i["uid"], i["gid"], i["mtime"])
+
+
+def ergaenzen(fs, programme_em1024=None):
+    """The EM1024 supplements into `fs`: programs, hard links and licence texts below /m1, the hack directory at the place
+    compiled into hack, /etc/termcap.  E811/E831 files go below /m1 only."""
+    import bau_m1erg as E
+    hackdir = "usr/games/lib/hackdir"
+    for d in ("m1", "m1/bin", "m1/etc", "m1/lib", "usr/games", "usr/games/lib", hackdir):
+        fs.mkdir(d, mode=0o777 if d == hackdir else 0o755)
+    try:
+        for n in ("1", "2"):
+            a = E.bauangaben(n)
+            for pfad, daten, mode in E.inhalt(n, programme_em1024):
+                if pfad == "etc/termcap":
+                    fs.datei(pfad, daten, mode)
+                elif pfad != "LIESMICH" and not (n == "2" and pfad.startswith("etc/")):     # the floppy set-up of hack
+                    fs.datei("m1/" + pfad, daten, mode)
+            for neu, alt in E.paare(a.get("links", "")):
+                fs.link("m1/" + alt, "m1/" + neu)
+        for d in E.bauangaben("3").get("ordner", "").split():
+            fs.mkdir(hackdir + "/" + d, mode=0o777)
+        for pfad, daten, mode in E.inhalt("3", programme_em1024):
+            if pfad != "LIESMICH":
+                fs.datei(hackdir + "/" + pfad, daten, mode)
+    except E.Fehler as e:
+        raise Fehler(str(e))
+    # /m1/bin before /bin; hack and vi need TERM (on the EM256 the programs of /m1/bin are refused with `too big`)
+    fs.datei(".profile", PROFILE.replace(b"PATH=:", b"PATH=:/m1/bin:") + b"TERM=console\nexport TERM\n", 0o644, 0, 1)
 
 
 class Dateisystem:
@@ -237,16 +294,24 @@ def programme(ordner):
         if name in pipeline.FERTIG:
             aus[name] = pipeline.fertig_lesen(name)
             continue
-        if not os.path.isfile(fertig):
-            arbeit = os.path.join(ordner, "bau_" + name)
-            r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name,
-                                "--arbeit", arbeit], env=dict(os.environ, MUTOS_SYSTEM="plus"), capture_output=True, text=True, timeout=1800)
-            if r.returncode:
-                raise Fehler("pipeline bau %s: %s" % (name, (r.stdout + r.stderr)[-2000:]))
-            shutil.copyfile(os.path.join(arbeit, "bau", "neu.bin"), fertig)
-        with open(fertig, "rb") as f:
-            aus[name] = f.read()
+        aus[name] = _gebaut(ordner, name)
     return aus
+
+
+def _gebaut(ordner, name):
+    """<ordner>/<name>.bin, built in the guest first when it is missing."""
+    fertig = os.path.join(ordner, name + ".bin")
+    if not os.path.isfile(fertig):
+        arbeit = os.path.join(ordner, "bau_" + name)
+        hd = ["--hd"] if name == "sh" else []       # 20 modules: about 25 min on floppy disks, 19 min on the hard disk
+        r = subprocess.run([sys.executable, "-I", os.path.join(os.path.dirname(HIER), "userspace", "pipeline.py"), "bau", name]
+                           + hd + ["--arbeit", arbeit], env=dict(os.environ, MUTOS_SYSTEM="plus"), capture_output=True, text=True,
+                           timeout=3600)
+        if r.returncode:
+            raise Fehler("pipeline bau %s: %s" % (name, (r.stdout + r.stderr)[-2000:]))
+        shutil.copyfile(os.path.join(arbeit, "bau", "neu.bin"), fertig)
+    with open(fertig, "rb") as f:
+        return f.read()
 
 
 def fuellen(fs, neu, ausgabe=print):
@@ -378,10 +443,12 @@ def startfaehig_machen(bild, dateien, arbeit):
 
 
 def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=print, zusatz=None, kernel=None,
-          kernel_em1024=None):
+          kernel_em1024=None, ergaenzungen=False, programme_em1024=None):
     """Build the GIDE image `ziel` -> dict(used=, free=, inodes=) of the root file system.  zusatz: further files of the root
     {path: (bytes, mode)} (tests); missing directories are made.  kernel: file name of MUTOS.SYS -> the image is startable
-    (--startfaehig).  kernel_em1024: file name of MUTOS1M.SYS, only together with kernel.  programm_ordner None: without the changed programs of NEU (nothing is built in the guest)."""
+    (--startfaehig).  kernel_em1024: file name of MUTOS1M.SYS, only together with kernel.  programm_ordner None: without the changed programs of NEU (nothing is built in the guest).
+    ergaenzungen: the EM1024 supplements (ergaenzen(), programs from programme_em1024); with it or with kernel_em1024 the
+    replacements of EM1024_ERSATZ, which need programm_ordner."""
     import cpa
     basis = basis or cpa.GIDE_PLATTE
     if not ziel.endswith(".gz"):
@@ -390,12 +457,18 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
         raise Fehler("root and /usr2 need two different drives other than E: (CP/A)")
     if kernel_em1024 and not kernel:
         raise Fehler("a second kernel needs a startable image (kernel=)")
+    if (ergaenzungen or kernel_em1024) and programm_ordner is None:
+        raise Fehler("an image for the EM1024 needs programm_ordner (replaced programs)")
     neu = {}
     if programm_ordner is not None:
         os.makedirs(programm_ordner, exist_ok=True)
         neu = programme(programm_ordner)
     wurzel = Dateisystem(FSIZE)
     fuellen(wurzel, neu, ausgabe)
+    if ergaenzungen or kernel_em1024:
+        ersetzen(wurzel, programm_ordner)
+    if ergaenzungen:
+        ergaenzen(wurzel, programme_em1024)
     for pfad, (daten, mode) in sorted((zusatz or {}).items()):
         teile = pfad.split("/")
         for i in range(1, len(teile)):
@@ -437,6 +510,8 @@ def main(argv=None):
     ap.add_argument("--startfaehig", action="store_true", help="the machine starts from this image alone (plan 51 P6)")
     ap.add_argument("--kernel", help="with --startfaehig: the kernel file that becomes MUTOS.SYS")
     ap.add_argument("--kernel-em1024", help="with --startfaehig: the EM1024 kernel file that becomes MUTOS1M.SYS")
+    ap.add_argument("--ergaenzungen", action="store_true", help="the EM1024 supplements under /m1 (plan 68 M7b)")
+    ap.add_argument("--programme-em1024", help="folder of the finished EM1024 programs (default: mutos-plus/arbeit/em1024)")
     ap.add_argument("--ueberschreiben", action="store_true")
     a = ap.parse_args(argv)
     if a.startfaehig != bool(a.kernel):
@@ -456,7 +531,7 @@ def main(argv=None):
         tmp = tempfile.mkdtemp(prefix="wurzel_platte_p_")
     try:
         bauen(os.path.abspath(a.ziel), os.path.abspath(a.programme or tmp), a.basis, a.root.upper(), a.usr2.upper(), kernel=a.kernel,
-              kernel_em1024=a.kernel_em1024)
+              kernel_em1024=a.kernel_em1024, ergaenzungen=a.ergaenzungen, programme_em1024=a.programme_em1024)
     except FileNotFoundError as e:
         print("SKIP: missing", e)
         return SKIP
