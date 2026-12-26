@@ -278,7 +278,7 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1) | | |
 | M4b | erledigt (`em1024.md` §16): Kernel `plus-m4b-em1024` (`6e1998b7758f...`, 45 568 B, Reserve 3 166 B); Umschaltung 3,7 ms, Schnellweg M4e folgt | 2026-12-26 | siehe git log |
 | M4e | erledigt (`em1024.md` §17): Kernel `plus-m4e-em1024` (`c0ae67abfa0f...`, 46 080 B, Reserve 2 836 B), Wechsel 89 us statt 3,7 ms | 2026-12-26 | siehe git log |
-| M4d | erledigt bis auf den Gastbau (§12.1): `vi`, `csh` und `hack` auf `plus-m4e` bedient, kein Kernelfehler; Gasttests gruen, `ex` und `hack` dabei auf dem Host uebersetzt | 2026-12-26 | siehe git log |
+| M4d | erledigt (§12.1): `vi`, `csh` und `hack` auf `plus-m4e` bedient, kein Kernelfehler; `test_plus_{vi,csh,hack}` gruen mit im Gast gebauten Programmen | 2026-12-26 | siehe git log |
 | M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; Endstand von `ex` am 2026-12-26 im Gast gebaut (96 406 B, sha256 `b517c01323ca...`).  `csh` (2.11BSD) portiert und im Host-Laeufer bedient (Text: Wurzel 24 576, Overlays 20 480 und 16 384; Daten 12,2 KB), Gastbau laeuft; `sh.parse` und `sh.set` ohne `-O` (`c2` uebersetzt sie falsch).  `hack` muss wegen des `c1`-Fehlers im Gast neu gebaut werden | | siehe git log |
 | M3a | erledigt (`em1024.md` §15), Kernel mit M4a zusammen `plus-m3m4a-em1024` (`32e30740e926...`): Stufe 2 73 Tests, 0 Abweichungen, voller Swap mit exakter Bilanz und Gegenprobe | 2026-12-26 | siehe git log |
 | M3b | offen, zusammen mit M2b | | |
@@ -321,7 +321,8 @@ Verklemmung.  Test: viele gleichzeitige `exec` derselben Datei bei vollem Swap.
 * **Einschraenkungen:** ohne Zeileneinfuegen und -loeschen der Konsole zeigt `vi` geloeschte Zeilen als `@`; die BIOS-Uhr ueberschreibt die letzten 8 Spalten der ersten Zeile.
   *Vermutet, nicht geprueft:* wird `vi` oder `hack` abgeschossen, bleiben Seitenpause und Zeilenumbruch aus.
 * **`ovbau.py`, Objektcache:** Objekte frueherer Laeufe werden wiederverwendet (`$MUTOS_OVCACHE`, sonst `mutos-plus/arbeit/em1024/objcache`).  Schluessel ist die Pruefsumme von Quelle, Kopfdateien,
-  Uebersetzungsskript und Werkzeugen.  Hosttest `tests/test_plus_ovbau.py`; im Gast noch nicht mit Treffern gelaufen.
+  Uebersetzungsskript und Werkzeugen.  Hosttest `tests/test_plus_ovbau.py`.  *Gemessen:* `hack` ganz aus dem Cache in 8 min statt rund 95 min, Datei gleich.
+* **Im Gast gebaut** (2026-12-26): `ex` 96 406 B, sha256 `92fc97b43930...`; `hack` 183 362 B, sha256 `d1ab03a062e3...`.  Beide werden mit der `ovl.o` aus M4c (`longjmp`) noch einmal gebunden.
 
 Bedienzeiten (*gemessen* in Gastsekunden bei 2,4576 MHz, Host-gebaute Programme; `vi` noch mit eingeschaltetem Zeilenumbruch; `csh` nicht gemessen):
 
