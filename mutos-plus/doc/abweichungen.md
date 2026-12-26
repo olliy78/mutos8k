@@ -102,6 +102,7 @@ Spalten: was geaendert ist, warum, Stelle, wie geprueft (*gemessen* mit Lauf/Tes
 | 68 M2c | **EM1024: voller Speicher und Swap**: Wachstum aus der Stapelwarnung wartet nur einmal; `exec` meldet nach 30 s `ENOMEM` statt `panic("Out of swap")` | `em1024.md` §19 | `mutos-plus/kernel/c/{slp,sys1,trap}.c` | *gemessen* mit Gegenproben (`tests/test_plus_m2c.py`) |
 | 68 M4c | **EM1024: Opferwahl beim Auslagern** ueberspringt Prozesse, fuer deren Text und Abbild der Swap nicht reicht; `longjmp` in `ovl.o` nimmt SP immer aus dem `jmp_buf` | `em1024.md` §20 | `mutos-plus/kernel/c/{slp,text}.c`, `userspace/ovl/ovl.s` | *gemessen* mit Gegenproben (`tests/test_plus_m4c.py`) |
 | 68 M7b | EM1024-Datentraeger tragen die plus-`sh` und als `/usr/lib/c2` das plus-`c2`; die Platte mit Ergaenzungen hat `/m1/bin` im `PATH` und `TERM=console` | `em1024.md` §22 | `tools/disks/{bau_wurzel_platte,bau_m1erg}.py` | *gemessen* (`tests/test_plus_em1024_medien.py`) |
+| 68 M7c | **EM1024: Warten beim Wachsen ueber den Swap** endet erst nach 30 s ohne Einlagerung, nicht 30 s nach dem Beginn | unter Last brach `exec` ab, obwohl der Swap reichte (`em1024.md` §24) | `mutos-plus/kernel/c/slp.c` | *gemessen* (`tests/test_plus_em1024_last.py`, `test_gast_druck`) |
 
 Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit mit dem Original gilt hier nicht mehr, Vorgabe des Projektinhabers 2026-12-12).  `c2gegen.py tokcheck` uebersetzt jetzt mit `-DC2_UNFIXED` und beweist so weiter, dass ausserhalb dieser Stellen nichts am c2-Text geaendert ist.
 

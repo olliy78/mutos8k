@@ -68,6 +68,7 @@ EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (di
   `backup` nach einer Segmentverletzung; `ptrace` liest `regloc[]` 8 Bytes ueber das Ende hinaus.  Im EM256 zu beheben kostet Text; nach Plan 68 entscheiden.
 * **libc, `longjmp`** (*gemessen* in Plan 68 M4c, `em1024.md` §20): SP wandert je Ruecksprung um einige Byte, und nach einem Signal in `kill` oder `signal` sind die Registervariablen des
   `setjmp`-Rufers unbrauchbar.  Fuer Overlayprogramme ist der erste Fehler in `ovl.o` behoben; die libc von plus nach Plan 68 (danach alle Programme mit `longjmp` neu binden).
+  **Folge in jedem Programm mit `sleep`:** nach der Rueckkehr steht der Handler von `SIGALRM` auf 0100 und ein Wecker auf 418 s (`em1024.md` §24); daher zuerst beheben.
 * **`c2`-Abbruch auf EM256** (`cc -O ld.c` auf `plus-p6`, einmal gemeldet): nicht wiederholbar (`em1024.md` §20).  `cc` sollte die Signalnummer mit ausgeben, damit ein naechster Fall auswertbar ist.
 * **V7-Verdraengung:** von vielen dauernd rechnenden Prozessen gleicher Prioritaet kann einer beliebig lange nicht laufen (`em1024.md` §9.1), Originalverhalten, nicht geaendert.
 * `kregress.py soll --test NAME` erzeugt falsche Sollwerte: nur aus vollen Laeufen aufnehmen.
