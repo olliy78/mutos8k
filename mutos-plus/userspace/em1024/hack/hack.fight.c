@@ -1,5 +1,6 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.fight.c:
+ *   c1 fault: a function result as factor or dividend goes through a variable first
  *   names that coincide in 8 (externals 7) characters renamed (hack_ren list in HERKUNFT)
  */
 /* Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985. */
@@ -223,7 +224,10 @@ register thrown;
 	}
 	if(mon->mtame && (!mon->mflee || mon->mfleetim)) {
 		mon->mflee = 1;			/* Rick Richardson */
-		mon->mfleetim += 10*rnd(tmp);
+		{ register int r;
+		  r = rnd(tmp);
+		  mon->mfleetim += 10*r;
+		}
 	}
 
 	if(!hittxt) {

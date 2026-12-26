@@ -1,3 +1,7 @@
+/*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.mkobj.c:
+ *   c1 fault: a function result as factor or dividend goes through a variable first
+ */
 /* Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985. */
 /* hack.mkobj.c - version 1.0.3 */
 
@@ -133,8 +137,16 @@ mkgold(num,x,y)
 register long num;
 {
 	register struct gold *gold;
-	register long amount = (num ? num : 1 + (rnd(dlevel+2) * rnd(30)));
+	register long amount = num;
 
+	if(!amount) {
+		int r1, r2;
+
+		r1 = rnd(dlevel+2);
+		r2 = rnd(30);
+		r1 = r1 * r2;
+		amount = 1 + r1;
+	}
 	if(gold = g_at(x,y))
 		gold->amount += amount;
 	else {

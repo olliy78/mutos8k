@@ -1,0 +1,43 @@
+{
+ "root": [
+  "sh",
+  "sh.char",
+  "sh.err",
+  "sh.exec",
+  "sh.init",
+  "sh.misc",
+  "sh.mutos",
+  "sh.print",
+  "sh.proc",
+  "sh.sem",
+  "sh.time",
+  "printf"
+ ],
+ "overlays": [
+  [
+   "sh.lex",
+   "sh.parse",
+   "sh.hist",
+   "sh.dol",
+   "sh.glob"
+  ],
+  [
+   "sh.func",
+   "sh.set",
+   "sh.exp",
+   "sh.dir",
+   "sh.exec2"
+  ]
+ ],
+ "noopt": [
+  "sh.parse",
+  "sh.set"
+ ],
+ "defs": [
+  "-DTELL",
+  "-Dvoid=int",
+  "-DNOLIMITS"
+ ],
+ "libs": [],
+ "grosse_werkzeuge": true
+}
