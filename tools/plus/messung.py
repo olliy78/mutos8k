@@ -766,6 +766,11 @@ def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=F
         p = p or profil(name, n)
         disks, schritte, marken = schritte_profil(p, wurzel)
         frist, abstand = 30_000_000_000, 2_000_000
+    if KONFIG[konfig]["kernel"] == "em1024" and wurzel == "platte":
+        # plan 68: the shipped c2 reads behind its break, which is no memory on this kernel (floppy: basisbau.usr_em1024)
+        import basisbau
+        with open(os.environ.get("K1520_PLUS_C2") or basisbau.C2_EM1024, "rb") as f:
+            zusatz = dict(zusatz or {}, **{"usr/lib/c2": f.read()})
     try:
         g = Gast(arbeit, konfig, em, kernel, disks, marken, zusatz,
                  ("dd",) if name == "L1" and wurzel == "diskette" else ())
