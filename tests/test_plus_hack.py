@@ -72,3 +72,12 @@ def test_neues_spiel(tmp_path):
     karte = schirme[2]
     assert any("@" in z for z in karte[1:22]), karte
     assert "Level 1" in karte[22] and "Hp  10(10)" in karte[22], karte
+
+
+def test_c1_faktor_ueber_variable():
+    """MUTOS c1 takes a function result as factor or dividend from the wrong register: rand() % n and rnd() * n of
+    hack go through a variable."""
+    d = ovhilfe.QUELLEN / "hack"
+    assert "r = rand();\n\treturn(r % (hi - lo + 1) + lo);" in (d / "hack.mklev.c").read_text(encoding="latin-1")
+    for n in ("hack.fight.c", "hack.worm.c", "hack.mkobj.c", "hack.mkshop.c", "hack.u_init.c"):
+        assert "c1 fault" in (d / n).read_text(encoding="latin-1"), n

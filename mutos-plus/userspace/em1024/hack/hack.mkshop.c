@@ -1,3 +1,7 @@
+/*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.mkshop.c:
+ *   c1 fault: a function result as factor or dividend goes through a variable first
+ */
 /* Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985. */
 /* hack.mkshop.c - version 1.0.3 */
 
@@ -112,7 +116,10 @@ gottype:
 	ESHK->robbed = 0;
 	ESHK->visitct = 0;
 	ESHK->following = 0;
-	shk->mgold = 1000 + 30*rnd(100);	/* initial capital */
+	{ register int r;
+	  r = rnd(100);
+	  shk->mgold = 1000 + 30*r;		/* initial capital */
+	}
 	ESHK->billct = 0;
 	findname(ESHK->shknam, let);
 	for(sx = sroom->lx; sx <= sroom->hx; sx++)

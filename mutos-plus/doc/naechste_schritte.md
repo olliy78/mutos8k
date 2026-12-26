@@ -52,7 +52,10 @@ Die Hardwareaenderung (M0) ist erledigt und seit 2026-12-25 auf `main` beider Pr
 EM1024-Kernel seit K0: `mutos_1216.plus-k0-em1024`, sha256 `725e74303c7f...` (die Tabelle in §1 nennt den Stand von Plan 61).  Seit Plan 68 M1: `mutos_1216.plus-m1-em1024`, sha256 `d8dd21e1e20d...` (`em1024.md` §12).  Seit M2a: `mutos_1216.plus-m2-em1024`, sha256 `3a0bec393ac2...` (`em1024.md` §13).
 
 1. **Nach Plan 68: Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
-   Ebenfalls danach, kleines Paket: Fehler im `c1` bei `register`-Variablen, `c *= f()` und `c /= f()` (Plan 68 §12); `times` in der libc gibt `EFAULT` nicht weiter.
+   Ebenfalls danach, eigenes Paket **`c1`-Fehler**: ein Funktionsergebnis als Faktor oder Dividend (`f(x) * 3`, `v * f(x)`, `f(x) % n`, `c *= f()`, `c /= f()`) wird aus dem falschen
+   Register genommen (*gemessen* mit dem Original-`c1` auf dem Host).  In `ex`, `hack` und `csh` umgangen; der Kernel enthaelt das Muster nicht (Quellensuche).  Verdaechtig: `dc` (`dc1.c`, `dc2.c`, `dc3.c`),
+   `uuclean.c:52`, `uucico/pk1.c:366`, `gkermit.c:631`, `dd.c:407`, `ls.c:423`, `adb/output.c:263`; ob dort falscher Code entsteht, ist nicht geprueft.  Im plus-`c1` beheben, betroffene Programme neu bauen.
+   Dazu `times` in der libc: gibt `EFAULT` nicht weiter.
 2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).

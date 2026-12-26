@@ -1,3 +1,7 @@
+/*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.mklev.c:
+ *   c1 fault: a function result as factor or dividend goes through a variable first
+ */
 /* Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985. */
 /* hack.mklev.c - version 1.0.4 */
 
@@ -7,8 +11,17 @@ extern struct monst *makemon();
 extern struct obj *mkobj_at();
 extern struct trap *maketrap();
 
-#define somex() ((rand()%(croom->hx-croom->lx+1))+croom->lx)
-#define somey() ((rand()%(croom->hy-croom->ly+1))+croom->ly)
+#define somex() somec(croom->lx, croom->hx)
+#define somey() somec(croom->ly, croom->hy)
+
+static
+somec(lo, hi)
+{
+	register int r;
+
+	r = rand();
+	return(r % (hi - lo + 1) + lo);
+}
 
 #include "def.mkroom.h"
 #define	XLIM	4	/* define minimum required space around a room */

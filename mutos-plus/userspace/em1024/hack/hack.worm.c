@@ -1,3 +1,7 @@
+/*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.worm.c:
+ *   c1 fault: a function result as factor or dividend goes through a variable first
+ */
 /* Copyright (c) Stichting Mathematisch Centrum, Amsterdam, 1985. */
 /* hack.worm.c - version 1.0.2 */
 
@@ -47,8 +51,10 @@ register tmp = mtmp->wormno;
 		whd->wdispl = 1;
 	} else	whd->wdispl = 0;
 	if(wgrowtime[tmp] <= moves) {
-		if(!wgrowtime[tmp]) wgrowtime[tmp] = moves + rnd(5);
-		else wgrowtime[tmp] += 2+rnd(15);
+		{ register int r;
+		  if(!wgrowtime[tmp]) { r = rnd(5); wgrowtime[tmp] = moves + r; }
+		  else { r = rnd(15); wgrowtime[tmp] += 2+r; }
+		}
 		mtmp->mhpmax += 3;
 		mtmp->mhp += 3;
 		return;

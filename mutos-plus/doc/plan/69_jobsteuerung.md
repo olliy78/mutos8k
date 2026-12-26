@@ -45,3 +45,11 @@ Programme und Shells ohne Jobsteuerung (`sh`) verhalten sich wie bisher.
   Dort laeuft `csh` nicht (`E831`), Nutzen haette nur eine Shell im Grundsystem.  *Vorschlag:* nur EM1024, dann bleibt der EM256-Kernel unveraendert.
 * Signale, Prozesstabelle und Terminaltreiber sind die Stellen, die Plan 68 M2 bis M4 umbaut: erst nach M7 beginnen.
 * Groesse der Prozesstabelle: `ps`, `pstat` und die Exporttabelle ziehen mit (neue Version).
+
+## 6. Was der `JOBCTL`-Zweig der `csh` verlangt (Bericht Plan 68 M5, *gelesen*; der Zweig wurde noch nie uebersetzt)
+
+* **Signale:** `SIGTSTP`, `SIGTTIN`, `SIGTTOU`, `SIGCONT`, `SIGSTOP`, `SIGCHLD`; in der Namenstabelle ausserdem `XCPU`, `XFSZ`, `URG`, `IO`, `VTALRM`, `PROF`, `WINCH`, `USR1`, `USR2`.
+* **Signalaufrufe:** `sigvec`, `sigblock`, `sigsetmask`, `sigpause` mit `long`-Masken; Handler bleiben gesetzt.
+* **Aufrufe:** `wait3` (`union wait`, `WNOHANG`, `WUNTRACED`, `struct rusage`), `getpgrp(pid)`, `setpgrp(pid, pgrp)`, `killpg`, `gettimeofday`, `getrusage`, `setpriority`.
+* **ioctl:** `TIOCGPGRP`, `TIOCSPGRP`, `TIOCGETD`, `TIOCSETD` (`NTTYDISC`), `FIOCLEX`, `FIONBIO`; `errno` `EWOULDBLOCK`.
+* **Semantik:** `^Z` und `^C` gehen an die Vordergrundgruppe des Terminals; Anhalten wird dem Elternprozess gemeldet, `SIGCHLD` bei jedem Zustandswechsel eines Kindes; Lesen und Schreiben aus dem Hintergrund haelt an.
