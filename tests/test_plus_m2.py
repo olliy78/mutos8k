@@ -730,7 +730,7 @@ bilanz()
 			geladen += q.p_size;
 			continue;
 		}
-		lseek(fd, (long)(250 + q.p_addr) * 512, 0);
+		lseek(fd, (long)(249 + q.p_addr) * 512, 0);	/* startup() does swplo--, map addresses start at 1 */
 		read(fd, ub, 1024);
 		sp = W(W(OFF_AR0) - 0xFC00 + 16);
 		c = (sp >> 8) & ~1;
@@ -946,13 +946,13 @@ def _stimmt(z, n):
     assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 229 * 16 for a, b, c, d, e in z), z
 
 
-def _programm(tmp_path, kern, name, quelle, extra=()):
+def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
     """compile (cc -O) and run `quelle` on the kernel -> output of the program"""
     usr = _usr_c2()
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("MUTOS_USR_DISK", usr)
         erg, aus, log = _lauf(tmp_path, kern, ["cc -O -o /tmp/%s %s.c >/tmp/cc.log 2>&1" % (name, name), "/tmp/%s >/tmp/out 2>&1" % name],
-                              ["cc.log", "out"] + list(extra), quellen={name + ".c": quelle})
+                              ["cc.log", "out"] + list(extra), quellen={name + ".c": quelle}, frist=frist)
     t = (erg.get("out") or b"").decode("latin-1")
     assert not aus["haenger"], (aus["haenger"], t, (erg.get("cc.log") or b"")[-1500:], log[-3000:])
     assert "panic" not in log, log[-3000:]
@@ -1019,13 +1019,15 @@ def test_gast_fork(tmp_path):
 @gast
 def test_gast_swapbilanz(tmp_path):
     """plan 68 M2: expand over swap, the swap branch of fork and sched leave no swap block and no page behind, over three
-    rounds with the swap area full; no panic, no hang (single children may fail with SIGSEGV or ENOMEM)"""
+    rounds with the swap area full; no panic, no hang (single children may fail with SIGSEGV or ENOMEM, or be killed by
+    swfull() when all wait for each other).  Kernel eab2adccd129 without swfull() stands still in round 2.  About 1030 s
+    of guest time, most of it with the core full: hence the longer limit."""
     _need()
-    t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "sb", _u_offsets(SWAPB_C))
+    t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)
     z = re.findall(r"runde \d alle [01] out (\d+)", t)      # a child may get no memory (clean error)
     assert len(z) == 3 and all(int(x) > 0 for x in z) and "ende" in t, t
     _stimmt(_bilanzen(t), 4)
-    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C))
+    t = _programm(tmp_path / "b", _k(tmp_path, "swleak"), "sb", _u_offsets(SWAPB_C), frist=8_000_000_000)
     with pytest.raises(AssertionError):
         _stimmt(_bilanzen(t), 4)
 
