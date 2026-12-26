@@ -1,0 +1,5 @@
+d0: ok
+root: ok
+tmp: ok
+usr: ok
+end: ok

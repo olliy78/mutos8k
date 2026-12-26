@@ -386,6 +386,9 @@ register struct proc *p;
 		xunlock(xp);
 	}
 #endif
+#ifdef EM1024
+	swap(p->p_addr, a, 0x104, B_READ, 0);	/* plan 68 M1: swap() reads the u area into the u page of segment a >> 8 */
+#else
 	/* MUTOS (Z8001): the process image is read into the segment with the u area at USLBAS + 4*a; the image size is
 	 * the fixed u size 0x104.  V7: "swap(p->p_addr, a, p->p_size, B_READ);
 	 * mfree(swapmap, ctod(p->p_size), p->p_addr);" */
@@ -397,6 +400,7 @@ register struct proc *p;
 	t += USLBAS;
 #endif
 	swap(p->p_addr, a, 0x104, B_READ, t);
+#endif
 #ifdef EM1024
 	kcnt[KC_SWIN] += 1;
 #endif
@@ -626,13 +630,19 @@ retry:
 	}
 	/* MUTOS (Z8001): the u area (4 segment units from the page above &u) is copied into the image of the new process */
 	n = 4;
+#ifdef EM1024
+	/* plan 68 M1: from the u page of the parent to the u page of the child (in the swap branch the same page) */
+	a1 = UCLICK(rip->p_addr >> 8);
+	a = UCLICK(rpp->p_addr >> 8);
+#ifdef KREGV_S4
+	a = UCLICK((rpp->p_addr >> 8) & 3);	/* spoiled kernel of plan 61: only four u pages */
+#endif
+#else
 	a1 = ((unsigned)&u + 0xFF) >> 8;
 	a = (rpp->p_addr >> 8) * 0x400;
-#ifdef KREGV_S4
-	a &= 0xC00;	/* spoiled kernel of plan 61: only four slots, as on the EM256 */
-#endif
 	a += USLBAS + 0xFF;
 	a = (unsigned)a >> 8;
+#endif
 	while(n--)
 		copyseg(a1++, a++);
 	if(rip->p_stat == SIDL) {

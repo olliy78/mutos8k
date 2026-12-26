@@ -69,6 +69,9 @@ done()
 	THEN	trapcom[0]=0; /*should free but not long */
 		execexp(t,0);
 	FI
+#ifdef BRKTEST
+	brkchk(256);
+#endif
 	rmtemp(0);
 	exit(exitval);
 }

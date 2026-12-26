@@ -106,7 +106,7 @@ Guest tests are marked `gast` and skip (exit 77 / pytest skip) without the emula
 * Keystrokes: wait for the prompt after every `keys` (use unique markers + `gscreen`), otherwise characters get lost.
 * Fixed addresses the U880 side knows: the word at 0006 (the kernel hands it the address of every message, so the disk mailbox may lie anywhere), the table of `M8KBOOT` at EB80, `u` at FC00.
   Fixed objects of the plus kernel (`mutos-plus/kernel/asm/abs.s`, map `mutos-plus/doc/speicher_seg0.md`): E672..EB6F in the plus build (block start follows the switches FDDRV/NLP/NTTY of plan 65 L1, `kernel/h/param.h`; E536 with all switches on), disk mailbox E838 (E802 with all on; until plan 61 M0b D266..D8A0, mailbox D532); the original kernel keeps D532.  Reserve for text+data+BSS: up to the block start (`basis.BSS_GRENZE`).
-  The EM1024 kernel has the u slots at A800 and its buffers and tables below the text length (`mutos-plus/doc/em1024.md` section 7.2).
+  The EM1024 kernel has no u slots (plan 68 M1: the mapper shows the u page of the running process at F000..FFFF, `mutos-plus/doc/em1024.md` section 12) and its buffers and tables below the text length (`mutos-plus/doc/em1024.md` section 7.2).
 
 ## Proof standards
 

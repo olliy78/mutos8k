@@ -96,6 +96,19 @@ spcl:
 	}
 	switch(*(int *)buf) {
 
+	/* mutos-plus (plan 68): the MUTOS program formats of ld -n, ld -i and ld -i -Z */
+	case 0xE810:
+		printf("pure ");
+		goto exec;
+
+	case 0xE811:
+		printf("separate ");
+		goto exec;
+
+	case 0xE831:
+		printf("separate overlaid ");
+		goto exec;
+
 	case 0410:
 		printf("pure ");
 		goto exec;

@@ -313,6 +313,12 @@ def slots_pruefen(basis, block, bss_ende=0, n=4):
         raise ValueError("slots %04X..%04X reach into the live u (%04X)" % (basis, ende, U_ADRESSE))
 
 
+def fenster_pruefen(bss_ende, ziel="em1024"):
+    """Plan 68 M1: the BSS ends below the window page UWIN of the EM1024 kernel (uwin() maps another u page there)."""
+    if bss_ende > param("UWIN", ziel):
+        raise ValueError("the BSS ends at %04X, inside the window page %04X" % (bss_ende, param("UWIN", ziel)))
+
+
 def main():
     with open(UREG_C) as f:
         k = karte(lies_abs(), f.read())

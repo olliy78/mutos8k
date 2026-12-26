@@ -45,18 +45,24 @@ extern int maxmem;
 startup()
 {
 	register unsigned c;
+#ifndef EM1024
 	register char t;	/* char: the kernel loads t into r3 before the compare with the fubyte() result */
+#endif
 
 	mchinit();
+#ifdef EM1024
+	/* plan 68 M1: segments 1..13; clearseg works on physical memory, the mapper of the running process is set by resume */
+	for (c = 0x100; c < NSLOT << 8; c++) {
+		clearseg(c);
+		maxmem++;
+		mfree(coremap, 1, c);
+	}
+#else
 	c = 0xFCFF;
 	c >>= 8;
 	c += 4;
 	t = 0x55;
-#ifdef EM1024
-	for (; c < 0xF00; c++) {	/* segments 1..14; 15 holds the kernel text (mapinit), never give it away */
-#else
 	for (; c < 0x400; c++) {
-#endif
 		usegm = c & 0x7F00;
 		subyte((int)c << 8, t);	/* (int): signed shift SLA, not SLL */
 		if (fubyte((int)c << 8) != t)
@@ -65,6 +71,7 @@ startup()
 		maxmem++;
 		mfree(coremap, 1, c);
 	}
+#endif
 #ifdef PLUSCFG
 	/* plan 54c K9.5: the identification string on the same line.  Measured: as a separate printf line it made mutoscpa stop with
 	 * fatal error B (busy DCB) under CP/A, putchar() waits at most 10000 rounds for the previous character (presumably the BIOS
@@ -77,7 +84,11 @@ startup()
 #else
 	printf("mem = %D\n", (long)maxmem << 8);
 #endif
+#ifdef EM1024
+	usegm = USEG;	/* the running process, set once: resume() does not change it */
+#else
 	usegm = 0;
+#endif
 	if (maxmem > 256)
 		maxmem = 256;
 #ifdef PLUSCFG

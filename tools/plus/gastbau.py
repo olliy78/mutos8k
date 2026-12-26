@@ -100,6 +100,7 @@ VARIANTEN = {
     # plan 65 L4 (BSS +156): with pad 0 the chains are 7/6 (control not built, stage 3 2026-12-19); pad 20 (middle of the window 12..26) -> both 7
     # plan 50 R3 (text+data +982 moves the BSS to 8C9E, F8 +4): the chains agree for pad 22..36 (38/38); 20 no longer does
     # plan 51 P5 (f8lage text+data 8D36 without padding, stage 3 2026-12-22: pad 28 gives 43/42, control stayed green): the chains agree for pad 34..48 (43/43)
+    # plan 68 F1 (f8lage text+data 8D52 without padding, measured): pad 38..52 give 44/44, so 40 stays
     "f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=40", ())},
     # plan 61 T4: the u slots at D400 instead of EC00 (param.h USLBAS; abs.s _uslot follows), so that a forgotten slot access shows
     "uslbas": {"slp": ("KREGV_UB", ()), "text": ("KREGV_UB", ())},
@@ -110,10 +111,10 @@ VARIANTEN = {
 }
 # plan 61 T8: variants that need another value for a target (--ziel); everything else of VARIANTEN is the same for both kernels.
 # f8lage of the EM1024 kernel: the inode table is fixed below the end of the text (6880H), so the pipe channel stays where it is (entry 34
-# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding: 8F2CH (chain 57)
-# + 4 (original wakeup) + KREG_PAD is in chain 18 for pad 784..815.
+# in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
+# the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=800", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=768", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -129,17 +130,39 @@ SLOT_VARIANTEN = ("uslbas", "uslbasx")
 # variants that link an additional assembler module: name -> (folder, module, replacements in its source); it goes onto the disk of
 # mk2 (objs2) and into OBJS
 _FUELL = ("\tld\t@r4,#%0000", "\tld\t@r4,#%7FEE")      # probe: "sc #%EE" into the old text instead of zeros (no tables there on em256)
+# plan 68 M1: the probes are built from the EM256 sources, which address the process segments directly: (D,0,F) stays physical
+# page F and segments 1..14 stay mapped 1:1 (the EM1024 kernel has the u page of process 0 and invalid entries there)
+_EINSZUEINS = (("\tld\tr6,#%E003\nmitext:", "mitext:"),
+    ("! segments 1..14 stay invalid until mresume !\n", "\tld\tr7,r0\n\tsll\tr7,#4\n\tadd\tr7,r1\n\tsll\tr7,#8\n\tinc\tr7,#3\n\tld\tr6,r7\n"))
 MODULE_DAZU = {
-    "mapprobe": (MAPDIR, "mapinit", (_FUELL,)),
-    "mapbad": (MAPDIR, "mapinit", (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
+    "mapprobe": (MAPDIR, "mapinit", (_FUELL,) + _EINSZUEINS),
+    "mapbad": (MAPDIR, "mapinit", _EINSZUEINS + (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
+}
+# Plan 68 M1: controls of the EM1024 kernel that need another line of its MMU module (probe/mapinit.s): {name: ((old, new), ...)}, only with
+# --ziel em1024.  seg2offen/winoffen: user mode reaches another segment; invpage: page 7 of the user segment stays invalid (a test setup, the
+# kernel must answer EFAULT); ufest: the u page is not switched with the process.
+ASM_VARIANTEN = {
+    "seg2offen": (("\tdjnz\tr1,mrpage\n", "\tdjnz\tr1,mrpage\n\tld\tr2,#%4200\n\tclr\tr3\n\tld\t@r2,#%0003\n"),),
+    "winoffen": (("\tld\tr2,#%4300\n\tld\t@r2,#%0000\n\tld\tr2,#%4400\n\tld\t@r2,#%0000\n", ""),),
+    "invpage": (("mrpage:\n\tld\t@r2,r4\n\tadd\tr3,#%0800\n\tld\t@r2,r4\n",
+                 "mrpage:\n\tld\tr6,r4\n\tcp\tr1,#%0009\n\tjr\tne,mrset\n\tclr\tr6\nmrset:\n\tld\t@r2,r6\n\tadd\tr3,#%0800\n\tld\t@r2,r6\n"),),
+    "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r6\n", "\tld\tr3,#%F000\n"),),
 }
 # Plan 61 T7: controls that need another source line; applied to the copy on the source disk only: {name: (C file, old, new)}
 QUELL_VARIANTEN = {
     # swap() / physio() send segment n to n & 3, as the EM256 mirrors it: wrong data as soon as a segment >= 4 is used
     "swapseg": ("bio.c", "bp->b_xmem = (coreaddr >> 8) & 0177;", "bp->b_xmem = (coreaddr >> 8) & 3;"),
-    "physseg": ("bio.c", "bp->b_xmem = (usrseg >> 8) & 0377;", "bp->b_xmem = (usrseg >> 8) & 3;"),
+    "physseg": ("bio.c", "bp->b_xmem = (u.u_procp->p_addr >> 8) & 0377;", "bp->b_xmem = (u.u_procp->p_addr >> 8) & 3;"),
     # fault F9 back: getxfile() enters u_dsize only after the read
     "f9": ("sys1.c", "\t\tu.u_dsize = ds;\n#endif\n\t\tu.u_base = 0;", "#endif\n\t\tu.u_base = 0;"),
+    # plan 68: controls of the memory management safety net (kregress jobs s1 umem and mm)
+    "swshort": ("bio.c", "c = up->u_tsize + up->u_dsize;", "c = up->u_tsize + up->u_dsize - 2;"),      # swap loses the top of the data
+    "nozero": ("sys1.c", "\t\t\tclearseg(--a);", "\t\t\t--a;"),                                        # sbreak() does not clear new memory
+    "ncargs": ("sys1.c", "if (nc >= NCARGS-1)", "if (nc >= NCARGS-3)"),
+    "pokeoff": ("sig.c", "\t\tsuword((caddr_t)ipc.ip_addr, ipc.ip_data);\n\t\tbreak;\n\n\t/* write u */",
+                "\t\tbreak;\n\n\t/* write u */"),                                                     # ptrace: poke of data is lost
+    "coreu": ("sig.c", "u.u_count = 0x400;", "u.u_count = 0x3F0;"),                                        # core: wrong size of the u area
+    "iomodd": ("rdwri.c", "((int)u.u_base&(NBPW-1)) == 0) {", "1) {"),                                      # odd user address copied as words
 }
 VARIANTE = "none"
 PARAM = {}         # --param NAME=VALUE (EM1024 only)
@@ -151,6 +174,10 @@ ZIEL_MODULE = {"em1024": (MAPDIR, "mapinit", ())}
 
 def zusatzmodul():
     """the extra module of the active variant or target (as a MODULE_DAZU entry) or None"""
+    if VARIANTE in ASM_VARIANTEN:
+        if ZIEL != "em1024":
+            raise Fehler("--var %s is a variant of the EM1024 kernel (--ziel em1024)" % VARIANTE)
+        return (MAPDIR, "mapinit", ASM_VARIANTEN[VARIANTE])
     return MODULE_DAZU.get(VARIANTE) or ZIEL_MODULE.get(ZIEL)
 
 
@@ -356,7 +383,10 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     if slot is None:
         raise Fehler("_uslot not in abs.s")
     try:
-        seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende, seg0karte.param("NSLOT", ziel=ZIEL))
+        if ZIEL == "em1024":        # plan 68 M1: no slots; the BSS must end below the window page of uwin()
+            seg0karte.fenster_pruefen(bende)
+        else:
+            seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende, seg0karte.param("NSLOT", ziel=ZIEL))
         seg0karte.unten_pruefen(abs_s, text, ZIEL)
     except ValueError as e:
         raise Fehler(str(e))
@@ -552,12 +582,14 @@ def pruefen(erg):
     except Fehler as e:
         return [str(e)]
     print("lk: text %d data %d bss %d  sha256 %s" % (text, data, bss, hashlib.sha256(lk).hexdigest()))
-    print("kernel %s: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X; u slots at %04X" % (
-        ZIEL, text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1], seg0karte.abs_symbole(erg["_abs_s"])["_uslot"]))
+    ufenster = seg0karte.param("UWIN", ZIEL) if ZIEL == "em1024" else None
+    print("kernel %s: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X; %s %04X" % (
+        ZIEL, text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1],
+        "u window at" if ufenster else "u slots at", ufenster or seg0karte.abs_symbole(erg["_abs_s"])["_uslot"]))
     u = seg0karte.unten(ZIEL)
     if u:
-        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free); reserve above the BSS %d B (up to the slots)" % (
-            u[0][1], u[-1][1] + u[-1][2], text, text - u[-1][1] - u[-1][2], seg0karte.abs_symbole(erg["_abs_s"])["_uslot"] - bende))
+        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free); reserve above the BSS %d B (up to the window)" % (
+            u[0][1], u[-1][1] + u[-1][2], text, text - u[-1][1] - u[-1][2], ufenster - bende))
     if not kern:
         return ["mutos_1216 not produced"]
     if len(kern) % 512 or not kern:
@@ -754,7 +786,7 @@ def main(argv=None):
     ap.add_argument("--arbeit", required=True)
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
-    ap.add_argument("--var", choices=sorted(list(VARIANTEN) + list(QUELL_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
+    ap.add_argument("--var", choices=sorted(list(VARIANTEN) + list(QUELL_VARIANTEN) + list(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")

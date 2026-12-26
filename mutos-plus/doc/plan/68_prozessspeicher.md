@@ -192,9 +192,27 @@ der Nummer fuehrt ins falsche Overlay, "a tenable solution has yet to be found".
 | `ex`/`vi` 3.7 | 2 (mit `-i`, *gelesen* im Makefile) | Text ohne Overlays *voraussichtlich* 66 bis 72 KB (`codegroesse_z8000_pdp11.md`): **`E811` allein reicht wahrscheinlich nicht**, mit Overlays sicher |
 | `hack` (2.11BSD) | 5 zu je 24 KB, Grundteil 40 KB (*gelesen* im Makefile) = bis 160 KB Text | machbar |
 | Pascal `pi` | 6 | machbar |
+| `csh` (2.11BSD) | 2 (*gelesen* im Makefile) | machbar; ohne Jobsteuerung (MUTOS hat keine 4BSD-Signale, *Annahme*, bei der Portierung zu klaeren).  Vorschlag des Projektinhabers 2026-12-25 |
+| `tcsh` 6.00 (2.11BSD, braucht `termlib`) | 6, ein siebtes ist leer (*gelesen* im Makefile) | guter Belastungstest fuer viele Overlays; nach `csh`, Daten in 64 KB zu pruefen.  Vorschlag des Projektinhabers 2026-12-25 |
 | NetHack bis 2.3e | zu ermitteln | lief nach Angabe des Projektinhabers auf der PDP-11 (hier nicht an einer Quelle belegt), also **moegliches Ziel**.  Zuerst Groessenprobe: Overlays helfen nur beim Code, Daten samt C-Zeichenketten muessen in 64 KB passen; sonst Texte in Dateien (`mkstr`/`xstr`, wie bei `ex`) |
 
 NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich fuer die Auslegung ist, dass 15 Overlays und rund 160 KB Text (`hack`) sicher gehen.
+
+### 7.1 Binder und Laufzeit (umgesetzt 2026-12-25)
+
+Aufruf: `ld -i -X crt0.o main.o -Z a.o -Z b.o -Y ovl.o -lc`.  `ovl.o` (`mutos-plus/userspace/ovl`) gehoert hinter `-Y`; es ersetzt `setjmp`, `longjmp` und `signal` der libc.
+
+* **Datei `E831`:** 16-Byte-Kopf (`a_text` = nur Grundtext); 16 Worte Overlaykopf (groesste Laenge, dann 15 Laengen in Byte, 0 = fehlt); Grundtext; Overlays; Daten; Symbole.  Grundtext und
+  Overlays auf 4 096 aufgefuellt, alle Overlays ab dem Ende des Grundtexts, zusammen <= 64 KB, Daten ab 0.
+* **Vorsatz** 6 Byte je Funktion (`push @r15,#f; calr Kopf`) und 8 Byte Kopf je Overlay, nur fuer Funktionen, die von aussen oder per Adresse benutzt werden.  Die Funktionsadresse steht als
+  Direktwert im Befehl, weil der Text bei getrennten Raeumen nicht als Daten lesbar ist.
+* **Nebentabelle** in `ovl.o`: 128 Eintraege, Schluessel ist der SP des Aufrufs; Ueberlauf meldet `overlay stack overflow` und beendet das Programm.
+* **Grenzen von `ld`:** 800 Vorsaetze, 400 Funktionen je Objekt, `NSYM` 1 103 (fuer `hack` vermutlich zu klein); `ld` selbst belegt 57 462 B.
+* **Kernel (noch offen):** `sc #80H` mit r0 = 0..15 (0 = keins) schaltet um und liefert die alte Nummer in r0, uebrige Register unveraendert.  `trap.c` rechnet `ident & 077`, der Aufruf muss also
+  vorher abgefangen werden, sonst landet er in `sigret`.  Die Nummer gehoert **je Signalebene** in den Rahmen auf dem Benutzerstapel, `sigret` maskiert sie und blendet sie ein.  `fork` und Swap erhalten
+  sie.  `trap.c` und `fpemu` muessen Befehlsworte bei `E811`/`E831` aus dem Textraum mit dem eingeblendeten Overlay lesen.
+* *Gemessen* (`tests/test_plus_overlay_ld.py`, 27 Tests, Z8000-Kern auf dem Host mit nachgebildetem Kernelteil): Programm mit ueber 64 KB Text, Signal an rund 12 700 Befehlsstellen je Betriebsart
+  ohne Abweichung, Gegenproben rot.  **Nicht** auf einem echten Kernel gelaufen.
 
 ## 8. Arbeitspakete
 
@@ -206,10 +224,19 @@ NetHack steht hier als Beispiel fuer Programme mit vielen Overlays; massgeblich 
 | **M1** | Benutzer fest in Segment 1, u-Seite eingeblendet, `resume`/`sureg` neu, Slots weg.  Weiter 64 KB je Prozess | kregress Stufe 2; Prozesswechsel und L4 gemessen; EM256-Kernel bytegleich zum Stand nach F1 |
 | **M2** | Drei Stuecke, `estabur`, `expand`, `sbreak`, `grow` mit Warnzone, Swap, `newproc`, `physio`, `core`; `ps`/`pstat` | neue Gasttests: Zugriff in die Luecke -> `SIGSEGV`, Rekursion laesst den Stapel wachsen, Roh-E/A ueber die Segmentgrenze, > 30 Prozesse im Kern; Gegenproben rot; Messmatrix wie Plan 61 T7 |
 | **M3** | `text.c` (geteilter Text fuer `E810` und `E811`), `E811` im `exec`, Durchsicht `libc`/`libm`, `ptrace`, `adb` fuer getrennte Raeume | `-i`-Programm mit 47 KB Text und 51 KB Daten (`ldtest` liegt vor); zwei `sh` teilen Text; Schreiben in Text -> Signal; `yacc` MEDIUM |
-| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
-| **M5** | Anwendung: `ex`/`vi`, dann `hack`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
+| **M4** | Overlays: `ld`, `ovhndlr`, `longjmp`, Kernel.  Dabei `sigret` haerten: es uebernimmt das FCW ungeprueft vom Benutzerstapel, auch mit gesetztem Systembit (Befund aus M1, *gelesen*, schon im Bestand) | Testprogramm > 64 KB Text; Funktionszeiger, Rekursion, `longjmp` und Signale ueber Overlays; Auslagern waehrend des Laufs |
+| **M5** | Anwendung: `ex`/`vi`, dann `hack`, `csh`, `tcsh`; Groessenprobe NetHack 2.3e und `pi` (Lizenz je Paket) | Bedientest im Gast; Groessen dokumentiert |
 | **M6** | Textvorrat im Speicher, weitere Kontexte: nur nach Messung | Messwerte |
 | **M7** | Auslieferung nach §5.1 bis §5.3: `E810`-Programme des Grundsystems, Datentraeger der EM1024-Ergaenzungen, Pruefung der Koepfe je Datentraeger, Doku, kregress Stufe 3 | wie Plan 61 T8 |
+
+**Umplanung 2026-12-25 (Rueckmeldung des Projektinhabers): M2 war zu gross geschnitten.**  Drei Speicherstuecke, Swap, Verhalten bei vollem Swap, neue Testprogramme und die volle
+Abnahme lagen in einem Paket ohne Zwischencommit; der Agent lief gut 8 Stunden.  Ab jetzt:
+
+* **M2a** Kernel: Commit und Merge, sobald kregress Stufe 2, Bilanztest und Hosttests gruen sind.  Keine weiteren Laeufe davor.
+* **M2b** Lasttests, uebrige EM1024-Testdateien, Messmatrix, Durchsicht der Uebersetzerkette: **einmal zusammen mit M3** auf dessen Kernel, der den von M2 ersetzt.
+* **M3** ebenso: M3a Kernel mit Einzeltests und Stufe 2, M3b gemeinsame Abnahme (mit M2b).
+* **M4** geteilt: M4a `sigret` haerten, M4b Overlay-Umschaltung mit kleinem Testprogramm, M4c Signale/`fork`/Swap mit Overlays, M4d Bedientests `vi`, `hack`, `csh`.
+* Regeln: Commit je Teilpaket; ein Teilpaket, das nach rund 2 Stunden nicht gruen ist, wird neu geschnitten; hoechstens 4 schwere Laeufe gleichzeitig ueber alle Pakete.
 
 Reihenfolge: K0 -> M0 -> M1 -> M2 -> M3 -> M4 -> M5 -> M6 -> M7; F1 jederzeit vor M3, sinnvoll waehrend M0 laeuft.  Ein Commit je AP.
 Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3.  Jedes Paket ist fuer sich auslieferbar.
@@ -219,6 +246,8 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 * **Alle Kerneldaten laufen durch den Mapper:** ein falscher Eintrag trifft den Kernel selbst.  Deshalb K0, M0 und M1 ohne sonstige Aenderung.
 * **`SEGT` mitten in `LDIR`** (Warnzone bei `copyout`): im Emulator modelliert, der Befehl laeuft nach dem `iret` weiter (*gelesen*, `test_z8000.cpp` `Z8000Segt`).  Auf echter Hardware unbewiesen, die Karte ist nicht gebaut.
 * **Verborgene Programmfehler** werden sichtbar (§4.1); alle Programme der Disketten einmal unter M2 laufen lassen.
+  *Gemessen* in M2: das originale `/usr/lib/c2` liest in `retopt()` ueber einen Nullzeiger und stirbt mit `SIGSEGV`, `cc -O` geht damit nicht; die plus-`c2` prueft den Zeiger
+  schon (Plan 53 F2).  Die EM1024-Datentraeger brauchen also die plus-Fassungen von `c2` und `sh`; M2 liefert die Liste fuer die uebrige Uebersetzerkette.
 * **Swap** bleibt klein (Diskette 244 Bloecke, Platte 2 048 = 1 MB): mehr Prozesse im Kern entlasten ihn, ersetzen ihn aber nicht.
 * **Zwei Kernel laufen weiter auseinander:** neuer Speichercode nur unter `-DEM1024`; nach F1 dient der dann festgelegte EM256-Kernel als neuer Waechterstand fuer die Bytegleichheit (statt `plus-p6`).
 * **Kernelgroesse:** *Annahme* 3 bis 4 KB mehr Text.  Platz ist da: 28 KB in Segment 15, 15 KB frei gewordene Slots; Reserve bei jedem Bau pruefen.
@@ -239,5 +268,43 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 |---|---|---|---|
 | K0 | erledigt: (D, Segment 0) 1:1 eingetragen, Kernel laeuft mit altem **und** neuem SEGSEL-Verhalten (`em1024.md` §11).  Gegenprobe: der Kernel aus Plan 61 laeuft mit dem neuen nicht an | 2026-12-25 | siehe git log |
 | M0 | umgesetzt, seit 2026-12-25 auf `main` beider Projekte; Ergebnis: `em1024mmu/doc/segsel_systemdaten.md` 9 | 2026-12-24 | |
-| F1 | in Arbeit | | |
-| M1 bis M7 | offen | | |
+| F1 | erledigt.  **Teil 1** (2026-12-25): `ld -n` (`mutos-plus/userspace/ld`), `E810` in beiden Kerneln, `too big` fuer `E811`/`E831`.  Kernel `plus-p7` (sha256 `fe216f6c4b27...`) und `plus-p7-em1024` (`b760f73c26ba...`), je +24 B; Bau Platte = Diskette, kregress Stufe 2 je 64 Tests, 0 Abweichungen; `tests/test_plus_e810.py`, kregress-Test `exec`.  `_etext` bleibt ungerundet, `-i` geht vor `-n`, `-r` schaltet `-n` ab.  Nicht gelaufen: Stufe 3, Fixpunkt.  **Teil 2 erledigt:** `nm`, `size`, `strip`, `adb`, `nlist`, `ranlib`, `vmake`, `file` kennen `E810`, `E811`, `E831` (`tests/test_plus_aout.py`, beide Kernel); `adb` zeigt bei `E831` nur den Grundtext (Rest M4); `mkfs` bleibt bei `E807` (Bootprogramm hoechstens 512 B); `file` nennt `E807` weiter `data`.  Der Haenger der plus-`sh` mit `cc -O` ist behoben (Zeile sh) | | |
+| Tests | Sicherheitsnetz fuer M1 bis M3: kregress `umem` (Stufe 1) und Job `mm` (Stufe 2), `kregress.md` §16.  Stufe 1 beider Kernel auf dem Emulator nach M0 ohne Abweichung, damit ist M0 abgenommen | 2026-12-25 | siehe git log |
+| sh | erledigt: kein Zugriff mehr hinter den Break (`abweichungen.md` 68 sh), 6 Tests gruen auf `plus-p7` und `plus-m1-em1024`; `E807` 18 738 B, `E810` 22 062 B.  **Folgen fuer M7:** die Original-`/bin/sh` duerfte unter M2 bei langen Zeilen scheitern (*Annahme*), die EM1024-Datentraeger brauchen diese Fassung.  Als `E810` hat die Shell 3,3 KB weniger Heap; eine Parameterersetzung mit 5 120 Zeichen gibt dort `no space`, als `E807` nicht.  Nach M2 `test_plus_shell.py` auf dem neuen Kernel wiederholen | 2026-12-25 | siehe git log |
+| M1 | erledigt (`em1024.md` §12): u-Seite eingeblendet statt kopiert, Benutzer fest in Segment 1.  Prozesswechsel 11 344 -> 1 296 Takte, L4 120,8 -> 106,6 s; kregress Stufe 2 73 Tests, 0 Abweichungen; EM256 bytegleich `plus-p7`.  Nicht gelaufen: Stufe 3 | 2026-12-25 | siehe git log |
+| M2a | Kernel fertig (`eab2adccd129...`, 40 960 B), Stufe 1 gruen, EM256 bytegleich `plus-p7`; Stufe 2 und Bilanztest laufen | | |
+| M2b | offen, zusammen mit M3b | | |
+| M4 | Binder und Laufzeit erledigt (2026-12-25, §7.1); Kernelteil nach M3 | | |
+| M5 | **Teil 1 erledigt** (2026-12-25): `ex`/`vi` 3.7, `termlib` und `hack` 1.0.3 aus 2.11BSD in `mutos-plus/userspace/em1024/`, im Gast gebaut mit `tools/userspace/ovbau.py`.  Bedient nur in einem Host-Laeufer mit nachgebildeten Systemaufrufen; Lauf auf einem Kernel mit M4 (`tests/test_plus_{vi,hack}.py`, Gastteil noch nie gelaufen).  Einzelheiten §12.  **Teil 2 erledigt:** Korrekturen in `ex`, `hack` um 21 KB Daten entlastet; der Endstand von `ex` ist im Gast noch nicht gebaut.  `csh` (2.11BSD) in Arbeit | | siehe git log |
+| M3 | begonnen auf einem Schnappschuss von M2 (Zweig `plan68-m3`); breite Abnahme erst nach der von M2 | | |
+| M6, M7 | offen | | |
+
+## 12. M5: Portierungen (2026-12-25)
+
+| Programm | Grundtext | Overlays (je auf 4 KB) | Daten + BSS | Datei | Bauzeit im Gast |
+|---|---|---|---|---|---|
+| `ex`/`vi` mit `termlib` | 24 576 | 32 768, 28 672 | 25 260 | 96 364 | 6 606 s |
+| `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 | 10 788 s (Rechner ausgelastet) |
+
+* **`hack`:** die Meldungen (21 388 B) liegen in der Datei `strings` im Spielverzeichnis und muessen mit installiert werden (`tools/userspace/xstr.py`, `hack/xs.c`, Schluessel `xstr` in `ovbau.json`).
+* **Fehler im MUTOS-`c1`** (*gemessen* im Host-Laeufer): mit `register int c` rechnet `c *= f()` als `f() * f()`, `c /= f()` gibt 0.  `+=`, `c = c * f()` und Variablen ohne `register` sind richtig.
+  In `ex` umgangen (`ex_voper.c`: `d3w` loeschte 9 Woerter).  Die plus-`c1` hat den Fehler noch; eigenes Paket, betrifft auch andere Programme moeglicherweise.
+* **Korrekturen in `ex`:** `\1`..`\9` in `:s` (Test auf negatives `char`), alle Fehlermeldungen erschienen als `ERROR`, Abbruch mit `Out of memory` statt Endlosschleife beim Undo eines Makros.
+* **`csh`:** die 2.11BSD-Fassung wird portiert.  Ihre Dateien verweisen nur auf das Berkeley-Lizenzabkommen, ohne Freigabetext (den tragen erst Net/2 und 4.4BSD);
+  **Entscheidung des Projektinhabers 2026-12-25: sie gilt als BSD-lizenziert und darf in den Baum.**
+* `ex`: eigene Aufteilung (Overlay 1 Bildschirmteil, 2 Kommandoteil), die des 2.11BSD-Makefiles gibt `text overflow`.  `hack`: Aufteilung wie 2.11BSD.
+* **`char` ist im MUTOS-`cc` vorzeichenlos;** `hack` lief deshalb in `mklev` endlos (`schar` ist jetzt `short`).
+* **Seitenpause:** der Terminaltreiber haelt die Ausgabe nach 24 Zeilen oder `^L` bis zum naechsten Tastendruck an.  Vollbildprogramme schalten das mit `sg_length = 0` (`TIOCSETA`) ab;
+  Gastskripte duerfen nicht mehr als eine Seite auf die Konsole schreiben.
+* Konsole (CP/A-BIOS, 80x24): `^A` Home, `^H` links, `^Z` hoch, `^U` rechts, `^T` Rest des Schirms loeschen, `^V` Rest der Zeile, `ESC Zeile Spalte` (binaer ab 0); kein Zeileneinfuegen.
+* **Uebersetzer:** `cpp` und `c0` brauchen groessere Tabellen, `ovbau.py` baut sie dafuer voruebergehend.  `ex_io`, `hack.mhitu`, `hack.shk`, `hack.o_init` werden ohne `-O` uebersetzt,
+  weil `c2` dort nicht fertig wird oder `out of space` meldet.
+
+**Groessenproben** (Host):
+
+| Programm | Ergebnis | Lizenz |
+|---|---|---|
+| `csh` (2.11BSD) | Text 51,4 KB + rund 4,5 KB (`sh.o`, *geschaetzt*) ohne libc, Daten 6 KB: machbar.  Jobsteuerung, `sigvec`, `wait3`, `vfork`, `getrusage`, `opendir` fehlen | BSD (Entscheidung des Projektinhabers, siehe oben) |
+| `tcsh` 6.00 | *grob geschaetzt* 200 KB Text, 25 KB Daten; nur 5 von 48 Dateien uebersetzt | 4-Klausel-BSD |
+| `pi` | *hochgerechnet* 40 KB Text, 15 KB Daten; `px` ist PDP-11-Assembler und waere neu zu schreiben | wie `ex` |
+| NetHack 2.3e | *hochgerechnet* 155 KB Text, 84 KB Daten: **passt nicht** in 64 KB Daten | unklar, wird nicht aufgenommen |

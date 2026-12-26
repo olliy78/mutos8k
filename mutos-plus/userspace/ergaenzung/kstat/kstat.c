@@ -13,7 +13,7 @@
 #include <signal.h>
 
 #define CEXIDX	22		/* index of the export pointer in the kernel's table of addresses */
-#define CEXVER	1
+#define CEXVER	2
 #define NC	5		/* counters this program knows */
 
 struct cexport {
@@ -84,7 +84,7 @@ setup()
 		exit(1);
 	}
 	kread(p, (char *)&x, sizeof x);
-	if (x.ce_ver != CEXVER || x.ce_ncnt < NC) {
+	if ((x.ce_ver != 1 && x.ce_ver != CEXVER) || x.ce_ncnt < NC) {
 		fprintf(stderr, "kstat: unknown export table of the kernel\n");
 		exit(1);
 	}

@@ -4,16 +4,17 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
   host    test_fixpunkt_vergleich      the comparison of the self build and its boot message check are not always true
           test_param_und_quellvarianten  gastbau.py --param and the spoiled source variants change what they say
           test_programm_cache_fertige_programme  hdrun.programm_cache() with programs that are checked in ready built
-  guest   test_gast_voll[floppy,hd]    14 processes in segments 1..14 without swapping, then more: swapped out of and into 4..14
+  guest   test_gast_voll[floppy,hd]    13 processes in segments 1..13 without swapping, then more: swapped out of and into 4..13
           test_gast_voll_kaputt        control: one word of one child is spoiled, the same program must report it
-          test_gast_voll_gegenprobe    controls: --var slot4 (four u slots) and --var swapseg (swap() sends segment n to n & 3)
-          test_gast_hoch[floppy,hd]    fork, pipes and raw I/O of processes in the segments 4..14
+          test_gast_voll_gegenprobe    controls: --var slot4 (four u pages) and --var swapseg (swap() sends segment n to n & 3)
+          test_gast_hoch[floppy,hd]    fork, pipes and raw I/O of processes in the segments 4..13
           test_gast_hoch_kaputt        control: one byte of the pipe stream is spoiled
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
           test_gast_f9[em1024,f9]      fault F9 (swapped out during exec): the kernel is right, --var f9 is not
-          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p6
+          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p7
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|slot4|swapseg|
-physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.
+physseg|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
+is plus-p7 since plan 68 F1 (E810): $K1520_PLUS_KERNEL_P7 or mutos-plus/disks/gebaut/mutos_1216.plus-p7.
 """
 import hashlib
 import os
@@ -33,7 +34,7 @@ from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_em1024 import _kern  # noqa: E402
 
 gast = pytest.mark.gast
-HOCH = set(range(4, 15))
+HOCH = set(range(4, 14))      # plan 68 M1: process segments 1..13
 
 # ------------------------------------------------------------------------------------------------ the guest programs
 
@@ -99,7 +100,7 @@ unsigned *m;
 }
 """
 
-# voll EXTRA KAPUTT: children until the segments 1..14 are occupied (all in core, nothing swapped), one round; then EXTRA more
+# voll EXTRA KAPUTT: children until the segments 1..13 are occupied (all in core, nothing swapped), one round; then EXTRA more
 # children and two rounds under swapping.  A round: every child checks its data and stack and writes a new pattern.
 VOLL_C = r"""#ifndef WORT
 #define	WORT	24000
@@ -262,7 +263,7 @@ char **argv;
 	for (r = 0; r <= LETZT; r++)
 		pipe(go[r]);
 	m = 0;
-	while ((m & 077776) != 077776 && nkid < MAXK) {
+	while ((m & 037776) != 037776 && nkid < MAXK) {
 		neu(0);
 		sleep(1);
 		m = 0;
@@ -289,9 +290,9 @@ char **argv;
 }
 """
 
-# hoch DEV BLOCK KAPUTT: 10 stages one after the other (each lands in the next free segment, 4..13) plus a feeder (14).  Every one
+# hoch DEV BLOCK KAPUTT: 9 stages one after the other (each lands in the next free segment, 4..12) plus a feeder (13).  Every one
 # checks the copy fork() made of 48 KB, writes TEILE x 4 KB raw to DEV and reads them back; then ROHR blocks run through the pipes.
-HOCH_C = r"""#define	STUFEN	10
+HOCH_C = r"""#define	STUFEN	9
 #define	WORT	24000
 """ + KOPF + r"""
 unsigned feld[WORT];
@@ -479,8 +480,8 @@ def _voll_urteil(s):
     m = re.search(r"full (\d+) children segments ([0-9A-F]+) kids ([0-9A-F]+) swout (\d+)", res)
     if not m:
         return ["no `full` line: %s %s %s" % (s["ende"], res, s.get("schirm"))]
-    if int(m.group(2), 16) != 0x7FFE or int(m.group(1)) < 10:
-        f.append("segments 1..14 not full: " + m.group(0))
+    if int(m.group(2), 16) != 0x3FFE or int(m.group(1)) < 9:
+        f.append("segments 1..13 not full: " + m.group(0))
     if int(m.group(4)) != 0:
         f.append("swapped before the segments were full")
     if not re.search(r"round0 bad 0 swout 0\n", res):
@@ -491,8 +492,8 @@ def _voll_urteil(s):
     e = re.search(r"seen ([0-9A-F]+) swout (\d+) swin (\d+) parent (\d)", res)
     if not e or e.group(4) != "1" or int(e.group(2)) == 0:
         f.append("end line: %s" % (e.group(0) if e else None))
-    elif int(e.group(1), 16) & 0x7FF0 != 0x7FF0:
-        f.append("children seen in %s only, not in all of 4..14" % e.group(1))
+    elif int(e.group(1), 16) & 0x3FF0 != 0x3FF0:
+        f.append("children seen in %s only, not in all of 4..13" % e.group(1))
     for r in ("swap_l", "swap_s"):
         fehlt = HOCH - set(s["segmente"][r])
         if fehlt:
@@ -503,7 +504,7 @@ def _voll_urteil(s):
 def _hoch_urteil(s, rohr=200):
     res, f = s["res"], []
     stufen = re.findall(r"stage (\d+) seg (\d+) ok (\d)", res)
-    if len(stufen) != 11 or any(x[2] != "1" for x in stufen):
+    if len(stufen) != 10 or any(x[2] != "1" for x in stufen):
         f.append("stages: %r" % stufen)
     eltern = re.search(r"parent seg (\d+) ok (\d)", res)
     if not eltern or eltern.group(2) != "1":
@@ -511,7 +512,7 @@ def _hoch_urteil(s, rohr=200):
     gesehen = {int(x[1]) for x in stufen} | ({int(eltern.group(1))} if eltern else set())
     if HOCH - gesehen:
         f.append("no stage in the segments %r" % sorted(HOCH - gesehen))
-    if "pipe blocks %d sum ok exits 11" % rohr not in res:
+    if "pipe blocks %d sum ok exits 10" % rohr not in res:
         f.append("pipe: %s" % res[-300:])
     for r in ("raw_l", "raw_s"):
         fehlt = HOCH - set(s["segmente"][r])
@@ -528,7 +529,7 @@ def test_fixpunkt_vergleich(tmp_path):
     assert gastbau.gleich(k, bytes(k))
     assert not gastbau.gleich(k, k[:-1] + b"\x00") and not gastbau.gleich(k, k[:-1]) and not gastbau.gleich(b"", b"")
     log = tmp_path / "lauf.log"
-    log.write_text("  |mem = 917504 MUTOS-PLUS 1.0 4 EM1024 |\n")
+    log.write_text("  |mem = 851968 MUTOS-PLUS 1.0 4 EM1024 |\n")
     assert gastbau.laeuft_als_em1024(str(log))
     log.write_text("  |mem = 196608 MUTOS-PLUS 1.0 4      |\n")
     assert not gastbau.laeuft_als_em1024(str(log))
@@ -597,7 +598,7 @@ def test_gast_physseg(tmp_path):
     assert _hoch_urteil(s) != [], s["res"]
 
 
-# F9: 16 busy processes keep the swapper busy on 14 segments (no sleeper in core, so sched() takes the oldest); each child waits a
+# F9: 16 busy processes keep the swapper busy on 13 segments (no sleeper in core, so sched() takes the oldest); each child waits a
 # different time before exec, so that some are the oldest while they read the 58 KB of the new program.  The driver runs at nice -4
 # and forks everything: among 17 equal CPU bound processes one can starve for ever (V7: preempted processes go to the head of
 # runq), so a pauser process makes the others sleep for 5 s every 45 s.
@@ -701,15 +702,15 @@ def _gastbau(*args):
 def test_gast_fixpunkt(tmp_path):
     """the EM1024 kernel builds itself byte by byte and builds the EM256 kernel byte by byte"""
     _need()
-    p6 = os.environ.get("K1520_PLUS_KERNEL") or M.PLUS_KERNEL
-    if not os.path.isfile(p6):
-        pytest.skip("plus-p6 missing")
+    p7 = os.environ.get("K1520_PLUS_KERNEL_P7") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p7")
+    if not os.path.isfile(p7):
+        pytest.skip("plus-p7 missing")
     out = _gastbau("fixpunkt", "--ziel", "em1024", "--arbeit", str(tmp_path / "fix"))
     assert "FIXPUNKT: ja" in out, out[-3000:]
     k1 = str(tmp_path / "fix" / "lauf1" / "mutos_1216")
     _gastbau("bauen", "--arbeit", str(tmp_path / "em256"), "--baukernel", k1, "--em", "em1024+mapper")
     assert gastbau.laeuft_als_em1024(str(tmp_path / "em256" / "platte" / "lauf.log"))
-    with open(tmp_path / "em256" / "mutos_1216", "rb") as a, open(p6, "rb") as b:
+    with open(tmp_path / "em256" / "mutos_1216", "rb") as a, open(p7, "rb") as b:
         assert hashlib.sha256(a.read()).hexdigest() == hashlib.sha256(b.read()).hexdigest()
 
 

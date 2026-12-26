@@ -193,7 +193,9 @@ LOCAL	comsubst()
 	   execute(t, 0, 0, pv);
 	   close(pv[OTPIPE]);
 	END
-	tdystak(savptr); staktop=movstr(savptr,stakbot);
+	tdystak(savptr);
+	stakfit(stakbot+length(savptr));	/* mutos-plus */
+	staktop=movstr(savptr,stakbot);
 	WHILE d=readc() DO pushstak(d|quote) OD
 	await(0);
 	WHILE stakbot!=staktop

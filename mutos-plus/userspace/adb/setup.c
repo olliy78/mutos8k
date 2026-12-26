@@ -48,6 +48,10 @@ setsym()
 	SYMSLAVE	*symptr;
 	SYMPTR		symp;
 	TXTHDR		txthdr;
+	/* mutos-plus (plan 68): E831 overlay header, size of the overlays, file offset of the text */
+	POS		ovhdr[16];
+	L_INT		ovsize, txtoff;
+	INT		i, onemap;
 
 	fsym=getfile(symfil,1);
 	txtmap.ufd=fsym;
@@ -55,24 +59,34 @@ setsym()
 	THEN	magic=txthdr[0];
 		/* Differs from V7: the MUTOS magic numbers (defs.h) and the -m option (measured 45F2..460A: three compares, then TEST of
 		 * the word 55EE that main sets to 1 for -m, then magic=0) */
-		IF (magic!=A_MAGIC1 ANDF magic!=A_MAGIC3 ANDF magic!=A_MAGIC4) ORF mflag
+		IF (magic!=A_MAGIC1 ANDF magic!=A_MAGIC2 ANDF magic!=A_MAGIC3 ANDF magic!=A_MAGIC4 ANDF magic!=A_MAGIC5) ORF mflag
 		THEN	magic=0;
 		ELSE	symnum=txthdr[4]/SYMTABSIZ;
 			txtsiz=txthdr[1];
 			datsiz=txthdr[2];
 			symbas=txtsiz+datsiz;
+			ovsize=0; txtoff=TXTHDRSIZ;
+			/* mutos-plus (plan 68): only the base text of an overlaid program is mapped */
+			IF magic==A_MAGIC5 ANDF read(fsym, ovhdr, sizeof ovhdr)==sizeof ovhdr
+			THEN	i=1;
+				WHILE i<16 DO ovsize += leng(ovhdr[i]); i++; OD
+				txtoff += sizeof ovhdr;
+				printf("overlaid program: only the base text is accessible\n");
+			FI
+			/* mutos-plus (plan 68): E810 has text and data in one space like E807 (the text is filled up in the file) */
+			onemap = magic==A_MAGIC1 ORF magic==A_MAGIC2;
 			txtmap.b1=0;
 			/* Differs from V7: only A_MAGIC1 has text and data in one map, and the data map always starts at 0
 			 * (measured 4664: constant 0 for datbas and b2, no round() call; the file has no 0410 case) */
-			txtmap.e1=(magic==A_MAGIC1?symbas:txtsiz);
-			txtmap.f1 = TXTHDRSIZ;
+			txtmap.e1=(onemap?symbas:txtsiz);
+			txtmap.f1 = txtoff;
 			txtmap.b2=datbas=0;
-			txtmap.e2=txtmap.b2+(magic==A_MAGIC1?symbas:datsiz);
-			txtmap.f2 = TXTHDRSIZ+(magic==A_MAGIC1?0:txtmap.e1);
+			txtmap.e2=txtmap.b2+(onemap?symbas:datsiz);
+			txtmap.f2 = txtoff+(onemap?0:txtmap.e1+ovsize);
 			entrypt=txthdr[5];
 			relflg=txthdr[7];
 			IF relflg!=1 THEN symbas =<< 1; FI
-			symbas += TXTHDRSIZ;
+			symbas += txtoff+ovsize;
 
 			/* set up symvec */
 			symvec=sbrk(shorten((1+symnum))*sizeof (SYMSLAVE));

@@ -1,0 +1,14 @@
+read_gap: r=64
+write_gap: r=64
+stat_gap: r=0
+fstat_gap: r=0
+read_wrap: r=16
+read_low: r=16
+ioctl_gap: r=0
+times_gap: r=0
+chdir_gap: r=0
+exec_argm1: errno=14
+cross_file: ok
+cross_pipe: ok
+cross_read: ok
+end: ok

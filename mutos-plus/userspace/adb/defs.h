@@ -75,12 +75,16 @@
 #define MAXSIG	20
 
 /* a.out magic numbers (measured: setsym 45AC compares with #E807 #E811 #E805; the same values are in include/a.out.h of the
- * disk: A_MAGIC1 0xE807 normal, A_MAGIC3 0xE811 separate I and D, A_MAGIC4 0xE805 overlay; there is no A_MAGIC2).
- * The kernel (sys1.c getxfile) executes only A_MAGIC1 (16-byte header) and 0xE707 (large 40-byte header, bit 8 set);
- * adb knows neither the large header nor 0xE707. */
+ * disk: A_MAGIC1 0xE807 normal, A_MAGIC3 0xE811 separate I and D, A_MAGIC4 0xE805 overlay).  mutos-plus (plan 68) adds
+ * A_MAGIC2 and A_MAGIC5 below.  The kernel (sys1.c getxfile) executes neither 0xE811 nor 0xE831 (yet); adb knows neither the
+ * large 40-byte header nor 0xE707. */
 #define A_MAGIC1	0xE807
 #define A_MAGIC3	0xE811
 #define A_MAGIC4	0xE805
+/* mutos-plus (plan 68): E810 = pure text (ld -n), E831 = separate spaces with overlays (ld -i -Z): a header of 16 words
+ * (largest overlay, 15 overlay lengths) behind the a.out header, the overlays between base text and data */
+#define A_MAGIC2	0xE810
+#define A_MAGIC5	0xE831
 
 /* Differs from V7: byte offsets into the user block of the saved PS and PC for ptrace(RUREGS) are not used (no 0x3FA / 0x3FE
  * immediate in the listing; registers are read through reglist[].roffs, see below).  Values for reference: the user block
