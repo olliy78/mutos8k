@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -21,8 +22,10 @@ from conftest import PROJECT_ROOT
 
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
+import basisbau  # noqa: E402
 import cpa_disk  # noqa: E402
 import cpa_lauf  # noqa: E402
+import emu  # noqa: E402
 import gastbau  # noqa: E402
 import mapprobe  # noqa: E402
 import pfade  # noqa: E402
@@ -31,6 +34,7 @@ from test_plus_cpa_lader import _need  # noqa: E402
 
 gast = pytest.mark.gast
 EM = "em1024+mapper"
+XSEP = 0o40        # text.h: separate instruction space
 MELDUNG = "no EM1024 with mapper, halt"
 
 
@@ -158,6 +162,33 @@ def befehle(n):
     return ["cc -O -o /tmp/kvp kvp.c >/tmp/cc.log 2>&1", "/tmp/kvp %d >/tmp/out 2>&1" % n]
 
 
+_USR = []
+
+
+@pytest.fixture(autouse=True)
+def plus_c2(request, monkeypatch):
+    """guest tests compile with the c2 of mutos-plus (basisbau.usr_em1024): the shipped c2 reads through a null pointer and dies
+    in the gap below the stack of this kernel (plan 68 M2).  A MUTOS_USR_DISK set by the caller wins."""
+    if not request.node.get_closest_marker("gast") or emu.fehlt():
+        return
+    if not _USR:
+        with pytest.MonkeyPatch.context() as mp:          # usr_em1024() sets the environment: undo it after the call
+            for n in ("MUTOS_USR_DISK", "MUTOS_USR_C2"):
+                mp.setenv(n, os.environ.get(n, ""))
+            _USR.append((basisbau.usr_em1024(tempfile.mkdtemp(prefix="em1024c2_")), os.environ.get("MUTOS_USR_C2", "")))
+    monkeypatch.setenv("MUTOS_USR_DISK", _USR[0][0])
+    monkeypatch.setenv("MUTOS_USR_C2", _USR[0][1])
+
+
+def bau_umgebung():
+    """environment of a gastbau.py run: without the usr disk of plus_c2 (the hard disk build takes its compiler from the
+    checked-in builds and refuses MUTOS_USR_DISK)"""
+    env = dict(os.environ)
+    if env.get("MUTOS_USR_C2"):
+        del env["MUTOS_USR_C2"], env["MUTOS_USR_DISK"]
+    return env
+
+
 def _kern(tmp_path, var):
     """-> folder with mutos_1216 and lk of the EM1024 kernel `var` (em1024)"""
     ort = os.environ.get("K1520_PLUS_EM1024DIR")
@@ -165,7 +196,7 @@ def _kern(tmp_path, var):
         return os.path.join(ort, var)
     d = tmp_path / ("bau_" + var)
     r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "bauen", "--arbeit", str(d), "--ziel", "em1024"]
-                       + (["--var", var] if var != "em1024" else []), capture_output=True, text=True, timeout=3600)
+                       + (["--var", var] if var != "em1024" else []), capture_output=True, text=True, timeout=3600, env=bau_umgebung())
     if r.returncode == 77:
         pytest.skip(r.stdout[-300:])
     assert r.returncode == 0, r.stdout[-2000:]
@@ -197,7 +228,7 @@ def test_gast_prozesse(tmp_path):
     assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
     m = re.search(r"(?m)^\s*\|mem = (\d+) MUTOS-PLUS \S+ \d EM1024", log)
     assert m and 900000 < int(m.group(1)) < 983040, log[-3000:]       # 15 segments less u page 0 and the kernel text
-    assert "table 3 uslb C npage %d nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 5" % (int(m.group(1)) // 4096) in t, t
+    assert "table 4 uslb C npage %d nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 5" % (int(m.group(1)) // 4096) in t, t
     m = re.search(r"incore (\d+) maxseg (\d+)", t)
     assert m and int(m.group(1)) >= 12 and 1 <= int(m.group(2)) <= 15, t             # sh + parent + 10 children
     z = re.search(r"counters bread (\d+) bhit (\d+) dwrite (\d+) swout (\d+) swin (\d+)", t)
@@ -205,12 +236,18 @@ def test_gast_prozesse(tmp_path):
     assert "children 10 good 10" in t, t
 
 
-def mapper_soll(seiten, upage=0xE0, teile=None):
+def mapper_soll(seiten, upage=0xE0, teile=None, text=None):
     """all 512 entries of context 0 (plan 68 M2) while the process with the u page `upage` runs (0xE0 = process 0); teile =
-    (daddr, dsize, saddr, ssize) of its pieces in clicks, seiten = text pages -> (I/D, segment, page) -> (physical page, V, W, X)"""
+    (daddr, dsize, saddr, ssize) of its pieces in clicks, text = (x_caddr, x_size, x_flag) of its shared text (plan 68 M3:
+    read only; E810 below the data in both tables, E811 = XSEP alone in the instruction table), seiten = pages of the kernel
+    text -> (I/D, segment, page) -> (physical page, V, W, X)"""
     soll = {}
     d, pd, s, ps = teile or (0, 0, 0, 0)
     pd, ps = pd >> 4, ps >> 4
+    xc, pt, xflag = text or (0, 0, 0)
+    pt >>= 4
+    sep = bool(xflag & XSEP)
+    db = 0 if sep else pt
     for i in "ID":
         for g in range(16):
             for p in range(16):
@@ -219,10 +256,14 @@ def mapper_soll(seiten, upage=0xE0, teile=None):
                     e = (upage, 1, 1, 0) if p == 15 else (p, 1, 1, 0)       # plan 68 K0: system data 1:1, page F the u page
                 elif g == 0:
                     e = (0xF0 + p, 1, 0, 0) if p < seiten else e           # kernel text
-                elif g == 1 and p < pd:
-                    e = ((d >> 4) + p, 1, 1, 0)                            # data of the running process
+                elif g == 1 and i == "I" and sep:
+                    e = ((xc >> 4) + p, 1, 0, 0) if p < pt else e          # separate instruction space: the text
+                elif g == 1 and p < db:
+                    e = ((xc >> 4) + p, 1, 0, 0)                           # shared text in the one address space
+                elif g == 1 and p < db + pd:
+                    e = ((d >> 4) + p - db, 1, 1, 0)                       # data of the running process
                 elif g == 1 and p >= 16 - ps:
-                    x = 1 if i == "D" and p == 16 - ps and pd + ps < 15 else 0   # warning page of the stack
+                    x = 1 if i == "D" and p == 16 - ps and db + pd + ps < 15 else 0   # warning page of the stack
                     e = ((s >> 4) + p - (16 - ps), 1, 1, x)
                 soll[i, g, p] = e
     return soll
@@ -241,6 +282,10 @@ def test_gast_mappertabelle(tmp_path, monkeypatch):
            for m in re.finditer(r"(?m)^ *([ID]) seg +(\d+) off ([0-9A-F])000 -> Seite ([0-9A-F]{2}) .*V=(\d) W=(\d) X=(\d)", log)}
     assert len(ist) == 512, log[-3000:]
     soll = mapper_soll((mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12)
+    # page D of segment 0 is the window of uwin(): after the boot it shows the u page last looked at, any page of coremap
+    fenster = ("D", 0, 13)
+    assert ist[fenster][1:] == (1, 1, 0) and (ist[fenster][0] == 13 or 0x10 <= ist[fenster][0] < 0x100), ist[fenster]
+    soll[fenster] = ist[fenster]
     falsch = {k: (ist[k], soll[k]) for k in soll if ist[k] != soll[k]}
     assert not falsch, "%d entries differ (is, should): %r" % (len(falsch), sorted(falsch.items())[:20])
 

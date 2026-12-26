@@ -152,7 +152,14 @@ ASM_VARIANTEN = {
     "nogrow": (("\tld\t%FC56,r1\n", ""),),
 }
 # Plan 61 T7: controls that need another source line; applied to the copy on the source disk only: {name: (C file, old, new)}
+# sigret as before plan 68 M4a: the FCW comes from the user stack, so a program can switch itself to segmented mode
+_SIGFCW = ("machdep.c", "u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[1] & FCWFLAG);", "u.u_ar0[10] = frame[1];")
 QUELL_VARIANTEN = {
+    # plan 68 M3b, the segment test of tests/test_plus_m1.py (only this way a user program can name another segment); seg2offen and
+    # winoffen are its controls and need the same sigret besides their line of the MMU module (ASM_VARIANTEN)
+    "sigfcw": _SIGFCW,
+    "seg2offen": _SIGFCW,
+    "winoffen": _SIGFCW,
     # swap() / physio() send segment n to n & 3, as the EM256 mirrors it: wrong data as soon as a segment >= 4 is used
     "swapseg": ("bio.c", "bp->b_xmem = (coreaddr >> 8) & 0177;", "bp->b_xmem = (coreaddr >> 8) & 3;"),
     "physseg": ("bio.c", "bp->b_xmem = pa >> 16;", "bp->b_xmem = (pa >> 16) & 3;"),
@@ -841,7 +848,7 @@ def main(argv=None):
     ap.add_argument("--arbeit", required=True)
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
-    ap.add_argument("--var", choices=sorted(list(VARIANTEN) + list(QUELL_VARIANTEN) + list(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
+    ap.add_argument("--var", choices=sorted(set(VARIANTEN) | set(QUELL_VARIANTEN) | set(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
