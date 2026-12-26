@@ -280,6 +280,10 @@ Nach M2 ist Z1 fuer **alle vorhandenen Programme** erreicht, nach M3 Z2 und Z3. 
 | M4a | umgesetzt im Zweig `plan68-m4`, noch nicht zusammengefuehrt: `sigret` und `ptrace` gehaertet, Kernel `plus-m4a-em1024` (`3267c5f8995d...`, 41 472 B, auf M2a).  Stufe 1 27 Tests, 0 Abweichungen; `tests/test_plus_m4.py` 3 gruen mit Gegenprobe; EM256 bytegleich `plus-p7`.  Stufe 2 folgt auf dem mit M3 zusammengefuehrten Kernel | 2026-12-26 | siehe git log |
 | M6, M7 | offen | | |
 
+**Offener Punkt fuer M2b/M3b, `exec` bei vollem Speicher und Swap** (*gelesen*, nicht beobachtet): `getxfile` lagert sich in `expand`/`xexpand` aus und haelt dabei die Sperre
+der Programmdatei.  Schlafen alle geladenen Prozesse auf dieser Sperre (PINOD < PZERO), sieht `swfull` sie als bald lauffaehig an, `sched` ruft es dann gar nicht auf: moegliche
+Verklemmung.  Test: viele gleichzeitige `exec` derselben Datei bei vollem Swap.
+
 ## 12. M5: Portierungen (2026-12-25)
 
 | Programm | Grundtext | Overlays (je auf 4 KB) | Daten + BSS | Datei | Bauzeit im Gast |
