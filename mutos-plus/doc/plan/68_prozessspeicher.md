@@ -290,7 +290,7 @@ Verklemmung.  Test: viele gleichzeitige `exec` derselben Datei bei vollem Swap.
 | Programm | Grundtext | Overlays (je auf 4 KB) | Daten + BSS | Datei | Bauzeit im Gast |
 |---|---|---|---|---|---|
 | `ex`/`vi` mit `termlib` | 24 576 | 32 768, 28 672 | 25 260 | 96 406 | 6 606 s (allein), 5,7 h unter Volllast |
-| `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 | 10 788 s (Rechner ausgelastet) |
+| `hack`, Meldungen in Datei `strings` (Teil 2) | 36 864 | 28 672, 24 576, 24 576, 20 480, 24 576 | **36 884** (vorher 58 160) | 183 362 (Neubau 2026-12-26 mit umgangenem `c1`-Fehler, sha256 `38acfc016f62...`) | 5 900 bis 10 800 s |
 | `csh` (sha256 `19a0f35834a6...`, codegleich mit dem Host-Bau) | 24 576 | 20 480, 20 480, 16 384 | 12 214 | 68 264 | rund 1,8 h unter Last |
 
 * **`hack`:** die Meldungen (21 388 B) liegen in der Datei `strings` im Spielverzeichnis und muessen mit installiert werden (`tools/userspace/xstr.py`, `hack/xs.c`, Schluessel `xstr` in `ovbau.json`).
