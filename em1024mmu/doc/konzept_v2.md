@@ -14,6 +14,7 @@ Stand: 2026-12-23 (acht statt elf GALs, Platine fertig, noch nicht gebaut).  Off
 | Variante | Blöcke | GALs | Gehäuse | `gal.py bauen --variante` |
 |---|---|---|---|---|
 | Komplettsystem | K Z I | 8 | **47** | `voll` |
+| Komplettsystem mit 4 MB: RAM-Platine statt der beiden AS6C4008 (`ram4m.md`), eigenes MAPCTL | K Z I | 8 | 45 + RAM-Platine | `voll4m` |
 | Z8001-System ohne GIDE/RTC | K Z | 7 | **43** | `z8001` |
 | EM256: Z8001 ohne MMU, 256 KB | K, Teil von Z | 6 | **33** | `em256` |
 | GIDE, RTC, RAM-Disk | K I | 4 | **22** | `gide` |

@@ -236,7 +236,7 @@ def _layout(p):
         return {1: Unit("box", ins, outs, names=nm), 2: Unit("PWR", names=nm, **pw)}, t.name
     if t.shape in ("C", "CP"):
         return {1: Unit(t.shape, top=["1"], bottom=["2"], names=nm)}, t.name
-    if t.shape != "box" or t.name in ("JP2", "TP"):
+    if t.shape != "box" or t.name in ("JP2", "TP", "RAMPIN"):
         return {1: Unit(t.shape if t.shape != "box" else t.name, [x[0] for x in t.left], [x[0] for x in t.right], names=nm)}, t.name
     left, right = ([x and x[0] for x in side] for side in (t.left, t.right))
     if p.ref == "RN703":
@@ -289,7 +289,7 @@ def pin_length(u, x, d):
 
 def lib_symbol(name, p, units):
     t = p.typ
-    small = t.shape != "box" or t.name in ("JP2", "TP")
+    small = t.shape != "box" or t.name in ("JP2", "TP", "RAMPIN")
     hide = "(pin_numbers (hide yes)) (pin_names (offset 0) (hide yes))" if small else "(pin_names (offset 0.6)" + (" (hide yes))" if t.name.startswith("JP") else ")")
     ref = re.match(r"[A-Z]+", p.ref)[0]
     short = name.split(":")[-1]
@@ -834,6 +834,41 @@ def halter():
     return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
 
 
+def rampin():
+    """Pad for one of the two extra pins of the 4 MB RAM board (MA20, MA21).  The courtyard is only as wide as the pad and its clearance: the pins stand in the
+    5 mm gap between the sockets of U302 and U303."""
+    name = "RAM_ExtraPin_D1.0mm"
+    o = [f"(footprint {q(name)} (version 20241229) (generator \"em1024_schaltplan\") (generator_version \"9.0\") (layer \"F.Cu\")",
+         "(descr \"single pin of the 4 MB RAM board, hole 1.0 mm, narrow courtyard\") (tags \"pin\")"]
+    for n, v, y, layer in (("Reference", "REF**", -1.8, "F.SilkS"), ("Value", name, 1.8, "F.Fab"), ("Datasheet", "", 0, "F.Fab"), ("Description", "", 0, "F.Fab")):
+        o.append(f"(property {q(n)} {q(v)} (at 0 {y} 0) (layer {q(layer)}) " + ("" if v else "(hide yes) ")
+                 + f"(uuid {q(uid('rampin', n))}) (effects (font (size 1 1) (thickness 0.15))))")
+    o.append("(attr through_hole)")
+    for layer, r, w in (("F.Fab", 0.85, 0.1), ("F.CrtYd", 0.9, 0.05)):
+        o.append(f"(fp_circle (center 0 0) (end {r} 0) (stroke (width {w}) (type solid)) (fill no) (layer {q(layer)}) (uuid {q(uid('rampin', layer))}))")
+    o.append(f"(pad \"1\" thru_hole circle (at 0 0) (size 1.7 1.7) (drill 1) (layers \"*.Cu\" \"*.Mask\") (uuid {q(uid('rampin', 'p'))}))")
+    return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
+
+
+def ramstecker(name, pins, rows):
+    """Pins of the 4 MB RAM board that go into the socket of U302 or U303: DIP-32 numbers and places (origin = pin 1), only the pins that carry a signal.
+    Seen from above, like the socket itself.  Round pins 0.5 mm, hole 0.8 mm."""
+    pos = {k: (0, -2.54 * (k - 1)) if k < 17 else (-15.24, -2.54 * (32 - k)) for k in pins}
+    x0, y0, x1, y1 = rows
+    o = [f"(footprint {q(name)} (version 20241229) (generator \"em1024_schaltplan\") (generator_version \"9.0\") (layer \"F.Cu\")",
+         "(descr \"4 MB RAM board: round pins 0.5 mm into a DIP-32 socket, on the solder side\") (tags \"DIP-32 plug\")"]
+    for n, v, y, layer in (("Reference", "REF**", y0 - 1, "F.SilkS"), ("Value", name, y1 + 1, "F.Fab"), ("Datasheet", "", 0, "F.Fab"), ("Description", "", 0, "F.Fab")):
+        o.append(f"(property {q(n)} {q(v)} (at -7.62 {f(y)} 0) (layer {q(layer)}) " + ("" if v else "(hide yes) ")
+                 + f"(uuid {q(uid(name, n))}) (effects (font (size 1 1) (thickness 0.15))))")
+    o.append("(attr through_hole)")
+    o.append(f"(fp_rect (start {f(x0)} {f(y0)}) (end {f(x1)} {f(y1)}) (stroke (width 0.1) (type solid)) (fill no) (layer \"B.Fab\") (uuid {q(uid(name, 'r'))}))")
+    k = min(pos)                                         # the lowest pin number is written beside its pad
+    o.append(f"(fp_text user \"{k}\" (at {f(pos[k][0] + 1.7)} {f(pos[k][1])} 0) (layer \"F.SilkS\") (uuid {q(uid(name, 't'))}) (effects (font (size 0.9 0.9) (thickness 0.14))))")
+    for k, (x, y) in pos.items():
+        o.append(f"(pad \"{k}\" thru_hole circle (at {f(x)} {f(y)}) (size 1.6 1.6) (drill 0.8) (layers \"*.Cu\" \"*.Mask\") (uuid {q(uid(name, 'p', k))}))")
+    return "\n\t".join(o) + "\n\t(embedded_fonts no))\n"
+
+
 def one_sheet(a):
     b = anordnung.gestalten(netzliste.bau())
     where = {}
@@ -869,6 +904,9 @@ def dateien(verbose=False):
     out[f"{LIB}.pretty/EFS_304-58_TGL29331-03.kicad_mod"] = efs()
     out[f"{LIB}.pretty/TE_171826-4_P2.50mm_Horizontal.kicad_mod"] = te4()
     out[f"{LIB}.pretty/BatteryHolder_CR2032_CR1632_flat.kicad_mod"] = halter()
+    out[f"{LIB}.pretty/RAM_ExtraPin_D1.0mm.kicad_mod"] = rampin()
+    out[f"{LIB}.pretty/RAM4M_Plug_U303.kicad_mod"] = ramstecker("RAM4M_Plug_U303", range(1, 33), (-16.5, -39.4, 1.3, 1.3))
+    out[f"{LIB}.pretty/RAM4M_Plug_U302.kicad_mod"] = ramstecker("RAM4M_Plug_U302", range(13, 23), (-16.5, -39.4, 1.3, -24.2))
     out["sym-lib-table"] = f"(sym_lib_table (version 7)\n  (lib (name \"{LIB}\")(type \"KiCad\")(uri \"${{KIPRJMOD}}/{LIB}.kicad_sym\")(options \"\")(descr \"\"))\n)\n"
     out["fp-lib-table"] = f"(fp_lib_table (version 7)\n  (lib (name \"{LIB}\")(type \"KiCad\")(uri \"${{KIPRJMOD}}/{LIB}.pretty\")(options \"\")(descr \"\"))\n)\n"
     out[f"{PROJ}.kicad_pro"] = '{\n  "meta": {\n    "filename": "em1024mmu.kicad_pro",\n    "version": 3\n  }\n}\n'

@@ -129,6 +129,17 @@ def test_assumptions_are_listed():
     assert not any(g == "bus.bus880" for g, _ in namen)          # the U880 side comes from the bus standard
 
 
+def test_4m_board_in_time():
+    """LY62W20488 in the place of the RAMs, two more address wires from the protection table: nothing negative, and the wires are looked at."""
+    base = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m")}
+    assert not [e.id for e in base.values() if e.urteil == "NEGATIVE"]
+    long = {"PD4": 5000.0}
+    slow = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m", leitungen=long)}
+    std = {e.id: e for e in laufzeit.rechne(daten(), leitungen=long)}
+    for ident in ("Z-RD-MAP", "Z-WR-ADR"):
+        assert slow[ident].arrive > std[ident].arrive + 20 and "PD4" in slow[ident].weg, ident
+
+
 def test_command_line():
     r = subprocess.run([sys.executable, "-I", str(ROOT / "tools/em1024/laufzeit.py")], capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stderr

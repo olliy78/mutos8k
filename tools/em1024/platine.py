@@ -35,6 +35,23 @@ def bestuecke_em256(board, ram=128, jp301=None):
     return board
 
 
+RAM4M_VALUE = "LY62W20488ML-55LLI"
+
+
+def bestuecke_4m(board):
+    """Turn a freshly read netlist model into the assembly with the 4 MB RAM board (in place, returns it): two 2M x 8 RAMs in the place of U302/U303.
+    Address bits 19 and 20 of the RAMs come over TP301/TP302 from bits 3 and 4 of the protection table (nets PD3, PD4); MAPCTL of the variant voll4m."""
+    pin = {k: next(iter(board.parts[r].nets.values())) for k, r in (("A19", "TP301"), ("A20", "TP302"))}
+    for ref in ("U302", "U303"):
+        p = board.parts[ref]
+        t = p.typ
+        p.typ = netzliste.Typ(t.name, t.fp, {**t.pins, **{k: (k, "input") for k in pin}}, t.kicad, t.desc)
+        p.nets.update(pin)
+        p.value = RAM4M_VALUE
+    board.variante, board.ram = "voll4m", 2048
+    return board
+
+
 def draehte(board, jp109_gekreuzt=False):
     """Pairs of nets joined by a 33 ohm resistor or by a jumper in its default position."""
     out = [(p.nets["1"], p.nets["2"]) for p in board.parts.values() if p.typ.name == "R" and p.value == "33"]
