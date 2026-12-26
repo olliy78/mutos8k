@@ -1,0 +1,18 @@
+csh: Die Dateien aus 2.11BSD tragen im Kopf (hier sh.c, im Wortlaut):
+
+/*
+ * Copyright (c) 1980 Regents of the University of California.
+ * All rights reserved.  The Berkeley Software License Agreement
+ * specifies the terms and conditions for redistribution.
+ */
+
+Mehr Lizenztext enthalten sie nicht: sie verweisen nur auf das Berkeley-Abkommen.  Die Aufnahme in diesen Baum als
+BSD-lizenziert beruht auf der Entscheidung des Projektinhabers vom 2026-12-25.  Ein Lizenztext einer spaeteren
+BSD-Fassung wird fuer diese Dateien bewusst nicht wiedergegeben.
+
+Abweichende Koepfe:
+  printf.c      Copyright (c) 1980 Regents of the University of California, derselbe Verweis
+  sh.exec2.c    ohne Copyright-Zeile: "From the 4.4-Lite2 CD's csh sources and modified appropriately.", mit
+                Vermerken von Andreas Luik (I S A GmbH)
+  sh.exec.h     ohne Kopf
+  sh.mutos.c, sh.mutos.h   eigener Text dieses Projekts (LICENSE im Wurzelverzeichnis)

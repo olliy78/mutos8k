@@ -3,7 +3,8 @@
   python3 -I tools/userspace/ovbau.py NAME...      -> work/bau/NAME.bin (E831) per program, build.log next to it
 
 ovbau.json: "root" and "overlays" (module names, link order of `ld -Z`), "noopt" (modules compiled without -O),
-"defs" (cpp options), "libs" (["termlib"]), "grosse_werkzeuge" (true: cpp and c0 with larger tables are built first).
+"defs" (cpp options), "libs" (["termlib"]), "grosse_werkzeuge" (true: cpp and c0 with larger tables are built first), "xstr" (functions whose
+literal first argument goes into the message file NAME.strings, xstr.py).
 One session on the GIDE hard disk (hdrun): the tools, then every module pass by pass, then
 `ld -i -X -s ... -Z ... -Y ovl.o -lc` with the ld of mutos-plus.
 
@@ -35,6 +36,20 @@ def ordner(*teile):
 def lesen(p):
     with open(p, "rb") as f:
         return f.read()
+
+
+def quellen(name, k):
+    """-> ({file: bytes} of the .c/.h files as the guest gets them, message file or None).  With "xstr" (function
+    names) in ovbau.json the messages are moved out of the program (xstr.py)."""
+    src = ordner("em1024", name)
+    q = {f: lesen(os.path.join(src, f)).decode("latin-1") for f in os.listdir(src) if f.endswith((".c", ".h"))}
+    blob = None
+    if k.get("xstr"):
+        import xstr
+        neu, blob, n = xstr.transform({f: t for f, t in q.items() if f.endswith(".c") and f != "xs.c"}, k["xstr"])
+        q.update(neu)
+        q["xs.c"] = "#define XSLEN %d\n" % n + q["xs.c"]
+    return {f: t.encode("latin-1") for f, t in q.items()}, blob
 
 
 def dateien(namen):
@@ -71,9 +86,8 @@ def dateien(namen):
     for name in namen:
         src = ordner("em1024", name)
         k = json.loads(lesen(os.path.join(src, "ovbau.json")))
-        for f in os.listdir(src):
-            if f.endswith((".c", ".h")):
-                d["h/%s/%s" % (name, f)] = lesen(os.path.join(src, f))
+        for f, t in quellen(name, k)[0].items():
+            d["h/%s/%s" % (name, f)] = t
         kopf = "/tmp/cpp -I/h/inc %s $2/$1.c t.i && /tmp/c0 t.i t.1 t.2 && /usr/lib/c1 t.1 t.2 t.5" % " ".join(k["defs"])
         d["h/m_" + name] = (kopf + " && /usr/lib/c2 t.5 t.3 && /usr/bin/as -u -o $1.o t.3\nrm -f t.i t.1 t.2 t.3 t.5\n").encode("ascii")
         d["h/n_" + name] = (kopf + " && /usr/bin/as -u -o $1.o t.5\nrm -f t.i t.1 t.2 t.5\n").encode("ascii")
@@ -107,6 +121,11 @@ def bauen(namen, arbeit):
 def main(namen):
     arbeit = os.path.join(ROOT, "mutos-plus", "arbeit", "em1024", "-".join(namen))
     erg = bauen(namen, arbeit)
+    for n in namen:
+        blob = quellen(n, json.loads(lesen(os.path.join(ordner("em1024", n), "ovbau.json"))))[1]
+        if blob is not None:     # belongs to the data files of the program (hack: hackdir/strings)
+            with open(os.path.join(arbeit, n + ".strings"), "wb") as f:
+                f.write(blob)
     rc = 0
     for n in namen:
         print((erg.get("tools.log") or b"").decode("latin-1").strip())

@@ -1,5 +1,6 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/games/hack/hack.u_init.c:
+ *   c1 fault: a function result as factor or dividend goes through a variable first
  *   readchar() declared int
  *   names that coincide in 8 (externals 7) characters renamed (hack_ren list in HERKUNFT)
  */
@@ -191,7 +192,11 @@ got_suffix:
 	switch(pc) {
 	case 'c':
 	case 'C':
-		Cave_man[2].trquan = 12 + rnd(9)*rnd(9);
+		{ int r1, r2;
+		  r1 = rnd(9);
+		  r2 = rnd(9);
+		  Cave_man[2].trquan = 12 + r1*r2;
+		}
 		u.uhp = u.uhpmax = 16;
 		u.ustr = u.ustrmax = 18;
 		ini_inv(Cave_man);

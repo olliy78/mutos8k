@@ -8,3 +8,7 @@ R = dict(standoutbeg='sobeg', standoutend='soend', done_intr='doneintr', lastwar
          Protection_from_shape_changers='Prot_sc', RIN_PROTECTION_FROM_SHAPE_CHANGERS='RIN_PSC', RIN_TELEPORT_CONTROL='RIN_TCTL',
          SCR_ENCHANT_WEAPON='SCR_EWPN', Teleport_control='Tel_ctl', datestring='dstring', totcharct='totcct')
 dazu DEAD_GIANT_x -> DG_x.
+
+Meldungen: beim Bau wandern die Textliterale, die erstes Argument von pline, impossible, panic, printf, puts und You
+sind, in die Datei hackdir/strings (tools/userspace/xstr.py, ovbau.json "xstr"); xs.c (eigener Text) liest sie.
+Die Datei gehoert zu den Datendateien des Spiels (data, help, hh, rumors).

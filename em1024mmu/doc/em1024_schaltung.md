@@ -175,7 +175,7 @@ Ein: WIN, MAPACT, PROTEN, /DS, R/W, B/W, LA0, PV, PW, PX, /MREQ, SEGTQ (12).  Au
 ```
 !/OEMAP  = MAPACT # WIN & R/W                            ! Abbildungs-SRAM treibt P12..19
 !/WEMAP  = WIN & !R/W & DS & (!B/W # !LA0)
-!/OEPROT = !(WIN & !R/W)                                 ! ausser beim Beschreiben
+!/OEPROT = !(WIN & !R/W)                                 ! ausser beim Beschreiben; mit 4 MB (ram4m.md) nur in abgebildeten Zyklen und im Tabellenfenster
 !/WEPROT = WIN & !R/W & DS & (!B/W # LA0)
 !/E245M  = WIN & DS & (!B/W # !LA0) ;  !/E245P = WIN & DS & (!B/W # LA0)   ! DIR = R/W; in mapctl.pld halten sie sich bis zum Ende von /WEMAP, /WEPROT
 BAD      = !PV # !R/W & !PW

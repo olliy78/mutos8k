@@ -85,6 +85,8 @@ def test_variant_ignores_missing_signals(variant, name):
         if variant == "em256" and name == "iodec" and sum(v[g.pin[f"AB{i}"]] << i for i in range(8)) == 0xB0:
             # nothing selected; the enable of NRDY reads the level at the pin CARDIO, here a random one
             want = {p: x if g.pins[p - 1] == "NRDY" else (g.pins[p - 1] != "CARDIO", True) for p, x in want.items()}
+        if variant == "voll4m" and name == "mapctl" and not v[g.pin["MAPACT"]] and not v[g.pin["WIN"]]:
+            want[g.pin["NOEPRO"]] = (True, True)       # the only difference: table silent outside mapped cycles
         assert g.comb(v, reg) == want and full.clock({**v, **fixed}, reg) == g.clock(v, reg)
         got = j.comb(v, reg)
         assert {p: got[p][1] and got[p] for p in want} == {p: want[p][1] and want[p] for p in want}

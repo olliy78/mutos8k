@@ -91,6 +91,11 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 * **Beleg:** R mit Leitungslängen: `Z-RD-MAP` 295,5 -> 301,5 ns, `Z-WR-ADR` 165,1 -> 174,8 ns, alle anderen Prüfungen unverändert.
   N: MUTOS mit dem EM1024-Kernel (K0), zwei Startzahlen, je 260,9 Mio. Zyklen, davon 8,7 Mio. mit Zeiten: keine Abweichung, keine Verletzung (2026-12-25).
 
+## Nicht hier: der Zusatzterm für 4 MB
+
+`NOEPRO` in MAPCTL hat in der Fassung `voll4m` den Term `/MAPACT*/WIN`.  Er ändert die **Funktion** (die Schutztabelle gibt `MA20` und `MA21` frei) und trägt deshalb keine Kennung `[Zn]`.
+Er steht nicht in `mapctl.pld`, sondern in `ZUSATZ` in `tools/em1024/gal.py`; Grund und Zeiten: `ram4m.md`.
+
 ## Zusammenspiel in U601
 
 Am Ende eines Zugriffs gilt die Reihenfolge (Pfeil = "danach"):

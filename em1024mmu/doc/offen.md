@@ -82,6 +82,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   Dabei berichtigt: die Python-Simulation der Platine (`tests/test_em1024mmu_schaltplan.py`) trieb Port B schon vor der Programmierung der PIO, jetzt entscheiden dort die Widerstände.
 * **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
 * **RAM-Größe:** Lötbrücke JP301, 2 x 512K (Auslieferung) oder 2 x 128K; Pin 1 und 30 von U302/U303 deshalb nicht mehr tauschen.
+* **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.  Emulator, Kernel und EMTEST kennen 4 MB noch nicht.
 * **Kein `RDY` für die GIDE** (D0H..DFH), Schaltung und GAL bleiben (2026-12-23, aus Unterlagen, nicht an Hardware gemessen).  Die ZRE K2526 wertet `/RDY` nur im Konfigurationstest aus
   (Handbuch 6.6.1: BS-PIO A6); das Boot-ROM maskiert den Eingang (`K2526ROM.MAC`, Bitmaske 7FH) und schaltet keinen Interrupt ein, die CP/A-Quellen 890925 sprechen die BS-PIO nicht an.  Die `WAIT`-Bildung hängt nicht daran.
   Folge: TGL 37271/01 2.3.3 verlangt es für E/A-Einheiten, die Karte weicht dort ab wie Rehs GIDE; ein Testprogramm, das E/A-Tore über `RDY` sucht, fände die GIDE nicht.
@@ -99,7 +100,7 @@ Stufen M1 bis M5 in `mmu_studie.md` Abschnitt 6, offene Fragen dazu in Abschnitt
   * Masseprellen ist so **nicht** zu entscheiden: es hängt an der Induktivität des Massewegs, und die ist hier nur grob schätzbar.  Es verfälscht zuerst die Ausgänge des schaltenden Bausteins selbst und klingt ab.
     An U508 sind das Datenleitungen, für die der 74HCT245 die Flanken verlangsamt; U411 ist ein 74HCT273 und schaltet nur beim Schreiben von A33.
   * Eine SPICE-Simulation der ganzen Karte ist nicht vorgesehen; einzelne Leitungen bei Bedarf mit ngspice und IBIS-Modellen.
-* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1481 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3500 + 6 Löcher,
+* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1483 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3538 + 6 Löcher,
   kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 18 Masse-Lötaugen mit nur einem Steg zur Fläche
   (`starved_thermal`); sie sind verbunden.
 * **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.

@@ -96,6 +96,11 @@
 #define	SMAPSIZ	60		/* entries of swapmap */
 #define	UWIN	0xD000
 #define	USEG	0x0100
+/* plan 68 M4a: the only FCW a user program runs with: normal mode, not segmented, VI on (start code of main: ldps); FCWFLAG =
+ * C Z S P/V D H, the only bits sigret and ptrace take over, STEPBIT = single step, set by the kernel only (ptrace 9) */
+#define	USERFCW	0x1000
+#define	STEPBIT	0x0800
+#define	FCWFLAG	0x00FC
 #define	resume	mresume
 #define	copyseg	mcopyseg
 #define	clearseg	mclrseg

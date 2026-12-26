@@ -29,6 +29,8 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 **Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74HCT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
 und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
 
+**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF und 2 x 1 kOhm (SMD 0805) und 44 Stiften, dazu MAPCTL in eigener Fassung: `ram4m.md`.
+
 ## Fassungen (empfohlen: alle)
 
 | Fassung | K | Z | I | Summe |

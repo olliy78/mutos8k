@@ -1,4 +1,9 @@
 /*
+ * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_re.c:
+ *   dosubcon(): the QUOTE bit is tested as a bit, not by the sign -- char is UNSIGNED, so \1..\9 in the
+ *   replacement of :s were not expanded
+ */
+/*
  * Copyright (c) 1980 Regents of the University of California.
  * All rights reserved.  The Berkeley software License Agreement
  * specifies the terms and conditions for redistribution.
@@ -469,7 +474,7 @@ dosub()
 				casecnt = 0;
 				continue;
 			}
-		if (c < 0 && (c &= TRIM) >= '1' && c < nbra + '1') {
+		if ((c & QUOTE) && (c &= TRIM) >= '1' && c < nbra + '1') {
 			sp = place(sp, braslist[c - '1'], braelist[c - '1']);
 			if (sp == 0)
 				goto ovflo;

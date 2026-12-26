@@ -18,6 +18,8 @@
    ["TP703", "+5V supply", ""],
    ["TP704", "CLK: U8001 clock, 4 MHz", ""],
    ["TP705", "/RST: bus reset", ""],
+   ["TP301", "MA20 for 4 MB RAM board", ""],
+   ["TP302", "MA21 for 4 MB RAM board", ""],
    ["JP301", "1-2: 512Kx8, 2-3: 128Kx8", "1-2"]]}
  ],
  "namen": {
@@ -37,7 +39,7 @@
   "F601": "T2A +5V", "F602": "T2A +12V", "X5": "HDD LED",
   "D701": "+5V", "D702": "8-BIT", "D703": "RAM EIN", "D704": "TEST", "D705": "RUN", "D706": "INT", "D707": "MMU", "D708": "SEGT", "D709": "HDD",
   "JP101": "IEI", "JP102": "IEO", "JP103": "IEI-IEO", "JP104": "IEI1-IEO1", "JP105": "BAI-BAO", "JP106": "INT", "JP107": "MEMDI", "JP108": "IODI",
-  "JP109": "MDI/MDO", "JP601": "IDE pin 20", "TP701": "GND", "TP702": "GND", "TP703": "+5V", "TP704": "CLK", "TP705": "/RST"
+  "JP109": "MDI/MDO", "JP601": "IDE pin 20", "TP701": "GND", "TP702": "GND", "TP703": "+5V", "TP704": "CLK", "TP705": "/RST", "TP301": "MA20", "TP302": "MA21"
  },
  "vorn": {"JP301": "", "X1": "Systembus", "X2": "Koppelbus", "X4": ""},
  "stifte": {"X4": {"1": "+5V", "2": "GND", "3": "GND", "4": "+12V"}, "X5": {"1": "+", "2": "-"}}
