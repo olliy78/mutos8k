@@ -4,8 +4,8 @@
   guest  (skipped without $K1520_E831_KERNEL, see tests/ovhilfe.py) ex edits a file in line mode; vi: the screen after
          a change, an inserted line and an appended one, then the saved file
 
-Status: the guest part has never run -- there is no kernel with E831 yet.  The expected screens were taken from the same
-binary logic run on the host; adjust them only if the difference is explained.
+The expected screens were taken from the same binary logic run on the host; adjust them only if the difference is
+explained.
 """
 import pytest
 
@@ -34,14 +34,15 @@ def test_ex_und_vi(tmp_path):
         ("ex f.txt\\r", ":"),
         ("2s/bravo/BRAVO/\\rw f.out\\rq\\r", "f.out"),
         ("ln ex vi;clear;vi f.txt\\r", "charlie"),
-        ("jcwBRAVO\\eox y z\\eggG$iz\\e", "deltz"),
+        ("jcwBRAVO\\eox y z\\eggG$iz\\e", "x y z"),
         (":wq\\r", "characters"),
     ]
-    # "ln ex vi": vi is ex under another name.  "iz" at "$" inserts before the last character.
+    # "ln ex vi": vi is ex under another name.  "iz" at "$" inserts before the last character; the cursor stays on the
+    # "z", the screen shows it as ".".
     schirme, erg = ovhilfe.bedienen(str(tmp_path / "lauf"), kernel, dateien, ("tmp/ex",), schritte, ["f.out", "f.txt"])
     assert erg["f.out"] == NACH_EX
     bild = schirme[3]
-    assert bild[:5] == ["alpha", "BRAVO", "x y z", "charlie", "deltza"], bild
+    assert bild[:5] == ["alpha", "BRAVO", "x y z", "charlie", "delt.a"], bild
     assert all(z == "~" for z in bild[5:23]), bild
     assert erg["f.txt"] == b"alpha\nBRAVO\nx y z\ncharlie\ndeltza\n"
 
@@ -73,3 +74,33 @@ def test_ex_korrekturen(tmp_path):
     _, erg = ovhilfe.bedienen(str(tmp_path / "lauf"), kernel, dateien, ("tmp/ex",), schritte, ["f.out", "g.txt"])
     assert erg["f.out"] == b"alpha\nbrAVO\ncharlie\ndelta\n"
     assert erg["g.txt"] == b"four five\n"
+
+
+@pytest.mark.gast
+def test_vi_vollschirm(tmp_path):
+    """Full screen on the console (speed 0, line width 80): paging, search, delete and undo, shell escape, write."""
+    kernel = ovhilfe.kern()
+    ex = ovhilfe.programm("ex", str(tmp_path))
+    zeilen = [b"line %04d alpha beta gamma\n" % i for i in range(1, 151)]
+    dateien = {"etc/termcap": (T / "termlib" / "termcap").read_bytes(), "tmp/ex": ex, "tmp/n.txt": b"".join(zeilen)}
+    schritte = [
+        ("ln ex vi;vi n.txt\\r", "150 lines"),
+        ("\\x06", "line 0044"),
+        ("\\x02", "line 0001"),
+        ("/line 0077\\r", "line 0087"),
+        ("dd", "ine 0078"),             # the cursor hides the first letter
+        ("u", "ine 0077"),
+        (":!echo hallo welt\\r", "Hit return"),
+        ("\\r", "ine 0077"),          # visual mode sets the terminal again: nothing may be typed before that
+        ("GoNEW LAST\\e", "NEW LAS"),        # the cursor hides the "T"
+        (":wq\\r", "characters"),
+    ]
+    schirme, erg = ovhilfe.bedienen(str(tmp_path / "lauf"), kernel, dateien, ("tmp/ex",), schritte, ["n.txt"])
+    erste = schirme[0]
+    assert erste[0] == ".ine 0001 alpha beta gamma" and erste[22] == "line 0023 alpha beta gamma", erste
+    assert erste[23] == '"n.txt" 150 lines, 4050 characters', erste
+    assert schirme[1][0].startswith(".ine 0022"), schirme[1]
+    assert any(z.startswith(".ine 0078") for z in schirme[4]), schirme[4]
+    assert any(z.startswith(".ine 0077") for z in schirme[5]), schirme[5]
+    assert "hallo welt" in schirme[6], schirme[6]
+    assert erg["n.txt"] == b"".join(zeilen) + b"NEW LAST\n"

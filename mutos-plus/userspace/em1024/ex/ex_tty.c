@@ -1,6 +1,7 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_tty.c:
  *   setsize(): without TIOCGWINSZ the size comes from termcap li/co
+ *   gettmode(): a terminal speed of 0 (MUTOS console, a screen memory) counts as fast, not as below B1200
  */
 /*
  * Copyright (c) 1980 Regents of the University of California.
@@ -24,13 +25,16 @@ static char *sccsid = "@(#)ex_tty.c	7.10.1 (2.11BSD GTE) 12/9/94";
 
 gettmode()
 {
-
 #ifndef USG3TTY
+	register int speed;
+
 	if (gtty(1, &tty) < 0)
 		return;
-	if (ospeed != tty.sg_ospeed)
-		value(SLOWOPEN) = tty.sg_ospeed < B1200;
-	ospeed = tty.sg_ospeed;
+	/* speed 0: the console does not set one; tty itself stays as it is */
+	speed = tty.sg_ospeed ? tty.sg_ospeed : B9600;
+	if (ospeed != speed)
+		value(SLOWOPEN) = speed < B1200;
+	ospeed = speed;
 	normf = tty.sg_flags;
 	GT = (tty.sg_flags & XTABS) != XTABS && !XT;
 	NONL = (tty.sg_flags & CRMOD) == 0;

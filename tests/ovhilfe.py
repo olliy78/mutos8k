@@ -4,6 +4,7 @@ The programs are E831 files: they need a kernel that runs them, named by $K1520_
 the guest tests are skipped.  The program itself comes from $K1520_E831_BIN/<name> (a finished build) or is built in the
 guest first (tools/userspace/ovbau.py, about an hour)."""
 import os
+import re
 import sys
 
 import pytest
@@ -36,7 +37,9 @@ def programm(name, arbeit):
 
 def bedienen(arbeit, kernel, dateien, ausfuehrbar, schritte, rueck):
     """Boot, log in, sh; then for every (keys, pattern) of `schritte` type the keys and wait for the pattern on the
-    screen.  Ends with sync.  -> (list of 24-line screens, one per step; {name of /tmp: bytes|None})."""
+    screen.  A pattern often shows up while the program is still starting or drawing; a full screen program discards
+    typed characters when it sets the terminal (TIOCSETA flushes the input), so about 40 guest seconds pass before the
+    screen is taken and the next keys are typed.  The cursor position shows as "." on the screen.  Ends with sync.  -> (list of 24-line screens, one per step; {name of /tmp: bytes|None})."""
     import cpa
     import hdfs
     import hdrun
@@ -48,10 +51,12 @@ def bedienen(arbeit, kernel, dateien, ausfuehrbar, schritte, rueck):
               "g 200000000", "keys sh\\r", "g 20000000",
               "keys TERM=console;export\\sTERM;PATH=/bin:/usr/bin:.;cd\\s/tmp\\r", "g 50000000"]
     for tasten, muster in schritte:
-        zeilen += ["keys " + tasten.replace(" ", "\\s"), 'gscreen "%s" 3000000000' % muster, "g 30000000", "screen"]
+        zeilen += ["keys " + tasten.replace(" ", "\\s"), 'gscreen "%s" 3000000000' % muster, "g 100000000", "screen"]
     zeilen += ["keys sync;sync;echo\\sOV-END\\r", 'gscreen "OV-END" 600000000', "g 100000000"]
     log, haenger = hdrun.emulate(arbeit, zeilen, bild, hdrun.boot_disk(arbeit, kernel), 7200, em="em1024+mapper")
     schirme = cpa.schirme(log)
+    if schirme:     # the CP/A BIOS writes its clock into the right end of the first screen line
+        schirme = [[re.sub(r"\s*\d\d:\d\d:\d\d$", "", z) if i == 0 else z for i, z in enumerate(s)] for s in schirme]
     assert not haenger, (haenger, cpa.schirm(log))
     fs = hdfs.FS(bild, 1)
     baum = fs.walk()
