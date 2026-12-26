@@ -1,0 +1,19 @@
+m1erg4 -- MUTOS-plus: Grundprogramme mit geteiltem Text (Format E810)
+
+Inhalt: bin/sh, bin/ed, bin/vmake (V7-make), bin/cc, bin/as,
+lib/cpp, lib/c0, lib/c1, lib/c2.
+Sie laufen mit jedem Kernel ab MUTOS-PLUS mit E810 (EM256 und EM1024); auf der
+EM1024 teilen sich mehrere Prozesse den Programmtext.
+
+Noetig auf der EM1024: sh und c2.  Die Fassungen der MUTOS-Disketten
+greifen in Speicher, den es dort nicht gibt: c2 bricht immer ab, sh manchmal.
+
+Einrichten (vorher Sicherungskopien der Wurzel- und usr-Diskette):
+    /etc/mount /dev/rk1 /usr     (usr-Diskette)
+    /etc/mount /dev/rk3 /mnt     (diese Diskette)
+    cat /mnt/lib/c2 >/usr/lib/c2
+    cat /mnt/bin/sh >/bin/sh
+    sync
+Danach neu anmelden.  "cat >" laesst Rechte und Besitzer, wie sie sind.
+Die uebrigen Programme ebenso, soweit auf den Disketten Platz ist.
+Ist /bin/sh schon die neue Fassung, meldet der Kernel "Text file busy".

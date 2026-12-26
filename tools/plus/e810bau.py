@@ -36,6 +36,9 @@ ZIEL = {"sh": "bin/sh", "ed": "bin/ed", "vmake": "v7/bin/vmake", "cc": "usr/bin/
         "c1": "usr/lib/c1", "c2": "usr/lib/c2", "as": "usr/bin/as", "ld": "usr/bin/ld"}
 # one guest session per group (independent, run in parallel); balanced by compile time
 GRUPPEN = (("c1", "sh"), ("c0", "vmake", "ed", "cc"), ("as", "cpp", "c2", "ld"))
+# delivered programs (checked in, tools/disks: hard disk image for the EM1024 and disk m1erg4); not ld: 5.7 KB left for its stack
+FERTIG = pfade.ort("userspace", "em1024", "e810", "fertig")
+GELIEFERT = ("sh", "ed", "vmake", "cc", "cpp", "c0", "c1", "c2", "as")
 LINK = "-s -X /usr/lib/crt0.o"
 
 
@@ -69,6 +72,24 @@ def schluessel(name, c2):
     for n, t in list(text.items()) + sorted(koepfe.items()):
         h.update(("%s %d %d\n" % (n, len(_b(t)), n in noopt)).encode() + _b(t))
     return h.hexdigest()
+
+
+def ablegen(aus):
+    """store the finished E810 programs in the tree: NAME.bin and NAME.quelle (hash of the sources, checked by a host test)"""
+    os.makedirs(FERTIG, exist_ok=True)
+    with open(c2_datei(), "rb") as f:
+        c2 = f.read()
+    for n in GELIEFERT:
+        with open(os.path.join(aus, "obj", n, "KEY")) as f:
+            if f.read() != schluessel(n, c2):
+                raise SystemExit("%s: the finished program is not from the current sources, build it first" % n)
+        with open(os.path.join(aus, n + ".e810"), "rb") as f:
+            b = f.read()
+        with open(os.path.join(FERTIG, n + ".bin"), "wb") as f:
+            f.write(b)
+        with open(os.path.join(FERTIG, n + ".quelle"), "w") as f:
+            f.write("%s %s\n" % (schluessel(n, b""), hashlib.sha256(b).hexdigest()))
+        print("%s %d bytes" % (n, len(b)))
 
 
 def objekte(name, aus, key):
@@ -191,7 +212,11 @@ def main(argv=None):
     ap.add_argument("--aus", default=AUS)
     ap.add_argument("--arbeit", default=os.path.join(WURZEL, "work", "m7a", "bau"))
     ap.add_argument("--parallel", type=int, default=3)
+    ap.add_argument("--ablegen", action="store_true", help="build nothing: store the delivered E810 programs of --aus in the tree")
     a = ap.parse_args(argv)
+    if a.ablegen:
+        ablegen(os.path.abspath(a.aus))
+        return 0
     namen = a.nur.split(",") if a.nur else list(ZIEL)
     fehl = [n for n in namen if n not in ZIEL]
     if fehl:

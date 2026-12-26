@@ -5,8 +5,8 @@ section 5.1: an E811 or E831 program is only on an m1erg disk or below /m1.
          bauangaben, the hard disk contents as built in memory) and of the built images that are present; counter-check with
          a wrong file
   guest  (a) m1erg1 on the EM1024: vi writes a file, view, csh runs a script    (b) the same disk on the EM256: `too big`,
-         the system goes on    (c) hack from m1erg2 with the hack directory m1erg3 shows a map    (d) hard disk with the
-         supplements: vi and hack from /m1/bin, csh, cc -O on the EM1024 kernel
+         the system goes on    (c) hack from m1erg2 with the hack directory m1erg3 shows a map    (e) the base programs of m1erg4
+         installed as its LIESMICH says    (d) hard disk with the supplements: vi and hack from /m1/bin, csh, cc -O on the EM1024 kernel
 Guest tests need the emulator with the mapper, $K1520_E831_KERNEL (EM1024), $K1520_PLUS_KERNEL (EM256, for b) and the
 finished programs ($MUTOS_EM1024_BIN, default mutos-plus/arbeit/em1024).
 """
@@ -78,6 +78,17 @@ def test_bauangaben_v7erg():
     assert n > 40
 
 
+def test_e810_aus_den_quellen():
+    """the checked-in E810 programs belong to the current sources (tools/plus/e810bau.py, then --ablegen)"""
+    import hashlib
+
+    import e810bau
+    for p in e810bau.GELIEFERT:
+        b = _lies(e810bau.FERTIG, p + ".bin")
+        assert _lies(e810bau.FERTIG, p + ".quelle").decode().split() == [e810bau.schluessel(p, b""), hashlib.sha256(b).hexdigest()], p
+        assert b[:2] == b"\xe8\x10", p
+
+
 def test_archive_mutos():
     """the disks the hard disk root and the floppy sets are made of"""
     n = 0
@@ -93,7 +104,7 @@ def _atrappen(tmp_path):
     """EM1024 programs and sh that consist of a header only: the contents of the hard disk without a guest build"""
     d = tmp_path / "prog"
     for p, b in (("ex/ex.bin", b"\xe8\x31"), ("csh/csh.bin", b"\xe8\x31"), ("hack/hack.bin", b"\xe8\x31"),
-                 ("hack/hack.strings", b"x\0"), ("sh.bin", b"\xe8\x07")):
+                 ("hack/hack.strings", b"x\0")):
         (d / p).parent.mkdir(parents=True, exist_ok=True)
         (d / p).write_bytes(b + bytes(46))
     return str(d)
@@ -110,8 +121,11 @@ def test_platte_inhalt(tmp_path):
     BAU.ersetzen(fs, d)
     BAU.ergaenzen(fs, d)
     ino = lambda p: fs.inodes[fs.pfade[p]]
-    assert ino("bin/sh")["data"][:2] == b"\xe8\x07" and ino("bin/sh")["mode"] == vorher_sh
-    assert ino("usr/lib/c2")["data"] == _lies(str(pfade.ort("userspace", "c2", "fertig", "c2xkopt.bin")))
+    assert ino("bin/sh")["mode"] == vorher_sh
+    import e810bau
+    for p in e810bau.GELIEFERT:                 # every delivered program is on the image, and nothing else is replaced
+        assert ino(e810bau.ZIEL[p])["data"] == _lies(e810bau.FERTIG, p + ".bin"), p
+    assert set(BAU.EM1024_ERSATZ) == {e810bau.ZIEL[p] for p in e810bau.GELIEFERT}
     assert fs.pfade["m1/bin/vi"] == fs.pfade["m1/bin/ex"] == fs.pfade["m1/bin/view"] == fs.pfade["m1/bin/edit"]
     for p in ("m1/bin/csh", "m1/bin/hack", "etc/termcap", "usr/games/lib/hackdir/strings", "usr/games/lib/hackdir/record",
               "usr/games/lib/hackdir/save", "m1/lib/ex.lizenz", "m1/lib/csh.lizenz", "m1/lib/hack.lizenz",
@@ -142,6 +156,8 @@ def test_scheiben_inhalt():
         assert frei > 0, (n, frei)
         assert verstoesse("m1erg" + n, {p: b for p, b, _ in t}) == []
     assert {p for p, b, _ in teile["1"] + teile["2"] if b[:2] == b"\xe8\x31"} == {"bin/ex", "bin/csh", "bin/hack"}
+    assert {p for p, b, _ in teile["4"] if b[:2] == b"\xe8\x10"} == {"bin/" + p for p in ("sh", "ed", "vmake", "cc", "as")} | {
+        "lib/" + p for p in ("cpp", "c0", "c1", "c2")}
     for n, lizenz in (("1", "lib/ex.lizenz"), ("1", "lib/csh.lizenz"), ("2", "lib/hack.lizenz"), ("3", "hack.lizenz")):
         assert lizenz in [p for p, _, _ in teile[n]]
     assert b"Stichting Centrum" in dict((p, b) for p, b, _ in teile["2"])["lib/hack.lizenz"]
@@ -284,6 +300,26 @@ def test_gast_m1erg2_hack(tmp_path):
     karte = schirme[3]
     assert any("---" in z for z in karte[1:22]) and any("|" in z for z in karte[1:22]), _text(karte)
     assert "Level 1" in _text(karte[22:]), _text(karte)
+
+
+@gast
+def test_gast_m1erg4(tmp_path):
+    """the steps of LIESMICH on m1erg4: sh and c2 into the root and usr disk, a new login shell, cc -O on the EM1024"""
+    import gast_as
+    kernel = _braucht("K1520_E831_KERNEL")
+    c = b'main()\n{\n\tint i, s;\n\tfor (s = 0, i = 1; i <= 100; i++)\n\t\ts += i;\n\tprintf("sum=%d\\n", s);\n}\n'
+    schritte = [
+        ("/etc/mount /dev/rk1 /usr;/etc/mount /dev/rk3 /mnt;/etc/mount /dev/rk0 /tmp;cat /mnt/LIESMICH\\r", "Text file busy"),
+        ("cat /mnt/lib/c2 >/usr/lib/c2\\r", "# "),
+        ("cat /mnt/bin/sh >/bin/sh;sync;ls -l /bin/sh\\r", "22062"),
+        ("/bin/sh\\r", "# "),
+        ("cat /mnt/bin/sh >/bin/sh\\r", "cannot create"),
+        ("cd /tmp;PATH=/bin:/usr/bin:.;cc -O -o p p.c && p\\r", "sum=5050"),
+    ]
+    schirme, t = _sitzung(str(tmp_path / "e"), kernel, "em1024+mapper",
+                          {"B": gast_as.disk(gast_as.PLATTEN["usr.hfe"]), "D": _scheibe(tmp_path, "4")}, schritte, {"p.c": c})
+    assert not any(w in _text(s) for s in schirme for w in ("No space", "Fatal error")), _text(schirme[-1])
+    assert "sum=5050" in _text(schirme[-1]) and _lies(t, "p")[:1] == b"\xe8"
 
 
 @gast
