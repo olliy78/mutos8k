@@ -75,6 +75,9 @@ Die Karte `EM` kennt nur 1 MB (`ram4m.md`, „Offen“); das Netzmodell kennt 4 
 
 ### P5: Plattencache im Zusatzspeicher
 
+**Entschieden (Inhaber 2026-12-27):** zweiter Cache unter dem V7-Puffercache (Write-through), nicht der 2BSD-Weg (Pufferinhalte selbst in den oberen Speicher).  Der Cache gilt fuer jede `EM1024` mit Mapper,
+auch 1 MB; dort ist der feste Anteil in der ersten Stufe (C5) kleiner als die Haelfte und wird unter Last gemessen.
+
 * Bloecke zu 512 B in eigenen Seiten; Verzeichnis (Geraet, Block) **ebenfalls im Zusatzspeicher** (gelesen ueber `mpeek`), Segment 0 braucht nur wenige Worte.  Satzassoziativ ueber Geraet und Block.
 * Einbau an einer Stelle, im Blockweg zwischen `bio.c` und dem Treiber `rk`: Lesetreffer ohne Auftrag an den U880, Schreiben in Cache **und** Platte.  Swap wird nicht gepuffert.
 * Verwerfen: beim letzten Schliessen eines Blockgeraets, bei `mount`/`umount`, rohem Schreiben und Formatieren.  **Wichtig:** ein gewechseltes Diskettenmedium darf keine alten Bloecke liefern
