@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Plan 61 T3: feasibility probe of the code/data split.  The probe kernel (gastbau.py bauen --var mapprobe) calls mapinit
 (mutos-plus/kernel/probe/mapinit.s) first in main(): text copied to segment 15, mapper context 0 filled, MAPEN/PROTEN set,
-old text 0400h..etext in segment 0 overwritten.  This tool writes the debugger lines that go with such a kernel:
+old text 0400h..etext in segment 0 overwritten.  (The EM1024 kernel itself has its text in block 1 since plan 71 C4; the probes,
+built from the EM256 sources whose processes use the segments 1..3, keep segment 15.)  This tool writes the debugger lines that go with such a kernel:
 
   * fill: before the first instruction of the kernel, a small U8001 program writes pseudo random words into all 8192 entries
     of the mapper (through the table window), as a real card holds after power-on (em1024_schaltung.md 7.1);

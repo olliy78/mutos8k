@@ -73,13 +73,125 @@ def test_parameter_je_ziel():
 
 
 def test_u_seite_0_und_kerntext_nie_an_prozesse():
-    """plan 68 M2: startup() gives the pages of segments 1..15 to coremap, except the u page of process 0 and the kernel text"""
+    """plan 68 M2, 71 C4: the kernel text and behind it the u page of process 0 lie at the start of block 1; startup() gives
+    everything behind them to coremap; the build stops when both do not fit into the 64 KB"""
     t = pfade.pfad("kernel", "c", "machdep.c").read_text()
-    assert "if (c == UCLICK0 || (c >= 0x0F00 && ((c >> 4) & 15) < textpg))" in t
-    assert seg0karte.param("UCLICK0", "em1024") == 0x0E00 and seg0karte.param("CMAPSIZ", "em1024") >= 100
+    assert "for (c = UCLICK0 + PGCL; c < 0x1000; c += PGCL) {" in t
+    assert (seg0karte.uclick0(0x9001), seg0karte.uclick0(0xF000)) == (0x1A0, 0x1F0)
+    assert seg0karte.param("CMAPSIZ", "em1024") >= 100
+    seg0karte.block1_pruefen(0xF000)
+    with pytest.raises(ValueError, match="do not fit into block 1"):
+        seg0karte.block1_pruefen(0xF002)
 
 
 # ---------------------------------------------------------------------------------------------------------------- guest
+
+OBEN_C = r"""/* plan 71 C4: children of 48 KB each, all in core, until one of them has a piece below click argv[1] in block 15 (where the
+ * kernel text was before); its data piece is read through /dev/mem; every child checks its memory */
+long lseek();
+struct pr {
+	char stat, flag, r[14];
+	unsigned addr;
+	int size, wchan, textp, link, clktim;
+	unsigned daddr, dsize, saddr, ssize;
+};
+int fm, fk;
+
+main(argc, argv)
+char **argv;
+{
+	int ready[2], go[2], i, j, n, st, gut, pid;
+	unsigned w, ptab, grenze, a, l;
+	long da;
+	struct pr pr;
+	char *p, c, feld[2];
+
+	grenze = atoi(argv[1]);
+	pipe(ready);
+	pipe(go);
+	fk = open("/dev/kmem", 0);
+	fm = open("/dev/mem", 0);
+	lseek(fk, 0x23CL, 0);
+	read(fk, (char *)&w, 2);
+	lseek(fk, (long)(w + 2), 0);
+	read(fk, (char *)&ptab, 2);
+	da = 0;
+	for (n = 0; n < 20 && da == 0; n++) {
+		if ((pid = fork()) == 0) {
+			close(go[1]);
+			p = sbrk(24576);
+			sbrk(24576);
+			for (j = 0; j < 24576; j++)
+				p[j] = p[j + 24576] = getpid() + (j >> 8);
+			write(ready[1], "r", 1);
+			read(go[0], &c, 1);
+			for (j = 0; j < 24576; j++)
+				if (p[j] != (char)(getpid() + (j >> 8)) || p[j + 24576] != p[j])
+					exit(1);
+			exit(0);
+		}
+		read(ready[0], &c, 1);
+		for (i = 0; i < 50; i++) {
+			lseek(fk, (long)(ptab + i * sizeof pr), 0);
+			read(fk, (char *)&pr, sizeof pr);
+			if (pr.stat == 0 || (pr.flag & 1) == 0)
+				continue;
+			a = pr.daddr;
+			l = pr.dsize;
+			if (a < grenze && a + l > 0x0F00) {
+				da = (long)(a > 0x0F00 ? a : 0x0F00) << 8;
+				break;
+			}
+		}
+	}
+	printf("block15 %d children %d\n", da != 0, n);
+	if (da) {
+		i = read(fm, feld, 0);
+		lseek(fm, da, 0);
+		printf("devmem %d\n", read(fm, feld, 2) == 2);
+	}
+	lseek(fm, 0x10000L, 0);
+	printf("text refused %d\n", read(fm, feld, 2));
+	lseek(fm, 0xFFFFEL, 0);
+	printf("top %d\n", read(fm, feld, 2));
+	close(go[1]);
+	gut = 0;
+	while (wait(&st) != -1)
+		if (st == 0)
+			gut++;
+	printf("good %d\n", gut == n);
+}
+"""
+
+
+@gast
+def test_gast_textblock(tmp_path, monkeypatch):
+    """plan 71 C4: the instructions come from block 1.  Red with the kernel before (mutos_1216.plus-m8-em1024: block 15)."""
+    _need()
+    d = _kern(tmp_path, "em1024")
+    seiten = (mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12
+    haken = tmp_path / "haken.dbg"
+    haken.write_text('keys r\ngscreen "login:" 600000000\ng 3000000\ndev emmap 0 all\nq\n')
+    monkeypatch.setenv("MUTOS_CPA_HOOK", str(haken))
+    _, _, log = _lauf(tmp_path / "idle", os.path.join(d, "mutos_1216"), ["sync"], [])
+    holen = {int(m[1], 16): int(m[2], 16) for m in re.finditer(r"(?m)^ *I seg +0 off ([0-9A-F])000 -> Seite ([0-9A-F]{2}) .*V=1", log)}
+    assert holen == {p: 0x10 + p for p in range(seiten)}, holen
+
+
+@gast
+def test_gast_block15(tmp_path):
+    """plan 71 C4: block 15 is memory of processes from its first page on, /dev/mem reads it and refuses the text in block 1.
+    Red with the kernel before."""
+    _need()
+    d = _kern(tmp_path, "em1024")
+    grenze = 0x0F00 + ((mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12) * 16
+    erg, aus, log = _lauf(tmp_path, os.path.join(d, "mutos_1216"),
+                          ["cc -O -o /tmp/ob ob.c >/tmp/cc.log 2>&1", "/tmp/ob %d >/tmp/out 2>&1" % grenze], ["cc.log", "out"],
+                          quellen={"ob.c": OBEN_C})
+    t = _ausgabe(erg)
+    assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
+    for zeile in ("block15 1", "devmem 1", "text refused -1", "top 2", "good 1"):
+        assert zeile in t, (zeile, t, log[-2000:])
 
 KVP_C = r"""/* argv[1] children in core at once, each with a pattern; the parent reads the export table, proc[] and the counters */
 long lseek();
@@ -236,12 +348,14 @@ def test_gast_prozesse(tmp_path):
     assert "children 10 good 10" in t, t
 
 
-def mapper_soll(seiten, upage=0xE0, teile=None, text=None):
-    """all 512 entries of context 0 (plan 68 M2) while the process with the u page `upage` runs (0xE0 = process 0); teile =
+def mapper_soll(seiten, upage=None, teile=None, text=None):
+    """all 512 entries of context 0 (plan 68 M2) while the process with the u page `upage` runs (None = process 0: the page behind the kernel text in block 1); teile =
     (daddr, dsize, saddr, ssize) of its pieces in clicks, text = (x_caddr, x_size, x_flag) of its shared text (plan 68 M3:
     read only; E810 below the data in both tables, E811 = XSEP alone in the instruction table), seiten = pages of the kernel
     text -> (I/D, segment, page) -> (physical page, V, W, X)"""
     soll = {}
+    if upage is None:
+        upage = 0x10 + seiten
     d, pd, s, ps = teile or (0, 0, 0, 0)
     pd, ps = pd >> 4, ps >> 4
     xc, pt, xflag = text or (0, 0, 0)
@@ -255,7 +369,7 @@ def mapper_soll(seiten, upage=0xE0, teile=None, text=None):
                 if g == 0 and i == "D":
                     e = (upage, 1, 1, 0) if p == 15 else (p, 1, 1, 0)       # plan 68 K0: system data 1:1, page F the u page
                 elif g == 0:
-                    e = (0xF0 + p, 1, 0, 0) if p < seiten else e           # kernel text
+                    e = (0x10 + p, 1, 0, 0) if p < seiten else e           # kernel text
                 elif g == 1 and i == "I" and sep:
                     e = ((xc >> 4) + p, 1, 0, 0) if p < pt else e          # separate instruction space: the text
                 elif g == 1 and p < db:

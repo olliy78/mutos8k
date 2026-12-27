@@ -37,6 +37,9 @@ extern char icode[];
 extern int szicode;
 extern struct inode *rootdir;
 extern char buffers[NBUF][512];	/* MUTOS: defined in the data module; V7: char buffers[NBUF][BSIZE+BSLOP] */
+#ifdef EM1024
+extern char etext[];	/* UCLICK0 */
+#endif
 
 /*
  * Initialization code.
@@ -65,7 +68,7 @@ main()
 	mapinit();	/* control of the probe: the same with one wrong entry */
 #endif
 #ifdef EM1024
-	mapinit();	/* plan 61: kernel text from segment 15, before anything uses the old text area */
+	mapinit();	/* plan 61: kernel text from block 1, before anything uses the old text area */
 #endif
 	startup();
 	/*

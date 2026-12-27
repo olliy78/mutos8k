@@ -176,6 +176,17 @@ def unten(ziel="em256", param_h=None):
     return res
 
 
+def uclick0(text):
+    """EM1024: click of the u page of process 0, behind the `text` bytes of kernel text in block 1 (param.h UCLICK0)."""
+    return param("TEXTCL", "em1024") + ((text + 0x0FFF) >> 12) * param("PGCL", "em1024")
+
+
+def block1_pruefen(text):
+    """EM1024 (plan 71 C4): kernel text and the u page of process 0 must fit into the 64 KB of block 1."""
+    if uclick0(text) + param("PGCL", "em1024") > 2 * param("TEXTCL", "em1024"):
+        raise ValueError("kernel text %04X and the u page of process 0 do not fit into block 1 (64 KB)" % text)
+
+
 def unten_pruefen(abs_s, text, ziel="em256"):
     """The addresses of abs.s are those of unten(), the last table ends at or before the end of the text (lk header)."""
     sym = abs_symbole(abs_s)
@@ -184,6 +195,7 @@ def unten_pruefen(abs_s, text, ziel="em256"):
         if any(n in sym for n in UNTEN):
             raise ValueError("abs.s of the EM256 has tables below the text")
         return
+    block1_pruefen(text)
     for n, a, _ in tab:
         if sym.get(n) != a:
             raise ValueError("%s is not at %04X in abs.s" % (n, a))

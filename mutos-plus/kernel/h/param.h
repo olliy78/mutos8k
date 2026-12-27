@@ -98,7 +98,8 @@
 #define	PGCL	16		/* clicks per mapper page */
 #define	PGUP(c)	(((c) + 15) & ~15)	/* clicks rounded up to whole pages */
 #define	UCLOFF	12		/* click of the u area inside the u page */
-#define	UCLICK0	0x0E00		/* u page of process 0: segment 14, page 0 (mapinit.s) */
+#define	TEXTCL	0x0100		/* click of the kernel text: physical block 1 (mapinit.s, plan 71 C4) */
+#define	UCLICK0	(TEXTCL + ((((unsigned)etext + 0x0FFF) >> 12) << 4))	/* u page of process 0: behind the text */
 #define	CMAPSIZ	120		/* entries of coremap, more than the holes 230 pages can have */
 #define	SMAPSIZ	60		/* entries of swapmap */
 #define	UWIN	0xD000

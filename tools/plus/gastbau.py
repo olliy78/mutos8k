@@ -112,8 +112,9 @@ VARIANTEN = {
 # in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
 # the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
 # Plan 68 M7c: text+data B406H without padding (computed from the measured B706H), chain 18 for pad 1570..1601.
+# Plan 71 C4: +34 B text (computed: B428H), chain 18 for pad 1536..1567.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1584", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1552", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -130,12 +131,16 @@ SLOT_VARIANTEN = ("uslbas", "uslbasx")
 # mk2 (objs2) and into OBJS
 _FUELL = ("\tld\t@r4,#%0000", "\tld\t@r4,#%7FEE")      # probe: "sc #%EE" into the old text instead of zeros (no tables there on em256)
 # plan 68 M1: the probes are built from the EM256 sources, which address the process segments directly: (D,0,F) stays physical
-# page F and segments 1..14 stay mapped 1:1 (the EM1024 kernel has the u page of process 0 and invalid entries there)
-_EINSZUEINS = (("\tld\tr6,#%E003\nmitext:", "mitext:"),
-    ("! segments 1..14 stay invalid until mresume !\n", "\tld\tr7,r0\n\tsll\tr7,#4\n\tadd\tr7,r1\n\tsll\tr7,#8\n\tinc\tr7,#3\n\tld\tr6,r7\n"))
+# page F and segments 1..15 stay mapped 1:1 (the EM1024 kernel has the u page of process 0 and invalid entries there)
+_EINSZUEINS = (("\tld\tr6,r9\n\tadd\tr6,#%0010\n\tsll\tr6,#8\n\tinc\tr6,#3\nmitext:", "mitext:"),
+    ("! segments 1..15 stay invalid until mresume !\n", "\tld\tr7,r0\n\tsll\tr7,#4\n\tadd\tr7,r1\n\tsll\tr7,#8\n\tinc\tr7,#3\n\tld\tr6,r7\n"))
+# plan 71 C4: the EM1024 kernel has its text in block 1.  The probes (EM256 sources: processes in the segments 1..3) keep it in
+# segment 15.
+_BLOCK15 = (("\tld\tr6,#%0100\t\t! text: block 1 !\n", "\tld\tr6,#%0F00\n"),
+    ("\tadd\tr7,#%0010\t\t! text: page of block 1 !\n", "\tadd\tr7,#%00F0\n"))
 MODULE_DAZU = {
-    "mapprobe": (MAPDIR, "mapinit", (_FUELL,) + _EINSZUEINS),
-    "mapbad": (MAPDIR, "mapinit", _EINSZUEINS + (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
+    "mapprobe": (MAPDIR, "mapinit", (_FUELL,) + _EINSZUEINS + _BLOCK15),
+    "mapbad": (MAPDIR, "mapinit", _EINSZUEINS + _BLOCK15 + (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
 }
 # Plan 68 M1: controls of the EM1024 kernel that need another line of its MMU module (probe/mapinit.s): {name: ((old, new), ...)}, only with
 # --ziel em1024.  seg2offen/winoffen: user mode reaches another segment; invpage: page 7 of the user segment stays invalid (a test setup, the

@@ -1,6 +1,6 @@
 """Plan 68 M1: the EM1024 kernel with the user always in segment 1 and the u page switched by the mapper (mutos-plus/doc/em1024.md).
 
-  host    the parameters (13 process segments, u pages in segment 14, window page), the code of the segment test (z8kdis)
+  host    the parameters (text in block 1, window page), the code of the segment test (z8kdis)
   guest   test_gast_wechsel       many processes, deep recursion, pipes and disk I/O keep u area and kernel stack; controls
                                   --var ufest (the u page is not switched)
           test_gast_tabelle       at several moments the table of context 0 follows the running process: (D,0,F) its u page,
@@ -33,14 +33,14 @@ from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_em1024 import EM, _kern, _lauf, mapper_soll, plus_c2  # noqa: E402,F401
 
 gast = pytest.mark.gast
-UCLICK0 = seg0karte.param("UCLICK0", "em1024")
+TEXTCL = seg0karte.param("TEXTCL", "em1024")
 
 
 # ---------------------------------------------------------------------------------------------------------------- host
 
 def test_parameter():
-    # plan 68 M2: no fixed process segments any more; the u page of process 0 stays in segment 14, page 0
-    assert (UCLICK0, seg0karte.param("PGCL", "em1024"), seg0karte.param("UWIN", "em1024")) == (0x0E00, 16, 0xD000)
+    # plan 68 M2: no fixed process segments any more; 71 C4: the text and the u page of process 0 in block 1
+    assert (TEXTCL, seg0karte.param("PGCL", "em1024"), seg0karte.param("UWIN", "em1024")) == (0x0100, 16, 0xD000)
     seg0karte.fenster_pruefen(0xD000)
     with pytest.raises(ValueError, match="window"):
         seg0karte.fenster_pruefen(0xD001)
@@ -379,8 +379,8 @@ mem()
 	lseek(fk, 0xFC1EL, 0);		/* a long constant: the int 0xFC1E is negative */
 	read(fk, (char *)&ptab, 2);
 	printf("mem upage %d\n", w == ptab);
-	lseek(fm, 0xF0000L, 0);
-	printf("mem seg15 %d\n", read(fm, (char *)&v, 2));
+	lseek(fm, 0x10000L, 0);		/* the kernel text, block 1 */
+	printf("mem text %d\n", read(fm, (char *)&v, 2));
 }
 
 main()
@@ -478,7 +478,7 @@ def test_gast_core_ptrace(tmp_path):
     assert "kern sig 3 core 128" in z and re.search(r"(?m)^kern cmask 17 dsize [0-9A-F]+$", t), t
     assert "kern data 7000 703F" in z and "kern stack 1" in z, t
     assert z[z.index("spur stop 127") + 1:][:5] == ["spur peek 1234", "spur peek 77", "spur usize 1", "spur exit 77", "mem seg 1 read 1234"], t
-    assert "mem write 4321" in z and "mem upage 1" in z and "mem seg15 -1" in z, t
+    assert "mem write 4321" in z and "mem upage 1" in z and "mem text -1" in z, t
 
 
 # ---------------------------------------------------------------------------------------------------------------- mapper table
@@ -548,7 +548,7 @@ def test_gast_tabelle(tmp_path, monkeypatch):
                   and not (k in (("D", 3, 0), ("D", 4, 0)) and tab[k][1:] == (1, 1, 0) and 16 <= tab[k][0] < 256)}
         assert not falsch, (i, upage, sorted(falsch.items())[:10])
         laufend.append(upage)
-    assert any(u != UCLICK0 >> 4 for u in laufend), laufend     # at least one snapshot with a user process running
+    assert any(u != (TEXTCL >> 4) + seiten for u in laufend), laufend     # at least one snapshot with a user process running
 
 
 def gastbau_textlaenge(lk):

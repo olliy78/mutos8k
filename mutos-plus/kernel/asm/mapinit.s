@@ -16,12 +16,13 @@ constant
 	LV	:= lval
 	L	:= label
 ! Plan 61: linked into the EM1024 kernel only (gastbau.py --ziel em1024); first call of main().  Copies the kernel text to !
-! segment 15, fills mapper context 0, switches MAPEN and PROTEN on and then CLEARS the old text in segment 0 (0400h..etext): the !
+! physical block 1 (plan 71 C4; before MAPEN that is logical segment 1), fills mapper context 0, switches MAPEN and PROTEN on and then CLEARS the old text in segment 0 (0400h..etext): the !
 ! tables below the end of the text (buffers, buffer headers, inodes; abs.s) start as zero like the BSS.  Nothing may use them !
 ! before.  Every start does all of this, a warm start too (the mapper keeps its contents over a reset).  Stops with a message !
 ! without an EM1024 with mapper.  The probe variants mapprobe/mapbad of gastbau.py fill a trap pattern instead of zeros. !
-! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in segment 15 (V); data entries 0..E of segment 0 = !
-! segment 0 1:1 (V W); data entry F = u page of process 0 (segment 14, page 0, V W); ALL OTHER entries invalid.  Segment 1 !
+! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in block 1, pages 10h.. (V); data entries 0..E of !
+! segment 0 = segment 0 1:1 (V W); data entry F = u page of process 0 (the page of block 1 behind the text, param.h UCLICK0; !
+! the build checks that text and this page fit into 64 KB), V W; ALL OTHER entries invalid.  Segment 1 !
 ! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page D !
 ! of segment 0 (data) is the window of uwin.  Needs a SEGSEL that maps the data cycles of the system too (plan 68 M0); !
 ! mapinit stops with a message when it does not. !
@@ -104,10 +105,10 @@ miok:
 	ldctl	r10,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-! copy the text; the rest of the last page in segment 15 gets the trap pattern, nothing may be fetched from there !
+! copy the text to block 1; the rest of the last page there gets the trap pattern, nothing may be fetched from there !
 	ld	r4,#%0000
 	ld	r5,#%0000
-	ld	r6,#%0F00
+	ld	r6,#%0100		! text: block 1 !
 	ld	r7,#%0000
 	ld	r2,r12
 	ldir	@r6,@r4,r2
@@ -136,18 +137,21 @@ mipage:
 	inc	r6,#3
 	cp	r1,#%000F
 	jr	ne,mitext
-! (D,0,F): u page of process 0 !
-	ld	r6,#%E003
+! (D,0,F): u page of process 0, page 10h + r9 !
+	ld	r6,r9
+	add	r6,#%0010
+	sll	r6,#8
+	inc	r6,#3
 mitext:
 	cp	r1,r9
 	jr	uge,miput
 	ld	r7,r1
-	add	r7,#%00F0
+	add	r7,#%0010		! text: page of block 1 !
 	sll	r7,#8
 	inc	r7,#1
 	jr	miput
 miuser:
-! segments 1..14 stay invalid until mresume !
+! segments 1..15 stay invalid until mresume !
 miput:
 	ld	r3,r1
 	sll	r3,#12
@@ -161,15 +165,16 @@ miput:
 	inc	r0,#1
 	cp	r0,#%0010
 	jr	ne,miseg
-! the stack of this start moves to the u page of process 0 (segment 14, page 0): copy page F, nothing is pushed from here !
+! the stack of this start moves to the u page of process 0 (behind the text in block 1): copy page F, nothing is pushed from here !
 ! to the end of MAPEN !
 	ld	r4,#%0000
 	ld	r5,#%F000
-	ld	r6,#%0E00
-	ld	r7,#%0000
+	ld	r6,#%0100		! stack: block 1, page r9 !
+	ld	r7,r9
+	sll	r7,#12
 	ld	r2,#%0800
 	ldir	@r6,@r4,r2
-! MAPEN and PROTEN: the next instruction already comes from segment 15 !
+! MAPEN and PROTEN: the next instruction already comes from block 1 !
 	ld	r0,#%0050
 	WV	%3B07;WV %0000
 ! does SEGSEL map the data cycles of the system?  Segment 3 = page D of segment 0: a write there must show at 0D000H !

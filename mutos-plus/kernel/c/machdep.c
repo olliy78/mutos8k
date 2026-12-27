@@ -58,21 +58,17 @@ startup()
 	register char t;	/* char: the kernel loads t into r3 before the compare with the fubyte() result */
 #else
 	register i;
-	int textpg;
-	extern char etext[];
+	extern char etext[];	/* UCLICK0 */
 #endif
 
 	mchinit();
 #ifdef EM1024
 	/*
-	 * plan 68 M2: all 4 KB pages of segments 1..15 except the u page of process 0 and the kernel text in segment 15
-	 * go into coremap (clicks).  The mapper words of process 0 are zero.
+	 * plan 68 M2: all 4 KB pages of segments 1..15 behind the kernel text and the u page of process 0, which lie at
+	 * the start of block 1 (plan 71 C4), go into coremap (clicks).  The mapper words of process 0 are zero.
 	 */
-	textpg = ((unsigned)etext + 0x0FFF) >> 12;
 	clearseg(UCLICK0);
-	for (c = 0x100; c < 0x1000; c += PGCL) {
-		if (c == UCLICK0 || (c >= 0x0F00 && ((c >> 4) & 15) < textpg))
-			continue;
+	for (c = UCLICK0 + PGCL; c < 0x1000; c += PGCL) {
 		for (i = 0; i < PGCL; i++)
 			clearseg(c + i);
 		maxmem += PGCL;

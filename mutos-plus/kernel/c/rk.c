@@ -83,8 +83,8 @@ extern char rkmnt[8];			/* plan 57 F4: block device opens (mount, root) per unit
  */
 #ifdef EM1024
 /*
- * plan 68 M1: a byte of physical memory (/dev/mem) through the copy window, segment 3.  The pages of the kernel text in
- * segment 15 are not reachable; segments above 15 do not exist.  Called at spl7 (the window must stay until the access
+ * plan 68 M1: a byte of physical memory (/dev/mem) through the copy window, segment 3.  The pages of the kernel text at
+ * the start of block 1 are not reachable; segments above 15 do not exist.  Called at spl7 (the window must stay until the access
  * is done).
  */
 extern char etext[];
@@ -93,9 +93,9 @@ extern char etext[];
 physok(bn, on)
 unsigned bn, on;
 {
-	if (bn < 15)
-		return (1);
-	return (bn == 15 && (on >> 12) >= (((unsigned)etext + 0x0FFF) >> 12));
+	if (bn == 1)
+		return ((on >> 12) >= (((unsigned)etext + 0x0FFF) >> 12));
+	return (bn < 16);
 }
 
 physrd(bn, on)
