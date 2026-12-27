@@ -52,6 +52,8 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 **Plan 68 ist umgesetzt (K0 bis M7, 2026-12-26)**, M6 entfaellt nach Messung: Speicher in Seiten, geteilter und getrennter Text, Overlays, `ex`/`vi`, `csh`, `hack`, neun Grundprogramme als `E810`
 (`plan/68_prozessspeicher.md` §11, `em1024.md` §11 bis §24).  Kernel: Tabelle in §1.  Offen aus Plan 68: FM-Fassungen von `m1erg1`..`m1erg4` im Gast, echte Hardware.
 
+**Plan 71 B erledigt (2026-12-27):** FM-Disketten, `as`/`ld`-Fehler, Signalmeldung in `cc`, `sigret`/`ptrace` im EM256 (Kernel `plus-p8`).  Offen aus Plan 68 damit nur die echte Hardware.
+
 1. Zuerst `sleep`/`longjmp` der libc (§3), dann **Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
    **Behoben in Plan 71 A2** (`abweichungen.md`); betroffen waren `ls`, `adb`, `uucico`, `hack`, sie werden in A3 neu gebaut.  Stand davor:
    Ebenfalls danach, eigenes Paket **`c1`-Fehler**: ein Funktionsergebnis als Faktor oder Dividend (`f(x) * 3`, `v * f(x)`, `f(x) % n`, `c *= f()`, `c /= f()`) wird aus dem falschen

@@ -9,6 +9,10 @@ section 5.1: an E811 or E831 program is only on an m1erg disk or below /m1.
          installed as its LIESMICH says    (d) hard disk with the supplements: vi and hack from /m1/bin, csh, cc -O on the EM1024 kernel
 Guest tests need the emulator with the mapper, $K1520_E831_KERNEL (EM1024), $K1520_PLUS_KERNEL (EM256, for b) and the
 finished programs ($MUTOS_EM1024_BIN, default mutos-plus/arbeit/em1024).
+
+Plan 71 B, the FM images (MF3200, 8"): test_gast_fm_* boot the 3-drive CP/A variant (plan 58, A: = 8" FM, B:, C: = K5601),
+root on B:, /tmp or /usr on C:, the FM disk of the test in A: (/dev/rk1) -- m1erg1 (vi, view, csh), m1erg2 with m1erg3
+(hack, the game directory is changed in the drive), m1erg4 (c2 and sh of the disk, cc -O).
 """
 import glob
 import gzip
@@ -161,6 +165,28 @@ def test_scheiben_inhalt():
     for n, lizenz in (("1", "lib/ex.lizenz"), ("1", "lib/csh.lizenz"), ("2", "lib/hack.lizenz"), ("3", "hack.lizenz")):
         assert lizenz in [p for p, _, _ in teile[n]]
     assert b"Stichting Centrum" in dict((p, b) for p, b, _ in teile["2"])["lib/hack.lizenz"]
+
+
+def test_fm_abbilder_sind_fm(tmp_path):
+    """plan 71 B: the MF3200 images are recorded in FM (m1erg1 with its hard links was written back as MFM), MFM ones in MFM;
+    the hard links are there"""
+    if cpa.fehlt(True):
+        pytest.skip("emulator or CP/M tool chain missing")
+    import bau_aus_archiv
+    n_gebaut = []
+    for n in M1.SCHEIBEN:
+        try:
+            pfade_ = M1.bauen(n, str(tmp_path), ausgabe=lambda *a: None)
+        except M1.Fehler:
+            continue            # the E831 programs are not built (arbeit/em1024)
+        fm, mfm = pfade_
+        assert "fm_ss77_26x128" in bau_aus_archiv.disktool("info", fm), n
+        assert "fm_ss77_26x128" not in bau_aus_archiv.disktool("info", mfm), n
+        if n == "1":
+            assert "bin/vi\n" in bau_aus_archiv.disktool("ls", fm)
+        n_gebaut.append(n)
+    if "1" not in n_gebaut:
+        pytest.skip("needs the E831 programs of m1erg1 (tools/userspace/ovbau.py)")
 
 
 def test_gebaute_abbilder(tmp_path):
@@ -356,3 +382,116 @@ def test_gast_platte(tmp_path):
     assert fs.data(baum["/tmp/f.txt"]) == b"hallo platte\n" and fs.data(baum["/tmp/c.out"]) == b"n=42\n"
     assert any("---" in z for z in schirme[6][1:22]), _text(schirme[6])
     os.remove(bild)
+
+
+# ---------------------------------------------------------------------------------------------------- guest, FM (plan 71 B)
+
+def _fm(tmp_path, n):
+    pfad = M1.bauen(n, str(tmp_path / "scheiben"), laufwerke=("mf3200",), ausgabe=lambda *a: None)[0]
+    assert pfad.endswith("_fm.hfe")
+    return pfad
+
+
+def _sitzung_fm(arbeit, kernel, scheibe, schritte, c_dateien=None, c_usr=False, c_ausfuehrbar=()):
+    """3-drive variant: A: = the FM disk `scheibe` (/dev/rk1), B: = root, C: = empty disk (/dev/rk0) or the usr disk
+    (c_usr) with `c_dateien`.  schritte as _sitzung; a step (None, line) is a debugger line.  -> (screens, log)."""
+    import cpa_acht
+    import cpa_disk
+    import cpa_lauf
+    import gast_as
+    import gastlauf
+    os.makedirs(arbeit)
+    boot = cpa_disk.bootdiskette(arbeit, kernel=kernel, com=cpa_acht.konfig_com((2, 0, 1, 3)), variante="acht")
+    shutil.copyfile(gast_as.disk(gast_as.PLATTEN["root.hfe"]), os.path.join(arbeit, "root.hfe"))
+    c = os.path.join(arbeit, "c.hfe")
+    if c_usr:
+        shutil.copyfile(gast_as.disk(gast_as.PLATTEN["usr.hfe"]), c)
+    else:
+        gastlauf._create(c, 100)
+    for n, b in (c_dateien or {}).items():
+        with open(os.path.join(arbeit, n), "wb") as f:
+            f.write(b)
+        gastlauf._put(c, [os.path.join(arbeit, n)])
+        if n in c_ausfuehrbar:
+            gast_as._lauf([gast_as.disktool(), "attr", c, n, "--mode", "0755"])
+    fm = os.path.join(arbeit, "fm.hfe")
+    shutil.copyfile(scheibe, fm)
+    zeilen = ['gscreen "A>" 300000000', "keys M8KBOOT\\r", 'gscreen "ready (r)" 600000000', "eject A", "mount A " + fm,
+              "eject B", "mount B " + os.path.join(arbeit, "root.hfe"), "eject C", "mount C " + c, "keys r",
+              'gscreen "login:" 600000000', "g 3000000", "keys root\\r", "g 100000000"]
+    for tasten, muster in schritte:
+        zeilen += [muster] if tasten is None else _schritte_zeilen([(tasten, muster)])
+    zeilen += ["keys sync;sync\\r", "g 200000000", "q"]
+    skf = os.path.join(arbeit, "lauf.dbg")
+    with open(skf, "w") as f:
+        f.write("\n".join(zeilen) + "\n")
+    b0 = cpa.diskette(arbeit, "b0.hfe", cpa.GIDE_SYS)       # only attached at the start (replaced after the loader)
+    c0 = cpa.diskette(arbeit, "c0.hfe", cpa.GIDE_SYS)
+    bild = os.path.join(arbeit, "platte.img.gz")
+    shutil.copyfile(cpa.GIDE_PLATTE, bild)
+    log = os.path.join(arbeit, "lauf.log")
+    cmd = [emu.binary("k1520dbg"), "--em", "em1024+mapper", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", bild,
+           "--laufwerke", cpa_disk.LAUFWERKE_8Z, boot, "-b", b0, "-c", c0, "-x", skf]
+    with open(log, "w") as lf:
+        haenger = cpa_lauf.lauf_ueberwacht(cmd, lf, log, 3600)
+    with open(log, errors="replace") as f:
+        text = f.read()
+    assert not haenger, (haenger, cpa.schirm(text))
+    os.remove(bild)
+    n = len([1 for t, _ in schritte if t is not None])
+    return cpa.schirme(text)[-n:], fm
+
+
+@gast
+def test_gast_fm_m1erg1(tmp_path):
+    kernel = _braucht("K1520_E831_KERNEL")
+    skript = b"set a=(eins zwei drei)\n@ n = 6 * 7\necho $#a $a[2] n=$n >c.out\n"
+    schritte = [
+        ("/etc/mount /dev/rk1 /usr;/etc/mount /dev/rk0 /tmp;cd /tmp;cat /usr/etc/profile\\r", "export M1"),
+        ("M1=/usr;. /usr/etc/profile;vi f.txt\\r", "New file"),
+        ("ihallo aus vi\\e:wq\\r", "characters"),
+        ("view f.txt\\r", "Read only"),
+        (":q\\r", "# "),
+        ("csh t.csh;cat c.out f.txt\\r", "n=42"),
+    ]
+    schirme, _ = _sitzung_fm(str(tmp_path / "a"), kernel, _fm(tmp_path, "1"), schritte, {"t.csh": skript})
+    assert "3 zwei n=42" in _text(schirme[-1]) and "hallo aus vi" in _text(schirme[-1]), _text(schirme[-1])
+
+
+@gast
+def test_gast_fm_m1erg2_3_hack(tmp_path):
+    kernel = _braucht("K1520_E831_KERNEL")
+    zwei, drei = _fm(tmp_path, "2"), _fm(tmp_path, "3")
+    schritte = [
+        # the root disk has no cp/echo: `cat >` onto the prepared (executable) file on the /tmp disk
+        ("/etc/mount /dev/rk0 /tmp;/etc/mount /dev/rk1 /mnt;cat /mnt/bin/hack >/tmp/hack;cat /mnt/etc/termcap >/tmp/termcap;"
+         "sync;/etc/umount /dev/rk1;cat /tmp/marke\\r", "FREIGEGEBEN"),
+        (None, "eject A"),
+        (None, "mount A " + drei),
+        ("/etc/mount /dev/rk1 /mnt;HACKDIR=/mnt;TERM=console;TERMCAP=/tmp/termcap;export HACKDIR TERM TERMCAP;/tmp/hack\\r",
+         "experienced"),
+        ("y", "what kind of character"),
+        ("t", "welcome to hack"),
+        (" Qy", "points"),
+    ]
+    schirme, _ = _sitzung_fm(str(tmp_path / "c"), kernel, zwei, schritte, {"hack": b"", "marke": b"FREIGEGEBEN\n"},
+                             c_ausfuehrbar=("hack",))
+    karte = schirme[3]
+    assert any("---" in z for z in karte[1:22]) and any("|" in z for z in karte[1:22]), _text(karte)
+    assert "Level 1" in _text(karte[22:]), _text(karte)
+
+
+@gast
+def test_gast_fm_m1erg4(tmp_path):
+    kernel = _braucht("K1520_E831_KERNEL")
+    c = b'main()\n{\n\tint i, s;\n\tfor (s = 0, i = 1; i <= 100; i++)\n\t\ts += i;\n\tprintf("sum=%d\\n", s);\n}\n'
+    schritte = [       # the steps of LIESMICH, as test_gast_m1erg4; /tmp is on the root disk here
+        ("/etc/mount /dev/rk0 /usr;/etc/mount /dev/rk1 /mnt;cat /mnt/LIESMICH\\r", "Text file busy"),
+        ("cat /mnt/lib/c2 >/usr/lib/c2\\r", "# "),
+        ("cat /mnt/bin/sh >/bin/sh;sync;ls -l /bin/sh\\r", "22062"),
+        ("/bin/sh\\r", "# "),
+        ("cd /tmp;PATH=/bin:/usr/bin:.;cc -O -o p /usr/p.c && p\\r", "sum=5050"),
+    ]
+    schirme, _ = _sitzung_fm(str(tmp_path / "e"), kernel, _fm(tmp_path, "4"), schritte, {"p.c": c}, c_usr=True)
+    assert not any(w in _text(s) for s in schirme for w in ("No space", "Fatal error")), _text(schirme[-1])
+    assert "sum=5050" in _text(schirme[-1])

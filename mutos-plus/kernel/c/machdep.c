@@ -234,9 +234,18 @@ sigret()
 #else
 
 	sp = u.u_ar0[8];
+#ifdef PLUSCFG
+	/*
+	 * plan 71 B: as the EM1024 kernel, only the condition flags and the PC offset come from the user stack; the PC
+	 * segment of the trap frame stays
+	 */
+	u.u_ar0[12] = fuword(sp+6) & ~1;
+	u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (fuword(sp+2) & FCWFLAG);
+#else
 	u.u_ar0[12] = fuword(sp+6);
 	u.u_ar0[11] = fuword(sp+4);
 	u.u_ar0[10] = fuword(sp+2);
+#endif
 	u.u_ar0[8] = sp + 8;
 #endif
 }

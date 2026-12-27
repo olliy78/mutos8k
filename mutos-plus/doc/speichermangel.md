@@ -40,7 +40,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | c1 | `mutos-plus/userspace/c1/c12.c:973` | `sbrk` | ja | `error("Out of space-- c1")`, `exit(1)` |
 | c2 | `mutos-plus/userspace/c2/c20.c:713` | `sbrk` | nein | `sbrk(2)` am Anfang, Ergebnis ungeprueft; Fehlschlag nur bei vollem Speicher vor main (praktisch ausgeschlossen) |
 | c2 | `mutos-plus/userspace/c2/c21.c:777` | `sbrk` | ja | `C Optimizer: out of space` auf stderr, `exit(1)` (bekannt: Halde 61K bei as_code, compilerprofile.md) |
-| cc | `mutos-plus/userspace/cc/cc.c:424` | `malloc` | ja | `error("no space for file names")`, `dexit()` |
+| cc | `mutos-plus/userspace/cc/cc.c:428` | `malloc` | ja | `error("no space for file names")`, `dexit()` |
 | dcheck | `mutos8000/userspace/dcheck/dcheck.c:91` | `malloc` | ja | `Not enough core`, `exit(04)` |
 | dd | `mutos-plus/userspace/dd/dd.c:265` | `sbrk` | ja (spaeter) | Pruefung nach Zeile 270 auf -1: Meldung `not enough memory`, **`exit(1)`** (Schritt 3; V7: `exit(0)`) |
 | dd | `mutos-plus/userspace/dd/dd.c:269` | `sbrk` | ja (spaeter) | wie Zeile 265; bei `-1` fuer `ibuf` wird `obuf = sbrk(obs)` noch gerufen |

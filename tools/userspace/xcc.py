@@ -43,9 +43,9 @@ def tokcheck(update=False):
         open(mdf, "w").write("%s  cc.c\n" % tokmd5(txt))
     soll = open(mdf).read().split()[0]
     txt = open(os.path.join(CCDIR, "cc.c"), encoding="latin-1").read()
-    ist = tokmd5(txt)
+    ist = tokmd5(txt, ("CC_UNFIXED",))     # plus fixes of cc.c are switched off; no effect on mutos8000
     print("cc.c %s %s" % (ist, "OK" if ist == soll else "DIFFERS (expected %s)" % soll))
-    anders = tokmd5(txt, ("XCC",)) != ist
+    anders = tokmd5(txt, ("CC_UNFIXED", "XCC")) != ist
     print("with -DXCC the tokens %s" % ("differ (expected)" if anders else "are equal (XCC code missing?)"))
     return 0 if ist == soll and anders else 1
 

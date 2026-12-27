@@ -134,3 +134,11 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * `adb` fuellt Spalten jetzt richtig (A2); seine Probe gegen das Original weicht nur in Leerraeumen ab.
 * Die usr-Diskette ist voll: fuer die neue `libc.a` und `c1` muss `/usr/lib/mcrt0.o` weichen (`bauangaben_v7erg5.yaml`).
 * Kernel beider Ziele mit der neuen Kette bytegleich zum bisherigen Stand.  Test: `tests/test_plus_a3.py`.
+
+## Reste aus Plan 68 (Plan 71 B, 2026-12-27)
+
+* `as`: Laenge der Speicherform von `ldm` in Pass 0 berichtigt (vorher `ld: internal error: symbol not found`).  `mutos8000/` hat den Fehler wie das Original.
+* `cc`: nennt Signalnummer und Core-Dump eines abgebrochenen Durchgangs (Schalter `CC_UNFIXED` fuer `xcc.py tokcheck`).
+* EM256-Kernel ab `plus-p8` (sha256 `c0dcffcd...`): `sigret` und `ptrace` wie auf der EM1024, kein Weg mehr in den Systembetrieb.  EM1024-Kernel unveraendert.
+* `m1erg1` wird wieder als FM geschrieben (`bau_m1erg.py`).
+* Pruefstand: kregress Stufe 2 gegen `plus-p8` 73 Tests, eine Abweichung im Vergleicher (`b6`, Sekundenziffer), behoben; danach nur Gruppe `s1` wiederholt (27, keine Abweichung).

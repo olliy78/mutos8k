@@ -529,6 +529,8 @@ def bewerten_test(t, referenz, erg, lage=False):
     if not os.path.isfile(p):
         return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)] + regel, ""
     soll = open(p, encoding="latin-1").read()
+    if "sekunde" in t["normal"]:                 # the reference holds the seconds of the recorded run (b6): mask them like the output
+        soll = _sekunde(soll)
     if "pstat_p" in t["normal"]:                   # the reference holds the raw TI (p_time) of the recorded run: mask it like the actual output
         soll = _pstat_p_zeit(soll.rstrip("\n")) + "\n"
     if lage and "pstat_p" in t["normal"]:          # the expected output is compared under the same extra masks (_pstat_p_lage)
