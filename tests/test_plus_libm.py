@@ -35,7 +35,8 @@ def test_libm_quellen_sind_die_v7_quellen():
     assert sorted(f[:-2] for f in os.listdir(V7LIBM) if f.endswith(".c")) == sorted(L.LIBM)
     assert "1.7e308" in (LIBMDIR / "math.h").read_text() and "LOGHUGE 709" in (LIBMDIR / "math.h").read_text()
     for f in os.listdir(LIBMDIR):
-        assert (LIBMDIR / f).read_bytes().isascii(), f
+        if (LIBMDIR / f).is_file():          # fertig/ holds the delivered libm.a (plan 71 A3)
+            assert (LIBMDIR / f).read_bytes().isascii(), f
 
 
 def test_libm_namen_sind_acht_zeichen_eindeutig():

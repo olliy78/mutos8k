@@ -52,6 +52,8 @@ def usr_bild(arbeit, c1=None, libc=None):
         os.makedirs(os.path.dirname(os.path.join(d, pf)), exist_ok=True)
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel, pf], check=True, capture_output=True)
+    if libc:        # plan 71 A3: the new libc.a and c1 need the 2 blocks of the profiling start file (nothing here profiles)
+        subprocess.run([dt, "rm", ziel, "lib/mcrt0.o"], capture_output=True)
     if dateien:
         subprocess.run([dt, "put", ziel, d], check=True, capture_output=True)
         for pf in dateien:

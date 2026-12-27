@@ -22,7 +22,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 |---|---|---|---|
 | A1 | libc: `setjmp`/`longjmp`, `sleep`, `times`/`EFAULT` | SP und Register nach Ruecksprung, `sleep` unter Signalen, mit und ohne Overlays | **erledigt 2026-12-27** (`test_plus_libc_a1.py`, beide Kernel); wirkt erst nach dem Neubinden in A3 |
 | A2 | `c1`: Funktionsergebnis als Faktor/Dividend | Testprogramm aller Formen; betroffene Programme im Codevergleich | **erledigt 2026-12-27** (`test_plus_c1call.py`); neu zu bauen in A3: `c1`, `ls`, `adb`, `uucico`, `hack` |
-| A3 | Plan 53 B3-B6: `libc.a`, `c1`, `libm`, einmal neu binden | Plan 53; Fixpunkt | offen |
+| A3 | Plan 53 B3-B6: `libc.a`, `c1`, `libm`, einmal neu binden | Plan 53; Fixpunkt | **erledigt 2026-12-27** (`test_plus_a3.py`; Kernel beider Ziele bytegleich).  Aus Plan 53 offen: B2a Schritt 3, B3, B4, B5, Rest von B6.  `--diskette`-Vergleichsbau am Ende von Block A: entfaellt, Kernel unveraendert |
 | B | Reste Plan 68: FM-Fassungen `m1erg*`; `ld` `internal error`; `cc` nennt das Signal; `sigret`/`ptrace` im EM256 | je ein Test | offen |
 | C1 | Plan 70 P1: 8 MHz | kregress Stufe 2 beider Kernel mit `--em-mhz 8` | offen |
 | C2 | Plan 70 §3: Emulator, Karte `EM` mit 4 MB | Geraetetests in `a5120emu`, Vergleich mit dem Netzmodell | offen |

@@ -125,3 +125,12 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * `c10.c` (`intmul`, Schalter `C1_NO_CALLFIX` fuer die Gegenprobe), `table.s` `cr72`/`cr74` (ohne Schalter), `table_z8k.s`.
 * Betroffen waren `ls`, `adb`, `uucico`, `hack`; der Kernel nicht (Codevergleich, 0 geaenderte Module).
 * Test: `tests/test_plus_c1call.py`.  Werkzeug: `tools/plus/c1vergleich.py`.
+
+## Ausgelieferte Bibliotheken und Programme (Plan 71 A3, 2026-12-27)
+
+* `libc.a` (A1, `sbrk`, `nlist` mit E810/E831, `modf`/`frexp`/`ldexp`, `ecvt`/`gcvt`), `libm.a` und `c1` (A2) baut `tools/plus/libcbau.py`; eingecheckt, auf Platte und `v7erg5`.
+* Betroffene Programme neu gebunden (Platte, `v7erg6`, Ergaenzungen, E810; `tools/plus/neubind.py`).
+* Die Gleitkommaglieder der `libc.a` verweisen nicht mehr auf `fltused` (sonst band `scanf` ohne Gleitkomma nicht).
+* `adb` fuellt Spalten jetzt richtig (A2); seine Probe gegen das Original weicht nur in Leerraeumen ab.
+* Die usr-Diskette ist voll: fuer die neue `libc.a` und `c1` muss `/usr/lib/mcrt0.o` weichen (`bauangaben_v7erg5.yaml`).
+* Kernel beider Ziele mit der neuen Kette bytegleich zum bisherigen Stand.  Test: `tests/test_plus_a3.py`.

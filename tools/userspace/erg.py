@@ -52,6 +52,11 @@ LIBDATEIEN = {
     "lib.b": "bc/lib.b",                # V7 usr/lib/lib.b (copy from original/hippe-v7/usr/lib/lib.b, not in original/unix-v7)
     "diffh": ("bin", "diffh"),
     "libl.a": None,
+    "libc.a": ("fertig", "libc"),       # plan 71 A3 (v7erg5): the delivered library chain, tools/plus/libcbau.py
+    "libm.a": ("fertig", "libm"),
+    "c1": ("fertig", "c1"),
+    "cpp": ("neubind", "cpp"),
+    "math.h": ("plus", "userspace/libm/math.h"),
     "gkermit.gpl": "gkermit/COPYING",   # licence of bin/gkermit (GPL), goes with the binary (plan 65 L5)
 }
 LIBL_QUELLEN = ("main.c", "yywrap.c", "yyless.c", "reject.c")      # V7 lex/lib (allprint.c only with LEXDEBUG)
@@ -320,6 +325,15 @@ def libl_bauen(neu=False):
 def libdatei(l):
     """Content of /v7/lib/<l>."""
     q = LIBDATEIEN[l]
+    if isinstance(q, tuple) and q[0] != "bin":
+        sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+        if q[0] == "neubind":
+            import neubind
+            return neubind.lesen(q[1])
+        if q[0] == "fertig":
+            import libcbau
+            return open(libcbau.fertig_pfad(q[1]), "rb").read()
+        return open(pfade.ort(q[1], system="plus"), "rb").read()
     if l == "libl.a":
         return open(libl_bauen(), "rb").read()
     if isinstance(q, tuple):
@@ -335,9 +349,38 @@ def bau_vorbereiten(name):
     return dict(name=name, text=q, kopf=koepfe, flags=konfig(name)["flags"]), quellhash(name), werkzeug_hash()
 
 
+_PLUS_USR = []
+
+
+def _plus_usr(ordner):
+    """plan 71 A3: under mutos-plus the programs are built with the delivered libc.a and c1 (the hard disk image carries
+    them already; on floppies they go onto a copy of the usr disk)."""
+    if pfade.system() != "plus" or _PLUS_USR:
+        return
+    sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+    import basisbau
+    import libcbau
+    os.makedirs(ordner, exist_ok=True)
+    usr = os.path.join(ordner, "usr_plus.hfe")
+    basisbau.usr_mit_c2(usr, None, libcbau.fertig_pfad("libc"), {"lib/c1": libcbau.fertig_pfad("c1")})
+    basisbau.umleiten(usr)
+    _PLUS_USR.append(usr)
+
+
+def _libc_zeile():
+    """third line of a .quelle under mutos-plus: the libc.a the program was linked with"""
+    if pfade.system() != "plus":
+        return ""
+    sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+    import neubind
+    return "libc %s\n" % neubind.libc_summe()
+
+
 def bau(name, parallel=4, hd=False):
     """Guest build; writes work/bau/NAME.bin and NAME.err.  Returns (ok, messages).  hd: on the hard disk (plan 67 H4)."""
     a, soll, wz = bau_vorbereiten(name)
+    if not hd:
+        _plus_usr(os.path.join(pfad(name, "work"), "usr"))
     erg = U.gast_bauen(os.path.join(pfad(name, "work"), "bau"), {name: a["text"]}, a["kopf"], flags=a["flags"], parallel=parallel, hd=hd)
     return bau_abschliessen(name, erg[name], soll, wz)
 
@@ -364,7 +407,7 @@ def bau_abschliessen(name, r, soll, wz):
         with open(pb, "wb") as f:
             f.write(r["bin"])
         with open(pq, "w") as f:      # hashes of the sources and tool chain this binary was built from (ablegen checks them)
-            f.write(_quelle_text(soll, wz))
+            f.write(_quelle_text(soll, wz) + _libc_zeile())
     with open(os.path.join(ar, "bau", name + ".err"), "w") as f:
         f.write(r["err"])
     if r["err"].strip():

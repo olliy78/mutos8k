@@ -1,0 +1,7 @@
+# Bauangaben der Diskette v7erg6 (Plan 71 A3: mit der neuen libc.a gebundene MUTOS-Programme; Mountpunkt /v7 mit bin/).
+# Einrichten im Gast: sh, login, rm, date nach /bin, init nach /etc, ed nach /usr/bin bzw. /mnt/bin, adb und tar statt der der bin-Diskette.
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 32
+bloecke: 494
+neubind: sh init login rm ed date adb tar

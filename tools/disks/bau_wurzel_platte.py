@@ -59,8 +59,10 @@ ISIZE = 642             # first data block: boot, super block, 640 blocks = 5120
 NICFREE = 50
 MTIME = 536457600       # 1987-01-01
 QUELLEN = ("root", "cmd", "usr", "nroff")       # a5120_mutos8000_<name>_mfm.hfe
-NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs",           # changed programs of mutos-plus, built in the guest
+NEU = {"ncheck": "etc/ncheck", "mkfs": "etc/mkfs",           # changed programs of mutos-plus, built in the guest
        "ps": "bin/ps", "pstat": "bin/pstat"}                                     # plan 61; checked in (pipeline.FERTIG)
+# plan 71 A3: the delivered library chain (checked in, tools/plus/libcbau.py): path on the image -> (component, mode)
+KETTE = {"usr/lib/libc.a": ("libc", 0o644), "usr/lib/libm.a": ("libm", 0o644), "usr/lib/c1": ("c1", 0o755)}
 IFDIR, IFREG, IFCHR, IFBLK = 0o040000, 0o100000, 0o020000, 0o060000
 SKIP = 77
 # the disk root mounts no floppy; /etc/mtab starts empty at every boot, /usr2 (unit 5) is mounted when it is there
@@ -350,7 +352,7 @@ def fuellen(fs, neu, ausgabe=print):
     import bau_v7erg
     fs.mkdir("v7")
     n = 0
-    for nr in bau_v7erg.SCHEIBEN:
+    for nr in bau_v7erg.SCHEIBEN[:4]:               # v7erg5/6 = liefern(): the files are at their places on this image
         for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr), userbin=False):
             fs.mkdir("v7/" + os.path.dirname(pfad))
             fs.datei("v7/" + pfad, daten, mode)
@@ -359,6 +361,7 @@ def fuellen(fs, neu, ausgabe=print):
     for name, ziel in NEU.items():
         if name in neu:                                     # else the original of the MUTOS disks stays
             fs.datei(ziel, neu[name], 0o755, 0, 1)
+    liefern(fs)
     with open(pfade.ort("userspace", "ergaenzung", "fsck", "fertig", "fsck.bin"), "rb") as f:
         fs.datei("etc/fsck", f.read(), 0o755, 0, 1)
     # device nodes of the hard disk units; /dev/swap is the root unit (ps reads swapped processes through it)
@@ -370,6 +373,21 @@ def fuellen(fs, neu, ausgabe=print):
     fs.datei("etc/checklist", CHECKLIST, 0o644, 0, 1)
     fs.datei("etc/mtab", bytes(256), 0o664, 0, 1)
     fs.datei(".profile", PROFILE, 0o644, 0, 1)
+
+
+def liefern(fs):
+    """plan 71 A3: libc.a, libm.a, c1, math.h and the programs linked again with that libc.a (all checked in)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "plus"))
+    import libcbau
+    import neubind
+    for ziel, (teil, mode) in KETTE.items():
+        with open(libcbau.fertig_pfad(teil), "rb") as f:
+            fs.datei(ziel, f.read(), mode, 0, 1)
+    with open(pfade.ort("userspace", "libm", "math.h"), "rb") as f:
+        fs.datei("usr/include/math.h", f.read(), 0o644, 0, 1)
+    for name, ziel in neubind.NEUBIND.items():
+        if ziel:
+            fs.datei(ziel, neubind.lesen(name), 0o755, 0, 1)
 
 
 def start_com(com, lw_root, lw_usr2):

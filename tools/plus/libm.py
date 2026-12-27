@@ -75,6 +75,26 @@ def archiv_schreiben(objekte, reihe):
     return O.Archiv(ms).schreiben()
 
 
+def ohne_fltused(obj):
+    """object bytes without the `X fltused` reference c1 emits for floating point code.  The five float members of libc.a
+    stand behind fltpr.o: with it, a program without floating point that reaches them (scanf -> atof -> ldexp) does not link
+    (`Undefined: fltused`, plan 71 A3).  Programs that do use floating point refer to fltused themselves."""
+    o = O.Objekt.lesen(obj)
+    weg = [i for i, s in enumerate(o.syms) if s.name == b"fltused"]
+    if not weg:
+        return obj
+    k = weg[0]
+    for liste in (o.rtext, o.rdata):
+        for j, w in enumerate(liste):
+            if (w >> 1) & 7 == O.R_EXT:
+                if w >> 4 == k:
+                    raise ValueError("fltused is referenced by the code")
+                if w >> 4 > k:
+                    liste[j] = w - 16
+    del o.syms[k]
+    return o.schreiben()
+
+
 def libc_ersetzen(archiv, neu):
     """libc archive with the members {name.o: bytes} replaced in place (order, headers kept)"""
     ar = O.Archiv.lesen(archiv)
@@ -127,7 +147,7 @@ def cmd_bauen(a):
     folge = ordnung(objs)
     open(os.path.join(arbeit, "libm.a"), "wb").write(archiv_schreiben(objs, folge))
     base = open(F.LIBC_FFLTPR, "rb").read()
-    neu = libc_ersetzen(base, cobjs)
+    neu = libc_ersetzen(base, {n: ohne_fltused(b) for n, b in cobjs.items()})
     open(os.path.join(arbeit, "libc_u6.a"), "wb").write(neu)
     print("libm.a: %d members %s, %d B; libc_u6.a %d B (base %d B); %s" % (len(folge), " ".join(folge), os.path.getsize(os.path.join(arbeit, "libm.a")), len(neu), len(base),
                                                                        ", ".join("%s %d B" % (k, len(v)) for k, v in sorted(cobjs.items()))))

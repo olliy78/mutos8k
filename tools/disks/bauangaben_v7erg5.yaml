@@ -1,0 +1,9 @@
+# Bauangaben der Diskette v7erg5 (Plan 71 A3: neue libc.a, libm.a, c1, cpp; Mountpunkt /v7 mit lib/).  Gebaut von bau_v7erg.py.
+# Einrichten im Gast (/usr beschreibbar): auf der usr-Diskette zuerst rm /usr/lib/mcrt0.o (sonst fehlen 2 Bloecke; nur fuer Profiling),
+# dann cp /v7/lib/libc.a /usr/lib/libc.a, dann cp /v7/lib/c1 /usr/lib/c1 (Reihenfolge!),
+# cp /v7/lib/cpp /usr/lib/cpp, cp /v7/lib/math.h /usr/include/math.h, libm.a nach /usr/lib oder direkt /v7/lib/libm.a binden.
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 32
+bloecke: 494
+lib: libc.a libm.a c1 cpp math.h

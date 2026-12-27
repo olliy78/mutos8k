@@ -33,6 +33,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+sys.path.insert(0, HIER)        # libcbau (python -I does not add it)
 import uspace as U       # noqa: E402
 import pipeline as P     # noqa: E402
 
@@ -132,6 +133,9 @@ def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
     for pf, q, _m in dateien:
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel_hfe, pf], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
+    if libc:        # plan 71 A3: room for the new libc.a and c1 (profiling is not used by these builds)
+        for weg in ("lib/mcrt0.o", "include/math.h", "include/ar.h"):     # no program built with --libc includes these
+            subprocess.run([dt, "rm", ziel_hfe, weg], capture_output=True)
     subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
     for pf, _q, m in dateien:
         subprocess.run([dt, "attr", ziel_hfe, pf, "--mode", m, "--mtime", MTIME_1987], check=True, capture_output=True)
@@ -299,6 +303,10 @@ def cmd_bauen(a):
             print("no %s (ffltpr.py archiv --basis libc_sbrk.a --arbeit %s first)" % (libc, os.path.join(ar, "ffltpr")))
             return 1
     extra = {}
+    if a.libc == "plus":        # plan 71 A3: the delivered chain, libc.a and the c1 that needs it
+        import libcbau
+        libc = libcbau.fertig_pfad("libc")
+        extra["lib/c1"] = libcbau.fertig_pfad("c1")
     if a.c1:        # plan 63 B2: the c1 that emits the fltused reference; it needs the libc.a with fltused (--libc ffltpr), the same usr copy carries both
         if a.libc != "ffltpr":
             print("--c1 needs --libc ffltpr (a float module compiled by it does not link against a libc.a without fltused)")
@@ -319,7 +327,7 @@ def cmd_bauen(a):
     def eins(name):
         t0 = time.time()
         try:
-            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc in ("sbrk", "ffltpr") else a.libc))
+            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc in ("sbrk", "ffltpr", "plus") else a.libc))
         except U.Fehlt:
             raise
         except Exception as e:      # one failed program must not stop the others
@@ -364,7 +372,7 @@ def main(argv=None):
     ap.add_argument("--aus", default=None, help="bauen: result folder (DIR/NAME); default ARBEIT/o")
     ap.add_argument("--nur", help="bauen: comma separated program names")
     ap.add_argument("--c2", help="bauen: c2 binary to install, `-` = keep the shipped c2 (default ARBEIT/c2/stage<--c2-stufe>.bin)")
-    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk", "ffltpr"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals); ffltpr = ARBEIT/ffltpr/libc_ffltpr.a (plan 63, tools/plus/ffltpr.py archiv)")
+    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk", "ffltpr", "plus"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals); ffltpr = ARBEIT/ffltpr/libc_ffltpr.a (plan 63, tools/plus/ffltpr.py archiv); plus = the delivered libc.a and c1 (tools/plus/libcbau.py, plan 71 A3)")
     ap.add_argument("--c1", help="bauen: c1 binary that replaces /usr/lib/c1 on the usr copy (plan 63: emits the fltused reference; only with --libc ffltpr)")
     ap.add_argument("--c2-stufe", default="2", choices=["1", "2"])
     ap.add_argument("--stufen", default="2", choices=["1", "2"], help="c2: number of stages")

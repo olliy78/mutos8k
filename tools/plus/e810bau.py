@@ -69,9 +69,18 @@ def _b(x):
 def schluessel(name, c2):
     text, koepfe, noopt = quellen(name)
     h = hashlib.sha256(c2)
+    if c2:          # the object cache: the image compiles with the delivered c1 (plan 71 A3); "" = source hash only
+        import libcbau
+        with open(libcbau.fertig_pfad("c1"), "rb") as f:
+            h.update(f.read())
     for n, t in list(text.items()) + sorted(koepfe.items()):
         h.update(("%s %d %d\n" % (n, len(_b(t)), n in noopt)).encode() + _b(t))
     return h.hexdigest()
+
+
+def libc_summe():
+    import neubind
+    return neubind.libc_summe()
 
 
 def ablegen(aus):
@@ -88,7 +97,7 @@ def ablegen(aus):
         with open(os.path.join(FERTIG, n + ".bin"), "wb") as f:
             f.write(b)
         with open(os.path.join(FERTIG, n + ".quelle"), "w") as f:
-            f.write("%s %s\n" % (schluessel(n, b""), hashlib.sha256(b).hexdigest()))
+            f.write("%s %s libc %s\n" % (schluessel(n, b""), hashlib.sha256(b).hexdigest(), libc_summe()))
         print("%s %d bytes" % (n, len(b)))
 
 

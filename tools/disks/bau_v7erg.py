@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the V7 supplement disks v7erg1 / v7erg2 (plan 45 E6, doc/userspace/erg_e6.md), v7erg3 (plan 56) and v7erg4 (plan 65 L5).
+"""Build the V7 supplement disks v7erg1 / v7erg2 (plan 45 E6, doc/userspace/erg_e6.md), v7erg3 (plan 56), v7erg4 (plan 65 L5), v7erg5/6 (plan 71 A3).
 
 Mount point in the guest: /v7 (bin/ and lib/ below it).  Contents come from the checked-in builds
 userspace/ergaenzung/NAME/fertig/NAME.bin (erg.bereitstellen: a guest build only when one is stale or missing)
@@ -27,7 +27,8 @@ import bau_aus_archiv  # noqa: E402
 import m8k  # noqa: E402
 
 MTIME_1987 = 536457600      # 1987-01-01 00:00:00 UTC
-SCHEIBEN = ("1", "2", "3", "4")      # v7erg3: plan 56 (V7 and V7 addenda), v7erg4: plan 65 L5 (cu, uucp)
+sys.path.insert(0, os.path.join(os.path.dirname(HIER), "plus"))     # neubind, libcbau
+SCHEIBEN = ("1", "2", "3", "4", "5", "6")     # v7erg3: plan 56, v7erg4: plan 65 L5 (cu, uucp), v7erg5/6: plan 71 A3 (libc, c1; programs linked again)
 
 
 def bauangaben(n):
@@ -55,11 +56,14 @@ def inhalt(n, a, userbin=True):
     r = []
     for p in a.get("userbin", "").split() if userbin else []:
         r.append(("bin/" + p, pipeline.fertig_lesen(p), 0o755))
+    for p in a.get("neubind", "").split():       # plan 71 A3: MUTOS programs linked with the new libc.a
+        import neubind
+        r.append(("bin/" + p, neubind.lesen(p), 0o755))
     for p in a.get("bin", "").split():
         pb = erg.bereitstellen(p)       # checked-in build fertig/ when current, else guest build
         r.append(("bin/" + p, open(pb, "rb").read(), 0o755))
     for l in a.get("lib", "").split():
-        r.append(("lib/" + l, erg.libdatei(l), 0o755 if l == "diffh" else 0o644))
+        r.append(("lib/" + l, erg.libdatei(l), 0o755 if l in ("diffh", "c1", "cpp") else 0o644))
     return r
 
 

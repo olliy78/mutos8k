@@ -85,7 +85,7 @@ def test_e810_aus_den_quellen():
     import e810bau
     for p in e810bau.GELIEFERT:
         b = _lies(e810bau.FERTIG, p + ".bin")
-        assert _lies(e810bau.FERTIG, p + ".quelle").decode().split() == [e810bau.schluessel(p, b""), hashlib.sha256(b).hexdigest()], p
+        assert _lies(e810bau.FERTIG, p + ".quelle").decode().split() == [e810bau.schluessel(p, b""), hashlib.sha256(b).hexdigest(), "libc", e810bau.libc_summe()], p
         assert b[:2] == b"\xe8\x10", p
 
 

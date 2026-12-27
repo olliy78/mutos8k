@@ -272,7 +272,7 @@ def cmd_bauen(a):
     if fehl or not all(objs.values()):
         print("ecvtfix: build failed")
         return 1
-    neu = L.libc_ersetzen(open(LIBC_U6, "rb").read(), objs)
+    neu = L.libc_ersetzen(open(LIBC_U6, "rb").read(), {n: L.ohne_fltused(b) for n, b in objs.items()})
     open(os.path.join(arbeit, "libc_ecvt.a"), "wb").write(neu)
     print("libc_ecvt.a %d B; %s" % (len(neu), ", ".join("%s %d B" % (k, len(v)) for k, v in sorted(objs.items()))))
     return 0

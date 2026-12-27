@@ -1,7 +1,7 @@
 """Plan 71 A1: setjmp/longjmp, alarm(), sleep(), times()/ftime() of the mutos-plus libc.
 
-The programs are linked twice in one guest build run: with the libc.a of the disks ("alt", the counter test, red) and with
-the libc.a that `basisbau.py libc` makes of the changed assembler sources ("neu"), once without and once with overlays
+The programs are linked twice in one guest build run: with the shipped libc.a ("alt", the counter test, red) and with
+the delivered libc.a (tools/plus/libcbau.py, "neu"), once without and once with overlays
 (E831, ovl.o; EM1024 only).  Every kind of jump or sleep runs in its own child under a watchdog of the parent.
 
   sj  SP, locals and register variables of the setjmp caller after longjmp(): from functions with 0, 1 and 5 arguments, from
@@ -418,11 +418,11 @@ def bau(tmp_path_factory):
     fertig = os.path.join(wurzel, "fertig")
     if not all(os.path.isfile(os.path.join(fertig, n)) for n in PROGRAMME):
         hdrun = _werkzeug()
-        libc = os.path.join(wurzel, "libc", "libc_sbrk.a")
-        if not os.path.isfile(libc):
-            assert B.main(["libc", "--arbeit", wurzel]) == 0
-        with open(libc, "rb") as fh:
+        import libcbau
+        import uspace as U
+        with open(libcbau.fertig_pfad("libc"), "rb") as fh:          # plan 71 A3: the delivered libc.a
             dateien = {"b/libc.a": fh.read()}
+        dateien["b/libcship.a"] = U.libc_archiv(wurzel)            # the hard disk image carries the delivered one as -lc
         dateien.update({"b/ld.c": pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes(),
                         "b/ovl.s": pfade.pfad("userspace", "ovl", "ovl.s", system="plus").read_bytes(),
                         "b/sj.c": SJ_C, "b/sj1.c": SJ1_C, "b/sj2.c": SJ2_C, "b/sl.c": SL_C, "b/tm.c": TM_C})
@@ -432,10 +432,10 @@ def bau(tmp_path_factory):
         ld = "/tmp/ldn -u _etext " + OV.LINK + " -i"
         b = ["cd /b && cc -O -s -o /tmp/ldn ld.c >/tmp/ld.log 2>&1", "as -u -o ovl.o ovl.s >/tmp/as.log 2>&1",
              "cc -O -c sj.c sj1.c sj2.c sl.c tm.c slm.c slo1.c >/tmp/cc.log 2>&1"]
-        for v, lib in (("", "-lc"), ("_n", "/b/libc.a")):
+        for v, lib in (("", "/b/libcship.a"), ("_n", "/b/libc.a")):
             for n, o in (("sj", "sj.o sj1.o sj2.o"), ("sl", "sl.o"), ("tm", "tm.o")):
                 objekte = " ".join("/b/" + x for x in o.split())
-                b.append("cc -s -o /tmp/%s%s %s %s >>/tmp/cc.log 2>&1" % (n, v, objekte, "" if lib == "-lc" else lib))
+                b.append("cc -s -o /tmp/%s%s %s %s >>/tmp/cc.log 2>&1" % (n, v, objekte, lib))
             b.append("%s -o /tmp/sjo%s sj.o -Z sj1.o -Z sj2.o -Y ovl.o %s >>/tmp/cc.log 2>&1" % (ld, v, lib))
             b.append("%s -o /tmp/slo%s slm.o -Z slo1.o -Y ovl.o %s >>/tmp/cc.log 2>&1" % (ld, v, lib))
         erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, PROGRAMME + ["cc.log"], frist=20_000_000_000)
