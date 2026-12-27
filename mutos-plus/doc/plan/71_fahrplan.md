@@ -29,7 +29,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | C3 | Plan 70 P2: U880 mit 64 Segmenten | `test_plus_cpa_m2.py` erweitert, CP/A-Suite `voll` | offen |
 | C4 | Plan 70 P3: Kernel adressiert 4 MB | Muster je Seite ueber 1 MB; Gegenproben | offen |
 | C5 | Plan 70 P5: fester Cache | Datenvergleich, `fsck`, Mediumwechsel, Messung | offen |
-| C6 | Plan 70 P4: Tabellen | mehr als 50 Prozesse | offen |
+| C6 | Plan 70 P4, verkleinert (Inhaber 2026-12-27): `NPROC` bleibt 50, `MAXUPRC` 15 -> 40 (beide Kernel); nur die Tabellen vergroessern, die unter Last zuerst voll sind | ein Benutzer ohne uid 0 startet 40 Prozesse, der 41. gibt `EAGAIN`, root kann noch arbeiten | offen |
 | C7 | Plan 70 P5: dynamischer Cache | Speicherdruck: Cache gibt Seiten zurueck | offen |
 | C8 | Plan 70 P6/P7: EMTEST, Abnahme | Plan 70 §4 | offen |
 | D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | offen |
