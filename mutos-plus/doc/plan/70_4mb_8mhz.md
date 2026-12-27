@@ -57,6 +57,11 @@ Die Karte `EM` kennt nur 1 MB (`ram4m.md`, „Offen“); das Netzmodell kennt 4 
 
 ### P3: Kernel adressiert 4 MB
 
+**Erster Schritt (Inhaber 2026-12-27): Kerneltext der EM1024 von Block 15 nach Block 1**, noch auf 1 MB, eigener Commit.  Ab Block 2 ist dann alles ein zusammenhaengender Bereich
+fuer Prozesse, Overlays und Cache (keine zusaetzlichen Seiten).  `mapinit.s` (Kopierziel, Befehlseintraege), `UCLICK0` hinter den Text, `startup`-Ausnahmen, `/dev/mem`/`ps`/`pstat`/`kstat`
+und die Tests auf `em:F0000` nachziehen.  Abnahme: Befehlsholen aus Block 1, Block 15 als Prozessspeicher (rot mit dem alten Kernel); kregress Stufe 2 `em1024`, Fixpunkt, Zufallsspeicher,
+Warmstart; `em256`-Kernel bytegleich.  Text und u-Seite muessen in 64 KB passen (heute rund 10 von 16 Seiten).
+
 * **Seitennummer mit 10 Bit:** Bit 8 und 9 stehen in Bit 3 und 4 des Schutzbytes, nicht im Rahmenbyte.  An einer Stelle zusammensetzen (Makro in C, Routine in Assembler).
   Stellen (*gelesen*): `mapinit.s` `mresume`, `mcopyseg`, `mclrseg`, `uwin`, `mpeek`, `mpoke`; `ureg.c` `sureg`, `ovtab`, `ovfill`; `rk.c` `physrd`/`physwr`.
   Besonders `_ovfast`: zaehlt die Seite mit `incb rh1` hoch, der Uebertrag ueber Seite 255 geht dort verloren; `ovtab` packt die erste Seite in 8 Bit.
