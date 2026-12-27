@@ -33,6 +33,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | C7 | Plan 70 P5: dynamischer Cache | Speicherdruck: Cache gibt Seiten zurueck | offen |
 | C8 | Plan 70 P6/P7: EMTEST, Abnahme | Plan 70 §4 | offen |
 | D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | offen |
+| D2 | EM1024: Pufferzahl beim Start bemessen (Inhaber 2026-12-28), nach C7 und D: der Kernel legt so viele V7-Puffer an, wie unter `etext` in Segment 0 noch passen (`NBUF` wird Variable, Untergrenze 48; je Puffer 536 B, *geschaetzt* rund 13 mehr); Tabellen fuer C6 und D gehen vor | `ce_nbuf` = gerechnete Zahl, `fsck` nach Last, Messung gegen 48 Puffer; ohne messbaren Gewinn entfaellt es | offen |
 | E | Plan 56 Reste, Plan 55 | dort | offen |
 
 Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
