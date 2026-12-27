@@ -834,18 +834,37 @@ loop:
 		if (c&010)
 			r =+ reg1;
 		else
+#ifndef C1_NO_CALLFIX
+			/* plus (plan 71 A2): `F!' (k) wants the value in reg+1, the low word of the pair that is sign extended next (ITOL);
+			   with an odd number of live registers reg is areg+1 and a deep operand (or a call) ended up in reg itself:
+			   long *p /= f(), *p += i*j+i. */
+			if (opdope[p->op]&LEAF || p->degree < 2 || k)
+#else
 			if (opdope[p->op]&LEAF || p->degree < 2)
+#endif
 				r =+ reg;
 			else
 				r =+ areg;
 		if (p->op==CALL) {
 			if (tree->op==FTOL || tree->op==FTOI)
 				zf1++;
+#ifndef C1_NO_CALLFIX
+			/* plus (plan 71 A2): with `F!' (k) r is the odd register already; zf2 would move the result two registers further */
+			else if (tree->op==ITOF && !k)
+#else
 			else if (tree->op==ITOF)
+#endif
 				zf2++;
 		}
 		rreg = rcexpr(p, ctable, r);
+#ifndef C1_NO_CALLFIX
+		/* plus (plan 71 A2): a function result is in register `reg' of the CALL case, not in the register the operator wants:
+		   integer * / % need the odd register (long %: rr4), so the result has to be moved there like any other operand.
+		   The original skips the move for every call: f(x)*3, v*f(x), f(x)%n, c /= f() computed with the wrong register. */
+		if ((p->op==CALL || p->op==CALL2) && !intmul(tree))
+#else
 		if (p->op==CALL || p->op==CALL2)
+#endif
 			goto loop;
 		if (ctable!=regtab && ctable!=cregtab)
 			goto loop;
@@ -960,6 +979,25 @@ loop:
 	goto loop;
 }
 
+#ifndef C1_NO_CALLFIX
+/* plus (plan 71 A2): non-zero for the integer multiply/divide operators (see oddreg()) */
+intmul(t)
+struct tnode *t;
+{
+	switch (t->op) {
+	case PTOI:
+	case TIMES:
+	case DIVIDE:
+	case MOD:
+	case ASTIMES:
+	case ASDIV:
+	case ASMOD:
+		return(isfloat(t)!='f');
+	}
+	return(0);
+}
+
+#endif
 /*
  * This routine just calls sreorder (below)
  * on the subtrees and then on the tree itself.

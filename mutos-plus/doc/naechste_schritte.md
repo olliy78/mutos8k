@@ -53,6 +53,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 (`plan/68_prozessspeicher.md` §11, `em1024.md` §11 bis §24).  Kernel: Tabelle in §1.  Offen aus Plan 68: FM-Fassungen von `m1erg1`..`m1erg4` im Gast, echte Hardware.
 
 1. Zuerst `sleep`/`longjmp` der libc (§3), dann **Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
+   **Behoben in Plan 71 A2** (`abweichungen.md`); betroffen waren `ls`, `adb`, `uucico`, `hack`, sie werden in A3 neu gebaut.  Stand davor:
    Ebenfalls danach, eigenes Paket **`c1`-Fehler**: ein Funktionsergebnis als Faktor oder Dividend (`f(x) * 3`, `v * f(x)`, `f(x) % n`, `c *= f()`, `c /= f()`) wird aus dem falschen
    Register genommen (*gemessen* mit dem Original-`c1` auf dem Host).  In `ex`, `hack` und `csh` umgangen; der Kernel enthaelt das Muster nicht (Quellensuche).  Verdaechtig: `dc` (`dc1.c`, `dc2.c`, `dc3.c`),
    `uuclean.c:52`, `uucico/pk1.c:366`, `gkermit.c:631`, `dd.c:407`, `ls.c:423`, `adb/output.c:263`; ob dort falscher Code entsteht, ist nicht geprueft.  Im plus-`c1` beheben, betroffene Programme neu bauen.

@@ -117,3 +117,11 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * `times()` und `ftime()` melden `EFAULT` (nur EM1024, die EM256 hat keinen Speicherschutz) und liefern sonst 0.
 * Test: `tests/test_plus_libc_a1.py`.
 
+
+## `c1`: Funktionsergebnis als Faktor und Dividend (Plan 71 A2, 2026-12-27)
+
+* Original: nach einem Aufruf wird nicht ins Operatorregister umgeladen; `f(x)*3`, `v*f(x)`, `f(x)%n`, `c /= f()`, `fi()*x` rechnen mit dem falschen Register.
+* Ebenso behoben: long-Operand bei ungerader Registerbelegung (`*p /= i*i+j`), und der vom Aufruf rechts ueberschriebene Linkswert bei `*= /= %=`.
+* `c10.c` (`intmul`, Schalter `C1_NO_CALLFIX` fuer die Gegenprobe), `table.s` `cr72`/`cr74` (ohne Schalter), `table_z8k.s`.
+* Betroffen waren `ls`, `adb`, `uucico`, `hack`; der Kernel nicht (Codevergleich, 0 geaenderte Module).
+* Test: `tests/test_plus_c1call.py`.  Werkzeug: `tools/plus/c1vergleich.py`.
