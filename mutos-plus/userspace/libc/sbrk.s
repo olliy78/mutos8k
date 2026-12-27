@@ -1,4 +1,5 @@
 ! mutos-plus: _sbrk refuses a break that wraps past 0FFFFH or below 0 (ENOMEM, plan 53 B2a; doc/plus/speichermangel.md) !
+! MUTOS-plus (plan 71 A1): the frame is made by csv/cret, not by push r14, so that longjmp() finds r8..r13, see setjmp.s. !
 ! RECONSTRUCTED (W8): instruction text from the program image variant in userspace/libc_alt, labels and declaration order from the shipped libc.a member, not V7 text (the V7 sources are PDP-11 assembler) !
 sbrk_ module
 $NONSEGMENTED
@@ -17,13 +18,14 @@ constant
 	WV	:= wval
 	LV	:= lval
 	L	:= label
+X	csv	PR;
+X	cret	PR;
 X	cerror	PR;
 X	_end	PR;
 G	_sbrk	PR
 E
 _sbrk:
-	push	@r15,r14
-	ld	r14,r15
+	call	csv
 	ld	r0,%0004(r14)
 	ld	r1,nd
 	or	r0,r0
@@ -41,8 +43,7 @@ $4:
 	ld	nd,r0
 $1:
 	ld	r2,r1
-	pop	r14,@r15
-	ret
+	jp	cret
 $3:
 	ld	r4,#%000C
 	jp	cerror
@@ -50,15 +51,13 @@ end _sbrk
 G	_brk	PR
 E
 _brk:
-	push	@r15,r14
-	ld	r14,r15
+	call	csv
 	ld	r0,%0004(r14)
 	sc	#%11
 	jp	ult,cerror
 	ld	nd,r0
 	xor	r2,r2
-	pop	r14,@r15
-	ret
+	jp	cret
 end _brk
 I
 nd:

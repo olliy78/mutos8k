@@ -344,7 +344,8 @@ o3h()
 # lj0.c is the root, lj1.c / lj2.c are overlays. Each kind of longjmp() runs in its own process and stops at the first
 # return from setjmp() with another stack pointer (address of a local of probe()) or with damaged variables.
 # Kind 4 (signal inside the libc stub kill()) does not check the register variable: the stub builds a frame of r14
-# only, longjmp() reads r8..r13 from below it (libc setjmp.s does the same).  Kind 6 is the same without that frame.
+# only, longjmp() reads r8..r13 from below it (the libc.a of the disks; the one of plan 71 A1 uses csv, test_plus_libc_a1).
+# Kind 6 is the same without that frame.
 LJ0_C = r"""
 #include <stdio.h>
 #include <signal.h>
@@ -492,7 +493,7 @@ def test_gast_longjmp(tmp_path):
     hdrun = _werkzeug()
     ovl = pfade.pfad("userspace", "ovl", "ovl.s", system="plus").read_text()
     assert ovl.count(LJ_NEU) == 1
-    alt = ovl.replace(LJ_NEU, LJ_ALT).replace("X\tcsv\tPR\n", "X\tcsv\tPR\nX\tcret\tPR\n")
+    alt = ovl.replace(LJ_NEU, LJ_ALT)
     dateien = {"b/ld.c": pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes(), "b/ovl.s": ovl.encode(),
                "b/ovla.s": alt.encode(), "b/ovkr.s": M.OVKR_S, "b/lj0.c": LJ0_C, "b/lj1.c": LJ1_C, "b/lj2.c": LJ2_C, "b/lj3.s": LJ3_S}
     ld = "/tmp/ldn -u _etext " + OV.LINK

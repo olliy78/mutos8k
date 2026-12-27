@@ -69,6 +69,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 * **Emulator:** die volle Regression von `a5120emu` lief vor dem letzten Merge (N5); auf `daacf324`/`a0209767` nur eine Auswahl.
 * **EM256-Kernel, Schutzluecken** (*gelesen*, nicht getestet; fuer EM1024 in Plan 68 M4a behoben): `sigret` uebernimmt FCW und PC ungeprueft vom Benutzerstapel, auch ueber
   `backup` nach einer Segmentverletzung; `ptrace` liest `regloc[]` 8 Bytes ueber das Ende hinaus.  Im EM256 zu beheben kostet Text; nach Plan 68 entscheiden.
+* **Behoben in Plan 71 A1 (2026-12-27), wirkt nach dem Neubinden (A3)** -- der folgende Punkt und sein Unterpunkt:
 * **libc, `longjmp`** (*gemessen* in Plan 68 M4c, `em1024.md` §20): SP wandert je Ruecksprung um einige Byte, und nach einem Signal in `kill` oder `signal` sind die Registervariablen des
   `setjmp`-Rufers unbrauchbar.  Fuer Overlayprogramme ist der erste Fehler in `ovl.o` behoben; die libc von plus nach Plan 68 (danach alle Programme mit `longjmp` neu binden).
   **Folge in jedem Programm mit `sleep`:** nach der Rueckkehr steht der Handler von `SIGALRM` auf 0100 und ein Wecker auf 418 s (`em1024.md` §24); daher zuerst beheben.

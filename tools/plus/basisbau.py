@@ -6,7 +6,7 @@
   basisbau.py bauen  [--nur A,B] [--aus DIR] [--arbeit DIR] [--c2 FILE] [--parallel N]
                                                       build the programs of pipeline.PROGRAMME with `cc -O -s` whose c2 is our c2;
                                                       DIR/NAME = binary; one summary line per program
-  basisbau.py libc   [--arbeit DIR]                   assemble userspace/libc/sbrk.s in the guest (`as -u`), replace ONLY the member sbrk.o of the shipped
+  basisbau.py libc   [--arbeit DIR]                   assemble the changed userspace/libc/*.s in the guest (`as -u`), replace these members of the shipped
                                                       libc.a -> ARBEIT/libc/libc_sbrk.a (then `bauen --libc sbrk` links against it)
   basisbau.py bauen ... --libc ffltpr [--c1 FILE]     plan 63 B2: libc.a with fltpr before doprnt and the ffltpr stub (ffltpr.py archiv, doc/plus/fltused.md) and, with
                                                       --c1, the c1 that emits `X fltused` -- both on the usr copy (libc.a first)
@@ -216,30 +216,53 @@ def cmd_c2(a):
     return 0
 
 
+# float members that the other steps of the libc.a build replace (ffltpr.py, ecvtfix.py, libm.py)
+LIBC_GLEITK = ("atof", "ecvt", "ffltpr", "fltpr", "frexp", "ldexp")
+
+
+def libc_quellen():
+    """Member names (without .o) of the assembler sources mutos-plus has changed: every userspace/libc/*.s of mutos-plus that differs
+    from the one of mutos8000, without the float members (LIBC_GLEITK)."""
+    plus = os.path.join(WURZEL, "mutos-plus", "userspace", "libc")
+    orig = os.path.join(WURZEL, "mutos8000", "userspace", "libc")
+    namen = []
+    for f in sorted(os.listdir(plus)):
+        if not f.endswith(".s") or f[:-2] in LIBC_GLEITK:
+            continue
+        o = os.path.join(orig, f)
+        if not os.path.isfile(o) or open(o, "rb").read() != open(os.path.join(plus, f), "rb").read():
+            namen.append(f[:-2])
+    return namen
+
+
 def cmd_libc(a):
-    """Assemble userspace/libc/sbrk.s with the guest `as -u` and replace the member sbrk.o of the shipped libc.a."""
+    """Assemble the changed userspace/libc/*.s (libc_quellen) with the guest `as -u` and replace these members of the shipped libc.a
+    (plan 53 B2a: sbrk; plan 71 A1: csv, setjmp and the system call stubs).  The result keeps the name libc_sbrk.a (input of ffltpr.py)."""
     U.pruefe()
     U.emu.build()
     import gast_as
     ar = os.path.abspath(a.arbeit)
     ld = os.path.join(ar, "libc")
     os.makedirs(ld, exist_ok=True)
-    quelle = open(pfade.ort("userspace", "libc", "sbrk.s"), "rb").read()
+    namen = libc_quellen()
+    quellen = {n + ".s": open(os.path.join(WURZEL, "mutos-plus", "userspace", "libc", n + ".s"), "rb").read() for n in namen}
     # the same command line as wk_w8.py sbau (the shipped members were built that way)
-    bef = ["cd /tmp;>asm.out;as -u /mnt/sbrk.s >sbrk.err 2>&1;cat asm.out >sbrk.o;cd /mnt"]
+    bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in namen]
     t0 = time.time()
-    r = gast_as.gast_befehle(os.path.join(ld, "gast"), {"sbrk.s": quelle}, bef, ["sbrk.o", "sbrk.err"], frist=6_000_000_000)
-    obj, err = r.get("sbrk.o"), (r.get("sbrk.err") or b"").decode("latin-1").strip()
-    if not obj:
-        print("libc: no sbrk.o from the guest as: %s" % err[:300])
-        return 1
+    r = gast_as.gast_befehle(os.path.join(ld, "gast"), quellen, bef, [n + e for n in namen for e in (".o", ".err")], frist=40_000_000_000)
     ship = U.libc_archiv(ld)
-    neu = libc_ersetzen(ship, b"sbrk.o", obj)
-    open(os.path.join(ld, "sbrk.o"), "wb").write(obj)
+    neu = ship
+    for n in namen:
+        obj, err = r.get(n + ".o"), (r.get(n + ".err") or b"").decode("latin-1").strip()
+        if not obj or err:
+            print("libc: %s.s: no object from the guest as: %s" % (n, err[:300]))
+            return 1
+        open(os.path.join(ld, n + ".o"), "wb").write(obj)
+        neu = libc_ersetzen(neu, (n + ".o").encode(), obj)
     open(os.path.join(ld, "libc_ship.a"), "wb").write(ship)
     open(os.path.join(ld, "libc_sbrk.a"), "wb").write(neu)
-    print("libc: sbrk.o %d B (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s%s" % (
-        len(obj), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ship, neu)) or "none", "; as: " + err[:100] if err else ""))
+    print("libc: %d members assembled (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s" % (
+        len(namen), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ship, neu)) or "none"))
     return 0
 
 

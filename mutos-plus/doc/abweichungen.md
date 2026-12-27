@@ -107,3 +107,13 @@ Spalten: was geaendert ist, warum, Stelle, wie geprueft (*gemessen* mit Lauf/Tes
 Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit mit dem Original gilt hier nicht mehr, Vorgabe des Projektinhabers 2026-12-12).  `c2gegen.py tokcheck` uebersetzt jetzt mit `-DC2_UNFIXED` und beweist so weiter, dass ausserhalb dieser Stellen nichts am c2-Text geaendert ist.
 
 **Gastmessung B1a (2026-12-12, alle Behebungen im Quelltext):** `c2x` (Variante `c2x`) im Gast neu gebaut: 23334 B (vorher 23320 B, +14), `as`-Symboltabelle reicht (ein erster Anlauf mit Null-Pruefungen in `dualop`/`equstr` scheiterte an `symbol table overflow` in `c21.o`; deshalb jetzt der Fall in `ilen` und `retopt`).  Mit diesem `c2x` per `xcc` gebaut und gegen das Original verglichen: `cat`, `wc`, `echo`, `ls` **bytegleich** (4/4).  `as` mit F3-Behebung (`bau as --xcc`): Text 22128 B statt 22092 (+36 B, die Schleife), Funktionstest `asgegen.py lauf ... --prog echo cat`: Objekte **66 von 70 gleich** dem Original-`as` (die uebrigen 4 haben auf beiden Seiten kein `.o`, Fehlerfaelle).  Nicht gemacht: `xccalle` 55/55 (Stundenlauf; *Annahme*: die Behebung aendert nur `djnz`-Entscheidungen (F6), im Korpus nur `sh/fault`), Plan-60-Stufe 1 (Kernel nicht angefasst).
+
+## libc: `setjmp`, Stubs, `alarm`, `times` (Plan 71 A1, 2026-12-27)
+
+* `longjmp` nimmt SP, r14 und Ruecksprungadresse immer aus dem `jmp_buf`, r8..r13 aus dem gefundenen Rahmen.  Original: SP wanderte je Ruecksprung.
+* Alle Systemaufruf-Stubs und `signal()` (auch in `ovl.o`) bauen ihren Rahmen mit `csv`/`cret`; sonst sind nach einem Signal im Stub die Registervariablen des `setjmp`-Rufers verloren.
+* `csv` setzt r14 mit einem Befehl (`lda`), damit ein Signal nie eine halbe Rahmenkette sieht (*abgeleitet*, nicht gemessen).
+* `alarm()` liefert die Restzeit (Original: Inhalt von r2); `sleep()` braucht sie.
+* `times()` und `ftime()` melden `EFAULT` (nur EM1024, die EM256 hat keinen Speicherschutz) und liefern sonst 0.
+* Test: `tests/test_plus_libc_a1.py`.
+

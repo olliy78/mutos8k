@@ -52,12 +52,13 @@ char **argv;
 	mode = argv[1][0];
 	if (mode == 'r')
 		signal(SIGINT, r_h);
-	else if (mode == 'j')
-		signal(SIGINT, c_hj);
-	else
+	else if (mode != 'j')
 		signal(SIGINT, c_h);
+	/* c_hj() longjmps to jmain: it must not be installed before setjmp() has filled it */
 	if (setjmp(jmain))
 		out("recovered", a_leaf(5));
+	else if (mode == 'j')
+		signal(SIGINT, c_hj);
 	out("work", work());
 	out("again", work());
 	out("bad", sigbad);
