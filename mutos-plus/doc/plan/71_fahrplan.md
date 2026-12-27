@@ -26,7 +26,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | B | Reste Plan 68: FM-Fassungen `m1erg*`; `ld` `internal error`; `cc` nennt das Signal; `sigret`/`ptrace` im EM256 | je ein Test | **erledigt 2026-12-27** (`test_plus_b71.py`, `test_plus_m4.py`, FM in `test_plus_em1024_medien.py`); EM256-Kernel jetzt `plus-p8` |
 | C1 | Plan 70 P1: 8 MHz | kregress Stufe 2 beider Kernel mit `--em-mhz 8` | **erledigt 2026-12-27** (`test_plus_takt8.py`); Kernel `plus-p9`, `plus-m8-em1024` |
 | C2 | Plan 70 §3: Emulator, Karte `EM` mit 4 MB | Geraetetests in `a5120emu`, Vergleich mit dem Netzmodell | **erledigt 2026-12-27** (`a5120emu`, Branch `plan71-em4mb`, `--em em1024+mapper+4m`; 4702 ctest-Faelle gruen ohne P8000/WEGA).  Vor einem Merge dort offen: `tools/dev.sh test-merge` |
-| C3 | Plan 70 P2: U880 mit 64 Segmenten | `test_plus_cpa_m2.py` erweitert, CP/A-Suite `voll` | offen |
+| C3 | Plan 70 P2: U880 mit 64 Segmenten | `test_plus_cpa_m2.py` erweitert, CP/A-Suite `voll` | **erledigt 2026-12-27** (nur Emulator) |
 | C4 | Plan 70 P3: Kernel adressiert 4 MB | Muster je Seite ueber 1 MB; Gegenproben | offen |
 | C5 | Plan 70 P5: fester Cache | Datenvergleich, `fsck`, Mediumwechsel, Messung | offen |
 | C6 | Plan 70 P4, verkleinert (Inhaber 2026-12-27): `NPROC` bleibt 50, `MAXUPRC` 15 -> 40 (beide Kernel); nur die Tabellen vergroessern, die unter Last zuerst voll sind | ein Benutzer ohne uid 0 startet 40 Prozesse, der 41. gibt `EAGAIN`, root kann noch arbeiten | offen |

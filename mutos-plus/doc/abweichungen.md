@@ -149,3 +149,9 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * `RTCWAIT` 1 200 000, INT-16-Impuls 40 Takte (*gerechnet* 5 us bei 8 MHz; der Emulator prueft die Breite nicht).  U880-Seite unveraendert.
 * Kernel `plus-p9` (sha256 `473d4e95...`) und `plus-m8-em1024` (`b3597f0a...`).  Test: `tests/test_plus_takt8.py`; kregress Option `--em-mhz`.
 * Bei 8 MHz wich in Stufe 2 nur `b6` ab (Uhrzeit); nach der Maske wurde nur Gruppe `s1` wiederholt.
+
+## U880-Seite fuer 4 MB (Plan 71 C3, 2026-12-27)
+
+`EM_BUS` adressiert 64 Segmente (B0H Bit 0/1 = Segmentbit 2/3, Bit 3/4 = `MA20`/`MA21`), ab 64 fatal `S`; auf 1 MB spiegeln 16..63.  `mutoscpa` schreibt neben `mc_nseg` (4/16) das Feld `mc_nmb`
+(EBAAH: 1 oder 4 MB, 0 auf EM256).  Die Kopien mit Auftragssegment loeschen das Latch vor der Busfreigabe (`EM_KOPIE`), sonst laeuft ein U8001 ohne Mapper im anderen Megabyte weiter.
+Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a5120emu` (`cpa_export.py`) sind nicht erneuert.
