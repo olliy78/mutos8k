@@ -24,7 +24,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | A2 | `c1`: Funktionsergebnis als Faktor/Dividend | Testprogramm aller Formen; betroffene Programme im Codevergleich | **erledigt 2026-12-27** (`test_plus_c1call.py`); neu zu bauen in A3: `c1`, `ls`, `adb`, `uucico`, `hack` |
 | A3 | Plan 53 B3-B6: `libc.a`, `c1`, `libm`, einmal neu binden | Plan 53; Fixpunkt | **erledigt 2026-12-27** (`test_plus_a3.py`; Kernel beider Ziele bytegleich).  Aus Plan 53 offen: B2a Schritt 3, B3, B4, B5, Rest von B6.  `--diskette`-Vergleichsbau am Ende von Block A: entfaellt, Kernel unveraendert |
 | B | Reste Plan 68: FM-Fassungen `m1erg*`; `ld` `internal error`; `cc` nennt das Signal; `sigret`/`ptrace` im EM256 | je ein Test | **erledigt 2026-12-27** (`test_plus_b71.py`, `test_plus_m4.py`, FM in `test_plus_em1024_medien.py`); EM256-Kernel jetzt `plus-p8` |
-| C1 | Plan 70 P1: 8 MHz | kregress Stufe 2 beider Kernel mit `--em-mhz 8` | offen |
+| C1 | Plan 70 P1: 8 MHz | kregress Stufe 2 beider Kernel mit `--em-mhz 8` | **erledigt 2026-12-27** (`test_plus_takt8.py`); Kernel `plus-p9`, `plus-m8-em1024` |
 | C2 | Plan 70 §3: Emulator, Karte `EM` mit 4 MB | Geraetetests in `a5120emu`, Vergleich mit dem Netzmodell | offen |
 | C3 | Plan 70 P2: U880 mit 64 Segmenten | `test_plus_cpa_m2.py` erweitert, CP/A-Suite `voll` | offen |
 | C4 | Plan 70 P3: Kernel adressiert 4 MB | Muster je Seite ueber 1 MB; Gegenproben | offen |

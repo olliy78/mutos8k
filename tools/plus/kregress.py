@@ -58,6 +58,18 @@ def _sekunde(t):
     return re.sub(r"\b(\d\d:\d\d:\d)\d\b", r"\1<S>", t)
 
 
+def _tageszeit(t):
+    """plan 70 P1, only for runs whose U8001 does not have 4 MHz: the guest time at which a `date` line is printed depends on the work done before,
+    which takes less time on a faster CPU (measured 8 MHz: 5..10 s earlier): the whole time of day is masked (input: after `_sekunde`)."""
+    return re.sub(r"\b\d\d:\d\d:\d<S>", "<TIME>", t)
+
+
+def _anderer_takt():
+    """True when MUTOS_EMOPT sets a U8001 clock other than 4 MHz."""
+    m = re.findall(r"--em-mhz[ =](\d+)", os.environ.get("MUTOS_EMOPT", ""))
+    return bool(m) and m[-1] != "4"
+
+
 def _adressen(t):
     """Kernel addresses (4 hex digits, upper case) at the start of a line (pstat -p/-i/-f)."""
     return re.sub(r"(?m)^([0-9A-F]{4})(?=\s)", "<ADR>", t)
@@ -531,6 +543,8 @@ def bewerten_test(t, referenz, erg, lage=False):
     soll = open(p, encoding="latin-1").read()
     if "sekunde" in t["normal"]:                 # the reference holds the seconds of the recorded run (b6): mask them like the output
         soll = _sekunde(soll)
+        if _anderer_takt():
+            soll, ist = _tageszeit(soll), _tageszeit(ist)
     if "pstat_p" in t["normal"]:                   # the reference holds the raw TI (p_time) of the recorded run: mask it like the actual output
         soll = _pstat_p_zeit(soll.rstrip("\n")) + "\n"
     if lage and "pstat_p" in t["normal"]:          # the expected output is compared under the same extra masks (_pstat_p_lage)
@@ -705,6 +719,11 @@ def c2_platte(a):
     if kat.ziel_fuer(a.referenz) == "em1024":
         import basisbau
         basisbau.usr_em1024(a.arbeit)
+
+
+def emopt_takt(mhz, alt):
+    """MUTOS_EMOPT (more emulator options, read by cpa_lauf/hdrun; the job processes inherit it) with the U8001 clock `mhz`."""
+    return ((alt + " ") if alt else "") + "--em-mhz %d" % mhz
 
 
 def cmd_lauf(a):
@@ -883,6 +902,7 @@ def main(argv=None):
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
         p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="emulator board of the guest sessions (default em256, plan 61)")
+        p.add_argument("--em-mhz", type=int, choices=range(1, 21), metavar="MHZ", help="clock of the U8001 in the guest sessions (default 4, plan 70)")
         p.add_argument("--nur", help="comma separated groups")
         p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
@@ -910,6 +930,8 @@ def main(argv=None):
         a.em = kat.BOARD_EM1024               # plan 61: the EM1024 kernel runs on the board with the mapper only
     if getattr(a, "em", None):
         os.environ["MUTOS_EM"] = a.em          # cpa_lauf reads it, the job processes inherit it
+    if a.cmd in ("lauf", "soll") and a.em_mhz:
+        os.environ["MUTOS_EMOPT"] = emopt_takt(a.em_mhz, os.environ.get("MUTOS_EMOPT"))
     try:
         if a.cmd == "stufe0":
             return cmd_stufe0(a)

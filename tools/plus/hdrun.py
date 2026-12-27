@@ -19,6 +19,7 @@ import pfade  # noqa: E402
 import argparse
 import hashlib
 import re
+import shlex
 import shutil
 import time
 
@@ -78,6 +79,13 @@ def programm_cache(arbeit):
     return cache
 
 
+def befehlszeile(em, platte, boot, dbg):
+    """k1520dbg command of emulate(); env MUTOS_EMOPT = more emulator options (as in cpa_lauf), e.g. "--em-mhz 8"."""
+    return ([emu.binary("k1520dbg"), "--em", em or "em256"] + shlex.split(os.environ.get("MUTOS_EMOPT", "")) +
+            ["--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
+             "--laufwerke", cpa_disk.LAUFWERKE] + ([boot] if boot else []) + ["-x", dbg])
+
+
 def emulate(arbeit, zeilen, platte, boot=None, wanduhr=None, name="lauf", em=None):
     """Run the debugger lines (+ `q`) with the image `platte` (WRITTEN by the guest) and the boot floppy `boot` (None: cold start
     from the hard disk).  The run ends at the first `gscreen` whose cap runs out.  -> (log, None or the watchdog record)."""
@@ -85,8 +93,7 @@ def emulate(arbeit, zeilen, platte, boot=None, wanduhr=None, name="lauf", em=Non
     with open(dbg, "w") as f:
         f.write("\n".join(list(zeilen) + ["q"]) + "\n")
     log = os.path.join(arbeit, name + ".log")
-    cmd = [emu.binary("k1520dbg"), "--em", em or "em256", "--rw", "--laderom", "ul4", "--gide=0xD0", "--gide-image", platte,
-           "--laufwerke", cpa_disk.LAUFWERKE] + ([boot] if boot else []) + ["-x", dbg]
+    cmd = befehlszeile(em, platte, boot, dbg)
     with open(log, "w") as lf:
         h = cpa_lauf.lauf_ueberwacht(cmd, lf, log, wanduhr)
     with open(log, errors="replace") as f:

@@ -174,7 +174,7 @@ def test_korpus_summen(kern):
     z = K.zaehlen(K.kern_aus_korpus(alles_o=True), kern)
     zweit = K.zaehlen(K.kern_aus_korpus(alles_o=True), K.kern_aus_korpus())
     assert {k: z.summe(k) for k, _ in K.KANDIDATEN} == {k: zweit.summe(k) for k, _ in K.KANDIDATEN}
-    assert kern.text + kern.data == 35780                       # measured: BSS start 8BC4H (plan 65 L1 switches off, rebuilt with profile o 2026-12-17; plan 62 O2: 37472)
+    assert kern.text + kern.data == 35786                       # measured (plan 70 P1: +6, waits for 8 MHz; before 35780, plan 65 L1; plan 62 O2: 37472)
     assert 16000 < sum(g for _, g in K.bss_liste()) < 17000      # the sum is read from kernel/plus/bss.s (it follows the plan 65 switches); measured 16720
     assert sum(m.groesse["text"] for m in kern.module) == kern.text
     for k in ("inc_tot", "cret", "bit", "calr", "blatt"):

@@ -580,6 +580,10 @@ _mapaddr:
 	ld	r7,r6
 	or	r7,#%0010
 	out	%0080,r7
+! plan 70 P1: INT-16 pulse 7 * 4 + 12 = 40 cycles: 5 us at 8 MHz (one nop = 19 cycles = 4.75 us at 4 MHz, 2.4 us at 8 MHz) !
+	nop
+	nop
+	nop
 	nop
 	out	%0080,r6
 	ret

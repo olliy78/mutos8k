@@ -261,11 +261,25 @@ register struct tty *tp;
 	mapalloc(hp, 4);
 }
 
+#ifdef PLUSCFG
+/*
+ * plan 70 P1: polls for the previous character before it is given up.  The 10000 rounds of the original (86 ms at 4 MHz,
+ * 43 ms at 8 MHz) are shorter than a scroll or a floppy job of the U880 (measured: up to 0.8 s): characters were lost and
+ * a tty output on the busy mailbox stops mutoscpa (fatal error B).  1000000 rounds (long counter) take more than 5 s at 8 MHz.
+ */
+#define PUTWAIT	1000000L
+#endif
+
 /* KERNEL 6384 */
 putchar(c)
 register c;
 {
+#ifdef PLUSCFG
+	register s;
+	long t;
+#else
 	register s, t;
+#endif
 	register struct rkmbx *hp;
 	register char *bp;
 
@@ -276,7 +290,11 @@ register c;
 	}
 	hp = &ttyhw[0];
 	bp = ttyobuf[0];
+#ifdef PLUSCFG
+	t = PUTWAIT;
+#else
 	t = 10000;
+#endif
 	/* one condition instead of do { if () break; } while (--t): only this form gets the DJNZ of the kernel */
 	while (hp->mb_stat == 0 && --t != 0)
 		;

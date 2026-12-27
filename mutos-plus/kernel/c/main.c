@@ -202,8 +202,9 @@ register char *d;
 }
 /* RTC CONVERSION END */
 
-/* polls of the status byte until the clock is given up (seconds; mutos_io may be busy with a disk) */
-#define RTCWAIT	600000L
+/* polls of the status byte until the clock is given up (seconds; mutos_io may be busy with a disk).  plan 70 P1: doubled, the
+ * loop runs twice as fast on a U8001 with 8 MHz */
+#define RTCWAIT	1200000L
 
 extern struct rkmbx rtcmbx;		/* bss.s */
 extern char rtcbuf[14];			/* bss.s */

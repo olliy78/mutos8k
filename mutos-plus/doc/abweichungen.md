@@ -142,3 +142,10 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * EM256-Kernel ab `plus-p8` (sha256 `c0dcffcd...`): `sigret` und `ptrace` wie auf der EM1024, kein Weg mehr in den Systembetrieb.  EM1024-Kernel unveraendert.
 * `m1erg1` wird wieder als FM geschrieben (`bau_m1erg.py`).
 * Pruefstand: kregress Stufe 2 gegen `plus-p8` 73 Tests, eine Abweichung im Vergleicher (`b6`, Sekundenziffer), behoben; danach nur Gruppe `s1` wiederholt (27, keine Abweichung).
+
+## 8 MHz (Plan 71 C1 = Plan 70 P1, 2026-12-27)
+
+* `putchar` wartet bis zu 1 000 000 Runden statt 10 000.  Die alte Grenze verlor auch bei 4 MHz Zeichen (*gemessen* mit `plus-p8`: 394 Abbrueche bei 4 MHz, 1029 bei 8 MHz, Wartezeit bis 0,8 s).
+* `RTCWAIT` 1 200 000, INT-16-Impuls 40 Takte (*gerechnet* 5 us bei 8 MHz; der Emulator prueft die Breite nicht).  U880-Seite unveraendert.
+* Kernel `plus-p9` (sha256 `473d4e95...`) und `plus-m8-em1024` (`b3597f0a...`).  Test: `tests/test_plus_takt8.py`; kregress Option `--em-mhz`.
+* Bei 8 MHz wich in Stufe 2 nur `b6` ab (Uhrzeit); nach der Maske wurde nur Gruppe `s1` wiederholt.
