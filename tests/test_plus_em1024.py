@@ -44,7 +44,7 @@ def test_tabellen_unter_dem_textende():
     assert seg0karte.unten("em256") == []
     u = seg0karte.unten("em1024")
     assert u == [("_buffers", 0x400, 48 * 512), ("_buf", 0x6400, 48 * 24), ("_inode", 0x6880, 100 * 74),
-                 ("_proc", 0x8568, 50 * 36), ("_coremap", 0x8C70, 181 * 4), ("_swapmap", 0x8F44, 61 * 4)]     # plan 71 C4
+                 ("_proc", 0x8568, 50 * 36), ("_coremap", 0x8C70, 181 * 4), ("_swapmap", 0x8F44, 181 * 4), ("_mount", 0x9218, 10 * 6)]     # plan 71 C4, C6
     abs_s = seg0karte.abs_s_erzeugen(seg0karte.schalter(), ziel="em1024")
     sym = seg0karte.abs_symbole(abs_s)
     assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == seg0karte.param("UWIN", "em1024")
@@ -62,7 +62,7 @@ def test_bss_je_ziel():
     neu = seg0karte.bss_s_fuer(c, ziel="em1024")
     groesse = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"(?m)^G\t(\w+)\tA\[%([0-9A-F]+) B\]", neu)}
     # plan 71 C4: proc, coremap and swapmap are in abs.s, behind the inodes
-    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120", "_proc", "_coremap", "_swapmap"}
+    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120", "_proc", "_coremap", "_swapmap", "_mount"}
     assert groesse["_file"] == 800
 
 
