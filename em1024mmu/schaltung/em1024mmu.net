@@ -591,7 +591,7 @@
       (sheetpath (names "/ram/") (tstamps "/53771e9a-813b-53ca-bed2-be45b3bd978b/"))
       (tstamps "def01a96-65e2-5756-b28e-459c9a5f872d"))
     (comp (ref "R303")
-      (value "1k")
+      (value "680")
       (footprint "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal")
       (fields
         (field (name "Function") "MA20 for the U880 (4 MB)")
@@ -607,7 +607,7 @@
       (sheetpath (names "/ram/") (tstamps "/53771e9a-813b-53ca-bed2-be45b3bd978b/"))
       (tstamps "9a985db7-d68f-5a89-940e-9e40cff7f598"))
     (comp (ref "R304")
-      (value "1k")
+      (value "680")
       (footprint "Resistor_THT:R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal")
       (fields
         (field (name "Function") "MA21 for the U880 (4 MB)")

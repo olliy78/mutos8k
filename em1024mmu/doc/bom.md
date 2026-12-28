@@ -1,6 +1,6 @@
 # EM1024/MMU: Bauteile, Preise, Lieferanten (BOM)
 
-Stand: 2026-12-28 (schnellere Teile, X11), zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
+Stand: 2026-12-28 (schnellere Teile, X11, R303/R304), zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 **Beleg:** A = Preis auf der Händlerseite gelesen; B = nur aus Suchergebnissen, Preis und Bestand können veraltet sein; C = Schätzung.  **Vor dem Bestellen jede Position beim Händler prüfen.**
 Bestelllisten für drei Karten und der Vergleich mit LCSC (lohnt nicht): `bestellung.md`.
@@ -44,6 +44,8 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 | RTC 72421 | DIP-18 |  |  | 1 | 1 | 2,99 USD | 2,99 | [eBay](https://www.ebay.com/itm/363247937718) | B | [Radwell](https://www.radwell.com/Buy/EPSON/EPSON/RTC-72421A) 11..17 USD |
 | Oszillator 16 MHz, 5 V, HCMOS | DIP-14 |  | 1 |  | 1 | 5,26 EUR | 5,26 | [RS](https://de.rs-online.com/web/p/quarz-oszillatoren/7960514) | B | -- |
 
+Teile für 7,37 oder 8 MHz sind nicht enthalten (vier ATF22V10C-7 u. a., Preise nicht ermittelt): `stueckliste.md`.
+
 ## Fassungen, passive Teile, Mechanik
 
 Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
@@ -65,6 +67,7 @@ Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
 | Widerstand 1,5 kOhm (LED) |  | 4 | 4 |  | 8 | 0,10 EUR | 0,80 | Reichelt | C |
 | Widerstand 2,7 kOhm (LED RAM EIN), Widerstandsnetz 8 x 4,7 kOhm SIL-9 (KD) |  | 2 |  |  | 2 | 0,15 EUR | 0,30 | Reichelt | C |
 | Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse) |  | 2 |  |  | 2 | 0,10 EUR | 0,20 | Reichelt | C |
+| Widerstand 680 Ohm (R303, R304: `MA20`, `MA21`; nur mit 4 MB nötig) |  |  | 2 |  | 2 | 0,10 EUR | 0,20 | Reichelt | C |
 | Widerstände IDE (17 x 33 Ohm, 1 k, 5,6 k, 2 x 10 k) |  |  |  | 21 | 21 | 0,10 EUR | 2,10 | Reichelt | C |
 | Schottky-Diode BAT43 | DO-35 |  |  | 2 | 2 | 0,05 EUR | 0,10 | [Reichelt BAT 43](https://www.reichelt.com/de/en/shop/product/schottky_diode_do35_30_v_0_2_a-4851) | B |
 | Batteriehalter CR2032, liegend: Keystone 103, Renata HU2032-LF, Reichelt KZH 20-1 u. a. | THT |  |  | 1 | 1 | 1,20 EUR | 1,20 | [Reichelt KZH 20-1](https://www.reichelt.de/de/de/shop/produkt/-44621) | C |

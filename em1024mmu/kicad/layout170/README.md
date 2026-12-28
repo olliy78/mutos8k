@@ -64,7 +64,7 @@ Regelprüfung: 0 offen, keine Abstandsfehler, 18 Lötaugen mit nur einem Steg wi
 Neu verlegt: `DIVB` 11 -> 37 mm, `VIOLM` 7 -> 14 mm, `NSEGT` +11 mm; der Stich von `CLK` ab TP704 ist weg (76 -> 69 mm).  Die Massebahn auf der Rückseite neben Pin 2 und 3 ist auf 6 mm Länge von bis zu 2 auf 0,6 mm verschmälert.
 Regelprüfung: 0 offen, keine Abstandsfehler, sonst wie vorher.  Mit `luecken.py` verlegt, in beiden Platinen.
 
-**R303, R304 und der Zugriff des U880 auf 4 MB (2026-12-26):** 1 kOhm liegend, Raster 7,62 mm: R303 bei (109,5/96,3) oberhalb von U408, R304 bei (134/101,5).  Zuleitungen von U206 Pin 5 (`SG4P`, 160 mm) und Pin 6 (`SG5P`, 257 mm);
+**R303, R304 und der Zugriff des U880 auf 4 MB (2026-12-26):** 680 Ohm (seit 2026-12-28, vorher 1 kOhm; nur Wert und Aufdruck geändert) liegend, Raster 7,62 mm: R303 bei (109,5/96,3) oberhalb von U408, R304 bei (134/101,5).  Zuleitungen von U206 Pin 5 (`SG4P`, 160 mm) und Pin 6 (`SG5P`, 257 mm);
 sie ändern sich nur beim Umschalten, die Länge ist unkritisch.  Elf vorhandene Signale sind örtlich neu verlegt, Änderung höchstens 7 mm (`PD3`).
 Verlegt auf der Platine **ohne** nachbearbeitete Versorgung, die Lötaugen von W401 bis W403 schon gesetzt; danach `breiten.py`, `gitter.py`, `naehen.py`, `druck.py` neu.  Auf der fertigen Platine geht es nicht:
 dort sperren die Masse-Durchkontaktierungen und die breiten Bahnen den Weg.  Der Router, der vorhandene Bahnen aufnimmt, ist ein einmaliges Skript (nicht im Baum).  `SG5P` läuft nicht zwischen U207 und C710 durch:

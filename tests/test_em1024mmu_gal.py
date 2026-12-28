@@ -623,6 +623,19 @@ def test_timing_terms_are_documented():
     assert src and src == set(re.findall(r"^## (Z\d+):", doc, re.M)) == set(re.findall(r"^\| (Z\d+) \|", doc, re.M))
 
 
+@pytest.mark.parametrize("sig, sn", [("SG0", "SN0"), ("SG1", "SN1")])
+def test_a_pulse_from_writing_a33_is_not_held(sig, sn):
+    """[Z11] mode 2, latch closed: SG0 and SG1 hold in a memory cycle, but outside of it (A33 is written by an I/O cycle) they must let go."""
+    g = gal.lade("segsel")
+    pin = g.pin
+    v = {p: False for p in range(1, 25)}
+    v.update({pin["A33B7"]: True, pin["A33B6"]: True, pin["NAS"]: True, pin[sig]: True, pin["MEMC"]: True})
+    assert g.comb(v, g.regs())[pin[sig]][0]
+    for level in (False, True):
+        v.update({pin["MEMC"]: False, pin[sn]: level})
+        assert not g.comb(v, g.regs())[pin[sig]][0]
+
+
 def test_gide_stored_byte_stays_selected_until_the_driver_is_off():
     """LH falls at the end of the word's write strobe: SAB1 must hold while NG1 is still low, but never start by itself."""
     g = gal.lade("gide")

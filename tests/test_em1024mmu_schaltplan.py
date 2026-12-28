@@ -475,7 +475,7 @@ RESISTORS = [("33", "CLKQ", "CLK"), ("1k", "+5V", "IORDY"), ("5k6", "DMARQ", "GN
              *[("33", f"IDB{i}", f"IDED{i}") for i in range(16)],
              *[("1k5", "+5V", "LED_" + n) for n in ("5V", "8BIT", "RUN", "INT", "SEGT", "HDD")], ("2k7", "+5V", "LED_RAMEIN"),
              ("1k5", "TESTLED", "LED_TEST"), ("1k5", "MAPEN", "LED_MMU"), ("470", "+5V", "LED_CASE"),
-             ("22k", "SG0P", "GND"), ("22k", "SG1P", "GND"), ("1k", "SG4P", "PD3"), ("1k", "SG5P", "PD4")]
+             ("22k", "SG0P", "GND"), ("22k", "SG1P", "GND"), ("680", "SG4P", "PD3"), ("680", "SG5P", "PD4")]
 PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS NDS NMREQ16 RW NWAIT16 NSEGT NMDI NIODI".split()
          + [f"BD{i}" for i in range(16)],
          ("10k", "GND"): "INT16 NS TREN LA0 LA12 LA13 LA14 LA15".split(), ("4k7", "+5V"): [f"KD{i}" for i in range(8)]}

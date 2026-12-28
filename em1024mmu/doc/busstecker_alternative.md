@@ -105,9 +105,9 @@ Seit 2026-12-28 sind die schnelleren Teile fest vorgesehen (auch fuer den A5120;
 | `I-WR-DH` (GIDE, Datenhaltezeit) | -1 ns | +9 ns | **ATF22V10C-10** fuer U102, U601 |
 | `K-MEMDI` | -10 ns | -5 ns | zaehlt nur, wenn der Rechner `/MEMDI` schon vor `/MREQ` braucht |
 
-**Mit der 4-MB-RAM-Platine (`voll4m`) zusaetzlich `K-MA20`: -42 ns** (2026-12-28).  Nach `OUT (0B0H)` stehen `MA20` und `MA21` erst 207 statt 165 ns nach `/IORQ`,
-davon 138 ns durch R303/R304 (1 kOhm).  *Angenommen:* stoert nur, wenn das umschaltende Programm selbst im RAM der Karte laeuft.  Kleinere Widerstaende sind nicht geprueft.
-Beide Befunde sind bei 4 und 8 MHz auf der 16-Bit-Seite gleich (alle vier Kombinationen gerechnet, je 1 MB, 4 MB, em256).
+**Mit der 4-MB-RAM-Platine (`voll4m`) zusaetzlich `K-MA20`: +1,4 ns** (2026-12-28, R303/R304 auf 680 Ohm geaendert; mit 1 kOhm -42 ns).  Nach `OUT (0B0H)` stehen `MA20` und `MA21`
+164 ns nach `/IORQ`, erlaubt sind 165; davon 94 ns durch R303/R304.  Strombelastung und Untergrenze des Widerstands: `ram4m.md`.
+Diese Werte sind bei 4 und 8 MHz auf der 16-Bit-Seite gleich (alle vier Kombinationen gerechnet, je 1 MB, 4 MB, em256).
 
 Die uebrigen 63 Pruefungen sind positiv; die knappsten: PIO-`/RD` 50 ns, PIO-`/IORQ` 60 ns, `/RDY` 78 ns, Interruptquittung 85 ns.
 **Voraussetzung:** an U201 eine PIO fuer 4 MHz (UA855D oder Z84C2004/06); die U855D/UB855D ist eine 2,5-MHz-Ausfuehrung.

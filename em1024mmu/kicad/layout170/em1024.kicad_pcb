@@ -11014,7 +11014,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "680"
 			(at 3.81 2.37 270)
 			(layer "F.Fab")
 			(uuid "3ad42c37-a1a0-4eff-acf0-8535a98abe4b")
@@ -11163,7 +11163,7 @@
 			(layer "F.Fab")
 			(uuid "214b941c-8d8d-4e2c-be12-bf03b782b911")
 		)
-		(fp_text user "1k"
+		(fp_text user "680"
 			(at 3.905001 -0.113736 90)
 			(unlocked yes)
 			(layer "F.SilkS")
@@ -51394,7 +51394,7 @@
 				)
 			)
 		)
-		(property "Value" "1k"
+		(property "Value" "680"
 			(at 3.81 2.37 270)
 			(layer "F.Fab")
 			(uuid "9de87f0d-c4d0-47eb-971b-77e4d3a1c33d")
@@ -51543,7 +51543,7 @@
 			(layer "F.Fab")
 			(uuid "bb010781-4b77-48c9-9ed8-9151342d40aa")
 		)
-		(fp_text user "1k"
+		(fp_text user "680"
 			(at 3.905001 -0.113736 90)
 			(unlocked yes)
 			(layer "F.SilkS")

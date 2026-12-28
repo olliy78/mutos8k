@@ -1,6 +1,6 @@
 # U8001 mit 7,37 oder 8 MHz
 
-Stand: 2026-12-25.  Die 16-Bit-Seite der Karte läuft schneller, die 8-Bit-Seite (U880, 2,4576 MHz) bleibt unverändert.
+Stand: 2026-12-28.  Die 16-Bit-Seite der Karte läuft schneller, die 8-Bit-Seite (U880, 2,4576 MHz) bleibt unverändert.
 **Alles hier ist gerechnet oder simuliert, nichts an Hardware gemessen.**  Die Grundbestückung bleibt 4 MHz.
 
 ## Ergebnis
@@ -23,13 +23,14 @@ Kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.  Die Platine br
 | U401 | U8001 (4 MHz) | **Z8001 der 10-MHz-Sorte**; mit der 6-MHz-Sorte ist der Zyklus zu kurz |
 | JP401 | 4 MHz | 8 MHz, siehe unten |
 | U402, Oszillator | 16 MHz | 8 MHz: 16 MHz bleibt; 7,37 MHz: 14,7456 MHz |
-| U301, U409, U501 | ATF22V10C-15 | ATF22V10C-7, derselbe Inhalt |
+| U301, U409, U501, U502 | ATF22V10C-15 | ATF22V10C-7, derselbe Inhalt |
 | U204 | 74AHCT240 | bleibt (*gerechnet* 2026-12-28; vor dem Wechsel auf AHCT war ein 74ACT240 nötig) |
 | U414 | 74HCT574 | 74ACT574 |
 | U507, U508 | 74HCT245 | 74ACT245 |
 
-U501 und U502 brauchen die Terme vom 2026-12-25 (`[Z9]`, `[Z10]`), und zwar **beide zusammen**; U502 darf die langsame Sorte bleiben.
-Bei 8 MHz ist jedes Teil der Liste nötig.  Die schnellen Teile laufen auch mit 4 MHz (*gerechnet*, kleinste Reserve ohne `Z-VIOL-H` 3,0 ns): eine umgerüstete Karte braucht für 4 MHz nur JP401 umgesteckt.
+U501 und U502 brauchen die Terme vom 2026-12-25 (`[Z9]`, `[Z10]`), und zwar **beide zusammen**.
+Bei 8 MHz ist jedes Teil der Liste nötig, nur U502 nicht: mit der Sorte -15 ist auch keine Prüfung negativ.  Seit 2026-12-28 ist dort trotzdem -7 vorgesehen, weil es die Reserven vergrößert (*gerechnet*, 8 MHz):
+`Z-OVL-TAB` 5,5 -> 13,0 ns, `Z-VIOL` 20 -> 35 ns, `Z-VIOL-E` 20 -> 38 ns; keine Reserve wird kleiner.  Die schnellen Teile laufen auch mit 4 MHz (*gerechnet*, kleinste Reserve ohne `Z-VIOL-H` 2,2 ns): eine umgerüstete Karte braucht für 4 MHz nur JP401 umgesteckt.
 Die ACT-Typen schalten steiler: auf der zweilagigen Platine die Versorgung an diesen Plätzen mit dem Oszilloskop ansehen.
 
 ## Bedingungen
@@ -49,7 +50,8 @@ Die ACT-Typen schalten steiler: auf der zweilagigen Platine die Versorgung an di
 | `Z-SN-SU` | Segment-Latch vor `/AS` eingestellt | 17,1 | 9,9 | 4,6 |
 | `Z-SN-HOLD` | Segment-Latch zu, bevor SN ungültig wird | 33 | 7,6 | 2,3 |
 | `K-INTA` | Interruptquittung, nur U880-Seite | 5,5 | 5,5 | 5,5 |
-| `Z-VIOL`, `Z-VIOL-E` | Schutzverletzung am Flipflop VT | 120 | 33 | 20 |
+| `Z-OVL-TAB` | Tabellenpuffer geben BD frei, bevor die CPU treibt | 14 | 18 | 13 |
+| `Z-VIOL`, `Z-VIOL-E` | Schutzverletzung am Flipflop VT (7,37 und 8 MHz mit U502 -7) | 120 | 48 | 35 |
 | `Z-VIOL-H` | Fehlalarm in T1, mit der Annahme 1 ns | 0,4 | 0,3 | 0,3 |
 
 `Z-CLK-W` misst gegen eine selbst gesetzte Grenze (halbe Periode weniger 10 ns, daraus sind die CPU-Zeiten gerechnet).  Der Z8001 selbst verlangt nur 40 ns, bei 8 MHz sind es mindestens 53,8.

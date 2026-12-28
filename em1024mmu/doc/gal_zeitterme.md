@@ -1,6 +1,6 @@
 # GAL-Terme, die nur wegen des Zeitverhaltens da sind
 
-Stand: 2026-12-25.  Quellen: `../gal/*.pld`; die Kennung `[Zn]` steht dort am Term.
+Stand: 2026-12-28.  Quellen: `../gal/*.pld`; die Kennung `[Zn]` steht dort am Term.
 `tests/test_em1024mmu_gal.py::test_timing_terms_are_documented` verlangt jede Kennung an beiden Stellen.
 
 **Wozu:** Diese Terme ändern die logische Funktion nicht.  Wer nur die Logik liest, hält sie für überflüssig und kürzt sie weg; die Logiktests blieben dann zum Teil grün.
@@ -30,6 +30,7 @@ Nichts davon ist an Hardware gemessen.  Negative Zahlen: um so viel wird die gef
 | Z7 | GIDE: `SAB1` | nicht auf das falsche Byte umschalten | -57,5 ns | keine Verletzung |
 | Z9 | SEGSEL: `WIN`, `SG0..3`; MAPCTL: alle Terme mit `WIN` | Segment-Latch früher öffnen (nötig für 8 MHz) | Reserve 2,7 ns (4 MHz), -2,3 ns (8 MHz) | 17,0 ns (4 MHz), 4,5 ns (8 MHz) |
 | Z10 | MAPCTL: `VIOLA`, `VIOLM` | kein Fehlalarm des Speicherschutzes in T1 | `/MREQ` mindestens 4 ns nach CLK nötig | 1 ns |
+| Z11 | SEGSEL: `SG0`, `SG1` | kein kreisender Störimpuls nach dem Schreiben von A33 | Netzmodell: `schwingt=1` | kein Befund |
 | Z8 | SEGSEL: `NOEBYP` | Durchreiche nicht kurz öffnen | Reserve 165,1 ns (`Z-WR-ADR`) | 174,8 ns |
 
 **Bauform:** fast alle nutzen die Selbsthaltung `/X = <Bedingung> + /Y*/X`: ein laufendes Signal bleibt, bis `Y` beendet ist, ein ruhendes startet dadurch nicht.
@@ -38,7 +39,7 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 ## Z1: Segmentnummer speichern (SEGSEL, U501)
 
 * **Problem:** Der U8001 hält `SN0..SN6` nur bis 20 ns nach Beginn von T2 (Datenblatt Nr. 7, Handbuch S. 80 und 95), beim Schreiben fällt `/DS` erst danach.  `MA12..MA19` hingen direkt daran; ein Schreibzugriff hätte eine falsche Adresse treffen können (N, Befund 1).
-* **Term:** je Signal drei Teile: `/NAS*SNx` (durchlässig, solange `/AS` = L), `NAS*X` (halten), `SNx*X` (überbrückt die Flanke von `NAS`, sonst Störimpuls).  Bei `MAPACT` beendet `MEMC` das Halten, bei `WIN` und `SG0..3` seit Z9 erst das nächste `/AS`.
+* **Term:** je Signal drei Teile: `/NAS*SNx` (durchlässig, solange `/AS` = L), `NAS*X` (halten), `SNx*X` (überbrückt die Flanke von `NAS`, sonst Störimpuls).  Bei `MAPACT` beendet `MEMC` das Halten, bei `WIN` und `SG0..3` seit Z9 erst das nächste `/AS` (`SG0`, `SG1` in Modus 2 seit Z11 wieder `MEMC`).
 * **Schaltung:** Pin 13 führt dafür `NAS` statt `M8` (`M8` steckt in `MEMC`).  Ein eigenes Latch schied aus, auf der Platine ist kein Platz (Inhaber, 2026-12-24).
 * **Beleg:** R `Z-SN-SU` 2,7 ns, mit Z9 17,0 ns (Bestückung `em256` 15,1 ns, dort zusätzlich `Z-SG-OE` 15,1 ns).  N: keine Verletzung, auch nicht in 3,1 Mio. Zyklen MUTOS mit Zeiten.  Gegenprobe: `/AS` am GAL fest auf L, und die Verletzungen sind wieder da.
 * **Preis:** `MA12..MA19` schweben in E/A- und internen Zyklen des U8001; die RAMs sind dann nicht gewählt.
@@ -110,6 +111,16 @@ Der Ausgangspin wird dabei zurückgelesen; die Reihenfolge "erst `Y`, dann `X`" 
 * **Schaltung dazu:** U509 Pin 2 = `VIOLM`, Pin 3 und 11 = `NCLK`, Pin 4 (`/S`) = Pin 6 (`/Q`, `NSEGT`): die Anforderung hält sich selbst, bis `NSEGCL` sie löscht.
 * **Rest:** `/MREQ` muss mindestens 1 ns nach CLK fallen (*angenommen*, das Datenbuch nennt nur den Höchstwert).  Das ist kein Messauftrag: ein Ausgang des U8001 mit seiner Buslast schaltet nicht in 1 ns.
 * **Beleg:** R `Z-VIOL-H` 0,2 ns (4 MHz), 0,0 ns (8 MHz).  N: `FruehesMreqGibtFehlalarm` (200 Würfe `ecken`): ohne Mindestzeit 6 bis 8 Fehlalarme, mit 1 ns keiner; auch ohne Mindestzeit keiner, wenn die beiden Ausgänge auf 2 ns gleich schnell sind.
+
+## Z11: Halten von SG0 und SG1 nur in Speicherzyklen (SEGSEL, U501)
+
+* **Problem:** Beim Schreiben von A33 kommen die Bits nacheinander an U501 an.  Ist `A33B7` später als `A33B5` und `A33B6` (Platine mit X11: 213 gegen 125 und 117 mm), sieht Zeile 3 kurz Modus 0 und gibt einen Impuls auf `SG0` oder `SG1`.
+  Ist er kürzer als die Laufzeit des GAL, fing ihn die Selbsthaltung von Modus 2 ein, und er lief bis zum nächsten `/AS` um.  Die Reihenfolge ist auch mit kürzeren Leitungen nicht garantiert: die Ausgänge von U411 streuen stärker.
+* **Term:** `MEMC*A33B7*A33B6*NAS*SGx + MEMC*A33B7*A33B6*SNx*SGx` für `SG0` und `SG1`.  Das Schreiben von A33 ist ein E/A-Zyklus, `MEMC` ist dann L, der Impuls verschwindet.  Kein zusätzlicher Term, kein Pin.
+  Zeile 1 des Modus (`/NAS*SNx`, durchlässig) bleibt ohne `MEMC`, sonst wäre die Verbesserung von Z9 weg.  `SG2` und `SG3` haben keine Zeile 3 und damit keinen Impuls.
+* **Funktion:** in Speicherzyklen unverändert; außerhalb ist das RAM nicht gewählt.
+* **Verworfen:** ein Überdeckungsterm `/WIN*A33B6*NAS*SGx`: er hält selbst und fängt den Impuls genauso ein (N).
+* **Beleg:** N: `EM16.*`, `EMMapper.*` und `EmNetzMapperprogramm.*` vorher mit `schwingt=1`, jetzt ohne Befund (`reserven.py` bei 4, 7,37 und 8 MHz).  R: alle Reserven unverändert, `Z-SN-SU` 17,1 ns (4 MHz) und 4,6 ns (8 MHz).
 
 ## Nicht hier: der Zusatzterm für 4 MB
 

@@ -136,7 +136,7 @@ def test_4m_board_in_time():
     assert not [e.id for e in base.values() if e.urteil == "NEGATIVE"]
     mm = json.loads((ROOT / "em1024mmu/kicad/layout170/leitungen.json").read_text())
     real = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m", leitungen=mm)}["K-MA20"]
-    assert base["K-MA20"].reserve > 0 and real.reserve > 15 and "rc" in real.weg     # resistor R304 against the load of MA21; flat and with the real tracks
+    assert base["K-MA20"].reserve > 0 and real.reserve > 55 and "rc" in real.weg     # resistor R304 against the load of MA21; flat and with the real tracks
     long = {"PD4": 5000.0}
     slow = {e.id: e for e in laufzeit.rechne(daten(), variante="voll4m", leitungen=long)}
     std = {e.id: e for e in laufzeit.rechne(daten(), leitungen=long)}

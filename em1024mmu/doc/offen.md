@@ -131,8 +131,8 @@ Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht
 2. X11 an einer echten Rückverdrahtung prüfen (Lage von a1, Maß 5,3 mm); Stifte a1/a32 kappen.
 3. X11 steht in `bom.md`, `stueckliste.md`, `bestellung.md`; Bestellnummer nicht geprüft.
 4. Vorhandene PIO prüfen: an U201 gehört eine 4-MHz-Ausführung (UA855D, Z84C2004/06).
-5. **Störimpuls an `SG0`/`SG1` beim Umschalten der Segmentbetriebsart** (2026-12-28, Netzmodell mit Zeiten auf dieser Platine; `reserven.py` meldet deshalb `schatten_em16`, `schatten_mapper` und `mapperprogramm`).
-   Kommt `A33B7` an U501 später an als `A33B6` und `A33B5` (jetzt 213, 117 und 125 mm; vor X11 117, 119 und 222), entsteht ein kurzer Impuls, der im Modell in der Rückführung des GAL SEGSEL umläuft (`schwingt=1`).
-   *Gemessen im Modell:* mit `A33B7` = 117 mm ist der Befund weg, ab 130 mm da; keine Abweichung vom Emulator, keine Zeitverletzung (Mapperprogramm: 223709 Zyklen).
-   *Aus den Gleichungen gelesen:* harmlos, er tritt nur im E/A-Zyklus des Registerschreibens auf, das RAM ist dann nicht gewählt, und das nächste `/AS` lädt die Segmentnummer neu.
-   Kürzer verlegen ging nicht (gerader Weg 113 mm, jeder Versuch öffnete andere Verbindungen).  Am Aufbau ist die Reihenfolge ohnehin nicht garantiert: die Ausgänge von U411 streuen stärker als die Leitungen.
+5. **Störimpuls an `SG0`/`SG1` beim Umschalten der Segmentbetriebsart: behoben 2026-12-28** im GAL SEGSEL (`gal_zeitterme.md` Z11), ohne Änderung der Platine.  `reserven.py` ist wieder ohne Befund.
+   *Noch nicht gelaufen:* MUTOS auf dem Netzmodell mit dieser Platine und diesem GAL.
+6. **Netzmodell in a5120emu** gehört noch zur Platine ohne X11 und zum alten SEGSEL: mit `cpp.py` neu erzeugen.  Dann schlagen dort `EmNetzZeitlauf.BefundIdeStecker` und `GleichlaufImChip` an:
+   sie erwarten eine Haltezeitverletzung an U603 (-0,2 ns), die es mit den neuen Leitungslängen nicht mehr gibt; die Erwartung ist dort anzupassen.
+7. **R303, R304 = 680 Ohm** statt 1 kOhm, **U502 = ATF22V10C-7** für 7,37 und 8 MHz (2026-12-28, *gerechnet*): `ram4m.md`, `takt8.md`.

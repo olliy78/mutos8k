@@ -83,6 +83,15 @@ def test_each_faster_part_is_needed(ref):
     assert negativ(rechne(d))
 
 
+def test_fast_mapctl_only_adds_reserve():
+    """U502 is not needed at 8 MHz, but the -7 grade widens the reserve of the table buffers and of the protection, and costs nothing elsewhere."""
+    d = copy.deepcopy(ROH)
+    del d["tempo"]["8"]["teile"]["U502"]
+    slow, fast = rechne(d), rechne()
+    assert negativ(slow) == set() and all(fast[i] >= slow[i] - 0.05 for i in slow)
+    assert fast["Z-OVL-TAB"] > slow["Z-OVL-TAB"] + 5 and fast["Z-VIOL"] > slow["Z-VIOL"] + 10
+
+
 @pytest.mark.parametrize("kw", [{}, {"variante": "voll4m"}, {"variante": "em256", "ram": 512}])
 def test_other_position_of_the_clock_jumper(kw):
     """8 MHz from a 32 MHz oscillator with JP401 on 4 MHz works too; the two positions join different nets."""

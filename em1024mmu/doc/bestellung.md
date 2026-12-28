@@ -41,7 +41,8 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 60 | 51 | 33 Ω Metallschicht | METALL 33,0 | 0,08 | 4,80 | C |
 | 30 | 24 | 1,5 k | METALL 1,50K | 0,08 | 2,40 | C |
 | 10 | 3 | 2,7 k | METALL 2,70K | 0,08 | 0,80 | C |
-| 10 | 9 | 1 k | METALL 1,00K | 0,08 | 0,80 | C |
+| 10 | 3 | 1 k | METALL 1,00K | 0,08 | 0,80 | C |
+| 10 | 6 | 680 Ω (R303, R304, nur für 4 MB nötig) | METALL 680 | 0,08 | 0,80 | C |
 | 10 | 3 | 5,6 k | METALL 5,60K | 0,08 | 0,80 | C |
 | 10 | 6 | 10 k | METALL 10,0K | 0,08 | 0,80 | C |
 | 10 | 6 | 22 k | METALL 22,0K | 0,08 | 0,80 | C |
@@ -56,7 +57,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 10 | 6 | Feinsicherung 5×20 T 2 A | träge | 0,15 | 1,50 | C |
 | 3 | 3 | Quarzoszillator 16 MHz, 5 V, DIP-14 | OSZI 16,000000 (Bauform prüfen) | 2,50 | 7,50 | C |
 
-**Zwischensumme etwa 144 EUR.**
+**Zwischensumme etwa 145 EUR.**
 
 ## 2. DigiKey
 
@@ -87,7 +88,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 
 **Zwischensumme etwa 101 EUR.**
 
-**Gesamt etwa 435 EUR** (ohne Versand und Leiterplatte).
+**Gesamt etwa 436 EUR** (ohne Versand und Leiterplatte).
 
 ## Vor dem Absenden
 

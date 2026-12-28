@@ -1,6 +1,6 @@
 # EM1024/MMU: Stückliste
 
-Stand: 2026-12-28 (schnellere Teile fuer 4 MHz, `busstecker_alternative.md`; X11), zu `konzept_v2.md` (acht GALs, 47 Gehäuse).  Schaltkreise folgen aus dem Konzept.  Widerstände, Kondensatoren und Steckverbinder sind **Planungswerte** und
+Stand: 2026-12-28 (schnellere Teile fuer 4 MHz, `busstecker_alternative.md`; X11; R303, R304 mit 680 Ohm; U502 für 8 MHz), zu `konzept_v2.md` (acht GALs, 47 Gehäuse).  Schaltkreise folgen aus dem Konzept.  Widerstände, Kondensatoren und Steckverbinder sind **Planungswerte** und
 werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 ## Schaltkreise
@@ -30,7 +30,7 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 **Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74HCT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
 und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
 
-**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF (SMD 0805) und 44 Stiften, auf der Hauptplatine R303 und R304, dazu MAPCTL in eigener Fassung: `ram4m.md`.
+**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF (SMD 0805) und 44 Stiften, auf der Hauptplatine R303 und R304 (je 680 Ohm), dazu MAPCTL in eigener Fassung: `ram4m.md`.
 
 ## Fassungen (empfohlen: alle)
 
@@ -61,7 +61,7 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Widerstand 1 kOhm (IORDY nach 5 V), 5,6 kOhm (DMARQ nach Masse) | I | je 1 |
 | Widerstand 10 kOhm (IDE D7 nach Masse, `/DMACK` nach 5 V) | I | 2 |
 | Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse), RM 7,62 mm | K | 2 |
-| Widerstand 1 kOhm (`MA20`, `MA21` für den U880), RM 7,62 mm; nur mit 4 MB nötig, schadet sonst nicht | Z | 2 |
+| Widerstand 680 Ohm (R303, R304: `MA20`, `MA21` für den U880), RM 7,62 mm; nur mit 4 MB nötig, schadet sonst nicht | Z | 2 |
 | Widerstand 33 Ohm, Taktleitung | Z | 1 |
 | Schottky-Diode BAT43 o. ä., Umschaltung RTC-Versorgung | I | 2 |
 | Batterie CR2032 mit Halter, bedrahtet, **liegend** (Kartenhöhe) | I | je 1 |
@@ -79,7 +79,15 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Leiterplatte 215 x 170 mm, zweilagig | K | 1 |
 | Drahtbrücke W401 auf der Lötseite: Schaltlitze oder Draht 0,5 mm², isoliert, 19 mm (+5 V, U401 Pin 11 nach C721/C746) | Z | 1 |
 
-**Für 7,37 oder 8 MHz** kommen andere Teile in sechs Fassungen, dazu die CPU; der Oszillator bleibt, JP401 schaltet um: Liste in `takt8.md`.
+**Für 7,37 oder 8 MHz** kommen andere Teile in sieben Fassungen, dazu die CPU; JP401 schaltet um (`takt8.md`):
+
+| Teil für 7,37 oder 8 MHz | Plätze | Anzahl | ersetzt |
+|---|---|---|---|
+| ATF22V10C-7 | U301, U409, U501, U502 | 4 (`em256`: 3, ohne U502) | ATF22V10C-15; es bleiben 2 (U101, U410) |
+| 74ACT574 | U414 | 1 | 74HCT574 |
+| 74ACT245 | U507, U508 | 2 (`em256`: 0) | 74HCT245 |
+| Z8001, 10-MHz-Sorte | U401 | 1 | Z8001 (4 MHz) |
+| Oszillator 14,7456 MHz, nur für 7,37 MHz | U402 | 1 | Oszillator 16 MHz |
 
 ## Beim Beschaffen beachten
 

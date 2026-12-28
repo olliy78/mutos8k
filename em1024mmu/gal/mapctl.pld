@@ -16,7 +16,7 @@ PW      NOEMAP NWEMAP NWEPRO NOEPRO NE245M MEMC NE245P VIOLA SEL16 VIOLM  VCC
 /NWEMAP = MEMC*WIN*/RW*/NDS*/BW + MEMC*WIN*/RW*/NDS*/LA0
 ; NOEPRO: H = protection table silent.  Here (1 MB) only while the table is written; otherwise it drives PD0..7 all the time.
 ; 4 MB RAM board: bits 3 and 4 of the table are the addresses MA20 and MA21.  The U880 selects its megabyte with port B0H bits 3, 4 (R303, R304), so the
-; table has to leave these wires outside mapped cycles; the latch sets them through 1 kOhm.  gal.py bauen --variante voll4m adds the term:
+; table has to leave these wires outside mapped cycles; the latch sets them through 680 Ohm.  gal.py bauen --variante voll4m adds the term:
 ;   NOEPRO = MEMC*WIN*/RW + /MAPACT*/WIN + /MAPACT*/MEMC     (last term: WIN = H outside memory cycles, [Z9])
 ; It is not written here because a 1 MB card has no pull-downs.  Timing (the table switches on again in every mapped cycle): doc/ram4m.md
 NOEPRO  = MEMC*WIN*/RW

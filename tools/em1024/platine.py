@@ -96,7 +96,7 @@ def folger(board):
     for ref in ("R303", "R304"):
         if ref in board.parts:
             p = board.parts[ref]
-            out.append((ref, p.nets["1"], p.nets["2"], 1000 * float(p.value.rstrip("k"))))
+            out.append((ref, p.nets["1"], p.nets["2"], float(p.value[:-1]) * 1000 if p.value.endswith("k") else float(p.value)))
     return out
 
 
