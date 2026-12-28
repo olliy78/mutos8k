@@ -7,6 +7,8 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 
 * Plan 70: transparenter Plattencache (write-through), keine RAM-Disk.
 * Plan 69 nach Plan 70, nur EM1024-Kernel.
+* Bestaetigt und erweitert (Inhaber 2026-12-28): selbstaendig bis einschliesslich Paket E, Zwischenergebnisse committen, Agenten mit Sonnet 5.6, `m8krun` wo es hilft, nach einem Tokenlimit
+  selbstaendig weiter.  Reihenfolge: C5 (Abnahme), H2 und C6 nebeneinander, C7, C8, D, D2, H3, E; unabhaengige Pakete duerfen nebeneinander in eigenen Worktrees laufen.
 * Commits auf `plus-plattenbau`; **kein Push** ohne Auftrag.  Emulatorarbeit auf eigenem Zweig in `a5120emu`, ebenfalls ohne Push.
 
 ## 2. Regeln je Paket
