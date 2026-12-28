@@ -84,7 +84,10 @@ extern struct sysent {
 #define	KC_DWRITE	2	/* delayed writes (bdwrite) */
 #define	KC_SWOUT	3	/* process images swapped out (xswap) */
 #define	KC_SWIN		4	/* process images swapped in (swapin) */
-#define	KC_N		5
+#define	KC_CREAD	5	/* plan 71 C5: blocks looked up in the disk cache (rk.c) */
+#define	KC_CHIT		6	/* of these found there */
+#define	KC_CINV		7	/* blocks dropped and units invalidated */
+#define	KC_N		8
 extern long kcnt[];
 #endif
 #endif

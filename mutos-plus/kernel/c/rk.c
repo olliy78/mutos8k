@@ -218,8 +218,15 @@ dev_t dev;
 #ifdef PLUSCFG
 	if (d >= 8 || (d >= 4 && rkblks(d) == 0))	/* plan 51: 4..7 only with a table entry */
 		u.u_error = ENXIO;
-	else if (major(dev) == 4)
-		rkmnt[d]++;
+	else {
+		if (major(dev) == 4)
+			rkmnt[d]++;
+#ifdef EM1024
+#ifndef KREGV_MW
+		kcgone(d);	/* plan 71 C5: the floppy may have been changed */
+#endif
+#endif
+	}
 #else
 	if (d >= 4)
 		u.u_error = ENXIO;
@@ -235,6 +242,11 @@ dev_t dev;
 #ifdef PLUSCFG
 	if (major(dev) == 4 && rkmnt[minor(dev) & 7] != 0)
 		rkmnt[minor(dev) & 7]--;
+#endif
+#ifdef EM1024
+#ifndef KREGV_MW
+	kcgone(minor(dev));
+#endif
 #endif
 }
 
@@ -336,6 +348,255 @@ caddr_t addr;
 #define RKLIMIT(dev)	0x260L
 #endif
 
+#ifdef EM1024
+/*
+ * Plan 71 C5: a second cache below the V7 buffer cache, in pages of the extended memory (write through, fixed size).
+ * The region lies at the top of memory: kc_nset data pages and behind them the directory.  One data page is one set of
+ * 8 blocks; the directory has 64 B per set: 8 words block number, 8 words key (0 = empty, else 8000h | unit << 12 |
+ * generation of the unit), 1 word round robin.  Only the buffers of the pool go through it; swap and raw I/O do not.
+ * All access runs at spl5 or in rkintr.  A floppy change cannot be detected: every open and close of a unit (block and
+ * raw device, mount and umount come this way) starts a new generation, except for the root unit; raw writes drop their
+ * blocks.  Switched off (kc_on = 0) nothing is found or stored, but blocks are still dropped.
+ * (A later plan returns pages: the lowest data page is free for coremap when kc_nset is one less.)
+ */
+#define	KCWAY	8
+#define	KCGEN	0x0FFF
+#define	KCKEY(u)	(0x8000 | ((u) << 12) | kccf.kc_gen[u])
+
+struct kcst {
+	int	kc_on;
+	int	kc_npage;	/* pages of the region */
+	int	kc_nset;	/* sets = data pages */
+	unsigned kc_data;	/* click of the first data page */
+	unsigned kc_dir;	/* click of the directory */
+	int	kc_gen[8];
+};
+struct kcst kccf = { 0 };
+char	kcalias[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };	/* units on the same CP/A drive share the number */
+int	kcsgen = 0;		/* generation of the unit of the request on the way */
+unsigned kcdc = 0, kcdo = 0, kcdp = 0;	/* kcset(): directory click and offset, data page */
+
+/*
+ * Called by startup() with the clicks first .. top of free memory: takes the region from the top, -> its start.
+ */
+unsigned
+kcinit(first, top)
+unsigned first, top;
+{
+	register unsigned n, i;
+	register unsigned d;
+	register struct m8kc *p;
+	int j;
+
+	n = (top - first) / PGCL;
+	if (n > 256) {
+#if KCDIV
+		n /= KCDIV;
+#else
+		n = 0;
+#endif
+	} else {
+		i = n >> 2;
+		n = KCSMALL;
+		if (n > i)
+			n = i;
+	}
+	if (n < 2)
+		return (top);
+	d = (n + 64) / 65;
+	kccf.kc_npage = n;
+	kccf.kc_nset = n - d;
+	kccf.kc_dir = top - d * PGCL;
+	kccf.kc_data = top - n * PGCL;
+	for (i = 0; i < d * PGCL; i++)
+		clearseg(kccf.kc_dir + i);
+	p = M8KC;
+	if (p->mc_mag[0] == 'M' && p->mc_ver == 1)
+		for (i = 5; i < 8 && i < p->mc_n; i++)
+			for (j = 4; j < i; j++)
+				if (p->mc_u[i].mu_fmt == 4 && p->mc_u[j].mu_fmt == 4 && p->mc_u[i].mu_drv == p->mc_u[j].mu_drv) {
+#ifndef KREGV_AL
+					kcalias[i] = j;
+#endif
+					break;
+				}
+	kccf.kc_on = 1;
+	return (kccf.kc_data);
+}
+
+/* the set of block bn of unit u */
+kcset(u, bn)
+register u;
+unsigned bn;
+{
+	register unsigned s;
+
+	/*
+	 * the free list of a file system hands out blocks with a fixed distance (interleave of mkfs); bn alone would use only a
+	 * few sets then, so the number of the round goes into the set number
+	 */
+	s = (bn + bn / kccf.kc_nset + u * 61) % kccf.kc_nset;
+	kcdc = kccf.kc_dir + (s >> 2);
+	kcdo = (s & 3) << 6;
+	kcdp = kccf.kc_data + s * PGCL;
+}
+
+/* -> way of the block in the set of kcset(), -1: not there */
+kcway(u, bn)
+int u;
+register bn;
+{
+	register w, key;
+
+	key = KCKEY(u);
+	for (w = 0; w < KCWAY; w++)
+		if (mpeek(kcdc, kcdo + (w << 1)) == bn && mpeek(kcdc, kcdo + 16 + (w << 1)) == key)
+			return (w);
+	return (-1);
+}
+
+/* is block bn of unit u in the swap area?  It is never stored. */
+kcswap(u, bn)
+int u;
+daddr_t bn;
+{
+	return (u == kcalias[minor(swapdev) & 7] && bn > swplo && bn <= swplo + nswap);
+}
+
+/* a request the cache takes: one block of the buffer pool */
+kcable(bp)
+register struct buf *bp;
+{
+	return ((bp->b_flags & B_PHYS) == 0 && bp->b_bcount == BSIZE && bp->b_xmem == 0
+	    && ((int)bp->b_un.b_addr & 0377) == 0
+	    && kcswap(kcalias[minor(bp->b_dev) & 7], bp->b_blkno) == 0);
+}
+
+/* drop block bn of unit u (canonical) */
+kcdrop(u, bn)
+int u;
+unsigned bn;
+{
+	register w;
+
+	kcset(u, bn);
+	if ((w = kcway(u, bn)) >= 0) {
+		mpoke(kcdc, kcdo + 16 + (w << 1), 0);
+		kcnt[KC_CINV] += 1;
+	}
+}
+
+/* a new generation of the unit: none of its blocks is found any more.  The root cannot be changed. */
+kcgone(u)
+register u;
+{
+	register i, s;
+
+	u = kcalias[u & 7];
+	if (kccf.kc_nset == 0 || u == kcalias[minor(rootdev) & 7])
+		return;
+	s = spl5();
+	if ((kccf.kc_gen[u] = (kccf.kc_gen[u] + 1) & KCGEN) == 0)
+		for (i = 0; i < (kccf.kc_npage - kccf.kc_nset) * PGCL; i++)
+			clearseg(kccf.kc_dir + i);
+	kcnt[KC_CINV] += 1;
+	splx(s);
+}
+
+/* a write request (buffer, raw, swap or format): what it covers is not valid any more */
+kcout(bp)
+register struct buf *bp;
+{
+	register u, n;
+	register unsigned bn;
+
+	if (kccf.kc_nset == 0)
+		return;
+	u = kcalias[minor(bp->b_dev) & 7];
+	if (bp->b_blkno >= RKFMT) {
+		kcgone(u);
+		return;
+	}
+	bn = bp->b_blkno;
+	for (n = (bp->b_bcount + BMASK) >> BSHIFT; n; n--, bn++)
+#ifndef KREGV_RW
+		if (kcswap(u, (daddr_t)bn) == 0)
+#else
+		if ((bp->b_flags & B_PHYS) == 0 && kcswap(u, (daddr_t)bn) == 0)
+#endif
+			kcdrop(u, bn);
+}
+
+/* a read request: 1 = the buffer is filled from the cache */
+kcread(bp)
+register struct buf *bp;
+{
+	register w, u;
+	register unsigned c;
+
+	if (kccf.kc_on == 0 || kccf.kc_nset == 0 || kcable(bp) == 0)
+		return (0);
+	u = kcalias[minor(bp->b_dev) & 7];
+	kcnt[KC_CREAD] += 1;
+	kcset(u, (unsigned)bp->b_blkno);
+	if ((w = kcway(u, (unsigned)bp->b_blkno)) < 0)
+		return (0);
+	kcnt[KC_CHIT] += 1;
+	c = (unsigned)bp->b_un.b_addr >> 8;
+	w <<= 1;
+	mcopyseg(kcdp + w, c);
+	mcopyseg(kcdp + w + 1, c + 1);
+	bp->b_resid = 0;
+	return (1);
+}
+
+/* store the block of a buffer that was just read or written */
+kcput(bp)
+register struct buf *bp;
+{
+	register w, u, k;
+	unsigned bn, c;
+
+	u = kcalias[minor(bp->b_dev) & 7];
+	bn = bp->b_blkno;
+	kcset(u, bn);
+	if ((w = kcway(u, bn)) < 0) {
+		for (w = 0; w < KCWAY; w++) {	/* an empty or outdated way */
+			k = mpeek(kcdc, kcdo + 16 + (w << 1));
+			if (k == 0 || (k & KCGEN) != kccf.kc_gen[(k >> 12) & 7])
+				break;
+		}
+		if (w == KCWAY)
+			w = mpeek(kcdc, kcdo + 32) & (KCWAY - 1);
+		mpoke(kcdc, kcdo + 32, w + 1);	/* the next one to go is the oldest, also behind a way that was empty */
+		mpoke(kcdc, kcdo + (w << 1), bn);
+		mpoke(kcdc, kcdo + 16 + (w << 1), KCKEY(u));
+	}
+	c = (unsigned)bp->b_un.b_addr >> 8;
+	w <<= 1;
+	mcopyseg(c, kcdp + w);
+	mcopyseg(c + 1, kcdp + w + 1);
+}
+
+/* the request at the head of the queue is finished (rkintr), B_ERROR tells how */
+kcdone(bp)
+register struct buf *bp;
+{
+	if (kccf.kc_nset == 0)
+		return;
+#ifndef KREGV_WE
+	if ((bp->b_flags & B_READ) == 0)
+		kcout(bp);
+	if (bp->b_flags & B_ERROR)
+		return;
+#endif		/* control kcwerr: the outcome of a request is not looked at */
+	if (kcsgen != kccf.kc_gen[kcalias[minor(bp->b_dev) & 7]])
+		return;
+	if (kccf.kc_on && kccf.kc_nset && kcable(bp))
+		kcput(bp);
+}
+#endif
+
 /*
  * V7 rkstrategy: map the buffer if B_PHYS (mapalloc), reject blocks
  * >= NRKBLK (4872) with B_ERROR, append to the queue (b_actf / b_actl) with
@@ -357,6 +618,17 @@ register struct buf *bp;
 		iodone(bp);
 		return;
 	}
+#ifdef EM1024
+	spl5();
+	if (bp->b_flags & B_READ) {
+		if (kcread(bp)) {
+			spl0();
+			iodone(bp);
+			return;
+		}
+	} else
+		kcout(bp);
+#endif
 	bp->av_forw = NULL;
 	spl5();
 	if (rktab.rk_actf == NULL)
@@ -385,6 +657,9 @@ rkstart()
 		return;
 	mp = MBX;
 	rktab.rk_busy++;
+#ifdef EM1024
+	kcsgen = kccf.kc_gen[kcalias[minor(bp->b_dev) & 7]];
+#endif
 	mp->mb_cmd = 0;
 	mp->mb_unit = minor(bp->b_dev);
 	mp->mb_stat = 0;
@@ -442,6 +717,9 @@ rkintr()
 	rktab.rk_errs = 0;
 	rktab.rk_actf = bp->av_forw;
 	bp->b_resid = 0;
+#ifdef EM1024
+	kcdone(bp);	/* before iodone: the buffer still belongs to the request */
+#endif
 	iodone(bp);
 	rkstart();
 }

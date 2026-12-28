@@ -26,6 +26,8 @@
 #define	NBUF	48
 #define	NINODE	100
 #define	NFILE	100
+#define	KCSMALL	28		/* plan 71 C5: pages of the disk cache with at most 256 free pages (1 MB) */
+#define	KCDIV	2		/* and with more (4 MB): this part of the free pages */
 #else
 #define	NBUF	20		/* size of buffer cache */
 #define	NINODE	50		/* number of in core inodes */

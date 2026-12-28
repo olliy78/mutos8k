@@ -85,6 +85,7 @@ startup()
 #else
 	register i;
 	int n, nmb;
+	unsigned first, top, kcinit();
 	extern char etext[];	/* UCLICK0 */
 #endif
 
@@ -105,7 +106,9 @@ startup()
 		printf("EM1024: %d MB found, %d MB from the loader: 1 MB used\n", n, nmb);
 	else if (n == 4)
 		memseg = 64;
-	for (c = UCLICK0 + PGCL; c < (memseg << 8); c += PGCL) {
+	first = UCLICK0 + PGCL;
+	top = kcinit(first, (unsigned)memseg << 8);	/* plan 71 C5: the disk cache takes the top of memory */
+	for (c = first; c < top; c += PGCL) {
 		for (i = 0; i < PGCL; i++)
 			clearseg(c + i);
 		maxmem += PGCL;

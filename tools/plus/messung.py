@@ -843,7 +843,8 @@ def messen(arbeit, konfig, name, n=0, wdh=0, em="em256", kernel=None, behalten=F
     shutil.rmtree(arbeit, ignore_errors=True)
     os.makedirs(arbeit)
     wurzel = KONFIG[konfig]["wurzel"]
-    em = KONFIG[konfig].get("em", em)
+    if not em.startswith(KONFIG[konfig].get("em", em)):    # the board of the configuration; a variant of it (+4m) stays
+        em = KONFIG[konfig]["em"]
     if KONFIG[konfig]["kernel"] == "em1024" and not kernel:
         raise Fehler("%s needs --kernel (an EM1024 kernel)" % konfig)
     zusatz = None
@@ -999,7 +1000,7 @@ def main(argv=None):
     la.add_argument("--arbeit", required=True)
     la.add_argument("--n", help="L3/L6: comma list instead of the default series")
     la.add_argument("--wdh", type=int, default=2)
-    la.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), default="em256")
+    la.add_argument("--em", choices=("em256", "em1024", "em1024+mapper", "em1024+mapper+4m"), default="em256")
     la.add_argument("--kernel", help="kernel file instead of the one of the configuration")
     la.add_argument("--behalten", action="store_true", help="keep the disk images")
     la.add_argument("--ersatz", action="append", help="TARGET=FILE[:MODE], replaces a program of the disks")

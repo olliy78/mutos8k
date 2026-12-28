@@ -109,7 +109,9 @@ struct cfem {
 	int ntext;
 	unsigned text;
 	int tsize;
+	unsigned kcadr;
 } ex;
+struct kcst { int kk_on, kk_npg, kk_nset; unsigned kk_data; } kk;
 int fk, fm;
 unsigned ptab;
 struct map alt[200], neu[200];
@@ -172,6 +174,38 @@ unsigned lo, hi;
 	neu[n].s = neu[n].a = 0;
 	lseek(fk, (long)ex.cmap, 0);
 	write(fk, (char *)neu, (n + 1) * 4);
+}
+
+/*
+ * The disk cache (plan 71 C5) has the top pages of the memory.  These tests want processes there: switch it off for good
+ * and put its pages into coremap (they end where the free memory of the kernel ends).
+ */
+kcfrei()
+{
+	register i;
+	int null[2];
+
+	kr(ex.kcadr, (char *)&kk, sizeof kk);
+	if (kk.kk_npg == 0)
+		return;
+	null[0] = null[1] = 0;
+	lseek(fk, (long)(ex.kcadr + 2), 0);
+	write(fk, (char *)null, 4);
+	for (i = 0; i < 199; i++) {
+		kr(ex.cmap + i * 4, (char *)&alt[i], 4);
+		if (alt[i].s == 0)
+			break;
+	}
+	if (i && alt[i - 1].a + alt[i - 1].s == kk.kk_data)
+		alt[--i].s += kk.kk_npg * 16;
+	else {
+		alt[i].a = kk.kk_data;
+		alt[i].s = kk.kk_npg * 16;
+	}
+	alt[++i].s = 0;
+	alt[i].a = 0;
+	lseek(fk, (long)ex.cmap, 0);
+	write(fk, (char *)alt, (i + 1) * 4);
 }
 
 /* does the piece a, l cross the page b? */
@@ -378,6 +412,7 @@ main(argc, argv)
 char **argv;
 {
 	init();
+	kcfrei();
 	if (argv[1][0] == 'c')
 		cut(hex(argv[2]), argc > 3 ? hex(argv[3]) : 0x7000);
 	else if (argv[1][0] == 'k')
@@ -442,7 +477,7 @@ def _muster(tmp_path, kern, grenzen=GRENZEN):
 
 def _pruefe_muster(t, log, haenger, grenzen=GRENZEN):
     assert not haenger and "panic" not in log, (haenger, t, log[-3000:])
-    assert 4_000_000 < _mem(log) < 4 * 1024 * 1024, log[-3000:]
+    assert 2_000_000 < _mem(log) < 2_100_000, log[-3000:]      # half of the free memory is the disk cache (C5)
     r = _runden(t["alle"])
     assert "good 40 of 40" in t["alle"] and r, t
     assert r[0]["inn"] >= 41 and r[0]["out"] == 0 and r[0]["max"] > 0x2000 and r[0]["high"] >= 20, t
@@ -573,5 +608,5 @@ def test_gast_widerspruch(tmp_path, fall, em, gefunden, gesagt, alt, neu):
                       ["cc.log", "k", "dm"], em=em, io_quelle=_lader(tmp_path, alt, neu))
     assert not h and "panic" not in log, (h, t, log[-3000:])
     assert MELDUNG % (gefunden, gesagt) in log, log[-3000:]
-    assert 900_000 < _mem(log) < 1024 * 1024, log[-3000:]
+    assert 800_000 < _mem(log) < 1024 * 1024, log[-3000:]
     assert "good 4 of 4" in t["k"] and "read top 2 1234\nbehind -1" in t["dm"], t

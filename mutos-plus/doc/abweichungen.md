@@ -160,3 +160,7 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 
 * EM1024-Kernel: Seitennummern mit 10 Bit, Groessenpruefung beim Start, `proc`/`coremap`/`swapmap` unter der Textlaenge (`em1024.md` §26).
 * `ps` erkennt Warteadressen in `proc[]` auch, wenn `proc` unter `_max_pro` liegt (vorher Hexzahl statt Name).
+
+## Plattencache (Plan 71 C5, 2026-12-28)
+
+* EM1024-Kernel: zweiter Cache im Zusatzspeicher, write-through (`em1024.md` §27); `mem =` ist um ihn kleiner.  Exporttabelle mit `ce_kc` und drei Zaehlern mehr (`ce_ncnt` 8); `kstat` zeigt sie.

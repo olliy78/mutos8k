@@ -77,7 +77,7 @@ def test_u_seite_0_und_kerntext_nie_an_prozesse():
     """plan 68 M2, 71 C4: the kernel text and behind it the u page of process 0 lie at the start of block 1; startup() gives
     everything behind them to coremap; the build stops when both do not fit into the 64 KB"""
     t = pfade.pfad("kernel", "c", "machdep.c").read_text()
-    assert "for (c = UCLICK0 + PGCL; c < (memseg << 8); c += PGCL) {" in t
+    assert "first = UCLICK0 + PGCL;" in t and "for (c = first; c < top; c += PGCL) {" in t
     assert (seg0karte.uclick0(0x9001), seg0karte.uclick0(0xF000)) == (0x1A0, 0x1F0)
     assert seg0karte.param("CMAPSIZ", "em1024") >= 100
     seg0karte.block1_pruefen(0xF000)
@@ -97,6 +97,51 @@ struct pr {
 	unsigned daddr, dsize, saddr, ssize;
 };
 int fm, fk;
+struct map { unsigned s, a; } cm[200];
+
+/*
+ * The disk cache (plan 71 C5) has the top pages of the memory, on a 1 MB board all of block 15: switch it off for good and
+ * put its pages into coremap (they end where the free memory of the kernel ends).
+ */
+kcfrei()
+{
+	register i;
+	unsigned w, tab, cmap, kc, k[4];
+
+	lseek(fk, 0x23CL, 0);
+	read(fk, (char *)&w, 2);
+	lseek(fk, (long)(w + 2 + 22 * 2), 0);
+	read(fk, (char *)&tab, 2);
+	lseek(fk, (long)(tab + 10 * 2), 0);
+	read(fk, (char *)&cmap, 2);
+	lseek(fk, (long)(tab + 14 * 2), 0);
+	read(fk, (char *)&kc, 2);
+	lseek(fk, (long)kc, 0);
+	read(fk, (char *)k, 8);		/* on, pages, sets, data */
+	if (k[1] == 0)
+		return;
+	w = k[3];
+	tab = k[1] * 16;
+	k[1] = k[2] = 0;
+	lseek(fk, (long)(kc + 2), 0);
+	write(fk, (char *)&k[1], 4);
+	for (i = 0; i < 198; i++) {
+		lseek(fk, (long)(cmap + i * 4), 0);
+		read(fk, (char *)&cm[i], 4);
+		if (cm[i].s == 0)
+			break;
+	}
+	if (i && cm[i - 1].a + cm[i - 1].s == w)
+		cm[--i].s += tab;
+	else {
+		cm[i].a = w;
+		cm[i].s = tab;
+	}
+	cm[++i].s = 0;
+	cm[i].a = 0;
+	lseek(fk, (long)cmap, 0);
+	write(fk, (char *)cm, (i + 1) * 4);
+}
 
 main(argc, argv)
 char **argv;
@@ -110,8 +155,9 @@ char **argv;
 	grenze = atoi(argv[1]);
 	pipe(ready);
 	pipe(go);
-	fk = open("/dev/kmem", 0);
+	fk = open("/dev/kmem", 2);
 	fm = open("/dev/mem", 0);
+	kcfrei();
 	lseek(fk, 0x23CL, 0);
 	read(fk, (char *)&w, 2);
 	lseek(fk, (long)(w + 2), 0);
@@ -340,8 +386,8 @@ def test_gast_prozesse(tmp_path):
     t = _ausgabe(erg)
     assert not aus["haenger"], (aus["haenger"], t, log[-3000:])
     m = re.search(r"(?m)^\s*\|mem = (\d+) MUTOS-PLUS \S+ \d EM1024", log)
-    assert m and 900000 < int(m.group(1)) < 983040, log[-3000:]       # 15 segments less u page 0 and the kernel text
-    assert "table 4 uslb C npage %d nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 5" % (int(m.group(1)) // 4096) in t, t
+    assert m and 800000 < int(m.group(1)) < 983040, log[-3000:]       # 15 segments less u page 0, kernel text and disk cache
+    assert "table 4 uslb C npage %d nproc 50 ninode 100 nfile 100 nbuf 48 ncnt 8" % (int(m.group(1)) // 4096) in t, t
     m = re.search(r"incore (\d+) maxseg (\d+)", t)
     assert m and int(m.group(1)) >= 12 and 1 <= int(m.group(2)) <= 15, t             # sh + parent + 10 children
     z = re.search(r"counters bread (\d+) bhit (\d+) dwrite (\d+) swout (\d+) swin (\d+)", t)

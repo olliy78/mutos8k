@@ -211,7 +211,15 @@ QUELL_VARIANTEN = {
     # / also in the assembler (hibits); the fast path of sc #80H loses the carry from page 255 to 256 (ovcarry)
     # test setup, not a control: with 4 MB coremap gets the last 228 pages only (as many as on the 1 MB card), so the
     # regression set puts the same pressure on memory above page 795
-    "hochmem": ("machdep.c", "c = UCLICK0 + PGCL; c < (memseg << 8)", "c = memseg > 16 ? 0x31C0 : UCLICK0 + PGCL; c < (memseg << 8)"),
+    "hochmem": ("machdep.c", "first = UCLICK0 + PGCL;", "first = memseg > 16 ? 0x31C0 : UCLICK0 + PGCL;"),
+    # plan 71 C5, controls of the disk cache (rk.c, EM1024): no new generation at open and close (kcmedia); raw writes do
+    # not drop their blocks (kcraw); a failed write is stored (kcwerr); the page bits 8, 9 of the cache pages are lost
+    # (kcpage); two units of one drive are two (kcalias)
+    "kcmedia": ("rk.c", "#ifndef KREGV_MW\n\t\tkcgone", "#define KREGV_MW\n#ifndef KREGV_MW\n\t\tkcgone"),
+    "kcraw": ("rk.c", "#ifndef KREGV_RW\n", "#define KREGV_RW\n#ifndef KREGV_RW\n"),
+    "kcwerr": ("rk.c", "#ifndef KREGV_WE\n", "#define KREGV_WE\n#ifndef KREGV_WE\n"),
+    "kcpage": ("rk.c", "kcdp = kccf.kc_data + s * PGCL;", "kcdp = (kccf.kc_data + s * PGCL) & 0x0FFF;"),
+    "kcalias": ("rk.c", "#ifndef KREGV_AL\n", "#define KREGV_AL\n#ifndef KREGV_AL\n"),
     "hisureg": ("param.h", "| (((pg) >> 5) & 030) ", ""),
     "hibits": ("param.h", "| (((pg) >> 5) & 030) ", ""),
     # plan 68 M2b: swfull() counts a process that waits for an inode lock as progress (standstill in exec with memory and swap full)

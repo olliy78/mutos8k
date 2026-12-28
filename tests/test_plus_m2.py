@@ -968,8 +968,12 @@ def _bilanzen(t):
 STILL = "'grund': 'cap'"       # the record of a standstill in the message of _programm()
 
 
+GEMELDET = []       # the "mem = " of the last _programm(): what the kernel of that run has for processes
+
+
 def _stimmt(z, n):
-    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 228 * 16 for a, b, c, d, e in z), z      # mem = 933888: the M3 kernel is one page bigger
+    frei = GEMELDET[-1] // 4096                       # pages; the EM1024 kernel takes the disk cache off before (plan 71 C5)
+    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == frei * 16 for a, b, c, d, e in z), (frei, z)
 
 
 def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
@@ -982,6 +986,7 @@ def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
     t = (erg.get("out") or b"").decode("latin-1")
     assert not aus["haenger"], (aus["haenger"], t, (erg.get("cc.log") or b"")[-1500:], log[-3000:])
     assert "panic" not in log, log[-3000:]
+    GEMELDET.append(int(re.search(r"mem = (\d+) MUTOS-PLUS", log).group(1)))
     return t
 
 

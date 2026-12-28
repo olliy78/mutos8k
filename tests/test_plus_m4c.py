@@ -1381,13 +1381,68 @@ def _bilanz(st, sw):
     assert st[-1][1][5] == 0 and st[-1][2] == [], st
 
 
+# the controller is sized for the whole memory of a 1 MB board: the disk cache (plan 71 C5) is switched off for good and its
+# pages (they end where the free memory of the kernel ends) go back into coremap, as in test_plus_em1024.py
+KCFREI_C = r"""/* give the pages of the disk cache back */
+long lseek();
+struct map { unsigned s, a; } cm[200];
+int fk;
+
+kr(a, b, n)
+unsigned a;
+char *b;
+{
+	lseek(fk, (long)a, 0);
+	read(fk, b, n);
+}
+
+main()
+{
+	register i;
+	unsigned w, tab, cmap, kc, k[4];
+
+	fk = open("/dev/kmem", 2);
+	kr(0x23C, (char *)&w, 2);
+	kr(w + 2 + 22 * 2, (char *)&tab, 2);
+	kr(tab + 10 * 2, (char *)&cmap, 2);
+	kr(tab + 14 * 2, (char *)&kc, 2);
+	kr(kc, (char *)k, 8);		/* on, pages, sets, data */
+	if (k[1] == 0)
+		exit(0);
+	w = k[3];
+	tab = k[1] * 16;
+	k[1] = k[2] = 0;
+	lseek(fk, (long)(kc + 2), 0);
+	write(fk, (char *)&k[1], 4);
+	for (i = 0; i < 198; i++) {
+		kr(cmap + i * 4, (char *)&cm[i], 4);
+		if (cm[i].s == 0)
+			break;
+	}
+	if (i && cm[i - 1].a + cm[i - 1].s == w)
+		cm[--i].s += tab;
+	else {
+		cm[i].a = w;
+		cm[i].s = tab;
+	}
+	cm[++i].s = 0;
+	cm[i].a = 0;
+	lseek(fk, (long)cmap, 0);
+	write(fk, (char *)cm, (i + 1) * 4);
+	exit(0);
+}
+"""
+
+
 def _swap(tmp_path, kern, bau):
     """-> (output, console log) of the controller on the hard disk (swap area of 2048 blocks)"""
     hdrun = _werkzeug()
     namen = ["ctl", "wa", "wb"]
     aus = {}
     try:
-        erg = hdrun.lauf(str(tmp_path / "hd"), {"b/" + n: bau[n] for n in namen}, ["cd /b && ./ctl >/tmp/out 2>&1"], ["out"],
+        dateien = {"b/" + n: bau[n] for n in namen}
+        dateien["b/kcf.c"] = KCFREI_C
+        erg = hdrun.lauf(str(tmp_path / "hd"), dateien, ["cd /b && cc -o kcf kcf.c && ./kcf && ./ctl >/tmp/out 2>&1"], ["out"],
                          kernel=kern, ausfuehrbar=["b/" + n for n in namen], em="em1024+mapper", frist=40_000_000_000,
                          ausgabe=aus)
     finally:
@@ -1446,8 +1501,10 @@ def _gross(tmp_path, kern, bau, zweit):
     # the second big program is a copy that gc makes (another file, another text): both do not fit on the source disk,
     # and the guest has no cp
     befehl = "./gc %s>/tmp/out 2>&1" % ("x " if zweit else "")
-    erg, aus, log = M._lauf(tmp_path, kern, [befehl], ["out"],
-                            quellen={n: bau[n] for n in namen}, ausfuehrbar=namen, frist=30_000_000_000)
+    quellen = {n: bau[n] for n in namen}
+    quellen["kcf.c"] = KCFREI_C                  # sized for the whole memory, as the swap controller above
+    erg, aus, log = M._lauf(tmp_path, kern, ["cc -o /tmp/kcf kcf.c >/tmp/kcf.log 2>&1 && /tmp/kcf", befehl], ["out"],
+                            quellen=quellen, ausfuehrbar=namen, frist=30_000_000_000)
     return (erg.get("out") or b"").decode("latin-1"), aus, log
 
 

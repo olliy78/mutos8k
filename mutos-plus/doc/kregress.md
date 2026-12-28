@@ -925,3 +925,7 @@ Alle Lagevarianten `pad2 pad16 pad64 pad256` und die Selbstbauten bytegleich in 
 
 `--em em1024+mapper+4m` vergleicht zuerst mit `tests/kregress/soll/em1024-4m` (nur die `mem`-Zeile weicht ab).  `umem`, `sleep`, `ptrace`, `phys` und als Folge `kh_mm` brauchen Speicherdruck und
 weichen auf 4 MB ab; dafuer den Kernel mit `gastbau.py --var hochmem` bauen (nur die oberen 228 Seiten): Jobs `um` und `mm` damit ohne Abweichung.  Die LAST-Jobs laufen fest auf der 1-MB-Karte.
+
+## EM1024 mit Plattencache (Plan 71 C5, 2026-12-28)
+
+Ab `plus-m11-em1024`: `mem = 815104` (1 MB), `2039808` (4 MB).  `swap` hat auf 1 MB 12 statt 14 Kinder (die Last richtet sich nach dem freien Speicher); eigene 4-MB-Sollwerte auch fuer `b6`, `b9`, `swap`.
