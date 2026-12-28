@@ -82,7 +82,7 @@ class Sim:
                 self.weak[self.b.parts["X1"].nets[X1[name]]] = True
         # series resistors and the default jumpers are wires
         wires = [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name == "R" and q.value == "33"]
-        wires += [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name in ("JP2", "JP3") and q.value not in ("IEI-IEO", "IDE pin 20")]
+        wires += [(q.nets["1"], q.nets["2"]) for q in self.b.parts.values() if q.typ.name in ("JP2", "JP3", "SJ2C") and q.value not in ("IEI-IEO", "IDE pin 20")]
         q = self.b.parts["JP301"]                                # RAM size: 1-2 for 512K x 8, 2-3 for 128K x 8
         wires += [(q.nets["2"], q.nets["1" if (jp301 or ("2-3" if ram128 else "1-2")) == "1-2" else "3"])]      # the supply keeps its name
         jp = next(q for q in self.b.parts.values() if q.typ.name == "JP2x2")
@@ -106,7 +106,7 @@ class Sim:
         self.ide = {}
         self.busy = []
         self.nets_of = {r: tuple(dict.fromkeys(self.net[r, p] for p in q.nets if (r, p) in self.net)) for r, q in self.b.parts.items()
-                        if not (q.typ.name in ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "RAMPIN", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
+                        if not (q.typ.name in ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "DIN64B", "Z8001", "TP", "RAMPIN", "BAT", "OSC14") or q.typ.name.startswith("JP"))}
         self.ver, self.memo = {r: 0 for r in self.nets_of}, {}
         self.settle()
 
@@ -482,7 +482,7 @@ PULLS = {("10k", "+5V"): "NRAMEN RESET16 NTRQ8 NPE NSTOP NRES16 NA29R NINTCL NAS
 DIODES = [("GND", "LED_5V"), ("M8LED", "LED_8BIT"), ("NRAMEN", "LED_RAMEIN"), ("GND", "LED_TEST"), ("NLEDRUN", "LED_RUN"), ("NVIREQ", "LED_INT"),
           ("GND", "LED_MMU"), ("NSEGT", "LED_SEGT"), ("NDASP", "LED_HDD"), ("VRTC", "+5V"), ("VRTC", "VBAT")]          # (cathode, anode)
 JUMPERS = [("X1_NIEI", "NIEI", "X2_NIEI1"), ("X1_NIEO", "NIEO", "X2_NIEO1"), ("X1_NIEI", "X1_NIEO"), ("X2_NIEI1", "X2_NIEO1"), ("X1_NBAI", "X1_NBAO"),
-           ("MA18", "RA17", "+5V"), ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20"),
+           ("MA18", "RA17", "+5V"), ("X1_NINT", "NINT"), ("X1_NMEMDI", "NMEMDI"), ("X1_NIODI", "NIODI"), ("X2_A17", "NMDI", "NMDO", "X2_C17"), ("IDE5V", "IDE20"), ("X1_NRDY", "NRDY"), ("NIEI", "GND"),
            ("CLK4", "DIVB", "CLKQ", "NCLK", "OSC8", "DIVA")]
 
 
@@ -515,7 +515,7 @@ def test_passive_parts():
         pulls.setdefault((p.value, common), []).extend(rest)
     assert {k: sorted(v) for k, v in pulls.items()} == {k: sorted(v) for k, v in PULLS.items()}
     assert sorted(_nets(p) for p in _of(b, "D", "LED")) == sorted(DIODES)
-    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP3S", "JP2x2", "JP2x3")) == sorted(JUMPERS)
+    assert sorted(_nets(p) for p in _of(b, "JP2", "JP3", "JP3S", "JP2x2", "JP2x3", "SJ2C", "SJ2O")) == sorted(JUMPERS)
     assert [_nets(p) for p in _of(b, "BAT")] == [("VBAT", "GND")]
     assert sorted((p.value, *_nets(p)) for p in _of(b, "TP")) == [("+5V", "+5V"), ("CLK", "CLK"), ("GND", "GND"), ("GND", "GND"), ("NRST", "NRST")]
 
@@ -537,6 +537,7 @@ def test_plugs():
     want = {p: f"DB{n[1:]}" if n[0] == "D" else f"AB{n[1:]}" if n[0] == "A" else "NRST" if n == "RESET" else "N" + n if n in low
             else n if n == "TAKT" else "X1_N" + n for n, p in X1.items()}
     want.update({"C27": "X1_NBAI", "A27": "X1_NBAO", "A29": "+5V", "C29": "+5V", "A28": "P12V", "C28": "P12V", **{p: "GND" for p in ("A1", "A2", "C1", "C2", "C21", "C22")}})
+    want["C25"] = "X1_NRDY"                                             # behind JP110
     assert {p: n for p, n in b.parts["X1"].nets.items() if n} == want
     assert {p: n for p, n in b.parts["X2"].nets.items() if n} == {
         "A1": "+5V", "C1": "+5V", "A17": "X2_A17", "C17": "X2_C17", "C26": "X2_NIEI1", "A26": "X2_NIEO1", **{p: "GND" for p in ("A28", "A29", "C28", "C29")}}
@@ -548,7 +549,7 @@ def test_drive_supply():
     at = {n: sorted(v) for n, v in b.nets().items()}
     assert _nets(b.parts["X4"]) == ("IDE5V", "GND", "GND", "IDE12V")
     assert _nets(b.parts["F601"]) == ("+5V", "IDE5V") and _nets(b.parts["F602"]) == ("P12V", "IDE12V")
-    assert at["P12V"] == [("F602", "1"), ("X1", "A28"), ("X1", "C28")]
+    assert at["P12V"] == [("F602", "1"), ("X1", "A28"), ("X1", "C28"), ("X11", "a4"), ("X11", "c4")]
     assert at["IDE12V"] == [("C602", "1"), ("F602", "2"), ("X4", "4")]
     assert at["IDE5V"] == [("C601", "1"), ("F601", "2"), ("JP601", "1"), ("X4", "1")]
     assert {r: b.parts[r].value for r in ("F601", "F602", "C601", "C602")} == {"F601": "T2A", "F602": "T2A", "C601": "47u/16V", "C602": "47u/25V"}
@@ -1191,3 +1192,13 @@ def test_netlist_stamps_link_to_the_schematic():
     for ref, s in stamps.items():
         got = s.replace('"', "").split()
         assert sorted(got) == sorted(schaltplan.uid("part", ref, k) for k in range(1, len(got) + 1)), ref
+
+
+def test_din_plug_mirrors_x1():
+    """X11 (DIN 41612 C, the alternative to X1): EFS n stands in column n+1 from the left, the connector's own contact 32-n; a = row A,
+    c = row C; column 31 (contact 2) is +5 V more.  Contacts 1 and 32 have no hole: they would cut into the fixing holes of X1."""
+    b = netzliste.bau()
+    x1, x11 = b.parts["X1"].nets, b.parts["X11"].nets
+    want = {f"{d}{32 - n}": x1[f"{e}{n}"] for n in range(1, 30) for d, e in (("a", "A"), ("c", "C"))}
+    want.update(a2="+5V", c2="+5V", c1=None, c32=None)    # solder lands without a net
+    assert x11 == want

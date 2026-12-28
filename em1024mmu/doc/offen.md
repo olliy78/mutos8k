@@ -1,16 +1,16 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-26.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-28.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 
 Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
 
-* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 65 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
+* Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 66 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
 * Zeitterme in den GALs (`[Z1]` bis `[Z9]`), Gründe und Zahlen: `gal_zeitterme.md`.
-* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in sieben Fassungen und eine schnellere CPU, umgeschaltet mit JP401; gerechnet und simuliert, knapp; 10 MHz geht nicht.  An Hardware ungeprüft.  `takt8.md`.
+* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in sechs Fassungen und eine schnellere CPU, umgeschaltet mit JP401; gerechnet und simuliert, knapp; 10 MHz geht nicht.  An Hardware ungeprüft.  `takt8.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
@@ -43,8 +43,7 @@ Empfohlene Reihenfolge.  Die frühere Frage nach `RDY` der GIDE ist erledigt (si
 
 1. **JP109:** `/MDI` und `/MDO` am Koppelbus A17/C17 an der Originalkarte messen, erst danach stecken (Handbuch und Schaltplan widersprechen sich).
 2. **X4:** Mit einem Diskettenkabel prüfen, dass die rote Ader (+5 V) an Stift 1 liegt.  F602 (+12 V) bis dahin nicht einsetzen.
-3. **W403:** Ein Lötauge liegt zwischen den Beinen von C720; Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
-4. **Oszilloskop:** Versorgung an U508 und U411 (Massewege bis 98 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
+3. **Oszilloskop:** Versorgung an U508 und U411 (Massewege von Abblockkondensatoren bis 71 mm), Überschwingen an `NWRA33`, `NWR36`, `NRES16` und `VTQ`, Richtungswechsel am Bus in den Stufen 2, 4 und 7 der Inbetriebnahme (`konzept_v2.md`).
 
 ## D. Danach: MUTOS-plus nutzt die MMU
 
@@ -99,7 +98,7 @@ Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht
 * **Sicherungen** F601 und F602: T 2 A, so in Schaltung und Druck.
 * **`SG0P`/`SG1P`** (PIO B an U306) hatten keinen Widerstand und schwebten nach Reset bis zur Programmierung der PIO.  Seit 2026-12-24 ziehen R301 und R302 (22 kOhm, liegend, Raster 7,62 mm) neben U306 sie nach Masse; Wahl des Inhabers.  Auf der Platine, im Schaltplan und im Netzmodell umgesetzt (`kicad/layout170/README.md`).
   Dabei berichtigt: die Python-Simulation der Platine (`tests/test_em1024mmu_schaltplan.py`) trieb Port B schon vor der Programmierung der PIO, jetzt entscheiden dort die Widerstände.
-* **Drahtbrücken** W401 bis W403 sind gewollt.  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
+* **Drahtbrücke** W401 ist gewollt (W402/W403 entfielen mit der Neuverlegung vom 2026-12-27).  Keine SMD, keine Fassungen mit Kondensator.  Die Variante ohne MMU gibt es seit 2026-12-23 doch: `em256.md`.
 * **RAM-Größe:** Lötbrücke JP301, 2 x 512K (Auslieferung) oder 2 x 128K; Pin 1 und 30 von U302/U303 deshalb nicht mehr tauschen.
 * **4 MB (2026-12-25, Wahl des Inhabers):** eine RAM-Platine mit zwei SMD-SRAMs 2M x 8 in beiden Fassungen, zwei Zusatzstifte TP301/TP302 und zwei Widerstände (R303, R304) auf der Hauptplatine, kein zusätzlicher IC; `ram4m.md`.
   Der U880 erreicht über Port B0H Bit 3 und 4 alle vier Megabytes (2026-12-26).  Emulator, Kernel und EMTEST kennen 4 MB noch nicht: offener Punkt in Abschnitt D.
@@ -125,3 +124,15 @@ Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht
   (`starved_thermal`); sie sind verbunden.
 * **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.
+
+## Neu seit 2026-12-27: X11 und Neuverlegung
+
+1. Massewege nachgebessert (2026-12-28, längster 71 mm); Abfall +5 V 151 statt 106 mV, Masse 14 statt 11 mV (*gerechnet*).
+2. X11 an einer echten Rückverdrahtung prüfen (Lage von a1, Maß 5,3 mm); Stifte a1/a32 kappen.
+3. X11 steht in `bom.md`, `stueckliste.md`, `bestellung.md`; Bestellnummer nicht geprüft.
+4. Vorhandene PIO prüfen: an U201 gehört eine 4-MHz-Ausführung (UA855D, Z84C2004/06).
+5. **Störimpuls an `SG0`/`SG1` beim Umschalten der Segmentbetriebsart** (2026-12-28, Netzmodell mit Zeiten auf dieser Platine; `reserven.py` meldet deshalb `schatten_em16`, `schatten_mapper` und `mapperprogramm`).
+   Kommt `A33B7` an U501 später an als `A33B6` und `A33B5` (jetzt 213, 117 und 125 mm; vor X11 117, 119 und 222), entsteht ein kurzer Impuls, der im Modell in der Rückführung des GAL SEGSEL umläuft (`schwingt=1`).
+   *Gemessen im Modell:* mit `A33B7` = 117 mm ist der Befund weg, ab 130 mm da; keine Abweichung vom Emulator, keine Zeitverletzung (Mapperprogramm: 223709 Zyklen).
+   *Aus den Gleichungen gelesen:* harmlos, er tritt nur im E/A-Zyklus des Registerschreibens auf, das RAM ist dann nicht gewählt, und das nächste `/AS` lädt die Segmentnummer neu.
+   Kürzer verlegen ging nicht (gerader Weg 113 mm, jeder Versuch öffnete andere Verbindungen).  Am Aufbau ist die Reihenfolge ohnehin nicht garantiert: die Ausgänge von U411 streuen stärker als die Leitungen.

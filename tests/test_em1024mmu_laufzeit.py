@@ -31,8 +31,8 @@ def ergebnisse():
     # CLK rising -> U404 flip-flop 2 -> /WAIT: 8.6; CLK falling is at 125, less the edge difference of the divider, set-up 50.
     # Difference: 6.1 + load (6 pins of 8 pF, 2 jumper pins of 3 pF, trace 20 pF, less 50 pF) 24 pF x 0.1 = 8.5
     ("Z-WAIT", 8.6, 66.5, ["U404"]),
-    # /AS rising -> inverter U204 (32 + 0.2 load) -> LE of the address latch, hold 5; address stays 70 + 1
-    ("Z-AS-HOLD", 37.2, 71.0, ["U204"]),
+    # /AS rising -> inverter U204 (AHCT240: 9.5 + load) -> LE of the address latch, hold 5; address stays 70 + 1
+    ("Z-AS-HOLD", 14.5, 71.0, ["U204"]),
     # /DS rising -> STATUS GAL 15 -> mapper register clock; data stays 75 + 1
     ("Z-SPW", 15.0, 76.0, ["U409"]),
     # CLK falling in T2 (375) + 6.1 between the outputs of the divider -> request flip-flop 8.6 (+ load 1.0); SEGT set-up 70 before T3 (500)
@@ -41,8 +41,8 @@ def ergebnisse():
     ("Z-OVL-BD", 35.0, 81.0, ["U301"]),
     # /RD rising -> PIO off after 170 (wired directly); next data at T1 falling: 407 - 180, + 1 buffer
     ("K-OVL-PIO", 170.0, 228.0, []),
-    # address -> page latch 12 -> attribute SRAM 15 -> KCTL 15; standard: 95 - 30
-    ("K-MEMDI", 42.0, 65.0, ["U202", "U203", "U102"]),
+    # address -> page latch 12 -> attribute SRAM 15 -> KCTL (-10) 10; standard: 95 - 30
+    ("K-MEMDI", 37.0, 65.0, ["U202", "U203", "U102"]),
 ])
 def test_hand_calculated_paths(ergebnisse, ident, arrive, need, kette):
     e = ergebnisse[ident]
@@ -64,7 +64,7 @@ def test_the_io_read_passes_three_gals_before_the_data_driver_turns():
     b = laufzeit.Board(d)
     t, weg, _ = b.suche({b.net("U102", "NRD"): 0}, [b.net("U102", "DIR11")],
                         {"NIORQ": False, "NM1": True, "NGIDERD": True, "NIEI": True})
-    assert [ref for _, ref, _, _ in weg] == ["U102", "U101", "U102"] and t == pytest.approx(45, abs=1)
+    assert [ref for _, ref, _, _ in weg] == ["U102", "U101", "U102"] and t == pytest.approx(35, abs=1)
 
 
 @pytest.mark.parametrize("change, message", [
@@ -111,7 +111,7 @@ def test_the_table_buffers_are_74hct245():
 
 
 def test_a_driver_that_stays_on_until_new_data_arrives_is_found():
-    slow = {e.id: e for e in laufzeit.rechne(daten(lambda d: (d["bauteile"]["U855"]["rdz"].update(max=230),
+    slow = {e.id: e for e in laufzeit.rechne(daten(lambda d: (d["bauteile"]["UA855D"]["rdz"].update(max=230),
                                                               d["bauteile"]["AS6C4008-55"]["ohz"].update(max=70))))}
     assert slow["K-OVL-PIO"].urteil == slow["Z-OVL-BD"].urteil == "NEGATIVE"
 

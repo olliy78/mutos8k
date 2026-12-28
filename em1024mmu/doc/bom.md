@@ -1,6 +1,6 @@
 # EM1024/MMU: Bauteile, Preise, Lieferanten (BOM)
 
-Stand: 2026-12-22, zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
+Stand: 2026-12-28 (schnellere Teile, X11), zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 **Beleg:** A = Preis auf der Händlerseite gelesen; B = nur aus Suchergebnissen, Preis und Bestand können veraltet sein; C = Schätzung.  **Vor dem Bestellen jede Position beim Händler prüfen.**
 Bestelllisten für drei Karten und der Vergleich mit LCSC (lohnt nicht): `bestellung.md`.
@@ -25,9 +25,10 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 
 | Bauteil | Bauform | K | Z | I | Menge | Einzelpreis | Summe | Lieferant | Beleg | Alternative |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ATF22V10C-15PU (GAL) | DIP-24 schmal | 3 | 4 | 1 | 8 | 2,26 USD | 18,08 | [Newark](https://www.newark.com/microchip/atf22v10c-15pu/spld-logic-eepld-15ns-10-macrocells/dp/68T2462) | B | [Arrow](https://www.arrow.com/en/products/atf22v10c-15pu/microchip-technology.html) 2,04..2,34 USD, 902 St. |
+| ATF22V10C-15PU (GAL) | DIP-24 schmal | 2 | 4 |  | 6 | 2,26 USD | 13,56 | [Newark](https://www.newark.com/microchip/atf22v10c-15pu/spld-logic-eepld-15ns-10-macrocells/dp/68T2462) | B | [Arrow](https://www.arrow.com/en/products/atf22v10c-15pu/microchip-technology.html) 2,04..2,34 USD, 902 St. |
+| ATF22V10C-10PU (GAL U102, U601) | DIP-24 schmal | 1 |  | 1 | 2 | 2,50 EUR | 5,00 | DigiKey oder Mouser; Preis geschaetzt | C | -- |
 | Z8001 / UB8001 | DIP-48 |  | 1 |  | 1 | -- | -- | **vorhanden** | - | eBay: Z8001APS 10..30 USD, UB8001C 25 EUR + 15 EUR Versand |
-| PIO U855 / Z84C20 | DIP-40 | 1 |  |  | 1 | -- | -- | **vorhanden** | - | [MOS-Electronic](https://www.mos-electronic-shop.de/ub-855-d---z-80-b-pio--p-462.html) UB855D 4,20 EUR |
+| PIO 4 MHz: UA855D oder Z84C2006 | DIP-40 | 1 |  |  | 1 | -- | -- | **vorhanden** | - | [MOS-Electronic](https://www.mos-electronic-shop.de/ub-855-d---z-80-b-pio--p-462.html) UB855D 4,20 EUR ist eine 2,5-MHz-Ausfuehrung, fuer 4 MHz nicht geeignet; vorhandene PIO pruefen |
 | AS6C4008-55PCN | DIP-32 breit | 2 |  |  | 2 | 12,50 EUR | 25,00 | [Darisus](https://shop.darisusgmbh.de/en/Active-Components/Integrated-Circuit/Memories/Static-RAMs/Low-Power/AS6C4008-55PCN-SRAM-LLPower-5V-512kx8-55ns-DIP32::70833.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS6C4008-55PCN/4234586) 12,22 USD, 1592 St. (A) |
 | 71256SA15TPG oder Cache-SRAM, s. u. | DIP-28 schmal | 1 | 2 |  | 3 | 2,79 EUR | 8,37 | [Mouser](https://eu.mouser.com/Search/Refine?Keyword=IDT71256) | B | DigiKey 4,22 USD, 81 St.; AS7C256C-15PCN: [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS7C256C-15PCN/24420873) 15,40 USD, 2 St. (A) |
 | SN74HCT245N (U507, U508) | DIP-20 |  | 2 |  | 2 | 0,94 EUR | 1,88 | [DigiKey](https://www.digikey.it/en/products/detail/texas-instruments/SN74HCT245N/277258) | B | [RS](https://de.rs-online.com/web/p/bus-transceiver/0526228) 0,585 EUR netto, Stange zu 20 |
@@ -37,7 +38,7 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 | SN74ACT573N | DIP-20 | 1 |  |  | 1 | 1,20 EUR | 1,20 | [DigiKey](https://www.digikey.de/en/products/detail/texas-instruments/SN74ACT573N/375878) | B | CD74ACT573E, 1,80 EUR; Zeiten vorher vergleichen |
 | 74HCT573 | DIP-20 |  | 2 |  | 2 | 1,21 EUR | 2,42 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-573-p3423.html) | A | Mouser etwa 1,16 USD |
 | 74HCT273 | DIP-20 | 1 | 2 |  | 3 | 0,80 EUR | 2,40 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-273-p3363.html) | B | Mouser 0,85 USD, 1527 St. |
-| 74HCT240 | DIP-20 | 1 |  |  | 1 | 0,88 EUR | 0,88 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-240-p3351.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74HCT240N/376810) 0,88 USD |
+| SN74AHCT240N | DIP-20 | 1 |  |  | 1 | 0,80 EUR | 0,80 | DigiKey oder Mouser; Preis geschaetzt | C | -- |
 | CD74ACT74E | DIP-14 | 1 | 3 |  | 4 | 0,83 EUR | 3,32 | [Mouser](https://eu.mouser.com/ProductDetail/Texas-Instruments/CD74ACT74E?qs=KaAwwOlwapulo9KBjJbamw%3D%3D) | B | -- |
 | 74HCT646 (Restbestand) | DIP-24 schmal |  |  | 2 | 2 | 2,06 EUR | 4,12 | [Neumerkel](https://neumerkel-shop.de/74-hct-646-ic-dip-24) | A | [Elektronik Lavpris](https://elektronik-lavpris.dk/p132176/74hct646-octal-bus-transceiver-latch-multiplexer-with-noninverting-three-state-out-dip-24/) 5 St. (A), Preis auf Anfrage; [Unicorn](https://unicornelectronics.com/IC/74HCT.html) 1,49 USD (A); Rochester CD74HCT646EN, 29 St., 0,84..1,36 USD (B); Bestand bei Unicorn unbekannt |
 | RTC 72421 | DIP-18 |  |  | 1 | 1 | 2,99 USD | 2,99 | [eBay](https://www.ebay.com/itm/363247937718) | B | [Radwell](https://www.radwell.com/Buy/EPSON/EPSON/RTC-72421A) 11..17 USD |
@@ -73,8 +74,9 @@ Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
 | Sicherungshalter 5 x 20 offen mit Abdeckung, Feinsicherung T 2 A | THT |  |  | 2 | 2 | 1,50 EUR | 3,00 | Schurter OGN 0031.8201; Preis geschätzt | C |
 | Elko 47 uF / 25 V; Widerstand 470 Ohm; Stiftleiste 1 x 2 abgewinkelt | THT |  |  | 1 | 1 | 0,50 EUR | 0,50 | Reichelt; Preis geschätzt | C |
 | K1520-Steckverbinder 58-polig | RM 2,5 | 2 |  |  | 2 | -- | -- | **vorhanden** | - |
+| X11 (statt X1/X2): DIN 41612 C 64-polig, Messerleiste abgewinkelt (z. B. Harting-Reihe 09 03 164; Bestellnummer nicht geprueft) | RM 2,54 | 1 |  |  | 1 | 3,00 EUR | 3,00 | Reichelt, DigiKey; Preis geschaetzt | C |
 | Stiftleiste (35 Stifte: Brücken, Messpunkte) | RM 2,54 | 1 |  |  | 1 | 1,00 EUR | 1,00 | Reichelt | C |
-| Draht 0,5 mm², isoliert, zusammen 10 cm (Drahtbrücken W401 bis W403) |  | 1 |  |  | 1 | -- | -- | **vorhanden** (*angenommen*) | - |
+| Draht 0,5 mm², isoliert, 2 cm (Drahtbrücke W401) |  | 1 |  |  | 1 | -- | -- | **vorhanden** (*angenommen*) | - |
 | Leiterplatte 215 x 170 mm, 2 Lagen, 5 St. |  | 1 |  |  | 1 | 30,00 EUR | 30,00 | JLCPCB o. ä. | C |
 
 ## Schnelle SRAMs (Abbildung, Schutz, Attributspeicher)

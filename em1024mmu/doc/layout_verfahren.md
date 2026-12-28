@@ -29,7 +29,7 @@ Von Hand verschoben oder verlegt wurde nichts.  Das letzte Wort hatte immer der 
 | Änderung der verlegten Platine | `layout/aendern.py`, `umlegen.py`, `umlegen.cpp` | eigen |
 | Bahnen verbreitern | `layout/breiten.py` | eigen |
 | +5-V-Gitter | `layout/gitter.py` | eigen, numpy/scipy |
-| Drahtbrücken W401 bis W403 | `layout/draht.py` | eigen |
+| Drahtbrücke W401 | `layout/draht.py` | eigen |
 | Masseflächen verbinden, lose Durchkontaktierungen entfernen | `layout/naehen.py`, `layout/sauber.py` | eigen |
 | Bestückungsdruck | `layout/druck.py`, Texte in `em1024mmu/schaltung/druck.json` | eigen |
 | Spannungsabfall, Kondensatorwege | `layout/messen.py`, Ströme in `layout/strom.py` | eigen |
@@ -105,9 +105,11 @@ Deshalb zählt eine so geschlossene Lücke nur als gelöst, wenn die Leitung unk
 1. `breiten.py` teilt die Bahnen in Stücke bis 1,5 mm und macht jedes so breit, wie der Platz erlaubt, höchstens 2 mm.
 2. `gitter.py` rechnet die Spannung an jeder Stelle des +5-V-Kupfers.  Es legt die Querverbindung, die gemessen an ihrem Widerstand die größte Spannungsdifferenz überbrückt,
    rechnet neu und hört auf, wenn eine weitere weniger als 3 % bringt.
-3. `draht.py` setzt die Lötaugen der Drahtbrücken: W401 (+5 V) von Pin 11 der U8001 zu ihren Kondensatoren, W402 und W403 (Masse) von C702 nach U102 und von C720 nach U303.
+3. `draht.py` setzt die Lötaugen der Drahtbrücken: W401 (+5 V) von Pin 11 der U8001 zu ihren Kondensatoren.  Die Massebrücken W402/W403 gehörten zur Verlegung vom 2026-12-24; seit der Neuverlegung am 2026-12-27 (`../kicad/layout170/README.md`, dort auch die neuen Werte) gibt es sie nicht.
    An C702 ist nichts frei; dort werden zwei Signale aufgetrennt, und `luecken.py --signale` verlegt sie neu.
 4. `naehen.py` verbindet übereinanderliegende Masseflächen beider Lagen, dazu alle 10 mm eine weitere Durchkontaktierung.
+5. `luecken.py BOARD OUT --reissen --masse=C732-U412` (seit 2026-12-28) legt auf der fertigen Platine eine direkte Massebahn vom Abblockkondensator zum
+   Massepin seines Bausteins; Signale im Weg werden neu verlegt.  Je Lauf eine Bahn, danach Regelpruefung; nur ein fehlerfreies Ergebnis uebernehmen.
 
 ### 3.5 Bestückungsdruck
 
@@ -140,7 +142,9 @@ Gelernt an R303/R304 (zwei Leitungen, für die es zuerst keinen Weg zu geben sch
 *Gemessen* (2026-12-26, Probe der Kette): Von der Platine vor JP401, R303 und R304 (Commit `365fbb67`) aus, mit `--sperre 101,47,120,72`: 0 offene Verbindungen, keine Abstandsfehler, 180 Teile ohne Abweichung von der Schaltung,
 106 mV auf +5 V, 12 mV auf Masse, längster Kondensatorweg 98 mm, wie die eingebaute Platine.  Dauer 13,5 min auf einem stark belasteten Rechner.
 Nur eine der vier Einstellungen schloss alles, die übrigen brauchten ihre 60 s auf und ließen 33 oder 34 Verbindungen offen.  Bleibt überall etwas offen, hilft zuerst mehr `--zeit`; die Suche ist durch die Uhr begrenzt, ihr Ergebnis hängt also auch von der Last ab.
-Übrig blieben zwei Meldungen `track_dangling` (lose Enden, deren Entfernen eine Verbindung öffnen würde); solche Reste sieht man in KiCad an und kürzt sie von Hand.  Die eingebaute Platine hat keine.
+*Gemessen* (2026-12-28, X11-Platine): die vier festen Einstellungen ließen auch mit `--zeit 400` 61 bis 283 Verbindungen offen, die Zahl stieg mit der Zeit.  Kleinere Strafen halfen, nicht mehr Zeit:
+`4/.1/2` und `8/.2/2` (Strafe/Häufung/Stummel) schlossen alles in 130 s, zehn andere nicht.  Bei einem Fehlschlag also zuerst die Einstellungen streuen (12 Läufe nebeneinander).
+Übrig blieben am 2026-12-26 zwei Meldungen `track_dangling` (lose Enden, deren Entfernen eine Verbindung öffnen würde); solche Reste sieht man in KiCad an und kürzt sie von Hand.  Die eingebaute Platine hat keine.
 
 ## 4. Wie in den Runden entschieden wurde
 

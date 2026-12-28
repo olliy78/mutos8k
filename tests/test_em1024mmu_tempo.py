@@ -74,7 +74,7 @@ def test_the_fast_parts_also_run_at_4_mhz(kw):
     assert negativ(rechne(d, "4", **kw)) == set()
 
 
-@pytest.mark.parametrize("ref", ["U204", "U301", "U409", "U414", "U501", "U507"])
+@pytest.mark.parametrize("ref", ["U301", "U409", "U414", "U501", "U507"])
 def test_each_faster_part_is_needed(ref):
     """The original part in one socket makes a check negative (U507 with U508: the same buffer type)."""
     d = copy.deepcopy(ROH)

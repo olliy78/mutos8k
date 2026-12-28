@@ -9,14 +9,14 @@ Stand: 2026-12-25.  Die 16-Bit-Seite der Karte läuft schneller, die 8-Bit-Seite
 |---|---|---|
 | 4 MHz | freigegeben | freigegeben |
 | 7,3728 MHz | Rechnung ohne negative Reserve | ebenso |
-| 8 MHz | Rechnung ohne negative Reserve, knappste Zeiten 1,3 ns (Taktbreite) und 2,2 ns | ebenso, 1,3 und 2,2 ns (512K gleich) |
+| 8 MHz | Rechnung ohne negative Reserve, knappste Zeiten 1,3 ns (Taktbreite) und 2,3 ns | ebenso, 1,3 und 2,3 ns, mit 512K 1,0 ns |
 | 10 MHz | **geht nicht** (`Z-SEGT`, `Z-SN-SU`, `Z-OVL-BD`, `Z-BACK` negativ) | nicht gerechnet |
 
 **Empfehlung:** erst mit 4 MHz in Betrieb nehmen, dann umrüsten.
 
 ## Was geändert wird
 
-Kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.  Die Platine braucht den Stand vom 2026-12-25 (U509 am fallenden CLK, `gal_zeitterme.md` Z10, und JP401).
+Kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.  Die Platine braucht mindestens den Stand vom 2026-12-25 (U509 am fallenden CLK, `gal_zeitterme.md` Z10, und JP401).
 
 | Platz | 4 MHz | 7,37 und 8 MHz |
 |---|---|---|
@@ -24,7 +24,7 @@ Kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.  Die Platine br
 | JP401 | 4 MHz | 8 MHz, siehe unten |
 | U402, Oszillator | 16 MHz | 8 MHz: 16 MHz bleibt; 7,37 MHz: 14,7456 MHz |
 | U301, U409, U501 | ATF22V10C-15 | ATF22V10C-7, derselbe Inhalt |
-| U204 | 74HCT240 | 74ACT240 |
+| U204 | 74AHCT240 | bleibt (*gerechnet* 2026-12-28; vor dem Wechsel auf AHCT war ein 74ACT240 nötig) |
 | U414 | 74HCT574 | 74ACT574 |
 | U507, U508 | 74HCT245 | 74ACT245 |
 
@@ -43,19 +43,19 @@ Die ACT-Typen schalten steiler: auf der zweilagigen Platine die Versorgung an di
 
 | Prüfung | Bedeutung | 4 | 7,37 | 8 |
 |---|---|---|---|---|
-| `Z-CLK-W` | kürzeste H- und L-Phase | 12,3 | 1,3 | 1,3 |
-| `Z-SEGT` | Anforderung `/SEGT` am U8001 | 36 | 8,2 | 2,9 |
-| `Z-OVL-BD` | RAM gibt BD frei, bevor die CPU treibt | 44 | 9,7 | 4,4 |
-| `Z-SN-SU` | Segment-Latch vor `/AS` eingestellt | 17,0 | 9,8 | 4,5 |
-| `Z-SN-HOLD` | Segment-Latch zu, bevor SN ungültig wird | 33 | 7,5 | 2,2 |
-| `K-INTA` | Interruptquittung, nur U880-Seite | 5,4 | 5,4 | 5,4 |
+| `Z-CLK-W` | kürzeste H- und L-Phase | 12,2 | 1,3 | 1,3 |
+| `Z-SEGT` | Anforderung `/SEGT` am U8001 | 36 | 8,5 | 3,2 |
+| `Z-OVL-BD` | RAM gibt BD frei, bevor die CPU treibt | 44 | 9,4 | 4,1 |
+| `Z-SN-SU` | Segment-Latch vor `/AS` eingestellt | 17,1 | 9,9 | 4,6 |
+| `Z-SN-HOLD` | Segment-Latch zu, bevor SN ungültig wird | 33 | 7,6 | 2,3 |
+| `K-INTA` | Interruptquittung, nur U880-Seite | 5,5 | 5,5 | 5,5 |
 | `Z-VIOL`, `Z-VIOL-E` | Schutzverletzung am Flipflop VT | 120 | 33 | 20 |
-| `Z-VIOL-H` | Fehlalarm in T1, mit der Annahme 1 ns | 0,2 | 0,0 | 0,0 |
+| `Z-VIOL-H` | Fehlalarm in T1, mit der Annahme 1 ns | 0,4 | 0,3 | 0,3 |
 
 `Z-CLK-W` misst gegen eine selbst gesetzte Grenze (halbe Periode weniger 10 ns, daraus sind die CPU-Zeiten gerechnet).  Der Z8001 selbst verlangt nur 40 ns, bei 8 MHz sind es mindestens 53,8.
 `Z-VIOL-H` ist mit der Annahme 1 ns gerade erfüllt: jede längere Leitung an `NCLK` macht sie negativ.
 
-em256 bei 8 MHz, 128K und 512K gleich: `Z-SN-SU`, `Z-SG-OE` und `Z-SG-HOLD` je 2,6 ns.
+em256 bei 8 MHz: `Z-SN-SU` und `Z-SG-OE` je 2,8 ns mit 128K und **1,0 ns** mit 512K, `Z-SG-HOLD` 2,6 ns (Platine vom 2026-12-28; vorher alle 2,6).
 **`Z-SG-HOLD` berichtigt:** 0,3 ns (512K: -0,5) galten für einen Weg über `WIN`, das in dieser Fassung immer L ist; 8,2 ns galten nur mit gemessener Taktbreite.
 Jetzt zählt der Weg durch das GAL ohne die Last am Ausgang, denn der Ausgang ändert seinen Pegel beim Halten nicht.
 **Last eines Jumperstifts:** 3 pF (*angenommen*, üblich sind 1 bis 2), nicht 8 pF wie ein Eingang.  Das bringt an den Taktleitungen 1 ns.

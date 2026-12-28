@@ -1,4 +1,4 @@
-# Platine 215 x 170 mm (2026-12-24)
+# Platine 215 x 170 mm (2026-12-28)
 
 Aktueller Stand des Layouts, **noch kein Fertigungsstand**.
 
@@ -6,30 +6,33 @@ Aktueller Stand des Layouts, **noch kein Fertigungsstand**.
 * `em1024.kicad_pcb`: daraus mit `tools/em1024/leiterplatte.py` erzeugt und mit Freerouting 2.6.0 verlegt.  Masse wurde wie ein Signal verlegt, 0,6 mm breit; die
   Masseflächen sind ungefüllt gespeichert (in KiCad mit `B` füllen).
 * `em1024_versorgung.kicad_pcb`: **damit weiterarbeiten.**  Dieselbe Platine mit nachbearbeiteter Versorgung: Bahnen verbreitert (bis 2 mm), +5 V mit drei Querverbindungen
-  zum Gitter geschlossen, zusätzliche Massedurchkontaktierungen, Drahtbrücken W401 bis W403, Flächen gefüllt.  Skripte: `tools/em1024/layout/`.
+  zum Gitter geschlossen, zusätzliche Massedurchkontaktierungen, Drahtbrücke W401, Flächen gefüllt.  Skripte: `tools/em1024/layout/`.
 
-*Gemessen* (KiCad-Regelprüfung von `em1024_versorgung.kicad_pcb`): 0 offene Verbindungen, keine Abstandsfehler, 18 Pins mit zu wenigen Stegen
-zur Massefläche.
+**Stand 2026-12-28: X11 und JP401 auf einer Platine.**  Am 2026-12-27 wurde die Platine wegen X11 (DIN 41612 C, `../../doc/busstecker_alternative.md`), JP110 und JP111 mit Freerouting 2.6.0 ganz neu verlegt;
+die Teile blieben an ihrem Platz, nur JP104 rückte nach rechts.  Das geschah auf einem Stand ohne JP401, R303, R304 und ohne die neue Beschaltung von U509.  Diese kamen am 2026-12-28 dazu (`aendern.py einsetzen`, `umlegen.py`, dann die Versorgung neu, Ablauf wie `verlegen.py aendern`).
+Von zwölf Einstellungen von `umlegen.py` schlossen zwei alles; eingebaut ist `--strafe=4 --haeufung=.1 --stummel=2`.
+**Die Abschnitte weiter unten nennen Längen und örtliche Nachverlegungen der alten Verlegung**; Bauteile, Plätze und Beschaltung gelten weiter, die Längen stehen in `leitungen.json`.
 
-*Gerechnet* (Kupfer 35 µm; **Ströme angenommen**, nicht aus Datenblättern: U8001 300 mA, GAL je 90 mA, PIO 100 mA, RAM je 50 mA, übrige ICs je 10 mA, Laufwerk 500 mA):
-größter Abfall auf der Karte 106 mV auf +5 V (2,2 A) und 18 mV auf Masse (1,7 A, ohne Laufwerk).  Stecker, Rückwand und Netzteil kommen dazu.
+**Zusätzliche Massebahnen** zum Massepin des Bausteins haben C712, C713, C719, C728, C732, C741 und C742 (`luecken.py --reissen --masse=C732-U412`, je Lauf eine Bahn, übernommen nur ohne offene Verbindung und ohne Abstandsfehler).  Bei C720 ging es nicht auf.
 
-**Drahtbrücke W401:** isolierter Draht 0,5 mm², 19 mm, auf der Lötseite, von Pin 11 (+5 V) der U8001 zu den Abblockkondensatoren C721/C746.  Ohne sie sind es rund 100 mm
-Leiterbahn vom Kondensator zum Pin, mit ihr höchstens 25 mm.
+*Gemessen* (KiCad-Regelprüfung beider Platinen): 0 offene Verbindungen, keine Abstandsfehler; 183 Teile ohne Abweichung von der Schaltung.
+Gemeldet bleiben, hingenommen: das Befestigungsloch von X11 im Schienenstreifen, die überlappenden Umrisse X11/X1, X11/JP104 und X11/JP105, 34 Lötaugen mit wenigen Stegen zur Massefläche
+und 16 Meldungen über lose Enden (13 Bahnen, 3 Durchkontaktierungen), deren Entfernen nach `aendern.py stumpf` eine Verbindung öffnen würde.
+
+*Gerechnet* (Kupfer 35 um; **Ströme angenommen**): größter Abfall 151 mV auf +5 V (2,2 A; vor X11 106) und 14 mV auf Masse (1,7 A).  Längster Masseweg eines Abblockkondensators 71 mm, im Mittel 31 mm.
+Laufzeiten: 66 Prüfungen, keine negativ, bei 4 und bei 8 MHz (Reserven: `../../doc/takt8.md`).  `BD7` ist durch die Massebahn von C732 mit 422 mm die längste Datenleitung, vorher 291 mm; in der Rechnung enthalten.
+
+**Drahtbruecke W401:** isolierter Draht 0,5 mm2, 15 mm, auf der Loetseite, von Pin 11 (+5 V) der U8001 zu den Abblockkondensatoren C721/C746.
+Die Massebruecken W402/W403 der alten Verlegung gibt es nicht mehr.
 
 Die getauschten Pins stehen in Netzliste, Schaltplan und GAL-Quellen; `tests/test_em1024mmu_platine.py` vergleicht jedes Lötauge mit der Schaltung.  Die erste Fassung
 (Commit `25639b0`) hatte 16 Eingänge ohne Anschluss und ist nicht zu verwenden.  `leitungen.json`: Länge jedes Netzes für `laufzeit.py --leitungen`.
 Wie die Platine entstanden ist: [`../../doc/layout_verfahren.md`](../../doc/layout_verfahren.md).
 
-**Drahtbrücken W402 und W403 (Masse):** ebenso, 30 mm neben U102 (C702 Pin 2 nach U102 Pin 12) und 47 mm neben U303 (C720 Pin 2 nach U303 Pin 16).  Eigene Lötaugen 1,8 mm mit Bohrung 1,0 mm.
-Sie verkürzen die längsten Massewege der Kondensatoren (*gerechnet*, `messen.py`): C702 127 -> 37, C720 121 -> 54, C713 113 -> 57 mm, Masseabfall 18 -> 12 mV.
-Für das Lötauge an C702 sind `NRD` und `DGO` dort neu verlegt.  Als Leiterbahn geht es nicht, siehe `../../doc/layout_verfahren.md`.
-
 **Lötbrücke JP301, Größe des Haupt-RAMs (2026-12-23):** auf der Lötseite zwischen U302 und U303.  1-2 geschlossen (Auslieferung, dünne Bahn): 2 x 512K x 8 (AS6C4008), 1 MB.
 Auftrennen und 2-3 schließen: 2 x 128K x 8 (AS6C1008), 256 KB, die Segmente spiegeln ab 4; mit 512K-RAMs arbeitet die Karte in dieser Stellung auch.
 Die Typen unterscheiden sich nur an Pin 1 (A18 / frei) und Pin 30 (A17 / CE2, Datenblatt AS6C1008).  Dort liegen jetzt `MA19` und `RA17` = `MA18` über JP301; diese Pins nicht mehr tauschen (`bestueckung.py` lässt sie stehen).
 Falsche Stellung: 128K-RAMs bleiben in den Segmenten 0 bis 3 stumm, kein Ausgang treibt gegen einen anderen (*simuliert*, `tests/test_em1024mmu_schaltplan.py`).
-W403 läuft knapp über den Rand von JP301: JP301 zuerst löten oder den Draht zur Seite legen.
 Dafür sind 13 Signale um die RAMs örtlich neu verlegt (einmaliges Skript, nicht im Baum), die Platine ist also nicht mehr allein aus `anordnung.json` und einem Routerlauf entstanden; `em1024.kicad_pcb` hat dieselben Bahnen.
 Abfall auf +5 V und Laufzeiten sind unverändert (106 mV, knappste Reserve `K-INTA` 5,4 ns).
 
@@ -73,7 +76,7 @@ Der alte Taktweg ist dafür aufgeteilt: `CLK4` 9 mm, `CLKQ` 4 mm, `NCLK` 31 mm (
 Die Bahn +5 V zu U403 Pin 10 (nur ein Eingang) ist 0,25 statt 0,7 bis 1,6 mm breit; vier Masse-Durchkontaktierungen der Fläche sind weg.  Mit `luecken.py` verlegt, in beiden Platinen dieselben Signalbahnen.
 Regelprüfung: 0 offen, keine Abstandsfehler, sonst wie vorher.  Spannungsabfall unverändert (*gerechnet*: +5 V 106 mV, Masse 11 mV).
 
-**Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu Tabellen der Brücken und Messpunkte; der Schriftzug am Rand ist hinten in Kupfer.  363 Texte, 7 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem Lötauge oder auf einem anderen Text.
-Ein GND von X4 steht vorn unter dem Stecker.  Ein Lötauge von W403 liegt zwischen den Beinen von C720: Draht dort bündig abschneiden, bevor C720 eingesetzt wird.
+**Bestückungsdruck** (`druck.py`, Texte in `../../schaltung/druck.json`): vorn die Werte, hinten Nummern und Namen, dazu eine Tabelle der Brücken (unter X2; der Platz unter X1 gehört X11), JP401, JP601 und die Messpunkte sind an ihren Stiften beschriftet; der Schriftzug am Rand ist hinten in Kupfer.  381 Texte, 8 davon kleiner als 1 mm; die Regelprüfung findet keinen auf einem anderen Text.  Der gedruckte Umriss von X1 läuft vorn über die Lötaugen der Reihe c von X11.
+Ein GND von X4 steht vorn unter dem Stecker.
 
-Offene Punkte: [`../../doc/offen.md`](../../doc/offen.md) (Abschnitt C: Massewege, X4, W403).
+Offene Punkte: [`../../doc/offen.md`](../../doc/offen.md) (Abschnitt C: Massewege, X4).

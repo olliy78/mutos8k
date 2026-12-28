@@ -59,7 +59,7 @@ def draehte(board, jp109_gekreuzt=False, teiler=4):
     out = [(p.nets["1"], p.nets["2"]) for p in board.parts.values() if p.typ.name == "R" and p.value == "33"]
     jp301 = getattr(board, "jp301", "1-2")
     for p in board.parts.values():
-        if p.typ.name in ("JP2", "JP3", "JP3S") and p.value not in ("IEI-IEO", "IDE pin 20"):
+        if p.typ.name in ("JP2", "JP3", "JP3S", "SJ2C") and p.value not in ("IEI-IEO", "IDE pin 20"):
             a, b = ("2", "3") if p.ref == "JP301" and jp301 == "2-3" else ("1", "2")
             out.append((p.nets[a], p.nets[b]))
     out += getattr(board, "bruecken", [])                  # wires in empty sockets

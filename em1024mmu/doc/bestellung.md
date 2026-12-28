@@ -1,6 +1,6 @@
 # EM1024/MMU: Bestelllisten für drei Karten
 
-Stand: 2026-12-23.  Mengen aus `schaltung/em1024mmu.net` (×3, mit Reserve).  Vorhanden und nicht enthalten: U8001, PIO, EFS-Stecker.
+Stand: 2026-12-28 (schnellere Teile, X11; neue Positionen geschaetzt).  Mengen aus `schaltung/em1024mmu.net` (×3, mit Reserve).  Vorhanden und nicht enthalten: U8001, PIO (**4-MHz-Ausfuehrung pruefen**), EFS-Stecker.
 Preise in EUR **mit** 19 % MwSt. (DigiKey netto × 1,19, USD = EUR), ohne Versand.  Beleg wie in `bom.md`: A = heute oder laut BOM auf der Händlerseite gelesen,
 B = Suchergebnis bzw. BOM-Stand 2026-12-22, C = Schätzung.  Bestellbezeichnungen ohne Link sind nicht auf der Händlerseite geprüft.
 
@@ -26,7 +26,6 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 16 | 15 | 74HCT574 DIP-20 | [3424](https://www.reichelt.de/de/de/shop/produkt/-3424) | 2,10 | 33,60 | A |
 | 7 | 6 | 74HCT573 DIP-20 | [3423](https://www.reichelt.de/de/de/shop/produkt/-3423) | 1,21 | 8,47 | A |
 | 10 | 9 | 74HCT273 DIP-20 | [3363](https://www.reichelt.de/de/de/shop/produkt/-3363) | 0,88 | 8,80 | A |
-| 4 | 3 | 74HCT240 DIP-20 | [3351](https://www.reichelt.de/de/de/shop/produkt/-3351) | 0,88 | 3,52 | A |
 | 16 | 15 | Fassung DIP-14 | [8206](https://www.reichelt.de/de/de/shop/produkt/-8206) | 0,07 | 1,12 | A |
 | 4 | 3 | Fassung DIP-18 | [8210](https://www.reichelt.de/de/de/shop/produkt/-8210) | 0,09 | 0,36 | A |
 | 75 | 72 | Fassung DIP-20 | [8212](https://www.reichelt.de/de/de/shop/produkt/-8212) | 0,08 | 6,00 | A |
@@ -57,13 +56,16 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 10 | 6 | Feinsicherung 5×20 T 2 A | träge | 0,15 | 1,50 | C |
 | 3 | 3 | Quarzoszillator 16 MHz, 5 V, DIP-14 | OSZI 16,000000 (Bauform prüfen) | 2,50 | 7,50 | C |
 
-**Zwischensumme etwa 148 EUR.**
+**Zwischensumme etwa 144 EUR.**
 
 ## 2. DigiKey
 
 | Menge | Bedarf | Artikel | Bestellbezeichnung / Link | Einzel | Summe | Beleg |
 |---|---|---|---|---|---|---|
-| 25 | 24 | ATF22V10C-15PU | [ATF22V10C-15PU](https://www.digikey.de/en/products/detail/microchip-technology/ATF22V10C-15PU/1008580), 2332 am Lager, Staffel ab 25 | 2,25 | 56,25 | A |
+| 19 | 18 | ATF22V10C-15PU | [ATF22V10C-15PU](https://www.digikey.de/en/products/detail/microchip-technology/ATF22V10C-15PU/1008580), 2332 am Lager; Einzelpreis war der der Staffel ab 25 | 2,25 | 42,75 | C |
+| 7 | 6 | ATF22V10C-10PU (U102, U601) | ATF22V10C-10PU | 2,50 | 17,50 | C |
+| 4 | 3 | SN74AHCT240N (U204) | SN74AHCT240N | 0,80 | 3,20 | C |
+| 3 | 3 | X11: DIN 41612 C 64-polig abgewinkelt (nur fuer Karten ohne EFS-Stecker) | Harting-Reihe 09 03 164, Nummer nicht geprueft | 3,00 | 9,00 | C |
 | 16 | 15 | SN74ABT245BN | SN74ABT245BN | 1,56 | 24,96 | B |
 | 7 | 6 | SN74HCT245N (U507, U508) | SN74HCT245N | 0,94 | 6,58 | B |
 | 13 | 12 | CD74ACT74E | CD74ACT74E | 0,99 | 12,87 | B |
@@ -73,7 +75,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 3 | 3 | TE 171826-4 abgewinkelt | 171826-4 | 1,00 | 3,00 | C |
 | 6 | 6 | Sicherungshalter Schurter OGN 0031.8201 mit Abdeckung | 0031.8201 | 1,50 | 9,00 | C |
 
-**Zwischensumme etwa 174 EUR.**
+**Zwischensumme etwa 190 EUR.**
 
 ## 3. Einzelquellen
 
@@ -85,7 +87,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 
 **Zwischensumme etwa 101 EUR.**
 
-**Gesamt etwa 423 EUR** (ohne Versand und Leiterplatte).
+**Gesamt etwa 435 EUR** (ohne Versand und Leiterplatte).
 
 ## Vor dem Absenden
 
