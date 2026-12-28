@@ -27,6 +27,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_cpa_lader import _need  # noqa: E402
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_e810 import _werkzeug  # noqa: E402
 import test_plus_m4b as M  # noqa: E402
 import test_plus_overlay_ld as OV  # noqa: E402
@@ -464,8 +465,7 @@ def bau(tmp_path_factory):
                 b.append("as -u -o %s.o %s.s >>/tmp/ovl.log 2>&1" % (q, q))
                 objs.append("-Z %s.o" % q)
             b.append("/tmp/ldn -u _etext %s -i -o /tmp/%s root.o ovhl.o %s -Y ovl.o -lc" % (OV.LINK, name, " ".join(objs)))
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, PROGRAMME, frist=20_000_000_000)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, PROGRAMME, frist=20_000_000_000)
         assert all(erg[n] is not None for n in PROGRAMME), erg
         os.makedirs(fertig, exist_ok=True)
         for n in PROGRAMME:

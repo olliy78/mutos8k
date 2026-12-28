@@ -31,6 +31,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_aout import V7INC, _quelle  # noqa: E402
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_e810 import _werkzeug  # noqa: E402
 from test_plus_m2 import _u_offsets  # noqa: E402
@@ -510,7 +511,7 @@ def test_gast_longjmp(tmp_path):
     b.append("cc -s -o /tmp/ljp lj0.o lj1.o lj2.o lj3.o >>/tmp/cc.log 2>&1")
     progs = ["lj", "lja", "ljp"]
     kern = _neu()
-    erg = hdrun.lauf(str(tmp_path / "bau"), dateien, b, progs + ["cc.log"], frist=20_000_000_000)     # build kernel
+    erg = uebersetzen(str(tmp_path / "bau"), dateien, b, progs + ["cc.log"], frist=20_000_000_000)
     assert all(erg[n] is not None for n in progs), (erg["cc.log"] or b"").decode("latin-1")[-2000:]
     rueck = [n + ".out" for n in progs]
     erg = hdrun.lauf(str(tmp_path / "lauf"), {"b/" + n: erg[n] for n in progs},
@@ -1262,8 +1263,7 @@ def bau(tmp_path_factory):
                 continue
             b.append("%s -i -o /tmp/%s %s %s >>/tmp/cc.log 2>&1" % (ld, name, objs, ovl))
         b += ["cc -s -o /tmp/%s %s.c >>/tmp/cc.log 2>&1" % (n, n) for n in ("ctl", "gc") if n in fehlt]
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, fehlt + ["cc.log"], frist=40_000_000_000)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, fehlt + ["cc.log"], frist=40_000_000_000)
         assert all(erg[n] is not None for n in fehlt), (erg["cc.log"] or b"").decode("latin-1")[-3000:]
         os.makedirs(fertig, exist_ok=True)
         for n in fehlt:
@@ -1623,10 +1623,9 @@ def adbbau(tmp_path_factory):
         for h in ("types.h", "param.h", "dir.h", "reg.h", "user.h"):
             dateien["b/adb/" + h] = _quelle("kernel", "h", h)
         dateien["b/adb/setjmp.h"] = (V7INC / "setjmp.h").read_bytes()
-        erg = hdrun.lauf(os.path.join(wurzel, "bauadb"), dateien,
+        erg = uebersetzen(os.path.join(wurzel, "bauadb"), dateien,
                          ["cd /b/adb && cc -O -s -I. -o /tmp/adb *.c >/tmp/adb.log 2>&1"], ["adb", "adb.log"],
                          frist=40_000_000_000)
-        os.remove(os.path.join(wurzel, "bauadb", "platte.img.gz"))
         assert erg["adb"] is not None, (erg["adb.log"] or b"").decode("latin-1")[-3000:]
         os.makedirs(os.path.dirname(ziel), exist_ok=True)
         with open(ziel, "wb") as f:

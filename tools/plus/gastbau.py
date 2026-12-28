@@ -13,10 +13,17 @@ committed), never on the kernel being built.  --diskette takes the floppy way de
 without that kernel or without the CP/M tool chain, for --k1 and for a compiler profile (MUTOS_USR_DISK).
 The Python function bauen() is the floppy build, bauen_platte() the one on the hard disk.
 
+bauen --host (plan 72, bauen_host()) builds the same sources with the same makefile and tools on the host under m8krun, in
+about 30 s, and applies the same checks; the result is byte by byte that of the guest.  Finished kernels are kept in a store
+addressed by the checksum of everything that determines them (tools/plus/kernelablage.py, work/kernelablage).  The tests
+build their kernels this way unless MUTOS_GASTBAU=1; fixpunkt builds in the guest and compares with the host build.
+
   python3 -I tools/plus/gastbau.py bauen --arbeit DIR            build in the guest
                                                                  (hard disk; fixpunkt there: K1, K2 with K1 as build kernel,
                                                                  K1 == K2?, then the work tests on K1)
   python3 -I tools/plus/gastbau.py bauen --arbeit DIR --diskette the same with floppies
+  python3 -I tools/plus/gastbau.py bauen --arbeit DIR --host     on the host (--ohne-ablage: build even when the store has it)
+  python3 -I tools/plus/gastbau.py ablage [--leeren]             show / empty the store of host-built kernels
   python3 -I tools/plus/gastbau.py boot  --arbeit DIR --kernel F boot F, run the work tests b1..b11
   python3 -I tools/plus/gastbau.py alles --arbeit DIR            build, compare with the host cut, boot
   python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR         build with the original kernel (K1), then boot K1, build again (K2), K1 == K2?
@@ -41,6 +48,7 @@ import re
 import struct
 import subprocess
 import sys
+import time
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -360,9 +368,11 @@ def _cmd_programme(arbeit, namen):
     os.makedirs(d, exist_ok=True)
     aus = {}
     for n in namen:
+        pf = os.path.join(d, "bin", n)
+        if os.path.exists(pf):      # disktool does not overwrite; a second build in the same folder
+            os.unlink(pf)
         r = subprocess.run([gast_as.disktool(), "get", gast_as.disk(CMD_HFE), "bin/" + n, "--to", d],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        pf = os.path.join(d, "bin", n)
         if r.returncode or not os.path.exists(pf):
             raise Fehler("disktool get %s: %s" % (n, r.stdout.decode("latin-1")))
         aus[n] = open(pf, "rb").read()
@@ -376,9 +386,14 @@ def make_programm():
         mk = pfade.ort("userspace", "make")
         return {"make": open(os.path.join(mk, "make.bin"), "rb").read(),
                 "make.fileinfo": open(os.path.join(mk, "make.bin.fileinfo"), "r").read()}
-    if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):
-        raise Fehler("erg.py bau vmake failed")
-    return {"vmake": open(VMAKE_BIN, "rb").read()}
+    import fcntl
+    os.makedirs(os.path.join(G.WURZEL, "work"), exist_ok=True)
+    with open(os.path.join(G.WURZEL, "work", ".vmake.lock"), "w") as sperre:     # erg.py rewrites VMAKE_BIN: concurrent builds
+        fcntl.flock(sperre, fcntl.LOCK_EX)
+        if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):
+            raise Fehler("erg.py bau vmake failed")
+        with open(VMAKE_BIN, "rb") as f:
+            return {"vmake": f.read()}
 
 
 MAKEDATEIEN = ("mk1", "mk2", "Makefile")     # one per source disk, in the order they are built (plan 51 P5: three disks)
@@ -622,6 +637,47 @@ def _ergebnis(arbeit, erg, disks):
     return erg
 
 
+def bauen_host(arbeit, parallel=None, ablage=True):
+    """Plan 72 H2: build on the host under m8krun (hostbau.py).  -> as bauen(), plus erg["_abgelegt"] (taken from the kernel
+    store).  parallel: modules compiled at the same time (default env MUTOS_HOSTBAU_PARALLEL, else 4).  Uses the module
+    globals (variant, target, parameters) like bauen(): concurrent builds need a process each."""
+    import hostbau
+    import m8krun
+    if emu.fehlt():
+        raise gast_as.Fehlt("emulator project (K1520EMU): the host build needs its Z8000 core and disk tool")
+    try:
+        m8krun.programm()
+    except m8krun.Fehlt as e:          # the emulator is there: a failed compilation is an error, not a skip
+        raise Fehler(str(e))
+    disks, _ = quellen(arbeit)
+    parallel = parallel or int(os.environ.get("MUTOS_HOSTBAU_PARALLEL") or min(4, os.cpu_count() or 1))
+    t0 = time.time()
+    try:
+        e = hostbau.bauen(arbeit, ZIEL, parallel, sources=platten_dateien(disks), ablage=ablage)
+    except hostbau.Fehler as x:
+        raise Fehler(str(x))
+    erg = {"mutos_1216": e["mutos_1216"], "lk": e["lk"], "make.log": e["log"].encode("latin-1"), "_takte": 0,
+           "_dauer": time.time() - t0, "_abgelegt": e["abgelegt"]}
+    print("host build (m8krun): %.0f s%s%s" % (erg["_dauer"], ", taken from the kernel store" if e["abgelegt"] else "",
+                                             ", key %s" % e["schluessel"][:16] if e["schluessel"] else ""))
+    return _ergebnis(arbeit, erg, disks)
+
+
+def hostvergleich(arbeit, gast):
+    """compare the guest build `gast` with a fresh host build (without the store) -> list of failures"""
+    print("=== host build of the same sources (plan 72)")
+    host = bauen_host(arbeit, ablage=False)
+    f = ["host build differs from the guest build: %s" % n for n in ("lk", "mutos_1216") if host[n] != (gast.get(n) or b"")]
+    print("host build: %s sha256 %s" % ("differs" if f else "byte identical with the guest build,",
+                                        hashlib.sha256(host["mutos_1216"]).hexdigest()))
+    return f
+
+
+def weg_argumente():
+    """arguments of `gastbau.py bauen` for tests and tools that only need a kernel: the host build, unless MUTOS_GASTBAU=1"""
+    return [] if os.environ.get("MUTOS_GASTBAU") == "1" else ["--host"]
+
+
 def fixpunkt_platte(arbeit, baukernel=None, em=None):
     """K1 built on the hard disk on `baukernel`, K2 built the same way on K1, then the work tests (boot()) on K1;
     -> True when both builds pass pruefen(), K1 == K2 and the work tests show no failure."""
@@ -641,6 +697,9 @@ def fixpunkt_platte(arbeit, baukernel=None, em=None):
     k1, k2 = e1["mutos_1216"], e2.get("mutos_1216") or b""
     print("K1 sha256 %s (%d B)\nK2 sha256 %s (%d B)" % (hashlib.sha256(k1).hexdigest(), len(k1), hashlib.sha256(k2).hexdigest(), len(k2)))
     ok = not f and gleich(k1, k2)
+    for x in hostvergleich(os.path.join(arbeit, "host"), e2):
+        print("FAILURE:", x)
+        ok = False
     print("=== work tests on K1")
     if ZIEL == "em1024":         # only now: the hard disk builds above refuse MUTOS_USR_DISK, `cc -O` of b9 needs the c2 of mutos-plus
         import basisbau
@@ -898,6 +957,9 @@ def fixpunkt(arbeit, k1_datei=None):
         m = [i for i in range(min(len(k1), len(k2))) if k1[i] != k2[i]]
         print("FAILURE: K1 != K2: %d differing bytes (length %d/%d); first offsets: %s" % (
             len(m) + abs(len(k1) - len(k2)), len(k1), len(k2), " ".join("%04X" % i for i in m[:20])))
+    for x in hostvergleich(os.path.join(arbeit, "host"), e2):
+        print("FAILURE:", x)
+        ok = False
     if not auswerten(e2):
         ok = False
     print("FIXPUNKT:", "ja" if ok else "NEIN")
@@ -906,20 +968,36 @@ def fixpunkt(arbeit, k1_datei=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("bauen", "boot", "alles", "fixpunkt"))
-    ap.add_argument("--arbeit", required=True)
+    ap.add_argument("cmd", choices=("bauen", "boot", "alles", "fixpunkt", "ablage"))
+    ap.add_argument("--arbeit")
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
     ap.add_argument("--var", choices=sorted(set(VARIANTEN) | set(QUELL_VARIANTEN) | set(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
+    weg.add_argument("--host", action="store_true", help="bauen/alles on the host under m8krun (plan 72)")
+    ap.add_argument("--ohne-ablage", action="store_true", help="--host: do not use the kernel store")
+    ap.add_argument("--leeren", action="store_true", help="ablage: remove every entry")
     ap.add_argument("--ziel", choices=seg0karte.ZIELE, default="em256", help="plan 61: kernel for the EM256 (default) or the EM1024 with mapper")
     ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p6)")
     ap.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="hard disk only: board of the guest that runs --baukernel")
     ap.add_argument("--param", action="append", default=[], metavar="NAME=VALUE", help="--ziel em1024: other value in param.h")
     ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
+    if a.cmd == "ablage":
+        import kernelablage
+        if a.leeren:
+            print("%d entries removed" % kernelablage.leeren())
+        e = kernelablage.eintraege()
+        print("%s: %d kernels, %.1f MB" % (kernelablage.ordner(), len(e), sum(g for _, g, _ in e) / 1e6))
+        return 0
+    if not a.arbeit:
+        ap.error("--arbeit is required")
+    if a.host and a.cmd not in ("bauen", "alles"):
+        ap.error("--host is for bauen and alles")
+    if a.ohne_ablage and not a.host:
+        ap.error("--ohne-ablage needs --host")
     global MAKE, VARIANTE, ZIEL
     MAKE = a.make
     VARIANTE = a.var
@@ -934,7 +1012,7 @@ def main(argv=None):
         ap.error("--ziel %s fixpunkt: only on the hard disk" % ZIEL)
     if ZIEL != "em256" and VARIANTE in MODULE_DAZU:
         ap.error("--var %s already links mapinit: not with --ziel %s" % (VARIANTE, ZIEL))
-    a.platte = not a.diskette
+    a.platte = not a.diskette and not a.host
     if a.baukernel and not a.platte:
         ap.error("--baukernel is for the hard disk build, not with --diskette")
     if a.em and not a.platte:
@@ -949,7 +1027,10 @@ def main(argv=None):
         if a.cmd == "fixpunkt":
             ok = fixpunkt_platte(a.arbeit, a.baukernel, a.em) if a.platte else fixpunkt(a.arbeit, a.k1)
             return 0 if ok else 1
-        erg = bauen_platte(a.arbeit, a.baukernel, em=a.em) if a.platte else bauen(a.arbeit)
+        if a.host:
+            erg = bauen_host(a.arbeit, ablage=not a.ohne_ablage)
+        else:
+            erg = bauen_platte(a.arbeit, a.baukernel, em=a.em) if a.platte else bauen(a.arbeit)
         f = pruefen(erg)
         for x in f:
             print("FAILURE:", x)
