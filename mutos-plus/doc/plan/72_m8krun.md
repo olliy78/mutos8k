@@ -34,3 +34,15 @@ damit es in eine Build-Pipeline passt.  In Plan 71 die Pakete H1 bis H3.
 | H3 | Host-Bau der Anwenderprogramme (`pipeline.py`, `erg.py`) | bytegleich zu den eingecheckten Programmen |
 
 **Der Gast bleibt der Massstab:** je Kernelpaket ein Selbstbau-Fixpunkt im Gast, verglichen mit dem Host-Bau.  Laufzeittests (Boot, Last, Swap, `fsck`) laufen weiter im Emulator.
+
+## 4. H1: Ergebnis (2026-12-28)
+
+* `tools/m8krun/`, `tools/plus/hostbau.py`, `tests/test_plus_m8krun.py`; `z8krun.cpp` ist entfernt, `hostcc.py` benutzt `m8krun`.
+* *Gemessen:* 12 Laeufe geben im Gast (Kernel `plus-m10-em1024`) und unter `m8krun` dasselbe aus; Gleitkomma 4 Mio. Zufallsfaelle bitgleich zu `fpemu.s`;
+  beide Kernel mit dem Makefile des Gasts bytegleich zu `plus-p9` und `plus-m10-em1024`.
+* *Dauer* (Last etwa 18, C5 lief daneben): ein `vmake` EM256 61 bis 104 s, EM1024 76 bis 131 s; ein `vmake` je Objekt 23 bis 27 s.
+* `c2x` 7 bis 18 %, `as` rund 9 % langsamer als mit `z8krun`; LTO und PGO brachten nichts.
+* Nicht geprueft: `tar`, `awk`-aehnliche Programme.
+* **Fuer H2:** `hostbau.quellen()` setzt `gastbau.ZIEL` um und ist nicht threadsicher; Varianten (`--var`, `--param`) reicht es noch nicht durch.  Die Pruefsumme der Ablage umfasst Quellen,
+  `xcc`, `c2x`, `vmake`, die Plattenabbilder, `m8krun` samt Z8000-Kern und das Ziel.
+* **Fuer H3:** die Wurzel enthaelt nur die Platten root, cmd und usr; `yacc`, `lex` und Include-Ergaenzungen muessen dazu.

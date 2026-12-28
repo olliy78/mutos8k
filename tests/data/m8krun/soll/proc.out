@@ -1,0 +1,16 @@
+in child x 2
+ st 3400 x 1 parent 1
+ st 177400 none -1 e10
+pipe 0 fds 3 4
+got 20000 sum 20112 end 0 st 0
+broken -1 e32
+ st 15
+child argc 5 <self> <child> <a b> <> <last> {HOME=/} {PATH=/bin:/usr/bin:.}
+ st 2400
+child argc 2 <other> <child> {A=1} {B=two words}
+ st 1000
+noent -1 e2
+noexec -1 e8
+dir -1 e13
+nox -1 e13
+2big -1 e7

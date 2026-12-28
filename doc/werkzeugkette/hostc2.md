@@ -97,7 +97,7 @@ python3 -I tools/userspace/hostc2.py korpus [--sichern]
 
 ## Die ganze Kette auf dem Host
 
-`tools/userspace/hostcc.py` fuehrt `cpp`, `c0`, `c1`, `c2`, `as`, `ld` ueber `z8krun` auf dem Host aus (Gleitkomma-Befehle nicht unterstuetzt);
+`tools/userspace/hostcc.py` fuehrt `cpp`, `c0`, `c1`, `c2`, `as`, `ld` ueber `m8krun` (`tools/m8krun/README.md`) auf dem Host aus;
 `tools/plus/c1vergleich.py` vergleicht zwei `c1` ueber alle plus-C-Quellen.
 
 ## Grenzen

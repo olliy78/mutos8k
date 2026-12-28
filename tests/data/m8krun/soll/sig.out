@@ -1,0 +1,15 @@
+self 0 hits 1 last 2 regs 1234 4321 300000
+after: 48
+nested hits 4 depth 3
+ st 2
+ st 2400
+ st 11
+sig9 e22; st 203
+bad signal 1 e22
+nobody -1 e3
+pause 0 e3 hits 1 last 14
+alarm 0 0
+read -1 e4 hits 2
+jumped 14
+ st 20400
+wait int -1 e4; st 1400

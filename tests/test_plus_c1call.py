@@ -6,7 +6,7 @@ Three faults, all under -DC1_NO_CALLFIX = the old behaviour (the old c1 also tak
   table  `%a,n' of *= /= %= loaded the lvalue before the right operand: a call in it clobbered the value.
 
 Host (seconds to minutes; needs only the emulator project): c1 built with tools/userspace/hostcc.py, the program of
-tests/data/c1call/gen.py compiled with and without -O and run with z8krun (RED with the old c1), the self-build fixpoint, the kernel
+tests/data/c1call/gen.py compiled with and without -O and run with m8krun (RED with the old c1), the self-build fixpoint, the kernel
 unchanged.  Guest (`gast`): the same program with the floating-point cases, compiled and run in the guest with both c1."""
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os

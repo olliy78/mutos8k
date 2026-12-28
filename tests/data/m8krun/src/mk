@@ -1,0 +1,2 @@
+made: main.o m1.o m2.o
+	cc -s -o made main.o m1.o m2.o

@@ -1,4 +1,4 @@
-"""Plan 71 A2: the MUTOS compiler passes (cpp c0 c1 c2 as ld) run on the host with tools/userspace/z8krun.cpp (Z8000 core of the
+"""Plan 71 A2 / 72: the MUTOS compiler passes (cpp c0 c1 c2 as ld) run on the host with m8krun (tools/m8krun, Z8000 core of the
 emulator project).  Milliseconds instead of a guest run; the guest stays the reference (tests/test_plus_c1call.py).
 
   hostcc.py cc [-O] [-I DIR] [-D X] [--c1 FILE] FILE...                     compile to assembler on stdout
@@ -18,11 +18,18 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HIER)
 WURZEL = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
+sys.path.insert(0, os.path.join(TOOLS, "m8krun"))
+import m8krun   # noqa: E402
 import emu      # noqa: E402
 import pfade    # noqa: E402
 
 BASIS = os.path.join(WURZEL, "work", "z8khost")
 PROGRAMME = ("lib/cpp", "lib/c0", "lib/c1", "lib/c2", "bin/as", "bin/ld")
+
+
+def ausfuehrbar(datei):
+    """the kernel (and so m8krun) only executes files with an x bit; k1520disktool does not set it"""
+    os.chmod(datei, os.stat(datei).st_mode | 0o111)
 
 
 class Fehlt(Exception):
@@ -37,12 +44,16 @@ class Werkzeug:
             raise Fehlt("emulator project (set K1520EMU)")
         self.basis = basis
         self.usr = os.path.join(basis, "usr")
-        self.lauf_prog = os.path.join(basis, "z8krun")
+        try:
+            self.lauf_prog = m8krun.programm()
+        except m8krun.Fehlt as x:
+            raise Fehlt(str(x))
         self._holen()
-        self._bauen()
 
     def _holen(self):
         if all(os.path.isfile(os.path.join(self.usr, p)) for p in PROGRAMME):
+            for p in PROGRAMME:
+                ausfuehrbar(os.path.join(self.usr, p))
             return
         platte = emu.mutos_disk("a5120_mutos8000_usr_mfm.hfe")
         os.makedirs(self.basis, exist_ok=True)
@@ -51,26 +62,21 @@ class Werkzeug:
         if r.returncode:
             raise Fehlt("usr disk: " + r.stderr.decode("latin-1"))
         shutil.rmtree(self.usr, ignore_errors=True)
+        for p in PROGRAMME:
+            ausfuehrbar(os.path.join(tmp, p))
         os.rename(tmp, self.usr)
-
-    def _bauen(self):
-        e = emu.emulator()
-        q = [os.path.join(HIER, "z8krun.cpp"), os.path.join(e, "core", "primitives", "z8000.cpp")]
-        if os.path.isfile(self.lauf_prog) and os.path.getmtime(self.lauf_prog) >= max(os.path.getmtime(f) for f in q):
-            return
-        neu = "%s.%d" % (self.lauf_prog, os.getpid())
-        r = subprocess.run(["g++", "-O2", "-std=c++17", "-I", e, "-o", neu] + q, capture_output=True, text=True)
-        if r.returncode:
-            raise Fehlt("g++: " + r.stderr[-2000:])
-        os.rename(neu, self.lauf_prog)
 
     def pfad(self, name):
         return os.path.join(self.usr, name)
 
     def lauf(self, prog, args, cwd):
-        """Run guest program `prog` (host path) -> (status, output)."""
-        env = dict(os.environ, Z8KINC=os.path.join(self.usr, "include"))
-        r = subprocess.run([self.lauf_prog, prog] + args, cwd=cwd, env=env, capture_output=True, timeout=600)
+        """Run guest program `prog` (host path) -> (status, output).  The shipped tools are built for the EM256: flat memory
+        (--em256); the guest sees the host's file tree (-r /), so host paths work as they are; /usr/include is the one of the
+        usr disk."""
+        if os.path.dirname(os.path.abspath(prog)) != os.path.join(self.usr, "lib"):
+            ausfuehrbar(prog)
+        cmd = [self.lauf_prog, "--em256", "-r", "/", "--host-tmp", "-m", "/usr/include=" + os.path.join(self.usr, "include"), prog] + args
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=600)
         return r.returncode, (r.stdout + r.stderr).decode("latin-1")
 
 
