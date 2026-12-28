@@ -43,15 +43,16 @@ MELDUNG = "no EM1024 with mapper, halt"
 def test_tabellen_unter_dem_textende():
     assert seg0karte.unten("em256") == []
     u = seg0karte.unten("em1024")
-    assert u == [("_buffers", 0x400, 48 * 512), ("_buf", 0x6400, 48 * 24), ("_inode", 0x6880, 100 * 74)]
+    assert u == [("_buffers", 0x400, 48 * 512), ("_buf", 0x6400, 48 * 24), ("_inode", 0x6880, 100 * 74),
+                 ("_proc", 0x8568, 50 * 36), ("_coremap", 0x8C70, 181 * 4), ("_swapmap", 0x8F44, 61 * 4)]     # plan 71 C4
     abs_s = seg0karte.abs_s_erzeugen(seg0karte.schalter(), ziel="em1024")
     sym = seg0karte.abs_symbole(abs_s)
     assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == seg0karte.param("UWIN", "em1024")
-    seg0karte.unten_pruefen(abs_s, 0x86EE, "em1024")
+    seg0karte.unten_pruefen(abs_s, 0x9038, "em1024")
     with pytest.raises(ValueError, match="behind the end of the text"):
         seg0karte.unten_pruefen(abs_s, 0x8000, "em1024")
     with pytest.raises(ValueError, match="not at"):
-        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x86EE, "em1024")
+        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x9038, "em1024")
 
 
 def test_bss_je_ziel():
@@ -60,9 +61,9 @@ def test_bss_je_ziel():
     assert seg0karte.bss_s_fuer(c) == alt
     neu = seg0karte.bss_s_fuer(c, ziel="em1024")
     groesse = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"(?m)^G\t(\w+)\tA\[%([0-9A-F]+) B\]", neu)}
-    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120"}
-    # plan 68 M2: struct proc carries the two pieces, coremap and swapmap have CMAPSIZ / SMAPSIZ entries
-    assert (groesse["_file"], groesse["_proc"], groesse["_coremap"], groesse["_swapmap"]) == (800, 50 * 36, 121 * 4, 61 * 4)
+    # plan 71 C4: proc, coremap and swapmap are in abs.s, behind the inodes
+    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120", "_proc", "_coremap", "_swapmap"}
+    assert groesse["_file"] == 800
 
 
 def test_parameter_je_ziel():
@@ -76,7 +77,7 @@ def test_u_seite_0_und_kerntext_nie_an_prozesse():
     """plan 68 M2, 71 C4: the kernel text and behind it the u page of process 0 lie at the start of block 1; startup() gives
     everything behind them to coremap; the build stops when both do not fit into the 64 KB"""
     t = pfade.pfad("kernel", "c", "machdep.c").read_text()
-    assert "for (c = UCLICK0 + PGCL; c < 0x1000; c += PGCL) {" in t
+    assert "for (c = UCLICK0 + PGCL; c < (memseg << 8); c += PGCL) {" in t
     assert (seg0karte.uclick0(0x9001), seg0karte.uclick0(0xF000)) == (0x1A0, 0x1F0)
     assert seg0karte.param("CMAPSIZ", "em1024") >= 100
     seg0karte.block1_pruefen(0xF000)

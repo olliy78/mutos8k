@@ -137,14 +137,16 @@ h10()
 	rawsw(1 + n10 % 2);
 }
 
+/* scharf first: h10 may come in anywhere here and ignores SIGALRM; its scharf = 0 has to survive (plan 71 C4: with scharf = 1
+ * at the end the alarm was lost for good) */
 arm()
 {
+	scharf = 1;
 	signal(14, h14);
 	alarm(1);
-	scharf = 1;
 }
 
-/* longjmp() of h15 may cut this handler anywhere: the loop arms the alarm again then */
+/* longjmp() of h15 may cut this handler (or arm()) anywhere: the loop arms the alarm again then */
 h14()
 {
 	scharf = 0;
@@ -158,8 +160,7 @@ h15()
 	signal(15, h15);
 	n15++;
 	pruef(n15 + 7);
-	bestaet();
-	longjmp(jb, 1);
+	longjmp(jb, 1);		/* o1loop() acknowledges: a second SIGTERM before the longjmp would cut two handlers at once */
 }
 
 h1()
@@ -251,8 +252,11 @@ o1loop()
 {
 	int n, k, r;
 
-	if (setjmp(jb))
+	if (setjmp(jb)) {
 		nlj++;
+		scharf = 0;
+		bestaet();
+	}
 	while (fertig == 0) {
 		if (scharf == 0)
 			arm();
@@ -795,8 +799,9 @@ char **argv;
 	for (nov = 0; argv[6][nov]; nov++)
 		gr[nov + 1] = argv[6][nov] - '0';
 	lang = zahlein(argv[7]) << 10;
-	dat = sbrk(lang);
-	if ((int)dat == -1) {
+	/* in two steps: sbrk() takes an int, 32 KB and more at once are a negative one (ENOMEM since plan 53 B2a) */
+	dat = sbrk(lang / 2);
+	if ((int)dat == -1 || (int)sbrk(lang - lang / 2) == -1) {
 		write(rep, "m", 1);
 		_exit(2);
 	}

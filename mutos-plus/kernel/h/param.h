@@ -100,7 +100,13 @@
 #define	UCLOFF	12		/* click of the u area inside the u page */
 #define	TEXTCL	0x0100		/* click of the kernel text: physical block 1 (mapinit.s, plan 71 C4) */
 #define	UCLICK0	(TEXTCL + ((((unsigned)etext + 0x0FFF) >> 12) << 4))	/* u page of process 0: behind the text */
-#define	CMAPSIZ	120		/* entries of coremap, more than the holes 230 pages can have */
+/* entries of coremap: a list has at most one hole more than allocations, and at most 3 pieces per process (u page, data,
+ * stack), NTEXT texts and a piece being moved exist at a time (3 * NPROC + NTEXT + 4 = 178) */
+#define	CMAPSIZ	180
+/* plan 71 C4: the word of the mapper table for physical page pg (10 bits, 4 MB) with the protection v (1 valid, 2 write,
+ * 4 warning): page bits 0..7 are the frame byte, bits 8 and 9 go to bits 3 and 4 of the protection byte.  The only place in
+ * C that puts a page into such a word; asm/mapinit.s does the same in pgword.  pg is evaluated twice. */
+#define	MAPW(pg,v)	(((pg) << 8) | (((pg) >> 5) & 030) | (v))
 #define	SMAPSIZ	60		/* entries of swapmap */
 #define	UWIN	0xD000
 #define	USEG	0x0100

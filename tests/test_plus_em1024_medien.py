@@ -319,7 +319,7 @@ def test_gast_m1erg2_hack(tmp_path):
         ("M1=/usr;. /usr/etc/profile;hack\\r", "experienced"),
         ("y", "what kind of character"),
         ("t", "welcome to hack"),
-        (" Qy", "points"),
+        (" Qy Qy Qy", "points"),
     ]
     schirme, _ = _sitzung(str(tmp_path / "c"), kernel, "em1024+mapper",
                           {"B": _scheibe(tmp_path, "2"), "D": _scheibe(tmp_path, "3")}, schritte)
@@ -369,7 +369,7 @@ def test_gast_platte(tmp_path):
         ("hack\\r", "experienced"),
         ("y", "what kind of character"),
         ("t", "welcome to hack"),
-        (" Qy", "points"),
+        (" Qy Qy Qy", "points"),
     ]
     zeilen = ['gscreen "A>" 300000000', "keys M8KBOOT\\r", 'gscreen "login:" 1800000000', "g 10000000", "keys root\\r",
               "g 200000000"] + _schritte_zeilen(schritte) + ["keys sync;sync\\r", "g 200000000"]
@@ -472,7 +472,8 @@ def test_gast_fm_m1erg2_3_hack(tmp_path):
          "experienced"),
         ("y", "what kind of character"),
         ("t", "welcome to hack"),
-        (" Qy", "points"),
+        # 0..2 times --More--: full moon (hack.main.c) and what the dog does add messages; after the end the shell gets the rest
+        (" Qy Qy Qy", "points"),
     ]
     schirme, _ = _sitzung_fm(str(tmp_path / "c"), kernel, zwei, schritte, {"hack": b"", "marke": b"FREIGEGEBEN\n"},
                              c_ausfuehrbar=("hack",))

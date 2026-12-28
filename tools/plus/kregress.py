@@ -43,6 +43,8 @@ FERTIG_DIR = pfade.ort("userspace", "kregress", "fertig")
 SRC_DIR = pfade.ort("userspace", "kregress", "src")
 SKIP = 77
 WANDUHR = 3600          # wall-clock limit of one guest run (s)
+# plan 71 C4: expected outputs that differ only on the 4 MB card (--em em1024+mapper+4m, the memory line of the boot screen)
+SOLL_4M = "em1024-4m"
 
 
 # ---- normalisation (plan 60 section 2.4): mask only what legitimately differs between runs --------------------------------
@@ -321,7 +323,7 @@ def stufe0(katalog=None):
     # expected-output files without a catalog entry
     if os.path.isdir(SOLL_DIR):
         for ref in sorted(os.listdir(SOLL_DIR)):
-            if ref not in kat.REFERENZEN:
+            if ref not in kat.REFERENZEN + (SOLL_4M,):
                 f.append("soll/%s: unknown reference" % ref)
                 continue
             for fn in sorted(os.listdir(os.path.join(SOLL_DIR, ref))):
@@ -534,7 +536,10 @@ def bewerten_test(t, referenz, erg, lage=False):
     # 156 bytes: init's LINK in `pstat -p` became nonzero), so the address-derived columns are masked as for LAGE
     lage = lage or referenz != "original"
     ist = normalisieren(t, text, lage)
-    for r in kat.RUECKFALL[referenz]:
+    refs = kat.RUECKFALL[referenz]
+    if referenz == "em1024" and os.environ.get("MUTOS_EM", "").endswith("+4m"):
+        refs = (SOLL_4M,) + refs
+    for r in refs:
         p = soll_pfad(r, t["soll_von"] or t["name"])
         if os.path.isfile(p):
             break
@@ -901,7 +906,7 @@ def main(argv=None):
         p.add_argument("--kernel", required=True, help="'original' or a kernel file")
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
-        p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="emulator board of the guest sessions (default em256, plan 61)")
+        p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper", "em1024+mapper+4m"), help="emulator board of the guest sessions (default em256, plan 61)")
         p.add_argument("--em-mhz", type=int, choices=range(1, 21), metavar="MHZ", help="clock of the U8001 in the guest sessions (default 4, plan 70)")
         p.add_argument("--nur", help="comma separated groups")
         p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")

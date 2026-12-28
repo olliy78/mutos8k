@@ -350,7 +350,7 @@ def test_param_und_quellvarianten():
     with pytest.raises(gastbau.Fehler):
         gastbau.param_anwenden(t, {"MAXUPRC": 9})
     for name, (datei, *paare) in gastbau.QUELL_VARIANTEN.items():
-        q = gastbau.pfade.pfad("kernel", "c", datei).read_text(encoding="latin-1")
+        q = gastbau.pfade.pfad("kernel", "h" if datei.endswith(".h") else "c", datei).read_text(encoding="latin-1")
         assert len(paare) % 2 == 0 and all(q.count(alt) == 1 for alt in paare[::2]), name
 
 

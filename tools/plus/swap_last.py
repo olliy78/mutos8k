@@ -43,11 +43,40 @@ int n;
 }
 #endif
 
+#ifdef FAT
+/* plan 71 C4: more than 1 MB (228 pages): the load would not swap.  Cut the surplus off the front of the largest free
+   block of coremap (lost until the next boot): what is left, about as much as 1 MB has, lies at the top of the memory */
+knapp(weg, cmap)
+unsigned weg, cmap;
+{
+	struct { unsigned s, a; } m, g;
+	int f, i, k;
+
+	f = open("/dev/kmem", 2);
+	g.s = 0;
+	for (i = 0; i < 200; i++) {
+		lseek(f, (long)(cmap + i * 4), 0);
+		read(f, (char *)&m, 4);
+		if (m.s == 0)
+			break;
+		if (m.s > g.s) {
+			g = m;
+			k = i;
+		}
+	}
+	g.s -= weg * 16;
+	g.a += weg * 16;
+	lseek(f, (long)(cmap + k * 4), 0);
+	write(f, (char *)&g, 4);
+	close(f);
+}
+#endif
+
 /* memory segments for processes (and the kernel) beyond the 4 of the EM256 */
 mehr()
 {
 #ifdef FAT
-	int f, t[10];
+	int f, t[11];
 #else
 	int f, t[3];
 #endif
@@ -68,6 +97,10 @@ mehr()
 #ifdef FAT
 	if (t[0] >= 3) {
 		fat = 35;
+		if (t[2] > 256) {
+			knapp(t[2] - 228, t[10]);
+			t[2] = 228;
+		}
 		return ((t[2] >> 4) - 4);
 	}
 	if (t[0] != 0 && t[0] != 1 && t[0] != 2) {

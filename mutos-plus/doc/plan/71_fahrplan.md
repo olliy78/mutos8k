@@ -27,7 +27,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | C1 | Plan 70 P1: 8 MHz | kregress Stufe 2 beider Kernel mit `--em-mhz 8` | **erledigt 2026-12-27** (`test_plus_takt8.py`); Kernel `plus-p9`, `plus-m8-em1024` |
 | C2 | Plan 70 §3: Emulator, Karte `EM` mit 4 MB | Geraetetests in `a5120emu`, Vergleich mit dem Netzmodell | **erledigt 2026-12-27** (`a5120emu`, Branch `plan71-em4mb`, `--em em1024+mapper+4m`; 4702 ctest-Faelle gruen ohne P8000/WEGA).  Gepusht 2026-12-28 ohne den Testlauf des `pre-push`-Hooks (Inhaber: Regression nach C8).  **Nach C8 nachholen:** volle Regression in `a5120emu`, vor einem Merge dort `tools/dev.sh test-merge` |
 | C3 | Plan 70 P2: U880 mit 64 Segmenten | `test_plus_cpa_m2.py` erweitert, CP/A-Suite `voll` | **erledigt 2026-12-27** (nur Emulator) |
-| C4 | Plan 70 P3: Kernel adressiert 4 MB; Tabellen (`proc`, `coremap`, `swapmap`) in die Luecke unter der Textlaenge | Muster je Seite ueber 1 MB; Gegenproben; Reserve in Segment 0 und Zeit fuer `exec`/Overlay-Wechsel auf 1 MB vorher und nachher | **Schritt 1 erledigt 2026-12-27** (Kerneltext in Block 1, `em1024.md` §25, Kernel `plus-m9-em1024`); Schritt 2 (10-Bit-Seitennummern) offen |
+| C4 | Plan 70 P3: Kernel adressiert 4 MB; Tabellen (`proc`, `coremap`, `swapmap`) in die Luecke unter der Textlaenge | Muster je Seite ueber 1 MB; Gegenproben; Reserve in Segment 0 und Zeit fuer `exec`/Overlay-Wechsel auf 1 MB vorher und nachher | **Schritt 1 erledigt 2026-12-27** (Kerneltext in Block 1, `em1024.md` §25, Kernel `plus-m9-em1024`); **Schritt 2 erledigt 2026-12-28** (10-Bit-Seitennummern, `em1024.md` §26, Kernel `plus-m10-em1024`) |
 | C5 | Plan 70 P5: fester Cache | Datenvergleich, `fsck`, Mediumwechsel, Messung | offen |
 | C6 | Plan 70 P4, verkleinert (Inhaber 2026-12-27): `NPROC` bleibt 50, `MAXUPRC` 15 -> `NPROC` (beide Kernel, keine eigene Grenze je Benutzer; der letzte Platz bleibt root); `NMOUNT` 5 -> 10 (beide Kernel; Inhaber: 8 Einheiten); Speicher- und Swapliste nach der Obergrenze bemessen (EM256 `MAPSIZ` 16 -> 32 fuer beide, EM1024 `SMAPSIZ` 60 -> 180) und in `mfree` statt `panic("map overflow")` warnen und die kleinste Luecke verwerfen; sonst nur die Tabellen vergroessern, die unter Last zuerst voll sind | ein Benutzer ohne uid 0 fuellt die Tabelle bis auf den letzten Platz, dann `EAGAIN`; root kann noch `kill` starten; kuenstlich volle Liste: Warnung statt `panic` (rot mit dem alten Kernel) | offen |
 | C7 | Plan 70 P5: dynamischer Cache | Speicherdruck: Cache gibt Seiten zurueck | offen |
@@ -37,3 +37,10 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | E | Plan 56 Reste, Plan 55 | dort | offen |
 
 Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
+
+## 4. Offene Befunde
+
+* **`sbrk` ab 32 KB am Stueck** (2026-12-28): das Argument ist `int`; seit Plan 53 B2a liefert `sbrk(n)` mit n >= 32768 bei kleinem Break `ENOMEM` statt zu wachsen, seit A3 in der ausgelieferten `libc.a`.
+  *Gemessen* an `test_plus_m4c.py` (Arbeitsprogramme mit 52 KB hingen; Testprogramm fordert jetzt in zwei Schritten).  Betroffen sein koennen `malloc` ab 32 KB und `fsck` (nimmt dann weniger Speicher; *nicht gemessen*).
+  Vorschlag: ohne Uebertrag als Wachstum werten, denn unter 0 schrumpfen ist nie gueltig; braucht neues Binden, daher in E.
+* **Nach libc-Aenderungen auch `test_plus_m4c.py` laufen lassen:** A1/A3 hatten ihn nicht wiederholt, so blieb das bis C4 unbemerkt.

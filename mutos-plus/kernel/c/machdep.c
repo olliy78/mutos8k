@@ -39,6 +39,32 @@ extern struct cfem {
 	unsigned ce_uslb;
 	int	ce_npage;
 } cf_em;
+
+int	memseg = 16;		/* plan 71 C4: 64 KB segments of physical memory: 16 (1 MB) or 64 (4 MB); initialised: in data */
+
+/*
+ * plan 71 C4: how many MB do the pages have?  t = click of a free page of the first megabyte; t + m * 1000H is the same page
+ * of megabyte m (page bits 8 and 9).  The four cells get different words; a megabyte that does not exist (or a missing address
+ * line) mirrors, then fewer than four still hold theirs.  The words found there are put back.  -> 1..4, 4 = all four apart
+ */
+memsize(t)
+unsigned t;
+{
+	int old[4];
+	register m, n;
+
+	for (m = 0; m < 4; m++)
+		old[m] = mpeek(t + (m << 12), 0);
+	for (m = 0; m < 4; m++)
+		mpoke(t + (m << 12), 0, 0x5A00 + m);
+	n = 0;
+	for (m = 0; m < 4; m++)
+		if (mpeek(t + (m << 12), 0) == 0x5A00 + m)
+			n++;
+	for (m = 0; m < 4; m++)
+		mpoke(t + (m << 12), 0, old[m]);
+	return(n);
+}
 #endif
 
 /*
@@ -58,6 +84,7 @@ startup()
 	register char t;	/* char: the kernel loads t into r3 before the compare with the fubyte() result */
 #else
 	register i;
+	int n, nmb;
 	extern char etext[];	/* UCLICK0 */
 #endif
 
@@ -66,9 +93,19 @@ startup()
 	/*
 	 * plan 68 M2: all 4 KB pages of segments 1..15 behind the kernel text and the u page of process 0, which lie at
 	 * the start of block 1 (plan 71 C4), go into coremap (clicks).  The mapper words of process 0 are zero.
+	 * Plan 71 C4: a card of 4 MB is used as such only when the kernel finds it itself AND the loader says so (mc_nmb,
+	 * m8kc.h); else 1 MB: segments 16..63 then never go to the U880 side, which would mirror them.
 	 */
 	clearseg(UCLICK0);
-	for (c = UCLICK0 + PGCL; c < 0x1000; c += PGCL) {
+	n = memsize(UCLICK0 + PGCL);
+	nmb = 0;		/* no table, or an older loader */
+	if (M8KC->mc_mag[0] == 'M' && M8KC->mc_ver == 1)
+		nmb = M8KC->mc_nmb;
+	if (n != nmb)
+		printf("EM1024: %d MB found, %d MB from the loader: 1 MB used\n", n, nmb);
+	else if (n == 4)
+		memseg = 64;
+	for (c = UCLICK0 + PGCL; c < (memseg << 8); c += PGCL) {
 		for (i = 0; i < PGCL; i++)
 			clearseg(c + i);
 		maxmem += PGCL;

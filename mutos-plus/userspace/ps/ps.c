@@ -380,6 +380,9 @@ register char *wchan;
 	register struct nlist *trial, *guess;
 
 	trial = &nl[NSYMB];
+	/* The EM1024 kernel has proc[] below its text length, i.e. below _max_pro (the start value of the search): ask first */
+	if(wchan >= nl[0].n_value && wchan < nl[0].n_value + nproc * psize)
+		return(&nl[0]);
 	for(guess = &nl[0]; guess < &nl[NSYMB]; guess++)
 	if(guess->n_value > trial->n_value && guess->n_value <= wchan)
 		trial = guess;

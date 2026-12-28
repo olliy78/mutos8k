@@ -153,6 +153,9 @@ ASM_VARIANTEN = {
     "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r1\n", "\tld\tr3,#%F000\n"),),
     # plan 68 M4e: the fast path of sc #80H does not write the instruction words of the u page (mresume loads old ones)
     "ovproto": (("ovnew:\n\tld\t@r6,r1\n", "ovnew:\n"), ("ovclr:\n\tld\t@r6,r1\n", "ovclr:\n")),
+    # plan 71 C4 (see QUELL_VARIANTEN)
+    "hibits": (("\tandb\trl1,#%03\n\tsllb\trl1,#3\n", "\tclrb\trl1\n"),),
+    "ovcarry": (("\taddb\trl1,#%08\n", ""),),
     # plan 68 M2, controls of the segment trap: the warning is taken as a violation / the warning is ignored (the stack never grows)
     "warnviol": (("\tjr\tne,stwarn\n\tbit\tr0,#12\n\tjr\tne,stwarn\n", "\tbit\tr0,#12\n"),),
     "nogrow": (("\tld\t%FC56,r1\n", ""),),
@@ -203,7 +206,14 @@ QUELL_VARIANTEN = {
     # plan 68 M3, controls of the shared text (EM1024): every exec loads its own text; the text is mapped writable; the last
     # user of a text does not free its core
     "noshare": ("text.c", "if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)", "if (0)"),
-    "textrw": ("ureg.c", "v = (((xp->x_caddr >> 4) + i) << 8) | 1;", "v = (((xp->x_caddr >> 4) + i) << 8) | 3;"),
+    "textrw": ("ureg.c", "v = MAPW((xp->x_caddr >> 4) + i, 1);", "v = MAPW((xp->x_caddr >> 4) + i, 3);"),
+    # plan 71 C4, controls of the 4 MB kernel (EM1024): the page bits 8, 9 are dropped in the words C builds (sureg, /dev/mem)
+    # / also in the assembler (hibits); the fast path of sc #80H loses the carry from page 255 to 256 (ovcarry)
+    # test setup, not a control: with 4 MB coremap gets the last 228 pages only (as many as on the 1 MB card), so the
+    # regression set puts the same pressure on memory above page 795
+    "hochmem": ("machdep.c", "c = UCLICK0 + PGCL; c < (memseg << 8)", "c = memseg > 16 ? 0x31C0 : UCLICK0 + PGCL; c < (memseg << 8)"),
+    "hisureg": ("param.h", "| (((pg) >> 5) & 030) ", ""),
+    "hibits": ("param.h", "| (((pg) >> 5) & 030) ", ""),
     # plan 68 M2b: swfull() counts a process that waits for an inode lock as progress (standstill in exec with memory and swap full)
     "swpinod": ("slp.c", " && rp->p_pri != PINOD) {", ") {"),
     # plan 68 M2c: the growth from a warning waits like a real demand; exece panics without swap blocks for the arguments
@@ -412,11 +422,11 @@ def quellen(arbeit):
         disks.append(d)
     if VARIANTE in QUELL_VARIANTEN:
         datei, *paare = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
-        d = next(d for d in disks if datei in d)
-        for alt, neu in zip(paare[::2], paare[1::2]):
-            if d[datei].count(alt.encode("ascii")) != 1:
-                raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
-            d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
+        for d in [d for d in disks if datei in d]:      # a header is on every source disk
+            for alt, neu in zip(paare[::2], paare[1::2]):
+                if d[datei].count(alt.encode("ascii")) != 1:
+                    raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
+                d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
     # the other files of kernel/asm go to the disk whose makefile names them; the rest (daten.c, ...) to the last disk
     for n in sorted(os.listdir(PLUS)):
         if n in NICHT_AUF_DISK or n in MAKEDATEIEN:

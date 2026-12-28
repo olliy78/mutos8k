@@ -920,3 +920,8 @@ Alle Lagevarianten `pad2 pad16 pad64 pad256` und die Selbstbauten bytegleich in 
 * **`f8lage` (EM1024):** Fuellung 1584 statt 768, sonst liegen `runout` und der Pipe-Kanal in verschiedenen Ketten.
 * **`b6` in `pad2` und `pad16` (EM256):** die Uhrzeit wich reproduzierbar um 1 s ab.  Diese Kernel sind schon beim Anmelden 0,3 s spaeter, der Abstand waechst nicht;
   `date` fiel ueber die Sekundengrenze.  Die letzte Sekundenziffer wird nicht mehr verglichen.
+
+## EM1024 mit 4 MB (Plan 71 C4, 2026-12-28)
+
+`--em em1024+mapper+4m` vergleicht zuerst mit `tests/kregress/soll/em1024-4m` (nur die `mem`-Zeile weicht ab).  `umem`, `sleep`, `ptrace`, `phys` und als Folge `kh_mm` brauchen Speicherdruck und
+weichen auf 4 MB ab; dafuer den Kernel mit `gastbau.py --var hochmem` bauen (nur die oberen 228 Seiten): Jobs `um` und `mm` damit ohne Abweichung.  Die LAST-Jobs laufen fest auf der 1-MB-Karte.

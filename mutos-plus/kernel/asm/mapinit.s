@@ -242,12 +242,12 @@ _mresume:
 	call	_spl7
 	inc	r15,#2
 	popl	rr8,@r15
-	ldctl	r0,fcw
-	ld	r1,#%C000
-	ldctl	fcw,r1
 	ld	r1,r8
-	sll	r1,#4
+	call	pgword
 	inc	r1,#3
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
 	ld	r2,#%4000
 	ld	r3,#%F000
 	ld	@r2,r1
@@ -303,6 +303,15 @@ mltext:
 	add	r3,#%1000
 	djnz	r1,mltext
 	ldctl	fcw,r0
+	ret
+! plan 71 C4: r1 = click (256 bytes; bits 0..3 do not matter) -> the mapper word of its page without protection bits: page !
+! bits 0..7 in the frame byte, bits 8 and 9 in bits 3 and 4 of the protection byte (param.h MAPW).  The only place in !
+! assembler that puts a page into such a word.  Changes r1 and flags only.  Nonsegmented mode only (call). !
+pgword:
+	rl	r1,#2
+	rl	r1,#2
+	andb	rl1,#%03
+	sllb	rl1,#3
 	ret
 end _mload
 ! ------------------------------------------------------------------------------------------------------------------ !
@@ -370,7 +379,7 @@ _ovfast:
 	ld	r1,r0
 	add	r1,r1
 	ld	r2,%F040(r1)
-	testb	rl2
+	test	r2
 	jr	ne,ovhave
 	test	r0
 	jr	ne,ovrest
@@ -381,9 +390,9 @@ ovhave:
 	add	r3,r3
 	ld	r3,%F040(r3)
 	ld	r4,r2
-	and	r4,#%00FF		! r4 = pages of the new overlay !
+	and	r4,#%000F		! r4 = pages of the new overlay !
 	ld	r5,r3
-	and	r5,#%00FF
+	and	r5,#%000F
 	sub	r5,r4			! r5 = pages of the old one behind them !
 	jr	ge,ovcnt
 	clr	r5
@@ -391,7 +400,8 @@ ovcnt:
 	ldb	%FC15,rl0
 	ld	r0,r1			! the result: the old number !
 	ld	r1,r2
-	ldb	rl1,#%01		! r1 = mapper word of the first new page: valid, read only !
+	call	pgword
+	incb	rl1,#1			! r1 = mapper word of the first new page: valid, read only !
 	ld	r7,%F060
 	ld	r3,%F062
 	ld	r2,#%C000
@@ -406,7 +416,10 @@ ovnew:
 	ld	@r2,r1
 	inc	r7,#2
 	add	r3,#%1000
-	incb	rh1,#1
+	addb	rh1,#1			! the next page; the carry into the page bits 8, 9 !
+	jr	uge,ovnc
+	addb	rl1,#%08
+ovnc:
 	djnz	r4,ovnew
 ovzero:
 	test	r5
@@ -436,22 +449,22 @@ E
 _mcopyse:
 	ld	r4,%0002(r15)
 	ld	r6,%0004(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
+	ld	r5,r1
+	ld	r1,r6
+	call	pgword
+	inc	r1,#3
+	ld	r7,r1
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r4
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4300
 	clr	r3
-	ld	@r2,r1
-	ld	r1,r6
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
+	ld	@r2,r5
 	ld	r2,#%4400
-	ld	@r2,r1
+	ld	@r2,r7
 	ld	r5,r4
 	and	r5,#%000F
 	sll	r5,#8
@@ -475,13 +488,12 @@ G	_mclrseg	PR
 E
 _mclrseg:
 	ld	r6,%0002(r15)
+	ld	r1,r6
+	call	pgword
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r6
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4400
 	clr	r3
 	ld	@r2,r1
@@ -504,7 +516,8 @@ G	_uwin	PR
 E
 _uwin:
 	ld	r1,%0002(r15)
-	sll	r1,#8
+	sll	r1,#4
+	call	pgword
 	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
@@ -522,13 +535,12 @@ E
 _mpeek:
 	ld	r4,%0002(r15)
 	ld	r5,%0004(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r4
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4300
 	clr	r3
 	ld	@r2,r1
@@ -549,13 +561,12 @@ _mpoke:
 	ld	r4,%0002(r15)
 	ld	r5,%0004(r15)
 	ld	r6,%0006(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r4
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4300
 	clr	r3
 	ld	@r2,r1

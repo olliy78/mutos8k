@@ -1082,7 +1082,14 @@ def test_gast_rohea(tmp_path):
     t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "ro", ROHEA_C)
     assert "oben -1 14" in t, t
     assert "bloecke 1" in t and [z for z in t.split("\n") if z.startswith(("lesen", "schreiben"))] == soll, t
-    t = _programm(tmp_path / "b", _k(tmp_path, "nosplit"), "ro", ROHEA_C)
+    # control: the transfer wraps to the start of the 64 KB block.  In block 1 that is the kernel text (plan 71 C4): the kernel
+    # dies with a trap; in another block the program sees wrong data
+    try:
+        t = _programm(tmp_path / "b", _k(tmp_path, "nosplit"), "ro", ROHEA_C)
+    except AssertionError:
+        log = (tmp_path / "b" / "lauf" / "boot" / "lauf.log").read_text(errors="replace")
+        assert "trap type 6" in log, log[-3000:]
+        return
     assert "grenze" in t and [z for z in t.split("\n") if z.startswith(("lesen", "schreiben"))] != soll, t
 
 

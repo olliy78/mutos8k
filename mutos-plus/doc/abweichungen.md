@@ -155,3 +155,8 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 `EM_BUS` adressiert 64 Segmente (B0H Bit 0/1 = Segmentbit 2/3, Bit 3/4 = `MA20`/`MA21`), ab 64 fatal `S`; auf 1 MB spiegeln 16..63.  `mutoscpa` schreibt neben `mc_nseg` (4/16) das Feld `mc_nmb`
 (EBAAH: 1 oder 4 MB, 0 auf EM256).  Die Kopien mit Auftragssegment loeschen das Latch vor der Busfreigabe (`EM_KOPIE`), sonst laeuft ein U8001 ohne Mapper im anderen Megabyte weiter.
 Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a5120emu` (`cpa_export.py`) sind nicht erneuert.
+
+## 4 MB (Plan 71 C4, 2026-12-28)
+
+* EM1024-Kernel: Seitennummern mit 10 Bit, Groessenpruefung beim Start, `proc`/`coremap`/`swapmap` unter der Textlaenge (`em1024.md` §26).
+* `ps` erkennt Warteadressen in `proc[]` auch, wenn `proc` unter `_max_pro` liegt (vorher Hexzahl statt Name).
