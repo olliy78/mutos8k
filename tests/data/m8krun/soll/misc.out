@@ -1,0 +1,11 @@
+ftime 1
+times 1 1
+child times 1
+profil 1
+stopped 1 1177
+peek 1111
+peek 2222
+child sees 2222
+end 1 2400 cell 1111
+ptrace bad -1 e3
+chroot 0 1 -1 0

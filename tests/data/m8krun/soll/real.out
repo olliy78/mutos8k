@@ -1,0 +1,80 @@
+== shell
+      3      3       6
+two
+three
+2
+three
+uxp
+uisff
+pof
+count 3 3 14
+3a4,6
+> one
+> two
+> three
+diff 1
+one
+two
+527
+two
+three
+== ed
+onE
+two
+thrEe
+== files
+a
+b
+c
+m1.c
+m2.c
+main.c
+mk
+0000000 620a 610a 630a
+0000006
+a b differ: char 1, line 1
+b
+a
+c
+b
+total 1
+   1 b
+d not found
+== tools
+0
+0
+ar: creating lib.a
+a - m1.o
+a - m2.o
+m1.o
+m2.o
+0
+000030 t L1
+000008 t L2
+00002C t L3
+00000C t L4
+000026 t L5
+000020 t L6
+000000 T _sum
+       U _tab
+       U cret
+       U csv
+00000D r i
+000004 a n
+00000C r s
+000000 t ~sum
+m1.o: 34+0+0 = 52b = 034b
+m2.o: 0+10+0 = 16b = 010b
+0
+sum 77 args 3
+34+0+0 = 52b = 034b
+main.c:
+m1.c:
+m2.c:
+sum 77 args 1
+== make
+cc -s -o made main.o m1.o m2.o
+0
+sum 77 args 1
+make: 'made' ist aktuell.
+== end
