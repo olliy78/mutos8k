@@ -20,6 +20,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(HIER)
@@ -477,6 +478,59 @@ def _melden(log, name, r):
     log("%s: %s, %d s wall clock" % (name, "binary %d B" % len(r["bin"]) if r["bin"] else "NO binary", r["dauer"]))
 
 
+# ---------------------------------------------------------------- host build (plan 72 H3)
+HOST_ERZWUNGEN = False      # set by the option --host of pipeline.py, erg.py, erg_yacc.py
+
+
+def host_weg():
+    """Build under m8krun on the host instead of in the emulator guest?  MUTOS_GASTBAU=1 forces the guest; else yes with
+    --host and for mutos-plus.  mutos8000 builds in the guest unless --host is given: there the guest is the proof."""
+    if os.environ.get("MUTOS_GASTBAU") == "1":
+        return False
+    return HOST_ERZWUNGEN or pfade.system() == "plus"
+
+
+def _hostbau():
+    for p in (os.path.join(TOOLS, "plus"), os.path.join(TOOLS, "kernel")):
+        if p not in sys.path:
+            sys.path.insert(0, p)
+    import hostbau
+    return hostbau
+
+
+def befehle_lauf(arbeit, quellen, befehle, rueck, frist=3_000_000_000, ausgabe=None, ausfuehrbar=(), mnt="/mnt"):
+    """A floppy build session: gast_as.gast_befehle() or, when host_weg(), the same commands under m8krun (same arguments)."""
+    if not host_weg():
+        sys.path.insert(0, os.path.join(TOOLS, "kernel"))
+        import gast_as
+        return gast_as.gast_befehle(arbeit, quellen, befehle, rueck, frist=frist, ausgabe=ausgabe, ausfuehrbar=ausfuehrbar, mnt=mnt)
+    H = _hostbau()
+    try:
+        return H.diskette(arbeit, quellen, befehle, rueck, ausfuehrbar=ausfuehrbar, mnt=mnt, ausgabe=ausgabe)
+    except H.m8krun.Fehlt as e:
+        raise Fehlt(str(e))
+
+
+def platte_lauf(arbeit, dateien, befehle, rueck, ausfuehrbar=(), ausgabe=None, **kw):
+    """A hard disk build session without the changed programs (hdrun.lauf(..., programme=False)) or, when host_weg(), the
+    same files and commands under m8krun (hostbau.programme: the delivered libc.a, libm.a, c1 as on the image).  ausgabe
+    then has dauer and log, takte 0 and bild None."""
+    if not host_weg():
+        sys.path.insert(0, os.path.join(TOOLS, "plus"))
+        sys.path.insert(0, os.path.join(TOOLS, "kernel"))
+        import hdrun
+        return hdrun.lauf(arbeit, dateien, befehle, rueck, ausfuehrbar=ausfuehrbar, programme=False, ausgabe=ausgabe, **kw)
+    H = _hostbau()
+    t0 = time.time()
+    try:
+        erg = H.programme(arbeit, dateien, befehle, rueck, ausfuehrbar=ausfuehrbar)
+    except H.m8krun.Fehlt as e:
+        raise Fehlt(str(e))
+    if ausgabe is not None:
+        ausgabe.update(dauer=time.time() - t0, prep=0.0, takte=0, log="(host build)", bild=None)
+    return erg
+
+
 def hd_pruefen():
     """The hard disk way is for mutos-plus only (the original kernel knows no hard disk); it takes the tools from the MUTOS disks."""
     if pfade.system() != "plus":
@@ -529,11 +583,13 @@ def hd_bauen(arbeit, auftraege, frist=20_000_000_000, log=print):
     -> [{"bin", "err", "s", "dauer" (of the whole session)}] in the order of the jobs.  A compiler error leaves bin None and the
     messages in err, the other jobs are not affected; a hang or a failed boot raises hdrun.HdRunError."""
     hd_pruefen()
+    arbeit = os.path.abspath(arbeit)
+    os.makedirs(arbeit, exist_ok=True)
+    if host_weg():
+        return _host_hd_bauen(arbeit, auftraege, log)
     sys.path.insert(0, os.path.join(TOOLS, "plus"))
     sys.path.insert(0, os.path.join(TOOLS, "kernel"))
     import hdrun              # noqa: E402  (sets MUTOS_SYSTEM=plus on import: only after hd_pruefen)
-    arbeit = os.path.abspath(arbeit)
-    os.makedirs(arbeit, exist_ok=True)
     dateien, ausfuehrbar, befehle, rueck, teile = hd_dateien(auftraege, arbeit)
     aus = {}
     try:
@@ -553,6 +609,24 @@ def hd_bauen(arbeit, auftraege, frist=20_000_000_000, log=print):
         erg.append(r)
         _melden(log, a["name"], r)
     return erg
+
+
+def _host_hd_bauen(arbeit, auftraege, log):
+    """hd_bauen on the host: every job has its own session (independent, so they run side by side)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def eins(i):
+        dateien, ausfuehrbar, befehle, rueck, teile = hd_dateien([auftraege[i]], arbeit)
+        aus = {}
+        roh = platte_lauf(os.path.join(arbeit, "host%d" % i), dateien, befehle, rueck, ausfuehrbar=tuple(ausfuehrbar), ausgabe=aus)
+        a, _erste, sitzungen, ergebnis = teile[0]
+        r = ergebnis([{n: roh.get("p0/%s" % n) for n in s[3]} for s in sitzungen], arbeit)
+        r["dauer"] = aus["dauer"]
+        _melden(log, a["name"], r)
+        return r
+
+    with ThreadPoolExecutor(4) as ex:
+        return list(ex.map(eins, range(len(auftraege))))
 
 
 def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, parallel=4, frist=20_000_000_000,
@@ -581,8 +655,10 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
         xcc_usr(usr, xcc)
         orig_disk = gast_as.disk
         gast_as.disk = lambda n: usr if n == gast_as.PLATTEN["usr.hfe"] else orig_disk(n)
-    erg = {}
+    erg, fehler = {}, []
     sperre = threading.Semaphore(parallel)
+    if host_weg():
+        log("host build (m8krun): %s" % " ".join(varianten))
 
     def lauf(name, text):
         with sperre:
@@ -590,20 +666,30 @@ def gast_bauen(arbeit, varianten, kopfdateien=(), flags="-O -s", asm=False, para
             rs, dauer = [], 0.0
             for i, (suffix, q, befehle, rueck) in enumerate(sitzungen):
                 aus = {}
-                rs.append(gast_as.gast_befehle(os.path.join(arbeit, name + suffix), q, befehle, rueck, frist=frist, ausgabe=aus))
+                rs.append(befehle_lauf(os.path.join(arbeit, name + suffix), q, befehle, rueck, frist=frist, ausgabe=aus))
                 if i == 0:
                     dauer = aus.get("dauer", 0.0)
             erg[name] = ergebnis(rs, arbeit)
             erg[name]["dauer"] = dauer
             _melden(log, name, erg[name])
 
-    ts = [threading.Thread(target=lauf, args=(n, t)) for n, t in varianten.items()]
+    def sicher(name, text):
+        try:
+            lauf(name, text)
+        except ValueError:              # a variant name too long (pipeline bau --c2emu): the other results stay usable
+            raise
+        except BaseException as e:      # a thread would only print it: hand it to the caller
+            fehler.append(e)
+
+    ts = [threading.Thread(target=sicher, args=(n, t)) for n, t in varianten.items()]
     for t in ts:
         t.start()
     for t in ts:
         t.join()
     if xcc:
         gast_as.disk = orig_disk
+    if fehler:
+        raise fehler[0]
     return erg
 
 

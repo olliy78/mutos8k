@@ -134,7 +134,8 @@ def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel_hfe, pf], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
     if libc:        # plan 71 A3: room for the new libc.a and c1 (profiling is not used by these builds)
-        for weg in ("lib/mcrt0.o", "include/math.h", "include/ar.h"):     # no program built with --libc includes these
+        # no program built with --libc includes math.h; ar.h (vmake, ranlib of erg.py) goes only when our c2 takes the room
+        for weg in ("lib/mcrt0.o", "include/math.h") + (("include/ar.h",) if c2bin else ()):
             subprocess.run([dt, "rm", ziel_hfe, weg], capture_output=True)
     subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
     for pf, _q, m in dateien:
@@ -244,7 +245,6 @@ def cmd_libc(a):
     (plan 53 B2a: sbrk; plan 71 A1: csv, setjmp and the system call stubs).  The result keeps the name libc_sbrk.a (input of ffltpr.py)."""
     U.pruefe()
     U.emu.build()
-    import gast_as
     ar = os.path.abspath(a.arbeit)
     ld = os.path.join(ar, "libc")
     os.makedirs(ld, exist_ok=True)
@@ -253,7 +253,7 @@ def cmd_libc(a):
     # the same command line as wk_w8.py sbau (the shipped members were built that way)
     bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in namen]
     t0 = time.time()
-    r = gast_as.gast_befehle(os.path.join(ld, "gast"), quellen, bef, [n + e for n in namen for e in (".o", ".err")], frist=40_000_000_000)
+    r = U.befehle_lauf(os.path.join(ld, "gast"), quellen, bef, [n + e for n in namen for e in (".o", ".err")], frist=40_000_000_000)
     ship = U.libc_archiv(ld)
     neu = ship
     for n in namen:

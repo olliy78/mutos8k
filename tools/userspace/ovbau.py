@@ -173,11 +173,12 @@ def dateien(namen, cache=None):
 
 
 def bauen(namen, arbeit):
-    import hdrun
+    import hdrun              # noqa: F401  (MUTOS_SYSTEM=plus)
+    import uspace as U
     d, b, rueck, neu = dateien(namen)
     print("%d modules to compile" % len(neu), flush=True)
     aus = {}
-    erg = hdrun.lauf(arbeit, d, b, rueck, programme=False, frist=600_000_000_000, wanduhr=28800, ausgabe=aus)
+    erg = U.platte_lauf(arbeit, d, b, rueck, frist=600_000_000_000, wanduhr=28800, ausgabe=aus)
     speichern(erg, neu)
     if aus.get("bild") and os.path.isfile(aus["bild"]):
         os.remove(aus["bild"])

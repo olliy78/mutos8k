@@ -264,7 +264,7 @@ def cmd_bauen(a):
         quellen[n + ".c"] = open(os.path.join(LIBC_DIR, n + ".c"), "rb").read()
         bef.append("cc -c %s.c >/tmp/%s.err 2>&1; cat %s.o >/tmp/%s.o" % (n, n, n, n))
         rueck += [n + ".err", n + ".o"]
-    r = F.gast(os.path.join(arbeit, "gast"), quellen, bef, rueck, c1=F.C1_FLTUSED, libc=F.LIBC_FFLTPR, frist=1_000_000_000)
+    r = F.bauen(os.path.join(arbeit, "gast"), quellen, bef, rueck, c1=F.C1_FLTUSED, libc=F.LIBC_FFLTPR, frist=1_000_000_000)
     fehl = [n for n in rueck if n.endswith(".err") and (r.get(n) or b"").strip()]
     for n in fehl:
         print("%s: %s" % (n, r[n].decode("latin-1").strip()[:300]))

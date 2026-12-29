@@ -133,7 +133,7 @@ def cmd_bauen(a):
         bef.append("cc -c c_%s.c >/tmp/c_%s.err 2>&1; cat c_%s.o >/tmp/c_%s.o" % (n, n, n, n))
         rueck += ["c_" + n + ".err", "c_" + n + ".o"]
     aus = {}
-    r = F.gast(os.path.join(arbeit, "gast"), quellen, bef, rueck, c1=F.C1_FLTUSED, libc=F.LIBC_FFLTPR, frist=2_000_000_000, ausgabe=aus)
+    r = F.bauen(os.path.join(arbeit, "gast"), quellen, bef, rueck, c1=F.C1_FLTUSED, libc=F.LIBC_FFLTPR, frist=2_000_000_000, ausgabe=aus)
     fehl = [n for n in rueck if n.endswith(".err") and (r.get(n) or b"").strip()]
     for n in fehl:
         print("%s: %s" % (n, r[n].decode("latin-1").strip()[:300]))

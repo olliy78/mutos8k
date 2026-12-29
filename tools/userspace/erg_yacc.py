@@ -31,6 +31,8 @@ def verz(d):
 
 
 def main(namen):
+    U.HOST_ERZWUNGEN = "--host" in namen      # plan 72 H3 (default for MUTOS-plus; MUTOS_GASTBAU=1 forces the guest)
+    namen = [n for n in namen if n != "--host"]
     # "DIR/NAME" names a grammar NAME.y inside the program folder DIR (m4: m4/m4y); plain NAME means DIR = NAME
     ziele = {}
     for z in namen:
@@ -39,7 +41,6 @@ def main(namen):
     namen = [z.rpartition("/")[2] for z in namen]
     try:
         U.pruefe()
-        import gast_as
         import erg
         yb = erg.bereitstellen("yacc")      # checked-in build fertig/yacc.bin when current, else guest build
         q = {"bin/yacc": open(yb, "rb").read(), "lib/yaccpar": open(pfade.ort("userspace", "ergaenzung", "yacc", "yaccpar"), "rb").read()}
@@ -50,8 +51,8 @@ def main(namen):
             befehle.append("cat /v7/%s.y >/tmp/%s.y;cd /tmp;PATH=/v7/bin:/bin:/usr/bin yacc %s.y >/tmp/%s.yerr 2>&1;cat y.tab.c >/tmp/%s.c;cd /v7"
                            % (n, n, n, n, n))
             rueck += [n + ".c", n + ".yerr"]
-        r = gast_as.gast_befehle(os.path.join(verz(ziele[namen[0]]), "work", "yacc"), q, befehle, rueck,
-                                 frist=3_000_000_000, ausgabe={}, ausfuehrbar=("bin/yacc",), mnt="/v7")
+        r = U.befehle_lauf(os.path.join(verz(ziele[namen[0]]), "work", "yacc"), q, befehle, rueck,
+                           frist=3_000_000_000, ausgabe={}, ausfuehrbar=("bin/yacc",), mnt="/v7")
         rc = 0
         for n in namen:
             err = (r.get(n + ".yerr") or b"").decode("latin-1").replace("\r", "")
