@@ -930,8 +930,10 @@ weichen auf 4 MB ab; dafuer den Kernel mit `gastbau.py --var hochmem` bauen (nur
 
 Ab `plus-m11-em1024`: `mem = 815104` (1 MB), `2039808` (4 MB).  `swap` hat auf 1 MB 12 statt 14 Kinder (die Last richtet sich nach dem freien Speicher); eigene 4-MB-Sollwerte auch fuer `b6`, `b9`, `swap`.
 
-## LAST auf vier Jobs verteilt (Plan 71 C8, 2026-12-30)
+## LAST: Auswahl statt aller Programme (Projektinhaber, 2026-12-30)
 
-Seit E1 und E2 hat `userspace/ergaenzung` 102 Programme (vorher rund 60); `ergA` und `ergB` erreichten in 5 400 s nur 77 davon (alle in Ordnung) und wurden abgebrochen.
-Jetzt `ergA` bis `ergD`, je jedes vierte Programm; der Rest der Stufe 3 ist unveraendert.  `phys` begrenzt die Last seit demselben Tag auf 40 Prozesse
-(mit 4 MB forderte sie 61 bei `NPROC` 50 und der Test wartete endlos).
+Seit Plan 71 E1 und E2 hat `userspace/ergaenzung` 102 Programme (vorher rund 60); `ergA` und `ergB` erreichten in 5 400 s nur 77 davon und wurden abgebrochen.
+Stufe 3 prueft den Kernel, nicht die Programme: jetzt 20 Programme, die verschiedene Teile des Kernels benutzen (`kregress_katalog.ERG_AUSWAHL`, dort steht je Programm der Grund).
+Reine Textfilter, Spiele und Rechenprogramme entfallen.  **Alle Programme** laufen weiter mit `tests/test_erg.py` (Gast), wenn sich ein Programm, die libc oder der Compiler aendert;
+mit einem bestimmten Kernel: `kregress_last.py erg --kernel DATEI --arbeit DIR` ohne Namen.
+`phys` begrenzt die Last seit demselben Tag auf 40 Prozesse (mit 4 MB forderte sie 61 bei `NPROC` 50, und der Test wartete endlos).

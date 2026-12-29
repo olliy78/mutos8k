@@ -493,7 +493,7 @@ def bau_regel(text):
 
 
 def last_regel(text):
-    """LAST (jobs ergA .. ergD, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
+    """LAST (jobs ergA, ergB, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
     results as programs expected (a command killed at its wall clock limit has no LAST line)."""
     z = [x for x in text.replace("\r", "").split("\n") if x.strip()]
     res = [x for x in z if x.startswith("RESULT ")]
@@ -910,7 +910,7 @@ def main(argv=None):
         p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper", "em1024+mapper+4m"), help="emulator board of the guest sessions (default em256, plan 61)")
         p.add_argument("--em-mhz", type=int, choices=range(1, 21), metavar="MHZ", help="clock of the U8001 in the guest sessions (default 4, plan 70)")
         p.add_argument("--nur", help="comma separated groups")
-        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB ergC ergD xcc): only the tests of these guest sessions")
+        p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
         p.add_argument("--lage-variante", help="stage 3: comma separated kernel variants of the group LAGE instead of kregress_katalog.LAGE_VARIANTEN")
         p.add_argument("--lage-kontrolle", action="store_true", help="stage 3: also the control variants (spoiled kernels that must turn red)")

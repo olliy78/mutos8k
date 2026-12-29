@@ -59,11 +59,9 @@ JOBS = {
     "bau": {"extern": True, "kern": "plus", "wanduhr": 7200},
     "ergA": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
-    "ergC": {"extern": True, "kern": "plus", "wanduhr": 5400},
-    "ergD": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("bau", "ergA", "ergB", "ergC", "ergD", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa")       # start order: the longest first
 # stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
 LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
 LAGE_JOBS = ("s1", "la")
@@ -281,13 +279,22 @@ def stufe2():
 
 # ---- AP R6: stage 3 ---------------------------------------------------------------------------------------------------------------
 
-# programs of userspace/ergaenzung are split over four jobs (every fourth one): erg tests are independent single boots of 1 to 2 minutes each;
-# since plan 71 E1/E2 two jobs do not get through the list within their wall clock limit
-ERG_JOBS = ("ergA", "ergB", "ergC", "ergD")
+# LAST tests the kernel, not the programs: of the about 100 programs of userspace/ergaenzung only those that use different parts of it
+# (project owner 2026-12-30).  All of them: tests/test_erg.py, when a program, the libc or the compiler changes.
+ERG_AUSWAHL = {
+    "at": "chmod, popen, spool directory", "atrun": "set-uid, setgid/setuid, exec", "awk": "big program, sbrk, floating point",
+    "cron": "background, wait, signals", "cu": "serial line, alarm, pause, kill, ioctl", "dump": "raw disk in big transfers",
+    "find": "chdir through the tree, fork/exec", "format": "ioctl of the disk driver", "fsck": "raw file system, sbrk, sync",
+    "gkermit": "serial line, stty, alarm with longjmp", "kstat": "export table, /dev/kmem", "lpd": "daemon, link, spool", "lpr": "set-uid, link, unlink",
+    "mail": "lock files, chown, umask, system", "newgrp": "setgid/setuid, exec", "nice": "priority", "restor": "raw disk written, chown",
+    "sort": "memory and temporary files", "time": "times", "vmake": "many processes, file times",
+}
+ERG_JOBS = ("ergA", "ergB")
 
 
 def erg_teilung(namen):
-    """The program names of the V7 additions split over ERG_JOBS (sorted list, every fourth one)."""
+    """The programs of ERG_AUSWAHL split over ERG_JOBS (erg tests are independent single boots of 1 to 5 minutes each)."""
+    namen = [n for n in namen if n in ERG_AUSWAHL]
     return {j: namen[i::len(ERG_JOBS)] for i, j in enumerate(ERG_JOBS)}
 
 
