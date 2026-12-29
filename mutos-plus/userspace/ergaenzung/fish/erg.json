@@ -1,0 +1,10 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/games/fish.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "expr"
+ ]
+}

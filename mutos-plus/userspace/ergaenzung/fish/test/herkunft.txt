@@ -1,0 +1,1 @@
+fish.c: instructions from the source; a fresh game has 7 cards each and 38 in the pool; every one of the 13 ranks ends as a book of one of the two players.

@@ -1,0 +1,1 @@
+games/words: the words of /usr/dict/words made of the given letters, each at most as often as given (computed on the host from the word list); hyphens are removed.

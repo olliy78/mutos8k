@@ -1,0 +1,10 @@
+--- every minute
+ok
+--- range 0-30
+ok
+--- list 0,1,2 in March on Fridays
+ok
+--- month, time, weekday that do not match
+--- percent starts a new line: two commands, once
+one
+two

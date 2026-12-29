@@ -1,0 +1,1 @@
+backgammon.c: initial position (red[] = white[] = {2 at 1, 5 at 12, 3 at 17, 5 at 19}) drawn as prtbrd() does (computed on the host), the answers to move 99, to five moves and to a move from an empty point; texts of instructions() from the V7 source.

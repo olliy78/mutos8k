@@ -1,0 +1,1 @@
+cron.c: the table is read once a minute; the fields are minute, hour, day, month, weekday (0 = Sunday; 6 March 1987 is a Friday).  After cron is started at 12:00 and 130 s have passed it has run at 12:00, 12:01 and 12:02 (2 runs if the start fell late in the minute).  '%' is turned into a new line.

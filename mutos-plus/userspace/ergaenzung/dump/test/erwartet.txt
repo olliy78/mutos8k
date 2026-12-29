@@ -1,0 +1,32 @@
+--- level 0 into a file
+     date = X
+dump date = the epoch
+dumping /tmp/fs to t0
+I
+II
+estimated N
+III
+IV
+DONE
+N tape blocks on 1 tape(s)
+--- the dump holds both files
+Dump   date: X
+Dumped from: X
+    2	/.
+    2	/..
+    3	/lost+found/.
+    2	/lost+found/..
+    4	/dir/.
+    2	/dir/..
+    5	/dir/a
+    6	/b
+--- u records the date in /etc/ddate
+level 0 dump on X
+--- level 1 afterwards dumps no file
+Dump   date: X
+Dumped from: X
+--- error: bad key
+bad key 'z'
+rc=1
+--- error: no disk
+dump: cannot open nodisk

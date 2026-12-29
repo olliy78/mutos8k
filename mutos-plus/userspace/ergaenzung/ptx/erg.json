@@ -1,0 +1,14 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/ptx.c",
+ "werkzeuge": [
+  "sort",
+  "cp",
+  "sed",
+  "echo"
+ ],
+ "lib": [
+  "eign"
+ ]
+}

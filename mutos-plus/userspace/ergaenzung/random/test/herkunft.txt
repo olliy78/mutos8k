@@ -1,0 +1,1 @@
+random.c: a line passes if rand()/32768*fract < 1, so always for fract <= 1; -e exits with the integer part. For fract 2 the number of lines is binomial (200, 1/2); 60..139 is 5.7 sigma.

@@ -1,0 +1,16 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "new (no V7 source): usr/games/words1 is only a PDP-11 binary",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "mkdir",
+  "egrep",
+  "chmod"
+ ],
+ "lib": [
+  "words"
+ ],
+ "platte": true
+}

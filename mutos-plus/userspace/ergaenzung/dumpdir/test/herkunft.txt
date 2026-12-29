@@ -1,0 +1,1 @@
+dumpdir.c: the files of the dump as inode number and path.

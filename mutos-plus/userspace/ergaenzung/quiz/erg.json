@@ -1,0 +1,8 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/games/quiz.c",
+ "werkzeuge": [
+  "echo"
+ ]
+}

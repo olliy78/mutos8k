@@ -1,0 +1,1 @@
+ptx.c (getsort): for a line that fits, the fields are tail, words before the keyword, keyword and rest, head; the order is that of sort -d (-f folds case) over 'keyword rest'.  -w 20: halflen (20-3)/2 = 8, plus the / of a cut field; the long line has seven keywords (none in ign) and more than 8 characters on a side of each, so every output line has a /.

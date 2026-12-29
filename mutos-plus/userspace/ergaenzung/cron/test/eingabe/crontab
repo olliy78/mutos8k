@@ -1,0 +1,8 @@
+* * * * * echo every >>/tmp/c1
+0-30 * * * * echo range >>/tmp/c2
+0,1,2 * * 3 5 echo list >>/tmp/c3
+* * * 4 * echo april >>/tmp/c4
+30 12 * * * echo later >>/tmp/c5
+* * * * 0 echo sunday >>/tmp/c6
+not a valid line
+0 12 6 3 * echo one >>/tmp/c7%echo two >>/tmp/c7

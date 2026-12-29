@@ -1,0 +1,10 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/random.c",
+ "werkzeuge": [
+  "echo",
+  "sed"
+ ],
+ "platte": true
+}

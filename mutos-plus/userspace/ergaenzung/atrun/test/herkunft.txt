@@ -1,0 +1,1 @@
+atrun.c: a file is due when its year/day/time is not after now (87.064.1200); it is moved to past/, run with the uid of its owner and removed.  Names that do not match %2d.%3d.%4d.%2d are left alone.

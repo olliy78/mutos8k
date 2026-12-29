@@ -1,0 +1,1 @@
+dump.c: passes I, II (once: level 0 marks everything already), III, IV; dumpdir lists every entry (also . and ..) as inode and path, mkfs numbers the inodes in prototype order (lost+found 3, dir 4, a 5, b 6); level 1 takes only what changed after the date of level 0.
