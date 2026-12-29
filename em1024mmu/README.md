@@ -19,6 +19,7 @@ das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und di
 * `schaltung/em1024mmu.net` -- **die Schaltung**: Netzliste im KiCad-Format, hier wird geändert; `schaltung/anordnung.json` -- Plätze der Bausteine im Schaltplan
 * [`kicad/`](kicad/README.md) -- Schaltplan (KiCad 10), daraus erzeugt von `tools/em1024/schaltplan.py`, Prüfung `tests/test_em1024mmu_schaltplan.py`, `tests/test_em1024mmu_zeichnung.py`
 * [`kicad/layout170/`](kicad/layout170/README.md) -- die Platine 215 x 170 mm; [`doc/layout_verfahren.md`](doc/layout_verfahren.md) -- Werkzeuge und Verfahren vom Schaltplan zur Platine
+* `fertigung/em1024mmu_gerber.zip` -- Gerber- und Bohrdaten der Platine, Stand 2026-12-29; nach jeder Änderung der Platine mit `tools/em1024/fertigung.py export` neu erzeugen und hierher kopieren
 * [`doc/mmu_studie.md`](doc/mmu_studie.md) -- Studie
 * [`doc/em1024_schaltung.md`](doc/em1024_schaltung.md) -- Schaltung
 * [`doc/em_steuerkarte_bauteile.md`](doc/em_steuerkarte_bauteile.md) -- Bauteile der Steuerkarte
