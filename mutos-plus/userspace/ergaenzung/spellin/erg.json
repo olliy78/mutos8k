@@ -1,0 +1,16 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "em1024": true,
+ "ldflags": "-i",
+ "gemeinsam": "spell",
+ "module": [
+  "spellin.c"
+ ],
+ "quelle": "original/unix-v7/usr/src/cmd/spell/spellin.c",
+ "werkzeuge": [
+  "spellout",
+  "echo"
+ ]
+}

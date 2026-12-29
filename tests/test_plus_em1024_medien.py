@@ -16,6 +16,7 @@ root on B:, /tmp or /usr on C:, the FM disk of the test in A: (/dev/rk1) -- m1er
 """
 import glob
 import gzip
+import json
 import os
 import shutil
 import struct
@@ -65,7 +66,10 @@ def test_gegenprobe():
 def test_eingecheckte_programme():
     """every checked-in plus build (userspace/*/fertig) goes to the base system"""
     wurzel = PROJECT_ROOT / "mutos-plus"
-    d = {str(p.relative_to(wurzel)): p.read_bytes() for p in wurzel.glob("userspace/**/fertig/*.bin")}
+    # plan 71 E2: erg programs with "em1024": true are E811 and come only with the EM1024 supplements (below /m1)
+    em1024 = {p.parent.name for p in wurzel.glob("userspace/ergaenzung/*/erg.json") if json.loads(p.read_text()).get("em1024")}
+    d = {str(p.relative_to(wurzel)): p.read_bytes() for p in wurzel.glob("userspace/**/fertig/*.bin")
+         if p.parent.parent.name not in em1024}
     assert len(d) > 20
     assert verstoesse("fertig", d) == []
 

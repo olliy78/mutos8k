@@ -45,3 +45,15 @@ Seiten zu Programmen, die es auf MUTOS nicht gibt, kommen nicht auf die Diskette
 ## 5. Abhaengigkeiten
 
 Keine harte: M1-M5 laufen mit den heutigen Disketten.  M3 beruehrt `v7erg1`/`v7erg2` (Plan 45 E6) und `tools/disks/release.py`.  M6 haengt an Plan 49/51.
+
+## 6. Stand (Plan 71 E2, 2026-12-29)
+
+Auf der Plattenwurzel umgesetzt (`tools/userspace/manbau.py`, `mutos-plus/userspace/man`); Disketten ohne `man`.
+
+* **Auswahl** folgt dem Abbild: Seiten aus man1/man8 nur fuer vorhandene Programme, man2/man3 nur fuer Symbole der `libc.a`/`libm.a`.  Quelle sind die V7-Seiten
+  (`original/unix-v7`, keine Kopien); eigene Seiten fuer `hex`, `convert`, `mt`, `format`, `kstat`, `uname`, `more`, `man`, `yes`, `lpr`, `gkermit`, `fsck` und `a.out(5)`.
+* **Vorgesetzte Seiten** (`/usr/man/cat?`), beim Plattenbau mit dem MUTOS-`nroff` unter `m8krun` gesetzt.  `man` zeigt sie mit `more` (eigenes Programm, 22 Zeilen, weil die
+  Konsole selbst nach 23 Zeilen anhaelt).  Mit Optionen setzt `man` neu mit `nroff`.
+* **Einschraenkung:** `nroff` stirbt auf der EM1024 bei Seiten ueber ein Blatt mit SIGSEGV (Plan 71 §4); dort gehen nur die vorgesetzten Seiten.
+* `as(1)` und `adb(1)` sind V7-Seiten fuer die PDP-11 und tragen einen Hinweis.
+* Tests: `test_plus_man.py`.

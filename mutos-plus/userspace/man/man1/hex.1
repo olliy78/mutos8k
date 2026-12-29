@@ -1,0 +1,21 @@
+.TH HEX 1 MUTOS
+.SH NAME
+hex \- hexadecimal dump
+.SH SYNOPSIS
+.B hex
+[ file ] ...
+.SH DESCRIPTION
+.I Hex
+writes the bytes of each
+.I file
+(or of the standard input) in hexadecimal.
+Each output line holds the address of the line (six hex digits), eight groups
+of two bytes, and the printable characters; other bytes appear as `.'.
+Lines equal to the line before are replaced by one line `*'.
+The last line is followed by the length of the input.
+The file name `\-' stands for /dev/tty.
+.SH "SEE ALSO"
+od(1)
+.SH DIAGNOSTICS
+`hex: cannot open ...' for a file which cannot be read; the other files are
+still dumped.

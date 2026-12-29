@@ -78,6 +78,8 @@ START:
   JP EQ,CPROT
   CP R0,#17
   JP EQ,CMAPRST
+  CP R0,#18
+  JP EQ,CMEGA
   JP FAILED
 
 ! --- end of a command -----------------------------------------------------------
@@ -1103,6 +1105,87 @@ MR1:
   CLR R0
   OUT %0080,R0
   JP VERDICT
+
+! --- 18: every physical page through the mapper ----------------------------------
+! P1 = pages (256 or 1024), P2 = step through a page.  Normal entries at logical
+! <<0>>%8000 (context 0, D, page 8).  Pages 0 and 1 of every megabyte are left out:
+! with a dead MA20/MA21 they would be the program itself.  Results 20..26: what
+! page 2 of megabyte 0..3 holds (the marks the U880 wrote through B0H).  Then all
+! pages are written, then all are read: the value names page and offset.
+CMEGA:
+  CALR CLRTAB
+  CALR CODEMAP
+  LD R8,#2
+  LD R11,#%1820
+ME1A:
+  CALR MAPP
+  LD R5,<<0>>%8000
+  CLR R2
+  LD R3,R11
+  LD @RR2,R5
+  INC R11,#2
+  ADD R8,#%0100
+  CP R8,#%0402
+  JR ULT,ME1A
+  CLR R10                    ! pass: 0 write, 1 read
+MGP:
+  CLR R8                     ! physical page
+MG1:
+  LD R0,R8
+  AND R0,#%00FF
+  CP R0,#2
+  JR ULT,MG5
+  CALR MAPP
+  LD R9,R8                   ! seed, different for every page
+  SLL R9,#8
+  XOR R9,R8
+  XOR R9,#%5A3C
+  CLR R6
+  LD R7,#%8000
+MG2:
+  LD R4,R7
+  XOR R4,R9
+  CP R10,#0
+  JR NE,MG3
+  LD @RR6,R4
+  JR MG4
+MG3:
+  LD R5,@RR6
+  CP R5,R4
+  JR EQ,MG4
+  LD R6,R8                   ! place: page, address in the window
+  CALR NOTE
+  CLR R6
+MG4:
+  ADD R7,<<0>>%1804
+  CP R7,#%9000
+  JR ULT,MG2
+MG5:
+  INC R8,#1
+  CP R8,<<0>>%1802
+  JR ULT,MG1
+  INC R10,#1
+  CP R10,#2
+  JR ULT,MGP
+  CALR CLRTAB                ! also MAPEN off
+  JP VERDICT
+
+! R8 = physical page (10 bit) -> entry of logical page 8, MAPEN on.  Bits 8 and 9
+! of the page number are bits 3 and 4 of the protection byte.
+MAPP:
+  LD R1,#8
+  CALR ENTADR
+  LD R4,R8
+  SLL R4,#8
+  LD R5,R8
+  SRL R5,#5
+  AND R5,#%0018
+  OR R4,R5
+  OR R4,#%0003
+  LD @RR2,R4
+  LD R0,#%0010
+  SOUT %0000,R0
+  RET
 
 ! --- 16: protection -------------------------------------------------------------
 ! Results: 20 number of traps, 22 fault word of the last trap.

@@ -270,6 +270,31 @@ def _holen(p):
         return None
 
 
+def programm_test(arbeit, dateien, befehle, rueck, ausfuehrbar=(), em256=True):
+    """programme() for a test run: the same guest tree (delivered library chain), commands of one shell in /tmp; no command
+    has to succeed; em256=False: the memory model of the EM1024 (separate I/D programs run).  -> {name of /tmp: bytes|None}."""
+    arbeit = os.path.abspath(arbeit)
+    r = os.path.join(arbeit, "root")
+    shutil.rmtree(r, ignore_errors=True)
+    os.makedirs(arbeit, exist_ok=True)
+    m8krun.programm()
+    shutil.copytree(wurzel_vorlage(), r)
+    liefern(r)
+    for p, t in dateien.items():
+        schreiben(os.path.join(r, p), t if isinstance(t, bytes) else t.encode("latin-1"),
+                  0o755 if p in ausfuehrbar else 0o644, 536457600)
+    schreiben(os.path.join(r, "h", "run"), ("\n".join(["PATH=/bin:/usr/bin:.", "export PATH", "cd /tmp"] + list(befehle)) + "\n").encode("latin-1"), 0o644)
+    cmd = [m8krun.programm(), "-r", r, "--host-tmp", "--time", "536457600"] + (["--em256"] if em256 else [])
+    try:
+        subprocess.run(cmd + ["/bin/sh", "/h/run"], cwd=os.path.join(r, "tmp"), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, timeout=600)
+    except subprocess.TimeoutExpired:
+        raise Fehler("test under m8krun: no end after 600 s")
+    erg = {n: _holen(os.path.join(r, "tmp", n)) for n in rueck}
+    shutil.rmtree(r, ignore_errors=True)
+    return erg
+
+
 def programme(arbeit, dateien, befehle, rueck, ausfuehrbar=()):
     """Run shell commands of the guest under m8krun, in place of hdrun.lauf() for builds of test programs.  dateien: {guest
     path without leading "/": bytes|str}; befehle: run one after the other in one shell, starting in /tmp; rueck: names to fetch from /tmp ->

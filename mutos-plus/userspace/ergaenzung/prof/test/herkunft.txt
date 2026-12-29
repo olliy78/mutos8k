@@ -1,0 +1,3 @@
+V7 semantics of prof(1): header line, functions sorted by time (the loop in busy() dominates), messages of prof.c for a
+missing program and a missing mon.out.  mon.out is written by the program itself with monitor(3): cc -p does not link on
+MUTOS (countbas is defined in mcrt0.o and mcount.o), so call counts are not available.

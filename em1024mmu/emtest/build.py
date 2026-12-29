@@ -12,6 +12,7 @@ CPA_TOOLS=<path>) and z8kasm (built by tools/dev.sh, or Z8KASM=<path>).
 Generated into the Z80 source (;%INCLUDE):
   fwmain.inc     U8001 image of the automatic tests (src/fwmain.s)
   stN.inc        U8001 step programs (src/stN.s)
+  clk.inc        U8001 loop of the clock measurement (src/clk.s)
   steps.inc      the bus cycles of each step program, from SPEC below and the assembled words
   pins.inc       where to probe: pins of the CPU socket and of the address latches, from the netlist
 """
@@ -183,6 +184,8 @@ def prestage(build_dir):
     for n, (title, _) in SPEC.items():
         steps += ["STN%d:\tDB\t'%s$'" % (n, title)]
     write("steps.inc", steps)
+    clk = assemble("clk", build_dir, cpm.run)
+    write("clk.inc", db("CLKIMG", clk, "clk.s, %d bytes" % len(clk)))
     write("pins.inc", ["PINTXT:"] + ["\tDB\t'%s',13,10" % t for t in pins()] + ["\tDB\t'$'"])
 
 

@@ -1,0 +1,8 @@
+cherry
+mango
+== d
+apple
+kiwi
+banana
+== add
+mango

@@ -1,0 +1,16 @@
+.TH YES 1 MUTOS
+.SH NAME
+yes \- be repetitively affirmative
+.SH SYNOPSIS
+.B yes
+[ string ]
+.SH DESCRIPTION
+.I Yes
+repeatedly writes
+.I string
+(default `y') followed by a newline, until it is killed.
+.br
+Typical use is to answer the questions of a command:
+.RS
+yes | rm \-i file
+.RE

@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <ftw.h>
 #include <new>
+#include <poll.h>
 #include <sys/mman.h>
 #include <sys/prctl.h>
 #include <sys/stat.h>
@@ -55,6 +56,7 @@ const char USAGE[] =
     "128+N when signal N ended it, 125 for errors of m8krun itself.\n";
 
 volatile sig_atomic_t fwd_signal = 0, fwd_kill = 0;
+int life[2] = {-1, -1};         // pipe whose writing end only the supervisor holds
 
 void sup_handler(int n) {
     if (n == SIGALRM) fwd_kill = 1;
@@ -187,6 +189,30 @@ int supervise(pid_t first, bool interactive) {
 
 }  // namespace
 
+// The end of the supervisor, SIGKILL included, ends every guest process: the pipe loses its last writer and the kernel
+// sends SIGIO (default action: end of the process).  Without it a program in a loop ran on for ever after the timeout of
+// a caller.  PR_SET_PDEATHSIG would not do: it also fires when a guest parent ends before its child.  Each process needs
+// an open file of its own, because the owner and O_ASYNC belong to that and not to the descriptor.
+void lifeline() {
+    if (life[1] >= 0) close(life[1]);
+    life[1] = -1;
+    char name[40];
+    snprintf(name, sizeof name, "/proc/self/fd/%d", life[0]);
+    int f = open(name, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (f < 0) return;                      // no /proc: as before
+    close(life[0]);
+    life[0] = f;
+    sigset_t s;
+    sigemptyset(&s);
+    sigaddset(&s, SIGIO);
+    signal(SIGIO, SIG_DFL);
+    sigprocmask(SIG_UNBLOCK, &s, nullptr);
+    fcntl(f, F_SETOWN, getpid());
+    fcntl(f, F_SETFL, fcntl(f, F_GETFL) | O_ASYNC);
+    struct pollfd q = {f, 0, 0};
+    if (poll(&q, 1, 0) > 0 && (q.revents & POLLHUP)) raise(SIGKILL);    // it ended before the signal was armed
+}
+
 int main(int argc, char** argv) {
     int i = 1;
     if (const char* r = getenv("M8KROOT")) opt.root = r;
@@ -286,9 +312,11 @@ int main(int argc, char** argv) {
     bool interactive = isatty(0) && tcgetpgrp(0) == getpgrp();
     sigset_t old;
     block_signals(&old);
+    if (pipe2(life, O_CLOEXEC)) die("pipe: %s", strerror(errno));
     pid_t h = fork();
     if (h < 0) die("fork: %s", strerror(errno));
     if (h == 0) {
+        lifeline();
         private_tmp.clear();
         P->me().hostpid = getpid();
         for (int n : {SIGUSR1, SIGCHLD, SIGALRM}) install(n, guest_handler);

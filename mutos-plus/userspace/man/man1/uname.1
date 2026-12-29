@@ -1,0 +1,18 @@
+.TH UNAME 1 MUTOS
+.SH NAME
+uname \- name of the system
+.SH SYNOPSIS
+.B uname
+[
+.B \-a
+]
+.SH DESCRIPTION
+.I Uname
+prints name and version of the running MUTOS-plus kernel;
+.B \-a
+adds the capability digit.
+The text is read from the kernel memory.
+.SH FILES
+/dev/kmem
+.SH DIAGNOSTICS
+`not a mutos-plus kernel' on other systems.
