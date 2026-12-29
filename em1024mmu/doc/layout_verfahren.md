@@ -224,13 +224,13 @@ Durchkontaktierungen und dünne Masseanbindungen.
 |---|---|
 | offene Verbindungen, Abstandsfehler | 0 / 0 |
 | Lötaugen, die von der Netzliste abweichen | 0 |
-| Durchkontaktierungen | 3158, davon 2467 an Masse, die meisten nur zum Verbinden der Masseflächen |
-| dünne Masseanbindungen | 18 |
-| größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 12 mV |
+| Durchkontaktierungen | 2879, davon 2130 an Masse, die meisten nur zum Verbinden der Masseflächen |
+| dünne Masseanbindungen | 34 |
+| größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 151 mV / 14 mV |
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
-| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 98 mm (C732), mit den Drahtbrücken W402 und W403 |
-| Signalleitungen | 28,3 m in 312 Netzen, längste `M8` mit 375 mm |
-| Laufzeiten mit echten Längen | 66 Prüfungen, keine negativ; knappste `Z-VIOL-H` mit 0,2 ns, dann `K-INTA` mit 5,4 ns; 8 MHz: `takt8.md` |
+| Weg vom Kondensator zum Massepin | im Mittel 31 mm, höchstens 71 mm |
+| Signalleitungen | 29,1 m in 313 Netzen (mit Versorgung aus `leitungen.json`), längste Signale `BD7` 422 und `MA11` 381 mm |
+| Laufzeiten mit echten Längen | 66 Prüfungen, keine negativ; knappste `Z-VIOL-H` mit 0,4 ns, dann `K-INTA` mit 5,5 ns; 8 MHz: `takt8.md` |
 
 `K-INTA` (Interruptvektor der PIO) stand zuerst bei 0,4 ns: gerechnet war mit Datenblattwerten für 50 pF Last, das Datenblatt der U855D gilt aber für 100 pF.  Die Norm lässt der ganzen Karte 365 ns, die PIO allein
 braucht bis zu 350; mehr als 15 ns Reserve kann keine K1520-Karte mit U855D haben.

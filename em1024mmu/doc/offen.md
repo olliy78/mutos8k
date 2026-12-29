@@ -4,7 +4,7 @@ Stand 2026-12-29.  **Einstieg für die weitere Arbeit**; die anderen Dokumente v
 
 ## Stand
 
-Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 so angenommen.
+Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, einschließlich Bestückungsdruck.  Der Inhaber hat die Platine am 2026-12-23 angenommen; seitdem kamen JP401, R303/R304 und X11 dazu (neu verlegt 2026-12-28).
 
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 66 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).

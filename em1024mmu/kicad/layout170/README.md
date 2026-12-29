@@ -1,6 +1,6 @@
-# Platine 215 x 170 mm (2026-12-28)
+# Platine 215 x 170 mm (2026-12-29)
 
-Aktueller Stand des Layouts, **noch kein Fertigungsstand**.
+Aktueller Stand des Layouts.  Fertigungsdaten erzeugt `tools/em1024/fertigung.py export` (geprüft, 0 Fehler); **vor dem Bestellen** X11 mit der Maßzeichnung vergleichen (`../../doc/offen.md`).
 
 * `anordnung.json`: Ergebnis der Suche (`tools/em1024/bestueckung.py suche`): Lage und Drehung aller Teile, getauschte Pins.
 * `em1024.kicad_pcb`: daraus mit `tools/em1024/leiterplatte.py` erzeugt und mit Freerouting 2.6.0 verlegt.  Masse wurde wie ein Signal verlegt, 0,6 mm breit; die

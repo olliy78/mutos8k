@@ -1,6 +1,6 @@
 # Alternativer Busstecker X11 der EM1024/MMU
 
-Stand: 2026-12-27.  Netzliste und Schaltplan enthalten X11, JP110 und JP111; das Platinenlayout ist damit neu verlegt (`em1024mmu/kicad/layout170/README.md`).
+Stand: 2026-12-29.  Netzliste und Schaltplan enthalten X11, JP110 und JP111; das Platinenlayout ist damit neu verlegt (`em1024mmu/kicad/layout170/README.md`).
 Ziel: dieselbe Karte im A5120 (X1/X2, EFS 58) **oder** in einem kleinen System mit DIN-Rueckverdrahtung.
 
 ## 1. Stecker

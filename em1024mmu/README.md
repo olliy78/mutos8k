@@ -9,6 +9,10 @@ das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und di
 * [`doc/segsel_systemdaten.md`](doc/segsel_systemdaten.md) -- **Auftrag, umgesetzt 2026-12-24**: SEGSEL bildet auch die Datenzugriffe des Systembetriebs ab (für Plan 68 von MUTOS-plus)
 * [`doc/em256.md`](doc/em256.md) -- **Bauanleitung EM256**: dieselbe Platine ohne MMU mit 256 KB, Drahtbrücken, Lötbrücke JP301, GAL-Programme
 * [`doc/ram4m.md`](doc/ram4m.md) -- **4 MB**: kleine RAM-Platine in den Fassungen von U302/U303, GAL-Fassung `voll4m` (Entwurf, nicht gebaut)
+* [`doc/takt8.md`](doc/takt8.md) -- **7,37 und 8 MHz** auf der 16-Bit-Seite: andere Teile, JP401, Reserven, Simulationsläufe
+* [`doc/gal_zeitterme.md`](doc/gal_zeitterme.md) -- GAL-Terme `[Z1]` bis `[Z11]`, die nur wegen des Zeitverhaltens da sind
+* [`doc/busstecker_alternative.md`](doc/busstecker_alternative.md) -- X11 (DIN 41612 C) statt der EFS-Stecker, Betrieb am 8-Bit-Bus mit 4 MHz
+* [`doc/bestellung.md`](doc/bestellung.md) -- Bestelllisten für drei Karten
 * [`doc/stueckliste.md`](doc/stueckliste.md) -- Stückliste je Bestückungsblock
 * [`doc/bom.md`](doc/bom.md) -- Bauteile mit Preisen und Lieferanten
 * `gal/*.pld` -- Quellen der acht GALs (GALasm-Format; MODE in zwei Fassungen); `python3 -I tools/em1024/gal.py bauen --variante voll|voll4m|z8001|em256|gide|ram` erzeugt die `.jed` nach `gal/jed/VARIANTE/`, Prüfung `tests/test_em1024mmu_gal.py`
