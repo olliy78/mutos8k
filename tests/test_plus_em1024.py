@@ -48,11 +48,11 @@ def test_tabellen_unter_dem_textende():
     abs_s = seg0karte.abs_s_erzeugen(seg0karte.schalter(), ziel="em1024")
     sym = seg0karte.abs_symbole(abs_s)
     assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == seg0karte.param("UWIN", "em1024")
-    seg0karte.unten_pruefen(abs_s, 0x9038, "em1024")
+    seg0karte.unten_pruefen(abs_s, 0x9254, "em1024")
     with pytest.raises(ValueError, match="behind the end of the text"):
         seg0karte.unten_pruefen(abs_s, 0x8000, "em1024")
     with pytest.raises(ValueError, match="not at"):
-        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x9038, "em1024")
+        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x9254, "em1024")
 
 
 def test_bss_je_ziel():

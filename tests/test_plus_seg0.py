@@ -184,6 +184,8 @@ def test_messung_standardbereich_folgt_dem_layout():
     assert vor_rtc - vor_l4 == 0x1C + 0x80
     # plan 51: rkmnt grew from 4 to 8 bytes; the kernels below have the 4 byte one
     vor_l4, vor_rtc = vor_l4 - 4, vor_rtc - 4
+    # plan 71 C6: coremap and swapmap 16 -> 33 entries, NMOUNT 5 -> 10 (+68 +68 +30 bytes of BSS): the kernels below have the old sizes
+    vor_l4, vor_rtc = vor_l4 - 166, vor_rtc - 166
     for name, ende, summe in (("l1o", 0xCD14, vor_l4), ("l1kopt", 0xC8C6, vor_l4), ("l4kopt", 0xCAB4, vor_rtc)):
         p = pfade.pfad("disks", "gebaut") / ("mutos_1216.plus-" + name)
         if p.is_file():

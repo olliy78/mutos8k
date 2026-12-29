@@ -737,15 +737,16 @@ def test_em1024_f8lage_eigene_lage(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em256")
     assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=40" and gastbau.F8_EINTRAG["em256"] == 46
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
-    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=1552"
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=1104"
     assert gastbau.variante_schalter("pad256") == gastbau.VARIANTEN["pad256"]
     mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
-    assert "-DKREG_PAD=1552 " in gastbau.variante_anwenden(mk, "f8lage")
+    assert "-DKREG_PAD=1104 " in gastbau.variante_anwenden(mk, "f8lage")
     bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
     inode = dict((n, a) for n, a, _ in seg0karte.unten("em1024"))["_inode"]
     # plan 68 M7c (measured, build log of --var f8lage: text+data B706H with pad 768, so B406H without): pad 1584 -> BA36H, both in chain 18.
     # Plan 71 C4: +34 B text (B428H without padding), pad 1552 -> BA38H
-    assert gastbau.lage_kollision(0xBA38, bss, 34, inode) == (18, 18)
+    # Plan 71 C5/C6 (host build of --var f8lage): BDE6H without padding, pad 1104 -> C236H
+    assert gastbau.lage_kollision(0xBDE6 + 1104, bss, 34, inode) == (18, 18)
     a, b = gastbau.lage_kollision(0x8F38 + 800, bss, 34, inode)
     assert b == 18 and a != b                     # the pad of plan 61 (800) misses with this layout
     a, b = gastbau.lage_kollision(0x8F38, bss, 34, inode)
