@@ -185,3 +185,8 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
   naechsten Start verloren.
 * Volle Speicher- oder Swapliste: Warnung und Verlust der kleinsten Luecke statt `panic("map overflow")`; das V7-Ueberschreiben des Elements hinter der Liste entfaellt damit.
 * Kernel `plus-p10` (sha256 `f3f72a7c...`) und `plus-m12-em1024` (`e0881fd0...`).  Test: `tests/test_plus_c6.py`.
+
+## Dynamischer Plattencache (Plan 71 C7, 2026-12-29)
+
+* EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
+  die Summe schwankt, solange er eingeschaltet ist.
