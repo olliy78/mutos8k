@@ -21,7 +21,9 @@ Program directory: userspace/ergaenzung/NAME/ with NAME.c (or several *.c / *.h)
 
 The guest has only the root and usr disks (no cmd disk): the test script may use sh, cat, ls, date, stty, sync
 and the program under test (plan 45 E6: the test disk is mounted at /v7, program and helpers in /v7/bin, lib files
-("lib": [...] in erg.json, see LIBDATEIEN) in /v7/lib, PATH=/v7/bin:/bin:/usr/bin).  Input files (test/eingabe/*) are copied to
+("lib": [...] in erg.json, see LIBDATEIEN) in /v7/lib, PATH=/v7/bin:/bin:/usr/bin).  erg.json "hdtest": true (or "gleitkomma") runs the test on
+the hard disk with the plus kernel instead (test_platte(); floating point, more room); "platte": true = the program is only on the hard
+disk, not on the floppies (bau_wurzel_platte.grossprog_dateien()).  Input files (test/eingabe/*) are copied to
 /tmp (the cwd of the script) before the run.  Only the standard output of the script is compared; its standard
 error is kept in work/test/NAME.stderr.
 """
@@ -58,6 +60,10 @@ LIBDATEIEN = {
     "cpp": ("neubind", "cpp"),
     "math.h": ("plus", "userspace/libm/math.h"),
     "gkermit.gpl": "gkermit/COPYING",   # licence of bin/gkermit (GPL), goes with the binary (plan 65 L5)
+    "calendar.sh": "calendar/calendar.sh",     # the command /usr/bin/calendar (plan 71 E1)
+    "units": ("orig", "lib/units"),            # V7 data files, relative to original/unix-v7/usr/
+    "eign": ("orig", "lib/eign"),
+    "words": ("orig", "games/words"),
 }
 LIBL_QUELLEN = ("main.c", "yywrap.c", "yyless.c", "reject.c")      # V7 lex/lib (allprint.c only with LEXDEBUG)
 LIBL_ORDNER = "original/unix-v7/usr/src/cmd/lex/lib/"
@@ -346,6 +352,9 @@ def libl_bauen(neu=False):
 def libdatei(l):
     """Content of /v7/lib/<l>."""
     q = LIBDATEIEN[l]
+    if isinstance(q, tuple) and q[0] == "orig":
+        with open(os.path.join(U.REPO, "original/unix-v7/usr", q[1]), "rb") as f:
+            return f.read()
     if isinstance(q, tuple) and q[0] != "bin":
         sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
         if q[0] == "neubind":
@@ -492,7 +501,8 @@ def test_platte(name, em="em1024+mapper", host=False, neu=False):
     """The test of NAME with all files on the hard disk (EM1024, kernel $K1520_E831_KERNEL; EM256: the build kernel) or, host=True,
     under m8krun on the host.  0 equal, 1 difference."""
     q, aus, _e = testdateien(name, bereitstellen(name, neu))
-    befehle = ["PATH=/m1/bin:/v7/bin:/bin:/usr/bin sh /v7/befehle.sh >/tmp/aus.txt 2>/tmp/aus.err || :"]
+    # standard input /dev/null as on the host: awk reads it even for a program of only BEGIN and waited for the console for ever
+    befehle = ["PATH=/m1/bin:/v7/bin:/bin:/usr/bin sh /v7/befehle.sh </dev/null >/tmp/aus.txt 2>/tmp/aus.err || :"]
     ar = os.path.join(pfad(name, "work"), ("host_" if host else "platte_") + em.split("+")[0])
     os.makedirs(ar, exist_ok=True)
     info = {}
@@ -524,7 +534,8 @@ def test_platte(name, em="em1024+mapper", host=False, neu=False):
 
 def test(name, neu=False):
     """Run test/befehle.sh in the guest.  0 equal, 1 difference, 2 no build."""
-    if konfig(name).get("gleitkomma"):  # the kernel of the MUTOS floppies has no floating point: from the hard disk, EM256
+    if konfig(name).get("gleitkomma") or konfig(name).get("hdtest"):    # the kernel of the MUTOS floppies has no floating point
+        # and the usr disk little room: from the hard disk, EM256
         return test_platte(name, "em256", neu=neu)
     if konfig(name).get("em1024"):      # E811 program: only on the EM1024, from the hard disk
         return test_platte(name, neu=neu)
@@ -555,6 +566,13 @@ def test(name, neu=False):
     ar = pfad(name, "work", "test")
     aus = {}
     r = gast_as.gast_befehle(ar, q, befehle, ["aus.txt", "aus.err"], frist=FRIST, ausgabe=aus, ausfuehrbar=tuple("bin/" + n for n in (name,) + tuple(wz)) + tuple("lib/" + l for l in libs if l == "diffh"), mnt=MNT)
+    return _vergleichen(name, r, aus)
+
+
+def _vergleichen(name, r, aus):
+    """compare aus.txt of a test run with test/erwartet.txt"""
+    td, ar = pfad(name, "test"), pfad(name, "work", "test")
+    os.makedirs(ar, exist_ok=True)
     ist = (r.get("aus.txt") or b"").decode("latin-1")
     with open(os.path.join(ar, name + ".ist"), "w") as f:
         f.write(ist)

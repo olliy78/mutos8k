@@ -1,0 +1,11 @@
+--- run
+due
+lastyear
+--- remaining files, past is empty again
+87.064.2300.13
+88.000.0000.14
+notajob
+--- the job runs as the owner of its file
+bob
+--- time of the run
+12NN

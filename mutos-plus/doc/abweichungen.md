@@ -164,3 +164,31 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 ## Plattencache (Plan 71 C5, 2026-12-28)
 
 * EM1024-Kernel: zweiter Cache im Zusatzspeicher, write-through (`em1024.md` §27); `mem =` ist um ihn kleiner.  Exporttabelle mit `ce_kc` und drei Zaehlern mehr (`ce_ncnt` 8); `kstat` zeigt sie.
+
+## Restliche V7-Programme (Plan 71 E1, 2026-12-29)
+
+* `dump`, `dumpdir`, `restor`: Baender in Stuecken bis 4096 Byte (Grenze von `physio`); `dump` liest die Platte ueber einen ausgerichteten 512-Byte-Puffer
+  (rohe Geraete nehmen nur ganze Bloecke), bricht bei Schreibfehlern ab (V7 ignoriert sie) und nimmt ohne Angabe `/dev/rrk4`.
+* `at` ist nicht set-uid: seine Auftragsdatei muss dem Aufrufer gehoeren, `atrun` (set-uid) fuehrt sie unter diesem Eigentuemer aus.  `/usr/spool/at` ist
+  dafuer fuer alle beschreibbar.  `mail` ist set-uid.
+* `cron` wird nicht gestartet; `/etc/rc` enthaelt die Zeile `: /etc/cron`, zum Einschalten den Doppelpunkt entfernen.
+* `/usr/adm/wtmp` ist jetzt angelegt, An- und Abmeldungen werden also mitgeschrieben; die Datei waechst, bis sie jemand leert.
+* `ac` trennt `console` und `tty1` (in V7 derselbe Platz).  `arithmetic`, `backgammon`, `fish` und `wump` enden bei Dateiende (`char` ist hier vorzeichenlos,
+  der V7-Vergleich mit EOF trifft nie zu).
+* **Neu geschrieben, kein V7-Text:** `words1` (V7 liefert nur das PDP-11-Binaerprogramm; Verhalten aus dessen Zeichenketten und dem Skript `words` erschlossen)
+  und das Skript `/usr/bin/calendar` (nur die Form ohne Argument, ohne den Versand mit `-`).
+
+## Tabellen und Grenzen (Plan 71 C6, 2026-12-29)
+
+* Beide Kernel: `MAXUPRC` = `NPROC` statt 15 (der letzte Platz bleibt root), `NMOUNT` 10 statt 5.
+* `MAPSIZ` 32 statt `NPROC/2` (EM256), `SMAPSIZ` 180 statt 60 (EM1024).  Die EM256-Swapliste kann *gerechnet* bis 61 Luecken haben; ueber 32 geht Swap-Platz bis zum
+  naechsten Start verloren.
+* Volle Speicher- oder Swapliste: Warnung und Verlust der kleinsten Luecke statt `panic("map overflow")`; das V7-Ueberschreiben des Elements hinter der Liste entfaellt damit.
+* Kernel `plus-p10` (sha256 `f3f72a7c...`) und `plus-m12-em1024` (`e0881fd0...`).  Test: `tests/test_plus_c6.py`.
+
+## Grosse V7-Programme und Handbuch (Plan 71 E2, 2026-12-29)
+
+* Abweichungen vom V7-Text stehen in den Quellen als `Differs from V7`: `awk` mit kleineren Scannertabellen und Umgehung zweier `c1`-Fehler, `spell` mit byteweise getauschten
+  Hashlisten (PDP-11 -> Z8000), `structure` und `lint1` getrennt gebunden (E811).
+* E811-Programme liegen unter `/m1/bin` und `/m1/lib`; die Skripte `spell`, `lint` und `struct` zeigen dorthin.
+* `man` zeigt vorgesetzte Seiten mit `more`, einem eigenen Programm (V7 hat keinen Pager).

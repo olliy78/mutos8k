@@ -1,0 +1,24 @@
+--- ignore file: the, a
+.xx "" "a lazy" "dog" ""
+.xx "" "the quick" "fox" ""
+.xx "" "a" "lazy dog" ""
+.xx "" "the" "quick fox" ""
+--- only file: fox, lazy; output file
+.xx "" "the quick" "fox" ""
+.xx "" "a" "lazy dog" ""
+--- -f folds case in the sort
+.xx "" "beta" "Alpha" ""
+.xx "" "" "beta Alpha" ""
+--- without -f capitals first
+.xx "" "beta" "Alpha" ""
+.xx "" "" "beta Alpha" ""
+--- -r: the first word is a reference
+.xx "" "" "apple" "" r1
+--- default ignore file /usr/lib/eign (contains the, a, of)
+.xx "" "the" "price of a zebra" ""
+.xx "" "the price of a" "zebra" ""
+--- -w 20: every field at most 9 characters, truncation marked with /
+7
+7
+--- error: no data file
+rc=1

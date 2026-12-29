@@ -1,0 +1,1 @@
+restor.c: t prints the dates; x writes the named files as files named by inode; r rebuilds the files on an existing file system (superblock, inodes, free list), which fsck accepts; a second dump of it lists the same files.

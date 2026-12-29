@@ -1,0 +1,1 @@
+units.c with the V7 table: factors computed on the host from the table's definitions (inch 2.54 cm, gallon 231 in3, horsepower 550 ft-lb-g/sec with lb 0.45359237 kg and g 9.80665 m/sec2); format %e of V7.

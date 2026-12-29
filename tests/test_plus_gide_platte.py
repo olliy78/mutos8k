@@ -288,8 +288,8 @@ def test_alle_bloecke(tmp_path, monkeypatch):
 
 @gast
 def test_mkfs_und_neustart(tmp_path):
-    """The kernel has 5 mount slots (NMOUNT) and / and the floppies on /tmp, /usr, /mnt take four: a second hard disk unit is
-    mounted after `umount /dev/rk1` (/usr).  There is no cp on the root disk: files are copied with cat."""
+    """Two hard disk units beside the floppies.  A second unit is mounted after `umount /dev/rk1` (/usr): kernels before plan 71 C6
+    had 5 mount slots only.  There is no cp on the root disk: files are copied with cat."""
     _need()
     _kern()
     arbeit = str(tmp_path)

@@ -415,13 +415,14 @@ def test_disketten_dazu(tmp_path, programme):
     lf = Lauf()
     lf.mehrbenutzer()
     lf.schritt(*["/etc/mount /dev/rk%d /mnt/rk%d >>/tmp/r/mnt 2>&1" % (k, k) for k in range(4)])
-    # NMOUNT = 5: root, /usr2 and three floppies; the fourth is refused until /usr2 is unmounted
-    lf.schritt("/etc/umount /dev/rk5 >/tmp/r/um5 2>&1", "/etc/mount /dev/rk3 /mnt/rk3 >>/tmp/r/mnt2 2>&1")
+    # plan 71 C6, NMOUNT 10: root, /usr2 and the four floppies are mounted at the same time (5 slots before refused the fourth)
+    lf.schritt("/etc/umount /dev/rk5 >/tmp/r/um5 2>&1")
     lf.schritt(*["cat /mnt/rk%d/wer >>/tmp/r/wer 2>&1\ncp /mnt/rk%d/wer /mnt/rk%d/neu 2>>/tmp/r/wer" % (k, k, k) for k in range(4)])
     lf.schritt("/etc/mount >/tmp/r/mt 2>&1", *["/etc/umount /dev/rk%d >>/tmp/r/um 2>&1" % k for k in range(4)])
     vor = ["mount %s %s" % (lw, img) for lw, img in zip("ABCD", bilder)]
     log, schirm, fs, bild = lf.starten(arbeit, programme, vor=vor)
-    print("mnt: %s mnt2: %s mount: %s" % (ergebnis(fs, "mnt"), ergebnis(fs, "mnt2"), ergebnis(fs, "mt")))
+    print("mnt: %s mount: %s" % (ergebnis(fs, "mnt"), ergebnis(fs, "mt")))
+    assert not ergebnis(fs, "mnt").strip(), ergebnis(fs, "mnt")
     assert ergebnis(fs, "wer") == "".join("disk %s\n" % lw for lw in "ABCD"), ergebnis(fs, "wer")
     assert not ergebnis(fs, "um").strip(), ergebnis(fs, "um")
     for k, img in enumerate(bilder):

@@ -78,6 +78,45 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:30` | `malloc` | ja | `panic("Cannot get %d bytes")` (Plan 68 M5) |
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:42` | `realloc` | ja | `panic("Cannot reallocate %d bytes")` (Plan 68 M5) |
 | erg/col | `mutos-plus/userspace/ergaenzung/col/col.c:215` | `malloc` | ja | `col: no storage`, `exit(2)` |
+| erg/cron | `mutos-plus/userspace/ergaenzung/cron/cron.c:147` | `realloc` | nein | V7-Text: NULL wird als Puffer fuer die crontab benutzt (Schreiben ueber Adresse 0); erst bei erschoepftem Datenraum |
+| erg/cron | `mutos-plus/userspace/ergaenzung/cron/cron.c:149` | `malloc` | nein | wie oben |
+| erg/cron | `mutos-plus/userspace/ergaenzung/cron/cron.c:159` | `realloc` | nein | wie oben, beim Vergroessern der Liste |
+| erg/ptx | `mutos-plus/userspace/ergaenzung/ptx/ptx.c:34` | `calloc` | nein (Deklaration) | kein Aufruf |
+| erg/ptx | `mutos-plus/userspace/ergaenzung/ptx/ptx.c:193` | `calloc` | ja | `diag("Out of memory space")` |
+| erg/quiz | `mutos-plus/userspace/ergaenzung/quiz/quiz.c:294` | `malloc` | nein | V7-Text: NULL wird als Zeilenpuffer benutzt; 10 kleine Stuecke beim Start |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/b.c:275` | `malloc` | ja | `overflo()` |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/b.c:473` | `malloc` | ja | `overflo()` |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/freeze.c:28` | `brk` | nein | nur beim Laden eines eingefrorenen Programms; das folgende `read` scheitert dann |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/freeze.c:5` | `sbrk` | nein (`sbrk(0)`) | fragt nur den Break ab |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/parse.c:7` | `malloc` | ja | `error(FATAL)` |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/run.c:323` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/run.c:533` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/tran.c:222` | `malloc` | ja | `error(FATAL)` |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/tran.c:239` | `malloc` | nein (Testausgabe) | nur mit `#define malloc`, wird nicht uebersetzt |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/tran.c:44` | `malloc` | ja | `error(FATAL)` |
+| erg/awk | `mutos-plus/userspace/ergaenzung/awk/tran.c:87` | `malloc` | ja | `error(FATAL)` |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/beauty.c:123` | `malloc` | ja | `error()` |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/beauty.y:304` | `malloc` | ja | `error()` |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/lextab.c:181` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/lextab.c:296` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/lextab.c:59` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/tree.c:12` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/tree.c:16` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/tree.c:75` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/tree.c:89` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/beautify | `mutos-plus/userspace/ergaenzung/beautify/tree.c:95` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/neqn | `mutos-plus/userspace/ergaenzung/neqn/lex.c:192` | `malloc` | ja | `error(FATAL)` |
+| erg/neqn | `mutos-plus/userspace/ergaenzung/neqn/lookup.c:199` | `malloc` | ja | `error(FATAL)` |
+| erg/ratfor | `mutos-plus/userspace/ergaenzung/ratfor/r1.c:184` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/ratfor | `mutos-plus/userspace/ergaenzung/ratfor/r1.c:237` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/ratfor | `mutos-plus/userspace/ergaenzung/ratfor/rlook.c:46` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/ratfor | `mutos-plus/userspace/ergaenzung/ratfor/rlook.c:64` | `malloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
+| erg/spell | `mutos-plus/userspace/ergaenzung/spell/spell.h:52` | `calloc` | ja | gibt 0 zurueck |
+| erg/structure | `mutos-plus/userspace/ergaenzung/structure/0.alloc.c:17` | `malloc` | ja | Meldung `alloc out of space` |
+| erg/structure | `mutos-plus/userspace/ergaenzung/structure/0.alloc.c:93` | `malloc` | ja | `error()` |
+| erg/structure | `mutos-plus/userspace/ergaenzung/structure/0.parts.c:107` | `realloc` | nein | V7-Text: danach `free(graph)` des alten Zeigers, obwohl `realloc` ihn schon freigibt |
+| erg/tbl | `mutos-plus/userspace/ergaenzung/tbl/tb.c:46` | `calloc` | ja | `error("no space for characters")` |
+| erg/tbl | `mutos-plus/userspace/ergaenzung/tbl/tb.c:63` | `calloc` | nein | V7-Text: NULL wird benutzt; erst bei erschoepftem Datenraum |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc2.c:319` | `malloc` | nein | `dummy = malloc(1)`: Reserve, die vor Fehlerbehandlung freigegeben wird; NULL harmlos |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc3.c:439` | `malloc` | ja | `garbage()` und zweiter Versuch |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc3.c:442` | `malloc` | ja | `ospace("salloc")`: `out of space`, Zaehler, `abort()` (Kernabbild, Exit != 0) |

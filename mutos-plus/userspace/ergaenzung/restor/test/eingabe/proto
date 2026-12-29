@@ -1,0 +1,10 @@
+/dev/null
+200 32
+d--755 0 1
+lost+found d--755 0 1
+$
+dir d--755 0 1
+a ---644 0 1 /tmp/a.txt
+$
+b ---644 0 1 /tmp/b.txt
+$

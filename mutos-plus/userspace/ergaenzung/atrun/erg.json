@@ -1,0 +1,19 @@
+{
+ "header": [
+  "sys/dir.h"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/atrun.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "mkdir",
+  "mv",
+  "cp",
+  "sleep",
+  "chown",
+  "rm",
+  "chmod"
+ ],
+ "hdtest": true
+}

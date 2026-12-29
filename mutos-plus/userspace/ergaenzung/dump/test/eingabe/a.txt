@@ -1,0 +1,3 @@
+line 000 of file a
+line 001 of file a
+line 002 of file a

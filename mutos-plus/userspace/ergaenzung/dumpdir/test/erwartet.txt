@@ -1,0 +1,17 @@
+--- listing
+Dump   date: X
+Dumped from: X
+    2	/.
+    2	/..
+    3	/lost+found/.
+    2	/lost+found/..
+    4	/dir/.
+    2	/dir/..
+    5	/dir/a
+    6	/b
+--- not a dump
+Tape is not a dump tape
+rc=1
+--- no file
+nofile: cannot open tape
+rc=1

@@ -30,7 +30,7 @@ import basis  # noqa: E402
 G, gast_as, gastlauf = basis.G, basis.gast_as, basis.gastlauf
 PLUS = pfade.ort("kernel", "plus")
 KORPUS = os.path.join(G.WURZEL, "tests", "data", "hostc2", "kernel_plus.tar.gz")
-DISKS = 3
+DISKS = 4        # plan 71 C6: with 3 the sources left no room for the last .s file (trap.s0 came out empty, "no space")
 
 
 def module_flags():

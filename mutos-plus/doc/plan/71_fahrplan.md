@@ -34,17 +34,23 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | H1 | Plan 72: `m8krun`, MUTOS-Programme auf dem Host (Inhaber 2026-12-28) | Plan 72 §3 | **erledigt 2026-12-28** (`tools/m8krun/README.md`, `test_plus_m8krun.py`, Zweig `plan72-m8krun`) |
 | H2 | Plan 72: Host-Bau in `gastbau.py`, Test- und Gegenprobenkernel daraus | Plan 72 §3; bytegleich zum Gastbau | **erledigt 2026-12-29** (Plan 72 §5; nicht jede `--var` im Gast gegengebaut) |
 | H3 | Plan 72: Anwenderprogramme auf dem Host bauen | Plan 72 §3 | **erledigt 2026-12-29** (Plan 72 §6) |
-| C6 | Plan 70 P4, verkleinert (Inhaber 2026-12-27): `NPROC` bleibt 50, `MAXUPRC` 15 -> `NPROC` (beide Kernel, keine eigene Grenze je Benutzer; der letzte Platz bleibt root); `NMOUNT` 5 -> 10 (beide Kernel; Inhaber: 8 Einheiten); Speicher- und Swapliste nach der Obergrenze bemessen (EM256 `MAPSIZ` 16 -> 32 fuer beide, EM1024 `SMAPSIZ` 60 -> 180) und in `mfree` statt `panic("map overflow")` warnen und die kleinste Luecke verwerfen; sonst nur die Tabellen vergroessern, die unter Last zuerst voll sind | ein Benutzer ohne uid 0 fuellt die Tabelle bis auf den letzten Platz, dann `EAGAIN`; root kann noch `kill` starten; kuenstlich volle Liste: Warnung statt `panic` (rot mit dem alten Kernel) | in Arbeit (Zweig `plan71-c6`, neben H2) |
-| C7 | Plan 70 P5: dynamischer Cache; ist er zu klein oder trifft er zu selten, legt der Kernel keine neuen Bloecke ab (C5 auf 1 MB: L1 +1,2 %, L2 +1,5 %; *geschaetzt* lohnt er ab rund 25 % Treffern) | Speicherdruck: Cache gibt Seiten zurueck; auf 1 MB keine der Lasten L1 bis L5 messbar langsamer als ohne Cache | offen |
+| C6 | Plan 70 P4, verkleinert (Inhaber 2026-12-27): `NPROC` bleibt 50, `MAXUPRC` 15 -> `NPROC` (beide Kernel, keine eigene Grenze je Benutzer; der letzte Platz bleibt root); `NMOUNT` 5 -> 10 (beide Kernel; Inhaber: 8 Einheiten); Speicher- und Swapliste nach der Obergrenze bemessen (EM256 `MAPSIZ` 16 -> 32 fuer beide, EM1024 `SMAPSIZ` 60 -> 180) und in `mfree` statt `panic("map overflow")` warnen und die kleinste Luecke verwerfen; sonst nur die Tabellen vergroessern, die unter Last zuerst voll sind | ein Benutzer ohne uid 0 fuellt die Tabelle bis auf den letzten Platz, dann `EAGAIN`; root kann noch `kill` starten; kuenstlich volle Liste: Warnung statt `panic` (rot mit dem alten Kernel) | **erledigt 2026-12-29** (`em1024.md` §28, `test_plus_c6.py`, Kernel `plus-p10`, `plus-m12-em1024`) |
+| C7 | Plan 70 P5: dynamischer Cache; ist er zu klein oder trifft er zu selten, legt der Kernel keine neuen Bloecke ab (C5 auf 1 MB: L1 +1,2 %, L2 +1,5 %; *geschaetzt* lohnt er ab rund 25 % Treffern) | Speicherdruck: Cache gibt Seiten zurueck; auf 1 MB keine der Lasten L1 bis L5 messbar langsamer als ohne Cache | in Arbeit (Zweig `plan71-c7`) |
 | C8 | Plan 70 P6/P7: EMTEST, Abnahme | Plan 70 §4 | offen |
 | D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | offen |
 | D2 | EM1024: Pufferzahl beim Start bemessen (Inhaber 2026-12-28), nach C7 und D: der Kernel legt so viele V7-Puffer an, wie unter `etext` in Segment 0 noch passen (`NBUF` wird Variable, Untergrenze 48; je Puffer 536 B, *geschaetzt* rund 13 mehr); Tabellen fuer C6 und D gehen vor | `ce_nbuf` = gerechnete Zahl, `fsck` nach Last, Messung gegen 48 Puffer; ohne messbaren Gewinn entfaellt es | offen |
-| E | Plan 56 Reste, Plan 55 | dort | offen |
+| E | Plan 56 Reste, Plan 55, `sbrk` ab 32 KB mit Neubinden | dort | **E1 erledigt 2026-12-29** (20 kleine Programme, Plan 56 §4, Diskette v7erg7; `accton`/`sa`, `dmesg`, `bas` entfallen); in Arbeit: E2 grosse Programme und `man` (Zweig `plan71-e2`), neben C6; E3 `sbrk` und Neubinden erst nach D |
 
 Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
 
 ## 4. Offene Befunde
 
+* **`c1` (E2, 2026-12-29):** nach einer float-nach-int-Umwandlung weiter oben in der Datei falsches Register: `ld r4,r2; pop r2,@SP; exts rr2` statt `ld r3,r2`.  Trifft auch
+  `p += strlen(p)` und `x.fp = popen()`; Beispiel (`f1() { int m; m = gf(1); }  f2() { float u; int t; if (t == 1) u = (float) strlen(gs(t)); else u = 2.0; gf(u); }`).
+  Ausserdem `extern int x; char *p = "In"; int x;` -> "syntax error" in `as`.  Beide **vor dem Neubinden in E3** beheben, betroffene Programme im Codevergleich suchen.
+* **`c2` (E2):** Endlosschleife bei einem Initialisierer mit 777 Eintraegen (776 gehen); eine zerstoerte `switch`-Tabelle in `tbl/tu.c` (umgangen: ohne `-O`; nicht eingegrenzt).
+* **`nroff` auf der EM1024 (E2):** SIGSEGV bei Seiten ueber ein Blatt (Lesen bei D7F5H, pc 6318H, auch unter `m8krun` ohne `--em256`); auf der EM256 unauffaellig.  Nicht behoben.
+* **`cc -p` bindet nicht (E2):** `mcount.o` und `mcrt0.o` definieren beide `countbas`; in E3 beheben.
 * **`sbrk` ab 32 KB am Stueck** (2026-12-28): das Argument ist `int`; seit Plan 53 B2a liefert `sbrk(n)` mit n >= 32768 bei kleinem Break `ENOMEM` statt zu wachsen, seit A3 in der ausgelieferten `libc.a`.
   *Gemessen* an `test_plus_m4c.py` (Arbeitsprogramme mit 52 KB hingen; Testprogramm fordert jetzt in zwei Schritten).  Betroffen sein koennen `malloc` ab 32 KB und `fsck` (nimmt dann weniger Speicher; *nicht gemessen*).
   Vorschlag: ohne Uebertrag als Wachstum werten, denn unter 0 schrumpfen ist nie gueltig; braucht neues Binden, daher in E.

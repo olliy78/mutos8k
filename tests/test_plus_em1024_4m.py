@@ -79,12 +79,12 @@ def test_seitennummer_10_bit():
 
 def test_tabellen_in_der_luecke():
     u = dict((n, (a, g)) for n, a, g in seg0karte.unten("em1024"))
-    assert u["_proc"] == (0x8568, 50 * 36) and u["_coremap"] == (0x8C70, 181 * 4) and u["_swapmap"] == (0x8F44, 61 * 4)
+    assert u["_proc"] == (0x8568, 50 * 36) and u["_coremap"] == (0x8C70, 181 * 4) and u["_swapmap"] == (0x8F44, 181 * 4) and u["_mount"] == (0x9218, 10 * 6)
     # a free list has at most one hole more than allocations: 3 pieces per process, the texts, a piece being moved
     n = seg0karte.param
     assert n("CMAPSIZ", "em1024") >= 3 * n("NPROC", "em1024") + n("NTEXT", "em1024") + 2
     bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
-    assert not re.search(r"(?m)^G\t(_proc|_coremap|_swapmap)\t", bss)
+    assert not re.search(r"(?m)^G\t(_proc|_coremap|_swapmap|_mount)\t", bss)
 
 
 # ---------------------------------------------------------------------------------------------------------------- guest

@@ -58,6 +58,16 @@ Spiele (A6) zurueckgestellt: ihre Daten liegen unter festen Pfaden (`/usr/games/
 
 Disketten: die neuen Programme liegen auf `v7erg3` (`tools/disks/bauangaben_v7erg3.yaml`, 18 Programme).
 
+**Plan 71 E1 (2026-12-29):** Rest von A2, A3, A4, A6 und A7 gebaut: `random` `ptx` `calendar` `cron` `at` `atrun` `mail` `ac` `units` `arithmetic`
+`backgammon` `fish` `fortune` `hangman` `quiz` `wump` `words` `dump` `dumpdir` `restor`; auf der Plattenwurzel (`bau_wurzel_platte.liefern_e1`) und der
+Diskette v7erg7.  Entfallen: `accton`/`sa` (`acct` ist im Kernel `nosys`), `dmesg` (der Ring `conlog` mit 128 Byte steht nicht in der Export-Tabelle),
+`bas` (V7 liefert nur PDP-11-Assembler).  Gastpruefung aller 20 auf EM256 und EM1024.  Nicht geprueft: `cron` ueber Stunden, `ac` mit echten Anmeldungen,
+`dump`/`restor` ueber mehrere Baender, v7erg7 im Gast eingehaengt.
+
+**Plan 71 E2 (2026-12-29), A5:** `awk` (Addenda), `tbl`, `neqn`, `prep`, `ratfor`, `struct`, `spell`, `lint`, `prof`; dazu `man` (Plan 55) und `more` (eigenes
+Programm).  Nur auf der Plattenwurzel.  `awk`, `structure`, `spell*` und `lint*` sind E811 und gehoeren zur EM1024-Ergaenzung (`/m1`); auf der EM256 fehlen sie.  `prof` zeigt keine
+Aufrufzahlen (`cc -p` bindet nicht).  Nicht geprueft: `lint` an grossen Quellen, `tbl` mit `T{ T}` gegen eine unabhaengige Referenz.
+
 ## 5. Offene Fragen
 
 *Entscheidung 2026-12-18:* (1) Spoolverzeichnis kommt mit Plan 51 auf die Platte; (2) `/etc/checklist` = Wurzel und Dateneinheiten; (3) Messfrage, vor A3 im Kernel nachsehen.

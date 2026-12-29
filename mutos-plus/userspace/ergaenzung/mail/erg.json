@@ -1,0 +1,16 @@
+{
+ "header": [
+  "utmp.h",
+  "setjmp.h",
+  "whoami.h"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/mail.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "mkdir",
+  "chown",
+  "rm"
+ ]
+}

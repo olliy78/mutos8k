@@ -1,0 +1,13 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/units.c",
+ "werkzeuge": [
+  "echo",
+  "sed"
+ ],
+ "lib": [
+  "units"
+ ],
+ "hdtest": true
+}

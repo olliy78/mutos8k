@@ -1,0 +1,29 @@
+--- conversions, conformability, unknown unit, end of input
+(counts)
+
+you have: you want: 	* 2.540000e+00
+	/ 3.937008e-01
+you have: you want: 	* 1.609344e+00
+	/ 6.213712e-01
+you have: you want: 	* 3.048000e+00
+	/ 3.280840e-01
+you have: you want: 	* 3.600000e+03
+	/ 2.777778e-04
+you have: you want: 	* 3.785412e+00
+	/ 2.641721e-01
+you have: you want: 	* 1.905000e+01
+	/ 5.249344e-02
+you have: you want: 	* 6.213712e-01
+	/ 1.609344e+00
+you have: you want: 	* 7.456999e+02
+	/ 1.341022e-03
+you have: you want: conformability
+	3.048000e-01 m
+	1.000000e+00 sec
+you have: cannot recognize zorg
+you have: you want: 	* 1.000000e+00
+	/ 1.000000e+00
+you have: 
+--- no table
+no table
+rc=1
