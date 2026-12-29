@@ -89,10 +89,10 @@ def binaer_symbole(daten):
 # ---------------------------------------------------------------- guest part
 def gast_stub_objekt(arbeit):
     """Assemble userspace/libc/ffltpr.s and fltpr.s with the guest `as -u` (the command line of basisbau.py libc) -> (ffltpr.o, fltpr.o, err text)."""
-    import gast_as
+    import uspace as U
     q = {n + ".s": open(pfade.ort("userspace", "libc", n + ".s"), "rb").read() for n in ("ffltpr", "fltpr")}
     bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in ("ffltpr", "fltpr")]
-    r = gast_as.gast_befehle(os.path.join(arbeit, "gast_as"), q, bef, ["ffltpr.o", "ffltpr.err", "fltpr.o", "fltpr.err"], frist=6_000_000_000)
+    r = U.befehle_lauf(os.path.join(arbeit, "gast_as"), q, bef, ["ffltpr.o", "ffltpr.err", "fltpr.o", "fltpr.err"], frist=6_000_000_000)
     err = ((r.get("ffltpr.err") or b"") + (r.get("fltpr.err") or b"")).decode("latin-1").strip()
     return r.get("ffltpr.o"), r.get("fltpr.o"), err
 

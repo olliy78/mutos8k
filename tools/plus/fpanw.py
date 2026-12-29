@@ -101,6 +101,24 @@ def cmd_programme(arbeit):
     return gastbau._cmd_programme(arbeit, ("ps", "pstat"))
 
 
+def bauen(arbeit, quellen, befehle, rueck, c1=C1_FLTUSED, libc=LIBC_FFLTPR, frist=3_000_000_000, ausgabe=None):
+    """gast() for pure compile sessions (plan 72 H3): the same usr disk copy and commands, under m8krun when uspace.host_weg();
+    else gast(), so a caller that has replaced gast() (libcbau: the build kernel) keeps its choice."""
+    import gast_as
+    import uspace as U
+    if not U.host_weg():
+        return gast(arbeit, quellen, befehle, rueck, c1=c1, libc=libc, frist=frist, ausgabe=ausgabe)
+    arbeit = os.path.abspath(arbeit)
+    os.makedirs(arbeit, exist_ok=True)
+    usr = usr_bild(arbeit, c1, libc)
+    orig = gast_as.disk
+    gast_as.disk = lambda n: usr if n == gast_as.PLATTEN["usr.hfe"] else orig(n)
+    try:
+        return U.befehle_lauf(arbeit, quellen, befehle, rueck, ausgabe=ausgabe)
+    finally:
+        gast_as.disk = orig
+
+
 # ------------------------------------------------------------------ host models of the V7 library (the expected values of the guest tests)
 # The MUTOS libc.a was built from the V7 sources (original/unix-v7/usr/src/libc: gen/ecvt.c, stdio/gcvt.c, gen/atof.c, stdio/fltpr.s).  The functions below repeat
 # them with Python floats (IEEE double, same operations, same order), so that a guest result can be compared EXACTLY; the difference between this model and the

@@ -1,6 +1,6 @@
 """Framework for the V7 additions (plan 45 section 7, doc/userspace/erg_e0.md).
 
-  python3 -I tools/userspace/erg.py bau   NAME [--parallel N]   # guest build cc -O -s -> work/bau/NAME.bin
+  python3 -I tools/userspace/erg.py bau   NAME [--parallel N]   # cc -O -s -> work/bau/NAME.bin (plan 72 H3: MUTOS-plus on the host under m8krun, --host; MUTOS_GASTBAU=1: in the guest)
   python3 -I tools/userspace/erg.py bau   NAME... --hd        # MUTOS_SYSTEM=plus: one session on the hard disk (plan 67 H4)
   python3 -I tools/userspace/erg.py test  NAME                  # (build if needed), run test/befehle.sh in the guest, compare
   python3 -I tools/userspace/erg.py alles NAME...               # bau + test per program, result line B/T/N
@@ -285,7 +285,6 @@ def werkzeuge(name):
 def libl_bauen(neu=False):
     """Build /v7/lib/libl.a in the guest: cc -c of the V7 lex/lib sources, ar r, ranlib (both from the cmd disk /
     ergaenzung build).  Result userspace/ergaenzung/lex/work/libl/libl.a (cached)."""
-    import gast_as
     import shutil
     ziel = pfad("lex", "work", "libl", "libl.a")
     soll = libl_hash()
@@ -307,8 +306,8 @@ def libl_bauen(neu=False):
     objs = " ".join(f[:-2] + ".o" for f in LIBL_QUELLEN)
     befehle.append("cd /tmp;PATH=/v7/bin:/bin:/usr/bin;export PATH;ar r libl.a %s >/tmp/ar.err 2>&1;ranlib libl.a >/tmp/rl.err 2>&1;cd /v7" % objs)
     rueck = ["libl.a", "ar.err", "rl.err"] + ["cc_%d.err" % i for i in range(len(LIBL_QUELLEN))]
-    r = gast_as.gast_befehle(pfad("lex", "work", "libl"), q, befehle, rueck, frist=FRIST, ausgabe={},
-                             ausfuehrbar=("bin/ar", "bin/ranlib"), mnt=MNT)
+    r = U.befehle_lauf(pfad("lex", "work", "libl"), q, befehle, rueck, frist=FRIST, ausgabe={},
+                       ausfuehrbar=("bin/ar", "bin/ranlib"), mnt=MNT)
     for k in rueck[1:]:
         if (r.get(k) or b"").strip():
             print("libl.a %s: %s" % (k, r[k].decode("latin-1").strip()))
@@ -488,7 +487,10 @@ def main(argv=None):
     ap.add_argument("--alle", action="store_true", help="ablegen/stand: all program folders")
     ap.add_argument("--hd", action="store_true",
                     help="bau/alles (MUTOS_SYSTEM=plus only): build all named programs in one session on the GIDE hard disk (default: floppies)")
+    ap.add_argument("--host", action="store_true",
+                    help="build under m8krun on the host (the default for MUTOS-plus; MUTOS_GASTBAU=1 forces the guest); tests run in the guest")
     a = ap.parse_args(argv)
+    U.HOST_ERZWUNGEN = a.host
     if a.hd and a.cmd not in ("bau", "alles"):
         ap.error("--hd goes with bau and alles only")
     namen = programme() if a.alle or (a.cmd == "stand" and not a.namen) else a.namen

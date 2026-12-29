@@ -26,6 +26,7 @@ import basisbau  # noqa: E402
 import erg  # noqa: E402
 import hdrun  # noqa: E402
 import pipeline as P  # noqa: E402
+import uspace as U  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 AUS = os.path.join(WURZEL, "mutos-plus", "arbeit", "e810")
@@ -148,9 +149,9 @@ def sitzung(gruppe, aus, arbeit, c2):
         rueck.append(log)
         plan.append((name, key, alt, namen))
     ausg = {}
-    erg_ = hdrun.lauf(os.path.join(arbeit, "-".join(gruppe)), dateien, befehle, rueck, ausfuehrbar=("usr/lib/c2",),
-                      programme=False, ausgabe=ausg)
-    os.remove(ausg["bild"])
+    erg_ = U.platte_lauf(os.path.join(arbeit, "-".join(gruppe)), dateien, befehle, rueck, ausfuehrbar=("usr/lib/c2",), ausgabe=ausg)
+    if ausg["bild"]:
+        os.remove(ausg["bild"])
     print("session %s: %d s wall clock, %d s machine" % ("+".join(gruppe), ausg["dauer"], ausg["takte"] / hdrun.HZ), flush=True)
     r = {}
     for name, key, alt, namen in plan:

@@ -9,6 +9,7 @@ The sources are the files of gastbau.platten_dateien() (the same as on the hard 
 made from the shipped root, cmd and usr disks.  The tools run with the memory model of the EM256 (--em256), as they do on the
 checked build kernel of the guest build.  Exit 77 without the emulator project."""
 import argparse
+import atexit
 import hashlib
 import os
 import re
@@ -16,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -50,9 +52,9 @@ def schreiben(pfad, inhalt, mode, mtime=None):
         os.utime(pfad, (mtime, mtime))
 
 
-def wurzel(ziel):
-    """Make `ziel` a guest root: the files of the shipped root, cmd and usr disks (usr below usr/).  -> ziel.  The tree is
-    built once; an existing one is kept."""
+def wurzel(ziel, platten=None):
+    """Make `ziel` a guest root: the files of the disk images `platten` [(name, image)], default the shipped root, cmd and usr
+    disks (usr below usr/).  -> ziel.  The tree is built once; an existing one is kept."""
     fertig = os.path.join(ziel, ".fertig")
     if os.path.isfile(fertig):
         return ziel
@@ -64,9 +66,9 @@ def wurzel(ziel):
     for d in ("bin", "dev", "etc", "tmp", "usr/tmp", "usr/bin", "usr/lib", "mnt"):
         os.makedirs(os.path.join(neu, d), exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for name in PLATTEN:
+        for name, abbild in platten or [(n, emu.mutos_disk("a5120_mutos8000_%s_mfm.hfe" % n)) for n in PLATTEN]:
             kopie = os.path.join(tmp, name + ".hfe")
-            shutil.copyfile(emu.mutos_disk("a5120_mutos8000_%s_mfm.hfe" % name), kopie)
+            shutil.copyfile(abbild, kopie)
             praefix = "usr/" if name == "usr" else ""
             for pfad, (f, inhalt) in sorted(WW.baum(kopie, os.path.join(tmp, name)).items()):
                 if pfad == ".":
@@ -105,10 +107,13 @@ def plattenabbilder():
     return [emu.mutos_disk("a5120_mutos8000_%s_mfm.hfe" % n) for n in PLATTEN]
 
 
-def wurzel_vorlage():
-    """the guest root of the present disk images, extracted once into the store (keyed by the images and the extraction code)"""
+def wurzel_vorlage(platten=None):
+    """the guest root of the present disk images (or of `platten`, as wurzel()), extracted once into the store (keyed by the
+    images and the extraction code)"""
     h = hashlib.sha256()
-    for p in plattenabbilder() + [os.path.abspath(__file__), os.path.join(TOOLS, "disks", "bau_wurzel_wega.py")]:
+    if platten:
+        h.update(" ".join(n for n, _ in platten).encode("ascii"))
+    for p in ([p for _, p in platten] if platten else plattenabbilder()) + [os.path.abspath(__file__), os.path.join(TOOLS, "disks", "bau_wurzel_wega.py")]:
         h.update(_datei_summe(p).encode("ascii"))
     d = os.path.join(kernelablage.ordner(), "wurzel-" + h.hexdigest()[:16])
     pruef = d + ".summe"
@@ -123,7 +128,7 @@ def wurzel_vorlage():
             if not gut:
                 shutil.rmtree(d, ignore_errors=True)
         if not os.path.isdir(d):
-            wurzel(d)
+            wurzel(d, platten)
             with open(pruef, "w") as f:
                 f.write(_baum_summe(d))
     return d
@@ -203,7 +208,69 @@ def liefern(root):
     bau_wurzel_platte.liefern(Ordner())
 
 
-def programme(arbeit, dateien, befehle, rueck):
+_EIGENE = {}            # checksum of replaced disk images -> guest root in a folder of this process
+_EIGENE_SPERRE = threading.Lock()
+
+
+def _vorlage_diskette():
+    """the guest root of the floppy way: root and usr disk as gast_as.disk() sees them, so a replaced disk (xcc_usr,
+    usr_mit_c2, MUTOS_USR_DISK ...) gives the same tools on the host as in the guest.  Shipped disks: kept in the store;
+    replaced ones: extracted for this process only (their images differ from run to run)."""
+    import gast_as
+    namen = (("root", "a5120_mutos8000_root_mfm.hfe"), ("usr", "a5120_mutos8000_usr_mfm.hfe"))
+    platten = [(n, gast_as.disk(f)) for n, f in namen]
+    if all(os.path.abspath(p) == os.path.abspath(str(emu.mutos_disk(f))) for (_, p), (_, f) in zip(platten, namen)):
+        return wurzel_vorlage(platten)
+    key = "".join(_datei_summe(p) for _, p in platten)
+    with _EIGENE_SPERRE:
+        if key not in _EIGENE:
+            d = tempfile.mkdtemp(prefix="hostbau-root-")
+            atexit.register(shutil.rmtree, d, True)
+            _EIGENE[key] = wurzel(os.path.join(d, "root"), platten)
+        return _EIGENE[key]
+
+
+def diskette(arbeit, quellen, befehle, rueck, ausfuehrbar=(), mnt="/mnt", ausgabe=None):
+    """Host counterpart of gast_as.gast_befehle() for builds: `quellen` {name: bytes|str} in `mnt`, the commands run one after
+    the other in one shell with the current directory `mnt` and an empty /tmp; the status of a command is not looked at (as
+    in the floppy session) -> {name of rueck (in /tmp): bytes|None}.  A shell that does not reach the end raises Fehler."""
+    arbeit = os.path.abspath(arbeit)
+    os.makedirs(arbeit, exist_ok=True)
+    m8krun.programm()
+    t0 = time.time()
+    r = os.path.join(arbeit, "root")
+    shutil.rmtree(r, ignore_errors=True)
+    shutil.copytree(_vorlage_diskette(), r)
+    shutil.rmtree(os.path.join(r, "tmp"), ignore_errors=True)
+    for d in ("tmp", "h", mnt.lstrip("/")):
+        os.makedirs(os.path.join(r, d), exist_ok=True)
+    for p, t in quellen.items():
+        schreiben(os.path.join(r, mnt.lstrip("/"), p), t if isinstance(t, bytes) else t.encode("latin-1"),
+                  0o755 if p in ausfuehrbar else 0o644, 536457600)
+    zeilen = ["PATH=/bin:/usr/bin:.", "export PATH", "cd " + mnt] + list(befehle) + [">/h/ok"]
+    schreiben(os.path.join(r, "h", "run"), ("\n".join(zeilen) + "\n").encode("latin-1"), 0o644)
+    aus = lauf(r, ["/bin/sh", "/h/run"], os.path.join(r, mnt.lstrip("/")), zeit=536457600, optionen=("--host-tmp",))
+    log = os.path.join(arbeit, "lauf.log")
+    with open(log, "w", encoding="latin-1") as f:
+        f.write(aus)
+    if not os.path.isfile(os.path.join(r, "h", "ok")):
+        raise Fehler("guest script did not finish under m8krun\n" + aus[-3000:])
+    erg = {n: _holen(os.path.join(r, "tmp", n)) for n in rueck}
+    if ausgabe is not None:
+        ausgabe.update(dauer=time.time() - t0, log=log)
+    shutil.rmtree(r, ignore_errors=True)
+    return erg
+
+
+def _holen(p):
+    try:
+        with open(p, "rb") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def programme(arbeit, dateien, befehle, rueck, ausfuehrbar=()):
     """Run shell commands of the guest under m8krun, in place of hdrun.lauf() for builds of test programs.  dateien: {guest
     path without leading "/": bytes|str}; befehle: run one after the other in one shell, starting in /tmp; rueck: names to fetch from /tmp ->
     {name: bytes|None}.  The first command that fails raises Fehler, with the *.log files fetched."""
@@ -214,16 +281,13 @@ def programme(arbeit, dateien, befehle, rueck):
     m8krun.programm()
     shutil.copytree(wurzel_vorlage(), r)
     for p, t in dateien.items():
-        schreiben(os.path.join(r, p), t if isinstance(t, bytes) else t.encode("latin-1"), 0o644, 536457600)
+        schreiben(os.path.join(r, p), t if isinstance(t, bytes) else t.encode("latin-1"),
+                  0o755 if p in ausfuehrbar else 0o644, 536457600)
     liefern(r)
     tmp = os.path.join(r, "tmp")
 
     def holen(n):
-        try:
-            with open(os.path.join(tmp, n), "rb") as f:
-                return f.read()
-        except OSError:
-            return None
+        return _holen(os.path.join(tmp, n))
 
     # one shell for all commands, the script of hdrun.lauf(): a `cd` of one command holds for the next
     import hdrun

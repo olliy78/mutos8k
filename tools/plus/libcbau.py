@@ -71,9 +71,9 @@ def kopie(a, b):
 def nlist_einsetzen(w):
     """nlist.c of mutos-plus (E810/E831) compiled in the guest and put into libc_sbrk.a"""
     import basisbau as B
-    import gast_as
+    import uspace as U
     q = {"nlist.c": open(pfade.ort("userspace", "libc", "nlist.c"), "rb").read()}
-    r = gast_as.gast_befehle(os.path.join(w, "libc", "nlist"), q, ["cd /tmp;cc -c -O /mnt/nlist.c >nlist.err 2>&1;cd /mnt"],
+    r = U.befehle_lauf(os.path.join(w, "libc", "nlist"), q, ["cd /tmp;cc -c -O /mnt/nlist.c >nlist.err 2>&1;cd /mnt"],
                              ["nlist.o", "nlist.err"], frist=6_000_000_000)
     obj, err = r.get("nlist.o"), (r.get("nlist.err") or b"").decode("latin-1").strip()
     if not obj or err:

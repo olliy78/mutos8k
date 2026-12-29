@@ -71,6 +71,7 @@ def test_hd_dateien(plus, tmp_path, monkeypatch):
 def test_hd_bauen_zuordnung(plus, tmp_path, monkeypatch):
     """one job fails to compile: its messages arrive, the other one keeps its binary; the image is removed"""
     import hdrun
+    monkeypatch.setenv("MUTOS_GASTBAU", "1")     # plan 72 H3: this is the guest way (hdrun.lauf)
     bild = tmp_path / "platte.img.gz"
 
     def lauf(arbeit, dateien, befehle, rueck, **kw):
@@ -146,24 +147,36 @@ def _bauen(*args, **kw):
 
 
 @gast
-def test_syntaxfehler_neben_gutem(plus, tmp_path):
+def test_syntaxfehler_neben_gutem(plus, tmp_path, monkeypatch):
     """counter-test: the broken program has no binary but the compiler's messages; the good one equals its floppy build"""
+    monkeypatch.setenv("MUTOS_GASTBAU", "1")     # plan 72 H3: the hard disk way in the guest (host: test_plus_h3_hostbau.py)
     try:
         wz = E.werkzeug_hash()
     except U.Fehlt as e:
         pytest.skip(str(e))
-    assert E.fertig_stand("yes", wz) == "aktuell", "reference build of yes is stale"
-    q, koepfe = E.quellen("yes")
-    erg = _bauen(str(tmp_path), {"kaputt": "main() { int; }}\n", "yes": q}, koepfe, hd=True)
+    # sleep: its checked-in build is linked with the delivered libc.a, as every program of the hard disk image (plan 71 A3)
+    assert E.fertig_stand("sleep", wz) == "aktuell", "reference build of sleep is stale"
+    q, koepfe = E.quellen("sleep")
+    erg = _bauen(str(tmp_path), {"kaputt": "main() { int; }}\n", "sleep": q}, koepfe, hd=True)
     assert erg["kaputt"]["bin"] is None and "kaputt.c" in erg["kaputt"]["err"], erg["kaputt"]
-    with open(E.pfad("yes", "fertig", "yes.bin"), "rb") as f:
-        assert erg["yes"]["bin"] == f.read()
+    with open(E.pfad("sleep", "fertig", "sleep.bin"), "rb") as f:
+        assert erg["sleep"]["bin"] == f.read()
 
 
 @gast
-def test_platte_gleich_diskette(plus, tmp_path):
+def test_platte_gleich_diskette(plus, tmp_path, monkeypatch):
     if not os.environ.get("K1520_PLUS"):
         pytest.skip("long: set K1520_PLUS=1")
+    monkeypatch.setenv("MUTOS_GASTBAU", "1")     # plan 72 H3: both ways in the guest
+    # the hard disk image has the delivered libc.a and c1: the floppy build gets the same (erg._plus_usr), else it links the
+    # shipped libc.a and cannot be equal
+    import gast_as
+    monkeypatch.setattr(gast_as, "disk", gast_as.disk)
+    monkeypatch.setattr(E, "_PLUS_USR", [])
+    try:
+        E._plus_usr(str(tmp_path / "usr"))
+    except U.Fehlt as e:
+        pytest.skip(str(e))
     for name, extra in (("hd", ["--hd"]), ("disk", [])):
         for prog in ("date", "ncheck"):
             if P.main(["bau", prog, "--arbeit", str(tmp_path / name / prog)] + extra) == U.SKIP:
