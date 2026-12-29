@@ -17,6 +17,7 @@
 #define C2_UNFIXED_F2	1
 #define C2_UNFIXED_F6	1
 #define C2_UNFIXED_F7	1
+#define C2_UNFIXED_F8	1
 #endif
 
 #define	CBRS	1		/* jr cc,L */

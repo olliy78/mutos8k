@@ -855,6 +855,11 @@ register flt;
 			kill(i, sz);
 		else if (i+flt <= NREG && rsz[i+flt] == sz)
 			kill(i+flt, sz);
+#ifndef C2_UNFIXED_F8
+		/* plan 71 E3a: an entry of another size (ld @SP,r2 ; pushl @SP,x) was never removed, c2 looped for ever */
+		else
+			kill(i, rsz[i]);
+#endif
 	}
 	while (*s) {
 		if ((*s == '(' && (s[1] != 'F' || s[2] != 'P')) || *s++ == '@') {

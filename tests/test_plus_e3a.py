@@ -11,6 +11,7 @@ import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import pathlib
 import shutil
+import signal
 import subprocess
 import sys
 
@@ -245,7 +246,7 @@ def kette(tmp_path_factory):
     with open(str(q / "c2.h")) as f:
         h = f.read()
     with open(str(q / "c2.h"), "w") as f:
-        f.write("#define C2_UNFIXED_F7 1\n" + h)
+        f.write("#define C2_UNFIXED_F7 1\n#define C2_UNFIXED_F8 1\n" + h)
     k["c2_old"] = H.programm_bauen(w, "c2", str(t / "c2old"), [str(q / "c20.c"), str(q / "c21.c")], c1=vor, libc=lib_neu)
     return k
 
@@ -293,6 +294,35 @@ def test_c1_string_after_bss(kette):
 def test_c1_string_after_bss_old_red(kette):
     with pytest.raises(H.Fehler, match="syntax error"):
         _bauen(kette, "stralt", STRX, c1="c1_old")
+
+
+# plan 71 E3a, F8: a word `ld @SP,r2' followed by `pushl @SP,x' (result of a call with a long argument as argument before a long)
+PUSHL = r"""
+long n = 100000;
+pl(x) long x; { return (int)(x - 99993); }
+f() { printf("%ld %d\n", n, pl(n)); }
+main() { f(); return 0; }
+"""
+
+
+def test_c2_push_after_merged_stack(kette):
+    assert _lauf(kette, _bauen(kette, "plneu", PUSHL, c2="c2_new")) == "100000 7\n"
+
+
+def test_c2_push_after_merged_stack_old_loops(kette):
+    w, d = kette["w"], _bauen(kette, "plalt", PUSHL)
+    cmd = [w.lauf_prog, "--em256", "-r", "/", "--host-tmp", kette["c2_old"], "q.s", "o.s"]
+    # own process group: killing the m8krun supervisor alone would leave the looping guest behind
+    p = subprocess.Popen(cmd, cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            p.wait(timeout=20)
+    finally:
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        p.wait()
 
 
 def test_c2_switch_tables(kette):
@@ -377,7 +407,7 @@ def test_im_gast(kette, tmp_path, karte, monkeypatch):
     monkeypatch.setattr(neubind, "lesen", lambda n: pathlib.Path(neubind.datei(n)).read_bytes())
     em1024 = karte == "em1024"
     kernel = _kernel("K1520_E831_KERNEL", "mutos_1216.plus-m12-em1024") if em1024 else _kernel("K1520_PLUS_KERNEL", "mutos_1216.plus-p10")
-    quellen = {"zf": ZF, "st": STRX, "sw": SWITCH, "sb": SBRK}
+    quellen = {"zf": ZF, "st": STRX, "sw": SWITCH, "sb": SBRK, "pl": PUSHL}
     bins = {n: open(_bauen(kette, "g" + n, s, c2="c2_new") + "/t", "rb").read() for n, s in quellen.items()}
     d, rc, aus = _profil(kette, "libc_new")
     assert rc == 0, aus
@@ -393,6 +423,7 @@ def test_im_gast(kette, tmp_path, karte, monkeypatch):
     assert ist["zf.out"] == ZF_SOLL
     assert ist["st.out"] == "In 0\n"
     assert ist["sw.out"] == SWITCH_SOLL
+    assert ist["pl.out"] == "100000 7\n"
     # the kernel may refuse the 40000 bytes on a card only if memory is short; here it must give them
     assert ist["sb.out"] == SBRK_SOLL
     assert ist["pr.out"] == "n 303\n"
