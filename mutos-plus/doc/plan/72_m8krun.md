@@ -59,3 +59,13 @@ damit es in eine Build-Pipeline passt.  In Plan 71 die Pakete H1 bis H3.
 * **Offen:** `f8lage` des EM1024 trifft seit C5 die Kette nicht mehr (`KREG_PAD`, geht in C6).
 * **Vorschlaege zur Laufzeit:** Ablage auch fuer den CP/A-Bau (59 s je Gastlauf); in `cpa_lauf.skript` auf den Prompt warten statt fester Takte (rund 300 von 900 bis 1300 Mio.);
   `cc` im Gast in den Fixtures m1, em1024_cache und em1024_4m durch `kernbau.uebersetzen` ersetzen.
+
+## 6. H3: Ergebnis (2026-12-29)
+
+* Host-Weg fuer die Anwenderprogramme (`gastbau.md` §25), `tests/test_plus_h3_hostbau.py`.
+* *Gemessen, bytegleich zum Eingecheckten:* Ergaenzungen 68, neu gebundene 9, E810 9, kregress 25, `ps`, `pstat`, `libc.a`, `libm.a`, `c1`, `xcc`, `c2xkopt`; `libl.a` bis auf die Datumsfelder von `ar`.
+  Die 51 Ergaenzungen ohne libc-Zeile sind mit der ausgelieferten `libc.a` verglichen; ein Neubau mit der Vorgabe von plus bindet die neue und weicht ab (im Gast ebenso).
+* *Gemessen, frisch im Gast gebaut und gleich:* 19 Stichproben, darunter E810, E811, E831 (`csh`) und Gleitkomma.
+* *Dauer* Gast gegen Host (Rechner belastet): `expr` 400 / 17 s, `yacc` 1024 / 44 s, `lex` 1155 / 78 s, `csh` 3737 / 604 s, libc-Kette rund 1 h (alte Angabe) / 360 s.
+* Behoben: `basisbau.usr_mit_c2` loeschte seit A3 `include/ar.h`; `vmake` und `ranlib` liessen sich auf Disketten nicht mehr bauen.
+* Ohne Host-Weg bleiben `libc_alt.py`, `xcc.py`, `w9*.py`.  Nicht auf dem Host gebaut: `ex`, `hack` (E831).
