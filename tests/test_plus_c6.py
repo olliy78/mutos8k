@@ -90,6 +90,10 @@ int np, npanic, lim;
 unsigned rnd;
 
 wakeup() {}
+#ifdef EM1024
+kcroom() { return (0); }	/* plan 71 C7: the disk cache of rk.c has no memory here */
+kcat() {}
+#endif
 
 panic(s)
 char *s;

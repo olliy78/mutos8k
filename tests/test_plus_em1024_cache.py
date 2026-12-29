@@ -1,6 +1,6 @@
-"""Plan 71 C5: the fixed disk cache of the EM1024 kernel below the V7 buffer cache (kernel/c/rk.c, write through).
+"""Plan 71 C5/C7: the disk cache of the EM1024 kernel below the V7 buffer cache (kernel/c/rk.c, write through).
 
-  host    size of the region per memory size, variants of gastbau.py apply to the sources
+  host    variants of gastbau.py apply to the sources (size and sets of the region: test_plus_c7.py)
   guest   over CP/A on em1024+mapper (and +4m), kernel $K1520_E831_KERNEL (else built); drive D: is unit 3, not mounted at
           the start; every program on drive A: (/tmp):
           test_gast_daten        data through the cache against raw reads (second read found in the cache), raw writes drop the
@@ -45,24 +45,6 @@ NEIN = "nothing"
 
 
 # ---------------------------------------------------------------------------------------------------------------- host
-
-def groesse(frei, klein, teil):
-    """kcinit() of rk.c: pages of the region for `frei` free pages -> (pages, data pages)"""
-    n = frei // teil if frei > 256 else min(klein, frei >> 2)
-    if n < 2:
-        return 0, 0
-    d = (n + 64) // 65
-    return n, n - d
-
-
-def test_groesse_und_verzeichnis():
-    klein, teil = seg0karte.param("KCSMALL", "em1024"), seg0karte.param("KCDIV", "em1024")
-    for frei in (8, 100, 228, 256, 257, 996):
-        n, sets = groesse(frei, klein, teil)
-        if n:
-            assert (n - sets) * 64 >= sets, (frei, n, sets)         # 64 sets of 64 B per directory page
-            assert n <= frei // 2, (frei, n)
-
 
 def test_varianten_passen_zu_den_quellen():
     for var in ("kcraw", "kcmedia", "kcwerr", "kcpage", "kcalias", "hochmem"):
@@ -685,7 +667,7 @@ DATEN = ["./kc state", "./kc daten 3 100 120", "./kc roh 3 260 43", "./kc eingeh
 def _daten_pruefen(aus):
     st, daten, roh3, wurzel, aus_, wrap, eingeh = aus
     on, seiten, sets, erste, ncnt = _zustand(st)
-    assert on == 1 and ncnt == 8 and 0 < sets < seiten, st
+    assert on == 1 and ncnt == 8 and 0 <= sets <= seiten and sets == seiten - (seiten + 64) // 65, st
     assert "data bad 0 raw 0" in daten, daten
     reads, hits, _ = _zahl(daten, "second")
     assert reads >= 120 and hits >= 110, daten                      # found in the cache, no request to the U880
@@ -704,9 +686,6 @@ def test_gast_daten(tmp_path, monkeypatch):
     a = _arbeit(tmp_path, "daten")
     aus, log = _lauf(a, monkeypatch, _kernel(tmp_path), DATEN)
     seiten, sets, erste = _daten_pruefen(aus)
-    m = re.search(r"(?m)^\s*\|mem = (\d+) MUTOS-PLUS", log)
-    frei = int(m.group(1)) // 4096 + seiten
-    assert (seiten, sets) == groesse(frei, seg0karte.param("KCSMALL", "em1024"), seg0karte.param("KCDIV", "em1024")), (frei, aus[0])
     assert erste == 0x1000 - seiten * 16, aus[0]                     # the region is at the top of the memory
 
 
@@ -717,7 +696,7 @@ def test_gast_daten_4m(tmp_path, monkeypatch):
     a = _arbeit(tmp_path, "daten4m")
     aus, log = _lauf(a, monkeypatch, _kernel(tmp_path), DATEN[:3] + ["./kc last 4 4 1"], em=VIER)
     on, seiten, sets, erste, _ = _zustand(aus[0])
-    assert erste >= 0x1000 and erste == 0x4000 - seiten * 16 and seiten > 256, aus[0]
+    assert erste >= 0x1000 and erste == 0x4000 - seiten * 16 and seiten > 0, aus[0]
     assert "data bad 0 raw 0" in aus[1] and _zahl(aus[1], "second")[1] >= 115, aus[1]
     assert "raw coherence /dev/rk3 unit 3 bad 0 block 0" in aus[2], aus[2]
     assert "load good 4 of 4" in aus[3], aus[3]

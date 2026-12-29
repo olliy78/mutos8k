@@ -227,8 +227,14 @@ QUELL_VARIANTEN = {
     "kcmedia": ("rk.c", "#ifndef KREGV_MW\n\t\tkcgone", "#define KREGV_MW\n#ifndef KREGV_MW\n\t\tkcgone"),
     "kcraw": ("rk.c", "#ifndef KREGV_RW\n", "#define KREGV_RW\n#ifndef KREGV_RW\n"),
     "kcwerr": ("rk.c", "#ifndef KREGV_WE\n", "#define KREGV_WE\n#ifndef KREGV_WE\n"),
-    "kcpage": ("rk.c", "kcdp = kccf.kc_data + s * PGCL;", "kcdp = (kccf.kc_data + s * PGCL) & 0x0FFF;"),
+    "kcpage": ("rk.c", "kcdp = g - (s + 1) * PGCL;", "kcdp = (g - (s + 1) * PGCL) & 0x0FFF;"),
     "kcalias": ("rk.c", "#ifndef KREGV_AL\n", "#define KREGV_AL\n#ifndef KREGV_AL\n"),
+    # plan 71 C7, controls of the dynamic cache: the region gives no pages back (kcshrk); a split leaves the old entry
+    # (kcsplit); every set is filled whatever the hit rate (kcrule); new memory of a process is not cleared (kcnoclr)
+    "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)"),
+    "kcsplit": ("rk.c", "#ifndef KREGV_SP\n", "#define KREGV_SP\n#ifndef KREGV_SP\n"),
+    "kcrule": ("rk.c", "#ifndef KREGV_NB\n", "#define KREGV_NB\n#ifndef KREGV_NB\n"),
+    "kcnoclr": ("slp.c", "\twhile (n--)\n\t\tclearseg(a++);", "\t;"),
     "hisureg": ("param.h", "| (((pg) >> 5) & 030) ", ""),
     "hibits": ("param.h", "| (((pg) >> 5) & 030) ", ""),
     # plan 68 M2b: swfull() counts a process that waits for an inode lock as progress (standstill in exec with memory and swap full)
