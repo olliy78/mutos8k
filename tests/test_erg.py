@@ -56,7 +56,9 @@ def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
                 gelistet += z[4:].split()
             if z.startswith("lib:"):
                 gelistet += [l for l in z[4:].split() if l == "diffh"]
-    ordner = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n).is_dir()]
+    # plan 71 E2: erg.json "platte" programs do not fit on the floppies, they are only on the hard disk (bau_wurzel_platte.py)
+    ordner = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n).is_dir()
+              and not erg.konfig(n).get("platte")]
     assert sorted(gelistet) == ordner
     for p in (pfade.pfad("userspace", "ergaenzung", n, "erg.json") for n in pfade.eintraege("userspace", "ergaenzung")
               if pfade.pfad("userspace", "ergaenzung", n, "erg.json").is_file()):

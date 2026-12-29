@@ -1,0 +1,39 @@
+.TH A.OUT 5 MUTOS
+.SH NAME
+a.out \- assembler and link editor output
+.SH SYNOPSIS
+.B #include <a.out.h>
+.SH DESCRIPTION
+.I A.out
+is the output of as(1) and ld(1) for the Z8001.
+All words are stored high byte first.
+The header has eight words: magic, text size, data size, bss size, size of
+the symbol table, entry, an unused word and a flag word (bit 0: relocation
+information stripped).
+The text and data segments follow the header, then, unless stripped, the
+relocation words and the symbol table.
+Each symbol is 12 bytes: 8 bytes name, a type byte, an unused byte and a value.
+.PP
+The magic number (hexadecimal) says how the program is loaded:
+.TP 8
+.B E807
+text, data and bss in one address space of 64K bytes; the text is not shared.
+.TP
+.B E810
+.RB ( "ld \-n" )
+as E807, but the text is write protected and shared; the data begins at the
+next multiple of 4K bytes.
+.TP
+.B E811
+.RB ( "ld \-i" ,
+.BR "cc \-i" )
+separate instruction and data spaces, 64K bytes each.
+.TP
+.B E831
+.RB ( "ld \-i \-Z \-Y" )
+as E811 with up to 15 text overlays.
+.PP
+E811 and E831 programs run on the EM1024 kernel only; on the EM256 the shell
+says `too big'.
+.SH "SEE ALSO"
+as(1), ld(1), nm(1), strip(1)

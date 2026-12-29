@@ -1,0 +1,41 @@
+      subroutine s(a, b)
+      integer a(10), i
+      i = 1
+23000 if(.not.(i.le.10))goto 23002
+      if(.not.(a(i) .gt. 0 .and. a(i) .ne. 5))goto 23003
+      b = b + 1
+      goto 23004
+23003 continue
+      if(.not.(a(i) .eq. 0 .or. a(i) .lt. -1))goto 23005
+      goto 23001
+23005 continue
+      goto 23002
+23006 continue
+23004 continue
+23001  i = i + 1
+      goto 23000
+23002 continue
+23007 if(.not.(b .ge. 3))goto 23008
+      b = b - 1
+      goto 23007
+23008 continue
+23009 continue
+      i = i - 1
+23010 if(.not.(i .eq. 0))goto 23009
+      do 23012 j = 1, 5
+      a(j) = j
+23012 continue
+      I23014 = (b)
+      if(.not.(I23014.eq.( 1)))goto 23015
+      a(1) = 2
+      goto 23014
+23015 continue
+      if(.not.(I23014.eq.( 2).or.I23014.eq.( 3)))goto 23016
+      a(2) = 3
+      goto 23014
+23016 continue
+      b = 0
+23014 continue
+      x = "string"
+      return
+      end

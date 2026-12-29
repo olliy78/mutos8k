@@ -1,0 +1,11 @@
+"t.c", line 4: warning: argument a unused in function f
+"t.c", line 6: warning: unused unused in function f
+"t.c", line 14: warning: x may be used before set
+"t.c", line 15: warning: illegal combination of pointer and integer
+"t.c", line 21: warning: statement not reached
+"t.c", line 17: warning: l set but not used in function main
+"t.c", line 15: warning: p set but not used in function main
+"t.c", line 22: warning: function main has return(e); and return;
+f: variable # of args.	"t.c"(5)  ::  "t.c"(16)
+f value is used, but none returned
+g defined( "t.c"(2) ), but never used

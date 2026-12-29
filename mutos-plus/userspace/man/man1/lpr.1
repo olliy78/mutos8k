@@ -1,0 +1,24 @@
+.TH LPR 1 MUTOS
+.SH NAME
+lpr \- line printer spooler
+.SH SYNOPSIS
+.B lpr
+[
+.B \-cmnr
+] [ file ] ...
+.SH DESCRIPTION
+.I Lpr
+queues the files (or the standard input) for the line printer; the daemon
+lpd prints them.
+.B \-c
+copies the file into the spool directory,
+.B \-m
+sends mail when it is printed,
+.B \-n
+sends none,
+.B \-r
+removes the file after queueing.
+.SH FILES
+/usr/spool/lpd/*
+.br
+/usr/lib/lpd \- daemon

@@ -1,0 +1,13 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "libl": true,
+ "module": [
+  "beauty.c",
+  "tree.c",
+  "lextab.c",
+  "bdef.c"
+ ],
+ "quelle": "original/unix-v7/usr/src/cmd/struct/ (beautify; beauty.c lextab.c y.tab.h generated: tools/userspace/erg_gross.py)"
+}

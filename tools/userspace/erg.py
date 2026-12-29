@@ -80,6 +80,11 @@ def konfig(name):
     return k
 
 
+class Module(dict):
+    """{file.c: text} with the per-program build attributes uspace.bau_plan() reads: noopt, ldflags."""
+    noopt, ldflags = frozenset(), ""
+
+
 def quellen(name):
     """(text of NAME.c | {file.c: text} alphabetical = link order, headers {name: bytes})."""
     d = pfad(name)
@@ -97,9 +102,23 @@ def quellen(name):
         koepfe[f] = open(os.path.join(d, f), "rb").read()
     for h in konfig(name)["header"]:
         koepfe[os.path.basename(h)] = open(os.path.join(U.REPO, V7INC + h), "rb").read()
-    if cs == [name + ".c"]:
+    if k.get("libm"):           # libm: the delivered math.h and libm.a (tools/plus/libm.py)
+        sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+        import libcbau
+        koepfe["math.h"] = open(pfade.ort("userspace", "libm", "math.h"), "rb").read()
+        koepfe["libm.a"] = open(libcbau.fertig_pfad("libm"), "rb").read()
+    if k.get("libl"):
+        koepfe["libl.a"] = open(pfad("lex", FERTIG, "libl.a"), "rb").read()
+    if cs == [name + ".c"] and not (k.get("ldflags") or k.get("noopt") or libs_von(name)):
         return open(os.path.join(d, cs[0]), encoding="latin-1").read(), koepfe
-    return {f: open(_finden(orte, f), encoding="latin-1").read() for f in cs}, koepfe
+    m = Module((f, open(_finden(orte, f), encoding="latin-1").read()) for f in cs)
+    m.noopt, m.ldflags = frozenset(k.get("noopt", ())), k.get("ldflags", "")
+    return m, koepfe
+
+
+def libs_von(name):
+    k = konfig(name)
+    return [l for l in ("libl", "libm") if k.get(l)]
 
 
 def ordner_von(name):
@@ -142,6 +161,9 @@ def quellhash(name):
                 teile.append((k["gemeinsam"] + "/" + f, open(os.path.join(orte[1], f), "rb").read()))
     for h in k["header"]:
         teile.append((V7INC + h, open(os.path.join(U.REPO, V7INC + h), "rb").read()))
+    for o in ("noopt", "ldflags", "libl", "libm"):      # only when set, as "module"
+        if k.get(o):
+            teile.append((o, str(k[o]).encode()))
     return _hash(teile)
 
 
@@ -345,7 +367,8 @@ def bau_vorbereiten(name):
     if len(name) > 9:
         raise SystemExit("program name %r too long (at most 9 characters: NAME.err2 must fit 14)" % name)
     q, koepfe = quellen(name)
-    return dict(name=name, text=q, kopf=koepfe, flags=konfig(name)["flags"]), quellhash(name), werkzeug_hash()
+    return (dict(name=name, text=q, kopf=koepfe, flags=konfig(name)["flags"], libs=[l + ".a" for l in libs_von(name)]),
+            quellhash(name), werkzeug_hash())
 
 
 _PLUS_USR = []
@@ -380,7 +403,8 @@ def bau(name, parallel=4, hd=False):
     a, soll, wz = bau_vorbereiten(name)
     if not hd:
         _plus_usr(os.path.join(pfad(name, "work"), "usr"))
-    erg = U.gast_bauen(os.path.join(pfad(name, "work"), "bau"), {name: a["text"]}, a["kopf"], flags=a["flags"], parallel=parallel, hd=hd)
+    erg = U.gast_bauen(os.path.join(pfad(name, "work"), "bau"), {name: a["text"]}, a["kopf"], flags=a["flags"], parallel=parallel,
+                       libs=a["libs"], hd=hd)
     return bau_abschliessen(name, erg[name], soll, wz)
 
 
@@ -414,8 +438,96 @@ def bau_abschliessen(name, r, soll, wz):
     return bool(r["bin"]), r["err"]
 
 
+def installiert(name):
+    """erg.json "install": {guest path without leading "/": source} -> {path: (bytes, mode)}.  source: "bin:PROG" = the
+    built binary of the program folder PROG, "v7:PATH" = a file of original/unix-v7, "swap:PATH" = the same with the bytes of
+    every 16 bit word swapped, else a file of the program folder."""
+    r = {}
+    for ziel, q in konfig(name).get("install", {}).items():
+        art, _, rest = q.rpartition(":")
+        if art == "bin":
+            r[ziel] = (open(bereitstellen(rest), "rb").read(), 0o755)
+            continue
+        p = os.path.join(U.REPO, "original", "unix-v7", rest) if art in ("v7", "swap") else pfad(name, rest)
+        with open(p, "rb") as f:
+            b = f.read()
+        if art == "swap":          # hash lists of spell: 16 bit words of the PDP-11, byte order of the Z8000
+            b = b"".join(b[i:i + 2][::-1] for i in range(0, len(b), 2))
+        r[ziel] = (b, 0o755 if ziel.split("/")[-2] == "bin" else 0o644)
+    return r
+
+
+def testdateien(name, pb):
+    """-> ({guest path: bytes}, executables, input names) of the test of NAME: /v7/bin, /v7/lib, /v7/befehle.sh, inputs, installs."""
+    td = pfad(name, "test")
+    q = {"v7/bin/" + name: open(pb, "rb").read(), "v7/befehle.sh": open(os.path.join(td, "befehle.sh"), "rb").read()}
+    aus = ["v7/bin/" + name]
+    for w, b in werkzeuge(name).items():
+        q["v7/bin/" + w] = b
+        aus.append("v7/bin/" + w)
+    for l in konfig(name).get("lib", []):
+        q["v7/lib/" + l] = libdatei(l)
+    for ziel, (b, mode) in installiert(name).items():
+        q[ziel] = b
+        if mode & 0o111:
+            aus.append(ziel)
+    ein = os.path.join(td, "eingabe")
+    eingaben = sorted(os.listdir(ein)) if os.path.isdir(ein) else []
+    for f in eingaben:
+        with open(os.path.join(ein, f), "rb") as h:
+            q["tmp/" + f] = h.read()
+    return q, aus, eingaben
+
+
+def vergleichen(name, ist, soll_datei, ar):
+    soll = open(soll_datei, encoding="latin-1").read()
+    ist = ist.replace("\r", "")
+    if ist == soll:
+        return 0
+    print("".join(difflib.unified_diff(soll.splitlines(True), ist.splitlines(True), "erwartet.txt", "gast")))
+    return 1
+
+
+def test_platte(name, em="em1024+mapper", host=False, neu=False):
+    """The test of NAME with all files on the hard disk (EM1024, kernel $K1520_E831_KERNEL; EM256: the build kernel) or, host=True,
+    under m8krun on the host.  0 equal, 1 difference."""
+    q, aus, _e = testdateien(name, bereitstellen(name, neu))
+    befehle = ["PATH=/m1/bin:/v7/bin:/bin:/usr/bin sh /v7/befehle.sh >/tmp/aus.txt 2>/tmp/aus.err || :"]
+    ar = os.path.join(pfad(name, "work"), ("host_" if host else "platte_") + em.split("+")[0])
+    os.makedirs(ar, exist_ok=True)
+    info = {}
+    if host:
+        sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+        import hostbau
+        r = hostbau.programm_test(ar, q, befehle, ["aus.txt", "aus.err"], aus, em256=em == "em256")
+    else:
+        sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+        sys.path.insert(0, os.path.join(U.REPO, "tools", "kernel"))
+        import hdrun
+        kw = {}
+        if em != "em256":
+            k = os.environ.get("K1520_E831_KERNEL")
+            if not k:
+                raise U.Fehlt("kernel for the EM1024 (K1520_E831_KERNEL)")
+            kw = dict(kernel=k, em=em)
+        r = hdrun.lauf(ar, q, befehle, ["aus.txt", "aus.err"], ausfuehrbar=tuple(aus), programme=False, ausgabe=info, **kw)
+        if info.get("bild") and os.path.exists(info["bild"]):
+            os.remove(info["bild"])
+    ist = (r.get("aus.txt") or b"").decode("latin-1")
+    for n, d in (("ist", ist), ("stderr", (r.get("aus.err") or b"").decode("latin-1"))):
+        with open(os.path.join(ar, name + "." + n), "w", encoding="latin-1") as f:
+            f.write(d)
+    rc = vergleichen(name, ist, os.path.join(pfad(name, "test"), "erwartet.txt"), ar)
+    print("%s: %s test on %s %s" % (name, "host" if host else "guest", em, "equal" if rc == 0 else "DIFFERS"))
+    return rc
+
+
 def test(name, neu=False):
     """Run test/befehle.sh in the guest.  0 equal, 1 difference, 2 no build."""
+    if konfig(name).get("gleitkomma"):  # the kernel of the MUTOS floppies has no floating point: from the hard disk, EM256
+        return test_platte(name, "em256", neu=neu)
+    if konfig(name).get("em1024"):      # E811 program: only on the EM1024, from the hard disk
+        return test_platte(name, neu=neu)
     import gast_as
     td = pfad(name, "test")
     for f in ("befehle.sh", "erwartet.txt"):
@@ -480,7 +592,8 @@ def alles(namen, parallel=4, neu=False, hd=False):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["bau", "test", "alles", "ablegen", "stand", "libl"])
+    ap.add_argument("cmd", choices=["bau", "test", "alles", "ablegen", "stand", "libl", "platte", "host"])
+    ap.add_argument("--em", default="em1024+mapper", help="platte/host: em256 or em1024+mapper")
     ap.add_argument("namen", nargs="*")
     ap.add_argument("--parallel", type=int, default=4)
     ap.add_argument("--neu", action="store_true", help="build in the guest even when the checked-in build is current")
@@ -530,6 +643,11 @@ def main(argv=None):
             return 0 if bau(namen[0], a.parallel)[0] else 1
         if a.cmd == "test":
             return test(namen[0], a.neu)
+        if a.cmd in ("platte", "host"):
+            rc = 0
+            for n in namen:
+                rc = test_platte(n, a.em, a.cmd == "host", a.neu) or rc
+            return rc
         return alles(namen, a.parallel, a.neu, a.hd)
     except U.Fehlt as e:
         print("skipped: %s missing" % e, file=sys.stderr)
