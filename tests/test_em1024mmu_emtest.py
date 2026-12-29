@@ -5,7 +5,9 @@ Guest (`gast`): every variant passes on a healthy (emulated) card, and every blo
 fault (debugger command `emstoer`), with the wrong variant or with the wrong GAL.  The step mode is compared cycle by
 cycle with the bus cycle the emulator says the U8001 stands in -- an independent check of the tables EMTEST shows.
 
-The guest tests need an a5120emu with `emdiag`, `emstoer` and the diagnostic bits of B0H (K1520EMU).
+The guest tests need an a5120emu with `emdiag`, `emstoer` and the diagnostic bits of B0H (K1520EMU); the 4 MB
+tests need `--em em1024+mapper+4m`.  The emulator cannot break MA20/MA21 on the U880 side or cross them, so those
+faults are built into a copy of emtest.com (B0H bit table MBBITS; the mapper entry of the U8001 program).
 """
 import importlib.util
 import os
@@ -293,3 +295,126 @@ def test_einzelschritt_auch_mit_stehendem_ph(tmp_path):
     stand = [ln for ln in log.splitlines() if "steht:" in ln]
     assert stand and "Adr=0002" in stand[-1], (stand, letzter)
     assert "Zyklus 1:" in letzter and "FEHLER" not in letzter, letzter
+
+
+# -------------------- 4 MB and 8 MHz -------------------------------------------
+def _gast4m():
+    _gast()
+    with open(emu.binary("k1520dbg"), "rb") as f:
+        if b"em1024+mapper+4m" not in f.read():
+            pytest.skip("this emulator has no EM1024 with 4 MB")
+
+
+GROESSEN = [("em1024+mapper", 1), ("em1024+mapper+4m", 4)]
+
+
+@gast
+@pytest.mark.parametrize("mhz", ["4", "8"])
+@pytest.mark.parametrize("em,mb", GROESSEN, ids=["1MB", "4MB"])
+def test_groesse_und_takt_der_heilen_karte(tmp_path, monkeypatch, em, mb, mhz):
+    """All stages with random power-on contents: size found by stage 4 and 9, clock measured by stage 6."""
+    _gast4m()
+    monkeypatch.delenv("EMTEST_MHZ", raising=False)
+    _mit_option(monkeypatch, "--em-mhz", mhz, "--em-zufall", str(40 + mb + int(mhz)))
+    s, _ = _lauf(tmp_path, "VOLL A /N /S /%d" % mb, em=em, gide=True)
+    zeile = " ".join(s.replace("\n", "").split())          # the final line wraps at 80 columns
+    assert "ALLE Stufen bestanden, Variante VOLL, %d MB, U8001 %s MHz" % (mb, mhz) in zeile and "FEHLER" not in s, s
+
+
+@gast
+def test_takt_7_37_mhz_gilt_als_8(tmp_path, monkeypatch):
+    _gast()
+    monkeypatch.delenv("EMTEST_MHZ", raising=False)
+    _mit_option(monkeypatch, "--em-mhz", "7")
+    s, _ = _lauf(tmp_path, "Z8001 6 /N")
+    assert "U8001 mit 8 MHz (oder 7,37)" in s and "Stufe bestanden" in s, s
+
+
+@gast
+def test_takt_ohne_u8001_nicht_messbar(tmp_path):
+    """mode_diag holds the U8001 in every cycle: stage 6 says so and does not fail."""
+    s, _ = _lauf(tmp_path, "Z8001 6 /N", vor=["emdiag on"])
+    assert "nicht messbar" in s and "Stufe bestanden" in s, s
+
+
+@gast
+def test_taktmessung_laesst_den_speicher_stehen(tmp_path):
+    """Stage 6 borrows the first cells of segment 0 for the loop of the U8001 and puts them back."""
+    _gast()
+    muster = " ".join("%02X" % ((i * 7 + 3) & 0xFF) for i in range(32))
+    schritte = ['gscreen "EMTEST beendet" 400000000', "d em:00000 32", "screen"]
+    s, log = _lauf(tmp_path, "Z8001 6 /N", vor=["e em:00000 " + muster], schritte=schritte)
+    assert "U8001 mit" in s, s
+    bytes_ = []
+    for ln in log.splitlines():
+        m = re.match(r"\s*(?:em:)?0{3,4}[01]0:?((?:\s+[0-9A-Fa-f]{2}){16})", ln)
+        if m:
+            bytes_ += m.group(1).split()
+    assert " ".join(bytes_).upper() == muster, log[-3000:]
+
+
+@gast
+@pytest.mark.parametrize("stufe", [4, 9])
+def test_4mb_stufe_allein_lange_form(tmp_path, monkeypatch, stufe):
+    """The long form over all four megabytes (March C- / every word of every page through the mapper)."""
+    _gast4m()
+    _mit_zufall(monkeypatch, 200 + stufe)
+    s, log = _lauf(tmp_path, "VOLL %d /N" % stufe, em="em1024+mapper+4m", takte=6_000_000_000, frist=3600)
+    alle = "\n".join("\n".join(b) for b in cpa.schirme(log))
+    assert "Stufe bestanden" in s and "FEHLER" not in alle and "Speicher: 4 MB" in alle, s
+
+
+def _verfaelscht(tmp_path, suche, ersatz):
+    """A copy of emtest.com with one unique byte string replaced -> its path."""
+    with open(emtest_lauf.COM, "rb") as f:
+        d = f.read()
+    assert d.count(suche) == 1, suche.hex()
+    ziel = tmp_path / "emtest.com"
+    ziel.write_bytes(d.replace(suche, ersatz))
+    return ziel
+
+
+MBBITS = bytes([0x00, 0x08, 0x10, 0x18])            # B0H bits 3, 4 of megabyte 0..3
+MAPP = bytes.fromhex("07050018")                    # U8001: and r5,#%0018 (MA20/MA21 of a mapper entry)
+
+# (id, stage, emulated card, option, table of the U880 or None, mask of the mapper entry or None, text)
+ROT4M = [
+    # a 4 MB board on which only 1 MB answers
+    ("nur_1mb_antwortet", 4, "em1024+mapper", "/4", None, None, "Groesse in MB"),
+    ("u880_ohne_ma20_ma21_erwartet_4", 4, "em1024+mapper+4m", "/4", [0, 0, 0, 0], None, "Groesse in MB"),
+    ("u880_ohne_ma20_ma21", 9, "em1024+mapper+4m", "", [0, 0, 0, 0], None, "uneins"),
+    ("u880_ma20_fehlt", 4, "em1024+mapper+4m", "", [0, 0, 0x10, 0x10], None, "TP301/TP302"),
+    ("u880_ma21_fehlt", 4, "em1024+mapper+4m", "", [0, 8, 0, 8], None, "TP301/TP302"),
+    ("u880_ma20_fest_1", 4, "em1024+mapper+4m", "", [8, 8, 0x18, 0x18], None, "TP301/TP302"),
+    ("u880_ma21_fest_1", 4, "em1024+mapper+4m", "", [0x10, 0x18, 0x10, 0x18], None, "TP301/TP302"),
+    ("u880_ma20_ma21_kurzschluss", 4, "em1024+mapper+4m", "", [0, 0, 0, 0x18], None, "TP301/TP302"),
+    # R303 and R304 crossed: self-consistent for the U880, seen only against the mapper
+    ("u880_ma20_ma21_vertauscht", 9, "em1024+mapper+4m", "", [0, 0x10, 8, 0x18], None, "uneins"),
+    # the mapper side: the pages written and read back through the map already collide
+    ("mapper_ohne_ma20_ma21", 9, "em1024+mapper+4m", "", None, 0x00, "Verdacht: MA20/MA21"),
+    ("mapper_ma20_fehlt", 9, "em1024+mapper+4m", "", None, 0x10, "Verdacht: MA20/MA21"),
+    ("mapper_ma21_fehlt", 9, "em1024+mapper+4m", "", None, 0x08, "Verdacht: MA20/MA21"),
+]
+
+
+@gast
+@pytest.mark.parametrize("stufe,em,option,tabelle,maske,text", [r[1:] for r in ROT4M], ids=[r[0] for r in ROT4M])
+def test_fehler_an_ma20_ma21_schlaegt_an(tmp_path, stufe, em, option, tabelle, maske, text):
+    _gast4m()
+    com = None
+    if tabelle is not None:
+        com = _verfaelscht(tmp_path, MBBITS, bytes(tabelle))
+    if maske is not None:
+        com = _verfaelscht(tmp_path, MAPP, MAPP[:3] + bytes([maske]))
+    s, _ = _lauf(tmp_path, "Z8001 %d /N /S %s" % (stufe, option), em=em, com=com)
+    assert "FEHLER" in s and text in s, s
+    assert "Stufe bestanden" not in s, s
+
+
+@gast
+@pytest.mark.parametrize("bit", [3, 4])
+def test_mapper_schutz_ram_ma20_ma21_fest(tmp_path, bit):
+    """Bit 3/4 of the protection RAM stuck at 0: already the table test of stage 9 reports it."""
+    _gast4m()
+    s, _ = _lauf(tmp_path, "Z8001 9 /N /S", em="em1024+mapper+4m", vor=["emstoer prot %d" % bit])
+    assert "FEHLER" in s and "U505/U506" in s and "Stufe bestanden" not in s, s

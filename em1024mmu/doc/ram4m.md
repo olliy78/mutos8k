@@ -93,6 +93,6 @@ Die Bahnen auf der RAM-Platine sind darin nicht enthalten (längstes Signal `NOE
 
 ## Offen
 
-* Emulator: die Karte `EM` kennt nur 1 MB, Software kann die 4 MB dort also noch nicht benutzen.  Das Netzmodell kennt sie (Bestückung `voll4m`).
-* EMTEST prüft nur 1 MB; der Kernel verwaltet nur 1 MB; `mutos_io` und eine RAM-Disk unter CP/A müssten B0H Bit 3 und 4 mitführen.
+* Emulator: 4 MB mit `--em em1024+mapper+4m` (Plan 71 C2); das Netzmodell kennt sie als Bestückung `voll4m`.
+* EMTEST und der Kernel von MUTOS-plus nutzen 4 MB (Plan 71), beides nur im Emulator geprüft; `mutos_io` und eine RAM-Disk unter CP/A müssten B0H Bit 3 und 4 mitführen.
 * Hardware: nichts gebaut.
