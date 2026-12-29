@@ -929,3 +929,9 @@ weichen auf 4 MB ab; dafuer den Kernel mit `gastbau.py --var hochmem` bauen (nur
 ## EM1024 mit Plattencache (Plan 71 C5, 2026-12-28)
 
 Ab `plus-m11-em1024`: `mem = 815104` (1 MB), `2039808` (4 MB).  `swap` hat auf 1 MB 12 statt 14 Kinder (die Last richtet sich nach dem freien Speicher); eigene 4-MB-Sollwerte auch fuer `b6`, `b9`, `swap`.
+
+## LAST auf vier Jobs verteilt (Plan 71 C8, 2026-12-30)
+
+Seit E1 und E2 hat `userspace/ergaenzung` 102 Programme (vorher rund 60); `ergA` und `ergB` erreichten in 5 400 s nur 77 davon (alle in Ordnung) und wurden abgebrochen.
+Jetzt `ergA` bis `ergD`, je jedes vierte Programm; der Rest der Stufe 3 ist unveraendert.  `phys` begrenzt die Last seit demselben Tag auf 40 Prozesse
+(mit 4 MB forderte sie 61 bei `NPROC` 50 und der Test wartete endlos).

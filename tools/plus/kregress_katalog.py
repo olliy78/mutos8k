@@ -59,9 +59,11 @@ JOBS = {
     "bau": {"extern": True, "kern": "plus", "wanduhr": 7200},
     "ergA": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
+    "ergC": {"extern": True, "kern": "plus", "wanduhr": 5400},
+    "ergD": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "ergC", "ergD", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa")       # start order: the longest first
 # stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
 LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
 LAGE_JOBS = ("s1", "la")
@@ -279,12 +281,13 @@ def stufe2():
 
 # ---- AP R6: stage 3 ---------------------------------------------------------------------------------------------------------------
 
-# programs of userspace/ergaenzung are split over two guest sessions (every second one): erg tests are independent single boots of ~30 s each
-ERG_JOBS = ("ergA", "ergB")
+# programs of userspace/ergaenzung are split over four jobs (every fourth one): erg tests are independent single boots of 1 to 2 minutes each;
+# since plan 71 E1/E2 two jobs do not get through the list within their wall clock limit
+ERG_JOBS = ("ergA", "ergB", "ergC", "ergD")
 
 
 def erg_teilung(namen):
-    """The program names of the V7 additions split over ERG_JOBS (sorted list, every second one)."""
+    """The program names of the V7 additions split over ERG_JOBS (sorted list, every fourth one)."""
     return {j: namen[i::len(ERG_JOBS)] for i, j in enumerate(ERG_JOBS)}
 
 

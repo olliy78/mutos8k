@@ -443,7 +443,7 @@ def parallel(jobs, kernel_arg, arbeit, max_gleichzeitig=4):
 # ---- stage 3: BAU and LAST run as commands (extern jobs) ---------------------------------------------------------------------------
 
 def erg_namen(job):
-    """Programs of userspace/ergaenzung that the extern job `job` (ergA, ergB) tests."""
+    """Programs of userspace/ergaenzung that the extern job `job` (ergA .. ergD) tests."""
     sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
     import erg
     return kat.erg_teilung(erg.programme())[job]
