@@ -864,6 +864,22 @@ ende(i)
 	fflush(stdout);
 }
 
+#ifdef EM1024
+/* switch the disk cache off (w: the kernel's table of addresses as ps reads it); the next disk request gives the pages back */
+kcaus(w)
+unsigned w;
+{
+	unsigned tab, kc, null;
+	char buf[512];
+
+	kr(w + 2 + 22 * 2, (char *)&tab, 2);
+	kr(tab + 14 * 2, (char *)&kc, 2);
+	null = 0;
+	kw(kc, (char *)&null, 2);
+	read(open("/dev/rrk0", 0), buf, 512);
+}
+#endif
+
 main(argc, argv)
 char **argv;
 {
@@ -905,6 +921,9 @@ char **argv;
 			ende(i);
 	} else {
 		/* children that have no room are swapped out: empty the core map for the forks */
+#ifdef EM1024
+		kcaus(w);	/* plan 71 C7: else the disk cache gives its pages back for the forks and nothing is swapped */
+#endif
 		kr(cmap, (char *)alt, 4);
 		leer[0] = leer[1] = 0;
 		for (i = 0; i < 3; i++) {

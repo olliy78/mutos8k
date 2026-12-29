@@ -122,8 +122,9 @@ VARIANTEN = {
 # Plan 68 M7c: text+data B406H without padding (computed from the measured B706H), chain 18 for pad 1570..1601.
 # Plan 71 C4: +34 B text (computed: B428H), chain 18 for pad 1536..1567.
 # Plan 71 C5/C6: text+data BDE6H without padding (host build), runout was in chain 32 with 1552; chain 18 for pad 1090..1120.
+# Plan 71 C7: text+data C360H without padding, `runout` moved to offset 1016 of the BSS (f8_runout_spaeter); chain 18 for pad 744..775.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1104", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=760", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -298,6 +299,14 @@ def fpemu_ziel(text):
     return text
 
 
+def f8_runout_spaeter(bss_s):
+    """The F8 control of the EM1024 kernel: `runout` must share a sleep hash chain with the pipe channel of inode 34.  Since plan 71 C7 the
+    reserve above the BSS (1052 B) is too small to get there with the padding alone: move `runout` behind `_file` in bss.s of the control."""
+    zeile = re.search(rb"(?m)^G\t_runout\tA\[%2 B\]\r?\n", bss_s).group(0)
+    nach = re.search(rb"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\r?\n", bss_s.replace(zeile, b"")).group(0)
+    return bss_s.replace(zeile, b"").replace(nach, nach + zeile)
+
+
 def zusatzmodul():
     """the extra module of the active variant or target (as a MODULE_DAZU entry) or None"""
     if VARIANTE in ASM_VARIANTEN:
@@ -470,6 +479,8 @@ def quellen(arbeit):
     schalter = seg0karte.schalter()
     disks[1]["abs.s"] = seg0karte.abs_s_erzeugen(schalter, basis=uslot_basis(), ziel=ZIEL).encode("ascii")
     disks[1]["bss.s"] = seg0karte.bss_s_fuer(schalter, ziel=ZIEL).encode("ascii")
+    if ZIEL == "em1024" and VARIANTE == "f8lage":
+        disks[1]["bss.s"] = f8_runout_spaeter(disks[1]["bss.s"])
     if zusatzmodul():
         ordner, mod, ersetze = zusatzmodul()
         text = lies(os.path.join(G.WURZEL, "mutos-plus", ordner, mod + ".s"), False)
