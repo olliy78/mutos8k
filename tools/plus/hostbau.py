@@ -191,6 +191,18 @@ def lauf(root, befehl, cwd, zeit=None, optionen=()):
     return aus
 
 
+def liefern(root):
+    """put the delivered library chain (libc.a, libm.a, c1, math.h, the relinked programs) into the guest root `root`, as the
+    hard disk image of hdrun.lauf() has it (bau_wurzel_platte.liefern): test programs are linked with that libc.a"""
+    import bau_wurzel_platte
+
+    class Ordner:
+        def datei(self, pfad, inhalt, mode, uid=0, gid=1, mtime=536457600):
+            schreiben(os.path.join(root, pfad), inhalt, mode, mtime)
+
+    bau_wurzel_platte.liefern(Ordner())
+
+
 def programme(arbeit, dateien, befehle, rueck):
     """Run shell commands of the guest under m8krun, in place of hdrun.lauf() for builds of test programs.  dateien: {guest
     path without leading "/": bytes|str}; befehle: run one after the other in one shell, starting in /tmp; rueck: names to fetch from /tmp ->
@@ -203,6 +215,7 @@ def programme(arbeit, dateien, befehle, rueck):
     shutil.copytree(wurzel_vorlage(), r)
     for p, t in dateien.items():
         schreiben(os.path.join(r, p), t if isinstance(t, bytes) else t.encode("latin-1"), 0o644, 536457600)
+    liefern(r)
     tmp = os.path.join(r, "tmp")
 
     def holen(n):

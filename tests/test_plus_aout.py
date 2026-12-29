@@ -20,6 +20,7 @@ import subprocess
 import pytest
 
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
+from kernbau import uebersetzen  # noqa: E402
 from conftest import PROJECT_ROOT
 from test_plus_e810 import (E807, E810, E811, E831, LINK, FRIST, PROG_C, V7INC, _kernel, _laden, _lauf, _speichern, _text,
                             _werkzeug, kopf, symbole)
@@ -143,7 +144,7 @@ def _bau(hdrun, arbeit):
           "cc -O -s -o /tmp/strip strip.c >/tmp/strip.log 2>&1", "cc -O -s -o /tmp/nl nl.c nlist.c >/tmp/nl.log 2>&1",
           "cc -O -s -o /tmp/nl0 nl.c nlist0.c >>/tmp/nl.log 2>&1", "cd adb && cc -O -s -I. -o /tmp/adb *.c >/tmp/adb.log 2>&1"]
     rueck = ["p807", "p810", "p811", "a807", "a810", "a811", "nm", "size", "strip", "adb", "nl", "nl0"]
-    return _lauf(hdrun, arbeit, d, b, rueck)
+    return uebersetzen(arbeit, d, b, rueck)
 
 
 @pytest.fixture(scope="module")
