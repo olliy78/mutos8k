@@ -261,6 +261,10 @@ Gemessen (2026-12-17, Quellstand plus-o2 + Plan 65 L1, Gastbau `gastbau.py bauen
 
 *Gemessen:* 36 352 B, sha256 `c65972150dee84369cd3285a0b00089d8796913127d0151b6a3a96693a989926`, BSS-Ende CF44, **Reserve 5 934 B** (`plus-p5`: 5 938 B).  Plattenbau = Diskettenbau, bytegleich.
 
+## 10g. Plan 71 C6 (EM256, `plus-p10`, 2026-12-29)
+
+`coremap` und `swapmap` je 33 statt 16 Eintraege (132 B), `_mount` 60 statt 30 B, zusammen BSS +166 B; BSS-Ende D12CH, **Reserve bis E672H 5 446 B** (`plus-p9`: 5 846 B).
+
 ## 12. Plan 61 T5: Karte des EM1024-Kernels (2026-12-24)
 
 Nur `-DEM1024`; die Karte oben gilt fuer den EM256-Kernel unveraendert.  Der Text laeuft in Segment 15, daher liegen ab 0400H Puffer (48),

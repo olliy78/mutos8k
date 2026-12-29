@@ -29,7 +29,7 @@ TABELLE_ENDE = 0xEC00     # end of the 128 byte table of M8KBOOT
 ZIELE = ("em256", "em1024")   # plan 61 T4: one kernel per target, the second with -DEM1024
 UNTEN_VON = 0x0400        # plan 61 T5, EM1024: start of the tables below the end of the text
 # plan 71 C4: behind the inodes also proc, coremap and swapmap (the space up to the end of the text was free)
-UNTEN = ("_buffers", "_buf", "_inode", "_proc", "_coremap", "_swapmap")       # cleared by mapinit, addresses in abs.s
+UNTEN = ("_buffers", "_buf", "_inode", "_proc", "_coremap", "_swapmap", "_mount")       # cleared by mapinit, addresses in abs.s
 KEIN_OBJEKT = ("_u", "_uslot") + UNTEN    # symbols of abs.s that are no objects of the fixed block
 def abs_symbole(abs_s):
     """`$ABS %ADDR` + `G` + `_name L` triples of abs.s -> {name: address}."""
@@ -158,7 +158,7 @@ def abs_s_erzeugen(c, vorlage=None, basis=None, ziel="em256"):
 
 
 # bytes per entry of the tables of param.h, measured in bss.s of the EM256 (bss_s_fuer checks them)
-EINTRAG = {"_buf": 24, "_buffers": 512, "_inode": 74, "_file": 8, "_proc": 28, "_map": 4}
+EINTRAG = {"_buf": 24, "_buffers": 512, "_inode": 74, "_file": 8, "_proc": 28, "_map": 4, "_mount": 6}
 
 
 def _zeile(name, n):
@@ -177,7 +177,8 @@ def unten(ziel="em256", param_h=None):
     # struct proc of the EM1024 kernel carries the two pieces (h/proc.h, 8 bytes more); the maps have an end entry
     for name, g in (("_proc", (EINTRAG["_proc"] + 8) * param("NPROC", ziel, param_h=param_h)),
                     ("_coremap", EINTRAG["_map"] * (param("CMAPSIZ", ziel, param_h=param_h) + 1)),
-                    ("_swapmap", EINTRAG["_map"] * (param("SMAPSIZ", ziel, param_h=param_h) + 1))):
+                    ("_swapmap", EINTRAG["_map"] * (param("SMAPSIZ", ziel, param_h=param_h) + 1)),
+                    ("_mount", EINTRAG["_mount"] * param("NMOUNT", ziel, param_h=param_h))):
         res.append((name, pos, g))
         pos += g
     return res
@@ -233,7 +234,7 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
         zahl = "NINODE" if name == "_inode" else "NBUF"
         if summe != EINTRAG[name] * param(zahl, "em256"):
             raise ValueError("%s of bss.s has an unexpected size %d" % (name, summe))
-    for name in ("_coremap", "_swapmap"):          # in abs.s
+    for name in ("_coremap", "_swapmap", "_mount"):          # in abs.s
         t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, "", t)
         if k != 1:
             raise ValueError("%s not once in bss.s" % name)

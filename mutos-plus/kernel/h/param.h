@@ -33,12 +33,23 @@
 #define	NINODE	50		/* number of in core inodes */
 #define	NFILE	50		/* number of in core file structures */
 #endif
+/* plan 71 C6 (mutos-plus): 10 mount slots; no limit per user below the table itself (the last entry stays root's, sys1.c);
+ * the core and swap maps hold 32 holes (bound: one hole more than pieces, NPROC + 1), see mfree() for a full map */
+#ifndef PLUSCFG
 #define	NMOUNT	5		/* number of mountable file systems */
-#define	MAXMEM	64		/* max core per process (guessed) */
 #define	MAXUPRC	15		/* max processes per user */
+#else
+#define	NMOUNT	10		/* number of mountable file systems */
+#define	MAXUPRC	NPROC		/* max processes per user */
+#endif
+#define	MAXMEM	64		/* max core per process (guessed) */
 #define	SSIZE	5		/* initial stack size (guessed) */
 #define	NOFILE	20		/* max open files per process */
+#ifndef PLUSCFG
 #define	MAPSIZ	(NPROC/2)	/* size of core/swap allocation area (the maps hold MAPSIZ+1 = 16 entries, coremap A09C, swapmap A0DC) */
+#else
+#define	MAPSIZ	32		/* holes of the core and of the swap map (MAPSIZ+1 entries with the end mark) */
+#endif
 #define	NCALL	9		/* max simultaneous time callouts (callout CE58..CE8E, 6 bytes per entry) */
 #ifdef EM1024
 #define	NPROC	50
@@ -109,7 +120,9 @@
  * 4 warning): page bits 0..7 are the frame byte, bits 8 and 9 go to bits 3 and 4 of the protection byte.  The only place in
  * C that puts a page into such a word; asm/mapinit.s does the same in pgword.  pg is evaluated twice. */
 #define	MAPW(pg,v)	(((pg) << 8) | (((pg) >> 5) & 030) | (v))
-#define	SMAPSIZ	60		/* entries of swapmap */
+/* plan 71 C6: swap holds per process an image and the arguments of its exece, and NTEXT text copies (2 * NPROC + NTEXT + 1
+ * = 125 holes) */
+#define	SMAPSIZ	180		/* entries of swapmap */
 #define	UWIN	0xD000
 #define	USEG	0x0100
 #define	resume	mresume

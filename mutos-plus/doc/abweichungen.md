@@ -177,3 +177,11 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
   der V7-Vergleich mit EOF trifft nie zu).
 * **Neu geschrieben, kein V7-Text:** `words1` (V7 liefert nur das PDP-11-Binaerprogramm; Verhalten aus dessen Zeichenketten und dem Skript `words` erschlossen)
   und das Skript `/usr/bin/calendar` (nur die Form ohne Argument, ohne den Versand mit `-`).
+
+## Tabellen und Grenzen (Plan 71 C6, 2026-12-29)
+
+* Beide Kernel: `MAXUPRC` = `NPROC` statt 15 (der letzte Platz bleibt root), `NMOUNT` 10 statt 5.
+* `MAPSIZ` 32 statt `NPROC/2` (EM256), `SMAPSIZ` 180 statt 60 (EM1024).  Die EM256-Swapliste kann *gerechnet* bis 61 Luecken haben; ueber 32 geht Swap-Platz bis zum
+  naechsten Start verloren.
+* Volle Speicher- oder Swapliste: Warnung und Verlust der kleinsten Luecke statt `panic("map overflow")`; das V7-Ueberschreiben des Elements hinter der Liste entfaellt damit.
+* Kernel `plus-p10` (sha256 `f3f72a7c...`) und `plus-m12-em1024` (`e0881fd0...`).  Test: `tests/test_plus_c6.py`.

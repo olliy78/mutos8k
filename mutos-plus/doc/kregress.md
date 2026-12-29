@@ -628,7 +628,7 @@ nicht beschreibbar, nach `unlink` Muster-Datei von 20 Bloecken, zweite Fuellung 
 **`mount` (`kmount`, als Kopie /tmp/kmount):** Zeilen `busy_cwd`/`busy_open` (`EBUSY` 16), `busy_root_dev`/`busy_root_mount` (`EBUSY`), `umount_twice` `EINVAL`, Zeichengeraet `ENXIO` (6, nicht `ENOTBLK`:
 `getmdev` setzt zuletzt `ENXIO`, weil die Hauptnummer 13 ueber `nblkdev` liegt), `mount_noent_*` `ENOENT`, `mount_unit7` (`mknod` Einheit 7) `ENXIO`, `mount_point_busy`, `mount_twice` `EBUSY`,
 8 Zyklen umount/mount.  **V7 hat in `sys3.c` keinen `suser()`-Test** (mount/umount nur ueber den Dateimodus der Befehle geschuetzt): ein Benutzer (`setuid(1000)`) kann umounten und mounten
-(`user_umount`, `user_mount` = 0); gemessen, kein Fehler dieses Satzes.  **NMOUNT (5) laesst sich nicht ausschoepfen:** vier Einheiten, jede nur einmal mountbar (zweites Mal `EBUSY`), die Tabelle
+(`user_umount`, `user_mount` = 0); gemessen, kein Fehler dieses Satzes.  (NMOUNT seit Plan 71 C6: 10; MAXUPRC = NPROC.)  **NMOUNT (5) laesst sich nicht ausschoepfen:** vier Einheiten, jede nur einmal mountbar (zweites Mal `EBUSY`), die Tabelle
 (Wurzel, /usr, /tmp, /mnt) ist nie voll; geprueft wird nur die Rueckgabe des Platzes (8 Zyklen > NMOUNT).
 **`mntf7`:** Wechsel nach m1 ohne Entleeren des Cache (`roh`), lesen, eine Datei schreiben, die zwei grossen Dateien auf m1 vergleichen (`cmp`).  **F7 war mit diesem Aufbau am Originalkernel nicht sichtbar**
 (Listing und Inhalt richtig, `big_equal`): die Zeile haelt den heutigen Stand fest (Original und Plus gleich).  Eine Abweichung des Originals (alter Superblock) zeigte nur ein Aufbau mit Mount
