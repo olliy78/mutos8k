@@ -466,11 +466,11 @@ def test_stufe3_katalog_und_regeln():
     la = [t["name"] for t in s3 if t["job"] == "la"]
     assert la[:14] == ["la_" + n for n, _ in __import__("gastbau").TESTS] and la[14:] == ["la_swap", "la_swapps", "la_swapreq"]      # ALT first, then the swap load
     assert "/tmp/la_b1 " in k["la_b1"]["befehle"][0] and "/tmp/la_b10 " in k["la_b10"]["befehle"][0] and "/tmp/b1\\b" not in k["la_b10"]["befehle"][0]
-    # the erg programs are split over the jobs without gaps or overlap
+    # the selected erg programs exist and are split over the jobs without gaps or overlap
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
     import erg
     teil = kat.erg_teilung(erg.programme())
-    assert sorted(sum(teil.values(), [])) == erg.programme() and set(teil) == set(kat.ERG_JOBS)
+    assert sorted(sum(teil.values(), [])) == sorted(kat.ERG_AUSWAHL) and set(teil) == set(kat.ERG_JOBS)
     assert all(kat.JOBS[j].get("extern") for j in ("bau", "ergA", "ergB", "xcc"))
     # rules of BAU and LAST
     gut = "fixpunkt: ja\nk1_sha256: " + "a" * 64 + "\nkandidat_sha256: " + "a" * 64 + "\nexit: 0\n"
