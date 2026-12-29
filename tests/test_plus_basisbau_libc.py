@@ -13,6 +13,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "kernel"))
 import basisbau as B   # noqa: E402
 import objformat as O  # noqa: E402
+from test_plus_sbrk import grows_by_36864  # noqa: E402
 
 KSBRK_C = os.path.join(str(PROJECT_ROOT), "tests", "data", "speichermangel", "ksbrk.c")
 
@@ -72,4 +73,4 @@ def test_sbrk_enomem_nur_ueber_libc_a(tmp_path):
     assert "wrap_up: -1 errno=12 break_unchanged" not in res[False]          # shipped libc: red
     assert "plain: ok" in res[True]
     assert "wrap_up: -1 errno=12 break_unchanged" in res[True]
-    assert "wrap_down: -1 errno=12 break_unchanged" in res[True]
+    assert grows_by_36864(res[True]), res[True]       # plan 71 E3a, see test_plus_sbrk.py

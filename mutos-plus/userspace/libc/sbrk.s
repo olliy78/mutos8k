@@ -1,4 +1,6 @@
 ! mutos-plus: _sbrk refuses a break that wraps past 0FFFFH or below 0 (ENOMEM, plan 53 B2a; doc/plus/speichermangel.md) !
+! plus (plan 71 E3a): the increment is an int, so n >= 8000H looks negative.  A `shrink' below 0 is never valid: without the !
+! carry of a real shrink it is a growth of n bytes (the kernel refuses what does not fit). !
 ! MUTOS-plus (plan 71 A1): the frame is made by csv/cret, not by push r14, so that longjmp() finds r8..r13, see setjmp.s. !
 ! RECONSTRUCTED (W8): instruction text from the program image variant in userspace/libc_alt, labels and declaration order from the shipped libc.a member, not V7 text (the V7 sources are PDP-11 assembler) !
 sbrk_ module
@@ -36,7 +38,6 @@ _sbrk:
 	jp	$4
 $2:
 	add	r0,r1
-	jp	uge,$3
 $4:
 	sc	#%11
 	jp	ult,cerror

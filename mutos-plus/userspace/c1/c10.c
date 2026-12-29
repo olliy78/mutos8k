@@ -217,6 +217,9 @@ struct table *atable;
 	register struct tnode *tree, *p, *q;
 	register struct table *table;
 	int modf, nargs, recurf, bit, rr, dope;
+#ifndef C1_NO_ZFFIX
+	int evenreg, oddreg;
+#endif
 
 	nsav = 0;
 	table = atable;
@@ -292,6 +295,15 @@ again:
 	 * (and floating registers, if any) and popped after the call.
 	 */
 	case CALL:
+#ifndef C1_NO_ZFFIX
+		/* plus (plan 71 E3a): zf1/zf2 are one-shot hints of the conversion that asked for THIS call.  The original clears them only
+		   when registers were live, so a hint stayed set and a later call moved its result into the wrong register
+		   (after `int = floatfunc()': ld r4,r2 instead of ld r3,r2).  Take and clear them before the arguments are compiled. */
+		evenreg = zf1;
+		oddreg = zf2;
+		zf1 = 0;
+		zf2 = 0;
+#endif
 		r = 0;
 		if (tree->type==LONG && reg>1 || reg>0) {
 			for (; r<reg; r++) {
@@ -325,6 +337,12 @@ again:
 		popstk(r);
 		if (tree->type==LONG && reg>1 || reg>0) {
 			r = reg-1;
+#ifndef C1_NO_ZFFIX
+			if (tree->type==LONG || evenreg)
+				reg = (reg+1) & ~1;
+			else if (oddreg)
+				reg = (reg+1) | 1;
+#else
 			if (tree->type==LONG || zf1) {
 				reg = (reg+1) & ~1;
 				zf1 = 0;
@@ -332,6 +350,7 @@ again:
 				reg = (reg+1) | 1;
 				zf2 = 0;
 			}
+#endif
 			movreg(0, reg, tree);
 			for (; r>=0; r--) {
 				if (nsav)
