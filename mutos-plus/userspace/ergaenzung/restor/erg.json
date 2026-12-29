@@ -1,0 +1,23 @@
+{
+ "header": [
+  "sys/param.h",
+  "sys/inode.h",
+  "sys/ino.h",
+  "sys/fblk.h",
+  "sys/filsys.h",
+  "sys/dir.h",
+  "dumprestor.h"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/restor.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "mkfs",
+  "dump",
+  "dumpdir",
+  "cmp",
+  "fsck",
+  "rm"
+ ]
+}

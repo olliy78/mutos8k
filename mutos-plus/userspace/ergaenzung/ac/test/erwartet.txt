@@ -1,0 +1,15 @@
+--- console and tty1 at the same time
+	root      1.00
+	bob       0.50
+	total     1.50
+--- one person
+	bob       0.50
+	total     0.50
+--- total only
+	total     1.50
+--- reboot closes the session; a clock change is taken out
+	root      0.28
+	total     0.28
+--- no file
+No nofile
+rc=1

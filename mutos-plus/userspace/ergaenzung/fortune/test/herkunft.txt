@@ -1,0 +1,1 @@
+fortune.c: prints one of the lines of /usr/games/lib/fortunes chosen at random (the single line is always taken: rand() < 32768 is always true); without the file the text of the source and status 1.

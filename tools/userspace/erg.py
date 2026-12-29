@@ -21,7 +21,8 @@ Program directory: userspace/ergaenzung/NAME/ with NAME.c (or several *.c / *.h)
 
 The guest has only the root and usr disks (no cmd disk): the test script may use sh, cat, ls, date, stty, sync
 and the program under test (plan 45 E6: the test disk is mounted at /v7, program and helpers in /v7/bin, lib files
-("lib": [...] in erg.json, see LIBDATEIEN) in /v7/lib, PATH=/v7/bin:/bin:/usr/bin).  Input files (test/eingabe/*) are copied to
+("lib": [...] in erg.json, see LIBDATEIEN) in /v7/lib, PATH=/v7/bin:/bin:/usr/bin).  erg.json "platte": true runs the test on the GIDE hard disk with the plus
+kernel instead (test_platte(); floating point, more room).  Input files (test/eingabe/*) are copied to
 /tmp (the cwd of the script) before the run.  Only the standard output of the script is compared; its standard
 error is kept in work/test/NAME.stderr.
 """
@@ -58,6 +59,10 @@ LIBDATEIEN = {
     "cpp": ("neubind", "cpp"),
     "math.h": ("plus", "userspace/libm/math.h"),
     "gkermit.gpl": "gkermit/COPYING",   # licence of bin/gkermit (GPL), goes with the binary (plan 65 L5)
+    "calendar.sh": "calendar/calendar.sh",     # the command /usr/bin/calendar (plan 71 E1)
+    "units": ("orig", "lib/units"),            # V7 data files, relative to original/unix-v7/usr/
+    "eign": ("orig", "lib/eign"),
+    "words": ("orig", "games/words"),
 }
 LIBL_QUELLEN = ("main.c", "yywrap.c", "yyless.c", "reject.c")      # V7 lex/lib (allprint.c only with LEXDEBUG)
 LIBL_ORDNER = "original/unix-v7/usr/src/cmd/lex/lib/"
@@ -324,6 +329,9 @@ def libl_bauen(neu=False):
 def libdatei(l):
     """Content of /v7/lib/<l>."""
     q = LIBDATEIEN[l]
+    if isinstance(q, tuple) and q[0] == "orig":
+        with open(os.path.join(U.REPO, "original/unix-v7/usr", q[1]), "rb") as f:
+            return f.read()
     if isinstance(q, tuple) and q[0] != "bin":
         sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
         if q[0] == "neubind":
@@ -427,6 +435,8 @@ def test(name, neu=False):
         print(e)
         return 2
     wz = werkzeuge(name)
+    if konfig(name).get("platte"):
+        return test_platte(name, pb, wz)
     # guest layout (plan 45 E6): /v7/bin = program + helper tools, /v7/lib = lib files, /v7 = script and inputs
     q = {"bin/" + name: open(pb, "rb").read(), "befehle.sh": open(os.path.join(td, "befehle.sh"), "rb").read()}
     for w, b in wz.items():
@@ -443,6 +453,46 @@ def test(name, neu=False):
     ar = pfad(name, "work", "test")
     aus = {}
     r = gast_as.gast_befehle(ar, q, befehle, ["aus.txt", "aus.err"], frist=FRIST, ausgabe=aus, ausfuehrbar=tuple("bin/" + n for n in (name,) + tuple(wz)) + tuple("lib/" + l for l in libs if l == "diffh"), mnt=MNT)
+    return _vergleichen(name, r, aus)
+
+
+def test_platte(name, pb, wz):
+    """plan 71 E1, erg.json "platte": true -- the test runs on the GIDE hard disk with the plus kernel (K1520_PLUS_KERNEL, else
+    hdrun.BAUKERNEL): the kernel of the floppy set-up has no floating point emulation and its usr disk no room for test files.
+    Same layout as on the floppies: /v7/bin, /v7/lib, script /v7/befehle.sh, inputs in /tmp; MUTOS-plus only."""
+    U.hd_pruefen()
+    U.pruefe()
+    sys.path.insert(0, os.path.join(U.REPO, "tools", "plus"))
+    import hdrun              # noqa: E402  (sets MUTOS_SYSTEM=plus on import: only after hd_pruefen)
+    td = pfad(name, "test")
+    q = {"v7/bin/" + name: open(pb, "rb").read(), "v7/befehle.sh": open(os.path.join(td, "befehle.sh"), "rb").read()}
+    for w, b in wz.items():
+        q["v7/bin/" + w] = b
+    for l in konfig(name).get("lib", []):
+        q["v7/lib/" + l] = libdatei(l)
+    ein = os.path.join(td, "eingabe")
+    befehle = []
+    for i, f in enumerate(sorted(os.listdir(ein)) if os.path.isdir(ein) else []):
+        q["tmp/e_%d" % i] = open(os.path.join(ein, f), "rb").read()
+        befehle.append("cat /tmp/e_%d >/tmp/%s" % (i, f))
+    # a status of the script does not end the session (hdrun stops at the first failing command): `;:`
+    befehle.append("cd /tmp;PATH=/v7/bin:/bin:/usr/bin sh /v7/befehle.sh >aus.txt 2>aus.err;:")
+    ar = pfad(name, "work", "test")
+    aus = {}
+    try:
+        r = hdrun.lauf(os.path.join(ar, "platte"), q, befehle, ["aus.txt", "aus.err"],
+                       kernel=os.environ.get("K1520_PLUS_KERNEL") or hdrun.BAUKERNEL,
+                       ausfuehrbar=tuple(p for p in q if p.startswith("v7/bin/")), ausgabe=aus)
+    except hdrun.Fehlt as e:
+        raise U.Fehlt(str(e))
+    os.remove(aus["bild"])
+    return _vergleichen(name, r, aus)
+
+
+def _vergleichen(name, r, aus):
+    """compare aus.txt of a test run with test/erwartet.txt"""
+    td, ar = pfad(name, "test"), pfad(name, "work", "test")
+    os.makedirs(ar, exist_ok=True)
     ist = (r.get("aus.txt") or b"").decode("latin-1")
     with open(os.path.join(ar, name + ".ist"), "w") as f:
         f.write(ist)

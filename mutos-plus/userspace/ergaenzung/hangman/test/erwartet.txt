@@ -1,0 +1,24 @@
+--- one word: win, then lose
+guesses:  word: ....... errors: 0/7
+guess: guesses: a word: a...... errors: 0/7
+guess: guesses: ab word: ab..... errors: 0/7
+guess: guesses: abc word: abc.... errors: 0/7
+guess: guesses: abcd word: abcd... errors: 0/7
+guess: guesses: abcde word: abcde.. errors: 0/7
+guess: guesses: abcdef word: abcdef. errors: 0/7
+guess: you win, the word is abcdefg
+(0.00/1) guesses:  word: ....... errors: 0/7
+guess: lower case
+guess: guesses: h word: ....... errors: 1/7
+guess: you guessed that
+guess: guesses: hi word: ....... errors: 2/7
+guess: guesses: hij word: ....... errors: 3/7
+guess: guesses: hijk word: ....... errors: 4/7
+guess: guesses: hijkl word: ....... errors: 5/7
+guess: guesses: hijklm word: ....... errors: 6/7
+guess: the answer was abcdefg, you blew it
+(4.50/2) guesses:  word: ....... errors: 0/7
+guess: 
+rc=0
+--- no dictionary
+rc=1

@@ -1,0 +1,1 @@
+calendar.c prints one egrep pattern per day (Friday 4, Saturday 3, else 2); calendar.sh feeds them to egrep. Lines for 5, 10 March and 16 March / 3/19 must not match.

@@ -1,0 +1,43 @@
+--- later today
+rc=0
+87.064.1400.NN
+--- time passed: tomorrow
+rc=0
+87.065.0800.NN
+--- month and day
+rc=0
+87.068.0900.NN
+--- weekday
+rc=0
+87.067.0900.NN
+--- today's weekday means next week
+rc=0
+87.071.1500.NN
+--- week
+rc=0
+87.073.0130.NN
+--- noon, a month earlier in the year
+rc=0
+87.000.1200.NN
+--- midnight, weekday
+rc=0
+87.065.0000.NN
+--- the file holds cd, the environment and the commands
+cd /tmp
+echo job
+PATH=/v7/bin:/bin:/usr/bin
+--- commands from the standard input
+echo job
+--- error: time out of range
+rc=1
+--- error: minute out of range
+rc=1
+--- error: bad format
+rc=1
+--- error: ambiguous month
+rc=1
+--- error: no input file
+rc=1
+--- error: no argument
+rc=1
+--- nothing was queued

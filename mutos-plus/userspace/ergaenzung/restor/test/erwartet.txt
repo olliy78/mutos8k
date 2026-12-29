@@ -1,0 +1,36 @@
+--- t: the header
+Dump   date: X
+Dumped from: X
+--- x: files by name, written under their inode number
+dir/a: inode 5
+b: inode 6
+nothing: not on the tape
+Mount desired tape volume: Specify volume #: extract file 5
+extract file 6
+
+0
+0
+--- r: into an empty file system
+Last chance before scribbling on /tmp/fs2. End of tape
+
+--- the restored system passes fsck: same files and blocks as the source
+0
+N files
+--- dumped again: same listing, same contents
+Dump   date: X
+Dumped from: X
+    2	/.
+    2	/..
+    3	/lost+found/.
+    2	/lost+found/..
+    4	/dir/.
+    2	/dir/..
+    5	/dir/a
+    6	/b
+0
+0
+--- error: no key, no dump
+Usage: restor x file file..., restor r filesys, or restor t
+rc=1
+Tape is not a dump tape
+rc=1

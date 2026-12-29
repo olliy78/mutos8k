@@ -1,0 +1,1 @@
+quiz.c with an own index and one fact: {x} is optional, a|b are alternatives, an empty answer shows the first alternative and a fact once answered (wrong or right) is not asked again (score > 0 without -t) and the game ends.

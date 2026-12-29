@@ -164,3 +164,16 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 ## Plattencache (Plan 71 C5, 2026-12-28)
 
 * EM1024-Kernel: zweiter Cache im Zusatzspeicher, write-through (`em1024.md` §27); `mem =` ist um ihn kleiner.  Exporttabelle mit `ce_kc` und drei Zaehlern mehr (`ce_ncnt` 8); `kstat` zeigt sie.
+
+## Restliche V7-Programme (Plan 71 E1, 2026-12-29)
+
+* `dump`, `dumpdir`, `restor`: Baender in Stuecken bis 4096 Byte (Grenze von `physio`); `dump` liest die Platte ueber einen ausgerichteten 512-Byte-Puffer
+  (rohe Geraete nehmen nur ganze Bloecke), bricht bei Schreibfehlern ab (V7 ignoriert sie) und nimmt ohne Angabe `/dev/rrk4`.
+* `at` ist nicht set-uid: seine Auftragsdatei muss dem Aufrufer gehoeren, `atrun` (set-uid) fuehrt sie unter diesem Eigentuemer aus.  `/usr/spool/at` ist
+  dafuer fuer alle beschreibbar.  `mail` ist set-uid.
+* `cron` wird nicht gestartet; `/etc/rc` enthaelt die Zeile `: /etc/cron`, zum Einschalten den Doppelpunkt entfernen.
+* `/usr/adm/wtmp` ist jetzt angelegt, An- und Abmeldungen werden also mitgeschrieben; die Datei waechst, bis sie jemand leert.
+* `ac` trennt `console` und `tty1` (in V7 derselbe Platz).  `arithmetic`, `backgammon`, `fish` und `wump` enden bei Dateiende (`char` ist hier vorzeichenlos,
+  der V7-Vergleich mit EOF trifft nie zu).
+* **Neu geschrieben, kein V7-Text:** `words1` (V7 liefert nur das PDP-11-Binaerprogramm; Verhalten aus dessen Zeichenketten und dem Skript `words` erschlossen)
+  und das Skript `/usr/bin/calendar` (nur die Form ohne Argument, ohne den Versand mit `-`).

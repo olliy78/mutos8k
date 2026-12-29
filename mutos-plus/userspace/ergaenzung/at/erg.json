@@ -1,0 +1,12 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/at.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "mkdir",
+  "rm",
+  "pwd"
+ ]
+}

@@ -78,6 +78,12 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:30` | `malloc` | ja | `panic("Cannot get %d bytes")` (Plan 68 M5) |
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:42` | `realloc` | ja | `panic("Cannot reallocate %d bytes")` (Plan 68 M5) |
 | erg/col | `mutos-plus/userspace/ergaenzung/col/col.c:215` | `malloc` | ja | `col: no storage`, `exit(2)` |
+| erg/cron | `mutos-plus/userspace/ergaenzung/cron/cron.c:147` | `realloc` | nein | V7-Text: NULL wird als Puffer fuer die crontab benutzt (Schreiben ueber Adresse 0); erst bei erschoepftem Datenraum |
+| erg/cron | `mutos-plus/userspace/ergaenzung/cron/cron.c:149` | `malloc` | nein | wie oben |
+| erg/cron | `mutos-plus/userspace/ergaenzung/cron/cron.c:159` | `realloc` | nein | wie oben, beim Vergroessern der Liste |
+| erg/ptx | `mutos-plus/userspace/ergaenzung/ptx/ptx.c:34` | `calloc` | nein (Deklaration) | kein Aufruf |
+| erg/ptx | `mutos-plus/userspace/ergaenzung/ptx/ptx.c:193` | `calloc` | ja | `diag("Out of memory space")` |
+| erg/quiz | `mutos-plus/userspace/ergaenzung/quiz/quiz.c:294` | `malloc` | nein | V7-Text: NULL wird als Zeilenpuffer benutzt; 10 kleine Stuecke beim Start |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc2.c:319` | `malloc` | nein | `dummy = malloc(1)`: Reserve, die vor Fehlerbehandlung freigegeben wird; NULL harmlos |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc3.c:439` | `malloc` | ja | `garbage()` und zweiter Versuch |
 | erg/dc | `mutos-plus/userspace/ergaenzung/dc/dc3.c:442` | `malloc` | ja | `ospace("salloc")`: `out of space`, Zaehler, `abort()` (Kernabbild, Exit != 0) |

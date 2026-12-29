@@ -1,0 +1,41 @@
+--- a wrong answer, then the right one
+two
+What?
+Right!
+
+Rights 0, wrongs 1, extra guesses 1, score 0%
+rc=0
+--- alternative answer and optional part of a name
+two
+Right!
+
+Rights 1, wrongs 0, score 100%
+rc=0
+--- empty line shows the answer
+two
+zwei
+
+Rights 0, wrongs 1, score 0%
+rc=0
+--- the other way round
+zwei
+Right!
+
+Rights 1, wrongs 0, score 100%
+rc=0
+--- subjects without arguments
+Subjects:
+
+- alpha beta
+
+For example,
+    quiz alpha beta
+asks you a alpha and you answer the beta
+    quiz beta alpha
+works the other way around
+
+Type empty line to get correct answer.
+--- unknown subject
+I don't know about that
+--- no index
+No info

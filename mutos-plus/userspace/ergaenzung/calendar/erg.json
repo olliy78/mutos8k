@@ -1,0 +1,16 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/calendar.c",
+ "werkzeuge": [
+  "echo",
+  "egrep",
+  "cp",
+  "mkdir",
+  "rm"
+ ],
+ "lib": [
+  "calendar.sh"
+ ],
+ "platte": true
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the V7 supplement disks v7erg1 / v7erg2 (plan 45 E6, doc/userspace/erg_e6.md), v7erg3 (plan 56), v7erg4 (plan 65 L5), v7erg5/6 (plan 71 A3).
+"""Build the V7 supplement disks v7erg1 / v7erg2 (plan 45 E6, doc/userspace/erg_e6.md), v7erg3 (plan 56), v7erg4 (plan 65 L5), v7erg5/6 (plan 71 A3), v7erg7 (plan 71 E1).
 
 Mount point in the guest: /v7 (bin/ and lib/ below it).  Contents come from the checked-in builds
 userspace/ergaenzung/NAME/fertig/NAME.bin (erg.bereitstellen: a guest build only when one is stale or missing)
@@ -28,7 +28,8 @@ import m8k  # noqa: E402
 
 MTIME_1987 = 536457600      # 1987-01-01 00:00:00 UTC
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "plus"))     # neubind, libcbau
-SCHEIBEN = ("1", "2", "3", "4", "5", "6")     # v7erg3: plan 56, v7erg4: plan 65 L5 (cu, uucp), v7erg5/6: plan 71 A3 (libc, c1; programs linked again)
+SCHEIBEN = ("1", "2", "3", "4", "5", "6", "7")     # v7erg3: plan 56, v7erg4: plan 65 L5 (cu, uucp), v7erg5/6: plan 71 A3 (libc, c1; programs
+                                                   # linked again), v7erg7: plan 71 E1 (the rest of V7: cron, at, mail, dump, games)
 
 
 def bauangaben(n):

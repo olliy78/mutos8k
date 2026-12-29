@@ -48,7 +48,8 @@ def _daten(suf):
         ("v7erg3", "V7-Ergaenzungen 3: fsck, lpr/lpd ... (Mount /v7, Plan 56)"),
         ("v7erg4", "V7-Ergaenzungen 4: cu, uucp, G-Kermit ueber die seriellen Leitungen (Mount /v7, Plan 65 L5)"),
         ("v7erg5", "neue libc.a, libm.a, math.h, c1, cpp (Mount /v7, nach /usr/lib kopieren; Plan 71 A3)"),
-        ("v7erg6", "mit der neuen libc.a gebundene Programme: sh init login rm ed date adb tar (Mount /v7, Plan 71 A3)"))]
+        ("v7erg6", "mit der neuen libc.a gebundene Programme: sh init login rm ed date adb tar (Mount /v7, Plan 71 A3)"),
+        ("v7erg7", "V7-Ergaenzungen 7: cron, at, mail, units, dump/restor, Spiele (Mount /v7, Plan 71 E1)"))]
 
 
 # set name -> (title, drives, [(file, role)], origin of the files: "gebaut" or "original")

@@ -362,6 +362,7 @@ def fuellen(fs, neu, ausgabe=print):
         if name in neu:                                     # else the original of the MUTOS disks stays
             fs.datei(ziel, neu[name], 0o755, 0, 1)
     liefern(fs)
+    liefern_e1(fs)
     with open(pfade.ort("userspace", "ergaenzung", "fsck", "fertig", "fsck.bin"), "rb") as f:
         fs.datei("etc/fsck", f.read(), 0o755, 0, 1)
     # device nodes of the hard disk units; /dev/swap is the root unit (ps reads swapped processes through it)
@@ -369,10 +370,57 @@ def fuellen(fs, neu, ausgabe=print):
         fs.knoten("dev/rk%d" % k, "b", 4, k)
         fs.knoten("dev/rrk%d" % k, "c", 13, k)
     fs.knoten("dev/swap", "b", 4, 4)
-    fs.datei("etc/rc", RC, 0o644, 0, 1)
+    fs.datei("etc/rc", RC + CRON_HINT, 0o644, 0, 1)
     fs.datei("etc/checklist", CHECKLIST, 0o644, 0, 1)
     fs.datei("etc/mtab", bytes(256), 0o664, 0, 1)
     fs.datei(".profile", PROFILE, 0o644, 0, 1)
+
+
+# plan 71 E1: the rest of V7 (plan 56) at its V7 places.  folder of userspace/ergaenzung -> (path on the image, mode);
+# at is not set-uid: its spool file must belong to the caller, atrun runs the job as that owner
+E1 = {"random": ("usr/bin/random", 0o755), "ptx": ("usr/bin/ptx", 0o755), "calendar": ("usr/lib/calendar", 0o755),
+      "cron": ("etc/cron", 0o755), "at": ("usr/bin/at", 0o755), "atrun": ("usr/lib/atrun", 0o4755), "mail": ("bin/mail", 0o4755),
+      "ac": ("etc/ac", 0o755), "units": ("usr/bin/units", 0o755), "dump": ("etc/dump", 0o755), "dumpdir": ("etc/dumpdir", 0o755),
+      "restor": ("etc/restor", 0o755), "arith": ("usr/games/arithmetic", 0o755), "backgam": ("usr/games/backgammon", 0o755),
+      "fish": ("usr/games/fish", 0o755), "fortune": ("usr/games/fortune", 0o755), "hangman": ("usr/games/hangman", 0o755),
+      "quiz": ("usr/games/quiz", 0o755), "wump": ("usr/games/wump", 0o755), "words1": ("usr/games/words1", 0o755)}
+V7USR = os.path.join(WURZEL, "original", "unix-v7", "usr")
+# V7 /usr/lib/crontab without dmesg (no message buffer the kernel exports) and calendar - (no mail form of the script)
+CRONTAB = b"0,5,10,15,20,25,30,35,40,45,50,55 * * * * /usr/lib/atrun\n"
+# cron is not started: remove the leading colon (a no-op command of sh, which has no comments)
+CRON_HINT = b": /etc/cron\n"
+
+
+def liefern_e1(fs):
+    """plan 71 E1: the programs (checked-in builds), their data and the spool directories"""
+    import erg
+
+    def v7(pfad):
+        with open(os.path.join(V7USR, pfad), "rb") as f:
+            return f.read()
+
+    for d, mode in (("usr/games", 0o755), ("usr/games/lib", 0o755), ("usr/games/quiz.k", 0o755), ("usr/dict", 0o755),
+                    ("usr/spool", 0o755), ("usr/spool/at", 0o777), ("usr/spool/at/past", 0o777), ("usr/spool/mail", 0o755),
+                    ("usr/adm", 0o755)):
+        fs.mkdir(d, mode=mode)
+    for name, (ziel, mode) in E1.items():
+        with open(erg.bereitstellen(name), "rb") as f:
+            fs.datei(ziel, f.read(), mode, 0, 1)
+    for name, ziel in (("calendar.sh", "usr/bin/calendar"), ("words", "usr/games/words")):
+        fs.datei(ziel, erg.libdatei(name), 0o755, 0, 1)
+    for n in sorted(os.listdir(os.path.join(V7USR, "games", "quiz.k"))):
+        fs.datei("usr/games/quiz.k/" + n, v7("games/quiz.k/" + n), 0o644, 0, 1)
+    fs.datei("usr/games/lib/fortunes", v7("games/lib/fortunes"), 0o644, 0, 1)
+    fs.datei("usr/dict/words", v7("dict/words"), 0o644, 0, 1)
+    fs.datei("usr/lib/units", v7("lib/units"), 0o644, 0, 1)
+    fs.datei("usr/lib/eign", v7("lib/eign"), 0o644, 0, 1)
+    fs.datei("usr/lib/crontab", CRONTAB, 0o644, 0, 1)
+    fs.datei("etc/ddate", b"", 0o644, 0, 1)
+    fs.datei("usr/adm/wtmp", b"", 0o644, 0, 1)
+    # ptx calls /bin/sort, calendar and words call egrep (also from cron, whose PATH has no /v7/bin)
+    for alt, neu in (("v7/bin/sort", "bin/sort"), ("v7/bin/egrep", "usr/bin/egrep")):
+        if neu not in fs.pfade:
+            fs.link(alt, neu)
 
 
 def liefern(fs):

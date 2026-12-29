@@ -1,0 +1,12 @@
+# Bauangaben der Diskette v7erg7 (Plan 71 E1, Plan 56: A2-Rest, A3, A4, A6, A7; Mountpunkt /v7 mit bin/ und lib/).  Gebaut von bau_v7erg.py.
+# Nur "schluessel: wert", ein Wert je Zeile; bin/lib sind Listen (Leerzeichen).
+# Einrichten im Gast wie auf der Festplatte (bau_wurzel_platte.py, liefern_e1): at atrun mail mit den Spool-Verzeichnissen, units nach
+# /usr/lib/units, ptx nach /usr/lib/eign, calendar nach /usr/lib/calendar (Skript lib/calendar.sh nach /usr/bin/calendar),
+# Spiele nach /usr/games (arith = arithmetic, backgam = backgammon; lib/words = /usr/games/words).
+# Die Daten quiz.k, fortunes und /usr/dict/words liegen nur auf der Festplattenwurzel (kein Platz).
+fs: mutos8k_26x128_fm
+fs_mfm: mutos8k_26x128_mfm
+inodes: 48
+bloecke: 494
+bin: random ptx calendar cron at atrun mail ac units dump dumpdir restor arith backgam fish fortune hangman quiz wump words1
+lib: calendar.sh units eign words
