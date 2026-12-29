@@ -116,6 +116,12 @@ startup()
 		mfree(coremap, PGCL, c);
 	}
 	cf_em.ce_npage = maxmem / PGCL;
+	{	/* plan 69: process 0 starts with the default dispositions, the u page is not all zero there */
+		register i;
+
+		for (i = 0; i < NSIGX - NSIG; i++)
+			u.u_sig2[i] = 0;
+	}
 #else
 	c = 0xFCFF;
 	c >>= 8;

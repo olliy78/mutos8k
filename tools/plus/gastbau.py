@@ -123,8 +123,9 @@ VARIANTEN = {
 # Plan 71 C4: +34 B text (computed: B428H), chain 18 for pad 1536..1567.
 # Plan 71 C5/C6: text+data BDE6H without padding (host build), runout was in chain 32 with 1552; chain 18 for pad 1090..1120.
 # Plan 71 C7: text+data C360H without padding, `runout` moved to offset 1016 of the BSS (f8_runout_spaeter); chain 18 for pad 744..775.
+# Plan 69 J1: text+data C76AH without padding (host build), `_file` left bss.s (`runout` now in front of `_cf_a464`); chain 18 for pad 510..541.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=760", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=525", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -265,6 +266,16 @@ QUELL_VARIANTEN = {
                 "\t\tbreak;\n\n\t/* write u */"),                                                     # ptrace: poke of data is lost
     "coreu": ("sig.c", "u.u_count = 0x400;", "u.u_count = 0x3F0;"),                                        # core: wrong size of the u area
     "iomodd": ("rdwri.c", "((int)u.u_base&(NBPW-1)) == 0) {", "1) {"),                                      # odd user address copied as words
+    # plan 69 J1, controls of job control (EM1024, tests/test_plus_d_jobs.py): wait() reports job stops too; the stopped
+    # child of an ending parent is only set running; a traced process is stopped by job control; SIGCONT / SIGKILL do not
+    # run a stopped process; SIGSTOP can be caught; the parent gets no SIGCHLD
+    "jwait": ("sys1.c", "if ((options & WUNTRACED) && (q->pj_flag & PJWTD) == 0) {", "if ((q->pj_flag & PJWTD) == 0) {"),
+    "jorphan": ("sys1.c", "psignal(q, SIGHUP);\n\t\t\t\t\tpsignal(q, SIGCONT);", ";"),
+    "jtrace": ("sig.c", "if (p->p_flag&STRC)\n\t\t\treturn(n);\n", ""),
+    "jcont": ("sig.c", "(sig == SIGCONT || sig == SIGKIL)", "(sig == SIGKIL)"),
+    "jkill": ("sig.c", "(sig == SIGCONT || sig == SIGKIL)", "(sig == SIGCONT)"),
+    "jstopc": ("sys4.c", "a < NSIGX && a != SIGSTOP", "a < NSIGX"),
+    "jchld": ("sig.c", "\t\tpsignal(pp, SIGCHLD);", "\t\t;"),
 }
 # the same controls where the line of the target differs
 QUELL_ZIEL = {
@@ -301,10 +312,12 @@ def fpemu_ziel(text):
 
 def f8_runout_spaeter(bss_s):
     """The F8 control of the EM1024 kernel: `runout` must share a sleep hash chain with the pipe channel of inode 34.  Since plan 71 C7 the
-    reserve above the BSS (1052 B) is too small to get there with the padding alone: move `runout` behind `_file` in bss.s of the control."""
+    reserve above the BSS is too small to get there with the padding alone: move `runout` in bss.s of the control to the place behind the
+    block device tables, in front of `_cf_a464` (until plan 69 J1 behind `_file`, which is in abs.s now)."""
     zeile = re.search(rb"(?m)^G\t_runout\tA\[%2 B\]\r?\n", bss_s).group(0)
-    nach = re.search(rb"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\r?\n", bss_s.replace(zeile, b"")).group(0)
-    return bss_s.replace(zeile, b"").replace(nach, nach + zeile)
+    rest = bss_s.replace(zeile, b"")
+    nach = re.search(rb"(?m)^G\t_cf_a464\tA\[%[0-9A-F]+ B\]\r?\n", rest).group(0)
+    return rest.replace(nach, zeile + nach)
 
 
 def zusatzmodul():

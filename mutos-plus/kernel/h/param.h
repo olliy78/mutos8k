@@ -195,6 +195,25 @@
 #define	SIGCLK	14	/* alarm clock */
 #define	SIGTRM	15	/* Catchable termination */
 
+#ifdef EM1024
+/*
+ * plan 69 J1 (EM1024 kernel): job control signals, numbers of 2.11BSD.  1..16 stay in p_sig and u_signal[NSIG]; the
+ * signals NSIG..NSIGX-1 are bit (n - NSIG) of pj_sig (h/proc.h) and u_sig2[n - NSIG] (h/user.h).
+ */
+#define	NSIGX	23
+#define	SIGSTOP	17	/* stop, uncatchable */
+#define	SIGTSTP	18	/* stop from the terminal */
+#define	SIGCONT	19	/* continue a stopped process */
+#define	SIGCHLD	20	/* to the parent: a child stopped or ended */
+#define	SIGTTIN	21	/* background read of the terminal (J2) */
+#define	SIGTTOU	22	/* background write of the terminal (J2) */
+#define	SBIT(n)	(1 << ((n) - NSIG))
+#define	STOPSET	(SBIT(SIGSTOP)|SBIT(SIGTSTP)|SBIT(SIGTTIN)|SBIT(SIGTTOU))
+/* options of wait3 */
+#define	WNOHANG	1	/* do not wait */
+#define	WUNTRACED 2	/* report stopped children that are not traced */
+#endif
+
 /*
  * fundamental constants of the implementation--
  * cannot be changed easily

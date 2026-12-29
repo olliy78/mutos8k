@@ -111,7 +111,14 @@ struct	user
 	short	u_cmask;		/* mask for file creation */	/* 156 (umask) */
 	int	u_x158;			/* no access */			/* 158 */
 	int	u_fpsaved;		/* FP regs saved for this proc */	/* 15A (trap, swtch, newproc: savfp(u_fparea)) */
+#ifdef EM1024
+	char	u_fparea[0x90];			/* FP area */	/* 15C */
+	int	u_sig2[NSIGX - NSIG];		/* plan 69: disposition of the signals NSIG.. */	/* 1EC */
+	int	u_jres[4];			/* plan 69 J3: handlers that stay, mask to restore */	/* 1F8 */
+	char	u_kstk[0x3FC - 0x200];		/* room of the kernel stack, growing down */	/* 200.. */
+#else
 	char	u_fparea[0x3FC - 0x15C];	/* FP area up to the kernel stack */	/* 15C.. */
+#endif
 };
 
 extern struct user u;			/* FC00 */

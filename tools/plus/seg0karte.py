@@ -29,7 +29,7 @@ TABELLE_ENDE = 0xEC00     # end of the 128 byte table of M8KBOOT
 ZIELE = ("em256", "em1024")   # plan 61 T4: one kernel per target, the second with -DEM1024
 UNTEN_VON = 0x0400        # plan 61 T5, EM1024: start of the tables below the end of the text
 # plan 71 C4: behind the inodes also proc, coremap and swapmap (the space up to the end of the text was free)
-UNTEN = ("_buffers", "_buf", "_inode", "_proc", "_coremap", "_swapmap", "_mount")       # cleared by mapinit, addresses in abs.s
+UNTEN = ("_buffers", "_buf", "_inode", "_proc", "_coremap", "_swapmap", "_mount", "_pjob", "_file", "_text")       # cleared by mapinit, addresses in abs.s
 KEIN_OBJEKT = ("_u", "_uslot") + UNTEN    # symbols of abs.s that are no objects of the fixed block
 def abs_symbole(abs_s):
     """`$ABS %ADDR` + `G` + `_name L` triples of abs.s -> {name: address}."""
@@ -178,7 +178,11 @@ def unten(ziel="em256", param_h=None):
     for name, g in (("_proc", (EINTRAG["_proc"] + 8) * param("NPROC", ziel, param_h=param_h)),
                     ("_coremap", EINTRAG["_map"] * (param("CMAPSIZ", ziel, param_h=param_h) + 1)),
                     ("_swapmap", EINTRAG["_map"] * (param("SMAPSIZ", ziel, param_h=param_h) + 1)),
-                    ("_mount", EINTRAG["_mount"] * param("NMOUNT", ziel, param_h=param_h))):
+                    ("_mount", EINTRAG["_mount"] * param("NMOUNT", ziel, param_h=param_h)),
+                    ("_pjob", 8 * param("NPROC", ziel, param_h=param_h)),       # plan 69: struct pjob (h/proc.h)
+                    # plan 69: file and text table out of the BSS, the text of job control had taken its reserve
+                    ("_file", EINTRAG["_file"] * param("NFILE", ziel, param_h=param_h)),
+                    ("_text", 12 * param("NTEXT", ziel, param_h=param_h))):
         res.append((name, pos, g))
         pos += g
     return res
@@ -238,13 +242,10 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
         t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, "", t)
         if k != 1:
             raise ValueError("%s not once in bss.s" % name)
-    t, k = re.subn(r"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\n", _zeile("_file", EINTRAG["_file"] * param("NFILE", ziel)), t)
+    # plan 69: file and text table are in abs.s, too
+    t, k = re.subn(r"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\n", "", t)
     if k != 1:
         raise ValueError("_file not once in bss.s")
-    if ziel == "em1024":                          # plan 68 M3: the text table (struct text, 12 bytes)
-        t, k = re.subn(r"(?m)^(G\t_cf_a464\tA\[%[0-9A-F]+ B\]\n)", lambda m: m.group(1) + _zeile("_text", 12 * param("NTEXT", ziel)), t)
-        if k != 1:
-            raise ValueError("_cf_a464 not once in bss.s")
     return t
 
 

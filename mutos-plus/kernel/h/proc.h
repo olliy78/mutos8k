@@ -49,6 +49,26 @@ struct	proc {
 };
 
 extern struct proc proc[];	/* the proc table itself */
+
+#ifdef EM1024
+/*
+ * plan 69: job control state, one entry per proc[] entry (below the end of the text, abs.s).  Beside struct proc and not
+ * in it, so that the layout ps and pstat read stays as it is.
+ */
+struct pjob {
+	unsigned pj_sig;	/* pending signals NSIG.. */
+	char	pj_stop;	/* signal that stopped the process */
+	char	pj_flag;	/* PJ... */
+	unsigned pj_mask;	/* J3: blocked signals 1..16 */
+	unsigned pj_mask2;	/* J3: blocked signals NSIG.. */
+};
+
+#define	PJWTD	01		/* the stop was reported to wait3 */
+#define	PJCHLD	02		/* SIGCHLD is caught, only then it is sent */
+
+extern struct pjob pjob[];
+extern struct pjob *pjof();	/* sig.c */
+#endif
 extern struct proc *runq;	/* head of linked list of running processes */
 extern struct proc *slpque[];	/* sleep queues (MUTOS: 64 hash chains, slp.c) */
 

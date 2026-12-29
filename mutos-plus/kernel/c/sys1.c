@@ -567,6 +567,12 @@ setregs()
 	for (rp = &u.u_signal[0]; rp < &u.u_signal[NSIG]; rp++)
 		if ((*rp & 1) == 0)
 			*rp = 0;
+#ifdef EM1024
+	for (rp = &u.u_sig2[0]; rp < &u.u_sig2[NSIGX-NSIG]; rp++)	/* plan 69 */
+		if ((*rp & 1) == 0)
+			*rp = 0;
+	pjof(u.u_procp)->pj_flag &= ~PJCHLD;
+#endif
 	for (cp = &regloc[0]; cp < &regloc[8]; )	/* MUTOS: 8 entries (V7: 6) */
 		u.u_ar0[*cp++] = 0;
 	u.u_r.r_val1 = 0;	/* MUTOS: not in V7 */
@@ -625,6 +631,13 @@ exit(rv)
 	p->p_clktim = 0;
 	for (i = 0; i < NSIG; i++)
 		u.u_signal[i] = 1;
+#ifdef EM1024
+	/* plan 69: closef() below may sleep interruptibly, nothing may stop an exiting process */
+	for (i = 0; i < NSIGX-NSIG; i++)
+		u.u_sig2[i] = 1;
+	pjof(p)->pj_sig = 0;
+	pjof(p)->pj_flag = 0;
+#endif
 	for (i = 0; i < NOFILE; i++) {
 		f = u.u_ofile[i];
 		u.u_ofile[i] = NULL;
@@ -657,11 +670,22 @@ exit(rv)
 			q->p_ppid = 1;
 			if(q->p_stat == SZOMB)
 				i++;
-			else if(q->p_stat == SSTOP)
+			else if(q->p_stat == SSTOP) {
+#ifdef EM1024
+				/* plan 69 (2.11BSD): a job left stopped would stay so for ever: hang up, continue */
+				if ((q->p_flag&STRC) == 0) {
+					psignal(q, SIGHUP);
+					psignal(q, SIGCONT);
+				} else
+#endif
 				setrun(q);
+			}
 		}
 		else if(q->p_pid == p->p_ppid){
 			wakeup(q);
+#ifdef EM1024
+			jchild(q);	/* plan 69 */
+#endif
 		}
 	}
 	if(i)
@@ -677,8 +701,34 @@ exit(rv)
  * and pass back status from them.
  */
 /* KERNEL 49F6 */
+#ifdef EM1024
+/* plan 69: wait() and wait3() in one; wait() is wait3 without options */
 wait()
 {
+	wait1(0);
+}
+
+wait3()
+{
+	register struct a {
+		int	options;
+	} *uap;
+
+	uap = (struct a *)u.u_ap;
+	if (uap->options & ~(WNOHANG|WUNTRACED))
+		u.u_error = EINVAL;
+	else
+		wait1(uap->options);
+}
+
+wait1(options)
+register options;
+{
+	register struct pjob *q;
+#else
+wait()
+{
+#endif
 	register f;
 	register struct proc *p;
 
@@ -706,6 +756,19 @@ loop:
 				return;
 			}
 			if (p->p_stat == SSTOP) {
+#ifdef EM1024
+				/* plan 69: a process stopped by job control is only reported with WUNTRACED */
+				if ((p->p_flag & STRC) == 0) {
+					q = pjof(p);
+					if ((options & WUNTRACED) && (q->pj_flag & PJWTD) == 0) {
+						q->pj_flag |= PJWTD;
+						u.u_r.r_val1 = p->p_pid;
+						u.u_r.r_val2 = (q->pj_stop << 8) | 0177;
+						return;
+					}
+					continue;
+				}
+#endif
 				if ((p->p_flag & SWTED) == 0) {
 					p->p_flag |= SWTED;
 					u.u_r.r_val1 = p->p_pid;
@@ -716,6 +779,13 @@ loop:
 			}
 		}
 	if (f) {
+#ifdef EM1024
+		if (options & WNOHANG) {	/* plan 69: pid 0, nothing to report yet */
+			u.u_r.r_val1 = 0;
+			u.u_r.r_val2 = 0;
+			return;
+		}
+#endif
 		sleep((caddr_t)u.u_procp, PWAIT);
 		goto loop;
 	}

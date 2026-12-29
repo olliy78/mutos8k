@@ -52,6 +52,66 @@ struct ipc {
 	int	ip_data;
 } ipc;
 
+#ifdef EM1024
+/* plan 69: the job control entry of p */
+struct pjob *
+pjof(p)
+struct proc *p;
+{
+	return(&pjob[p - proc]);
+}
+
+/* take signal n off the pending ones of p */
+clrsig(p, n)
+register struct proc *p;
+register n;
+{
+	if (n < NSIG)
+		p->p_sig &= ~(1<<(n-1));
+	else
+		pjof(p)->pj_sig &= ~SBIT(n);
+}
+
+/* disposition of signal n of the current process */
+sigfun(n)
+register n;
+{
+	return(n < NSIG ? u.u_signal[n] : u.u_sig2[n-NSIG]);
+}
+
+/*
+ * plan 69: stop the current process (job control, no trace).  The parent is woken (wait3) and gets SIGCHLD if it
+ * catches it.  SIGCONT and SIGKIL set it running again (psignal).  Callers must not be on a sleep queue: p_link would
+ * be used twice and a wakeup would run the stopped process.
+ */
+jstop(n)
+{
+	register struct proc *p, *pp;
+	register struct pjob *q;
+
+	p = u.u_procp;
+	q = pjof(p);
+	q->pj_stop = n;
+	q->pj_flag &= ~PJWTD;
+	p->p_stat = SSTOP;
+	for (pp = &proc[0]; pp <= MAX_PROC; pp++)
+		if (pp->p_pid == p->p_ppid) {
+			wakeup((caddr_t)pp);
+			jchild(pp);
+			break;
+		}
+	swtch();
+}
+
+/* tell the parent pp about a change of a child */
+jchild(pp)
+register struct proc *pp;
+{
+	if (pjof(pp)->pj_flag & PJCHLD)
+		psignal(pp, SIGCHLD);
+}
+#endif
+
 /*
  * Send the specified signal to
  * all processes with 'pgrp' as
@@ -82,10 +142,30 @@ register struct proc *p;
 register sig;
 {
 
+#ifdef EM1024
+	register struct pjob *q;
+
+	if((unsigned)sig >= NSIGX)
+		return;
+	if(sig >= NSIG) {
+		/* plan 69: a continue cancels pending stops, a stop a pending continue */
+		q = pjof(p);
+		if (sig == SIGCONT)
+			q->pj_sig &= ~STOPSET;
+		else if (SBIT(sig) & STOPSET)
+			q->pj_sig &= ~SBIT(SIGCONT);
+		q->pj_sig |= SBIT(sig);
+	} else if(sig)
+		p->p_sig |= 1<<(sig-1);
+	/* plan 69: only these two run a process stopped by job control (a traced one is run by ptrace) */
+	if (p->p_stat == SSTOP && (p->p_flag&STRC) == 0 && (sig == SIGCONT || sig == SIGKIL))
+		setrun(p);
+#else
 	if((unsigned)sig >= NSIG)
 		return;
 	if(sig)
 		p->p_sig |= 1<<(sig-1);
+#endif
 	if(p->p_pri > PUSER)
 		p->p_pri = PUSER;
 	if(p->p_stat == SSLEEP && p->p_pri > PZERO)
@@ -108,6 +188,28 @@ issig()
 {
 	register n;
 	register struct proc *p;
+#ifdef EM1024
+	register struct pjob *q;
+	register d;
+
+	p = u.u_procp;
+	q = pjof(p);
+	while(p->p_sig || q->pj_sig) {
+		n = fsig(p);
+		if (p->p_flag&STRC)
+			return(n);
+		d = sigfun(n);
+		if ((d&1) == 0 && (n < NSIG || d))
+			return(n);
+		clrsig(p, n);
+		/*
+		 * plan 69: default action of the job control signals: stop, or nothing (SIGCONT, SIGCHLD).  A child
+		 * of init is not stopped from the terminal (nobody would continue it), init and the swapper never.
+		 */
+		if (d == 0 && n >= NSIG && (SBIT(n) & STOPSET) && p->p_pid > 1 && (n == SIGSTOP || p->p_ppid != 1))
+			jstop(n);
+	}
+#else
 
 	p = u.u_procp;
 	while(p->p_sig) {
@@ -116,6 +218,7 @@ issig()
 			return(n);
 		p->p_sig &= ~(1<<(n-1));
 	}
+#endif
 	return(0);
 }
 
@@ -168,6 +271,26 @@ psig()
 	n = fsig(rp);
 	if (n==0)
 		return;
+#ifdef EM1024
+	if (n >= NSIG) {
+		p = u.u_sig2[n-NSIG];
+		if (p == 0) {
+			/* no core, no exit.  Traced: dropped; else it stays for issig() (it arrived just now) */
+			if (rp->p_flag&STRC)
+				clrsig(rp, n);
+			return;
+		}
+		clrsig(rp, n);
+		if (p & 1)
+			return;
+		u.u_error = 0;
+		u.u_sig2[n-NSIG] = 0;
+		if (n == SIGCHLD)
+			pjof(rp)->pj_flag &= ~PJCHLD;
+		sendsig((caddr_t)p, n);
+		return;
+	}
+#endif
 	rp->p_sig &= ~(1<<(n-1));
 	if((p=u.u_signal[n]) != 0) {
 		u.u_error = 0;
@@ -209,6 +332,14 @@ struct proc *p;
 			return(i);
 		n >>= 1;
 	}
+#ifdef EM1024
+	n = pjof(p)->pj_sig;
+	for(i=NSIG; i<NSIGX; i++) {
+		if(n & 1)
+			return(i);
+		n >>= 1;
+	}
+#endif
 	return(0);
 }
 
@@ -360,6 +491,9 @@ ptrace()
 	}
 	for (p=proc; p <= MAX_PROC; p++)	/* MUTOS: MAX_PROC (V7: p < &proc[NPROC]) */
 		if (p->p_stat==SSTOP
+#ifdef EM1024
+		 && (p->p_flag&STRC)	/* plan 69: not a process stopped by job control */
+#endif
 		 && p->p_pid==uap->pid
 		 && p->p_ppid==u.u_procp->p_pid)
 			goto found;
@@ -522,6 +656,9 @@ procxmt()
 		if ((int)ipc.ip_addr != 1)
 			u.u_ar0[12] = ipc.ip_addr;	/* MUTOS: V7 u_ar0[PC] */
 		u.u_procp->p_sig = 0;
+#ifdef EM1024
+		pjof(u.u_procp)->pj_sig = 0;
+#endif
 		if (ipc.ip_data)
 			psignal(u.u_procp, ipc.ip_data);
 		return(1);

@@ -333,6 +333,20 @@ ssig()
 	} *uap = (struct a *)u.u_ap;	/* initializer: the kernel reloads uap from its stack slot (a separate assignment does not) */
 
 	a = uap->signo;
+#ifdef EM1024
+	if (a >= NSIG && a < NSIGX && a != SIGSTOP) {	/* plan 69 */
+		u.u_r.r_val1 = u.u_sig2[a-NSIG];
+		u.u_sig2[a-NSIG] = uap->fun;
+		clrsig(u.u_procp, a);
+		if (a == SIGCHLD) {
+			if (uap->fun && (uap->fun & 1) == 0)
+				pjof(u.u_procp)->pj_flag |= PJCHLD;
+			else
+				pjof(u.u_procp)->pj_flag &= ~PJCHLD;
+		}
+		return;
+	}
+#endif
 #ifdef KREGV_SS
 	if(a<=0 || a>=NSIG) {
 #else

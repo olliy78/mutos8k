@@ -69,6 +69,9 @@ int	umask();
 int	unlink();
 int	utime();
 int	wait();
+#ifdef EM1024
+int	wait3();	/* plan 69 */
+#endif
 int	write();
 
 struct sysent sysent[64] =
@@ -122,7 +125,11 @@ struct sysent sysent[64] =
 	1, 0, setgid,	/* 46 = setgid */
 	0, 0, getgid,	/* 47 = getgid */
 	2, 0, ssig,	/* 48 = sig */
+#ifdef EM1024
+	1, 0, wait3,	/* 49 = wait3 (plan 69) */
+#else
 	0, 0, nosys,	/* 49 = reserved for USG */
+#endif
 	0, 0, nosys,	/* 50 = reserved for USG */
 	0, 0, nosys,	/* 51 = unused */
 	0, 0, nosys,	/* 52 = unused */
