@@ -299,9 +299,17 @@ def test_ranlib_vmake(bau, lauf):
         assert "made %s" % f not in lauf["omk" + f] and "is not an object module" in lauf["omk" + f], lauf["omk" + f]
 
 
+def _leer(t):
+    """one blank for every run of blanks and tabs: the c1 of the original miscompiles `charpos()%width`, the old adb fills its
+    columns wrongly; the new one is right (plan 71 A2/A3, abweichungen.md)"""
+    return re.sub(r"[ \t]+", " ", t)
+
+
 @gast
 def test_adb(lauf):
-    assert lauf["nad807"] == lauf["oad807"]
+    assert _leer(lauf["nad807"]) == _leer(lauf["oad807"])
+    for f in ("807", "811"):        # the columns: every number starts at a multiple of 8
+        assert ":\t3\t1\t4\t1\t5\t9\t2\n\t6\n" in lauf["nad" + f], lauf["nad" + f]
     for f in ("807", "810"):
         t = lauf["nad" + f]
         assert "breakpoint" in t, t
@@ -309,7 +317,7 @@ def test_adb(lauf):
         assert "summe" in t and "symbol not found" not in t, t
         assert "sum 31 zz 1" in lauf["ndbg" + f] and "arg yz" in lauf["ndbg" + f]
     assert "symbol not found" in lauf["oad810"] or "bad" in lauf["oad810"], lauf["oad810"]
-    assert lauf["nad811"] == lauf["oad811"] and _zahlen(lauf["nad811"]), lauf["nad811"]
+    assert _leer(lauf["nad811"]) == _leer(lauf["oad811"]) and _zahlen(lauf["nad811"]), lauf["nad811"]
     assert "overlaid program: only the base text" in " ".join(lauf["nad831"].split()) and _zahlen(lauf["nad831"]), lauf["nad831"]
     # the instructions of main are those of the E811 file
     anfang = lambda t: [z for z in t.split("\n") if z.startswith("_main")]
