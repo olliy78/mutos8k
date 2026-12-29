@@ -1,0 +1,32 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "em1024": true,
+ "ldflags": "-i",
+ "libm": true,
+ "dateien": [
+  "awk.def"
+ ],
+ "module": [
+  "awkg.c",
+  "awklx.c",
+  "b.c",
+  "main.c",
+  "token.c",
+  "tran.c",
+  "lib.c",
+  "run.c",
+  "parse.c",
+  "proctab.c",
+  "freeze.c"
+ ],
+ "noopt": [
+  "awkg.c",
+  "awklx.c"
+ ],
+ "quelle": "original/v7addenda/awk/ (awk 2 of the V7 addenda); awkg.c awklx.c awk.h proctab.c token.c generated: tools/userspace/erg_gross.py",
+ "werkzeuge": [
+  "sort"
+ ]
+}

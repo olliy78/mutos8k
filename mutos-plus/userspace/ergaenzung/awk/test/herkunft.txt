@@ -1,0 +1,4 @@
+Expectations derived by hand from the semantics of awk 2 (V7 addenda), independent of the output of this build:
+fields/NF/NR, associative arrays, the V7 comparison rule (both NUM: numeric, else strcmp; a string constant has no NUM),
+exit status 2 of syntax errors and of files that cannot be opened (lib.c error(), yyerror()), exit expr as status.
+printf formats and %g follow the V7 C library.

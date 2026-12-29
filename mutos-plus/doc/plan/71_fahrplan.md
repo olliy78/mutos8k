@@ -45,6 +45,12 @@ Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
 
 ## 4. Offene Befunde
 
+* **`c1` (E2, 2026-12-29):** nach einer float-nach-int-Umwandlung weiter oben in der Datei falsches Register: `ld r4,r2; pop r2,@SP; exts rr2` statt `ld r3,r2`.  Trifft auch
+  `p += strlen(p)` und `x.fp = popen()`; Beispiel (`f1() { int m; m = gf(1); }  f2() { float u; int t; if (t == 1) u = (float) strlen(gs(t)); else u = 2.0; gf(u); }`).
+  Ausserdem `extern int x; char *p = "In"; int x;` -> "syntax error" in `as`.  Beide **vor dem Neubinden in E3** beheben, betroffene Programme im Codevergleich suchen.
+* **`c2` (E2):** Endlosschleife bei einem Initialisierer mit 777 Eintraegen (776 gehen); eine zerstoerte `switch`-Tabelle in `tbl/tu.c` (umgangen: ohne `-O`; nicht eingegrenzt).
+* **`nroff` auf der EM1024 (E2):** SIGSEGV bei Seiten ueber ein Blatt (Lesen bei D7F5H, pc 6318H, auch unter `m8krun` ohne `--em256`); auf der EM256 unauffaellig.  Nicht behoben.
+* **`cc -p` bindet nicht (E2):** `mcount.o` und `mcrt0.o` definieren beide `countbas`; in E3 beheben.
 * **`sbrk` ab 32 KB am Stueck** (2026-12-28): das Argument ist `int`; seit Plan 53 B2a liefert `sbrk(n)` mit n >= 32768 bei kleinem Break `ENOMEM` statt zu wachsen, seit A3 in der ausgelieferten `libc.a`.
   *Gemessen* an `test_plus_m4c.py` (Arbeitsprogramme mit 52 KB hingen; Testprogramm fordert jetzt in zwei Schritten).  Betroffen sein koennen `malloc` ab 32 KB und `fsck` (nimmt dann weniger Speicher; *nicht gemessen*).
   Vorschlag: ohne Uebertrag als Wachstum werten, denn unter 0 schrumpfen ist nie gueltig; braucht neues Binden, daher in E.

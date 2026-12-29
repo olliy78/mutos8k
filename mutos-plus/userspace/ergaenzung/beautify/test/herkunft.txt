@@ -1,0 +1,2 @@
+Expected output = the V7 sources compiled with gcc on the host (beauty.c lextab.c from the MUTOS yacc/lex) and run on the
+same input, independent of the MUTOS compiler and libc.

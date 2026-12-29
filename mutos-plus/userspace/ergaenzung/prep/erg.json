@@ -1,0 +1,14 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "module": [
+  "prep0.c",
+  "prep1.c",
+  "prep2.c"
+ ],
+ "quelle": "original/unix-v7/usr/src/cmd/prep/",
+ "werkzeuge": [
+  "echo"
+ ]
+}

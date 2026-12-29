@@ -1,0 +1,21 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "em1024": true,
+ "ldflags": "-i",
+ "quelle": "original/unix-v7/usr/src/cmd/spell/ (spell.c, spell.h; script spell.sh; hash lists of V7 with swapped bytes)",
+ "werkzeuge": [
+  "deroff",
+  "sort",
+  "tee",
+  "sed"
+ ],
+ "install": {
+  "m1/lib/spell": "bin:spell",
+  "m1/bin/spell": "spell.sh",
+  "usr/dict/hlista": "swap:usr/dict/hlista",
+  "usr/dict/hlistb": "swap:usr/dict/hlistb",
+  "usr/dict/hstop": "swap:usr/dict/hstop"
+ }
+}

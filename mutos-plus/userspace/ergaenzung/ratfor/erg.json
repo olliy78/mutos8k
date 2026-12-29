@@ -1,0 +1,15 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "module": [
+  "r0.c",
+  "r1.c",
+  "r2.c",
+  "rio.c",
+  "rlook.c",
+  "rlex.c",
+  "y.tab.c"
+ ],
+ "quelle": "original/unix-v7/usr/src/cmd/ratfor/ (y.tab.c, y.tab.h generated from r.g: tools/userspace/erg_gross.py)"
+}

@@ -128,6 +128,57 @@ def ergaenzen(fs, programme_em1024=None):
     fs.datei(".profile", PROFILE.replace(b"PATH=:", b"PATH=:/m1/bin:") + b"TERM=console\nexport TERM\n", 0o644, 0, 1)
 
 
+def grossprog_dateien(em1024=False):
+    """plan 71 E2: {path: (bytes, mode)} of the programs which are only on the hard disk (erg.json "platte": true).  em1024:
+    those which need the EM1024 (erg.json "em1024", E811): they belong to the supplement (/m1, plan 68 section 5.1); else
+    the others, in /v7/bin.  A program installed somewhere else by an "install" entry is not put into bin as well."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+    import erg
+    namen = [n for n in pfade.eintraege("userspace", "ergaenzung")
+             if os.path.isfile(erg.pfad(n, "erg.json")) and erg.konfig(n).get("platte")
+             and bool(erg.konfig(n).get("em1024")) == em1024]
+    woanders = {q[4:] for n in namen for q in erg.konfig(n).get("install", {}).values() if q.startswith("bin:")}
+    ordner = "m1/bin/" if em1024 else "v7/bin/"
+    dateien = {}
+    for n in namen:
+        if erg.fertig_stand(n) != "aktuell":
+            raise Fehler("%s: fertig/ is missing or old (erg.py bau, ablegen)" % erg.pfad(n))
+        if n not in woanders:
+            with open(erg.pfad(n, erg.FERTIG, n + ".bin"), "rb") as f:
+                dateien[ordner + n] = (f.read(), 0o755)
+        dateien.update(erg.installiert(n))
+    if em1024:
+        dateien["usr/dict/spellhist"] = (b"", 0o666)
+    return dateien
+
+
+def grossprog(fs, em1024=False):
+    """the files of grossprog_dateien() into `fs`"""
+    fs.mkdir("usr/tmp", mode=0o777)                              # lint, spell
+    for pfad, (daten, mode) in sorted(grossprog_dateien(em1024).items()):
+        _anlegen(fs, pfad, daten, mode)
+
+
+def handbuch(fs):
+    """plan 55: man(1) and /usr/man for the programs which are on the image"""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+    import manbau
+    for pfad, (daten, mode) in sorted(manbau.dateien(programmpfade(fs), lambda p: fs.inodes[fs.pfade[p]]["data"]).items()):
+        _anlegen(fs, pfad, daten, mode)
+
+
+def _anlegen(fs, pfad, daten, mode):
+    teile = pfad.split("/")
+    for i in range(1, len(teile)):
+        fs.mkdir("/".join(teile[:i]))
+    fs.datei(pfad, daten, mode, 0, 1)
+
+
+def programmpfade(fs):
+    """{path: True for an executable regular file}"""
+    return {p: fs.inodes[n]["mode"] & 0o170111 > 0o100000 for p, n in fs.pfade.items()}
+
+
 class Dateisystem:
     """A V7 file system in memory.  Paths are relative ("usr/bin/cc"); parents must exist (mkdir first)."""
 
@@ -534,6 +585,10 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
         ersetzen(wurzel, programm_ordner)
     if ergaenzungen:
         ergaenzen(wurzel, programme_em1024)
+    grossprog(wurzel)
+    if ergaenzungen:
+        grossprog(wurzel, em1024=True)
+    handbuch(wurzel)
     for pfad, (daten, mode) in sorted((zusatz or {}).items()):
         teile = pfad.split("/")
         for i in range(1, len(teile)):

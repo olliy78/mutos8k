@@ -1,0 +1,3 @@
+h: variable # of args.	"u.c"(2)  ::  "u.c"(3)
+h returns value which is always ignored
+y defined( "u.c"(1) ), but never used
