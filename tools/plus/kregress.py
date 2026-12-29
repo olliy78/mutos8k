@@ -655,8 +655,9 @@ def lage_varianten(a):
 
 def cmd_lauf3(a, tests, kern):
     """Stage 3 (plan 60 R6): everything of stage 2 for the candidate, plus BAU (self-build fixpoint), LAST (V7 additions, xcc subset) and LAGE: the kernel
-    variants with the BSS moved (gastbau.VARIANTEN pad*) are BUILT in the guest, then each runs the jobs s1 (stage 1 against the Soll) and la (work tests
+    variants with the BSS moved (gastbau.VARIANTEN pad*) are BUILT (on the host, plan 72; MUTOS_GASTBAU=1: in the guest), then each runs the jobs s1 (stage 1 against the Soll) and la (work tests
     + swap load in one session).  All commands side by side, at most 4 emulator processes, the longest first.  Report per kernel."""
+    import gastbau
     import kregress_lauf as L
     arbeit = os.path.abspath(a.arbeit)
     jobs = L.jobs_von(tests)
@@ -672,7 +673,7 @@ def cmd_lauf3(a, tests, kern):
         else:
             pf = os.path.join(arbeit, "lage", "bau_" + v, "mutos_1216")
             vk[v] = pf
-            items.append({"name": "bau_" + v, "argv": L.GASTBAU + ["bauen", "--arbeit", os.path.dirname(pf), "--var", v]
+            items.append({"name": "bau_" + v, "argv": L.GASTBAU + ["bauen", "--arbeit", os.path.dirname(pf), "--var", v] + gastbau.weg_argumente()
                           + (["--ziel", ziel] if ziel != "em256" else []),
                           "deps": [], "limit": 3600, "log": os.path.join(arbeit, "lage", "bau_%s.log" % v)})
     for j, ts in jobs:

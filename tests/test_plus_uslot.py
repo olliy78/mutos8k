@@ -4,7 +4,7 @@
           puts -DEM1024 on every cc line and links mapinit; the checks of the slot range (seg0karte.slots_pruefen)
   guest   test_gast_slot_verlegt   the kernel with the slots at D400 (--var uslbas) passes exec under swapping and four parallel compilations
           test_gast_kontrolle      --var uslbasx (swapin() keeps EC00) crashes in the swap job of the regression set
-The kernels are built in the guest on the hard disk (hdrun.BAUKERNEL) unless $K1520_PLUS_SLOTDIR holds <variant>/mutos_1216 already.
+The kernels are built by tests/kernbau.py (on the host; MUTOS_GASTBAU=1: in the guest) unless $K1520_PLUS_SLOTDIR holds <variant>/mutos_1216 already.
 """
 import os
 import re
@@ -21,6 +21,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 import messung as M  # noqa: E402
 import pfade  # noqa: E402
 import gastbau  # noqa: E402
+from kernbau import kernbau  # noqa: E402
 import seg0karte  # noqa: E402
 import test_plus_swapexec as SE  # noqa: E402
 
@@ -113,12 +114,7 @@ def _slotkernel(tmp_path, var):
     if ort and os.path.isfile(os.path.join(ort, var, "mutos_1216")):
         return os.path.join(ort, var, "mutos_1216")
     d = tmp_path / ("bau_" + var)
-    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "bauen", "--arbeit", str(d), "--var", var],
-                       capture_output=True, text=True, timeout=3600)
-    if r.returncode == 77:
-        pytest.skip(r.stdout[-300:])
-    assert r.returncode == 0, r.stdout[-2000:]
-    shutil.rmtree(d / "platte", ignore_errors=True)
+    kernbau(d, var=var)
     return str(d / "mutos_1216")
 
 

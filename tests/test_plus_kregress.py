@@ -16,11 +16,11 @@ import sys
 import pytest
 
 from conftest import PROJECT_ROOT
+from kernbau import kernbau
 
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 KREGRESS = PROJECT_ROOT / "tools" / "plus" / "kregress.py"
-GASTBAU = PROJECT_ROOT / "tools" / "plus" / "gastbau.py"
 
 
 def test_stufe0_katalog_stimmig():
@@ -146,12 +146,7 @@ def test_normalisierung_ps_pstat():
 def _kernel(arbeit):
     kern = os.environ.get("K1520_PLUS_KERNEL")
     if not kern:
-        r = subprocess.run([sys.executable, "-I", str(GASTBAU), "bauen", "--arbeit", os.path.join(arbeit, "bau")],
-                           cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if r.returncode == 77:
-            pytest.skip("emulator or tool chain missing")
-        assert r.returncode == 0, r.stdout.decode("latin-1")[-4000:]
-        kern = os.path.join(arbeit, "bau", "mutos_1216")
+        kern = os.path.join(kernbau(os.path.join(arbeit, "bau")), "mutos_1216")
     return kern
 
 
@@ -182,12 +177,7 @@ def test_stufe1_ueber_cpa(tmp_path):
     arbeit = os.environ.get("MPLUS_ARBEIT") or str(tmp_path)
     kern = os.environ.get("K1520_PLUS_KERNEL")
     if not kern:
-        r = subprocess.run([sys.executable, "-I", str(GASTBAU), "bauen", "--arbeit", os.path.join(arbeit, "bau")],
-                           cwd=str(PROJECT_ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if r.returncode == 77:
-            pytest.skip("emulator or tool chain missing")
-        assert r.returncode == 0, r.stdout.decode("latin-1")[-4000:]
-        kern = os.path.join(arbeit, "bau", "mutos_1216")
+        kern = os.path.join(kernbau(os.path.join(arbeit, "bau")), "mutos_1216")
     ref = "original" if kern == "original" else "plus"             # `plus` falls back to the original expected output per test
     r = subprocess.run([sys.executable, "-I", str(KREGRESS), "lauf", "--stufe", "1", "--kernel", kern, "--referenz", ref,
                         "--arbeit", os.path.join(arbeit, "lauf")],

@@ -30,6 +30,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_aout import _zahlen, bau as aoutbau  # noqa: E402,F401
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_e810 import _pad_s, _werkzeug  # noqa: E402
 from test_plus_em1024 import _kern, _lauf  # noqa: E402
@@ -812,8 +813,7 @@ def bau(tmp_path_factory):
             objekte, art = BAUTEN[n]
             b.append("cd /b && /tmp/ldn %s -X /usr/lib/crt0.o -o /tmp/%s %s -lc" % (ART[art], n,
                                                                                  " ".join(o + ".o" for o in objekte.split())))
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, fehlt)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, fehlt)
         assert all(erg[n] is not None for n in fehlt), fehlt
         os.makedirs(fertig, exist_ok=True)
         for n in fehlt:
@@ -1014,8 +1014,7 @@ def yaccbau(tmp_path_factory):
             # without -O: cc -O of y1.c with the MEDIUM tables did not end within 40 minutes in the guest (not looked into)
             b.append("cd /%s && cc -c y1.c y2.c y3.c y4.c >/tmp/cc_%s.log 2>&1" % (n, n))
             b.append("cd /%s && /tmp/ldn %s -s -X /usr/lib/crt0.o -o /tmp/%s y1.o y2.o y3.o y4.o -lc" % (n, art, n))
-        erg = hdrun.lauf(os.path.join(wurzel, "bauy"), dateien, b, namen)
-        os.remove(os.path.join(wurzel, "bauy", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bauy"), dateien, b, namen)
         assert all(erg[n] is not None for n in namen), namen
         os.makedirs(fertig, exist_ok=True)
         for n in namen:

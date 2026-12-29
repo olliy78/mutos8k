@@ -46,3 +46,16 @@ damit es in eine Build-Pipeline passt.  In Plan 71 die Pakete H1 bis H3.
 * **Fuer H2:** `hostbau.quellen()` setzt `gastbau.ZIEL` um und ist nicht threadsicher; Varianten (`--var`, `--param`) reicht es noch nicht durch.  Die Pruefsumme der Ablage umfasst Quellen,
   `xcc`, `c2x`, `vmake`, die Plattenabbilder, `m8krun` samt Z8000-Kern und das Ziel.
 * **Fuer H3:** die Wurzel enthaelt nur die Platten root, cmd und usr; `yacc`, `lex` und Include-Ergaenzungen muessen dazu.
+
+## 5. H2: Ergebnis (2026-12-29)
+
+* `gastbau.py bauen --host` mit Ablage (`gastbau.md` §24); `tests/kernbau.py`, `tests/test_plus_kernelablage.py`.
+* *Gemessen, bytegleich zum Gastbau:* beide Grundkernel, zehn C5-Varianten, sechs frisch im Gast gebaute Varianten (`f8lage`, `uslbas`, `mapbad`; `seg2offen`, `f9`, `NBUF=32`) und die
+  Testprogramme der umgestellten Fixtures.  **Nicht jede `--var` ist im Gast gegengebaut:** auf dem Host entstanden alle baubaren, verglichen sind die genannten.
+* Testprogramme brauchen die gelieferte libc-Kette in der Wurzel (`hostbau.liefern()`), sonst weichen sie von denen des Gasts ab.
+* *Laufzeiten* (Last ungleich, nur grob vergleichbar): m1 6025 -> 2290 s, m3 9092 -> 4831 s, m4b 6618 -> 1200 s, m4e 4259 -> 655 s, m2b 2509 -> 678 s; m4 1330 -> 1904 s (nicht untersucht).
+* *Abnahme:* Fixpunkt EM1024 im Gast = Host-Bau (`abf76286...`), EM256 ebenso; Gasttests m2b, m3, m4b, m4e, aout, Ablage, `m8krun`, Auslieferung gruen; `./mk test` gruen (Stand vor den letzten Testaenderungen).
+  Dabei gefunden und angepasst: `test_plus_em1024_auslieferung` (`mem` seit C5 815104) und `test_plus_aout::test_adb` (seit A3 rot: das Original-`adb` fuellt Spalten falsch).
+* **Offen:** `f8lage` des EM1024 trifft seit C5 die Kette nicht mehr (`KREG_PAD`, geht in C6).
+* **Vorschlaege zur Laufzeit:** Ablage auch fuer den CP/A-Bau (59 s je Gastlauf); in `cpa_lauf.skript` auf den Prompt warten statt fester Takte (rund 300 von 900 bis 1300 Mio.);
+  `cc` im Gast in den Fixtures m1, em1024_cache und em1024_4m durch `kernbau.uebersetzen` ersetzen.

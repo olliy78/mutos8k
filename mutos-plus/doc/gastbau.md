@@ -464,3 +464,13 @@ eingecheckte Datei ist die des `em256` (`tests/test_plus_schalter.py`).  Einzelh
 * `--var swapseg|physseg|f9`: Gegenproben der Lasttests.  Sie aendern eine Zeile nur in der Kopie auf der Quelldiskette (`QUELL_VARIANTEN`).
 * Behoben: `hdrun.programm_cache()` brach seit T6 in einem frischen Baum ab (`ps`/`pstat` sind eingecheckt und hinterlassen keine Datei), und
   jeder Lauf baute vorher die uebrigen Programme neu im Gast.
+
+## 24. Plan 72 H2: Host-Bau `--host` (2026-12-29)
+
+* `bauen --host [--ziel ..] [--var ..] [--param ..]` baut dieselben Quellen mit demselben Makefile und denselben Werkzeugen unter `m8krun` (rund 20 bis 40 s) und prueft wie der Gastbau.
+  Ohne Emulatorprojekt Status 77; nie ersatzweise ein Gastbau.
+* **Ablage:** fertige Kernel liegen nach Pruefsumme (Ziel, Quellen, Gastwurzel, `m8krun` samt Z8000-Kern, `hostbau.py`) unter `work/kernelablage` (`tools/plus/kernelablage.py`).
+  Ort `MUTOS_KERNELABLAGE`, Grenze `MUTOS_ABLAGE_MB` (200), aus mit `--ohne-ablage` oder `MUTOS_ABLAGE=0`, leeren mit `gastbau.py ablage --leeren`.
+  `MUTOS_HOSTBAU_PARALLEL` (4): Module gleichzeitig.  Gleichzeitige Bauten brauchen je einen eigenen Prozess.
+* **Tests** bauen Kernel und Testprogramme ueber `tests/kernbau.py`; `MUTOS_GASTBAU=1` erzwingt den Gast.  Die LAGE-Varianten von kregress Stufe 3 entstehen ebenso.
+* **Massstab bleibt der Gast:** `fixpunkt` vergleicht `lk` und Kernel mit einem frischen Host-Bau ohne Ablage; der `--diskette`-Vergleich vor einem Merge bleibt.

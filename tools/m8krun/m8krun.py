@@ -37,10 +37,9 @@ def programm(name="m8krun"):
     build = BUILD + "-%08x" % (__import__("zlib").crc32(os.path.abspath(e).encode()) & 0xFFFFFFFF)
     ziel = os.path.join(build, name)
     neu = max(os.path.getmtime(f) for f in quellen())
-    if os.path.isfile(ziel) and os.path.getmtime(ziel) >= neu:
-        return ziel
     os.makedirs(build, exist_ok=True)
     import fcntl
+    # the test is made under the lock: while somebody links, the program on disk is not complete
     with open(os.path.join(build, ".lock"), "w") as sperre:          # parallel callers build once
         fcntl.flock(sperre, fcntl.LOCK_EX)
         if not (os.path.isfile(ziel) and os.path.getmtime(ziel) >= neu):

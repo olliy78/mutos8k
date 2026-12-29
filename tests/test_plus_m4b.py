@@ -29,6 +29,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_cpa_lader import _need  # noqa: E402
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_e810 import _werkzeug  # noqa: E402
 from test_plus_em1024 import _kern, _lauf  # noqa: E402
 from test_plus_m3 import TEXT_C  # noqa: E402
@@ -497,8 +498,7 @@ def bau(tmp_path_factory):
              "%s -i -o /tmp/big831 %s" % (ld, OV.BIG), "%s -i -o /tmp/ovk %s" % (ld, OVK),
              "%s -i -o /tmp/ovk11 ovk0.o ovkr.o ovk1.o ovk2.o ovk3.o -lc" % ld,
              "cc -s -o /tmp/sm sm.o >/tmp/sm.log 2>&1"]
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, PROGRAMME, frist=20_000_000_000)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, PROGRAMME, frist=20_000_000_000)
         assert all(erg[n] is not None for n in PROGRAMME), erg
         os.makedirs(fertig, exist_ok=True)
         for n in PROGRAMME:

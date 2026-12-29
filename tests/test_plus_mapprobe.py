@@ -18,6 +18,7 @@ from test_plus_cpa_lader import _need
 
 import emu  # noqa: E402
 import gastbau  # noqa: E402  (tools/plus)
+from kernbau import kernbau  # noqa: E402
 import mapprobe  # noqa: E402
 
 gast = pytest.mark.gast
@@ -54,10 +55,7 @@ def _kern(tmp_path, monkeypatch, var):
     fertig = os.environ.get("MUTOS_MAPPROBE_DIR")
     if fertig:
         return os.path.join(fertig, var, "mutos_1216"), os.path.join(fertig, var, "lk")
-    monkeypatch.setattr(gastbau, "VARIANTE", var)
-    arbeit = str(tmp_path / ("bau_" + var))
-    erg = gastbau.bauen_platte(arbeit)
-    assert gastbau.pruefen(erg) == []
+    arbeit = kernbau(tmp_path / ("bau_" + var), var=var)
     return os.path.join(arbeit, "mutos_1216"), os.path.join(arbeit, "lk")
 
 

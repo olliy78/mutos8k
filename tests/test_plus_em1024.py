@@ -11,7 +11,6 @@ hard disk unless $K1520_PLUS_EM1024DIR holds <em1024>/{mutos_1216,lk} already.
 import argparse
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +26,7 @@ import cpa_disk  # noqa: E402
 import cpa_lauf  # noqa: E402
 import emu  # noqa: E402
 import gastbau  # noqa: E402
+from kernbau import bau_umgebung, kernbau  # noqa: E402,F401
 import mapprobe  # noqa: E402
 import pfade  # noqa: E402
 import seg0karte  # noqa: E402
@@ -339,28 +339,12 @@ def plus_c2(request, monkeypatch):
     monkeypatch.setenv("MUTOS_USR_C2", _USR[0][1])
 
 
-def bau_umgebung():
-    """environment of a gastbau.py run: without the usr disk of plus_c2 (the hard disk build takes its compiler from the
-    checked-in builds and refuses MUTOS_USR_DISK)"""
-    env = dict(os.environ)
-    if env.get("MUTOS_USR_C2"):
-        del env["MUTOS_USR_C2"], env["MUTOS_USR_DISK"]
-    return env
-
-
 def _kern(tmp_path, var):
     """-> folder with mutos_1216 and lk of the EM1024 kernel `var` (em1024)"""
     ort = os.environ.get("K1520_PLUS_EM1024DIR")
     if ort and os.path.isfile(os.path.join(ort, var, "mutos_1216")):
         return os.path.join(ort, var)
-    d = tmp_path / ("bau_" + var)
-    r = subprocess.run([sys.executable, "-I", str(PROJECT_ROOT / "tools" / "plus" / "gastbau.py"), "bauen", "--arbeit", str(d), "--ziel", "em1024"]
-                       + (["--var", var] if var != "em1024" else []), capture_output=True, text=True, timeout=3600, env=bau_umgebung())
-    if r.returncode == 77:
-        pytest.skip(r.stdout[-300:])
-    assert r.returncode == 0, r.stdout[-2000:]
-    shutil.rmtree(d / "platte", ignore_errors=True)
-    return str(d)
+    return kernbau(tmp_path / ("bau_" + var), "em1024", var if var != "em1024" else None)
 
 
 def _lauf(tmp_path, kern, befehle, rueck, em=EM, quellen=None, ausfuehrbar=(), frist=3_000_000_000):
