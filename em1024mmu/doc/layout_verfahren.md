@@ -197,7 +197,7 @@ Durchkontaktierungen und dünne Masseanbindungen.
 
 * **Offene Eingänge.**  Die Suche kennt GND und +5 V nur als „kein Netz".  Wurde ein fest gelegter Eingang getauscht, blieb er am neuen Pin ohne Anschluss; auf der ersten
   170-mm-Platine an 16 Stellen, auf der 200-mm-Platine an 13.  KiCad meldet das nicht, weil ein Lötauge ohne Netz auch keine offene Verbindung hat.  Aufgefallen ist es beim Übernehmen der Pins in
-  die Netzliste.  Jetzt führt `bestueckung.vollstaendig()` die Pegel mit, und `abgleich.py` vergleicht jedes Lötauge mit der Netzliste.  **`layout200/em1024.kicad_pcb` hat den Fehler noch.**
+  die Netzliste.  Jetzt führt `bestueckung.vollstaendig()` die Pegel mit, und `abgleich.py` vergleicht jedes Lötauge mit der Netzliste.  Das 200-mm-Layout hatte den Fehler bis zuletzt; es ist seit 2026-12-29 gelöscht.
 * **Masse schien verbunden.**  Der Router nahm durchgehende Flächen an; nach dem Füllen blieben Inseln.  Gelöst durch Masse als Leiterbahn.
 * **Zu kleiner Abstand am Ansatzpunkt.**  Der Lückenschließer durfte neben der Mitte einer eigenen Bahn ansetzen und kam dem Nachbarn dabei 0,014 mm zu nah; die Regelprüfung fand es.
 * **Gesperrte Bahnen fehlen im Routerergebnis.**  Freerouting liefert sie nicht zurück.  Ein Versuch mit festen Massebahnen sah deshalb zuerst vollständig verlegt aus und war es nicht.

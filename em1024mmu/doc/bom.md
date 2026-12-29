@@ -44,7 +44,19 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 | RTC 72421 | DIP-18 |  |  | 1 | 1 | 2,99 USD | 2,99 | [eBay](https://www.ebay.com/itm/363247937718) | B | [Radwell](https://www.radwell.com/Buy/EPSON/EPSON/RTC-72421A) 11..17 USD |
 | Oszillator 16 MHz, 5 V, HCMOS | DIP-14 |  | 1 |  | 1 | 5,26 EUR | 5,26 | [RS](https://de.rs-online.com/web/p/quarz-oszillatoren/7960514) | B | -- |
 
-Teile für 7,37 oder 8 MHz sind nicht enthalten (vier ATF22V10C-7 u. a., Preise nicht ermittelt): `stueckliste.md`.
+## Zusätzlich für 7,37 oder 8 MHz
+
+Nicht in den Summen oben.  Die ersetzten Teile entfallen dann (4 x ATF22V10C-15, 74HCT574, 2 x 74HCT245).  Stand 2026-12-29, netto.
+
+| Bauteil | Plätze | Menge | Einzelpreis | Summe | Lieferant | Beleg |
+|---|---|---|---|---|---|---|
+| ATF22V10C-7PX | U301, U409, U501, U502 | 4 | 2,99 USD | 11,96 | [DigiKey](https://www.digikey.com/en/products/detail/microchip-technology/ATF22V10C-7PX/1007479) 165 St.; [Mouser](https://www.mouser.com/ProductDetail/Microchip-Technology-Atmel/ATF22V10C-7PX?qs=sGAEpiMZZMthvwgFTdD1o9t%252BZNO20aGm) 2,99 USD (B) | A |
+| SN74ACT245N | U507, U508 | 2 | 2,60 USD | 5,20 | [DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74ACT245N/277106) 1176 St.; **läuft aus**, letzte Bestellung 2027-10-05 | A |
+| CD74ACT574E | U414 | 1 | 1,50 USD | 1,50 | [TI](https://www.ti.com/product/CD74ACT574): lieferbar, auch als PDIP-20; Händler, Bestellnummer und Preis nicht belegt | C |
+| Z8001 10 MHz, DIP-48: Z0800110PSC (alte Bezeichnung Z8001BPS) | U401 | 1 | 13 USD | 13,00 | eBay, Angebotspreis, dazu etwa 9 USD Versand; Z8001APS ist die 6-MHz-Sorte und genügt nicht | B |
+| Oszillator 14,7456 MHz, nur für 7,37 MHz | U402 | 1 | 3,00 EUR | 3,00 | nicht gesucht | C |
+
+Für 8 MHz zusammen etwa 32 USD netto.
 
 ## Fassungen, passive Teile, Mechanik
 
@@ -77,7 +89,7 @@ Mengen am 2026-12-23 gegen `schaltung/em1024mmu.net` geprüft.
 | Sicherungshalter 5 x 20 offen mit Abdeckung, Feinsicherung T 2 A | THT |  |  | 2 | 2 | 1,50 EUR | 3,00 | Schurter OGN 0031.8201; Preis geschätzt | C |
 | Elko 47 uF / 25 V; Widerstand 470 Ohm; Stiftleiste 1 x 2 abgewinkelt | THT |  |  | 1 | 1 | 0,50 EUR | 0,50 | Reichelt; Preis geschätzt | C |
 | K1520-Steckverbinder 58-polig | RM 2,5 | 2 |  |  | 2 | -- | -- | **vorhanden** | - |
-| X11 (statt X1/X2): DIN 41612 C 64-polig, Messerleiste abgewinkelt (z. B. Harting-Reihe 09 03 164; Bestellnummer nicht geprueft) | RM 2,54 | 1 |  |  | 1 | 3,00 EUR | 3,00 | Reichelt, DigiKey; Preis geschaetzt | C |
+| X11 (statt X1/X2): DIN 41612 C 64-polig, Messerleiste abgewinkelt, Harting 09 03 164 6921 | RM 2,54 | 1 |  |  | 1 | 2,10 EUR | 2,10 | [SOS Electronic](https://www.soselectronic.com/en-us/products/harting/09-03-164-6921-17660) 1,76 EUR netto, 220 St. (2026-12-29); [Farnell](https://uk.farnell.com/harting/0903-164-6921/connector-din-41612-plug-ra-c/dp/1096903) 1096903 | A |
 | Stiftleiste (35 Stifte: Brücken, Messpunkte) | RM 2,54 | 1 |  |  | 1 | 1,00 EUR | 1,00 | Reichelt | C |
 | Draht 0,5 mm², isoliert, 2 cm (Drahtbrücke W401) |  | 1 |  |  | 1 | -- | -- | **vorhanden** (*angenommen*) | - |
 | Leiterplatte 215 x 170 mm, 2 Lagen, 5 St. |  | 1 |  |  | 1 | 30,00 EUR | 30,00 | JLCPCB o. ä. | C |

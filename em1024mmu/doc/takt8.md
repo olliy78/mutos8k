@@ -80,14 +80,15 @@ Systemläufe mit der Karte `EM` als Vergleich, Laufzeiten gewürfelt, Fenster vo
 
 | Lauf | Schaltung | Takt | verglichene Zyklen je Lauf | davon mit Laufzeiten | Abweichungen, Konflikte, verletzte Zeiten |
 |---|---|---|---|---|---|
-| MUTOS bis zur Shell: `em256`, 1 MB, 4 MB | endgültig (2026-12-26) | 8 MHz | 92,0 Mio. | 3,07 Mio. | 0 |
+| MUTOS bis zur Shell: `em256`, 1 MB, 4 MB | mit X11, SEGSEL Z11, U502 -7, R303/R304 680 Ohm (2026-12-28) | 4 und 8 MHz | 94,4 und 92,0 Mio. | 3,15 und 3,07 Mio. | 0 |
+| MUTOS bis zur Shell: `em256`, 1 MB, 4 MB | vor X11 (2026-12-26) | 8 MHz | 92,0 Mio. | 3,07 Mio. | 0 |
 | MUTOS bis zur Shell: `em256`, 1 MB, 4 MB | vor JP401 | 4 und 8 MHz | 92 bis 94 Mio. | rund 3,1 Mio. | 0 |
 | K0-Arbeitstests 4, 5: 1 MB, 4 MB | vor JP401 | 4 und 8 MHz | 379 bis 384 Mio. | 12,6 bis 12,8 Mio. | 0 |
 | K0-Arbeitstest 8: 1 MB | mit JP401, vor R303/R304 | 4 und 8 MHz | 454 bis 462 Mio. | 15,1 bis 15,4 Mio. | 0 |
 | K0-Arbeitstests 9, 11: 1 MB | mit JP401, vor R303/R304 | 4 und 8 MHz | 505 bis 522 Mio. | 16,8 bis 17,4 Mio. | 0 |
 | K0-Arbeitstests 1-3, 6, 7, 10, 12-14: 1 MB, 4 MB | endgültig (2026-12-26) | 8 MHz | 308 bis 336 Mio. | 10,3 bis 11,2 Mio. | 0 |
 
-*Nicht gelaufen:* MUTOS bei 4 MHz mit der endgültigen Schaltung (Entscheidung des Inhabers); dafür stehen die Läufe vor JP401 und die gezielten Folgen.  Die Software kennt nur 1 MB, die oberen 3 MB prüfen nur die gezielten Folgen.
+*Nicht gelaufen:* die K0-Arbeitstests mit der Platine vom 2026-12-28 (die Läufe oben mit "endgültig" sind vom Stand vor X11).  Die Software kennt nur 1 MB, die oberen 3 MB prüfen nur die gezielten Folgen.
 
 * **Gezielte Zyklusfolgen** (`Takt/EmNetzZeitlauf.*`, `Takt/EmNetzEm256Takt.*`): je 200 Würfe `ecken` und `zufall` bei 4, 7,37 und 8 MHz (4 MB: 4 und 8), dazu `lang` und `kurz`; Daten, Schutz und Fehlerwort richtig, keine Zeit verletzt.
 * **Ohne Netzmodell, 8 MHz:** `plus-k0` auf `em1024+mapper` (zufälliger Einschaltzustand) und `plus-p6` auf `em256`, beide mit Arbeitstests; EMTEST vollständig, auch alle Fälle mit eingebautem Fehler (`EMTEST_MHZ=8`).

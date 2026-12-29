@@ -1,6 +1,6 @@
 # EM1024/MMU: Stand und offene Punkte
 
-Stand 2026-12-28.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
+Stand 2026-12-29.  **Einstieg für die weitere Arbeit**; die anderen Dokumente verweisen hierher.
 
 ## Stand
 
@@ -9,8 +9,8 @@ Schaltung, GALs, Schaltplan und Platine (215 x 170 mm, zweilagig) sind fertig, e
 * Geprüft: KiCad-Regelprüfung ohne offene Verbindung und ohne Abstandsfehler, Lötaugen gegen die Netzliste, 66 Laufzeitprüfungen ohne negative Reserve, einzelne Buszyklen in der Logiksimulation.
 * Software auf der Verdrahtung (Logik, ohne Laufzeiten): MUTOS 8000 bis zur Shell, `em256adr`, `em16abl`, `em256ful` und ein Mapperprogramm laufen im Netzmodell ohne ungeklärte Abweichung (N4); CP/A bootet dort von der GIDE und liest die Uhr (N5).
 * Mit Laufzeiten (N6): fand einen Schaltungsfehler (Segmentnummer ohne Latch), behoben ohne zusätzlichen IC (siehe „Geklärt“).
-* Zeitterme in den GALs (`[Z1]` bis `[Z9]`), Gründe und Zahlen: `gal_zeitterme.md`.
-* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in sechs Fassungen und eine schnellere CPU, umgeschaltet mit JP401; gerechnet und simuliert, knapp; 10 MHz geht nicht.  An Hardware ungeprüft.  `takt8.md`.
+* Zeitterme in den GALs (`[Z1]` bis `[Z11]`), Gründe und Zahlen: `gal_zeitterme.md`.
+* **7,37 und 8 MHz (2026-12-25):** möglich durch andere Teile in sieben Fassungen und eine schnellere CPU, umgeschaltet mit JP401; gerechnet und simuliert, knapp; 10 MHz geht nicht.  An Hardware ungeprüft.  `takt8.md`.
 * Nicht geprüft: Hardware.  Bestellt ist nichts.
 * Platine: `../kicad/layout170/em1024_versorgung.kicad_pcb`; Ablauf und Werkzeuge: `layout_verfahren.md`.
 * Netzmodell: Projekt `a5120emu`, Zweig `main`, Plan `doc/design/53_em1024_netzmodell.md`; Stufen N0 bis N6 fertig (2026-12-24).  Einschalten mit `--em-schatten` (`boot_trace`, `k1520dbg`).
@@ -75,7 +75,7 @@ Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht
 
 ## E. Aufräumen
 
-* `../kicad/layout200/` ist überholt (13 Eingänge ohne Netz, dort gekennzeichnet) und kann nach Zustimmung des Inhabers gelöscht werden.
+Nichts offen.  Das 200-mm-Layout ist gelöscht (Inhaber, 2026-12-29); gültig ist nur `../kicad/layout170/`.
 
 ## Geklärt, nicht erneut fragen
 
@@ -119,20 +119,21 @@ Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht
   * Masseprellen ist so **nicht** zu entscheiden: es hängt an der Induktivität des Massewegs, und die ist hier nur grob schätzbar.  Es verfälscht zuerst die Ausgänge des schaltenden Bausteins selbst und klingt ab.
     An U508 sind das Datenleitungen, für die der 74HCT245 die Flanken verlangsamt; U411 ist ein 74HCT273 und schaltet nur beim Schreiben von A33.
   * Eine SPICE-Simulation der ganzen Karte ist nicht vorgesehen; einzelne Leitungen bei Bedarf mit ngspice und IBIS-Modellen.
-* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (1483 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 3538 + 6 Löcher,
+* **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (Stand 2026-12-29 mit X11: 1555 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 4439 + 8 Löcher,
   kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 18 Masse-Lötaugen mit nur einem Steg zur Fläche
   (`starved_thermal`); sie sind verbunden.
-* **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 423 EUR.
+* **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 434 EUR, Zusatz für 8 MHz 114 EUR.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.
 
 ## Neu seit 2026-12-27: X11 und Neuverlegung
 
 1. Massewege nachgebessert (2026-12-28, längster 71 mm); Abfall +5 V 151 statt 106 mV, Masse 14 statt 11 mV (*gerechnet*).
 2. X11 an einer echten Rückverdrahtung prüfen (Lage von a1, Maß 5,3 mm); Stifte a1/a32 kappen.
-3. X11 steht in `bom.md`, `stueckliste.md`, `bestellung.md`; Bestellnummer nicht geprüft.
+3. X11 steht in `bom.md`, `stueckliste.md`, `bestellung.md`.  Harting **09 03 164 6921** (Messerleiste, abgewinkelt, 64 Kontakte a+c, Raster 2,54, Lötstifte: auf der Herstellerseite gelesen, 2026-12-29).
+   Die Maßzeichnung war nicht erreichbar: Lochabstand der Reihen, Bohrung und Maß 5,3 mm vor dem Bestellen der Platine mit ihr vergleichen.
 4. Vorhandene PIO prüfen: an U201 gehört eine 4-MHz-Ausführung (UA855D, Z84C2004/06).
 5. **Störimpuls an `SG0`/`SG1` beim Umschalten der Segmentbetriebsart: behoben 2026-12-28** im GAL SEGSEL (`gal_zeitterme.md` Z11), ohne Änderung der Platine.  `reserven.py` ist wieder ohne Befund.
-   *Noch nicht gelaufen:* MUTOS auf dem Netzmodell mit dieser Platine und diesem GAL.
-6. **Netzmodell in a5120emu** gehört noch zur Platine ohne X11 und zum alten SEGSEL: mit `cpp.py` neu erzeugen.  Dann schlagen dort `EmNetzZeitlauf.BefundIdeStecker` und `GleichlaufImChip` an:
-   sie erwarten eine Haltezeitverletzung an U603 (-0,2 ns), die es mit den neuen Leitungslängen nicht mehr gibt; die Erwartung ist dort anzupassen.
+   MUTOS läuft damit auf dem Netzmodell bei 4 und 8 MHz ohne Befund (`takt8.md`, Simulation).
+6. **Netzmodell in a5120emu** am 2026-12-28 auf diese Platine und das neue SEGSEL gebracht.  Die Haltezeitverletzung an U603 (-0,2 ns) gibt es mit den neuen Leitungslängen nicht mehr;
+   `EmNetzZeitlauf.BefundIdeStecker` und `GleichlaufImChip` verlangen jetzt null Verletzungen.
 7. **R303, R304 = 680 Ohm** statt 1 kOhm, **U502 = ATF22V10C-7** für 7,37 und 8 MHz (2026-12-28, *gerechnet*): `ram4m.md`, `takt8.md`.
