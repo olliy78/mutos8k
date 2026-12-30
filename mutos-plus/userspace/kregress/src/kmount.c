@@ -9,9 +9,9 @@
  * test records that as the behaviour of the kernel ("user_umount", "user_mount").  Errors are as in sys3.c getmdev: a device that
  * is not a block device gets ENOTBLK, but a character device number is also beyond nblkdev, so ENXIO wins (checked second).
  *
- * NMOUNT (5): there are four disk units and every unit can be mounted only once (the same device twice is EBUSY), so the
- * mount table (root + /usr + /tmp + /mnt = 4 slots) cannot be exhausted from the guest.  What can be checked is that a slot
- * is given back: 8 umount/mount cycles (more than NMOUNT) all work.
+ * NMOUNT (10): every unit can be mounted only once (the same device twice is EBUSY) and the disks of the test (root, /usr,
+ * /tmp, /mnt) take 4 slots, so the mount table cannot be exhausted here.  What can be checked is that a slot is given back:
+ * 12 umount/mount cycles (more than NMOUNT) all work.
  */
 #include <stdio.h>
 #include <sys/types.h>
@@ -173,7 +173,7 @@ char **argv;
 	close(fd);
 	close(fd2);
 	chkerr("mount_twice", mount("/dev/rk3", "/mnt", 0), EBUSY);
-	chk("mount_cycles", cycles(8), 8);
+	chk("mount_cycles", cycles(12), 12);
 	chk("mounted_end", access("/mnt/kmount", 0), 0);
 	ok("end");
 	exit(0);

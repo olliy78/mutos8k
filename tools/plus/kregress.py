@@ -493,7 +493,7 @@ def bau_regel(text):
 
 
 def last_regel(text):
-    """LAST (job ergA, ergB, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
+    """LAST (jobs ergA, ergB, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
     results as programs expected (a command killed at its wall clock limit has no LAST line)."""
     z = [x for x in text.replace("\r", "").split("\n") if x.strip()]
     res = [x for x in z if x.startswith("RESULT ")]

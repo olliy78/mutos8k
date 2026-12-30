@@ -71,10 +71,8 @@ Die Karte kann beides (`ram4m.md`, `takt8.md`), die Software nutzt es noch nicht
 * Tests: Stufen 1 bis 3 der Regression (Plan 60) auch mit 4 MB und mit 8 MHz; ein Kernel für 1 MB und 4 MB.
 * Reihenfolge: nach Plan 68 (Prozessspeicher), der dieselben Stellen gerade umbaut.
 
-**EMTEST:**
-
-* **4 MB:** Speicherprüfung über alle vier Megabytes, vom U880 über B0H Bit 3 und 4 und vom U8001 über den Mapper; Spiegelung bei 1 MB erkennen und die gefundene Größe anzeigen; Prüffälle für vertauschte oder fehlende `MA20`, `MA21` (TP301, TP302, R303, R304).
-* **8 MHz:** die Stufe „Takt“ nennt als Sollwert an Pin 35 fest 4 MHz; sie muss beide Stellungen von JP401 kennen.  Sonst läuft EMTEST im Emulator auch mit 8 MHz vollständig (`takt8.md`).
+**EMTEST: erledigt** (Plan 71 C8, 2026-12-29, nur im Emulator geprüft): 4 MB von U880 und U8001 mit Größenanzeige und Prüffällen für MA20/MA21; die Stufe Takt kennt beide Stellungen von JP401 und misst den Takt.
+Offen beim Inhaber: Prüfung an der Platine, Liste in `emtest.md`.
 
 ## E. Aufräumen
 

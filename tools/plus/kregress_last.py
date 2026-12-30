@@ -47,7 +47,9 @@ BEKANNT_PLUS = {"uname": "MUTOS-PLUS 1.0\nr=0\nMUTOS-PLUS 1.0 4\na r=0\nfalsch r
 # kstat: expected.txt was recorded on a kernel without the export table (message, exit 1, command not run); the EM1024 kernel exports
 # its counters, so `kstat` prints the five lines and `kstat ls` runs ls (its counters go to stderr).
 BEKANNT_EM1024 = {"kstat": re.compile(r"bread +[0-9]+\ncache hits +[0-9]+( +[0-9]+%)?\ndelayed writes +[0-9]+\nswap outs +[0-9]+\n"
-                                      r"swap ins +[0-9]+\nr=0\naus\.err\naus\.txt\ncmd r=0\n\Z")}
+                                      r"swap ins +[0-9]+\n"
+                                      r"(?:disk reads +[0-9]+\ndisk hits +[0-9]+( +[0-9]+%)?\ndisk drops +[0-9]+\ndisk cache +[0-9]+ pages (?:on|off)\n)?"      # plan 71 C5
+                                      r"r=0\naus\.err\naus\.txt\ncmd r=0\n\Z")}
 
 
 # Plan 68 M7c: the usr disk of the EM1024 runs carries the c2 of mutos-plus (basisbau.usr_em1024), so the programs that look at that disk show

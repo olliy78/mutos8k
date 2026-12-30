@@ -85,7 +85,7 @@ startup()
 #else
 	register i;
 	int n, nmb;
-	unsigned first, top, kcinit();
+	unsigned first, top;
 	extern char etext[];	/* UCLICK0 */
 #endif
 
@@ -107,7 +107,8 @@ startup()
 	else if (n == 4)
 		memseg = 64;
 	first = UCLICK0 + PGCL;
-	top = kcinit(first, (unsigned)memseg << 8);	/* plan 71 C5: the disk cache takes the top of memory */
+	top = (unsigned)memseg << 8;
+	kcinit(top);		/* plan 71 C7: the disk cache grows down from here, into free memory only */
 	for (c = first; c < top; c += PGCL) {
 		for (i = 0; i < PGCL; i++)
 			clearseg(c + i);

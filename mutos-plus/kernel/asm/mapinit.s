@@ -42,6 +42,8 @@ _memwin	L
 G
 _mload	L
 G
+_mfind	L
+G
 _segtrap	L
 G
 _ovfast	L
@@ -579,6 +581,54 @@ _mpoke:
 	ldctl	fcw,r0
 	ret
 end _mpoke
+! mfind(click, off, a, b, d): 8 words at byte off (even) of the 256 bytes at click (physical), through the window segment 3: !
+! the first i (0..7) where word i is a and the word d bytes behind it is b, -1: none (disk cache, rk.c) !
+G	_mfind	PR
+E
+_mfind:
+	ld	r4,%0002(r15)
+	ld	r5,%0004(r15)
+	ld	r6,%0006(r15)
+	ld	r7,%0008(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
+	and	r4,#%000F
+	sll	r4,#8
+	add	r5,r4
+	ld	r4,%000A(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	ld	r2,#%0300
+	ld	r3,r5
+	ld	r1,#8
+mfloop:
+	cp	r6,@r2
+	jr	ne,mfnext
+	add	r3,r4
+	cp	r7,@r2
+	jr	eq,mfhit
+	sub	r3,r4
+mfnext:
+	inc	r3,#2
+	djnz	r1,mfloop
+	ld	r1,#%FFFF
+	jr	mfend
+mfhit:
+	neg	r1
+	add	r1,#8
+mfend:
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ld	r2,r1
+	ret
+end _mfind
 ! memwin(entry): data entry of page 0 of segment 3 (0 = closed), the window of /dev/mem !
 G	_memwin	PR
 E

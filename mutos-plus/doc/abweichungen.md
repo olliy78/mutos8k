@@ -192,3 +192,8 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
   Hashlisten (PDP-11 -> Z8000), `structure` und `lint1` getrennt gebunden (E811).
 * E811-Programme liegen unter `/m1/bin` und `/m1/lib`; die Skripte `spell`, `lint` und `struct` zeigen dorthin.
 * `man` zeigt vorgesetzte Seiten mit `more`, einem eigenen Programm (V7 hat keinen Pager).
+
+## Dynamischer Plattencache (Plan 71 C7, 2026-12-29)
+
+* EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
+  die Summe schwankt, solange er eingeschaltet ist.
