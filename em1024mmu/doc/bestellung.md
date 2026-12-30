@@ -1,6 +1,6 @@
 # EM1024/MMU: Bestelllisten für drei Karten
 
-Stand: 2026-12-28 (schnellere Teile, X11; neue Positionen geschaetzt; X11 und 8-MHz-Teile 2026-12-29).  Mengen aus `schaltung/em1024mmu.net` (×3, mit Reserve).  Vorhanden und nicht enthalten: U8001, PIO (**4-MHz-Ausfuehrung pruefen**), EFS-Stecker.
+Stand: 2026-12-30.  **Bestückung für 8 MHz** (U8001) mit U880 bis 4 MHz, alle GALs ATF22V10C-7PX.  Mengen aus `schaltung/em1024mmu.net` (×3, mit Reserve), Typen nach `stueckliste.md`.  Vorhanden und nicht enthalten: PIO (**4-MHz-Ausführung prüfen**), EFS-Stecker.
 Preise in EUR **mit** 19 % MwSt. (DigiKey netto × 1,19, USD = EUR), ohne Versand.  Beleg wie in `bom.md`: A = heute oder laut BOM auf der Händlerseite gelesen,
 B = Suchergebnis bzw. BOM-Stand 2026-12-22, C = Schätzung.  Bestellbezeichnungen ohne Link sind nicht auf der Händlerseite geprüft.
 
@@ -8,12 +8,12 @@ B = Suchergebnis bzw. BOM-Stand 2026-12-22, C = Schätzung.  Bestellbezeichnunge
 
 | Teil | LCSC | hier |
 |---|---|---|
-| ATF22V10C-15PU | 0 am Lager (-10PU: 48 St. zu 4,81 USD netto) | 2,25 EUR |
+| ATF22V10C-7PX | 0 am Lager | 2,52 EUR netto |
 | AS6C4008-55PCN, 71256SA15TPG | 0 am Lager | |
-| SN74ABT245BN | 49 St., 1,68 USD netto | 1,56 EUR |
+| SN74ABT245BN | 49 St., 1,68 USD netto | 1,23 EUR |
 | 74HCT244 / 574 / 573 / 273 | 13 St. / 0 / 0 / 0 am Lager | Reichelt ab Lager |
-| 74HCT240 | 0,71 USD netto | 0,88 EUR |
-| 74ACT74, 74HCT646 | 0 am Lager | |
+| 74AHCT240 | 0 am Lager | 0,82 EUR |
+| 74ACT74, 74ACT245, 74ACT574, 74HCT646 | 0 am Lager | |
 
 Günstiger wären dort nur Kleinteile (LEDs, TE 171826-4, einzelne Fassungen), zusammen wenige Euro.  Dem stehen Versand aus China, 19 % Einfuhrumsatzsteuer
 und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/cr-en/home/important-information/2026/new-customs-rules.html)).  Die LCSC-Versandkosten selbst habe ich nicht ermittelt.
@@ -23,7 +23,7 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | Menge | Bedarf | Artikel | Bestellbezeichnung / Link | Einzel | Summe | Beleg |
 |---|---|---|---|---|---|---|
 | 16 | 15 | 74HCT244 DIP-20 | [3355](https://www.reichelt.de/de/de/shop/produkt/-3355) | 1,44 | 23,04 | A |
-| 16 | 15 | 74HCT574 DIP-20 | [3424](https://www.reichelt.de/de/de/shop/produkt/-3424) | 2,10 | 33,60 | A |
+| 13 | 12 | 74HCT574 DIP-20 | [3424](https://www.reichelt.de/de/de/shop/produkt/-3424) | 2,10 | 27,30 | A |
 | 7 | 6 | 74HCT573 DIP-20 | [3423](https://www.reichelt.de/de/de/shop/produkt/-3423) | 1,21 | 8,47 | A |
 | 10 | 9 | 74HCT273 DIP-20 | [3363](https://www.reichelt.de/de/de/shop/produkt/-3363) | 0,88 | 8,80 | A |
 | 16 | 15 | Fassung DIP-14 | [8206](https://www.reichelt.de/de/de/shop/produkt/-8206) | 0,07 | 1,12 | A |
@@ -50,32 +50,32 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 15 | 12 | Elko 47 µF / 25 V, radial, RM 2,5, D 6,3 (auch für die 16-V-Stellen) | RAD 47/25 | 0,10 | 1,50 | C |
 | 8 | 6 | BAT43 DO-35 | [4851](https://www.reichelt.de/de/de/shop/produkt/-4851) | 0,05 | 0,40 | A |
 | 3 | 3 | CR2032 | [26550](https://www.reichelt.de/de/de/shop/produkt/-26550) | 0,44 | 1,32 | A |
+| 3 | 3 | Batteriehalter KZH 20-1, liegend (passt zum Layout) | [44621](https://www.reichelt.de/de/de/shop/produkt/-44621) | 0,69 | 2,07 | A |
 | 3 | 3 | Wannenstecker 2×20 abgewinkelt | WSL 40W | 0,40 | 1,20 | C |
 | 3 | 3 | Stiftleiste 1×40 gerade, RM 2,54 | trennbar | 0,30 | 0,90 | C |
 | 1 | 1 | Stiftleiste 1×40 abgewinkelt (HDD-LED, 3×2 Stifte) | trennbar | 0,40 | 0,40 | C |
-| 30 | 24 | Steckbrücken (Jumper) RM 2,54 |  | 0,03 | 0,90 | C |
+| 40 | 30 | Steckbrücken (Jumper) RM 2,54 |  | 0,03 | 1,20 | C |
 | 10 | 6 | Feinsicherung 5×20 T 2 A | träge | 0,15 | 1,50 | C |
 | 3 | 3 | Quarzoszillator 16 MHz, 5 V, DIP-14 | OSZI 16,000000 (Bauform prüfen) | 2,50 | 7,50 | C |
 
-**Zwischensumme etwa 146 EUR.**
+**Zwischensumme etwa 142 EUR.**
 
 ## 2. DigiKey
 
 | Menge | Bedarf | Artikel | Bestellbezeichnung / Link | Einzel | Summe | Beleg |
 |---|---|---|---|---|---|---|
-| 19 | 18 | ATF22V10C-15PU | [ATF22V10C-15PU](https://www.digikey.de/en/products/detail/microchip-technology/ATF22V10C-15PU/1008580), 2332 am Lager; Einzelpreis war der der Staffel ab 25 | 2,25 | 42,75 | C |
-| 7 | 6 | ATF22V10C-10PU (U102, U601) | ATF22V10C-10PU | 2,50 | 17,50 | C |
-| 4 | 3 | SN74AHCT240N (U204) | SN74AHCT240N | 0,80 | 3,20 | C |
-| 16 | 15 | SN74ABT245BN | SN74ABT245BN | 1,56 | 24,96 | B |
-| 7 | 6 | SN74HCT245N (U507, U508) | SN74HCT245N | 0,94 | 6,58 | B |
-| 13 | 12 | CD74ACT74E | CD74ACT74E | 0,99 | 12,87 | B |
+| 25 | 24 | ATF22V10C-7PX (alle acht GAL-Plätze) | [ATF22V10C-7PX](https://www.digikey.de/en/products/detail/microchip-technology/ATF22V10C-7PX/1007479), 165 am Lager, Staffel ab 25 | 3,00 | 75,00 | A |
+| 4 | 3 | SN74AHCT240N (U204) | [SN74AHCT240N](https://www.digikey.de/en/products/detail/texas-instruments/SN74AHCT240N/375968), 1155 am Lager | 1,24 | 4,96 | B |
+| 20 | 15 | SN74ABT245BN (20 sind billiger als 16) | [SN74ABT245BN](https://www.digikey.de/en/products/detail/texas-instruments/SN74ABT245BN/375892), 179 am Lager | 1,23 | 24,60 | B |
+| 7 | 6 | SN74ACT245N (U507, U508), läuft 2027 aus | [SN74ACT245N](https://www.digikey.de/en/products/result?keywords=SN74ACT245N) | 2,84 | 19,88 | B |
+| 4 | 3 | CD74ACT574E (U414) | [CD74ACT574E](https://www.digikey.de/en/products/result?keywords=CD74ACT574E), Bestand nicht gelesen | 2,99 | 11,96 | B |
+| 13 | 12 | CD74ACT74E | CD74ACT74E, 597 am Lager | 1,39 | 18,07 | B |
 | 4 | 3 | SN74ACT573N | SN74ACT573N (DigiKey nur 1 St. am Lager, sonst Mouser) | 1,87 | 7,48 | A |
-| 10 | 9 | 71256SA15TPG (32K×8, schmal) | 71256SA15TPG, 81 St. am Lager laut Suche | 5,02 | 50,20 | B |
-| 3 | 3 | Batteriehalter **Keystone 103** (passt zum Layout) | Keystone 103 | 1,20 | 3,60 | C |
-| 3 | 3 | TE 171826-4 abgewinkelt | 171826-4 | 1,00 | 3,00 | C |
-| 6 | 6 | Sicherungshalter Schurter OGN 0031.8201 mit Abdeckung | 0031.8201 | 1,50 | 9,00 | C |
+| 10 | 9 | 71256SA15TPG (32K×8, schmal), **abgekündigt** | 71256SA15TPG, Bestand nicht gelesen | 4,58 | 45,80 | B |
+| 3 | 3 | TE 171826-4 abgewinkelt | 171826-4 | 0,89 | 2,67 | B |
+| 6 | 6 | Sicherungshalter Schurter OGN 0031.8201 mit Abdeckung | 0031.8201 | 1,49 | 8,94 | B |
 
-**Zwischensumme etwa 181 EUR.**
+**Zwischensumme etwa 219 EUR.**
 
 ## 3. Einzelquellen
 
@@ -85,21 +85,11 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 | 7 | 6 | 74HCT646 DIP-24 (abgekündigt) | [Neumerkel](https://neumerkel-shop.de/74-hct-646-ic-dip-24) (Auswahl nur bis 5 St.: nachfragen) | 2,06 | 14,42 | A |
 | 3 | 3 | X11: DIN 41612 C 64-polig abgewinkelt (nur für Karten ohne EFS-Stecker) | Harting 09 03 164 6921, [SOS Electronic](https://www.soselectronic.com/en-us/products/harting/09-03-164-6921-17660) 220 St. (2026-12-29) | 2,10 | 6,30 | A |
 | 4 | 3 | RTC 72421 DIP-18 | [eBay](https://www.ebay.com/itm/363247937718) | 3,00 | 12,00 | B |
+| 3 | 3 | Z8001 **10 MHz** (Z0800110PSC / Z8001BPS); entfällt, wenn die vorhandene CPU diese Sorte ist | eBay, Versand etwa 9 USD extra | 13,00 | 39,00 | B |
 
-**Zwischensumme etwa 108 EUR.**
+**Zwischensumme etwa 147 EUR.**
 
-**Gesamt etwa 434 EUR** (ohne Versand und Leiterplatte).
-
-## Zusatz für 8 MHz (drei Karten, nicht in der Summe)
-
-| Menge | Bedarf | Artikel | Bestellbezeichnung / Link | Einzel | Summe | Beleg |
-|---|---|---|---|---|---|---|
-| 13 | 12 | ATF22V10C-7 (U301, U409, U501, U502) | [ATF22V10C-7PX](https://www.digikey.com/en/products/detail/microchip-technology/ATF22V10C-7PX/1007479), 165 am Lager | 3,56 | 46,28 | A |
-| 7 | 6 | 74ACT245 (U507, U508) | [SN74ACT245N](https://www.digikey.com/en/products/detail/texas-instruments/SN74ACT245N/277106), 1176 am Lager, läuft 2027 aus | 3,09 | 21,63 | A |
-| 4 | 3 | 74ACT574 (U414) | CD74ACT574E, Händler nicht geprüft | 1,79 | 7,16 | C |
-| 3 | 3 | Z8001 10 MHz | Z0800110PSC oder Z8001BPS, eBay, Versand extra | 13,00 | 39,00 | B |
-
-**Zusammen etwa 114 EUR.**  Dafür entfallen 12 x ATF22V10C-15PU, 3 x 74HCT574 und 6 x SN74HCT245N, falls die Karten gleich für 8 MHz bestückt werden.  Empfohlen ist, zuerst mit 4 MHz in Betrieb zu nehmen (`takt8.md`).
+**Gesamt etwa 508 EUR** (ohne Versand und Leiterplatte).
 
 ## Vor dem Absenden
 
@@ -107,4 +97,5 @@ und seit 2026-07-01 3 EUR Zoll je Warenart entgegen ([DHL](https://www.dhl.com/c
 2. SRAM: Cache-Bausteine alter Hauptplatinen (32K×8 oder 8K×8, ≤ 25 ns, 300 mil) sparen etwa 50 EUR.
 3. Batteriehalter: es passen auch Reichelt KZH 20-1 (Artikel 44621), Renata HU2032-LF, MPD BU2032-1-G und für CR1632 Renata HU1632-LF; Liste in `../kicad/layout170/README.md`.
 4. Ersatz CD74ACT573E für U202 nur nach Vergleich der Laufzeiten.
-5. 71256SA15TPG: Mouser nannte 2,79 EUR (B) statt 5,02 EUR.  Lohnt nur, wenn die Mouser-Bestellung ohne Versandkosten zustande kommt (dann auch 74ACT74 und 74ACT573 dorthin).
+5. 71256SA15TPG ist abgekündigt: früh bestellen oder Cache-SRAMs nehmen (Punkt 2).
+6. In Betrieb nehmen zuerst mit 4 MHz (JP401), dann 8 MHz (`takt8.md`).  Der -7PX gilt für 0 bis 70 °C und 5 V ±5 %.
