@@ -92,6 +92,11 @@ EM1024_ERSATZ = {"bin/sh": _e810("sh"), "bin/ed": _e810("ed"), "v7/bin/vmake": _
                  "usr/bin/as": _e810("as")}
 
 
+# every image with the programs of mutos-plus carries the current c2 (flat, runs on both kernels), also one for the EM256 alone:
+# the c2 of the MUTOS disks cannot compile the assembler (plan 71)
+C2_AKTUELL = {"usr/lib/c2": EM1024_ERSATZ["usr/lib/c2"]}
+
+
 def ersetzen(fs, programm_ordner, tabelle=None):
     for pfad, quelle in sorted((EM1024_ERSATZ if tabelle is None else tabelle).items()):
         if pfad not in fs.pfade:
@@ -594,6 +599,8 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
         neu = programme(programm_ordner)
     wurzel = Dateisystem(FSIZE)
     fuellen(wurzel, neu, ausgabe)
+    if programm_ordner is not None:
+        ersetzen(wurzel, programm_ordner, C2_AKTUELL)
     if ergaenzungen or kernel_em1024:
         ersetzen(wurzel, programm_ordner)
     if ergaenzungen:

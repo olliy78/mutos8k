@@ -8,7 +8,6 @@ import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
 import pathlib
 import re
-import struct
 import sys
 
 import pytest
@@ -271,13 +270,48 @@ def test_printf_ab_2hoch63(u6_neu, u6_alt):
     assert all(z.startswith("case ") for z in alt)
 
 
-@pytest.mark.gast
-def test_groessen_ohne_gleitkomma(bau):
-    q = {"p_int.c": (PROJECT_ROOT / "tests" / "data" / "ffltpr" / "p_int.c").read_text(),
-         "libc_a.a": open(F.LIBC_FFLTPR, "rb").read(), "libc_n.a": (bau / "libc_u6.a").read_bytes()}
-    cmd = ["cc -c p_int.c >/tmp/cc.err 2>&1", "ld -o /tmp/pa /usr/lib/crt0.o p_int.o /mnt/libc_a.a >/tmp/la.err 2>&1", "ld -o /tmp/pn /usr/lib/crt0.o p_int.o /mnt/libc_n.a >/tmp/ln.err 2>&1",
-           "/tmp/pn >/tmp/pn.out 2>&1", "/tmp/pa >/tmp/pa.out 2>&1"]
-    r = sitzung("gross", q, cmd, ["cc.err", "la.err", "ln.err", "pa", "pn", "pa.out", "pn.out"], str(F.LIBC_FFLTPR))
-    assert struct.unpack(">4H", r["pa"][:8]) == struct.unpack(">4H", r["pn"][:8]), (struct.unpack(">4H", r["pa"][:8]), struct.unpack(">4H", r["pn"][:8]))      # text, data, bss: the program without floating point does not change by a byte
-    assert r["pa"] == r["pn"]
-    assert r["pa.out"] == r["pn.out"] != b""
+GLEITKOMMAGLIEDER = ("modf", "frexp", "ldexp", "ecvt", "gcvt", "fltpr", "atof")
+
+
+def test_groessen_ohne_gleitkomma(tmp_path):
+    """The repaired floating point members do not reach a program without floating point.  The delivered libc.a against the same
+    archive with those members broken off (empty objects that define the same names): not a byte of the program changes.  (The
+    test used to compare with the libc of plan 63; every later change of another member, e.g. signal() of plan 69, made it red.)
+    Host: guest cc passes, as and ld under m8krun."""
+    import hostcc as H
+    import libcbau
+    import objformat as O
+    try:
+        w = H.Werkzeug()
+    except (H.Fehlt, RuntimeError) as e:
+        pytest.skip("emulator or disks missing: %s" % e)
+    c1, libc = str(libcbau.fertig_pfad("c1")), str(libcbau.fertig_pfad("libc"))
+    with open(libc, "rb") as f:
+        ar = O.Archiv.lesen(f.read())
+    ersetzt = []
+    for m in ar.mitglieder:
+        n = m.name.decode()[:-2]
+        if n in GLEITKOMMAGLIEDER:
+            o = O.Objekt.lesen(m.daten)
+            m.daten = _o([s.name.rstrip(b"\0").decode() for s in o.syms if s.typ & O.N_EXT and s.typ & 0o37 != O.N_UNDF], [])
+            m.pad = b"\0" if len(m.daten) & 1 else b""
+            ersetzt.append(n)
+    assert sorted(ersetzt) == sorted(GLEITKOMMAGLIEDER)
+    ohne = tmp_path / "ohne.a"
+    ohne.write_bytes(ar.schreiben())
+    d = str(tmp_path / "p")
+    q = PROJECT_ROOT / "tests" / "data" / "ffltpr" / "p_int.c"
+    H.assemblieren(w, H.uebersetzen(w, str(q), d, c1=c1), "p_int.o", d)
+    H.binden(w, ["p_int.o"], "pn", d, libc=libc)
+    H.binden(w, ["p_int.o"], "pa", d, libc=str(ohne))
+    pn, pa = ((tmp_path / "p" / n).read_bytes() for n in ("pn", "pa"))
+    assert pn == pa
+    rc, aus = w.lauf(d + "/pn", [], d)
+    assert (rc, aus.split("\n")[0]) == (0, "int 42 str c FF 10 123456|    7|9   |0")        # 65535 is a long constant in K&R C: %u sees its high word
+    # counter-check: a program with floating point does get those members
+    k = tmp_path / "f.c"
+    k.write_text("double x;\nmain()\n{\n\tx = 1.5;\n\tprintf(\"%f\\n\", x);\n\texit(0);\n}\n")
+    H.assemblieren(w, H.uebersetzen(w, str(k), d, c1=c1), "f.o", d)
+    H.binden(w, ["f.o"], "fn", d, libc=libc)
+    H.binden(w, ["f.o"], "fa", d, libc=str(ohne))
+    assert (tmp_path / "p" / "fn").read_bytes() != (tmp_path / "p" / "fa").read_bytes()
