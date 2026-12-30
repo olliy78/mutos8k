@@ -435,6 +435,8 @@ loop:
 			xswap(p, 1, a);
 			goto loop;
 		}
+		if (kclift())		/* plan 71 C7b: the disk cache gives up its floor first (rk.c) */
+			goto loop;
 		if (maxsize >= 0)
 			swfull();
 #else
@@ -444,6 +446,8 @@ loop:
 #endif
 	}
 #ifdef EM1024
+	if ((fest && maxsize < 0 || p == NULL) && kclift())	/* plan 71 C7b: no victim at all */
+		goto loop;
 	if (fest && maxsize < 0)	/* M4c: no sleeper fits */
 		swfull();
 #endif
