@@ -1,9 +1,8 @@
 """draht.py IN OUT [W401 ...]: wire bridges on the solder side, all or the named ones.  Each gets two pads with holes; finds the free places next to both ends."""
 import sys, math, pcbnew as P
 # net, joint at one end, joint at the other, pad diameter, fixed place (x, y, layer) of the first pad where nothing is free: signals there are cut, luecken.py closes them again.
-# W401: U8001 to its blocking capacitors; W402, W403: the longest ground ways from a blocking capacitor to its IC
-WIRES = {"W401": ("+5V", ("U401", "11"), ("C746", "1"), 2.0, None), "W402": ("GND", ("C702", "2"), ("U102", "12"), 1.8, (56.71, 80.25, 1)),
-         "W403": ("GND", ("C720", "2"), ("U303", "16"), 1.8, None)}
+# W401: U8001 to its blocking capacitors.  (The routing of 2026-12-24 also had ground bridges W402/W403; the one of 2026-12-27 has none.)
+WIRES = {"W401": ("+5V", ("U401", "11"), ("C746", "1"), 2.0, None)}
 b = P.LoadBoard(sys.argv[1]); mm, un = P.FromMM, P.ToMM; xy = lambda v: (un(v.x), un(v.y)); V = lambda p: P.VECTOR2I(mm(float(p[0])), mm(float(p[1]))); DR = 1.0
 def seg(p, q, a, c):
     def d(x, y, s, t):

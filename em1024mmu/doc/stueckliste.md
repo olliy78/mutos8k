@@ -1,15 +1,16 @@
 # EM1024/MMU: Stückliste
 
-Stand: 2026-12-22, zu `konzept_v2.md` (acht GALs, 47 Gehäuse).  Schaltkreise folgen aus dem Konzept.  Widerstände, Kondensatoren und Steckverbinder sind **Planungswerte** und
+Stand: 2026-12-28 (schnellere Teile fuer 4 MHz, `busstecker_alternative.md`; X11; R303, R304 mit 680 Ohm; U502 für 8 MHz), zu `konzept_v2.md` (acht GALs, 47 Gehäuse).  Schaltkreise folgen aus dem Konzept.  Widerstände, Kondensatoren und Steckverbinder sind **Planungswerte** und
 werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 ## Schaltkreise
 
 | Typ | Gehäuse | K | Z | I | Summe | Funktion |
 |---|---|---|---|---|---|---|
-| ATF22V10C-15 | DIP-24 schmal | 3 | 4 | 1 | **8** | K: IODEC, KCTL, RAMCTL; Z: STATUS, SEGSEL, MAPCTL, MODE; I: GIDE |
+| ATF22V10C-15 | DIP-24 schmal | 2 | 4 | | **6** | K: IODEC, RAMCTL; Z: STATUS, SEGSEL, MAPCTL, MODE |
+| ATF22V10C-10 | DIP-24 schmal | 1 | | 1 | **2** | K: KCTL (U102); I: GIDE (U601) |
 | Z8001 / UB8001 | DIP-48 | | 1 | | **1** | CPU |
-| U855 / Z84C20 | DIP-40 | 1 | | | **1** | Steuer-PIO |
+| PIO 4 MHz: UA855D oder Z84C2006 | DIP-40 | 1 | | | **1** | Steuer-PIO |
 | AS6C4008-55 | DIP-32 breit | 2 | | | **2** | Hauptspeicher 2 x 512 KB |
 | SRAM 32K x 8 oder 8K x 8, <= 25 ns, 5 V (71256SA15, AS7C256C-15, Cache-SRAM) | DIP-28 schmal | 1 | 2 | | **3** | K: Attributspeicher; Z: Abbildung, Schutz |
 | 74ABT245 | DIP-20 | 3 | 2 | | **5** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer |
@@ -19,7 +20,7 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | 74ACT573 | DIP-20 | 1 | | | **1** | K: Seitenlatch U202; kein HCT, sonst kommt `/MEMDI` zu spät |
 | 74HCT573 | DIP-20 | | 2 | | **2** | Z: Adresslatch U8001 |
 | 74HCT273 | DIP-20 | 1 | 2 | | **3** | K: Latch B0H; Z: A33 Steuer-16, Mapperregister |
-| 74HCT240 | DIP-20 | 1 | | | **1** | Schreibdaten Attributspeicher, vier Inverter |
+| 74AHCT240 | DIP-20 | 1 | | | **1** | Schreibdaten Attributspeicher, vier Inverter |
 | 74ACT74 | DIP-14 | 1 | 3 | | **4** | K: 8/16-FF, INT-FF; Z: Taktteiler, RESET/WAIT-Synchronisation, VT/SEGT |
 | 74HCT646 | DIP-24 schmal | | | 2 | **2** | IDE-Daten, Zwischenspeicher |
 | RTC 72421 | DIP-18 | | | 1 | **1** | Uhr mit eingebautem Quarz |
@@ -29,7 +30,7 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 **Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74HCT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
 und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
 
-**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF (SMD 0805) und 44 Stiften, auf der Hauptplatine R303 und R304, dazu MAPCTL in eigener Fassung: `ram4m.md`.
+**Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF (SMD 0805) und 44 Stiften, auf der Hauptplatine R303 und R304 (je 680 Ohm), dazu MAPCTL in eigener Fassung: `ram4m.md`.
 
 ## Fassungen (empfohlen: alle)
 
@@ -60,7 +61,7 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Widerstand 1 kOhm (IORDY nach 5 V), 5,6 kOhm (DMARQ nach Masse) | I | je 1 |
 | Widerstand 10 kOhm (IDE D7 nach Masse, `/DMACK` nach 5 V) | I | 2 |
 | Widerstand 22 kOhm (`SG0P`, `SG1P` nach Masse), RM 7,62 mm | K | 2 |
-| Widerstand 1 kOhm (`MA20`, `MA21` für den U880), RM 7,62 mm; nur mit 4 MB nötig, schadet sonst nicht | Z | 2 |
+| Widerstand 680 Ohm (R303, R304: `MA20`, `MA21` für den U880), RM 7,62 mm; nur mit 4 MB nötig, schadet sonst nicht | Z | 2 |
 | Widerstand 33 Ohm, Taktleitung | Z | 1 |
 | Schottky-Diode BAT43 o. ä., Umschaltung RTC-Versorgung | I | 2 |
 | Batterie CR2032 mit Halter, bedrahtet, **liegend** (Kartenhöhe) | I | je 1 |
@@ -70,15 +71,23 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Elko 47 uF / 25 V (+12 V am Laufwerksanschluss) | I | 1 |
 | Stiftleiste 1 x 2, abgewinkelt, und Widerstand 470 Ohm für die HDD-LED am Gehäuse | I | je 1 |
 | K1520-Steckverbinder 58-polig, X1 Rechnerbus | K | 1 |
+| **Statt X1/X2:** X11, Messerleiste DIN 41612 C 64-polig (a+c), abgewinkelt, Bestueckungsseite; Stifte a1 und a32 kappen (`busstecker_alternative.md`) | K | 1 |
 | K1520-Steckverbinder 58-polig, X2 Koppelbus (ohne ihn ist die zweite Interruptkette am Steckplatz unterbrochen) | K | 1 |
 | JP401: Stiftleiste 2 x 3, RM 2,54, und zwei Kurzschlussbrücken (Takt 4 oder 8 MHz) | Z | 1 |
 | Stiftleisten 2,54 mm für Wickelbrücken: `/INT`, Interruptketten, `/MDI`-`/MDO`, `/MEMDI`, `/BAI`-`/BAO`, `/IODI` | K | etwa 30 Stifte |
 | Messstifte: Masse (2), 5 V, CLK, `/RESET` | K, Z | 5 |
 | Leiterplatte 215 x 170 mm, zweilagig | K | 1 |
 | Drahtbrücke W401 auf der Lötseite: Schaltlitze oder Draht 0,5 mm², isoliert, 19 mm (+5 V, U401 Pin 11 nach C721/C746) | Z | 1 |
-| Drahtbrücken W402 und W403, ebenso, 30 und 47 mm (Masse, C702 Pin 2 nach U102 Pin 12 und C720 Pin 2 nach U303 Pin 16) | K | 2 |
 
-**Für 7,37 oder 8 MHz** kommen andere Teile in sieben Fassungen, dazu die CPU; der Oszillator bleibt, JP401 schaltet um: Liste in `takt8.md`.
+**Für 7,37 oder 8 MHz** kommen andere Teile in sieben Fassungen, dazu die CPU; JP401 schaltet um (`takt8.md`):
+
+| Teil für 7,37 oder 8 MHz | Plätze | Anzahl | ersetzt |
+|---|---|---|---|
+| ATF22V10C-7 | U301, U409, U501, U502 | 4 (`em256`: 3, ohne U502) | ATF22V10C-15; es bleiben 2 (U101, U410) |
+| 74ACT574 | U414 | 1 | 74HCT574 |
+| 74ACT245 | U507, U508 | 2 (`em256`: 0) | 74HCT245 |
+| Z8001, 10-MHz-Sorte | U401 | 1 | Z8001 (4 MHz) |
+| Oszillator 14,7456 MHz, nur für 7,37 MHz | U402 | 1 | Oszillator 16 MHz |
 
 ## Beim Beschaffen beachten
 

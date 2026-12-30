@@ -15,7 +15,7 @@ import platine  # noqa: E402
 import tausch  # noqa: E402
 
 LAYOUT = ROOT / "em1024mmu" / "kicad" / "layout170"
-NUR_PLATINE = {"W401": {"+5V"}, "W402": {"GND"}, "W403": {"GND"}}      # wire bridges: on the board only, both ends on this net
+NUR_PLATINE = {"W401": {"+5V"}}      # wire bridges: on the board only, both ends on this net
 
 
 def loetaugen(path):
@@ -136,7 +136,8 @@ def test_the_silkscreen_names_every_part_and_the_board():
         assert r in d["beide"] or r in d["vorn"] or p.value in t["F.SilkS"], r
     assert all(d["platine"] in t[side] for side in ("F.SilkS", "B.Cu", "B.Mask")) and d["platine"] not in t["B.SilkS"]
     lines = [z for q in d["felder"] for z in q["zeilen"]]
-    assert sorted(z[0] for z in lines) == sorted(r for r in parts if r.startswith(("JP", "TP")))
+    # one table only since X11: its solder joints lie where the table under X1 stood.  Test points, JP401 (4 MHz, 8 MHz) and JP601 are named at their pins.
+    assert sorted(z[0] for z in lines) == sorted(r for r in parts if r.startswith("JP") and r not in ("JP110", "JP111", "JP401", "JP601"))
     assert all(word in t["B.SilkS"] for z in lines for word in z if word)
     for side in (t["F.SilkS"], t["B.SilkS"]):
         assert side.count("GND") >= 2 and "+5V" in side and "+12V" in side      # pins of X4

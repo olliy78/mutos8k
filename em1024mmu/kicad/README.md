@@ -1,6 +1,6 @@
 # EM1024/MMU: Schaltplan (KiCad 10)
 
-Stand: 2026-12-23, **Entwurf 0.1**.  Platine: [`layout170/`](layout170/README.md), Verfahren: [`../doc/layout_verfahren.md`](../doc/layout_verfahren.md).  Öffnen: `em1024mmu.kicad_pro`.
+Stand: 2026-12-29, **Entwurf 0.1**.  Platine: [`layout170/`](layout170/README.md), Verfahren: [`../doc/layout_verfahren.md`](../doc/layout_verfahren.md).  Öffnen: `em1024mmu.kicad_pro`.
 
 **Nicht von Hand ändern.**  Alle Dateien hier außer dieser erzeugt `python3 -I tools/em1024/schaltplan.py schreiben` aus der Netzliste [`../schaltung/em1024mmu.net`](../schaltung/em1024mmu.net)
 (KiCad-Format, einzige Quelle der Schaltung) und den Plätzen der Bausteine in `../schaltung/anordnung.json`; die Leitungen legt `tools/em1024/leitweg.py`.
@@ -12,7 +12,7 @@ aller Schaltkreise stehen mit ihren Kondensatoren auf Blatt `power`.  Nur dort s
 
 | Blatt | Inhalt | Bezugszeichen |
 |---|---|---|
-| `bus` | Stecker X1, X2, Brücken, IODEC, KCTL, Datentreiber A11 | 1xx |
+| `bus` | Stecker X1, X2, X11 (statt X1/X2), Brücken, IODEC, KCTL, Datentreiber A11 | 1xx |
 | `pio` | PIO, Attributspeicher, Latch B0H, 8/16- und INT-FF | 2xx |
 | `ram` | RAMCTL, 1 MB SRAM, U880-Adress- und Datentreiber | 3xx |
 | `cpu` | U8001, Takt, Adresslatch, STATUS, MODE, A33..A36 | 4xx |
@@ -29,10 +29,10 @@ ein getauschter Baustein hat ein eigenes Symbol (`74x245_U103`).
 
 ## Prüfungen
 
-| Prüfung | Ergebnis 2026-12-23, die ersten drei Zeilen 2026-12-25 |
+| Prüfung | Ergebnis 2026-12-23, die ersten drei Zeilen 2026-12-29 |
 |---|---|
 | KiCad ERC (`kicad-cli sch erc --severity-all`) | 0 Verstöße |
-| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 177 Teile, 311 Netze, gleich |
+| von KiCad exportierte Netzliste gegen `em1024mmu.net` (`schaltplan.py netzliste FILE`) | 183 Teile, 315 Netze, gleich |
 | Verbindungen aus den gezeichneten Linien zurückgelesen, ohne KiCad (`tests/test_em1024mmu_zeichnung.py`) | gleich `em1024mmu.net` |
 | Gehäuse: vorhanden, Lötaugen = Symbolanschlüsse, keine SMD (`schaltplan.py gehaeuse FPDIR SYMDIR`) | alle 35 Bauteiltypen |
 | Anschlussnummern gegen KiCad-Symbole (74xx, AS6C4008, 62256, Oszillator) | gleich |
@@ -59,7 +59,7 @@ Ebenfalls gemessen: Loch bis zur ersten Stiftreihe 7,5, Reihenabstand 5, Stiftdi
 * Sechstes Widerstandsnetz, 4,7 kOhm an KD0..7: die nicht getriebenen Bits beim Rücklesen von AFH und B0H sollen 1 lesen (`FCH | Latch`).
 * 33 Ohm in der CLK-Leitung; Vorwiderstand der LED RAM EIN 2,7 kOhm, weil sie direkt am PIO-Ausgang hängt.
 * `CS1` der RTC liegt an +5 V: ohne Versorgung ist die Uhr gesperrt.
-* Brücken: JP101/JP102 Interruptkette 1 (1-2) oder 2 (2-3), JP103/JP104 die jeweils andere durchschleifen, JP105 `/BAI`-`/BAO`, JP106 `/INT`, JP107 `/MEMDI`, JP108 `/IODI`, JP109 `/MDI`-`/MDO`, JP601 5 V für DOM.
+* Brücken: JP101/JP102 Interruptkette 1 (1-2) oder 2 (2-3), JP103/JP104 die jeweils andere durchschleifen, JP105 `/BAI`-`/BAO`, JP106 `/INT`, JP107 `/MEMDI`, JP108 `/IODI`, JP109 `/MDI`-`/MDO`, JP110 `/RDY` und JP111 `/IEI` nach Masse (`../doc/busstecker_alternative.md`), JP401 Takt 4 oder 8 MHz (`../doc/takt8.md`), JP601 5 V für DOM.
 
 ## Offen
 

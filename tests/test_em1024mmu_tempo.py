@@ -74,13 +74,22 @@ def test_the_fast_parts_also_run_at_4_mhz(kw):
     assert negativ(rechne(d, "4", **kw)) == set()
 
 
-@pytest.mark.parametrize("ref", ["U204", "U301", "U409", "U414", "U501", "U507"])
+@pytest.mark.parametrize("ref", ["U301", "U409", "U414", "U501", "U507"])
 def test_each_faster_part_is_needed(ref):
     """The original part in one socket makes a check negative (U507 with U508: the same buffer type)."""
     d = copy.deepcopy(ROH)
     for r in {"U507": ("U507", "U508")}.get(ref, (ref,)):
         del d["tempo"]["8"]["teile"][r]
     assert negativ(rechne(d))
+
+
+def test_fast_mapctl_only_adds_reserve():
+    """U502 is not needed at 8 MHz, but the -7 grade widens the reserve of the table buffers and of the protection, and costs nothing elsewhere."""
+    d = copy.deepcopy(ROH)
+    del d["tempo"]["8"]["teile"]["U502"]
+    slow, fast = rechne(d), rechne()
+    assert negativ(slow) == set() and all(fast[i] >= slow[i] - 0.05 for i in slow)
+    assert fast["Z-OVL-TAB"] > slow["Z-OVL-TAB"] + 5 and fast["Z-VIOL"] > slow["Z-VIOL"] + 10
 
 
 @pytest.mark.parametrize("kw", [{}, {"variante": "voll4m"}, {"variante": "em256", "ram": 512}])

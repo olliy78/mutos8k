@@ -1,6 +1,6 @@
 # EM1024 mit 4 MB: RAM-Platine statt der beiden DIP-RAMs
 
-Stand 2026-12-26.  **Entwurf, nicht gebaut und nicht an Hardware geprüft.**
+Stand 2026-12-28.  **Entwurf, nicht gebaut und nicht an Hardware geprüft.**
 
 Statt der zwei AS6C4008 (512K x 8, DIP-32) sitzt eine kleine Platine mit zwei SRAMs 2M x 8 in den Fassungen von U302 und U303, oder sie wird statt der Fassungen eingelötet.
 Mischen geht nicht: entweder zwei DIP-RAMs (1 MB) oder die RAM-Platine (4 MB).  Eine Karte ohne RAM-Platine bleibt, wie sie ist.
@@ -9,7 +9,7 @@ Mischen geht nicht: entweder zwei DIP-RAMs (1 MB) oder die RAM-Platine (4 MB).  
 
 | Ort | Änderung |
 |---|---|
-| Hauptplatine | zwei Lötaugen **TP301 (`MA20`)** und **TP302 (`MA21`)** in der Lücke zwischen U302 und U303, Bohrung 1,0 mm; sie bleiben bei 1 MB leer; dazu **R303** und **R304**, 1 kOhm |
+| Hauptplatine | zwei Lötaugen **TP301 (`MA20`)** und **TP302 (`MA21`)** in der Lücke zwischen U302 und U303, Bohrung 1,0 mm; sie bleiben bei 1 MB leer; dazu **R303** und **R304**, 680 Ohm (bis 2026-12-28 1 kOhm) |
 | Schaltung | `MA20` = `PD3`, `MA21` = `PD4`: Bit 3 und 4 des Schutzbytes, sonst unbenutzt; außerhalb der abgebildeten Zyklen aus Port B0H Bit 3 und 4.  Kein zusätzlicher IC |
 | GAL MAPCTL (U502) | eigene Fassung: `gal.py bauen --variante voll4m`.  Die übrigen GALs sind dieselben wie bei `voll` |
 | JP301 | Stellung 1-2 (Auslieferung) |
@@ -32,13 +32,14 @@ OUT (0A9H), ... | (s & 3)             ; wie bisher
 ## Woher MA20 und MA21 kommen
 
 ```
-U206 Pin 5 (B0H Bit 3) --[R303 1k]--+-- MA20 = PD3 -- TP301 -- RAM-Platine
+U206 Pin 5 (B0H Bit 3) --[R303 680]-+-- MA20 = PD3 -- TP301 -- RAM-Platine
                                     +-- U506 (Schutztabelle)
-U206 Pin 6 (B0H Bit 4) --[R304 1k]--+-- MA21 = PD4 -- TP302 -- RAM-Platine
+U206 Pin 6 (B0H Bit 4) --[R304 680]-+-- MA21 = PD4 -- TP302 -- RAM-Platine
                                     +-- U506 (Schutztabelle)
 ```
 
-In abgebildeten Zyklen treibt die Schutztabelle und setzt sich gegen die Widerstände durch (*gerechnet* höchstens 5 mA).  Sonst ist sie abgeschaltet, und das Latch bestimmt über die Widerstände.
+In abgebildeten Zyklen treibt die Schutztabelle und setzt sich gegen die Widerstände durch (*gerechnet* höchstens 7 mA; der 71256SA15 zieht laut Datenblatt 8 mA bei 0,4 V nach unten und treibt 4 mA bei 2,4 V, nötig sind dort 3,5 mA).
+Kleiner als 680 Ohm darf der Wert deshalb nicht werden.  Bei anderen SRAMs an U506 diese beiden Ströme im Datenblatt nachsehen.  Sonst ist sie abgeschaltet, und das Latch bestimmt über die Widerstände.
 Direkt verbinden geht nicht: ein 74HCT273 lässt sich nicht abschalten.  Bis 2026-12-26 saßen zwei Widerstände nach Masse auf der RAM-Platine; damit kam der U880 nur an das unterste Megabyte.
 R303 und R304 dürfen auch bei 1 MB bestückt sein: dort treibt U506 dauernd, die Leitungen wertet niemand aus.  Bei `em256` bleiben sie leer.
 
@@ -50,8 +51,9 @@ Die Fassung `voll4m` schaltet U506 deshalb außerhalb der abgebildeten Zyklen ab
 * Mit dem **Standard-GAL** landen U880 und unabgebildete Zyklen in falschen Megabytes (*simuliert*, Gegenprobe in `tests/test_em1024mmu_schaltplan.py`).
 * `PD5..PD7` schweben mit `voll4m` außerhalb der abgebildeten Zyklen; sie führen nur zu U508, der dann abgeschaltet ist.  `PV`, `PW`, `PX` halten die Pin-Keeper von U502.  Ob das auf der 1-MB-Karte stört, ist nicht untersucht: dort das Standard-GAL nehmen.
 
-**Zeit der Widerstände** (*gerechnet*, 2,2 RC mit den Annahmen aus `laufzeiten.json` und den Leitungslängen): 129 ns.
-* **Nach `OUT (0B0H)`:** neue Prüfung `K-MA20` in `laufzeit.py`: `MA20`, `MA21` stehen vor dem frühesten `/MREQ` des nächsten Zyklus.  203,8 von 227,0 ns, **Reserve 23,2 ns** (vom Takt des U8001 unabhängig).
+**Zeit der Widerstände** (*gerechnet*, 2,2 RC mit den Annahmen aus `laufzeiten.json` und den Leitungslängen): 94 ns, mit 1 kOhm waren es 138 ns.
+* **Nach `OUT (0B0H)`:** neue Prüfung `K-MA20` in `laufzeit.py`: `MA20`, `MA21` stehen vor dem frühesten `/MREQ` des nächsten Zyklus.  163,6 von 227,0 ns, **Reserve 63 ns** (vom Takt des U8001 unabhängig).
+  Mit einem U880 bei 4 MHz sind nur 165 ns erlaubt: **Reserve 1,4 ns**, mit 1 kOhm fehlten 42 ns.  Mehr brächte ein 74ACT273 an U206 (*angenommen* 12 ns Laufzeit: rund 31 ns Reserve), nicht vorgesehen.
 * **Nach dem Abschalten der Tabelle** (Prozessorwechsel, Schreiben des Mapperregisters) braucht der Pegel dieselbe RC-Zeit; bis zum nächsten unabgebildeten Zugriff liegt mindestens ein ganzer E/A-Zyklus (*aus dem Ablauf gelesen*, 1 µs bei 4 MHz, 0,5 µs bei 8 MHz).
   Diesen Fall prüfen weder `laufzeit.py` noch das Netzmodell; am Aufbau an TP301 und TP302 nachmessen.
 

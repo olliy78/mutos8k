@@ -29,7 +29,7 @@ Von Hand verschoben oder verlegt wurde nichts.  Das letzte Wort hatte immer der 
 | Änderung der verlegten Platine | `layout/aendern.py`, `umlegen.py`, `umlegen.cpp` | eigen |
 | Bahnen verbreitern | `layout/breiten.py` | eigen |
 | +5-V-Gitter | `layout/gitter.py` | eigen, numpy/scipy |
-| Drahtbrücken W401 bis W403 | `layout/draht.py` | eigen |
+| Drahtbrücke W401 | `layout/draht.py` | eigen |
 | Masseflächen verbinden, lose Durchkontaktierungen entfernen | `layout/naehen.py`, `layout/sauber.py` | eigen |
 | Bestückungsdruck | `layout/druck.py`, Texte in `em1024mmu/schaltung/druck.json` | eigen |
 | Spannungsabfall, Kondensatorwege | `layout/messen.py`, Ströme in `layout/strom.py` | eigen |
@@ -105,9 +105,11 @@ Deshalb zählt eine so geschlossene Lücke nur als gelöst, wenn die Leitung unk
 1. `breiten.py` teilt die Bahnen in Stücke bis 1,5 mm und macht jedes so breit, wie der Platz erlaubt, höchstens 2 mm.
 2. `gitter.py` rechnet die Spannung an jeder Stelle des +5-V-Kupfers.  Es legt die Querverbindung, die gemessen an ihrem Widerstand die größte Spannungsdifferenz überbrückt,
    rechnet neu und hört auf, wenn eine weitere weniger als 3 % bringt.
-3. `draht.py` setzt die Lötaugen der Drahtbrücken: W401 (+5 V) von Pin 11 der U8001 zu ihren Kondensatoren, W402 und W403 (Masse) von C702 nach U102 und von C720 nach U303.
+3. `draht.py` setzt die Lötaugen der Drahtbrücken: W401 (+5 V) von Pin 11 der U8001 zu ihren Kondensatoren.  Die Massebrücken W402/W403 gehörten zur Verlegung vom 2026-12-24; seit der Neuverlegung am 2026-12-27 (`../kicad/layout170/README.md`, dort auch die neuen Werte) gibt es sie nicht.
    An C702 ist nichts frei; dort werden zwei Signale aufgetrennt, und `luecken.py --signale` verlegt sie neu.
 4. `naehen.py` verbindet übereinanderliegende Masseflächen beider Lagen, dazu alle 10 mm eine weitere Durchkontaktierung.
+5. `luecken.py BOARD OUT --reissen --masse=C732-U412` (seit 2026-12-28) legt auf der fertigen Platine eine direkte Massebahn vom Abblockkondensator zum
+   Massepin seines Bausteins; Signale im Weg werden neu verlegt.  Je Lauf eine Bahn, danach Regelpruefung; nur ein fehlerfreies Ergebnis uebernehmen.
 
 ### 3.5 Bestückungsdruck
 
@@ -140,7 +142,9 @@ Gelernt an R303/R304 (zwei Leitungen, für die es zuerst keinen Weg zu geben sch
 *Gemessen* (2026-12-26, Probe der Kette): Von der Platine vor JP401, R303 und R304 (Commit `365fbb67`) aus, mit `--sperre 101,47,120,72`: 0 offene Verbindungen, keine Abstandsfehler, 180 Teile ohne Abweichung von der Schaltung,
 106 mV auf +5 V, 12 mV auf Masse, längster Kondensatorweg 98 mm, wie die eingebaute Platine.  Dauer 13,5 min auf einem stark belasteten Rechner.
 Nur eine der vier Einstellungen schloss alles, die übrigen brauchten ihre 60 s auf und ließen 33 oder 34 Verbindungen offen.  Bleibt überall etwas offen, hilft zuerst mehr `--zeit`; die Suche ist durch die Uhr begrenzt, ihr Ergebnis hängt also auch von der Last ab.
-Übrig blieben zwei Meldungen `track_dangling` (lose Enden, deren Entfernen eine Verbindung öffnen würde); solche Reste sieht man in KiCad an und kürzt sie von Hand.  Die eingebaute Platine hat keine.
+*Gemessen* (2026-12-28, X11-Platine): die vier festen Einstellungen ließen auch mit `--zeit 400` 61 bis 283 Verbindungen offen, die Zahl stieg mit der Zeit.  Kleinere Strafen halfen, nicht mehr Zeit:
+`4/.1/2` und `8/.2/2` (Strafe/Häufung/Stummel) schlossen alles in 130 s, zehn andere nicht.  Bei einem Fehlschlag also zuerst die Einstellungen streuen (12 Läufe nebeneinander).
+Übrig blieben am 2026-12-26 zwei Meldungen `track_dangling` (lose Enden, deren Entfernen eine Verbindung öffnen würde); solche Reste sieht man in KiCad an und kürzt sie von Hand.  Die eingebaute Platine hat keine.
 
 ## 4. Wie in den Runden entschieden wurde
 
@@ -193,7 +197,7 @@ Durchkontaktierungen und dünne Masseanbindungen.
 
 * **Offene Eingänge.**  Die Suche kennt GND und +5 V nur als „kein Netz".  Wurde ein fest gelegter Eingang getauscht, blieb er am neuen Pin ohne Anschluss; auf der ersten
   170-mm-Platine an 16 Stellen, auf der 200-mm-Platine an 13.  KiCad meldet das nicht, weil ein Lötauge ohne Netz auch keine offene Verbindung hat.  Aufgefallen ist es beim Übernehmen der Pins in
-  die Netzliste.  Jetzt führt `bestueckung.vollstaendig()` die Pegel mit, und `abgleich.py` vergleicht jedes Lötauge mit der Netzliste.  **`layout200/em1024.kicad_pcb` hat den Fehler noch.**
+  die Netzliste.  Jetzt führt `bestueckung.vollstaendig()` die Pegel mit, und `abgleich.py` vergleicht jedes Lötauge mit der Netzliste.  Das 200-mm-Layout hatte den Fehler bis zuletzt; es ist seit 2026-12-29 gelöscht.
 * **Masse schien verbunden.**  Der Router nahm durchgehende Flächen an; nach dem Füllen blieben Inseln.  Gelöst durch Masse als Leiterbahn.
 * **Zu kleiner Abstand am Ansatzpunkt.**  Der Lückenschließer durfte neben der Mitte einer eigenen Bahn ansetzen und kam dem Nachbarn dabei 0,014 mm zu nah; die Regelprüfung fand es.
 * **Gesperrte Bahnen fehlen im Routerergebnis.**  Freerouting liefert sie nicht zurück.  Ein Versuch mit festen Massebahnen sah deshalb zuerst vollständig verlegt aus und war es nicht.
@@ -220,13 +224,13 @@ Durchkontaktierungen und dünne Masseanbindungen.
 |---|---|
 | offene Verbindungen, Abstandsfehler | 0 / 0 |
 | Lötaugen, die von der Netzliste abweichen | 0 |
-| Durchkontaktierungen | 3158, davon 2467 an Masse, die meisten nur zum Verbinden der Masseflächen |
-| dünne Masseanbindungen | 18 |
-| größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 106 mV / 12 mV |
+| Durchkontaktierungen | 2879, davon 2130 an Masse, die meisten nur zum Verbinden der Masseflächen |
+| dünne Masseanbindungen | 34 |
+| größter Abfall auf +5 V (2,2 A) / Masse (1,7 A, ohne Laufwerk) | 151 mV / 14 mV |
 | Weg vom Kondensator zum +5-V-Pin | meist 3 mm, höchstens 25 mm |
-| Weg vom Kondensator zum Massepin | meist 32 mm, höchstens 98 mm (C732), mit den Drahtbrücken W402 und W403 |
-| Signalleitungen | 28,3 m in 312 Netzen, längste `M8` mit 375 mm |
-| Laufzeiten mit echten Längen | 66 Prüfungen, keine negativ; knappste `Z-VIOL-H` mit 0,2 ns, dann `K-INTA` mit 5,4 ns; 8 MHz: `takt8.md` |
+| Weg vom Kondensator zum Massepin | im Mittel 31 mm, höchstens 71 mm |
+| Signalleitungen | 29,1 m in 313 Netzen (mit Versorgung aus `leitungen.json`), längste Signale `BD7` 422 und `MA11` 381 mm |
+| Laufzeiten mit echten Längen | 66 Prüfungen, keine negativ; knappste `Z-VIOL-H` mit 0,4 ns, dann `K-INTA` mit 5,5 ns; 8 MHz: `takt8.md` |
 
 `K-INTA` (Interruptvektor der PIO) stand zuerst bei 0,4 ns: gerechnet war mit Datenblattwerten für 50 pF Last, das Datenblatt der U855D gilt aber für 100 pF.  Die Norm lässt der ganzen Karte 365 ns, die PIO allein
 braucht bis zu 350; mehr als 15 ns Reserve kann keine K1520-Karte mit U855D haben.
