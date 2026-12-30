@@ -93,7 +93,10 @@ die EM1024 *geschätzt* typisch 1,4 A, höchstens 2,7 A ohne Laufwerk (`takt8.md
 
 ## 8. Kann X2 auf der EM1024 entfallen?
 
-Bestücken wird empfohlen.  Die Karte nutzt an X2 (aus der Netzliste):
+**Ja, aber dann muss an Platz 1 der Rückverdrahtung an X2 eine Brücke A26-C26 gewickelt werden** (wie an den leeren Plätzen 6 und 7).
+Sie ersetzt JP104 und hält die zweite Interruptkette geschlossen.  Mit bestücktem X2 ist sie nicht nötig, der Umbau bleibt dann ohne Wickeln; deshalb wird das Bestücken empfohlen.
+
+Die Karte nutzt an X2 (aus der Netzliste):
 
 | Kontakt | Zweck | ohne X2 |
 |---|---|---|
@@ -103,5 +106,6 @@ Bestücken wird empfohlen.  Die Karte nutzt an X2 (aus der Netzliste):
 | A17, C17 | `/MDI`, `/MDO` über JP109 | nichts, JP109 ist offen |
 
 An der zweiten Kette hängen der BS-PIO der ZRE und, je nach Brücken W1:8 bis W1:11 der K8025, der SIO für Drucker und Tastatur.
-Ohne X2 geht es also nur, wenn Platz 1 nicht in der Kette liegt (wie bei Kontakt 27) oder an Platz 1 eine Brücke A26-C26 gewickelt wird.
-Prüfen: der lange Draht von Kontakt 26 endet an A26 von Platz 1 (Platz 1 in der Kette) oder an A26 von Platz 2 (nicht darin).
+Ist die Kette offen, können deren Interrupts ausfallen, auch die der Tastatur.
+Entbehrlich wäre die Brücke nur, wenn Platz 1 gar nicht in der Kette liegt (wie bei X1 Kontakt 27): dann endet der lange Draht von Kontakt 26 an A26 von Platz 2 statt von Platz 1.  Das ist noch nicht abgelesen.
+Die Brücke darf bleiben, wenn später eine Karte mit X2 auf Platz 1 steckt, die die Kette nur durchreicht (EM1024 mit JP104, OPS).
