@@ -206,3 +206,8 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 * `lpclose()` wartet in einer Schleife, bis der Drucker fertig ist (vorher ging nach fruehem Aufwachen der Rest verloren).  Ein **gefangenes** Signal waehrend des Schliessens springt wie in V7 heraus.
 * `signal()` der Overlay-Laufzeit (`ovl.s`) nimmt Signale bis 22.
 * EM256-Kernel bytegleich `plus-p10`.  Test: `tests/test_plus_d_jobs.py`.
+* **J4:** `csh` mit Jobsteuerung (`jobs`, `fg`, `bg`, `stop`, `notify`, `suspend`, `kill %n`), ohne `getrusage`/`gettimeofday`/`setpriority` (`time`, `times`, `nice`).  Waehrend `csh` laeuft, ist ^D das Dateiende und ^Z das
+  Stoppzeichen, auch fuer ein daraus gestartetes `sh`; beim Verlassen gilt wieder der alte Stand.  `suspend` verweigert, wenn die aufrufende Shell keine Jobsteuerung hat (sonst steht das Terminal, *gemessen*).
+  `ex`/`vi` erkennen die Jobsteuerung an `t_suspc` statt an der Line Discipline.  `setpgrp(pid, 0)` loescht die Jobmarke.  `adb` nennt die Signale 16 bis 22.
+* `ps` (beide Kernel): als eigene Zeile erscheint auch, wer eine Prozessgruppe ungleich 0 hat und dessen Elternprozess in einer anderen ist (Original: nur Gruppenfuehrer und Kinder von `init`);
+  sonst fehlten Pipelineglieder ab dem zweiten (*gemessen*).

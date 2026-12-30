@@ -1244,7 +1244,7 @@ again:
 #endif
 			if (c >= 0)
 				break;
-#ifdef JOBCTL
+#ifdef BSD42
 			if (errno == EWOULDBLOCK) {
 				int off = 0;
 

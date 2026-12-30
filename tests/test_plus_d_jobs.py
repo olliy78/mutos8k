@@ -302,7 +302,7 @@ def test_gast_fehler_gesperrt(lauf):
 # the lines of /tmp/jtres; T0 (the group of sh, not made with setpgrp) only on the console
 TTY_T0 = ("nojob 1 10", "T0 0 0")
 TTY = ("grp 1 1", "T1 %d 0" % TSTP, "T2 %d 0" % TTIN, "got 4 97", "T3 1792 0", "T4 %d 64" % TTOU, "T4e 0 0",
-       "T5 %d 0" % TTOU, "T6 0 0", "T7i 0 0", "T7r -1 5", "T7 0 0", "T7bi 0 0", "T7br -1 5", "T7b 0 0",
+       "T5 %d 0" % TTOU, "T6 0 0", "T7i 0 0", "T7r -1 5", "T7 0 0", "T7bi 0 0", "T7br -1 5", "T7b 0 0", "T7z 0 0", "T7y 0 0",
        "T8r -1 5", "T9 %d 0" % TSTP, "got9 2 113", "T9k 9 0",
        "T9e 0 0", "T10r 1 120", "T10 0 0", "fremd -1 1", "ende 0 0")
 # prompt -> what the test types: suspend (^Z) or a line

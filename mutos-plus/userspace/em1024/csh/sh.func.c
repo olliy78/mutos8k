@@ -4,7 +4,9 @@
  * specifies the terms and conditions for redistribution.
  *
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/bin/csh/sh.func.c:
- *   %job says that there is no job control; no suspend; signals through sh.mutos.c.
+ *   signals through sh.mutos.c; %job without job control (JOBCTL off) says that there is none.
+ *   Plan 69 J4: suspend without line disciplines and only if the parent shell has job control; login and newgrp give the
+ *   terminal back before the exec.
  */
 
 #if	!defined(lint) && defined(DOSCCS)
@@ -13,7 +15,7 @@ static char *sccsid = "@(#)sh.func.c	5.3 (Berkeley) 5/13/86";
 
 #include "sh.h"
 #ifdef JOBCTL
-#include <sys/ioctl.h>
+#include <sgtty.h>
 #endif
 
 /*
@@ -191,10 +193,10 @@ dologin(v)
 	islogin();
 	rechist();
 	(void) signal(SIGTERM, parterm);
-	execl("/bin/login", "login", v[1], 0);
 #ifdef JOBCTL
-	untty();
+	jexec();		/* plan 69: before, the new shell takes the terminal as it is */
 #endif
+	execl("/bin/login", "login", v[1], 0);
 	exit(1);
 }
 
@@ -206,11 +208,11 @@ donewgrp(v)
 	if (chkstop == 0 && setintr)
 		panystop(0);
 	(void) signal(SIGTERM, parterm);
+#ifdef JOBCTL
+	jexec();
+#endif
 	execl("/bin/newgrp", "newgrp", v[1], 0);
 	execl("/usr/bin/newgrp", "newgrp", v[1], 0);
-#ifdef JOBCTL
-	untty();
-#endif
 	exit(1);
 }
 #endif
@@ -1120,11 +1122,13 @@ setlim(lp, hard, limit)
 #ifdef JOBCTL
 dosuspend()
 {
-	int ldisc, ctpgrp;
+	int ctpgrp;
 	int (*old)();
 
 	if (loginsh)
 		error("Can't suspend a login shell (yet)");
+	if (!jtpar())			/* plan 69: nobody could continue us, the terminal would be dead */
+		error("Can't suspend: no job control in the parent shell");
 	untty();
 	old = signal(SIGTSTP, SIG_DFL);
 	(void) kill(0, SIGTSTP);
@@ -1142,12 +1146,8 @@ retry:
 		(void) ioctl(FSHTTY, TIOCSPGRP, (char *)&shpgrp);
 		(void) setpgrp(0, shpgrp);
 	}
-	(void) ioctl(FSHTTY, TIOCGETD, (char *)&oldisc);
-	if (oldisc != NTTYDISC) {
-		printf("Switching to new tty driver...\n");
-		ldisc = NTTYDISC;
-		(void) ioctl(FSHTTY, TIOCSETD, (char *)&ldisc);
-	}
+	if (tpgrp > 0)
+		jtset(FSHTTY);
 }
 
 #endif

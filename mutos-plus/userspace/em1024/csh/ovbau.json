@@ -36,8 +36,20 @@
  "defs": [
   "-DTELL",
   "-Dvoid=int",
-  "-DNOLIMITS"
+  "-DNOLIMITS",
+  "-DJOBCTL"
  ],
  "libs": [],
- "grosse_werkzeuge": true
+ "grosse_werkzeuge": true,
+ "jobs": [
+  "sigvec.c",
+  "setpgrp.s",
+  "getpgrp.s",
+  "killpg.s",
+  "sigblock.s",
+  "sigsetm.s",
+  "sigpause.s",
+  "sigstay.s",
+  "wait3.s"
+ ]
 }

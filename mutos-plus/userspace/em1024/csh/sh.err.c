@@ -13,7 +13,7 @@ static char *sccsid = "@(#)sh.err.c	5.3 (Berkeley) 5/13/86";
 
 #include "sh.h"
 #ifdef JOBCTL
-#include <sys/ioctl.h>
+#include <sgtty.h>
 #endif
 
 /*

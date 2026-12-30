@@ -435,7 +435,11 @@ setpgrp()
 		return;
 	}
 	p->p_pgrp = uap->pgrp;
-	pjof(p)->pj_flag |= PJJOB;
+	/* group 0 leaves job control: the next open of a terminal makes a group as ever (tty2.c) */
+	if (uap->pgrp)
+		pjof(p)->pj_flag |= PJJOB;
+	else
+		pjof(p)->pj_flag &= ~PJJOB;
 }
 
 getpgrp()

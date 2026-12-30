@@ -1,6 +1,6 @@
 # Plan 69: Jobsteuerung (`Strg-Z`, `fg`, `bg`)
 
-**Stand 2026-12-25: Entwurf, eingeplant nach Plan 68 (Projektinhaber 2026-12-25).  J0 bis J3 umgesetzt (2026-12-30, Zweig `plan71-d`), siehe unten.**  Gilt nur fuer `mutos-plus`.
+**Stand 2026-12-25: Entwurf, eingeplant nach Plan 68 (Projektinhaber 2026-12-25).  J0 bis J4 umgesetzt (2026-12-30, Zweig `plan71-d`), siehe unten.**  Gilt nur fuer `mutos-plus`.
 Aussagen sind *gelesen* (Fundstelle), *abgeleitet* oder *Annahme*.  Vorlage: 2.11BSD (`sys/kern_sig.c`, `kern_exit.c`, `kern_prot.c`, `tty.c`; vor Beginn zu lesen).
 
 ## 1. Ziel
@@ -152,6 +152,20 @@ Stufe 2/3, Selbstbau, Diskettenbau, `./mk test`.  libc und Header werden mit E3b
 
 ### Befunde
 
-* `setpgrp(pid, 0)` setzt die Jobmarke `PJJOB` ebenfalls; loeschen waere sauberer (Entscheidung in J4, eine Zeile in `sys4.c`).
+* `setpgrp(pid, 0)` setzte die Jobmarke `PJJOB` ebenfalls; in J4 behoben.
 * `sigvec`: ein Signal aus `sv_mask`, das vor dem `sigblock()` im Vorschalthandler eintrifft, kommt noch durch.
 * Druckerleitung: gelegentlich ein doppelter Buchstabe, auch mit dem J1-Kernel; Ursache (U880-Seite oder Emulator) nicht untersucht.  Der Test prueft deshalb nur, ob alle Zeilen ankommen.
+
+## Stand J4 (2026-12-30)
+
+`csh`, `ex`/`vi` (`-DJOBCTL`, gegen `userspace/libjobs` gebunden, Schluessel `jobs` in `ovbau.json`), `adb`, `ps`; `pstat` und `kill` unveraendert.  Kernel `4acbc482...` (53 760 B, Reserve 4 372 B), EM256 bytegleich `plus-p10`.
+
+*Gemessen:* `test_plus_jobs_csh` 16 (Konsole: ^Z, `jobs`, `bg`, `fg %1`, ^C, `kill %1`, `stop`, Pipeline, Lesen aus dem Hintergrund, ^D, `sh` unter `csh`, `vi`, Abmelden mit angehaltenem Job, `suspend`, `notify`, `ps`, `adb`),
+`test_plus_csh` 3, `ex`/`vi` 5, `test_plus_ps` 4, `test_gast_mappertabelle` und `test_gast_tabelle` 2; kregress Stufe 1 nur `pp` und `bootmsg` wie bei J2/J3.
+Gegenproben rot: alte `csh`/`ex`, `csh` ohne `jtrest`, Kernvariante `jpgrp`, `suspend` unter `sh` (Terminal steht), altes `ps`.
+
+* **Reserve:** `ex` 4 KB (vorher 8), `csh` 16 KB (vorher 20) im Codebereich von 64 KB.
+* Nach `bg` gibt es bei nur einem Job keinen aktuellen; `fg` ohne Argument meldet "No current job" (Verhalten der Original-`csh`).
+* `ps root` meldet immer "root not logged in" (V7: Benutzer 0 hat keinen Namen in der Tabelle).
+* `adb` wertet Signalrahmen nicht aus; Bit 15 ist dort ohne Belang.
+* **J5:** neu auszuliefern `csh`, `ex`/`vi`, `adb`, `ps` (`v7erg3`, Wurzelsystem der Platte), libc und Header; zusammen mit E3b.

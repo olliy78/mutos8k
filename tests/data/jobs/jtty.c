@@ -258,6 +258,14 @@ char **argv;
 		exit(0);
 	}
 	melde("T7b", st(WUNTR), 0);
+	/* setpgrp(0, 0) leaves job control: not stopped any more */
+	if (start(0) == 0) {
+		setpgrp(0, 0);
+		s = ioctl(0, TCSETP, &sg);
+		melde("T7z", s, 0);
+		exit(0);
+	}
+	melde("T7y", st(WUNTR), 0);
 	ioctl(0, LBIC, &t);
 	/* T8: an orphaned background job: EIO */
 	if (start(0) == 0) {

@@ -3,7 +3,8 @@
  * sh.h includes it.
  *
  * JOBCTL is the one switch for job control: not defined, the kernel is V7 and the #else / #ifndef JOBCTL branches
- * are built.  Defined, the code of 2.11BSD is built, which needs a kernel and a libc that do not exist yet.
+ * are built.  Defined (plan 69 J4), the job control code of 2.11BSD is built for the EM1024 kernel of MUTOS-plus and
+ * userspace/libjobs.
  */
 #ifndef NULL
 #define NULL	0
@@ -28,6 +29,14 @@ typedef struct {
 DIR	*opendir();
 struct	direct *readdir();
 
+#ifdef JOBCTL
+#undef NSIG
+#define NSIG	22		/* the last signal: kill -l, kill -TTOU */
+/* signal() of 4.2BSD: the handler stays and its signal is blocked while it runs */
+int	(*bsdsig())();
+#define signal	bsdsig
+#define WIFSTOPPED(w)	(((w) & 0377) == 0177)
+#endif
 #ifndef JOBCTL
 extern	int inthld, intpnd;	/* SIGINT held back / arrived while held */
 int	intsig();

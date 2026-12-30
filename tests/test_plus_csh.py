@@ -1,13 +1,14 @@
-"""Plan 68 M5: csh of 2.11BSD as an E831 program on the EM1024, without job control (JOBCTL not defined).
+"""Plan 68 M5: csh of 2.11BSD as an E831 program on the EM1024, with job control (JOBCTL, plan 69 J4; the job control
+itself: tests/test_plus_jobs_csh.py).
 
-  host   sources: licence and origin files, every changed file says so, the job control text of 2.11BSD is kept under
-         JOBCTL
+  host   sources: licence and origin files, every changed file says so, job control is switched on
   guest  (skipped without $K1520_E831_KERNEL, see tests/ovhilfe.py) a script with variables, loops, switch, alias,
          redirections, pipes, background/wait, backquote, glob, ~, arithmetic, job control messages; .cshrc and a
          script called with arguments; history at the prompt
 
 The expected output was taken from the same sources run on the host (z8000 core with a V7 system call layer); adjust it only
 if the difference is explained.
+Plan 69 J4: the last line is the message of the job control code for a shell without terminal.
 """
 import pytest
 
@@ -86,7 +87,7 @@ rep
 /tmp
 redir
 append
-fg: No job control on this system.
+No job control in this shell.
 """
 
 
@@ -103,11 +104,11 @@ def test_herkunft_und_lizenz():
         assert "The Berkeley Software License Agreement" in lies(n), n
 
 
-def test_jobsteuerung_abgeschaltet_nicht_geloescht():
+def test_jobsteuerung_eingeschaltet():
     p = lies("sh.proc.c")
     for text in ("#ifdef JOBCTL", "dofg(v)", "wait3(&w", "TIOCSPGRP"):
         assert text in p, text
-    assert "-DJOBCTL" not in lies("ovbau.json")
+    assert "-DJOBCTL" in lies("ovbau.json")
     assert "nojobs" in lies("sh.init.c")
 
 

@@ -124,9 +124,9 @@ VARIANTEN = {
 # Plan 71 C5/C6: text+data BDE6H without padding (host build), runout was in chain 32 with 1552; chain 18 for pad 1090..1120.
 # Plan 71 C7: text+data C360H without padding, `runout` moved to offset 1016 of the BSS (f8_runout_spaeter); chain 18 for pad 744..775.
 # Plan 69 J1: text+data C76AH without padding (host build), `_file` left bss.s (`runout` now in front of `_cf_a464`); chain 18 for pad 510..541.
-# Plan 69 J2/J3: text+data D108H without padding (host build); chain 18 for pad 96..127.
+# Plan 69 J4: text+data D11AH without padding (host build); chain 18 for pad 78..109.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=112", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=94", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -278,6 +278,7 @@ QUELL_VARIANTEN = {
     "jstopc": ("sys4.c", "a < NSIGX && a != SIGSTOP", "a < NSIGX"),
     "jchld": ("sig.c", "\t\tpsignal(pp, SIGCHLD);", "\t\t;"),
     # plan 69 J2: every process of the terminal group gets the stop character; no SIGTTIN; no SIGTTOU
+    "jpgrp": ("sys4.c", "if (uap->pgrp)\n\t\tpjof(p)->pj_flag |= PJJOB;", "if (1)\n\t\tpjof(p)->pj_flag |= PJJOB;"),
     "jsusp": ("sig.c", "if (p->p_pgrp == pg && (pjof(p)->pj_flag & PJJOB))", "if (p->p_pgrp == pg)"),
     "jttin": ("sig.c", "\twhile (jbg(tp)) {", "\twhile (0) {"),
     "jttou": ("sig.c", "if (jbg(tp) == 0 || jdeaf(SIGTTOU)", "if (1 || jdeaf(SIGTTOU)"),
