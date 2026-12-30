@@ -68,6 +68,8 @@ Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
 
 ## 5. Merge nach `main` (Inhaber 2026-12-29)
 
+**M1 ausgefuehrt 2026-12-30:** `main` = `b91177bf`, Tag `plus-m13`, gepusht.
+
 Zwei Meilensteine: **M1** nach C8 (entschieden, mit Push), **M2** nach E3b (vorgeschlagen, vorher nachfragen).  Immer `--no-ff`, kein Squash, kein Rebase: die Plaene
 zitieren Commit-Hashes, und die Historie des Umbaus soll Paket fuer Paket erhalten bleiben.
 
