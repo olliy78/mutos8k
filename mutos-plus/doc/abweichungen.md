@@ -197,3 +197,4 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 
 * EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
   die Summe schwankt, solange er eingeschaltet ist.
+* C7b (2026-12-30): Prozesse nehmen dem Cache hoechstens alles bis auf 28 Seiten, ausser die Texte in Benutzung belegen mehr als die Haelfte des Speichers (`em1024.md` §29.1).

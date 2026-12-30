@@ -26,6 +26,7 @@
 #define	NBUF	48
 #define	NINODE	100
 #define	NFILE	100
+#define	KCMIN	28		/* plan 71 C7b: pages of the disk cache that processes do not take away (rk.c) */
 #define	KCTHRF	0		/* plan 71 C7: the disk cache takes new blocks only in its sample sets when fewer than 1 of 2^KCTHR */
 #define	KCTHRH	2		/* lookups there hit (floppy, hard disk; 0 = never), rk.c */
 #else
