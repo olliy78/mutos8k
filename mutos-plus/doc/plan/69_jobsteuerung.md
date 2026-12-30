@@ -145,7 +145,7 @@ Stufe 2/3, Selbstbau, Diskettenbau, `./mk test`.  libc und Header werden mit E3b
 ### Schnittstelle, wie gebaut (Vorgabe fuer J4)
 
 * Masken sind `long`, **hohes Wort zuerst** (Signale 17..22; tiefes Wort 1..16); die Tabelle oben nennt noch `(lo, hi)`.
-* `sigstay(long mask, int on)` = 58: 0 aus, 1 Handler bleiben, 2 Disposition des Signals `mask` abfragen.  `sigvec` steht in `userspace/libjobs/sigvec.c`.
+* `sigstay(long mask, int on)` = 58: 0 aus, 1 Handler bleiben, 2 Disposition des Signals `mask` abfragen.  `sigvec` steht in `userspace/libc/sigvec.c`.
 * ioctl `('t'<<8)|n`: `TIOCGLTC` 116, `TIOCSLTC` 117, `TIOCSPGRP` 118, `TIOCGPGRP` 119, `TIOCLGET` 124, `TIOCLSET` 125, `TIOCLBIC` 126, `TIOCLBIS` 127; `LTOSTOP` 0100.  Aus `struct ltchars` gilt nur `t_suspc`.
 * `SIGTTIN`: `EIO`, wenn ignoriert, gesperrt oder Kind von `init`.  `SIGTTOU`: bei aendernden ioctls immer, bei `write` nur mit `LTOSTOP`.
 * `struct proc` unveraendert; `_pjob` 8 B je Prozess; `struct tty`: `t_suspc` 35H, `t_lmode` 3BH.  `adb`: Rahmen mit Maske, `em1024.md` §30.
@@ -158,7 +158,7 @@ Stufe 2/3, Selbstbau, Diskettenbau, `./mk test`.  libc und Header werden mit E3b
 
 ## Stand J4 (2026-12-30)
 
-`csh`, `ex`/`vi` (`-DJOBCTL`, gegen `userspace/libjobs` gebunden, Schluessel `jobs` in `ovbau.json`), `adb`, `ps`; `pstat` und `kill` unveraendert.  Kernel `4acbc482...` (53 760 B, Reserve 4 372 B), EM256 bytegleich `plus-p10`.
+`csh`, `ex`/`vi` (`-DJOBCTL`, bis J4 gegen `userspace/libjobs`, seit E3b gegen die `libc.a` gebunden), `adb`, `ps`; `pstat` und `kill` unveraendert.  Kernel `4acbc482...` (53 760 B, Reserve 4 372 B), EM256 bytegleich `plus-p10`.
 
 *Gemessen:* `test_plus_jobs_csh` 16 (Konsole: ^Z, `jobs`, `bg`, `fg %1`, ^C, `kill %1`, `stop`, Pipeline, Lesen aus dem Hintergrund, ^D, `sh` unter `csh`, `vi`, Abmelden mit angehaltenem Job, `suspend`, `notify`, `ps`, `adb`),
 `test_plus_csh` 3, `ex`/`vi` 5, `test_plus_ps` 4, `test_gast_mappertabelle` und `test_gast_tabelle` 2; kregress Stufe 1 nur `pp` und `bootmsg` wie bei J2/J3.
@@ -168,4 +168,5 @@ Gegenproben rot: alte `csh`/`ex`, `csh` ohne `jtrest`, Kernvariante `jpgrp`, `su
 * Nach `bg` gibt es bei nur einem Job keinen aktuellen; `fg` ohne Argument meldet "No current job" (Verhalten der Original-`csh`).
 * `ps root` meldet immer "root not logged in" (V7: Benutzer 0 hat keinen Namen in der Tabelle).
 * `adb` wertet Signalrahmen nicht aus; Bit 15 ist dort ohne Belang.
-* **J5:** neu auszuliefern `csh`, `ex`/`vi`, `adb`, `ps` (`v7erg3`, Wurzelsystem der Platte), libc und Header; zusammen mit E3b.
+* **J5, fertig 2026-12-30 mit Plan 71 E3b:** ausgeliefert `csh`, `ex`/`vi`, `adb`, `ps` (`v7erg3`, Wurzelsystem der Platte), `libc.a` mit den Aufrufen der Jobsteuerung,
+  `signal.h`, `jobctl.h`.  Offen: kregress Stufe 3 am Kernel nach der C7b-Korrektur.

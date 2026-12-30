@@ -201,7 +201,24 @@ Quellen korrigiert, ausgeliefert erst mit dem Neubinden (E3b).  Tests mit Gegenp
 * `c2`: F7, `backjmp` fasst keine Direktiven (`$CODE` nach Sprungtabellen) zusammen; F8, `dest()` verwirft Registereintraege anderer Groesse (vorher Endlosschleife).
   `c2xkopt` neu gebaut, beide Kernel bytegleich.  9 grosse Module enden weiter mit "out of space" (das Original schafft 12 nicht).
 * libc: `sbrk(n)` ab 32 768 ist Wachstum, wenn ein Schrumpfen unter 0 ginge (aendert Plan 53 B2a: `sbrk(-0x7000)` unter 0 ist kein `ENOMEM` mehr).  `countbas` ist in `mcount.o` nur noch common, `cc -p` bindet wieder.
-* **Offen:** das ausgelieferte `nroff` traegt den `c1`-Fehler aus A2 einuebersetzt (`dilook`, `digram`): falsche Trennungen; kein rekonstruierter Quelltext, ein Binaerpatch ist erprobt.
+* Das `nroff` der Originaldiskette traegt den `c1`-Fehler aus A2 einuebersetzt (`dilook`, `digram`); behoben mit E3b, naechster Abschnitt.
+
+## libc mit Jobsteuerung, `c2` F9, `nroff`, neu gebundene Programme (Plan 71 E3b, Plan 69 J5, 2026-12-30)
+
+* `libc.a`: `setpgrp getpgrp killpg sigblock sigsetmask sigpause sigstay sigvec wait3` (vorher `userspace/libjobs`), `signal()` bis 22; 1 bis 15 wie V7.
+  `signal.h` und `jobctl.h` werden aus `userspace/libc/include` ausgeliefert, `NSIG` bleibt 17.
+* `c2` F9: `alloc()` bricht mit "out of space" und Status 1 ab, wenn die Halde umlaeuft oder in den Stapel laeuft; vorher still gekuerzte Ausgabe mit
+  Status 0 (`-DC2_UNFIXED_F9` = alter Text).  Nicht in `c2xkopt` (dessen Symboltabelle ist an der Grenze des `as`).
+* EM1024: `/usr/lib/c2` ist flach (E807) statt E810.  *Gemessen:* als E810 fehlen 3,4 KB, `as/0` ergibt 354 statt 16898 Byte.  Preis: kein geteilter Text
+  (etwa 20 KB je weiterem gleichzeitigen Lauf).
+* `nroff`: Binaerpatch (`userspace/nroff/patch.py`), kein rekonstruierter Quelltext.  Das Original trennt falsch und endet auf dem EM1024 bei mehr als einem
+  Blatt mit SIGSEGV.  Auf der Platte und auf `v7erg6`.
+* Neu gebunden: 9 MUTOS-Programme (`neubind`), 18 Ergaenzungen und `fsck`, der E810-Satz, `csh`, `ex`.  Beide Kernel sind mit den neuen Werkzeugen bytegleich.
+* **Bekannte Grenzen:** Die neue Kette passt nicht mehr auf die Original-usr-Diskette (rund 2 KB fehlen, `bauangaben_v7erg5.yaml`).  `cc -O` meldet den Abbruch
+  des `c2`, nimmt den unoptimierten Code und endet mit Status 0 (wie bisher).
+* **Bekannt rot:** `test_plus_libm.py::test_groessen_ohne_gleitkomma` vergleicht mit einer Arbeits-libc aus Plan 63 und ist mit der ausgelieferten `libc.a`
+  nicht erfuellbar (Daten 2794 gegen 2816 Byte).  Ersatzmessung gegen die `libc.a` davor: Text 2820 -> 2816, Daten und BSS gleich.
+* Tests: `test_plus_e3b.py`, `test_plus_d_jobs.py`, `test_plus_jobs_csh.py`.
 
 ## Dynamischer Plattencache (Plan 71 C7, 2026-12-29)
 
@@ -212,7 +229,7 @@ Quellen korrigiert, ausgeliefert erst mit dem Neubinden (E3b).  Tests mit Gegenp
 ## Jobsteuerung im Kernel (Plan 69 J1 bis J3, 2026-12-30, nur EM1024)
 
 * Signale 17 bis 22 (`SIGSTOP`, `SIGTSTP`, `SIGCONT`, `SIGCHLD`, `SIGTTIN`, `SIGTTOU`), `wait3`; Prozessgruppen (`setpgrp`, `getpgrp`, `killpg`, Terminalgruppe), Stoppzeichen `t_suspc`
-  (beim Oeffnen aus), `SIGCONT` an eigene Kinder auch bei fremder uid; Signalmasken (`sigblock`, `sigsetmask`, `sigpause`) und bleibende Handler (`sigstay`, darauf `sigvec` der `libjobs`).
+  (beim Oeffnen aus), `SIGCONT` an eigene Kinder auch bei fremder uid; Signalmasken (`sigblock`, `sigsetmask`, `sigpause`) und bleibende Handler (`sigstay`, darauf `sigvec` der `libc.a`).
 * `signal()` behaelt das V7-Verhalten; vom Terminal angehalten wird nur, wessen Gruppe mit `setpgrp` gesetzt wurde.
 * `lpclose()` wartet in einer Schleife, bis der Drucker fertig ist (vorher ging nach fruehem Aufwachen der Rest verloren).  Ein **gefangenes** Signal waehrend des Schliessens springt wie in V7 heraus.
 * `signal()` der Overlay-Laufzeit (`ovl.s`) nimmt Signale bis 22.

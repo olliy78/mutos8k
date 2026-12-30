@@ -42,9 +42,9 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | C7b | Cache auf 1 MB bei viel Speicherdruck (Inhaber 2026-12-29, niedrige Prioritaet, neben den anderen Paketen): L3 mit 12 `cc` auf der Platte 142 s gegen 137 bis 139 s ohne Cache, auf Diskette 519 s gegen 392 s mit dem festen Cache aus C5; *Vermutung:* Wachsen und Schrumpfen pendeln | Messung L3, Rest nicht langsamer; neuer Kernel braucht die Abnahme erneut | **in Nacharbeit** (Zweig `plan71-c7b`, `em1024.md` §29.1): Mindestgroesse 28 Seiten; Platte 130 s, schneller als ohne Cache (139 s); Diskette 446 statt 519 s, fester Cache (392 s) nicht erreicht.  **Fehler, gefunden in der Abnahme:** bei vollem Speicher und vollem Swap steht das System (`swap` auf Typ 1, `la_swap`), weil der Cache seine 28 Seiten behaelt; Korrektur laeuft |
 | C8 | Plan 70 P6/P7: EMTEST, Abnahme | Plan 70 §4 | **erledigt 2026-12-30** (`kregress.md`, letzter Abschnitt) |
 | M1 | Merge nach `main`, erster Meilenstein (Inhaber 2026-12-29), Ablauf §5 | C8 gruen: Stufe 3 beider Kernel, `--diskette` bytegleich, Emulator-Regression; Tests am Stand mit `main` | **erledigt 2026-12-30** (§5) |
-| D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | **J0 bis J4 erledigt 2026-12-30** (Plan 69, `test_plus_d_jobs.py`, `test_plus_jobs_csh.py`), zusammengefuehrt; J5 (Auslieferung) laeuft mit E3b |
+| D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | **J0 bis J4 erledigt 2026-12-30** (Plan 69, `test_plus_d_jobs.py`, `test_plus_jobs_csh.py`), zusammengefuehrt; **J5 (Auslieferung) mit E3b fertig 2026-12-30**, kregress Stufe 3 steht mit der Abnahme des neuen Kernels aus (C7b) |
 | D2 | EM1024: Pufferzahl beim Start bemessen (Inhaber 2026-12-28), nach C7 und D: der Kernel legt so viele V7-Puffer an, wie unter `etext` in Segment 0 noch passen (`NBUF` wird Variable, Untergrenze 48; je Puffer 536 B, *geschaetzt* rund 13 mehr); Tabellen fuer C6 und D gehen vor | `ce_nbuf` = gerechnete Zahl, `fsck` nach Last, Messung gegen 48 Puffer; ohne messbaren Gewinn entfaellt es | offen |
-| E | Plan 56 Reste, Plan 55, `sbrk` ab 32 KB mit Neubinden | dort | **E1 erledigt 2026-12-29** (20 kleine Programme, Plan 56 §4, Diskette v7erg7; `accton`/`sa`, `dmesg`, `bas` entfallen); **E2 erledigt 2026-12-29** (`awk`, `tbl`, `neqn`, `spell`, `lint` ..., `man`; Plan 55 §6, Plan 56 §4); **E3a fertig 2026-12-30** (Zweig `plan71-e3`, `test_plus_e3a.py`; `c1`, `c2`, `sbrk`, `cc -p`; nicht zusammengefuehrt, denn ohne Neubinden sind 20 Pruefungen auf aktuelle Bauten rot); E3b: einmal neu binden, zusammen mit den libc-Aenderungen aus D, danach E3a mit E3b zusammenfuehren |
+| E | Plan 56 Reste, Plan 55, `sbrk` ab 32 KB mit Neubinden | dort | **E1 erledigt 2026-12-29** (20 kleine Programme, Plan 56 §4, Diskette v7erg7; `accton`/`sa`, `dmesg`, `bas` entfallen); **E2 erledigt 2026-12-29** (`awk`, `tbl`, `neqn`, `spell`, `lint` ..., `man`; Plan 55 §6, Plan 56 §4); **E3a fertig 2026-12-30** (`test_plus_e3a.py`; `c1`, `c2`, `sbrk`, `cc -p`); **E3b fertig 2026-12-30** (`test_plus_e3b.py`, `abweichungen.md`: libc mit Jobsteuerung, `c2` F9, `nroff`, alles neu gebunden), beide zusammengefuehrt; offen: `./mk test` am gemeinsamen Stand und ein neues Plattenabbild (das vorhandene traegt noch das E810-`c2`) |
 
 Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
 
@@ -60,11 +60,11 @@ Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
   *Gemessen* an `test_plus_m4c.py` (Arbeitsprogramme mit 52 KB hingen; Testprogramm fordert jetzt in zwei Schritten).  Betroffen sein koennen `malloc` ab 32 KB und `fsck` (nimmt dann weniger Speicher; *nicht gemessen*).
   Vorschlag: ohne Uebertrag als Wachstum werten, denn unter 0 schrumpfen ist nie gueltig; braucht neues Binden, daher in E.
 * **Nach libc-Aenderungen auch `test_plus_m4c.py` laufen lassen:** A1/A3 hatten ihn nicht wiederholt, so blieb das bis C4 unbemerkt.
-* **Stand nach E3a (2026-12-30):** die Befunde zu `c1`, `c2`, `cc -p` und `sbrk` oben sind im Zweig `plan71-e3` behoben.  Fuer E3b bleibt:
+* **Stand nach E3a (2026-12-30):** die Befunde zu `c1`, `c2`, `cc -p` und `sbrk` oben sind behoben.  Die folgenden Punkte hat E3b erledigt:
   * **Das bisherige plus-`c2` schneidet `as/0` still ab** (354 statt 16 898 Byte, Status 0; *gemessen*, vermutlich Speichermangel ohne Fehlerstatus): neues `c2` so binden, dass `as/0` vollstaendig ist, und bei Speichermangel einen Fehlerstatus liefern.
   * `nroff`: Ursache ist der `c1`-Fehler aus A2, in das ausgelieferte Programm einuebersetzt (`dilook`, `digram`); erprobter Binaerpatch, als eigene Komponente aufnehmen.
   * Zu binden: sh, init, login, rm, ed, date, cpp, adb, tar; list, find, gkermit, kstat, lpd, nice, sleep, time, update, uucico, uucp, uulog, uux, uuxqt, vmake, wall, write, cu; `fsck` wegen des groesseren Speichers; die E810-Programme.
-  * Nicht geprueft: 13 Gasttests von `libm` und `ecvt` (Kernel `plus-u3`, `work/ffltpr`, `work/u6` fehlten).
+  * Die 13 Gasttests von `libm` und `ecvt`: 12 bestanden, `test_groessen_ohne_gleitkomma` rot (vergleicht mit einer alten Arbeits-libc, `abweichungen.md`).
 
 ## 5. Merge nach `main` (Inhaber 2026-12-29)
 
