@@ -192,3 +192,14 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
   Hashlisten (PDP-11 -> Z8000), `structure` und `lint1` getrennt gebunden (E811).
 * E811-Programme liegen unter `/m1/bin` und `/m1/lib`; die Skripte `spell`, `lint` und `struct` zeigen dorthin.
 * `man` zeigt vorgesetzte Seiten mit `more`, einem eigenen Programm (V7 hat keinen Pager).
+
+## Compiler und libc (Plan 71 E3a, 2026-12-30)
+
+Quellen korrigiert, ausgeliefert erst mit dem Neubinden (E3b).  Tests mit Gegenproben: `tests/test_plus_e3a.py`.
+
+* `c1`: der Registerwunsch fuer ein Funktionsergebnis (`zf1`/`zf2`) wird bei jedem Aufruf verbraucht; im Original wirkte er in spaetere Aufrufe, das Ergebnis landete im falschen Register (`C1_NO_ZFFIX`).
+  Vor String-Labels nach `.comm` steht ein Abschnittsbuchstabe, sonst meldete `as` "syntax error" (`C1_NO_XSECTFIX`).  Codevergleich ueber 704 Module: kein geaenderter Code.
+* `c2`: F7, `backjmp` fasst keine Direktiven (`$CODE` nach Sprungtabellen) zusammen; F8, `dest()` verwirft Registereintraege anderer Groesse (vorher Endlosschleife).
+  `c2xkopt` neu gebaut, beide Kernel bytegleich.  9 grosse Module enden weiter mit "out of space" (das Original schafft 12 nicht).
+* libc: `sbrk(n)` ab 32 768 ist Wachstum, wenn ein Schrumpfen unter 0 ginge (aendert Plan 53 B2a: `sbrk(-0x7000)` unter 0 ist kein `ENOMEM` mehr).  `countbas` ist in `mcount.o` nur noch common, `cc -p` bindet wieder.
+* **Offen:** das ausgelieferte `nroff` traegt den `c1`-Fehler aus A2 einuebersetzt (`dilook`, `digram`): falsche Trennungen; kein rekonstruierter Quelltext, ein Binaerpatch ist erprobt.
