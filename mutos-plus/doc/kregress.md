@@ -950,3 +950,8 @@ mit einem bestimmten Kernel: `kregress_last.py erg --kernel DATEI --arbeit DIR` 
 | Stufe 2 mit 4 MB | - | `umem`, `sleep`, `ptrace` nur mit `hochmem` gleich, `b6` (Uhrzeit) einige Sekunden spaeter, sonst gleich |
 
 Emulator (Zweig `plan71-em4mb`): Regression 5 251 Faelle gruen (ein Fall nach Zeitablauf unter Last wiederholt), Diskettentests 101 gruen; P8000/WEGA, Formatmatrix und Windows-Bau nicht gelaufen.
+
+## Startsystem aus einem festen Stand der Workbench (2026-12-30)
+
+`cpa_system.py` baut CP/A aus dem Commit `WB_STAND` der CPA_Workbench (`git archive`), nicht mehr aus deren Arbeitsbaum.  Ein Umbau dort hatte waehrend einer Stufe 3 alle spaeter gestarteten
+Sitzungen beendet ("@OS.COM differs").  `CPA_WORKBENCH` nimmt weiterhin den genannten Baum, wie er ist.

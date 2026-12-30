@@ -482,3 +482,9 @@ eingecheckte Datei ist die des `em256` (`tests/test_plus_schalter.py`).  Einzelh
 * Die Gastwurzel entsteht aus den Platten, die `gast_as.disk()` liefert, also mit denselben ersetzten Werkzeugen (c2, c1, `libc.a`, xcc); der Weg `--hd` nimmt die gelieferte Kette wie das Festplattenabbild.
 * Ohne Emulatorprojekt Status 77, nie ersatzweise ein Gastbau.  Programmtests laufen weiter im Gast.
 * **Seit Plan 71 A3 verschieden:** `pipeline.py bau` ohne `--hd` bindet die ausgelieferte `libc.a`, mit `--hd` die neue.  Das gilt im Gast wie auf dem Host.
+
+## 26. Diskettenbau des EM1024-Kernels: Platz beim Binden (Plan 71, 2026-12-30)
+
+* Mit der Jobsteuerung passen Objekte und `lk` (54 KB) nicht mehr zusammen auf Laufwerk A: `ld:bss.o: output error`, `lk` um 2,5 KB zu kurz.  `rk.o` und `sys1.o` liegen beim Binden jetzt auf der
+  Root-Diskette (40 KB frei); die Schritte stehen im Skript `binde` auf der dritten Quelldiskette (`gastbau.binde_skript`), das beim ersten Fehler endet.
+* `pruefen()` erkennt ein abgeschnittenes `lk` am Kopf; vorher endete ein solcher Bau mit Status 0, weil Kernel und Vergleichsschnitt aus derselben kurzen Datei stammten.

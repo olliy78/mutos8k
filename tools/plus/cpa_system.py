@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the MUTOS CP/A variant (4 floppies A:-D:, GIDE from E:, RTC) in a fresh copy of the CPA_Workbench (plan 48 C2.2); stdlib only.
 
-The Workbench (env CPA_WORKBENCH, default ~/projects/CPA_Workbench) is only READ.  Every build copies it afresh to <arbeit>/wb/
+The Workbench (env CPA_WORKBENCH, default ~/projects/CPA_Workbench) is only READ.  Every build takes its commit WB_STAND (with CPA_WORKBENCH set: that tree as it is) and copies it afresh to <arbeit>/wb/
 (its builder skips up-to-date targets, so a reused copy would hide changes) and never starts the GUI (cpa_workbench.py).
 The settings that differ from the variant default are in mutos_io/cpa/system/konfig.txt.
 
@@ -19,11 +19,13 @@ import pfade  # noqa: E402
 import argparse
 import hashlib
 import importlib.util
+import io
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -77,6 +79,17 @@ def _stand(wb):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def _auspacken(wb0, wb):
+    """The commit WB_STAND of the Workbench into wb -> True; False when its repository does not have it.  The working tree is not
+    used: somebody may be changing it while a long test run builds its boot disks (happened 2026-12-30)."""
+    r = subprocess.run(["git", "-C", wb0, "archive", "--format=tar", WB_STAND], capture_output=True)
+    if r.returncode:
+        return False
+    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tar:
+        tar.extractall(wb, filter="data")
+    return True
+
+
 def _baue(arbeit, variante="vier"):
     """Fresh copy + build; returns (path of @os.com, report lines).  variante: key of VARIANTEN."""
     v = VARIANTEN[variante]
@@ -86,13 +99,13 @@ def _baue(arbeit, variante="vier"):
     if not emu.cpm_bau().werkzeugkette_da():
         raise Fehlt("CP/M tool chain (CPA_TOOLS) missing")
     rep = []
-    stand = _stand(wb0)
-    if stand != WB_STAND:
-        rep.append("WARNUNG Workbench at %s, expected %s" % (stand, WB_STAND))
     wb = os.path.join(os.path.abspath(arbeit), "wb")
     shutil.rmtree(wb, ignore_errors=True)
     os.makedirs(wb)
-    for n in KOPIE:
+    fest = not os.environ.get("CPA_WORKBENCH") and _auspacken(wb0, wb)
+    if not fest and _stand(wb0) != WB_STAND:
+        rep.append("WARNUNG Workbench at %s, expected %s" % (_stand(wb0), WB_STAND))
+    for n in () if fest else KOPIE:
         s = os.path.join(wb0, n)
         if os.path.isdir(s):
             shutil.copytree(s, os.path.join(wb, n), symlinks=True)

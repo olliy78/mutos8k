@@ -337,13 +337,14 @@ def test_c2_switch_tables_old_red(kette):
     assert aus != SWITCH_SOLL
 
 
-@pytest.mark.parametrize("n,status", [(776, 0), (777, 1)])
+@pytest.mark.parametrize("n,status", [(772, 0), (773, 1)])
 def test_c2_data_too_big_is_reported(kette, n, status):
-    """777 entries do not fit into c2: with the libc sbrk that sees the wrap c2 says so instead of running for ever"""
+    """773 entries behind a function do not fit into c2: with the libc sbrk that sees the wrap c2 says so instead of running for ever.
+    (Data before the first function goes out at once since F10 and has no limit.)"""
     w, d = kette["w"], str(kette["tmp"] / ("gross%d" % n))
     os.makedirs(d, exist_ok=True)
     q = kette["tmp"] / ("gross%d.c" % n)
-    q.write_text("struct s {char a,b;} t[] = {\n" + "0,0," * n + "\n};\n")
+    q.write_text("f(){return(1);}\nstruct s {char a,b;} t[] = {\n" + "0,0," * n + "\n};\n")
     H.uebersetzen(w, str(q), d, c1=kette["c1_new"])
     r = subprocess.run([w.lauf_prog, "--em256", "-r", "/", "--host-tmp", kette["c2_new"], "q.s", "o.s"], cwd=d, capture_output=True, timeout=60)
     assert r.returncode == status, r.stderr

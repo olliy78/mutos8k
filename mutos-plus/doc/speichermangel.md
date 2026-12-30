@@ -39,7 +39,8 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | c1 | `mutos-plus/userspace/c1/c10.c:80` | `sbrk` | nein (sbrk(0)) | Abfrage des Breaks, kann nicht fehlschlagen |
 | c1 | `mutos-plus/userspace/c1/c12.c:973` | `sbrk` | ja | `error("Out of space-- c1")`, `exit(1)` |
 | c2 | `mutos-plus/userspace/c2/c20.c:713` | `sbrk` | nein | `sbrk(2)` am Anfang, Ergebnis ungeprueft; Fehlschlag nur bei vollem Speicher vor main (praktisch ausgeschlossen) |
-| c2 | `mutos-plus/userspace/c2/c21.c:777` | `sbrk` | ja | `C Optimizer: out of space` auf stderr, `exit(1)` (bekannt: Halde 61K bei as_code, compilerprofile.md) |
+| c2 | `mutos-plus/userspace/c2/c21.c:790` | `sbrk` | ja | `C Optimizer: out of space` auf stderr, `exit(1)` (bekannt: Halde 61K bei as_code, compilerprofile.md) |
+| c2 | `mutos-plus/userspace/c2/c21.c:792` | `sbrk` | ja | alter Text derselben Stelle (nur mit `-DC2_UNFIXED_F9` und in c2x) |
 | cc | `mutos-plus/userspace/cc/cc.c:428` | `malloc` | ja | `error("no space for file names")`, `dexit()` |
 | dcheck | `mutos8000/userspace/dcheck/dcheck.c:91` | `malloc` | ja | `Not enough core`, `exit(04)` |
 | dd | `mutos-plus/userspace/dd/dd.c:265` | `sbrk` | ja (spaeter) | Pruefung nach Zeile 270 auf -1: Meldung `not enough memory`, **`exit(1)`** (Schritt 3; V7: `exit(0)`) |
@@ -47,14 +48,14 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | dd | `mutos-plus/userspace/dd/dd.c:270` | `sbrk` | nein | `sbrk(64)` "for good measure", Ergebnis ungeprueft; folgenlos |
 | ed | `mutos-plus/userspace/ed/ed.c:145` | `malloc` | ja (Schritt 3) | Anfangspuffer `zero`: bei NULL `?MEM?` und `exit(1)` (noch kein Text im Puffer, nichts geht verloren); vorher `dol = zero` auf Adresse 0 |
 | ed | `mutos-plus/userspace/ed/ed.c:754` | `realloc` | ja | `error("MEM?")`, alter Zeiger `ozero` bleibt (nach `free`, V7-Verfahren), Befehl abgelehnt, Puffer behalten |
-| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.c:430` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
+| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.c:409` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.dir.c:47` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.dir.c:123` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.dir.c:240` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.exp.c:508` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
-| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.func.c:381` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
-| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.func.c:416` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
-| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.h:411` | `malloc` | ja | Makro `xalloc` selbst, bei Fehlschlag `nomem()` |
+| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.func.c:383` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
+| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.func.c:418` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
+| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.h:408` | `malloc` | ja | Makro `xalloc` selbst, bei Fehlschlag `nomem()` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.lex.c:666` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.lex.c:1210` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.lex.c:1218` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
@@ -63,7 +64,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.misc.c:164` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.misc.c:196` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.misc.c:337` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
-| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.mutos.c:65` | `malloc` | ja | `opendir()` schliesst die Datei und gibt NULL; die Aufrufer pruefen |
+| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.mutos.c:68` | `malloc` | ja | `opendir()` schliesst die Datei und gibt NULL; die Aufrufer pruefen |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.parse.c:230` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.parse.c:237` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.parse.c:280` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
@@ -72,9 +73,9 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.parse.c:402` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.parse.c:503` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/csh | `mutos-plus/userspace/em1024/csh/sh.parse.c:504` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
-| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.proc.c:460` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
+| em1024/csh | `mutos-plus/userspace/em1024/csh/sh.proc.c:458` | `calloc` | ja | A: eigene `calloc` in `sh.misc.c` ueber `xalloc`, bei Fehlschlag `nomem()` mit `Out of memory` |
 | em1024/ex | `mutos-plus/userspace/em1024/ex/ex.c:247` | `sbrk` | nein | `sbrk(0)`, fragt nur den Break ab |
-| em1024/ex | `mutos-plus/userspace/em1024/ex/ex_subr.c:401` | `sbrk` | ja | `morelines()` gibt -1; alle Rufer pruefen es (`ex_cmdsub.c`, `save()`, seit Plan 68 M5 auch `vmacchng()`): `Out of memory`, Puffer bleibt |
+| em1024/ex | `mutos-plus/userspace/em1024/ex/ex_subr.c:402` | `sbrk` | ja | `morelines()` gibt -1; alle Rufer pruefen es (`ex_cmdsub.c`, `save()`, seit Plan 68 M5 auch `vmacchng()`): `Out of memory`, Puffer bleibt |
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:30` | `malloc` | ja | `panic("Cannot get %d bytes")` (Plan 68 M5) |
 | em1024/hack | `mutos-plus/userspace/em1024/hack/alloc.c:42` | `realloc` | ja | `panic("Cannot reallocate %d bytes")` (Plan 68 M5) |
 | erg/col | `mutos-plus/userspace/ergaenzung/col/col.c:215` | `malloc` | ja | `col: no storage`, `exit(2)` |
@@ -189,7 +190,7 @@ Spalte "geprueft": ja / nein / teilweise.  "(sbrk(0))" ist die Abfrage des aktue
 Zahlen (aus der Tabelle): **88 Aufrufstellen**; **50 geprueft**, 2 "spaeter geprueft" (`dd`), 2 teilweise (`lex`, `uucico`), 1 Deklaration (`uucp`), 1 "ja, aber" (`sort`), **27 nicht geprueft**, 5 reine `sbrk(0)`-Abfragen.
 Von den 27 ungeprueften sind 6 folgenlos (Reserveblock `dummy`: `dc2.c:319`, `diff.c:132`, `diff.c:322`; `dd.c:270`; `c2` `c20.c:691`; `sort.c:242`), bleiben **21 mit Folge**.
 
-* **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:973`), `c2` (`c21.c:777`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).
+* **Werkzeugkette:** `c0` (`c01.c:479`), `c1` (`c12.c:973`), `c2` (`c21.c:790`) und `cc` pruefen jeden Zuwachs und melden `Out of space` mit Status 1; `c2` `sbrk(2)` am Anfang ungeprueft (folgenlos).  Offene Luecke: der 16-Bit-Ueberlauf in `sbrk` (jetzt behoben, Abschnitt 5) -- `c0`/`c1` fordern in 1-KB-Schritten ohne Obergrenze an, `c2` in 2000-Byte-Schritten, so dass sie bei Annaeherung an 0xFFFF den Ueberlauf *tatsaechlich erreichen* koennen (`c2`: "Halde 61K bei as_code", compilerprofile.md).
 * **`ed`:** Anfangspuffer ungeprueft (`ed.c:145`), Wachstum geprueft (`MEM?`, Puffer bleibt).  Mindestforderung nach Plan erfuellt bis auf den Anfang.
 * **`dd`:** Meldung `not enough memory`, aber **Exitstatus 0** (V7-Verhalten); nach Plan zu aendern.
 * **`adb`:** zwei Stellen geprueft, der Rueckfall `setup.c:95` nicht.

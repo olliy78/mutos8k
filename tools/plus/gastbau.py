@@ -577,18 +577,34 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     return text, data, bss, cfree_lage(abs_s, ureg_c), bende
 
 
+# plan 71: with job control objects and lk (54 KB) no longer fit on drive A together ("ld: output error", 2.5 KB short).  These two
+# (27 KB) wait on the root disk (40 KB free) while ld runs
+BINDE_AUF_ROOT = ("rk.o", "sys1.o")
+
+
+def binde_skript(makefile):
+    """floppy build, --ziel em1024: the shell script `binde` on the last source disk (a typed line holds only 256 characters).
+    Objects, link, kernel file; the objects are emptied after the link (plan 68 M3b: they and the kernel file do not fit; no rm on
+    the PATH of this session).  It stops at the first failure, so a cut lk gives no kernel file."""
+    objs = re.search(r"(?m)^OBJS = (.*)$", makefile).group(1).split()
+    regel = re.search(r"(?m)^mutos_1216: lk\n\t(.*)$", makefile).group(1)
+    weg = [o for o in BINDE_AUF_ROOT if o in objs]
+    z = ["cd /tmp", "/mnt/%s -f /mnt/%s %s || exit 1" % (MAKE, MAKEDATEIEN[-1], " ".join(objs))]
+    z += ["cat %s >/%s || exit 1\ncat /dev/null >%s" % (o, o, o) for o in weg]
+    z += ["echo ld -s -o lk", "ld -s -o lk %s || exit 1" % " ".join("/" + o if o in weg else o for o in objs),
+          "for i in *.o %s; do cat /dev/null >$i; done" % " ".join("/" + o for o in weg), regel]       # the V7 sh does not redirect ":"
+    return "\n".join(z) + "\n"
+
+
 def bau_befehle():
     befehle = []
     for i, f in enumerate(MAKEDATEIEN):
         if i:
             befehle.append(("wechsel", i))
-        bau = "/mnt/%s -f /mnt/%s" % (MAKE, f)
+        bau = "cd /tmp; /mnt/%s -f /mnt/%s" % (MAKE, f)
         if ZIEL == "em1024" and f == MAKEDATEIEN[-1]:
-            # plan 68 M3b: objects, lk and kernel file together do not fit on drive A any more.  The objects are emptied after
-            # the link (no rm on the PATH of this session); vmake would then link again, so the rule of mutos_1216 is run here
-            regel = re.search(r"(?m)^mutos_1216: lk\n\t(.*)$", open(pfade.ort("kernel", "plus", f), encoding="ascii").read()).group(1)
-            bau += " lk; for i in *.o; do cat /dev/null >$i; done; " + regel      # the V7 sh does not redirect ":"
-        befehle.append("(cd /tmp; %s) >/tmp/make%d.log 2>&1" % (bau, i + 1))
+            bau = "sh /mnt/binde"
+        befehle.append("(%s) >/tmp/make%d.log 2>&1" % (bau, i + 1))
     return befehle + ["ls -l /tmp >/tmp/ls.log 2>&1"]
 
 
@@ -784,6 +800,9 @@ def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, dtest=None, ru
     usr = kprofil.default_usr(arbeit, [d[f] for f, d in zip(MAKEDATEIEN, disks)])
     if usr:
         print("usr disk with xcc and c2xkopt: %s" % usr)
+    if ZIEL == "em1024":
+        mk = disks[-1][MAKEDATEIEN[-1]]
+        disks[-1]["binde"] = binde_skript(mk.decode("ascii") if isinstance(mk, bytes) else mk)
     for i, d in enumerate(disks, 1):
         print("disk %d: %d files, %d bytes" % (i, len(d), basis.laenge(d)))
     befehle = bau_befehle() + list(extra or [])
@@ -819,6 +838,8 @@ def pruefen(erg):
     except Fehler as e:
         return [str(e)]
     print("lk: text %d data %d bss %d  sha256 %s" % (text, data, bss, hashlib.sha256(lk).hexdigest()))
+    if len(lk) < 16 + text + data:
+        return ["lk is cut: %d bytes, the header says %d (disk full while linking? see make3.log)" % (len(lk), 16 + text + data)]
     ufenster = seg0karte.param("UWIN", ZIEL) if ZIEL == "em1024" else None
     print("kernel %s: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X; %s %04X" % (
         ZIEL, text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1],

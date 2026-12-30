@@ -104,13 +104,14 @@ def test_f6_ohne_behebung_gleich_ausgeliefertes_c2(H, tmp_path):
 
 def test_f6_nur_diese_stelle_aendert_sich(H, tmp_path):
     # corpus (71 pairs): the fixed c2 differs from the c2 with only F6 switched off in exactly one place, sh/fault: `dec r13 ; jr ne L` -> `djnz r13,L`
+    # Both without F10: that fix moves the heap, and the unfixed F6 depends on what lies there (then dd/dd goes wrong too, 2026-12-30)
     import difflib
-    H.bauen(None, ("F6",))
-    H.bauen(None)
+    H.bauen(None, ("F6", "F10"))
+    H.bauen(None, ("F10",))
     diffs = []
     for a, b in H.paare():
-        assert _lauf(H, None, ("F6",), a, str(tmp_path / "p.s")) == 0
-        assert _lauf(H, None, False, a, str(tmp_path / "f.s")) == 0
+        assert _lauf(H, None, ("F6", "F10"), a, str(tmp_path / "p.s")) == 0
+        assert _lauf(H, None, ("F10",), a, str(tmp_path / "f.s")) == 0
         p = open(tmp_path / "p.s", encoding="latin-1").read().splitlines()
         f = open(tmp_path / "f.s", encoding="latin-1").read().splitlines()
         if p != f:
