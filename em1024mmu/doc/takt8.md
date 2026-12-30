@@ -16,6 +16,8 @@ Stand: 2026-12-28.  Die 16-Bit-Seite der Karte läuft schneller, die 8-Bit-Seite
 
 ## Was geändert wird
 
+**Einkauf seit 2026-12-30:** alle acht GALs als ATF22V10C-7 (Wahl des Inhabers, eine Sorte).  *Gerechnet:* keine Prüfung negativ bei 8 MHz, am A5120 und mit Z80A-Buswerten, je 1 MB, 4 MB, em256.
+
 Kein zusätzlicher IC; alles sitzt in den vorhandenen Fassungen.  Die Platine braucht mindestens den Stand vom 2026-12-25 (U509 am fallenden CLK, `gal_zeitterme.md` Z10, und JP401).
 
 | Platz | 4 MHz | 7,37 und 8 MHz |
@@ -107,7 +109,29 @@ Die Fenster treffen nicht jede Zyklusfolge, dafür sind die gezielten Folgen da.
 * **Nicht simuliert:** Störimpulse durch Leitungsreflexion, Versorgungseinbrüche, Temperatur außerhalb der Datenblattwerte.
 * **`INT16`-Impuls:** der Kernel erzeugt ihn mit einer Befehlsfolge, bei 8 MHz ist er halb so lang (4,75 -> 2,38 µs, *gerechnet*).  Das sind 5,8 PIO-Takte; der Emulator prüft die Mindestbreite nicht.
 * **Software mit Warteschleifen** auf der 16-Bit-Seite läuft schneller ab.  MUTOS nimmt die Zeit aus Interrupts (*nur Boot und Arbeitstests geprüft*).
-* **Strom:** *geschätzt* 0,3 bis 0,4 A mehr an +5 V.
+* **Strom:** siehe nächster Abschnitt.
+
+## Stromaufnahme
+
+Volle Karte, 1 MB, 8 MHz, alle acht GALs ATF22V10C-7 (2026-12-30).  **Geschätzt, nichts gemessen**; aus Datenblättern stammen nur die genannten Werte.
+
+| Gruppe | typisch | höchstens | Grundlage |
+|---|---|---|---|
+| 8 x ATF22V10C-7 | 0,68 A | 1,20 A | Datenblatt 0735P: Ruhestrom typisch 85 mA, mit Takt 15 MHz höchstens 150 mA (-15: 65 und 90 mA) |
+| Z8001, 10-MHz-Sorte | 0,25 A | 0,40 A | Höchstwert Zilog Z8001/Z8002 Product Specification; typisch *geschätzt* |
+| 3 x 71256SA15 | 0,24 A | 0,45 A | Höchstwert 150 mA je Stück (Datenblatt IDT, nur über Websuche gelesen); typisch *geschätzt* |
+| 5 x 74ABT245 | 0,05 A | 0,15 A | *geschätzt* |
+| übrige Logik (HCT, ACT) | 0,07 A | 0,20 A | *geschätzt* |
+| 2 x AS6C4008, PIO | 0,09 A | 0,22 A | *geschätzt* |
+| Oszillator, LEDs, Widerstände | 0,05 A | 0,09 A | *geschätzt* |
+| **Karte** | **1,4 A** | **2,7 A** | |
+| CF-Karte | 0,1 A | 0,5 A | *geschätzt*; Höchstwert `konzept_v2.md` |
+| **mit CF-Karte** | **1,5 A** | **3,2 A** | |
+
+* **Spannungsabfall auf der Platine** (*gerechnet*, `layout/messen.py`, `em1024_versorgung.kicad_pcb`): mit den Strömen aus `strom.py` (GAL 90 mA, zusammen 2,2 A) 151 mV auf +5 V und 14 mV auf Masse;
+  mit 150 mA je GAL (2,7 A) 182 und 18 mV.  Bei 3,2 A *überschlagen* zusammen 0,24 V.
+* **Am Busstecker** sind deshalb im ungünstigsten Fall 5,0 V nötig, bei typischem Strom rund 4,9 V: GALs und CPU verlangen mindestens 4,75 V.  Unter Last an U502 nachmessen.
+* **X1 hat zwei +5-V-Kontakte**, bei 3,2 A also 1,6 A je Kontakt.  Ob das Netzteil des A5120 so viel übrig hat, ist *nicht geprüft*.
 
 ## Zwischen 4 und 8 MHz wechseln: JP401
 
