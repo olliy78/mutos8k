@@ -5,6 +5,7 @@
  *
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/bin/csh/sh.print.c:
  *   V7 header.
+ *   Plan 69 J4: no LFLUSHO in the MUTOS kernel.
  */
 
 #if	!defined(lint) && defined(DOSCCS)
@@ -12,11 +13,7 @@ static char *sccsid = "@(#)sh.print.c	5.2 (Berkeley) 6/6/85";
 #endif
 
 #include "sh.h"
-#ifdef JOBCTL
-#include <sys/ioctl.h>
-#else
 #include <sgtty.h>
-#endif
 
 /*
  * C Shell
@@ -86,7 +83,7 @@ flush()
 		unit = didfds ? 2 : SHDIAG;
 	else
 		unit = didfds ? 1 : SHOUT;
-#ifdef TIOCLGET
+#ifdef LFLUSHO		/* plan 69: the MUTOS local mode word has only LTOSTOP */
 	if (didfds == 0 && ioctl(unit, TIOCLGET, (char *)&lmode) == 0 &&
 	    lmode&LFLUSHO) {
 		lmode = LFLUSHO;

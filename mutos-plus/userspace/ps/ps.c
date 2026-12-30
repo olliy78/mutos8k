@@ -296,9 +296,7 @@ char *argv[];
 	printf("--- -----     --- ------      ---- ------ --- -------\n");
 	if(argc == 1) {
 		for(ip = lastinfo; ip >= &info[0]; ip--)
-		 if(ip->p.p_pgrp == ip->p.p_pid ||
-		  (ip->p.p_ppid == 1 && ip->p.p_pgrp != 0)
-		      ) out1(ip, 0);
+		 if(isroot(ip)) out1(ip, 0);
 	} else {
 		if(argv[1][0] == '-'){
 			for(ip = &info[0]; ip <= lastinfo; ip++){
@@ -312,15 +310,34 @@ char *argv[];
 		} else for(i = 1; i < argc; i++){
 			j = 0;
 			for(ip = &info[0]; ip <= lastinfo; ip++)
-			if(((ip->p.p_pgrp == ip->p.p_pid) ||
-				(ip->p.p_ppid == 1 && ip->p.p_pgrp != 0))
-				&& seq(argv[i], names[ip->ruid]))
+			if(isroot(ip) && seq(argv[i], names[ip->ruid]))
 			{	out1(ip, 0);
 				j++;
 			}
 			if(j == 0) printf("%s not logged in\n", argv[i]);
 		}
 	}
+}
+
+/*
+ * A process listed on its own; the others follow their parent in out1().  Plan 69: a job control shell puts every member
+ * of a pipeline into the group of the first one, so a member whose parent is in another group is listed on its own too.
+ */
+isroot(ip)
+register struct INFO *ip;
+{
+	register struct INFO *pp;
+
+	if(ip->p.p_pgrp == ip->p.p_pid)
+		return(1);
+	if(ip->p.p_pgrp == 0)
+		return(0);
+	if(ip->p.p_ppid == 1)
+		return(1);
+	for(pp = &info[0]; pp <= lastinfo; pp++)
+		if(pp->p.p_pid == ip->p.p_ppid)
+			return(pp->p.p_pgrp != ip->p.p_pgrp);
+	return(1);
 }
 
 out1(p, level)

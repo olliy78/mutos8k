@@ -472,7 +472,7 @@ zeit()
 }
 """
 
-PROGRAMME = ["t831", "t811", "big831", "ovk", "ovk11", "sm"]
+PROGRAMME = ["t831", "t811", "big831", "ovk", "ovk11", "sm", "kcf"]
 OVK = "ovk0.o ovkr.o -Z ovk1.o -Z ovk2.o -Z ovk3.o -Y ovl.o -lc"
 
 
@@ -482,9 +482,10 @@ def bau(tmp_path_factory):
     fertig = os.path.join(wurzel, "fertig")
     if not all(os.path.isfile(os.path.join(fertig, n)) for n in PROGRAMME):
         hdrun = _werkzeug()
+        from test_plus_m4c import KCFREI_C      # here: test_plus_m4c imports this module
         dateien = {"b/ld.c": pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes(),
                    "b/ovl.s": pfade.pfad("userspace", "ovl", "ovl.s", system="plus").read_bytes(),
-                   "b/ovkr.s": OVKR_S, "b/sm.c": SM_C, "b/pad.s": OV.pad_s(),
+                   "b/ovkr.s": OVKR_S, "b/sm.c": SM_C, "b/kcf.c": KCFREI_C, "b/pad.s": OV.pad_s(),
                    "b/ovk0.c": OVK0_C, "b/ovk1.c": OVK1_C, "b/ovk2.c": OVK2_C, "b/ovk3.c": OVK3_C}
         for p in sorted(OV.DATEN.iterdir()):
             if p.suffix in (".c", ".h") and p.name.startswith("ovt"):
@@ -497,7 +498,7 @@ def bau(tmp_path_factory):
              "%s -i -o /tmp/t831 %s" % (ld, OV.T831), "%s -i -o /tmp/t811 %s -lc" % (ld, " ".join(OV.T)),
              "%s -i -o /tmp/big831 %s" % (ld, OV.BIG), "%s -i -o /tmp/ovk %s" % (ld, OVK),
              "%s -i -o /tmp/ovk11 ovk0.o ovkr.o ovk1.o ovk2.o ovk3.o -lc" % ld,
-             "cc -s -o /tmp/sm sm.o >/tmp/sm.log 2>&1"]
+             "cc -s -o /tmp/sm sm.o >/tmp/sm.log 2>&1", "cc -s -o /tmp/kcf kcf.c >/tmp/kcf.log 2>&1"]
         erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, PROGRAMME, frist=20_000_000_000)
         assert all(erg[n] is not None for n in PROGRAMME), erg
         os.makedirs(fertig, exist_ok=True)
@@ -633,7 +634,8 @@ def test_gast_prozesse_gegenprobe(tmp_path, bau):
 @gast
 def test_gast_kopf(tmp_path, bau):
     _need()
-    t = _gast(tmp_path, _neu(), bau, ["ovk", "sm"], ["./sm >/tmp/vor", "./ovk k >/tmp/out 2>&1", "./sm >/tmp/nach"],
+    # plan 71 C7: `summe` counts coremap and the processes, not the disk cache, which grows between the two: switch it off
+    t = _gast(tmp_path, _neu(), bau, ["ovk", "sm", "kcf"], ["./kcf", "./sm >/tmp/vor", "./ovk k >/tmp/out 2>&1", "./sm >/tmp/nach"],
               ["vor", "out", "nach"])
     soll = ["%s 8 11101" % n for n in ("krumm", "ovkrumm", "maxfalsch", "keine", "zulang", "kurz", "kurzd")]
     soll += ["daten 12 11101", "gross 12 11101", "ende"]

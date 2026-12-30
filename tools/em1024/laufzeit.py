@@ -32,7 +32,7 @@ import platine  # noqa: E402
 
 DATEN = pathlib.Path(__file__).resolve().parents[2] / "em1024mmu" / "schaltung" / "laufzeiten.json"
 KNAPP = 10.0                        # a reserve below this is reported as small
-PASSIV = ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "Z8001", "TP", "RAMPIN", "BAT", "OSC14")
+PASSIV = ("C", "CP", "R", "RN9", "F", "PWR4", "HDR2", "D", "LED", "EFS58", "DIN64B", "SJ2C", "SJ2O", "Z8001", "TP", "RAMPIN", "BAT", "OSC14")
 SRAM = ("AS6C4008", "SRAM28")
 # how often one path may pass a part (all others: as often as the nets differ); a path never repeats a net
 ONCE = {"74x245": 2, "74x573": 1, "74x574": 1, "74x273": 1, "AS6C4008": 1, "SRAM28": 1, "74HCT646": 1, "U855": 1, "RTC72421": 1}

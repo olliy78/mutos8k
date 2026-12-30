@@ -44,15 +44,16 @@ def test_tabellen_unter_dem_textende():
     assert seg0karte.unten("em256") == []
     u = seg0karte.unten("em1024")
     assert u == [("_buffers", 0x400, 48 * 512), ("_buf", 0x6400, 48 * 24), ("_inode", 0x6880, 100 * 74),
-                 ("_proc", 0x8568, 50 * 36), ("_coremap", 0x8C70, 181 * 4), ("_swapmap", 0x8F44, 181 * 4), ("_mount", 0x9218, 10 * 6)]     # plan 71 C4, C6
+                 ("_proc", 0x8568, 50 * 36), ("_coremap", 0x8C70, 181 * 4), ("_swapmap", 0x8F44, 181 * 4), ("_mount", 0x9218, 10 * 6),     # plan 71 C4, C6
+                 ("_pjob", 0x9254, 50 * 8), ("_file", 0x93E4, 100 * 8), ("_text", 0x9704, 24 * 12)]     # plan 69 J1
     abs_s = seg0karte.abs_s_erzeugen(seg0karte.schalter(), ziel="em1024")
     sym = seg0karte.abs_symbole(abs_s)
     assert [sym[n] for n, _, _ in u] == [a for _, a, _ in u] and sym["_uslot"] == seg0karte.param("UWIN", "em1024")
-    seg0karte.unten_pruefen(abs_s, 0x9254, "em1024")
+    seg0karte.unten_pruefen(abs_s, 0x9824, "em1024")
     with pytest.raises(ValueError, match="behind the end of the text"):
         seg0karte.unten_pruefen(abs_s, 0x8000, "em1024")
     with pytest.raises(ValueError, match="not at"):
-        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x9254, "em1024")
+        seg0karte.unten_pruefen(abs_s.replace("%6880", "%6882"), 0x9824, "em1024")
 
 
 def test_bss_je_ziel():
@@ -62,14 +63,13 @@ def test_bss_je_ziel():
     neu = seg0karte.bss_s_fuer(c, ziel="em1024")
     groesse = {m.group(1): int(m.group(2), 16) for m in re.finditer(r"(?m)^G\t(\w+)\tA\[%([0-9A-F]+) B\]", neu)}
     # plan 71 C4: proc, coremap and swapmap are in abs.s, behind the inodes
-    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120", "_proc", "_coremap", "_swapmap", "_mount"}
-    assert groesse["_file"] == 800
+    assert not set(groesse) & {"_buf", "_buffers", "_inode", "LB1E0", "LB7FE", "LA120", "_proc", "_coremap", "_swapmap", "_mount", "_file", "_text"}     # plan 69 J1: file, text
 
 
 def test_parameter_je_ziel():
     werte = lambda z: [seg0karte.param(n, z) for n in ("NBUF", "NINODE", "NFILE", "NPROC", "NSLOT", "USLBAS")]
     assert werte("em256") == [20, 50, 50, 30, 4, 0xEC00]
-    assert werte("em1024") == [48, 100, 100, 50, 14, 0xD000]
+    assert werte("em1024") == [48, 100, 100, 50, 14, 0xB000]
     assert seg0karte.param("UWIN", "em1024") + 0x1000 <= seg0karte.block_start(seg0karte.schalter())
 
 
@@ -97,51 +97,6 @@ struct pr {
 	unsigned daddr, dsize, saddr, ssize;
 };
 int fm, fk;
-struct map { unsigned s, a; } cm[200];
-
-/*
- * The disk cache (plan 71 C5) has the top pages of the memory, on a 1 MB board all of block 15: switch it off for good and
- * put its pages into coremap (they end where the free memory of the kernel ends).
- */
-kcfrei()
-{
-	register i;
-	unsigned w, tab, cmap, kc, k[4];
-
-	lseek(fk, 0x23CL, 0);
-	read(fk, (char *)&w, 2);
-	lseek(fk, (long)(w + 2 + 22 * 2), 0);
-	read(fk, (char *)&tab, 2);
-	lseek(fk, (long)(tab + 10 * 2), 0);
-	read(fk, (char *)&cmap, 2);
-	lseek(fk, (long)(tab + 14 * 2), 0);
-	read(fk, (char *)&kc, 2);
-	lseek(fk, (long)kc, 0);
-	read(fk, (char *)k, 8);		/* on, pages, sets, data */
-	if (k[1] == 0)
-		return;
-	w = k[3];
-	tab = k[1] * 16;
-	k[1] = k[2] = 0;
-	lseek(fk, (long)(kc + 2), 0);
-	write(fk, (char *)&k[1], 4);
-	for (i = 0; i < 198; i++) {
-		lseek(fk, (long)(cmap + i * 4), 0);
-		read(fk, (char *)&cm[i], 4);
-		if (cm[i].s == 0)
-			break;
-	}
-	if (i && cm[i - 1].a + cm[i - 1].s == w)
-		cm[--i].s += tab;
-	else {
-		cm[i].a = w;
-		cm[i].s = tab;
-	}
-	cm[++i].s = 0;
-	cm[i].a = 0;
-	lseek(fk, (long)cmap, 0);
-	write(fk, (char *)cm, (i + 1) * 4);
-}
 
 main(argc, argv)
 char **argv;
@@ -157,7 +112,6 @@ char **argv;
 	pipe(go);
 	fk = open("/dev/kmem", 2);
 	fm = open("/dev/mem", 0);
-	kcfrei();
 	lseek(fk, 0x23CL, 0);
 	read(fk, (char *)&w, 2);
 	lseek(fk, (long)(w + 2), 0);
@@ -427,9 +381,9 @@ def test_gast_mappertabelle(tmp_path, monkeypatch):
            for m in re.finditer(r"(?m)^ *([ID]) seg +(\d+) off ([0-9A-F])000 -> Seite ([0-9A-F]{2}) .*V=(\d) W=(\d) X=(\d)", log)}
     assert len(ist) == 512, log[-3000:]
     soll = mapper_soll((mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12)
-    # page D of segment 0 is the window of uwin(): after the boot it shows the u page last looked at, any page of coremap
-    fenster = ("D", 0, 13)
-    assert ist[fenster][1:] == (1, 1, 0) and (ist[fenster][0] == 13 or 0x10 <= ist[fenster][0] < 0x100), ist[fenster]
+    # page B of segment 0 is the window of uwin(): after the boot it shows the u page last looked at, any page of coremap
+    fenster = ("D", 0, 11)
+    assert ist[fenster][1:] == (1, 1, 0) and (ist[fenster][0] == 11 or 0x10 <= ist[fenster][0] < 0x100), ist[fenster]
     soll[fenster] = ist[fenster]
     falsch = {k: (ist[k], soll[k]) for k in soll if ist[k] != soll[k]}
     assert not falsch, "%d entries differ (is, should): %r" % (len(falsch), sorted(falsch.items())[:20])

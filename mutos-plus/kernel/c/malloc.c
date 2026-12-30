@@ -49,6 +49,9 @@ struct map *mp;
 	register unsigned int a;
 	register struct map *bp;
 
+#ifdef EM1024
+again:
+#endif
 	for(bp=mp;bp->m_size && ((bp-mp) < MAPLIM(mp));bp++) {
 		if (bp->m_size >= size) {
 			a = bp->m_addr;
@@ -62,6 +65,11 @@ struct map *mp;
 			return(a);
 		}
 	}
+#ifdef EM1024
+	/* plan 71 C7: the disk cache gives pages back before a process goes out or gets ENOMEM (rk.c) */
+	if (mp == coremap && kcroom((unsigned)size))
+		goto again;
+#endif
 	return(0);
 }
 
@@ -172,6 +180,8 @@ unsigned a;
 	register struct map *bp;
 	register unsigned t, e;
 
+	if (mp == coremap)
+		kcat(a, (unsigned)size);	/* plan 71 C7: the disk cache may lie in the piece */
 	for (bp = mp; bp->m_size && (bp-mp) < MAPLIM(mp); bp++) {
 		if (bp->m_addr > a)
 			break;

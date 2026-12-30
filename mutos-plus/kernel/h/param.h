@@ -26,8 +26,9 @@
 #define	NBUF	48
 #define	NINODE	100
 #define	NFILE	100
-#define	KCSMALL	28		/* plan 71 C5: pages of the disk cache with at most 256 free pages (1 MB) */
-#define	KCDIV	2		/* and with more (4 MB): this part of the free pages */
+#define	KCMIN	28		/* plan 71 C7b: pages of the disk cache that processes do not take away (rk.c) */
+#define	KCTHRF	0		/* plan 71 C7: the disk cache takes new blocks only in its sample sets when fewer than 1 of 2^KCTHR */
+#define	KCTHRH	2		/* lookups there hit (floppy, hard disk; 0 = never), rk.c */
 #else
 #define	NBUF	20		/* size of buffer cache */
 #define	NINODE	50		/* number of in core inodes */
@@ -123,7 +124,12 @@
 /* plan 71 C6: swap holds per process an image and the arguments of its exece, and NTEXT text copies (2 * NPROC + NTEXT + 1
  * = 125 holes) */
 #define	SMAPSIZ	180		/* entries of swapmap */
-#define	UWIN	0xD000
+/*
+ * plan 69: page B (until then D): the BSS of job control passed D000.  B is the page below the data: they start at the
+ * text length (at least UWIN + 1000H), the tables below the text end at UWIN at most (or skip the page); the BSS may grow
+ * up to the fixed objects (E672H).  A lower page would take room below the text away from buffers (plan D2).
+ */
+#define	UWIN	0xB000
 #define	USEG	0x0100
 #define	resume	mresume
 #define	copyseg	mcopyseg
@@ -136,7 +142,7 @@
 #define	USLBAS	0xD400
 #else
 #ifdef EM1024
-#define	USLBAS	0xD000		/* only for _uslot of abs.s, used by the resume of low.s which this kernel does not call */
+#define	USLBAS	0xB000		/* only for _uslot of abs.s, used by the resume of low.s which this kernel does not call */
 #else
 #define	USLBAS	0xEC00
 #endif
@@ -194,6 +200,25 @@
 #define	SIGPIPE	13	/* end of pipe */
 #define	SIGCLK	14	/* alarm clock */
 #define	SIGTRM	15	/* Catchable termination */
+
+#ifdef EM1024
+/*
+ * plan 69 J1 (EM1024 kernel): job control signals, numbers of 2.11BSD.  1..16 stay in p_sig and u_signal[NSIG]; the
+ * signals NSIG..NSIGX-1 are bit (n - NSIG) of pj_sig (h/proc.h) and u_sig2[n - NSIG] (h/user.h).
+ */
+#define	NSIGX	23
+#define	SIGSTOP	17	/* stop, uncatchable */
+#define	SIGTSTP	18	/* stop from the terminal */
+#define	SIGCONT	19	/* continue a stopped process */
+#define	SIGCHLD	20	/* to the parent: a child stopped or ended */
+#define	SIGTTIN	21	/* background read of the terminal (J2) */
+#define	SIGTTOU	22	/* background write of the terminal (J2) */
+#define	SBIT(n)	(1 << ((n) - NSIG))
+#define	STOPSET	(SBIT(SIGSTOP)|SBIT(SIGTSTP)|SBIT(SIGTTIN)|SBIT(SIGTTOU))
+/* options of wait3 */
+#define	WNOHANG	1	/* do not wait */
+#define	WUNTRACED 2	/* report stopped children that are not traced */
+#endif
 
 /*
  * fundamental constants of the implementation--

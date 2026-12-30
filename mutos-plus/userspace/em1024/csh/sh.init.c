@@ -6,6 +6,7 @@
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/bin/csh/sh.init.c:
  *   no alloc, limit, unlimit; bg, fg, notify, stop, suspend only say that there is no job control;
  *   the signals of the MUTOS kernel only.
+ *   Plan 69 J4: signal names up to SIGTTOU only.
  */
 
 #if	!defined(lint) && defined(DOSCCS)
@@ -262,24 +263,14 @@ struct	mesg {
 	"PIPE",	"Broken pipe",
 	"ALRM",	"Alarm clock",
 	"TERM",	"Terminated",
-#ifdef JOBCTL
-	"URG",	"Urgent I/O condition",
+#ifdef JOBCTL		/* plan 69: the kernel has 1..15 and 17..22 */
+	0,	"Signal 16",
 	"STOP",	"Stopped (signal)",
 	"TSTP",	"Stopped",
 	"CONT",	"Continued",
 	"CHLD",	"Child exited",
 	"TTIN", "Stopped (tty input)",
 	"TTOU", "Stopped (tty output)",
-	"IO",	"I/O possible",
-	"XCPU",	"Cputime limit exceeded",
-	"XFSZ", "Filesize limit exceeded",
-	"VTALRM","Virtual timer expired",
-	"PROF",	"Profiling timer expired",
-	"WINCH","Window size changed",
-	0,	"Signal 29",
-	"USR1",	"User defined signal 1",
-	"USR2",	"User defined signal 2",
-	0,	"Signal 32"
 #else
 	0,	"Signal 16",
 	0,	"Signal 17",

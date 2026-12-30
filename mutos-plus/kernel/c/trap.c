@@ -227,6 +227,9 @@ register unsigned ident;
 	case 12+USER:
 		goto out;
 	}
+#ifdef EM1024
+	jfault(i);		/* plan 69 J3 */
+#endif
 	psignal(u.u_procp, i);
 out:
 #ifdef EM1024
@@ -241,6 +244,10 @@ out:
 #endif
 	if (issig())
 		psig();
+#ifdef EM1024
+	if (u.u_jres[0] & JPAUSE)	/* plan 69: sigpause() left without a handler */
+		jrest();
+#endif
 	curpri = setpri(u.u_procp);
 	if (runrun)
 		qswtch();

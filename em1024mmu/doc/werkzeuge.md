@@ -171,6 +171,7 @@ ls tests/test_em1024mmu_*.py tests/test_quelltext_regeln.py | xargs -P6 -I{} nic
 | `einlesen.py` | Ergebnis von Freerouting übernehmen |
 | `luecken.py`, `luecken.cpp` | offene Verbindungen schließen, ohne etwas zu verschieben |
 | `umlegen.py`, `umlegen.cpp` | ebenso, legt dabei störende Signale um |
+| `din.py` | X11, JP110 und JP111 auf eine verlegte Platine setzen (einmal gebraucht, 2026-12-27) |
 | `aendern.py` | Einzelschritte für Änderungen: Teile einsetzen, Drahtbrücken, lose Enden, Masse-Durchkontaktierungen, Vergleich zweier Platinen |
 | `breiten.py`, `gitter.py`, `draht.py`, `naehen.py`, `sauber.py` | Versorgung: Bahnen verbreitern, +5-V-Gitter, Drahtbrücken, Masseflächen verbinden, Loses entfernen |
 | `druck.py` | Bestückungsdruck |

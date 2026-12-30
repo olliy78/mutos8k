@@ -82,6 +82,20 @@ dev_t dev;
 	else
 		lp->l_line = 0;
 	spl4();
+#ifdef EM1024
+	/*
+	 * plan 69: sleep() may return early (a signal that is ignored, a stop and continue), and one wakeup only ends one
+	 * piece of the output: wait in a loop until nothing is being printed, else lpintr() drops the rest
+	 */
+	if ((lp->l_flag & 0x80) == 0 && lp->l_outq.c_cc) {
+		lpoutput(d);
+		lp->l_flag |= 0x80;
+	}
+	while (lp->l_flag & 0x80) {
+		lp->l_flag |= 0x40;
+		sleep(lp, PRILP);
+	}
+#else
 	if ((lp->l_flag & 0x80) == 0x80) {
 		lp->l_flag |= 0x40;
 		sleep(lp, PRILP);
@@ -93,6 +107,7 @@ dev_t dev;
 		lp->l_flag |= 0x40;
 		sleep(lp, PRILP);
 	}
+#endif
 	spl0();
 	lp->l_flag = 0;
 }

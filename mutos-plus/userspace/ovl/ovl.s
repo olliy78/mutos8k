@@ -22,6 +22,7 @@ X	cerror	PR;
 ! ovl.o -- runtime of the overlay programs E831 (plan 68 M4, mutos-plus). MUTOS own text; the scheme (thunk in the root, !
 ! common handler, switch by a system call) follows 2.11BSD: usr/src/lib/libc/pdp/csu/csv.s (ovhndlr1) and !
 ! usr/src/lib/libc/pdp/gen (setjmp), signal() = userspace/libc/signal.s (RECONSTRUCTED libc text), github.com/RetroBSD/2.11BSD.  Differs: the overlay number is kept by the kernel !
+! Plan 69: signal() takes the signals up to 22 (job control of the EM1024 kernel), 23 entries as userspace/libjobs. !
 ! (sc #%80: r0 = new number 0..15, returns the old one in r0, all other registers unchanged; sendsig/sigret save it), !
 ! and return address and number go to a side table instead of into the stack frame, so arguments, csv and cret stay. !
 !  !
@@ -139,7 +140,7 @@ _signal:
 	call	csv
 	ldm	r0,%0004(r14),#2
 	ld	r4,#%0016
-	cp	r0,#%0014
+	cp	r0,#%0017
 	jp	ge,cerror
 	ld	r3,r0
 	sla	r3,#1
@@ -158,6 +159,9 @@ $1:
 $2:
 	jp	cret
 tvect:
+	calr	asyncex
+	calr	asyncex
+	calr	asyncex
 	calr	asyncex
 	calr	asyncex
 	calr	asyncex
@@ -287,7 +291,7 @@ I
 dvect	L
 dvect:
 I
-$REL	$+%28
+$REL	$+%2E
 $SDEFAULT
 $SECTION ovl_d
 I

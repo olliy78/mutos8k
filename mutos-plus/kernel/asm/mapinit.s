@@ -23,7 +23,7 @@ constant
 ! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in block 1, pages 10h.. (V); data entries 0..E of !
 ! segment 0 = segment 0 1:1 (V W); data entry F = u page of process 0 (the page of block 1 behind the text, param.h UCLICK0; !
 ! the build checks that text and this page fit into 64 KB), V W; ALL OTHER entries invalid.  Segment 1 !
-! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page D !
+! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page B !
 ! of segment 0 (data) is the window of uwin.  Needs a SEGSEL that maps the data cycles of the system too (plan 68 M0); !
 ! mapinit stops with a message when it does not. !
 ! Table window: segment 64+s, offset page*1000h, +800h = instruction entry; word = page number, protection (V 1, W 2). !
@@ -41,6 +41,8 @@ G
 _memwin	L
 G
 _mload	L
+G
+_mfind	L
 G
 _segtrap	L
 G
@@ -511,7 +513,7 @@ _mclrseg:
 	ldctl	fcw,r0
 	ret
 end _mclrseg
-! uwin(pg): page D of segment 0 shows the u page in physical page pg; returns the address of the u area in it (%DC00) !
+! uwin(pg): page B of segment 0 shows the u page in physical page pg; returns the address of the u area in it (%BC00) !
 G	_uwin	PR
 E
 _uwin:
@@ -523,10 +525,10 @@ _uwin:
 	ld	r3,#%C000
 	ldctl	fcw,r3
 	ld	r2,#%4000
-	ld	r3,#%D000
+	ld	r3,#%B000
 	ld	@r2,r1
 	ldctl	fcw,r0
-	ld	r2,#%DC00
+	ld	r2,#%BC00
 	ret
 end _uwin
 ! mpeek(click, off): the word at byte off (even) of the 256 bytes at click (physical), through the window segment 3 !
@@ -579,6 +581,54 @@ _mpoke:
 	ldctl	fcw,r0
 	ret
 end _mpoke
+! mfind(click, off, a, b, d): 8 words at byte off (even) of the 256 bytes at click (physical), through the window segment 3: !
+! the first i (0..7) where word i is a and the word d bytes behind it is b, -1: none (disk cache, rk.c) !
+G	_mfind	PR
+E
+_mfind:
+	ld	r4,%0002(r15)
+	ld	r5,%0004(r15)
+	ld	r6,%0006(r15)
+	ld	r7,%0008(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
+	and	r4,#%000F
+	sll	r4,#8
+	add	r5,r4
+	ld	r4,%000A(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	ld	r2,#%0300
+	ld	r3,r5
+	ld	r1,#8
+mfloop:
+	cp	r6,@r2
+	jr	ne,mfnext
+	add	r3,r4
+	cp	r7,@r2
+	jr	eq,mfhit
+	sub	r3,r4
+mfnext:
+	inc	r3,#2
+	djnz	r1,mfloop
+	ld	r1,#%FFFF
+	jr	mfend
+mfhit:
+	neg	r1
+	add	r1,#8
+mfend:
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ld	r2,r1
+	ret
+end _mfind
 ! memwin(entry): data entry of page 0 of segment 3 (0 = closed), the window of /dev/mem !
 G	_memwin	PR
 E

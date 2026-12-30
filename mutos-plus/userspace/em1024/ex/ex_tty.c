@@ -2,6 +2,7 @@
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_tty.c:
  *   setsize(): without TIOCGWINSZ the size comes from termcap li/co
  *   gettmode(): a terminal speed of 0 (MUTOS console, a screen memory) counts as fast, not as below B1200
+ *   Plan 69 J4: ldisc says whether a stop character is set.
  */
 /*
  * Copyright (c) 1980 Regents of the University of California.
@@ -114,8 +115,14 @@ setterm(type)
 		static char sc[2];
 		int i, fnd;
 
+#ifdef JOBCTL
+		/* plan 69: no line disciplines; job control is on when a stop character is set */
+		ldisc = (olttyc.t_suspc & 0377) != 0377;
+		if (ldisc) {
+#else
 		ioctl(0, TIOCGETD, &ldisc);
 		if (ldisc == NTTYDISC) {
+#endif
 			sc[0] = olttyc.t_suspc;
 			sc[1] = 0;
 			if (olttyc.t_suspc == CTRL(z)) {

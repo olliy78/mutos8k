@@ -30,6 +30,10 @@
 #include "buf.h"
 #include "conf.h"
 #include "mbx.h"
+#ifdef EM1024
+#include "map.h"
+#include "text.h"
+#endif
 
 struct rkt {
 	char		rk_active;
@@ -350,68 +354,77 @@ caddr_t addr;
 
 #ifdef EM1024
 /*
- * Plan 71 C5: a second cache below the V7 buffer cache, in pages of the extended memory (write through, fixed size).
- * The region lies at the top of memory: kc_nset data pages and behind them the directory.  One data page is one set of
- * 8 blocks; the directory has 64 B per set: 8 words block number, 8 words key (0 = empty, else 8000h | unit << 12 |
- * generation of the unit), 1 word round robin.  Only the buffers of the pool go through it; swap and raw I/O do not.
- * All access runs at spl5 or in rkintr.  A floppy change cannot be detected: every open and close of a unit (block and
- * raw device, mount and umount come this way) starts a new generation, except for the root unit; raw writes drop their
- * blocks.  Switched off (kc_on = 0) nothing is found or stored, but blocks are still dropped.
- * (A later plan returns pages: the lowest data page is free for coremap when kc_nset is one less.)
+ * Plan 71 C5/C7: a second cache below the V7 buffer cache, in pages of the extended memory (write through).  Only the
+ * buffers of the pool go through it; swap and raw I/O do not.
+ *
+ * The region (C7) is what the processes do not need, but not less than KCMIN pages once it has them (C7b): one
+ * piece at the top of memory, kc_low .. kc_top, only its lower end moves, so coremap stays whole (processes are
+ * placed first fit from below).  It grows by a page at a time, on demand, when the memory below it is free, and
+ * gives pages back at once when malloc()/mallocat() of coremap would fail without them (kcroom(), kcat()); write
+ * through, so nothing has to be written then.  They never take it below KCMIN pages (C7b): measured on 1 MB with 12
+ * cc, an empty cache costs more (reads) than the processes swapped out for those pages.  The floor gives way while
+ * large texts are in use (kcfloor()).
+ * Layout: groups from the top downwards, one directory page and 64 data pages behind it (below it); one data page is one
+ * set of 8 blocks, the directory has 64 B per set: 8 words block number, 8 words key (0 = empty, else 8000h | unit << 12 |
+ * generation of the unit), 1 word round robin.
+ * The set of a block is chosen by linear hashing (kc_half = largest power of two <= kc_nset): a new set takes its blocks
+ * from one set only (they are moved, the old entry is removed - else it would be found again after shrinking), a removed
+ * set loses only its own.
+ * A set of the sample (every 8th) is always filled; when its hit rate over a window is below the threshold of the kind of
+ * disk (kc_thr: bad when hits << thr < lookups, 0 = never), only the sample sets take new blocks.
+ *
+ * All access runs at spl5 or in rkintr.  Growing and shrinking only at process level; kcdone() computes the set anew, so a
+ * request on the way while the region changed never writes into pages given back.  A floppy change cannot be detected:
+ * every open and close of a unit (block and raw device, mount and umount come this way) starts a new generation, except
+ * for the root unit; raw writes drop their blocks.  Switched off (kc_on = 0) nothing is found or stored, and the region goes
+ * back to coremap with the next request of a disk.
  */
+extern int maxmem;
+
 #define	KCWAY	8
 #define	KCGEN	0x0FFF
 #define	KCKEY(u)	(0x8000 | ((u) << 12) | kccf.kc_gen[u])
+#define	KCSAMPLE	7		/* sets with (number & KCSAMPLE) == 0 are the sample */
+#define	KCWIN	32		/* lookups in sample sets per judgement */
+#define	KCHOLD	2		/* seconds without growth after pages were given back */
 
 struct kcst {
 	int	kc_on;
 	int	kc_npage;	/* pages of the region */
 	int	kc_nset;	/* sets = data pages */
-	unsigned kc_data;	/* click of the first data page */
-	unsigned kc_dir;	/* click of the directory */
+	unsigned kc_low;	/* click of the lowest page of the region */
+	unsigned kc_top;	/* click behind it */
 	int	kc_gen[8];
+	int	kc_half;	/* largest power of two <= kc_nset */
+	int	kc_bad;		/* bit 0 floppy, bit 1 hard disk: only the sample sets take new blocks */
+	int	kc_thr[2];	/* threshold of floppy and hard disk */
 };
 struct kcst kccf = { 0 };
 char	kcalias[8] = { 0, 1, 2, 3, 4, 5, 6, 7 };	/* units on the same CP/A drive share the number */
 int	kcsgen = 0;		/* generation of the unit of the request on the way */
-unsigned kcdc = 0, kcdo = 0, kcdp = 0;	/* kcset(): directory click and offset, data page */
+unsigned kcdc = 0, kcdo = 0, kcdp = 0, kcsno = 0;	/* kcset(): directory click and offset, data page, set number */
+int	kcndir = 0;		/* directory pages */
+int	kchd = 0;		/* units that are hard disks */
+int	kcwant = 0;		/* a set was full: grow */
+long	kctime = 0;		/* when pages were given back */
+int	kclook[2] = { 0, 0 }, kchits[2] = { 0, 0 };	/* sample of floppy and hard disk */
 
-/*
- * Called by startup() with the clicks first .. top of free memory: takes the region from the top, -> its start.
- */
-unsigned
-kcinit(first, top)
-unsigned first, top;
+/* startup(): the region is empty and lies below click `top`, the end of the memory */
+kcinit(top)
+unsigned top;
 {
-	register unsigned n, i;
-	register unsigned d;
-	register struct m8kc *p;
+	register i;
 	int j;
+	register struct m8kc *p;
 
-	n = (top - first) / PGCL;
-	if (n > 256) {
-#if KCDIV
-		n /= KCDIV;
-#else
-		n = 0;
-#endif
-	} else {
-		i = n >> 2;
-		n = KCSMALL;
-		if (n > i)
-			n = i;
-	}
-	if (n < 2)
-		return (top);
-	d = (n + 64) / 65;
-	kccf.kc_npage = n;
-	kccf.kc_nset = n - d;
-	kccf.kc_dir = top - d * PGCL;
-	kccf.kc_data = top - n * PGCL;
-	for (i = 0; i < d * PGCL; i++)
-		clearseg(kccf.kc_dir + i);
+	kccf.kc_top = kccf.kc_low = top;
+	kccf.kc_thr[0] = KCTHRF;
+	kccf.kc_thr[1] = KCTHRH;
 	p = M8KC;
-	if (p->mc_mag[0] == 'M' && p->mc_ver == 1)
+	if (p->mc_mag[0] == 'M' && p->mc_ver == 1) {
+		for (i = 0; i < 8 && i < p->mc_n; i++)
+			if (p->mc_u[i].mu_fmt == 4)
+				kchd |= 1 << i;
 		for (i = 5; i < 8 && i < p->mc_n; i++)
 			for (j = 4; j < i; j++)
 				if (p->mc_u[i].mu_fmt == 4 && p->mc_u[j].mu_fmt == 4 && p->mc_u[i].mu_drv == p->mc_u[j].mu_drv) {
@@ -420,39 +433,52 @@ unsigned first, top;
 #endif
 					break;
 				}
+	}
 	kccf.kc_on = 1;
-	return (kccf.kc_data);
 }
 
-/* the set of block bn of unit u */
-kcset(u, bn)
+/* the set of block bn of unit u; kc_nset > 0 */
+kcnum(u, bn)
 register u;
-unsigned bn;
+register unsigned bn;
 {
 	register unsigned s;
 
-	/*
-	 * the free list of a file system hands out blocks with a fixed distance (interleave of mkfs); bn alone would use only a
-	 * few sets then, so the number of the round goes into the set number
-	 */
-	s = (bn + bn / kccf.kc_nset + u * 61) % kccf.kc_nset;
-	kcdc = kccf.kc_dir + (s >> 2);
+	/* the free list of a file system hands out blocks with a fixed distance (interleave of mkfs): the upper bits go in */
+	s = (bn + (bn >> 4) + (bn >> 9) + u * 61) & ((kccf.kc_half << 1) - 1);
+	if (s >= kccf.kc_nset)
+		s -= kccf.kc_half;
+	return (s);
+}
+
+/* kcdc, kcdo, kcdp of set s */
+kcloc(s)
+register unsigned s;
+{
+	register unsigned g;
+
+	g = s >> 6;
+	g = kccf.kc_top - ((g << 6) + g + 1) * PGCL;	/* the directory page of the group */
+	s &= 63;
+	kcdp = g - (s + 1) * PGCL;
+	kcdc = g + (s >> 2);
 	kcdo = (s & 3) << 6;
-	kcdp = kccf.kc_data + s * PGCL;
+}
+
+kcset(u, bn)
+int u;
+unsigned bn;
+{
+	kcsno = kcnum(u, bn);
+	kcloc(kcsno);
 }
 
 /* -> way of the block in the set of kcset(), -1: not there */
 kcway(u, bn)
 int u;
-register bn;
+unsigned bn;
 {
-	register w, key;
-
-	key = KCKEY(u);
-	for (w = 0; w < KCWAY; w++)
-		if (mpeek(kcdc, kcdo + (w << 1)) == bn && mpeek(kcdc, kcdo + 16 + (w << 1)) == key)
-			return (w);
-	return (-1);
+	return (mfind(kcdc, kcdo, bn, KCKEY(u), 16));
 }
 
 /* is block bn of unit u in the swap area?  It is never stored. */
@@ -490,15 +516,20 @@ unsigned bn;
 kcgone(u)
 register u;
 {
-	register i, s;
+	register i, g;
+	int s;
+	unsigned c;
 
 	u = kcalias[u & 7];
-	if (kccf.kc_nset == 0 || u == kcalias[minor(rootdev) & 7])
+	if (u == kcalias[minor(rootdev) & 7])
 		return;
 	s = spl5();
 	if ((kccf.kc_gen[u] = (kccf.kc_gen[u] + 1) & KCGEN) == 0)
-		for (i = 0; i < (kccf.kc_npage - kccf.kc_nset) * PGCL; i++)
-			clearseg(kccf.kc_dir + i);
+		for (g = 0; g < kcndir; g++) {
+			c = kccf.kc_top - ((g << 6) + g + 1) * PGCL;
+			for (i = 0; i < PGCL; i++)
+				clearseg(c + i);
+		}
 	kcnt[KC_CINV] += 1;
 	splx(s);
 }
@@ -510,13 +541,13 @@ register struct buf *bp;
 	register u, n;
 	register unsigned bn;
 
-	if (kccf.kc_nset == 0)
-		return;
 	u = kcalias[minor(bp->b_dev) & 7];
 	if (bp->b_blkno >= RKFMT) {
 		kcgone(u);
 		return;
 	}
+	if (kccf.kc_nset == 0)
+		return;
 	bn = bp->b_blkno;
 	for (n = (bp->b_bcount + BMASK) >> BSHIFT; n; n--, bn++)
 #ifndef KREGV_RW
@@ -525,6 +556,26 @@ register struct buf *bp;
 		if ((bp->b_flags & B_PHYS) == 0 && kcswap(u, (daddr_t)bn) == 0)
 #endif
 			kcdrop(u, bn);
+}
+
+/* a lookup in a sample set of unit u: judge the hit rate of its kind of disk */
+kcrate(u, hit)
+int u, hit;
+{
+	register c, t;
+
+	c = (kchd >> u) & 1;
+	kchits[c] += hit;
+	if (++kclook[c] < KCWIN)
+		return;
+	t = kccf.kc_thr[c];
+#ifndef KREGV_NB
+	if (t && (kchits[c] << t) < KCWIN)
+		kccf.kc_bad |= 1 << c;
+	else
+#endif		/* control kcrule: every set is always filled */
+		kccf.kc_bad &= ~(1 << c);
+	kclook[c] = kchits[c] = 0;
 }
 
 /* a read request: 1 = the buffer is filled from the cache */
@@ -539,7 +590,10 @@ register struct buf *bp;
 	u = kcalias[minor(bp->b_dev) & 7];
 	kcnt[KC_CREAD] += 1;
 	kcset(u, (unsigned)bp->b_blkno);
-	if ((w = kcway(u, (unsigned)bp->b_blkno)) < 0)
+	w = kcway(u, (unsigned)bp->b_blkno);
+	if ((kcsno & KCSAMPLE) == 0)
+		kcrate(u, w >= 0);
+	if (w < 0)
 		return (0);
 	kcnt[KC_CHIT] += 1;
 	c = (unsigned)bp->b_un.b_addr >> 8;
@@ -561,13 +615,15 @@ register struct buf *bp;
 	bn = bp->b_blkno;
 	kcset(u, bn);
 	if ((w = kcway(u, bn)) < 0) {
-		for (w = 0; w < KCWAY; w++) {	/* an empty or outdated way */
-			k = mpeek(kcdc, kcdo + 16 + (w << 1));
-			if (k == 0 || (k & KCGEN) != kccf.kc_gen[(k >> 12) & 7])
-				break;
-		}
-		if (w == KCWAY)
+		if ((kccf.kc_bad & (1 << ((kchd >> u) & 1))) && (kcsno & KCSAMPLE))
+			return;
+		if ((w = mfind(kcdc, kcdo + 16, 0, 0, 0)) < 0) {	/* no empty way */
 			w = mpeek(kcdc, kcdo + 32) & (KCWAY - 1);
+			k = mpeek(kcdc, kcdo + 16 + (w << 1));
+			if ((k & KCGEN) == kccf.kc_gen[(k >> 12) & 7])
+				kcwant = 1;	/* a valid block has to go: more sets would help */
+		} else if (w >= KCWAY - 3)	/* the set fills up (ways are taken in order) */
+			kcwant = 1;
 		mpoke(kcdc, kcdo + 32, w + 1);	/* the next one to go is the oldest, also behind a way that was empty */
 		mpoke(kcdc, kcdo + (w << 1), bn);
 		mpoke(kcdc, kcdo + 16 + (w << 1), KCKEY(u));
@@ -595,6 +651,189 @@ register struct buf *bp;
 	if (kccf.kc_on && kccf.kc_nset && kcable(bp))
 		kcput(bp);
 }
+
+/* set n is new: it takes its blocks from set n - kc_half (kc_half still of n sets); kc_nset is n + 1 with its half */
+kcsplit(n, old)
+unsigned n, old;
+{
+	register w, k;
+	unsigned bn, from, dc, d0;
+
+	for (w = 0; w < KCWAY; w++) {
+		kcloc(old);
+		if ((k = mpeek(kcdc, kcdo + 16 + (w << 1))) == 0)
+			continue;
+		bn = mpeek(kcdc, kcdo + (w << 1));
+		if (kcnum((k >> 12) & 7, bn) != n)
+			continue;
+		dc = kcdc;
+		d0 = kcdo;
+		from = kcdp + (w << 1);
+#ifndef KREGV_SP
+		mpoke(dc, d0 + 16 + (w << 1), 0);	/* else it is found again when set n is gone */
+#endif
+		kcloc(n);
+		mcopyseg(from, kcdp + (w << 1));
+		mcopyseg(from + 1, kcdp + (w << 1) + 1);
+		mpoke(kcdc, kcdo + (w << 1), bn);
+		mpoke(kcdc, kcdo + 16 + (w << 1), k);
+	}
+}
+
+/* a page more (two with a new directory page) when the memory below the region is free; process level only */
+kcgrow()
+{
+	register n, i;
+	register unsigned c;
+	int s, half;
+	long t;
+
+	t = time - kctime;
+	if (t >= 0 && t < KCHOLD)
+		return;
+	n = 1;
+	if (kccf.kc_npage == (kcndir << 6) + kcndir)
+		n = 2;
+	c = kccf.kc_low - n * PGCL;
+	if (mallocat(coremap, n * PGCL, c) == 0)
+		return;
+	if (n == 2)
+		for (i = 0; i < PGCL; i++)
+			clearseg(c + PGCL + i);
+	s = spl5();
+	kccf.kc_low = c;
+	kccf.kc_npage += n;
+	kcndir += n - 1;
+	n = kccf.kc_nset;
+#ifndef KREGV_CL
+	kcloc(n);		/* left there before the region shrank */
+	for (i = 0; i < KCWAY; i++)
+		mpoke(kcdc, kcdo + 16 + (i << 1), 0);
+#endif
+	half = kccf.kc_half;
+	kccf.kc_nset = n + 1;
+	if (half == 0)
+		kccf.kc_half = 1;
+	else {
+		if (n + 1 >= half << 1)
+			kccf.kc_half = half << 1;
+		kcsplit(n, n - half);
+	}
+	splx(s);
+}
+
+/* give the lowest n pages of the region back to coremap (n <= kc_npage); process level only */
+kcshrink(n)
+int n;
+{
+	register s;
+	register unsigned c;
+
+	s = spl5();
+	c = kccf.kc_low;
+	kccf.kc_npage -= n;
+	kcndir = (kccf.kc_npage + 64) / 65;
+	if (kcndir && kccf.kc_npage == (kcndir << 6) + kcndir - 64) {	/* a directory page alone */
+		kccf.kc_npage--;
+		kcndir--;
+	}
+	kccf.kc_nset = kccf.kc_npage - kcndir;
+	while (kccf.kc_half > kccf.kc_nset)
+		kccf.kc_half >>= 1;
+	kccf.kc_low = kccf.kc_top - kccf.kc_npage * PGCL;
+	kcwant = 0;
+	kctime = time;
+	splx(s);
+	s = runin;
+	runin = 0;		/* no memory became free for processes: the scheduler is not to be woken (it would swap) */
+	mfree(coremap, kccf.kc_low - c, c);
+	runin = s;
+}
+
+/* clicks of the free memory that ends at the region */
+kchole()
+{
+	register struct map *bp;
+
+	for (bp = coremap; bp->m_size; bp++)
+		if (bp->m_addr + bp->m_size == kccf.kc_low)
+			return (bp->m_size);
+	return (0);
+}
+
+/*
+ * -> pages the processes do not take away: KCMIN, or none while the texts in use take more than half of memory.  Such a
+ * text often cannot go to swap, so its process cannot be swapped out: expand() then has only what is free in core, and
+ * a floor makes exec and growth fail, or swaps the process out for good (measured: 192 and 210 of 227 pages on 1 MB).
+ */
+kcfloor()
+{
+	register struct text *xp;
+	register unsigned sum;
+
+	sum = 0;
+#ifndef KREGV_FL
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_count)
+			if ((sum += xp->x_size) > (unsigned)maxmem >> 1)
+				return (0);
+#endif		/* control kcfirm: the floor never gives way */
+	return (KCMIN);
+}
+
+/* malloc(coremap, size) found nothing: with the region there is room -> pages given back, 1: try again */
+kcroom(size)
+unsigned size;
+{
+	register unsigned f;
+	register n;
+
+#ifndef KREGV_NS
+	if (kccf.kc_npage == 0 || (n = kccf.kc_npage - kcfloor()) <= 0)
+		return (0);
+	f = kchole();
+	if (size <= f || size > f + n * PGCL)
+		return (0);
+	kcshrink((int)((size - f + PGCL - 1) / PGCL));
+	return (1);
+#else		/* control kcshrk: the region keeps its pages */
+	return (0);
+#endif
+}
+
+/* mallocat(coremap, size, a): give back what of the region lies in the piece, when all below it is free */
+kcat(a, size)
+unsigned a, size;
+{
+	register unsigned e;
+	register n;
+
+	e = a + size;
+	if (e <= kccf.kc_low || a > kccf.kc_low || e > kccf.kc_top)
+		return;
+	if (a < kccf.kc_low && kccf.kc_low - a > kchole())
+		return;
+	n = (e - kccf.kc_low + PGCL - 1) / PGCL;
+#ifndef KREGV_NS
+	if (n <= kccf.kc_npage - kcfloor())
+		kcshrink(n);
+#endif
+}
+
+/* rkstrategy(), before the request: the only place where the region grows or is given up (switched off) */
+kctune(bp)
+register struct buf *bp;
+{
+	if (kccf.kc_on == 0) {
+		if (kccf.kc_npage)
+			kcshrink(kccf.kc_npage);
+		return;
+	}
+	if ((kcwant || kccf.kc_npage == 0) && kcable(bp)) {
+		kcwant = 0;
+		kcgrow();
+	}
+}
 #endif
 
 /*
@@ -619,6 +858,7 @@ register struct buf *bp;
 		return;
 	}
 #ifdef EM1024
+	kctune(bp);
 	spl5();
 	if (bp->b_flags & B_READ) {
 		if (kcread(bp)) {

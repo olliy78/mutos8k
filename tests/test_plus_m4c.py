@@ -178,7 +178,7 @@ sender(pp, fd)
 
 	for (i = 0; i <= NSIGS; i++) {
 		k = (i * 131) % 211;
-		for (j = 0; j < k * 24; j++)
+		for (j = 0; j < k * 26; j++)
 			;
 		kill(pp, i == NSIGS ? 1 : (i % 4 == 3 ? 15 : 2));
 		if (read(fd, &c, 1) != 1)
@@ -1381,12 +1381,12 @@ def _bilanz(st, sw):
     assert st[-1][1][5] == 0 and st[-1][2] == [], st
 
 
-# the controller is sized for the whole memory of a 1 MB board: the disk cache (plan 71 C5) is switched off for good and its
-# pages (they end where the free memory of the kernel ends) go back into coremap, as in test_plus_em1024.py
-KCFREI_C = r"""/* give the pages of the disk cache back */
+# the controller is sized for the whole memory of a 1 MB board and counts every page of coremap: the disk cache (plan 71
+# C7, it takes free pages and gives them back on demand) is switched off, so that it holds none
+KCFREI_C = r"""/* switch the disk cache off */
 long lseek();
-struct map { unsigned s, a; } cm[200];
 int fk;
+char buf[512];
 
 kr(a, b, n)
 unsigned a;
@@ -1398,37 +1398,16 @@ char *b;
 
 main()
 {
-	register i;
-	unsigned w, tab, cmap, kc, k[4];
+	unsigned w, tab, kc;
 
 	fk = open("/dev/kmem", 2);
 	kr(0x23C, (char *)&w, 2);
 	kr(w + 2 + 22 * 2, (char *)&tab, 2);
-	kr(tab + 10 * 2, (char *)&cmap, 2);
 	kr(tab + 14 * 2, (char *)&kc, 2);
-	kr(kc, (char *)k, 8);		/* on, pages, sets, data */
-	if (k[1] == 0)
-		exit(0);
-	w = k[3];
-	tab = k[1] * 16;
-	k[1] = k[2] = 0;
-	lseek(fk, (long)(kc + 2), 0);
-	write(fk, (char *)&k[1], 4);
-	for (i = 0; i < 198; i++) {
-		kr(cmap + i * 4, (char *)&cm[i], 4);
-		if (cm[i].s == 0)
-			break;
-	}
-	if (i && cm[i - 1].a + cm[i - 1].s == w)
-		cm[--i].s += tab;
-	else {
-		cm[i].a = w;
-		cm[i].s = tab;
-	}
-	cm[++i].s = 0;
-	cm[i].a = 0;
-	lseek(fk, (long)cmap, 0);
-	write(fk, (char *)cm, (i + 1) * 4);
+	w = 0;
+	lseek(fk, (long)kc, 0);
+	write(fk, (char *)&w, 2);
+	read(open("/dev/rrk0", 0), buf, 512);	/* the next request of a disk gives the pages back */
 	exit(0);
 }
 """

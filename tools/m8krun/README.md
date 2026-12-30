@@ -19,7 +19,7 @@ m8krun -r WURZEL -m /mnt=quellen --em256 /mnt/vmake -f /mnt/Makefile    # Beispi
 | `--em256` | Speicher wie auf der EM256 (64 KB ohne Schutz); **noetig fuer die ausgelieferten Werkzeuge**, deren `c2` auf der EM1024 stirbt |
 | `--trace[=DATEI]`, `--max-steps N` | Systemaufrufe protokollieren, Endlosschleifen begrenzen |
 
-* **Pipeline:** Ein-/Ausgabe wie bei einem Hostprogramm; Exitstatus des Programms, 128+N nach Signal N, 125 bei Fehlern von `m8krun` selbst.
+* **Pipeline:** Ein-/Ausgabe wie bei einem Hostprogramm; Exitstatus des Programms, 128+N nach Signal N, 125 bei Fehlern von `m8krun` selbst.  Endet `m8krun` selbst, auch durch SIGKILL (Zeitablauf eines Aufrufers), enden alle Gastprozesse mit.
 * **Verzeichnisse:** Das Arbeitsverzeichnis des Hosts ist das des Gasts (`/work`, wenn es in keinem eingehaengten Verzeichnis liegt).  Der Gast kommt aus den Verzeichnissen nicht heraus.
 * **Gleichzeitige Laeufe** stoeren sich nicht: jeder hat sein eigenes `/tmp`.
 * **Formate:** `E807`, `E810`, `E811`, `E831` mit Overlays; Gleitkomma bitgleich zu `fpemu.s`.

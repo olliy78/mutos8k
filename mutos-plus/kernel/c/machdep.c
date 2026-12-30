@@ -85,7 +85,7 @@ startup()
 #else
 	register i;
 	int n, nmb;
-	unsigned first, top, kcinit();
+	unsigned first, top;
 	extern char etext[];	/* UCLICK0 */
 #endif
 
@@ -107,7 +107,8 @@ startup()
 	else if (n == 4)
 		memseg = 64;
 	first = UCLICK0 + PGCL;
-	top = kcinit(first, (unsigned)memseg << 8);	/* plan 71 C5: the disk cache takes the top of memory */
+	top = (unsigned)memseg << 8;
+	kcinit(top);		/* plan 71 C7: the disk cache grows down from here, into free memory only */
 	for (c = first; c < top; c += PGCL) {
 		for (i = 0; i < PGCL; i++)
 			clearseg(c + i);
@@ -115,6 +116,14 @@ startup()
 		mfree(coremap, PGCL, c);
 	}
 	cf_em.ce_npage = maxmem / PGCL;
+	{	/* plan 69: process 0 starts with the default dispositions, the u page is not all zero there */
+		register i;
+
+		for (i = 0; i < NSIGX - NSIG; i++)
+			u.u_sig2[i] = 0;
+		for (i = 0; i < 4; i++)
+			u.u_jres[i] = 0;
+	}
 #else
 	c = 0xFCFF;
 	c >>= 8;
@@ -194,7 +203,15 @@ kstub()
  * FCW / segment word; not measured against the entry code.)
  */
 /* KERNEL 35AE */
+#ifdef EM1024
+/*
+ * plan 69 J3: ext 1 = the frame carries the mask (hi, lo) that sigret() restores: two words above the frame of the four,
+ * marked by bit 15 of its first word.  The first word is the mapped overlay (0 without overlays).
+ */
+sendsig(p, n, ext, hi, lo)
+#else
 sendsig(p, n)
+#endif
 {
 	register sp;
 #ifdef EM1024
@@ -203,6 +220,10 @@ sendsig(p, n)
 
 	sp = u.u_ar0[8];
 	sp -= 8;
+#ifdef EM1024
+	if (ext)
+		sp -= 4;
+#endif
 #ifndef PLUSCFG
 	grow(sp);	/* mutos-plus: grow() only returns 0, the result is not used (plan 62 O2) */
 #endif
@@ -210,11 +231,14 @@ sendsig(p, n)
 	/* plan 68 M2 (V7: grow(n)); a frame that cannot be written (stack into the data) ends the process */
 	grow((unsigned)sp >> 12);
 	/* plan 68 M4: the first word of the frame keeps the mapped overlay of an overlay program, one for each signal level */
-	k = u.u_ar0[-1];
+	k = 0;
 	all = ovsum(&u, 16);
 	if (all)
 		k = u.u_curov;
-	if (suword(sp+6, u.u_ar0[12]) || suword(sp+4, u.u_ar0[11]) || suword(sp+2, u.u_ar0[10]) || suword(sp, k)) {
+	if (ext)
+		k |= 0x8000;
+	if (suword(sp+6, u.u_ar0[12]) || suword(sp+4, u.u_ar0[11]) || suword(sp+2, u.u_ar0[10]) || suword(sp, k)
+	    || ext && (suword(sp+8, hi) || suword(sp+10, lo))) {
 		n = SIGSEG;
 		if (core())
 			n += 0200;
@@ -240,7 +264,8 @@ sigret()
 {
 	register sp;
 #ifdef EM1024
-	int frame[4];	/* overlay, FCW, segment, PC */
+	int frame[4];	/* overlay and flag, FCW, segment, PC */
+	int mask[2];	/* plan 69 J3: high, low, behind the frame when bit 15 of the first word is set */
 	int k, all;
 
 	/*
@@ -249,7 +274,9 @@ sigret()
 	 * Plan 68 M4: an overlay program also gets its overlay back, checked (a missing one is SIGSEG).
 	 */
 	sp = u.u_ar0[8];
-	if ((sp & 1) || (unsigned)sp > 0xFFF8 || copyin((caddr_t)sp, (caddr_t)frame, 8)) {
+	if ((sp & 1) || (unsigned)sp > 0xFFF8 || copyin((caddr_t)sp, (caddr_t)frame, 8)
+	    || (frame[0] & 0x8000) && ((unsigned)sp > 0xFFF4 || copyin((caddr_t)(sp+8), (caddr_t)mask, 4))) {
+		jfault(SIGSEG);
 		psignal(u.u_procp, SIGSEG);
 		return;
 	}
@@ -257,6 +284,7 @@ sigret()
 	if (all) {
 		k = frame[0] & 15;
 		if (ovok(k) == 0) {
+			jfault(SIGSEG);
 			psignal(u.u_procp, SIGSEG);
 			return;
 		}
@@ -266,6 +294,10 @@ sigret()
 	u.u_ar0[10] = USERFCW | (u.u_ar0[10] & STEPBIT) | (frame[1] & FCWFLAG);
 	u.u_ar0[11] = USEG;
 	u.u_ar0[12] = frame[3] & ~1;
+	if (frame[0] & 0x8000) {
+		jsetmk(mask[0], mask[1]);
+		sp += 4;
+	}
 	u.u_ar0[8] = sp + 8;
 #else
 

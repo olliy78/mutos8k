@@ -111,7 +111,6 @@ struct cfem {
 	int tsize;
 	unsigned kcadr;
 } ex;
-struct kcst { int kk_on, kk_npg, kk_nset; unsigned kk_data; } kk;
 int fk, fm;
 unsigned ptab;
 struct map alt[200], neu[200];
@@ -177,35 +176,17 @@ unsigned lo, hi;
 }
 
 /*
- * The disk cache (plan 71 C5) has the top pages of the memory.  These tests want processes there: switch it off for good
- * and put its pages into coremap (they end where the free memory of the kernel ends).
+ * These tests cut coremap to a part of the memory: the disk cache (plan 71 C7) is switched off, so that it holds no page
+ * of the rest.
  */
 kcfrei()
 {
-	register i;
-	int null[2];
+	int null;
 
-	kr(ex.kcadr, (char *)&kk, sizeof kk);
-	if (kk.kk_npg == 0)
-		return;
-	null[0] = null[1] = 0;
-	lseek(fk, (long)(ex.kcadr + 2), 0);
-	write(fk, (char *)null, 4);
-	for (i = 0; i < 199; i++) {
-		kr(ex.cmap + i * 4, (char *)&alt[i], 4);
-		if (alt[i].s == 0)
-			break;
-	}
-	if (i && alt[i - 1].a + alt[i - 1].s == kk.kk_data)
-		alt[--i].s += kk.kk_npg * 16;
-	else {
-		alt[i].a = kk.kk_data;
-		alt[i].s = kk.kk_npg * 16;
-	}
-	alt[++i].s = 0;
-	alt[i].a = 0;
-	lseek(fk, (long)ex.cmap, 0);
-	write(fk, (char *)alt, (i + 1) * 4);
+	null = 0;
+	lseek(fk, (long)ex.kcadr, 0);
+	write(fk, (char *)&null, 2);
+	read(open("/dev/rrk0", 0), (char *)alt, 512);	/* the next request of a disk gives the pages back */
 }
 
 /* does the piece a, l cross the page b? */
@@ -477,7 +458,7 @@ def _muster(tmp_path, kern, grenzen=GRENZEN):
 
 def _pruefe_muster(t, log, haenger, grenzen=GRENZEN):
     assert not haenger and "panic" not in log, (haenger, t, log[-3000:])
-    assert 2_000_000 < _mem(log) < 2_100_000, log[-3000:]      # half of the free memory is the disk cache (C5)
+    assert _mem(log) == 4075520, log[-3000:]                   # all pages behind the kernel text; the cache sets none aside (C7)
     r = _runden(t["alle"])
     assert "good 40 of 40" in t["alle"] and r, t
     assert r[0]["inn"] >= 41 and r[0]["out"] == 0 and r[0]["max"] > 0x2000 and r[0]["high"] >= 20, t
