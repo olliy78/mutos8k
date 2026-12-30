@@ -1,5 +1,5 @@
 /* jsig.c -- plan 69 J2/J3 (tests/test_plus_d_jobs.py): process groups and signal masks of the EM1024 kernel.  jsig X
- * runs case X in a child under a time limit and prints one line per check.  Link with the objects of userspace/libjobs. */
+ * runs case X in a child under a time limit and prints one line per check.  Link with libc.a (plan 71 E3b). */
 
 #include <stdio.h>
 

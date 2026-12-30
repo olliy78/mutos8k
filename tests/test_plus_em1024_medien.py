@@ -94,7 +94,7 @@ def test_e810_aus_den_quellen():
     for p in e810bau.GELIEFERT:
         b = _lies(e810bau.FERTIG, p + ".bin")
         assert _lies(e810bau.FERTIG, p + ".quelle").decode().split() == [e810bau.schluessel(p, b""), hashlib.sha256(b).hexdigest(), "libc", e810bau.libc_summe()], p
-        assert b[:2] == b"\xe8\x10", p
+        assert b[:2] == (b"\xe8\x07" if p in e810bau.FLACH else b"\xe8\x10"), p
 
 
 def test_archive_mutos():
@@ -165,7 +165,8 @@ def test_scheiben_inhalt():
         assert verstoesse("m1erg" + n, {p: b for p, b, _ in t}) == []
     assert {p for p, b, _ in teile["1"] + teile["2"] if b[:2] == b"\xe8\x31"} == {"bin/ex", "bin/csh", "bin/hack"}
     assert {p for p, b, _ in teile["4"] if b[:2] == b"\xe8\x10"} == {"bin/" + p for p in ("sh", "ed", "vmake", "cc", "as")} | {
-        "lib/" + p for p in ("cpp", "c0", "c1", "c2")}
+        "lib/" + p for p in ("cpp", "c0", "c1")}
+    assert dict((p, b) for p, b, _ in teile["4"])["lib/c2"][:2] == b"\xe8\x07"
     for n, lizenz in (("1", "lib/ex.lizenz"), ("1", "lib/csh.lizenz"), ("2", "lib/hack.lizenz"), ("3", "hack.lizenz")):
         assert lizenz in [p for p, _, _ in teile[n]]
     assert b"Stichting Centrum" in dict((p, b) for p, b, _ in teile["2"])["lib/hack.lizenz"]

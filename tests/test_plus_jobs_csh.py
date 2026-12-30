@@ -1,7 +1,7 @@
 """Plan 69 J4 (plan 71 D): job control as the user sees it -- csh with JOBCTL and vi with SIGTSTP on the console of the
 EM1024, adb with the names of the new signals.
 
-  host   the switches of the build: csh and ex with -DJOBCTL, the stubs of userspace/libjobs
+  host   the switches of the build: csh and ex with -DJOBCTL, the job control members in libc (plan 71 E3b)
   guest  (skipped without $K1520_E831_KERNEL) one boot, one long session typed at the console (tools/plus/seriell_lauf.py):
          ^Z jobs bg fg ^C, kill %1, stop, a pipeline stopped and continued, a background job that reads, ^D, sh under
          csh, vi stopped and continued, the terminal after csh, logout with a stopped job and the next login; adb shows
@@ -30,8 +30,9 @@ def test_schalter():
     for n in ("csh", "ex"):
         k = json.loads((T / n / "ovbau.json").read_text())
         assert "-DJOBCTL" in k["defs"], n
-        for f in k["jobs"]:
-            pfade.pfad("userspace", "libjobs", f, system="plus").read_bytes().decode("ascii")
+        assert "jobs" not in k, n      # plan 71 E3b: in the delivered libc.a
+    for f in ("sigvec.c", "sigsetm.s", "include/signal.h", "include/jobctl.h"):
+        pfade.pfad("userspace", "libc", f, system="plus").read_bytes().decode("ascii")
     assert "jtrest(FSHTTY)" in (T / "csh" / "sh.c").read_text(encoding="latin-1")
 
 

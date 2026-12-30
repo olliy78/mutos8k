@@ -1,5 +1,7 @@
 ! RECONSTRUCTED (W8): instruction text from the program image variant in userspace/libc_alt, labels and declaration order from the shipped libc.a member, not V7 text (the V7 sources are PDP-11 assembler) !
 ! MUTOS-plus (plan 71 A1): the frame is made by csv/cret, not by push r14, so that longjmp() finds r8..r13, see setjmp.s. !
+! MUTOS-plus (plan 71 E3b): tables of 23 entries for the signals up to 22 (job control of the EM1024 kernel, plan 69;
+  shipped: 20); 1..15 behave as before, a kernel without job control rejects the numbers above 16. !
 signal_ module
 $NONSEGMENTED
 constant
@@ -26,7 +28,7 @@ _signal:
 	call	csv
 	ldm	r0,%0004(r14),#2
 	ld	r4,#%0016
-	cp	r0,#%0014
+	cp	r0,#%0017
 	jp	ge,cerror
 	ld	r3,r0
 	sla	r3,#1
@@ -65,6 +67,9 @@ tvect:
 	calr	asyncex
 	calr	asyncex
 	calr	asyncex
+	calr	asyncex
+	calr	asyncex
+	calr	asyncex
 asyncex:
 	sub	r15,#%001E
 	ldm	@r15,r0,#15
@@ -82,6 +87,6 @@ end _signal
 $SECTION BSS_B
 I
 dvect:
-$REL	$+%28
+$REL	$+%2E
 $SDEFAULT
 end signal_

@@ -474,8 +474,17 @@ def liefern_e1(fs):
             fs.link(alt, neu)
 
 
+def nroff():
+    """plan 71 E3b: the patched nroff of mutos-plus (checked in, userspace/nroff)"""
+    import importlib.util
+    s = importlib.util.spec_from_file_location("nroff_patch", pfade.ort("userspace", "nroff", "patch.py", system="plus"))
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m.lesen()
+
+
 def liefern(fs):
-    """plan 71 A3: libc.a, libm.a, c1, math.h and the programs linked again with that libc.a (all checked in)"""
+    """plan 71 A3: libc.a, libm.a, c1, math.h, signal.h, jobctl.h and the programs linked again with that libc.a (all checked in)"""
     sys.path.insert(0, os.path.join(os.path.dirname(HIER), "plus"))
     import libcbau
     import neubind
@@ -484,6 +493,10 @@ def liefern(fs):
             fs.datei(ziel, f.read(), mode, 0, 1)
     with open(pfade.ort("userspace", "libm", "math.h"), "rb") as f:
         fs.datei("usr/include/math.h", f.read(), 0o644, 0, 1)
+    for n in ("signal.h", "jobctl.h"):      # plan 71 E3b: job control (plan 69); 1..15 and NSIG as V7
+        with open(pfade.ort("userspace", "libc", "include", n), "rb") as f:
+            fs.datei("usr/include/" + n, f.read(), 0o644, 0, 1)
+    fs.datei("usr/bin/nroff", nroff(), 0o755, 0, 1)
     for name, ziel in neubind.NEUBIND.items():
         if ziel:
             fs.datei(ziel, neubind.lesen(name), 0o755, 0, 1)

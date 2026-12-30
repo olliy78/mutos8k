@@ -60,6 +60,9 @@ def inhalt(n, a, userbin=True):
     for p in a.get("neubind", "").split():       # plan 71 A3: MUTOS programs linked with the new libc.a
         import neubind
         r.append(("bin/" + p, neubind.lesen(p), 0o755))
+    if a.get("nroff"):                           # plan 71 E3b: the patched nroff
+        import bau_wurzel_platte
+        r.append(("bin/nroff", bau_wurzel_platte.nroff(), 0o755))
     for p in a.get("bin", "").split():
         pb = erg.bereitstellen(p)       # checked-in build fertig/ when current, else guest build
         r.append(("bin/" + p, open(pb, "rb").read(), 0o755))

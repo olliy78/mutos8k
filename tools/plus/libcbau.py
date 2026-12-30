@@ -35,7 +35,10 @@ def quellhash(teil):
     """sha256 over the sources of userspace/<teil> of mutos-plus"""
     d = pfade.ort("userspace", teil)
     h = hashlib.sha256()
-    for n in sorted(os.listdir(d)):
+    namen = os.listdir(d)
+    if teil == "libc":      # include/: the headers of libc (signal.h, jobctl.h), delivered with it
+        namen += ["include/" + n for n in os.listdir(os.path.join(d, "include"))]
+    for n in sorted(namen):
         p = os.path.join(d, n)
         if os.path.isfile(p) and n.endswith(TEILE[teil][1]):
             with open(p, "rb") as f:

@@ -15,7 +15,7 @@
 #include <sys/param.h>		/* includes sys/types.h, which may only be read once */
 #include <sys/stat.h>
 #ifdef JOBCTL
-#include <jsignal.h>		/* plan 69: userspace/libjobs/include */
+#include <signal.h>		/* plan 69: userspace/libc/include */
 #include <jobctl.h>
 #else
 #include <signal.h>

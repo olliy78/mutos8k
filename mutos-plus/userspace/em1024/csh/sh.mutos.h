@@ -4,7 +4,7 @@
  *
  * JOBCTL is the one switch for job control: not defined, the kernel is V7 and the #else / #ifndef JOBCTL branches
  * are built.  Defined (plan 69 J4), the job control code of 2.11BSD is built for the EM1024 kernel of MUTOS-plus and
- * userspace/libjobs.
+ * userspace/libc.
  */
 #ifndef NULL
 #define NULL	0

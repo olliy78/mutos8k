@@ -6,6 +6,7 @@ with the unfixed one (the shipped libc member via -lc); the unfixed run must sho
 The guest `cc` takes the .s file; the run needs the emulator (skips without it).  Keep the work files: SBRK_ARBEIT=<dir>."""
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
+import re
 import sys
 
 import pytest
@@ -19,7 +20,14 @@ gast = pytest.mark.gast
 def test_quelle_prueft_ueberlauf():
     s = open(SBRK_S, encoding="latin-1").read()
     assert "ld\tr4,#%000C" in s and "jp\tcerror" in s
-    assert "jp\tult,$3" in s and "jp\tuge,$3" in s
+    # plan 71 E3a: only the positive increment is checked for the carry; a "negative" one without carry is a growth of 32 KB or more
+    assert "jp\tult,$3" in s and "jp\tuge,$3" not in s
+
+
+def grows_by_36864(out):
+    """plan 71 E3a: -7000H is the same word as +9000H; a shrink below 0 is never valid, so it is a growth"""
+    m = re.search(r"wrap_down: returned (\d+), break now (\d+) \(was (\d+)\)", out)
+    return bool(m) and int(m.group(1)) == int(m.group(3)) and int(m.group(2)) == int(m.group(3)) + 36864
 
 
 def _lauf(tmp_path, mit_fix):
@@ -54,4 +62,4 @@ def test_sbrk_ueberlauf_ohne_und_mit_behebung(tmp_path):
     # with the fix
     assert "plain: ok" in mit
     assert "wrap_up: -1 errno=12 break_unchanged" in mit
-    assert "wrap_down: -1 errno=12 break_unchanged" in mit
+    assert grows_by_36864(mit), mit

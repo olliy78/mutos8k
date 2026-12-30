@@ -176,4 +176,4 @@ def test_e810(host, tmp_path, name):
     if not os.path.isfile(c2):
         pytest.skip("no c2 %s (tools/plus/basisbau.py c2 --stufen 1)" % c2)
     r = e810bau.sitzung((name,), str(tmp_path / "aus"), str(tmp_path / "arbeit"), lies(c2))[name]
-    assert r["e810"] == lies(os.path.join(e810bau.FERTIG, name + ".bin")), r["log"][-2000:]
+    assert r[e810bau.format_(name)] == lies(os.path.join(e810bau.FERTIG, name + ".bin")), r["log"][-2000:]

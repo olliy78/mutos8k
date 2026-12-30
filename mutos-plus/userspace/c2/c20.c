@@ -1558,6 +1558,12 @@ struct node *ap1, *ap2;
 	for(;;) {
 		while ((p1 = p1->back) && p1->op==LABEL);
 		p2 = p2->back;
+#ifndef C2_UNFIXED_F7
+		/* F7 (plan 71 E3a): never merge across a directive ($CODE after a switch table): equop() calls two `$CODE' equal, the label
+		   for the merged tail went in front of the first one (into the data segment) and the second one was deleted.  As xjump(). */
+		if (p1 && p1->op>=CODE && p1->op<=CMT)
+			return;
+#endif
 		if (equop(p1, p2)) {
 			p3 = insertl(p1);
 			delnode(p2);

@@ -65,7 +65,7 @@ def test_libc_has_the_corrections(tmp_path):
     geaendert = B.libc_quellen() + ["nlist", "fltpr", "modf", "frexp", "ldexp", "ecvt", "gcvt"]
     assert [n for n in geaendert if neu[n + ".o"] == alt[n + ".o"]] == []
     assert "ffltpr.o" in neu and "ffltpr.o" not in alt
-    assert set(neu) == set(alt) | {"ffltpr.o"}
+    assert set(neu) == set(alt) | {"ffltpr.o"} | {n + ".o" for n in B.LIBC_JOBS}
 
 
 @pytest.mark.parametrize("name", list(neubind.NEUBIND))
@@ -97,6 +97,8 @@ def test_platte_carries_the_chain():
         if ziel:
             assert fs.d[ziel] == (neubind.lesen(name), 0o755), ziel
     assert "usr/include/math.h" in fs.d
+    assert "usr/include/signal.h" in fs.d and "usr/include/jobctl.h" in fs.d
+    assert fs.d["usr/bin/nroff"] == (W.nroff(), 0o755)
 
 
 def test_disketten_v7erg5_6():
@@ -105,8 +107,9 @@ def test_disketten_v7erg5_6():
     assert d5["lib/libm.a"] == _lies(libcbau.fertig_pfad("libm"))
     assert d5["lib/c1"] == _lies(libcbau.fertig_pfad("c1"))
     assert d5["lib/cpp"] == neubind.lesen("cpp")
+    assert d5["lib/signal.h"] == _lies(pfade.ort("userspace", "libc", "include", "signal.h"))
     d6 = {p: b for p, b, _m in bau_v7erg.inhalt("6", bau_v7erg.bauangaben("6"))}
-    assert sorted(d6) == sorted("bin/" + n for n in neubind.NEUBIND if n != "cpp")
+    assert sorted(d6) == sorted(["bin/nroff"] + ["bin/" + n for n in neubind.NEUBIND if n != "cpp"])
     for d in (d5, d6):
         assert sum((len(b) + 511) // 512 + 2 for b in d.values()) < 470
 

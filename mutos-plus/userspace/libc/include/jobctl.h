@@ -1,6 +1,6 @@
 /*
  * MUTOS-plus (plan 69): job control of the EM1024 kernel -- process groups, the terminal and wait3().  The ioctl codes
- * are those of kernel/h/tty.h.  Not installed yet (E3b).
+ * are those of kernel/h/tty.h.
  */
 #define	TIOCGLTC	(('t'<<8)|116)
 #define	TIOCSLTC	(('t'<<8)|117)

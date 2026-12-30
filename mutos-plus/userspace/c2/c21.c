@@ -765,21 +765,44 @@ register struct node *p;
 	return(p);
 }
 
+/* F9 (plan 71 E3b), not in c2x: its symbol table is at the limit of `as' ("symbol table overflow"); old: -DC2_UNFIXED_F9 */
+#ifndef C2X
+#ifndef C2_UNFIXED_F9
+#define F9
+#define STKGAP	512	/* left for the stack below the current frame */
+#endif
+#endif
+
 char *
 alloc(n)
 register n;
 {
 	register char *p;
+#ifdef F9
+	char top;	/* its address is (near) the stack pointer */
+#endif
 
 	n++;
 	n &= ~1;
 	if (lasta+n >= lastr) {
+#ifdef F9
+		/* Not V7: a break that wraps past 0FFFFH is not memory (the shipped sbrk() grants it) */
+		if (lastr+2000 < lastr || sbrk(2000) == -1) {
+#else
 		if (sbrk(2000) == -1) {
+#endif
 			fprintf(stderr, "C Optimizer: out of space\n");
 			exit(1);
 		}
 		lastr += 2000;
 	}
+#ifdef F9
+	/* the kernel does not keep the heap out of the stack: c2 ran on with a destroyed stack and wrote a cut file, status 0 */
+	if (lasta+n >= &top - STKGAP) {
+		fprintf(stderr, "C Optimizer: out of space\n");
+		exit(1);
+	}
+#endif
 	p = lasta;
 	lasta += n;
 	return(p);
@@ -855,6 +878,11 @@ register flt;
 			kill(i, sz);
 		else if (i+flt <= NREG && rsz[i+flt] == sz)
 			kill(i+flt, sz);
+#ifndef C2_UNFIXED_F8
+		/* plan 71 E3a: an entry of another size (ld @SP,r2 ; pushl @SP,x) was never removed, c2 looped for ever */
+		else
+			kill(i, rsz[i]);
+#endif
 	}
 	while (*s) {
 		if ((*s == '(' && (s[1] != 'F' || s[2] != 'P')) || *s++ == '@') {

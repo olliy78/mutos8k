@@ -17,6 +17,9 @@ char	modname[]	"c_";
 int	nfloat;
 
 /* Not V7: zero-initialised flags at 7B42..7B4A (names *Annahme*) */
+#ifndef C1_NO_XSECTFIX
+int	xopen	0;	/* plus: the last output was an `X' declaration, no section letter since */
+#endif
 int	yf0	0;	/* 7B42 */
 int	yf1	0;	/* 7B44 */
 int	yf2	0;	/* 7B46 */
@@ -978,6 +981,9 @@ getree()
 		break;
 
 	case CSPACE:
+#ifndef C1_NO_XSECTFIX
+		xopen = 1;
+#endif
 		t = outname(s);
 		printf("X	%.8s	", t);
 		t = geti();
@@ -1163,6 +1169,14 @@ getree()
 		break;
 
 	case LABEL:
+#ifndef C1_NO_XSECTFIX
+		/* plus (plan 71 E3a): the string file starts with a bare label.  After `int x;' (an `X name type' line, the last thing of
+		   the first file) as needs a section letter in front of it, otherwise "syntax error". */
+		if (xopen) {
+			printf("I\n");
+			xopen = 0;
+		}
+#endif
 		label(geti());
 		break;
 
@@ -1176,6 +1190,9 @@ getree()
 		break;
 
 	case RLABEL:
+#ifndef C1_NO_XSECTFIX
+		xopen = 0;
+#endif
 		t = outname(s1);
 		if (s[0]) {
 			if (yf1) {
@@ -1193,6 +1210,9 @@ getree()
 		if (endf) {
 			endf = 0;
 			printf("end %.8s\nI\n", s1);
+#ifndef C1_NO_XSECTFIX
+			xopen = 0;
+#endif
 		}
 		break;
 
@@ -1220,6 +1240,9 @@ getree()
  */
 secbss()
 {
+#ifndef C1_NO_XSECTFIX
+	xopen = 0;
+#endif
 	if (yf0)
 		printf("$DATA\n$SECTION BSS_B\nI\n");
 	else {
@@ -1231,6 +1254,9 @@ secbss()
 
 fphead()
 {
+#ifndef C1_NO_XSECTFIX
+	xopen = 0;
+#endif
 	if (yf0)
 		printf("$DATA\n$SECTION %s_d\nI\n", modname);
 	else if (yf2) {

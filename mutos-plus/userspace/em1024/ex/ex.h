@@ -59,7 +59,7 @@
 #include <ctype.h>
 #include <errno.h>
 #ifdef JOBCTL
-#include <jsignal.h>		/* plan 69: userspace/libjobs/include */
+#include <signal.h>		/* plan 69: userspace/libc/include */
 #include <jobctl.h>
 #else
 #include <signal.h>

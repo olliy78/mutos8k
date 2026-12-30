@@ -7,7 +7,7 @@
                                                       build the programs of pipeline.PROGRAMME with `cc -O -s` whose c2 is our c2;
                                                       DIR/NAME = binary; one summary line per program
   basisbau.py libc   [--arbeit DIR]                   assemble the changed userspace/libc/*.s in the guest (`as -u`), replace these members of the shipped
-                                                      libc.a -> ARBEIT/libc/libc_sbrk.a (then `bauen --libc sbrk` links against it)
+                                                      libc.a and add the job control members (LIBC_JOBS) -> ARBEIT/libc/libc_sbrk.a (then `bauen --libc sbrk` links against it)
   basisbau.py bauen ... --libc ffltpr [--c1 FILE]     plan 63 B2: libc.a with fltpr before doprnt and the ffltpr stub (ffltpr.py archiv, doc/plus/fltused.md) and, with
                                                       --c1, the c1 that emits `X fltused` -- both on the usr copy (libc.a first)
   basisbau.py liste                                   the program list and the original sizes (host + disks)
@@ -23,6 +23,7 @@ import pfade  # noqa: E402
 import argparse
 import concurrent.futures
 import hashlib
+import json
 import os
 import shutil
 import subprocess
@@ -119,17 +120,41 @@ def _gast_as():
     return gast_as
 
 
-def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
+# plan 71 E3b: with the job control members libc.a no longer fits onto the usr disk (239 KB, 4 KB free) beside c1; these
+# files are given up on the COPY, one by one and only while the `put` fails (a program that needed one would not compile)
+ENTBEHRLICH = ("lib/mcrt0.o", "include/symbol.h", "include/execargs.h", "include/ar.h", "include/a.out.h")
+
+
+def einspielen(dt, hfe, ordner):
+    """`k1520disktool put hfe ordner`, making room on the COPY of the disk when needed"""
+    for weg in (None,) + ENTBEHRLICH:
+        if weg:
+            subprocess.run([dt, "rm", hfe, weg], capture_output=True)
+        r = subprocess.run([dt, "put", hfe, ordner], capture_output=True)
+        if r.returncode != 3:       # 3 = does not fit
+            break
+    r.check_returncode()
+
+
+def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None, host=False):
     """COPY of the usr disk in ziel_hfe with lib/c2 replaced by the file c2bin (mode 0755, mtime 1987; None = shipped c2);
     libc = file that replaces lib/libc.a (mode 0644, mtime 1987), None = shipped.
-    extra = {guest path below /usr: host file} of further replaced files (mode 0755; plan 63 B2: lib/c1)."""
+    extra = {guest path below /usr: host file} of further replaced files (mode 0755; plan 63 B2: lib/c1).
+    host: the copy is only used by builds under m8krun (U.host_weg()): the files go into the list ziel_hfe + ".extra" that
+    hostbau applies to the unpacked tree -- no floppy, no lack of room, every header stays (plan 71 E3b)."""
     ga = _gast_as()
     shutil.copyfile(ga.disk(ga.PLATTEN["usr.hfe"]), ziel_hfe)
+    if os.path.exists(ziel_hfe + ".extra"):
+        os.remove(ziel_hfe + ".extra")
+    dateien = ([(C2_PFAD, c2bin, "0755")] if c2bin else []) + ([(LIBC_PFAD, libc, "0644")] if libc else []) + [(pf, q, "0755") for pf, q in (extra or {}).items()]
+    if host:
+        with open(ziel_hfe + ".extra", "w") as f:
+            json.dump([(pf, os.path.abspath(q), int(m, 8)) for pf, q, m in dateien], f)
+        return
     dt = U.emu.binary("k1520disktool")
     d = os.path.join(os.path.dirname(ziel_hfe), "c2_inst")
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(os.path.join(d, "lib"))
-    dateien = ([(C2_PFAD, c2bin, "0755")] if c2bin else []) + ([(LIBC_PFAD, libc, "0644")] if libc else []) + [(pf, q, "0755") for pf, q in (extra or {}).items()]
     for pf, q, _m in dateien:
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel_hfe, pf], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
@@ -137,7 +162,7 @@ def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
         # no program built with --libc includes math.h; ar.h (vmake, ranlib of erg.py) goes only when our c2 takes the room
         for weg in ("lib/mcrt0.o", "include/math.h") + (("include/ar.h",) if c2bin else ()):
             subprocess.run([dt, "rm", ziel_hfe, weg], capture_output=True)
-    subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
+    einspielen(dt, ziel_hfe, d)
     for pf, _q, m in dateien:
         subprocess.run([dt, "attr", ziel_hfe, pf, "--mode", m, "--mtime", MTIME_1987], check=True, capture_output=True)
     shutil.rmtree(d, ignore_errors=True)
@@ -200,12 +225,15 @@ def cmd_c2(a):
     ar = os.path.abspath(a.arbeit)
     cd = os.path.join(ar, "c2")
     os.makedirs(cd, exist_ok=True)
+    # plan 71 E3b: linked with the delivered libc.a (and compiled by its c1): the shipped libc.a drags the floating point
+    # printf (1.4 KB) into every printf user, and c2 needs that room for `encode' of as (as_code.c, "out of space")
+    import libcbau
+    libc, extra = libcbau.fertig_pfad("libc"), {"lib/c1": libcbau.fertig_pfad("c1")}
     erg = {}
     for st in range(1, int(a.stufen) + 1):
-        if st > 1:
-            usr = os.path.join(cd, "usr_stage%d.hfe" % (st - 1))
-            usr_mit_c2(usr, os.path.join(cd, "stage%d.bin" % (st - 1)))
-            umleiten(usr)
+        usr = os.path.join(cd, "usr_stage%d.hfe" % (st - 1))
+        usr_mit_c2(usr, os.path.join(cd, "stage%d.bin" % (st - 1)) if st > 1 else None, libc, extra, host=U.host_weg())
+        umleiten(usr)
         t0 = time.time()
         b, meld = pipeline_bau("c2", os.path.join(cd, "w%d" % st), variante="c2s%d" % st)
         if b is None:
@@ -225,6 +253,26 @@ def cmd_c2(a):
 LIBC_GLEITK = ("atof", "ecvt", "ffltpr", "fltpr", "frexp", "ldexp")
 
 
+# plan 71 E3b: members the shipped libc.a does not have (job control, plan 69), inserted in front of signal.o in this order
+# (one pass of ld: sigvec.o refers to signal, sigblock, sigsetm and sigstay, all of them to cerror and csv further back)
+LIBC_JOBS = ("sigvec", "setpgrp", "getpgrp", "killpg", "sigblock", "sigsetm", "sigpause", "sigstay", "wait3")
+
+
+def libc_einfuegen(archiv, objekte, vor=b"signal.o"):
+    """Archive bytes with the new members {name: object} (in this order) in front of the member `vor`; header fields (date,
+    uid, gid, mode) are those of `vor`, everything else keeps its place."""
+    import objformat as O
+    ar = O.Archiv.lesen(archiv)
+    namen = [m.name for m in ar.mitglieder]
+    doppelt = [n for n in objekte if (n + ".o").encode() in namen]
+    if doppelt or namen.count(vor) != 1:
+        raise ValueError("members %r there already or %r not found once" % (doppelt, vor))
+    i = namen.index(vor)
+    d = ar.mitglieder[i]
+    neu = [O.Mitglied((n + ".o").encode(), d.datum, d.uid, d.gid, d.mode, b, b"\0" if len(b) & 1 else b"") for n, b in objekte.items()]
+    return O.Archiv(ar.mitglieder[:i] + neu + ar.mitglieder[i:]).schreiben()
+
+
 def libc_quellen():
     """Member names (without .o) of the assembler sources mutos-plus has changed: every userspace/libc/*.s of mutos-plus that differs
     from the one of mutos8000, without the float members (LIBC_GLEITK)."""
@@ -232,7 +280,7 @@ def libc_quellen():
     orig = os.path.join(WURZEL, "mutos8000", "userspace", "libc")
     namen = []
     for f in sorted(os.listdir(plus)):
-        if not f.endswith(".s") or f[:-2] in LIBC_GLEITK:
+        if not f.endswith(".s") or f[:-2] in LIBC_GLEITK + LIBC_JOBS:
             continue
         o = os.path.join(orig, f)
         if not os.path.isfile(o) or open(o, "rb").read() != open(os.path.join(plus, f), "rb").read():
@@ -249,24 +297,36 @@ def cmd_libc(a):
     ld = os.path.join(ar, "libc")
     os.makedirs(ld, exist_ok=True)
     namen = libc_quellen()
-    quellen = {n + ".s": open(os.path.join(WURZEL, "mutos-plus", "userspace", "libc", n + ".s"), "rb").read() for n in namen}
+    plus = os.path.join(WURZEL, "mutos-plus", "userspace", "libc")
+    neue = [n for n in LIBC_JOBS if os.path.isfile(os.path.join(plus, n + ".s"))]
+    cneu = [n for n in LIBC_JOBS if n not in neue]      # C sources (sigvec.c), with the <signal.h> of include/
+    quellen = {n + ".s": open(os.path.join(plus, n + ".s"), "rb").read() for n in namen + neue}
+    quellen.update({n + ".c": open(os.path.join(plus, n + ".c"), "rb").read() for n in cneu})
+    quellen["signal.h"] = open(os.path.join(plus, "include", "signal.h"), "rb").read()
     # the same command line as wk_w8.py sbau (the shipped members were built that way)
-    bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in namen]
+    bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in namen + neue]
+    bef += ["cd /tmp;cc -c -O -I/mnt /mnt/%s.c >%s.err 2>&1;cd /mnt" % (n, n) for n in cneu]
     t0 = time.time()
-    r = U.befehle_lauf(os.path.join(ld, "gast"), quellen, bef, [n + e for n in namen for e in (".o", ".err")], frist=40_000_000_000)
+    r = U.befehle_lauf(os.path.join(ld, "gast"), quellen, bef, [n + e for n in namen + neue + cneu for e in (".o", ".err")], frist=40_000_000_000)
     ship = U.libc_archiv(ld)
     neu = ship
-    for n in namen:
+    objekte = {}
+    for n in namen + neue + cneu:
         obj, err = r.get(n + ".o"), (r.get(n + ".err") or b"").decode("latin-1").strip()
         if not obj or err:
             print("libc: %s.s: no object from the guest as: %s" % (n, err[:300]))
             return 1
         open(os.path.join(ld, n + ".o"), "wb").write(obj)
-        neu = libc_ersetzen(neu, (n + ".o").encode(), obj)
+        if n in LIBC_JOBS:
+            objekte[n] = obj
+        else:
+            neu = libc_ersetzen(neu, (n + ".o").encode(), obj)
+    neu = libc_einfuegen(neu, {n: objekte[n] for n in LIBC_JOBS})
     open(os.path.join(ld, "libc_ship.a"), "wb").write(ship)
     open(os.path.join(ld, "libc_sbrk.a"), "wb").write(neu)
-    print("libc: %d members assembled (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s" % (
-        len(namen), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ship, neu)) or "none"))
+    ohne = libc_einfuegen(ship, {n: objekte[n] for n in LIBC_JOBS})
+    print("libc: %d members assembled, %d added (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s" % (
+        len(namen), len(LIBC_JOBS), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ohne, neu)) or "none"))
     return 0
 
 
@@ -314,7 +374,7 @@ def cmd_bauen(a):
         extra["lib/c1"] = os.path.abspath(a.c1)
     if a.c2 != "-":
         usr = os.path.join(ar, "usr_o.hfe")
-        usr_mit_c2(usr, c2, libc, extra)
+        usr_mit_c2(usr, c2, libc, extra, host=U.host_weg())
         umleiten(usr)
     elif libc:
         print("--libc sbrk needs our c2 run (--c2 not `-`)")
