@@ -727,10 +727,10 @@ def test_em1024_f8lage_eigene_lage(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em256")
     assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=40" and gastbau.F8_EINTRAG["em256"] == 46
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
-    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=10"
+    assert gastbau.variante_schalter("f8lage")["daten"][0] == "KREG_PAD=1820"
     assert gastbau.variante_schalter("pad256") == gastbau.VARIANTEN["pad256"]
     mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
-    assert "-DKREG_PAD=10 " in gastbau.variante_anwenden(mk, "f8lage")
+    assert "-DKREG_PAD=1820 " in gastbau.variante_anwenden(mk, "f8lage")
     bss = seg0karte.bss_s_fuer(seg0karte.schalter(), ziel="em1024")
     inode = dict((n, a) for n, a, _ in seg0karte.unten("em1024"))["_inode"]
     # plan 68 M7c (measured, build log of --var f8lage: text+data B706H with pad 768, so B406H without): pad 1584 -> BA36H, both in chain 18.
@@ -739,8 +739,9 @@ def test_em1024_f8lage_eigene_lage(monkeypatch):
     # Plan 69 J1: C76AH without padding, `_file` left bss.s, so f8lage moves `runout` in front of `_cf_a464`: pad 525 -> C977H
     # Plan 69 J4: D11AH without padding, pad 94 -> D178H
     # Merge of plan 69 and plan 71 C7b: text+data D16EH without padding (host build), pad 10 -> D178H.
+    # Plan 71 C7b (floor gives way, kcfloor): D25CH without padding; next window (+800H), pad 1820 -> D978H (build of --var f8lage: D97CH).
     spaeter = gastbau.f8_runout_spaeter(bss.encode("ascii")).decode("ascii")
-    assert gastbau.lage_kollision(0xD16E + 10, spaeter, 34, inode) == (18, 18)
+    assert gastbau.lage_kollision(0xD25C + 1820, spaeter, 34, inode) == (18, 18)
     a, b = gastbau.lage_kollision(0x8F38 + 800, bss, 34, inode)
     assert b == 18 and a != b                     # the pad of plan 61 (800) misses with this layout
     a, b = gastbau.lage_kollision(0x8F38, bss, 34, inode)

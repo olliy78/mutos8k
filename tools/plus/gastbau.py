@@ -126,8 +126,9 @@ VARIANTEN = {
 # Plan 69 J1: text+data C76AH without padding (host build), `_file` left bss.s (`runout` now in front of `_cf_a464`); chain 18 for pad 510..541.
 # Plan 69 J4: text+data D11AH without padding (host build); chain 18 for pad 78..109.
 # Merge of plan 69 and plan 71 C7b: text+data D16EH without padding (host build), pad 10 -> D178H.
+# Plan 71 C7b (floor gives way): text+data D25CH without padding, the window D168H..D187H is below; next one (+800H), pad 1820 -> D978H.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=10", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1820", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -236,10 +237,14 @@ QUELL_VARIANTEN = {
     # plan 71 C7, controls of the dynamic cache: the region gives no pages back (kcshrk); a split leaves the old entry
     # (kcsplit); every set is filled whatever the hit rate (kcrule); new memory of a process is not cleared (kcnoclr)
     # C7b: processes take the whole region (kcmin); the shrink that reaches the floor loses one click of memory (kclost);
-    # the floor does not give way to a large text (kcfirm)
+    # the floor never gives way (kcfirm),
+    # holds with swap full (kcswfr), is not lifted by a stuck sched() (kcnolift), both (kcbare)
     "kcmin": ("param.h", "#define\tKCMIN\t28", "#define\tKCMIN\t0"),
     "kclost": ("rk.c", "\tmfree(coremap, kccf.kc_low - c, c);", "\tmfree(coremap, kccf.kc_low - c - (kccf.kc_npage == KCMIN), c);"),
-    "kcfirm": ("rk.c", "#ifndef KREGV_FL\n", "#define KREGV_FL\n#ifndef KREGV_FL\n"),
+    "kcfirm": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_FL\n#define KREGV_SW\n#define KREGV_LF\n#ifndef KREGV_SW\n"),
+    "kcswfr": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_SW\n#ifndef KREGV_SW\n"),
+    "kcnolift": ("rk.c", "#ifndef KREGV_LF\n", "#define KREGV_LF\n#ifndef KREGV_LF\n"),
+    "kcbare": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_SW\n#define KREGV_LF\n#ifndef KREGV_SW\n"),
     "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0 ||", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0 ||"),
     "kcsplit": ("rk.c", "#ifndef KREGV_SP\n", "#define KREGV_SP\n#ifndef KREGV_SP\n"),
     "kcrule": ("rk.c", "#ifndef KREGV_NB\n", "#define KREGV_NB\n#ifndef KREGV_NB\n"),
