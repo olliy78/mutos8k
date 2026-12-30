@@ -1,0 +1,3 @@
+Expected output = the V7 (or generated) sources of this folder compiled with gcc on the host and run on the same input,
+i.e. independent of the MUTOS compiler and libc (tbl: the same file name "in"; prep: its quirks, a second-to-last apostrophe
+is dropped instead of a trailing one, follow from prep2.c/prep0.c).

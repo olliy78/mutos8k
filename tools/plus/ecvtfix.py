@@ -264,7 +264,7 @@ def cmd_bauen(a):
         quellen[n + ".c"] = open(os.path.join(LIBC_DIR, n + ".c"), "rb").read()
         bef.append("cc -c %s.c >/tmp/%s.err 2>&1; cat %s.o >/tmp/%s.o" % (n, n, n, n))
         rueck += [n + ".err", n + ".o"]
-    r = F.gast(os.path.join(arbeit, "gast"), quellen, bef, rueck, c1=F.C1_FLTUSED, libc=F.LIBC_FFLTPR, frist=1_000_000_000)
+    r = F.bauen(os.path.join(arbeit, "gast"), quellen, bef, rueck, c1=F.C1_FLTUSED, libc=F.LIBC_FFLTPR, frist=1_000_000_000)
     fehl = [n for n in rueck if n.endswith(".err") and (r.get(n) or b"").strip()]
     for n in fehl:
         print("%s: %s" % (n, r[n].decode("latin-1").strip()[:300]))
@@ -272,7 +272,7 @@ def cmd_bauen(a):
     if fehl or not all(objs.values()):
         print("ecvtfix: build failed")
         return 1
-    neu = L.libc_ersetzen(open(LIBC_U6, "rb").read(), objs)
+    neu = L.libc_ersetzen(open(LIBC_U6, "rb").read(), {n: L.ohne_fltused(b) for n, b in objs.items()})
     open(os.path.join(arbeit, "libc_ecvt.a"), "wb").write(neu)
     print("libc_ecvt.a %d B; %s" % (len(neu), ", ".join("%s %d B" % (k, len(v)) for k, v in sorted(objs.items()))))
     return 0

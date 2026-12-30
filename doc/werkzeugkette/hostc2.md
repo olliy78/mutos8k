@@ -95,6 +95,11 @@ python3 -I tools/userspace/hostc2.py korpus [--sichern]
   muessen wie oben bleiben; `tests/test_hostc2.py` prueft das an einer Stichprobe und am ganzen Korpus.
 * Neue Gastmessungen (`c2gegen.py lauf ...`) in den Korpus: `hostc2.py korpus --sichern`, Zahlen im Test (`71`, `69`) anpassen.
 
+## Die ganze Kette auf dem Host
+
+`tools/userspace/hostcc.py` fuehrt `cpp`, `c0`, `c1`, `c2`, `as`, `ld` ueber `m8krun` (`tools/m8krun/README.md`) auf dem Host aus;
+`tools/plus/c1vergleich.py` vergleicht zwei `c1` ueber alle plus-C-Quellen.
+
 ## Grenzen
 * Nur c2.  c0/c1 laufen weiter im Gast; die c1-Ausgabe fuer neue Quellformen braucht einen Gastlauf (`snip --noopt`).
 * Abhaengigkeit von Haldenresten (F6) und unbekannte 16/32-bit-Effekte: siehe die zwei bekannten Paare.  Ein Host-Ergebnis, das an einem

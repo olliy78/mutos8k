@@ -1,0 +1,11 @@
+zero 1
+sbrk 1 1000
+cleared 1000
+again 1 0
+pages 243 e12
+brk -1 e12
+deep 20
+deeper 60
+200 st 0
+ st 2000
+ st 213

@@ -1,0 +1,14 @@
+{
+ "header": [
+  "utmp.h",
+  "sys/timeb.h"
+ ],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/ac.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "mkdir"
+ ],
+ "hdtest": true
+}

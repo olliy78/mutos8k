@@ -1,0 +1,14 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "quelle": "original/unix-v7/usr/src/cmd/cron.c",
+ "werkzeuge": [
+  "echo",
+  "sed",
+  "sleep",
+  "cp",
+  "chmod",
+  "mkdir"
+ ],
+ "hdtest": true
+}

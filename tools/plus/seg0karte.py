@@ -28,7 +28,8 @@ U_ADRESSE = 0xFC00        # live u (outside of the block)
 TABELLE_ENDE = 0xEC00     # end of the 128 byte table of M8KBOOT
 ZIELE = ("em256", "em1024")   # plan 61 T4: one kernel per target, the second with -DEM1024
 UNTEN_VON = 0x0400        # plan 61 T5, EM1024: start of the tables below the end of the text
-UNTEN = ("_buffers", "_buf", "_inode")       # they are cleared by mapinit, their addresses are in abs.s
+# plan 71 C4: behind the inodes also proc, coremap and swapmap (the space up to the end of the text was free)
+UNTEN = ("_buffers", "_buf", "_inode", "_proc", "_coremap", "_swapmap", "_mount")       # cleared by mapinit, addresses in abs.s
 KEIN_OBJEKT = ("_u", "_uslot") + UNTEN    # symbols of abs.s that are no objects of the fixed block
 def abs_symbole(abs_s):
     """`$ABS %ADDR` + `G` + `_name L` triples of abs.s -> {name: address}."""
@@ -157,7 +158,7 @@ def abs_s_erzeugen(c, vorlage=None, basis=None, ziel="em256"):
 
 
 # bytes per entry of the tables of param.h, measured in bss.s of the EM256 (bss_s_fuer checks them)
-EINTRAG = {"_buf": 24, "_buffers": 512, "_inode": 74, "_file": 8, "_proc": 28, "_map": 4}
+EINTRAG = {"_buf": 24, "_buffers": 512, "_inode": 74, "_file": 8, "_proc": 28, "_map": 4, "_mount": 6}
 
 
 def _zeile(name, n):
@@ -173,7 +174,25 @@ def unten(ziel="em256", param_h=None):
         g = EINTRAG[name] * param(zahl, ziel, param_h=param_h)
         res.append((name, pos, g))
         pos += g
+    # struct proc of the EM1024 kernel carries the two pieces (h/proc.h, 8 bytes more); the maps have an end entry
+    for name, g in (("_proc", (EINTRAG["_proc"] + 8) * param("NPROC", ziel, param_h=param_h)),
+                    ("_coremap", EINTRAG["_map"] * (param("CMAPSIZ", ziel, param_h=param_h) + 1)),
+                    ("_swapmap", EINTRAG["_map"] * (param("SMAPSIZ", ziel, param_h=param_h) + 1)),
+                    ("_mount", EINTRAG["_mount"] * param("NMOUNT", ziel, param_h=param_h))):
+        res.append((name, pos, g))
+        pos += g
     return res
+
+
+def uclick0(text):
+    """EM1024: click of the u page of process 0, behind the `text` bytes of kernel text in block 1 (param.h UCLICK0)."""
+    return param("TEXTCL", "em1024") + ((text + 0x0FFF) >> 12) * param("PGCL", "em1024")
+
+
+def block1_pruefen(text):
+    """EM1024 (plan 71 C4): kernel text and the u page of process 0 must fit into the 64 KB of block 1."""
+    if uclick0(text) + param("PGCL", "em1024") > 2 * param("TEXTCL", "em1024"):
+        raise ValueError("kernel text %04X and the u page of process 0 do not fit into block 1 (64 KB)" % text)
 
 
 def unten_pruefen(abs_s, text, ziel="em256"):
@@ -184,6 +203,7 @@ def unten_pruefen(abs_s, text, ziel="em256"):
         if any(n in sym for n in UNTEN):
             raise ValueError("abs.s of the EM256 has tables below the text")
         return
+    block1_pruefen(text)
     for n, a, _ in tab:
         if sym.get(n) != a:
             raise ValueError("%s is not at %04X in abs.s" % (n, a))
@@ -194,7 +214,7 @@ def unten_pruefen(abs_s, text, ziel="em256"):
 
 def bss_s_fuer(c, vorlage=None, ziel="em256"):
     """bss.s for the switches c (`_ttyt` is 60 bytes per line) and the target: the EM1024 has the tables of unten() in abs.s
-    instead, and larger file, proc, coremap and swapmap."""
+    instead, and a larger file table."""
     t = vorlage if vorlage is not None else open(BSS_S).read()
     t = re.sub(r"(G\t_ttyt\tA\[%)[0-9A-F]+( B\])", lambda m: "%s%X%s" % (m.group(1), 60 * c["ntty"], m.group(2)), t)
     if ziel == "em256":
@@ -203,8 +223,7 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
     alt = sum(int(x, 16) for x in re.findall(r"\[%([0-9A-F]+) B\]", proc.group(0))) if proc else 0
     if alt != EINTRAG["_proc"] * param("NPROC", "em256"):
         raise ValueError("proc table of bss.s not found")
-    # plan 68 M2: struct proc of the EM1024 kernel carries the two pieces (h/proc.h)
-    t = t[:proc.start()] + _zeile("_proc", (EINTRAG["_proc"] + (8 if ziel == "em1024" else 0)) * param("NPROC", ziel)) + t[proc.end():]
+    t = t[:proc.start()] + t[proc.end():]       # in abs.s
     weg = {"_buf": ("_buf",), "_inode": ("_inode",), "_buffers": ("_buffers", "LB1E0", "LB7FE")}
     for name, marken in weg.items():
         summe = 0
@@ -215,14 +234,13 @@ def bss_s_fuer(c, vorlage=None, ziel="em256"):
         zahl = "NINODE" if name == "_inode" else "NBUF"
         if summe != EINTRAG[name] * param(zahl, "em256"):
             raise ValueError("%s of bss.s has an unexpected size %d" % (name, summe))
-    nmap = param("NPROC", ziel) // 2 + 1          # MAPSIZ + 1 entries
-    ncmap, nsmap = nmap, nmap
-    if ziel == "em1024":                          # plan 68 M2: CMAPSIZ / SMAPSIZ entries and the end entry
-        ncmap, nsmap = param("CMAPSIZ", ziel) + 1, param("SMAPSIZ", ziel) + 1
-    for name, n in (("_file", EINTRAG["_file"] * param("NFILE", ziel)), ("_coremap", EINTRAG["_map"] * ncmap), ("_swapmap", EINTRAG["_map"] * nsmap)):
-        t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, _zeile(name, n), t)
+    for name in ("_coremap", "_swapmap", "_mount"):          # in abs.s
+        t, k = re.subn(r"(?m)^G\t%s\tA\[%%[0-9A-F]+ B\]\n" % name, "", t)
         if k != 1:
             raise ValueError("%s not once in bss.s" % name)
+    t, k = re.subn(r"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\n", _zeile("_file", EINTRAG["_file"] * param("NFILE", ziel)), t)
+    if k != 1:
+        raise ValueError("_file not once in bss.s")
     if ziel == "em1024":                          # plan 68 M3: the text table (struct text, 12 bytes)
         t, k = re.subn(r"(?m)^(G\t_cf_a464\tA\[%[0-9A-F]+ B\]\n)", lambda m: m.group(1) + _zeile("_text", 12 * param("NTEXT", ziel)), t)
         if k != 1:

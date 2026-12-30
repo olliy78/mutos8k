@@ -628,7 +628,7 @@ nicht beschreibbar, nach `unlink` Muster-Datei von 20 Bloecken, zweite Fuellung 
 **`mount` (`kmount`, als Kopie /tmp/kmount):** Zeilen `busy_cwd`/`busy_open` (`EBUSY` 16), `busy_root_dev`/`busy_root_mount` (`EBUSY`), `umount_twice` `EINVAL`, Zeichengeraet `ENXIO` (6, nicht `ENOTBLK`:
 `getmdev` setzt zuletzt `ENXIO`, weil die Hauptnummer 13 ueber `nblkdev` liegt), `mount_noent_*` `ENOENT`, `mount_unit7` (`mknod` Einheit 7) `ENXIO`, `mount_point_busy`, `mount_twice` `EBUSY`,
 8 Zyklen umount/mount.  **V7 hat in `sys3.c` keinen `suser()`-Test** (mount/umount nur ueber den Dateimodus der Befehle geschuetzt): ein Benutzer (`setuid(1000)`) kann umounten und mounten
-(`user_umount`, `user_mount` = 0); gemessen, kein Fehler dieses Satzes.  **NMOUNT (5) laesst sich nicht ausschoepfen:** vier Einheiten, jede nur einmal mountbar (zweites Mal `EBUSY`), die Tabelle
+(`user_umount`, `user_mount` = 0); gemessen, kein Fehler dieses Satzes.  (NMOUNT seit Plan 71 C6: 10; MAXUPRC = NPROC.)  **NMOUNT (5) laesst sich nicht ausschoepfen:** vier Einheiten, jede nur einmal mountbar (zweites Mal `EBUSY`), die Tabelle
 (Wurzel, /usr, /tmp, /mnt) ist nie voll; geprueft wird nur die Rueckgabe des Platzes (8 Zyklen > NMOUNT).
 **`mntf7`:** Wechsel nach m1 ohne Entleeren des Cache (`roh`), lesen, eine Datei schreiben, die zwei grossen Dateien auf m1 vergleichen (`cmp`).  **F7 war mit diesem Aufbau am Originalkernel nicht sichtbar**
 (Listing und Inhalt richtig, `big_equal`): die Zeile haelt den heutigen Stand fest (Original und Plus gleich).  Eine Abweichung des Originals (alter Superblock) zeigte nur ein Aufbau mit Mount
@@ -920,3 +920,33 @@ Alle Lagevarianten `pad2 pad16 pad64 pad256` und die Selbstbauten bytegleich in 
 * **`f8lage` (EM1024):** Fuellung 1584 statt 768, sonst liegen `runout` und der Pipe-Kanal in verschiedenen Ketten.
 * **`b6` in `pad2` und `pad16` (EM256):** die Uhrzeit wich reproduzierbar um 1 s ab.  Diese Kernel sind schon beim Anmelden 0,3 s spaeter, der Abstand waechst nicht;
   `date` fiel ueber die Sekundengrenze.  Die letzte Sekundenziffer wird nicht mehr verglichen.
+
+## EM1024 mit 4 MB (Plan 71 C4, 2026-12-28)
+
+`--em em1024+mapper+4m` vergleicht zuerst mit `tests/kregress/soll/em1024-4m` (nur die `mem`-Zeile weicht ab).  `umem`, `sleep`, `ptrace`, `phys` und als Folge `kh_mm` brauchen Speicherdruck und
+weichen auf 4 MB ab; dafuer den Kernel mit `gastbau.py --var hochmem` bauen (nur die oberen 228 Seiten): Jobs `um` und `mm` damit ohne Abweichung.  Die LAST-Jobs laufen fest auf der 1-MB-Karte.
+
+## EM1024 mit Plattencache (Plan 71 C5, 2026-12-28)
+
+Ab `plus-m11-em1024`: `mem = 815104` (1 MB), `2039808` (4 MB).  `swap` hat auf 1 MB 12 statt 14 Kinder (die Last richtet sich nach dem freien Speicher); eigene 4-MB-Sollwerte auch fuer `b6`, `b9`, `swap`.
+
+## LAST: Auswahl statt aller Programme (Projektinhaber, 2026-12-30)
+
+Seit Plan 71 E1 und E2 hat `userspace/ergaenzung` 102 Programme (vorher rund 60); `ergA` und `ergB` erreichten in 5 400 s nur 77 davon und wurden abgebrochen.
+Stufe 3 prueft den Kernel, nicht die Programme: jetzt 20 Programme, die verschiedene Teile des Kernels benutzen (`kregress_katalog.ERG_AUSWAHL`, dort steht je Programm der Grund).
+Reine Textfilter, Spiele und Rechenprogramme entfallen.  **Alle Programme** laufen weiter mit `tests/test_erg.py` (Gast), wenn sich ein Programm, die libc oder der Compiler aendert;
+mit einem bestimmten Kernel: `kregress_last.py erg --kernel DATEI --arbeit DIR` ohne Namen.
+`phys` begrenzt die Last seit demselben Tag auf 40 Prozesse (mit 4 MB forderte sie 61 bei `NPROC` 50, und der Test wartete endlos).
+
+## Abnahme von `plus-p10` und `plus-m13-em1024` (Plan 71 C8, 2026-12-30, *gemessen*)
+
+| Pruefung | `plus-p10` (EM256, `f3f72a7c...`) | `plus-m13-em1024` (`eb525a16...`) |
+|---|---|---|
+| Stufe 3, Kandidat | 110 Tests gleich; `t3` und `xcc` einzeln wiederholt (Rechner ueberlastet, Bauartefakte fehlten) | 108 von 110 gleich, dazu die Programme (`ergA`/`ergB`) einzeln |
+| Programme (LAST) | alle 102 | die 20 der Auswahl; `kstat` mit ergaenztem Muster (Zeilen des Plattencaches) |
+| Selbstbau, Host-Bau, Diskettenbau | bytegleich | bytegleich; baut auch `plus-p10` bytegleich |
+| `pad2` `pad16` `pad64` `pad256` | je 44 Tests, 0 Abweichungen | je 44 Tests, 0 Abweichungen |
+| Kontrolle `f8lage` | rot (`la_swap`) | rot (`la_swap`, dazu `pf`, `proc`, `fork`: die umgebaute Kontrolle haengt frueher) |
+| Stufe 2 mit 4 MB | - | `umem`, `sleep`, `ptrace` nur mit `hochmem` gleich, `b6` (Uhrzeit) einige Sekunden spaeter, sonst gleich |
+
+Emulator (Zweig `plan71-em4mb`): Regression 5 251 Faelle gruen (ein Fall nach Zeitablauf unter Last wiederholt), Diskettentests 101 gruen; P8000/WEGA, Formatmatrix und Windows-Bau nicht gelaufen.

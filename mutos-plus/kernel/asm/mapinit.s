@@ -16,12 +16,13 @@ constant
 	LV	:= lval
 	L	:= label
 ! Plan 61: linked into the EM1024 kernel only (gastbau.py --ziel em1024); first call of main().  Copies the kernel text to !
-! segment 15, fills mapper context 0, switches MAPEN and PROTEN on and then CLEARS the old text in segment 0 (0400h..etext): the !
+! physical block 1 (plan 71 C4; before MAPEN that is logical segment 1), fills mapper context 0, switches MAPEN and PROTEN on and then CLEARS the old text in segment 0 (0400h..etext): the !
 ! tables below the end of the text (buffers, buffer headers, inodes; abs.s) start as zero like the BSS.  Nothing may use them !
 ! before.  Every start does all of this, a warm start too (the mapper keeps its contents over a reset).  Stops with a message !
 ! without an EM1024 with mapper.  The probe variants mapprobe/mapbad of gastbau.py fill a trap pattern instead of zeros. !
-! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in segment 15 (V); data entries 0..E of segment 0 = !
-! segment 0 1:1 (V W); data entry F = u page of process 0 (segment 14, page 0, V W); ALL OTHER entries invalid.  Segment 1 !
+! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in block 1, pages 10h.. (V); data entries 0..E of !
+! segment 0 = segment 0 1:1 (V W); data entry F = u page of process 0 (the page of block 1 behind the text, param.h UCLICK0; !
+! the build checks that text and this page fit into 64 KB), V W; ALL OTHER entries invalid.  Segment 1 !
 ! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page D !
 ! of segment 0 (data) is the window of uwin.  Needs a SEGSEL that maps the data cycles of the system too (plan 68 M0); !
 ! mapinit stops with a message when it does not. !
@@ -40,6 +41,8 @@ G
 _memwin	L
 G
 _mload	L
+G
+_mfind	L
 G
 _segtrap	L
 G
@@ -104,10 +107,10 @@ miok:
 	ldctl	r10,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-! copy the text; the rest of the last page in segment 15 gets the trap pattern, nothing may be fetched from there !
+! copy the text to block 1; the rest of the last page there gets the trap pattern, nothing may be fetched from there !
 	ld	r4,#%0000
 	ld	r5,#%0000
-	ld	r6,#%0F00
+	ld	r6,#%0100		! text: block 1 !
 	ld	r7,#%0000
 	ld	r2,r12
 	ldir	@r6,@r4,r2
@@ -136,18 +139,21 @@ mipage:
 	inc	r6,#3
 	cp	r1,#%000F
 	jr	ne,mitext
-! (D,0,F): u page of process 0 !
-	ld	r6,#%E003
+! (D,0,F): u page of process 0, page 10h + r9 !
+	ld	r6,r9
+	add	r6,#%0010
+	sll	r6,#8
+	inc	r6,#3
 mitext:
 	cp	r1,r9
 	jr	uge,miput
 	ld	r7,r1
-	add	r7,#%00F0
+	add	r7,#%0010		! text: page of block 1 !
 	sll	r7,#8
 	inc	r7,#1
 	jr	miput
 miuser:
-! segments 1..14 stay invalid until mresume !
+! segments 1..15 stay invalid until mresume !
 miput:
 	ld	r3,r1
 	sll	r3,#12
@@ -161,15 +167,16 @@ miput:
 	inc	r0,#1
 	cp	r0,#%0010
 	jr	ne,miseg
-! the stack of this start moves to the u page of process 0 (segment 14, page 0): copy page F, nothing is pushed from here !
+! the stack of this start moves to the u page of process 0 (behind the text in block 1): copy page F, nothing is pushed from here !
 ! to the end of MAPEN !
 	ld	r4,#%0000
 	ld	r5,#%F000
-	ld	r6,#%0E00
-	ld	r7,#%0000
+	ld	r6,#%0100		! stack: block 1, page r9 !
+	ld	r7,r9
+	sll	r7,#12
 	ld	r2,#%0800
 	ldir	@r6,@r4,r2
-! MAPEN and PROTEN: the next instruction already comes from segment 15 !
+! MAPEN and PROTEN: the next instruction already comes from block 1 !
 	ld	r0,#%0050
 	WV	%3B07;WV %0000
 ! does SEGSEL map the data cycles of the system?  Segment 3 = page D of segment 0: a write there must show at 0D000H !
@@ -237,12 +244,12 @@ _mresume:
 	call	_spl7
 	inc	r15,#2
 	popl	rr8,@r15
-	ldctl	r0,fcw
-	ld	r1,#%C000
-	ldctl	fcw,r1
 	ld	r1,r8
-	sll	r1,#4
+	call	pgword
 	inc	r1,#3
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
 	ld	r2,#%4000
 	ld	r3,#%F000
 	ld	@r2,r1
@@ -298,6 +305,15 @@ mltext:
 	add	r3,#%1000
 	djnz	r1,mltext
 	ldctl	fcw,r0
+	ret
+! plan 71 C4: r1 = click (256 bytes; bits 0..3 do not matter) -> the mapper word of its page without protection bits: page !
+! bits 0..7 in the frame byte, bits 8 and 9 in bits 3 and 4 of the protection byte (param.h MAPW).  The only place in !
+! assembler that puts a page into such a word.  Changes r1 and flags only.  Nonsegmented mode only (call). !
+pgword:
+	rl	r1,#2
+	rl	r1,#2
+	andb	rl1,#%03
+	sllb	rl1,#3
 	ret
 end _mload
 ! ------------------------------------------------------------------------------------------------------------------ !
@@ -365,7 +381,7 @@ _ovfast:
 	ld	r1,r0
 	add	r1,r1
 	ld	r2,%F040(r1)
-	testb	rl2
+	test	r2
 	jr	ne,ovhave
 	test	r0
 	jr	ne,ovrest
@@ -376,9 +392,9 @@ ovhave:
 	add	r3,r3
 	ld	r3,%F040(r3)
 	ld	r4,r2
-	and	r4,#%00FF		! r4 = pages of the new overlay !
+	and	r4,#%000F		! r4 = pages of the new overlay !
 	ld	r5,r3
-	and	r5,#%00FF
+	and	r5,#%000F
 	sub	r5,r4			! r5 = pages of the old one behind them !
 	jr	ge,ovcnt
 	clr	r5
@@ -386,7 +402,8 @@ ovcnt:
 	ldb	%FC15,rl0
 	ld	r0,r1			! the result: the old number !
 	ld	r1,r2
-	ldb	rl1,#%01		! r1 = mapper word of the first new page: valid, read only !
+	call	pgword
+	incb	rl1,#1			! r1 = mapper word of the first new page: valid, read only !
 	ld	r7,%F060
 	ld	r3,%F062
 	ld	r2,#%C000
@@ -401,7 +418,10 @@ ovnew:
 	ld	@r2,r1
 	inc	r7,#2
 	add	r3,#%1000
-	incb	rh1,#1
+	addb	rh1,#1			! the next page; the carry into the page bits 8, 9 !
+	jr	uge,ovnc
+	addb	rl1,#%08
+ovnc:
 	djnz	r4,ovnew
 ovzero:
 	test	r5
@@ -431,22 +451,22 @@ E
 _mcopyse:
 	ld	r4,%0002(r15)
 	ld	r6,%0004(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
+	ld	r5,r1
+	ld	r1,r6
+	call	pgword
+	inc	r1,#3
+	ld	r7,r1
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r4
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4300
 	clr	r3
-	ld	@r2,r1
-	ld	r1,r6
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
+	ld	@r2,r5
 	ld	r2,#%4400
-	ld	@r2,r1
+	ld	@r2,r7
 	ld	r5,r4
 	and	r5,#%000F
 	sll	r5,#8
@@ -470,13 +490,12 @@ G	_mclrseg	PR
 E
 _mclrseg:
 	ld	r6,%0002(r15)
+	ld	r1,r6
+	call	pgword
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r6
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4400
 	clr	r3
 	ld	@r2,r1
@@ -499,7 +518,8 @@ G	_uwin	PR
 E
 _uwin:
 	ld	r1,%0002(r15)
-	sll	r1,#8
+	sll	r1,#4
+	call	pgword
 	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
@@ -517,13 +537,12 @@ E
 _mpeek:
 	ld	r4,%0002(r15)
 	ld	r5,%0004(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r4
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4300
 	clr	r3
 	ld	@r2,r1
@@ -544,13 +563,12 @@ _mpoke:
 	ld	r4,%0002(r15)
 	ld	r5,%0004(r15)
 	ld	r6,%0006(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
 	ldctl	r0,fcw
 	ld	r3,#%C000
 	ldctl	fcw,r3
-	ld	r1,r4
-	and	r1,#%FFF0
-	sll	r1,#4
-	inc	r1,#3
 	ld	r2,#%4300
 	clr	r3
 	ld	@r2,r1
@@ -563,6 +581,54 @@ _mpoke:
 	ldctl	fcw,r0
 	ret
 end _mpoke
+! mfind(click, off, a, b, d): 8 words at byte off (even) of the 256 bytes at click (physical), through the window segment 3: !
+! the first i (0..7) where word i is a and the word d bytes behind it is b, -1: none (disk cache, rk.c) !
+G	_mfind	PR
+E
+_mfind:
+	ld	r4,%0002(r15)
+	ld	r5,%0004(r15)
+	ld	r6,%0006(r15)
+	ld	r7,%0008(r15)
+	ld	r1,r4
+	call	pgword
+	inc	r1,#3
+	and	r4,#%000F
+	sll	r4,#8
+	add	r5,r4
+	ld	r4,%000A(r15)
+	ldctl	r0,fcw
+	ld	r3,#%C000
+	ldctl	fcw,r3
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,r1
+	ld	r2,#%0300
+	ld	r3,r5
+	ld	r1,#8
+mfloop:
+	cp	r6,@r2
+	jr	ne,mfnext
+	add	r3,r4
+	cp	r7,@r2
+	jr	eq,mfhit
+	sub	r3,r4
+mfnext:
+	inc	r3,#2
+	djnz	r1,mfloop
+	ld	r1,#%FFFF
+	jr	mfend
+mfhit:
+	neg	r1
+	add	r1,#8
+mfend:
+	ld	r2,#%4300
+	clr	r3
+	ld	@r2,#%0000
+	ldctl	fcw,r0
+	ld	r2,r1
+	ret
+end _mfind
 ! memwin(entry): data entry of page 0 of segment 3 (0 = closed), the window of /dev/mem !
 G	_memwin	PR
 E

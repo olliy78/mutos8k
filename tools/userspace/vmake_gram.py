@@ -24,9 +24,9 @@ KOPF = ("/* gram.c: GENERATED from gram.y (V7 make) by the MUTOS V7-yacc (usersp
 
 
 def main():
+    U.HOST_ERZWUNGEN = "--host" in sys.argv[1:]      # plan 72 H3
     try:
         U.pruefe()
-        import gast_as
         import erg
         yb = erg.bereitstellen("yacc")      # checked-in build fertig/yacc.bin when current, else guest build
         q = {"bin/yacc": open(yb, "rb").read(),
@@ -34,7 +34,7 @@ def main():
              "gram.y": open(pfade.ort("userspace", "ergaenzung", "vmake", "gram.y"), "rb").read(),
              "defs": open(pfade.ort("userspace", "ergaenzung", "vmake", "defs"), "rb").read()}
         befehle = ["cat /v7/gram.y >/tmp/gram.y;cd /tmp;PATH=/v7/bin:/bin:/usr/bin yacc gram.y >/tmp/yacc.err 2>&1;cd /v7"]
-        r = gast_as.gast_befehle(pfade.ort("userspace", "ergaenzung", "vmake", "work", "gram"), q, befehle, ["y.tab.c", "yacc.err"],
+        r = U.befehle_lauf(pfade.ort("userspace", "ergaenzung", "vmake", "work", "gram"), q, befehle, ["y.tab.c", "yacc.err"],
                                  frist=3_000_000_000, ausgabe={}, ausfuehrbar=("bin/yacc",), mnt="/v7")
         err = (r.get("yacc.err") or b"").decode("latin-1")
         print("yacc messages: %r" % err)

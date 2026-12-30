@@ -30,6 +30,8 @@ INITSP	EQU	SEG4_BASE
 STKBOT	EQU	0C600H	; plan 65 L4: the two receive rings lie below (stack depth measured 58 B in operation, 694 B stay)
 ; plan 61 M2: mc_nseg of the configuration table of M8KBOOT (kernel/h/m8kc.h, table at EB80H, +28H); EM address in segment 0
 MC_NSEG	EQU	0EBA8H
+; plan 71 C3: mc_nmb, +2AH: size of the card in MB (1 or 4), 0 on an EM256
+MC_NMB	EQU	0EBAAH
 ; CP/A interrupt vector table (register I = F7H, checked at the start): vector slot address = INTVEC + vector byte
 INTVEC	EQU	0F700H
 ; Copy of the 14-byte request message in the data segment: +0 class, +1 unit
@@ -151,9 +153,8 @@ MEL_DATEN:
 	CALL EM_PARAMETER
 	EX DE,HL
 	CALL EM_BUS
-	LDIR
-	LD A,2CH
-	OUT (0A9H),A
+	CALL EM_KOPIE		; LDIR, latch 0, bus free (plan 71 C3)
+	DB 00H,00H,00H		; the addresses behind do not move
 ; Ergebnis in die Nachricht im EM: +3 Status, +8/9 uebertragene Zahl
 MEL_STATUS:
 	LD L,(IX+4)
@@ -795,9 +796,8 @@ IA_KOPIE:
 	JR NZ,IA_ZAEHLER
 	CALL EM_PARAMETER
 	CALL EM_BUS
-	LDIR
-	LD A,2CH
-	OUT (0A9H),A
+	CALL EM_KOPIE		; LDIR, latch 0, bus free (plan 71 C3)
+	DB 00H,00H,00H		; the addresses behind do not move
 IA_ZAEHLER:
 	LD B,(IX+14)
 	LD C,(IX+15)
@@ -1055,8 +1055,8 @@ EM_PARAMETER:
 	LD E,(IX+2)
 	LD A,(IX+11)
 	RET
-; EM_BUS: select segment A (0..15), activate /TRQ8 (OUT A9H = 48H+(n AND 3), bits 2/3 to the latch at B0H) and wait until
-; the U880 has the bus (IN A8H bit 6).  Segment >= 16 is fatal ('S').  Changes A and flags only.  The body that does not
+; EM_BUS: select segment A (0..63), activate /TRQ8 (OUT A9H = 48H+(n AND 3), bits 2..5 to the latch at B0H) and wait until
+; the U880 has the bus (IN A8H bit 6).  Segment >= 64 is fatal ('S').  Changes A and flags only.  The body that does not
 ; fit here lies in EM_SEG (segment B936H); the addresses behind this routine do not move (plan 61 M2).
 EM_BUS:
 	CALL EM_SEG
@@ -3763,62 +3763,73 @@ FZ_PF2:		JR	FZ_FC
 		LD	(FZ_SPIN+1),A
 		HALT
 ; ==== FMTRK END ====
-; ---- plan 61 M2: EM1024 (16 segments).  EM_SEG and the memory size probe lie here: no room at their callers ------------
-; EM_SEG: A = segment 0..15: bits 2/3 -> latch B0H (bit 0 = SG2P, bit 1 = SG3P; no such port on an EM256, the OUT is
-; lost), returns A = 48H + (segment AND 3) for port A9H.  Written on EVERY access, segment 0 too: the latch keeps its value.
-; Segment >= 16 is fatal.  Changes A and flags.
+; ---- plan 61 M2 / 71 C3: EM1024 (16 or 64 segments).  EM_SEG and the memory size probe lie here: no room at their callers
+; EM_SEG: A = segment 0..63.  Latch B0H: segment bits 2/3 -> bits 0/1 (SG2P, SG3P), bits 4/5 -> bits 3/4 (MA20, MA21, the
+; 4 MB card; no effect on 1 MB, no such port on an EM256, the OUT is lost).  Returns A = 48H + (segment AND 3) for port A9H.
+; Written on EVERY access, segment 0 too: the latch keeps its value.  While the U8001 runs without the mapper, bits 3/4 must
+; be 0, else it sees another megabyte: the two copies with a requested segment (EM_KOPIE) clear the latch before they give
+; the bus back; all other accesses are in segment 0.
+; Segment >= 64 is fatal.  Changes A and flags.
 EM_SEG:
-	CP 16
+	CP 64
 	JR NC,ES_FEHLER
-	PUSH AF
+	PUSH BC
+	LD C,A
+	RRCA
+	AND 18H		; segment bits 4/5 -> latch bits 3/4
+	LD B,A
+	LD A,C
 	RRCA
 	RRCA
-	AND 03H
+	AND 03H		; segment bits 2/3 -> latch bits 0/1
+	OR B
 	OUT (0B0H),A
-	POP AF
+	LD A,C
 	AND 03H
 	OR 48H
+	POP BC
 	RET
 ES_FEHLER:
 	LD A,'S'
 	JP FEHLERHALT
-; INIT_NSEG: INIT, then the mirror test of the EM window: MC_NSEG := 16 (EM1024) or 4 (EM256).  It goes through EM_SEG,
-; so 16 says: this U880 code reaches segment 4 apart from segment 0 (the kernel may use mc_nseg segments only; a loader
-; without this test leaves 0 = 4).  The cell is the word itself: on EM256 the write to segment 4 lands in it (mirror),
-; nothing else is touched.  The U8001 is held in reset (A9H = 38H + n, not 48H + n of EM_BUS, which would release it).
-; The latch is 0 again afterwards.
+; INIT_NSEG: INIT, then the mirror tests of the EM window: MC_NSEG := 16 (EM1024) or 4 (EM256), MC_NMB := 1 or 4 (MB of an
+; EM1024) or 0 (EM256).  It goes through EM_SEG, so 16 says: this U880 code reaches segment 4 apart from segment 0 (the
+; kernel may use mc_nseg segments only; a loader without this test leaves 0 = 4); mc_nseg never exceeds 16 (older kernels
+; stop at any other value), the upper 3 MB are told by mc_nmb.  The cell of every test is the word MC_NSEG: a mirrored write
+; to segment 4, 16 or 32 lands in it, nothing else of segment 0 is touched.  The U8001 is held in reset (A9H = 38H + n, not
+; 48H + n of EM_BUS, which would release it).  The latch is 0 again afterwards.
 INIT_NSEG:
 	CALL INIT
 	DI
 	LD HL,MC_NSEG
 	CALL SEITE_ABBILDEN	; HL = window address
-	XOR A
-	CALL MT_BUS
-	LD (HL),0AAH
 	LD A,4
-	CALL MT_BUS
-	LD (HL),55H
-	XOR A
-	CALL MT_BUS
-	LD A,(HL)
-	CP 0AAH
-	LD A,16
-	JR Z,MT_ABLAGE
-	LD A,4
+	CALL MT_PROBE
+	LD BC,0400H		; B = mc_nseg, C = mc_nmb: EM256
+	JR NZ,MT_ABLAGE
+	LD B,16
+	LD C,1
+	LD A,16			; MA20 ...
+	CALL MT_PROBE
+	JR NZ,MT_ABLAGE
+	LD A,32			; ... and MA21 must both select memory of their own
+	CALL MT_PROBE
+	JR NZ,MT_ABLAGE
+	LD C,4
 MT_ABLAGE:
-	LD (HL),00H		; int, big endian
+	XOR A
+	CALL MT_BUS
+	LD (HL),00H		; two int, big endian: mc_nseg, mc_nmb
 	INC HL
-	LD (HL),A
+	LD (HL),B
+	INC HL
+	LD (HL),00H
+	INC HL
+	LD (HL),C
 	LD A,3CH		; EM RAM off again (as M8KBOOT left it), U8001 still in reset
 	OUT (0A9H),A
 	EI
 	RET
-; MT_BUS: as EM_BUS, but with the U8001 in reset (48H xor 70H = 38H)
-MT_BUS:
-	CALL EM_SEG
-	XOR 70H
-	OUT (0A9H),A
-	JP EB_WARTEN
 SEGB936E:
 	REPT	(100H-(($-SEGB936) AND 0FFH)) AND 0FFH
 	DB	0FFH
@@ -4236,6 +4247,36 @@ RTC_FREI:
 	XOR A
 	OUT (C),A
 	EI
+	RET
+; MT_PROBE: A = segment: AAH into the cell of segment 0, 55H into the same cell of segment A, Z = segment 0 kept AAH.
+; Changes A and flags.  Lies here: segment B936H is full (plan 71 C3).
+MT_PROBE:
+	PUSH AF
+	XOR A
+	CALL MT_BUS
+	LD (HL),0AAH
+	POP AF
+	CALL MT_BUS
+	LD (HL),55H
+	XOR A
+	CALL MT_BUS
+	LD A,(HL)
+	CP 0AAH
+	RET
+; MT_BUS: as EM_BUS, but with the U8001 in reset (48H xor 70H = 38H)
+MT_BUS:
+	CALL EM_SEG
+	XOR 70H
+	OUT (0A9H),A
+	JP EB_WARTEN
+; EM_KOPIE: LDIR between the EM (segment of the request, selected by EM_BUS) and the Z80 buffer, then latch B0H := 0 and
+; the bus back to the U8001.  Changes A, flags, BC, DE, HL.  (Plan 71 C3; segment B936H is full.)
+EM_KOPIE:
+	LDIR
+	XOR A
+	OUT (0B0H),A
+	LD A,2CH
+	OUT (0A9H),A
 	RET
 SEGBF40E:
 	REPT	(100H-(($-SEGBF40) AND 0FFH)) AND 0FFH

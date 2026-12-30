@@ -107,3 +107,93 @@ Spalten: was geaendert ist, warum, Stelle, wie geprueft (*gemessen* mit Lauf/Tes
 Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit mit dem Original gilt hier nicht mehr, Vorgabe des Projektinhabers 2026-12-12).  `c2gegen.py tokcheck` uebersetzt jetzt mit `-DC2_UNFIXED` und beweist so weiter, dass ausserhalb dieser Stellen nichts am c2-Text geaendert ist.
 
 **Gastmessung B1a (2026-12-12, alle Behebungen im Quelltext):** `c2x` (Variante `c2x`) im Gast neu gebaut: 23334 B (vorher 23320 B, +14), `as`-Symboltabelle reicht (ein erster Anlauf mit Null-Pruefungen in `dualop`/`equstr` scheiterte an `symbol table overflow` in `c21.o`; deshalb jetzt der Fall in `ilen` und `retopt`).  Mit diesem `c2x` per `xcc` gebaut und gegen das Original verglichen: `cat`, `wc`, `echo`, `ls` **bytegleich** (4/4).  `as` mit F3-Behebung (`bau as --xcc`): Text 22128 B statt 22092 (+36 B, die Schleife), Funktionstest `asgegen.py lauf ... --prog echo cat`: Objekte **66 von 70 gleich** dem Original-`as` (die uebrigen 4 haben auf beiden Seiten kein `.o`, Fehlerfaelle).  Nicht gemacht: `xccalle` 55/55 (Stundenlauf; *Annahme*: die Behebung aendert nur `djnz`-Entscheidungen (F6), im Korpus nur `sh/fault`), Plan-60-Stufe 1 (Kernel nicht angefasst).
+
+## libc: `setjmp`, Stubs, `alarm`, `times` (Plan 71 A1, 2026-12-27)
+
+* `longjmp` nimmt SP, r14 und Ruecksprungadresse immer aus dem `jmp_buf`, r8..r13 aus dem gefundenen Rahmen.  Original: SP wanderte je Ruecksprung.
+* Alle Systemaufruf-Stubs und `signal()` (auch in `ovl.o`) bauen ihren Rahmen mit `csv`/`cret`; sonst sind nach einem Signal im Stub die Registervariablen des `setjmp`-Rufers verloren.
+* `csv` setzt r14 mit einem Befehl (`lda`), damit ein Signal nie eine halbe Rahmenkette sieht (*abgeleitet*, nicht gemessen).
+* `alarm()` liefert die Restzeit (Original: Inhalt von r2); `sleep()` braucht sie.
+* `times()` und `ftime()` melden `EFAULT` (nur EM1024, die EM256 hat keinen Speicherschutz) und liefern sonst 0.
+* Test: `tests/test_plus_libc_a1.py`.
+
+
+## `c1`: Funktionsergebnis als Faktor und Dividend (Plan 71 A2, 2026-12-27)
+
+* Original: nach einem Aufruf wird nicht ins Operatorregister umgeladen; `f(x)*3`, `v*f(x)`, `f(x)%n`, `c /= f()`, `fi()*x` rechnen mit dem falschen Register.
+* Ebenso behoben: long-Operand bei ungerader Registerbelegung (`*p /= i*i+j`), und der vom Aufruf rechts ueberschriebene Linkswert bei `*= /= %=`.
+* `c10.c` (`intmul`, Schalter `C1_NO_CALLFIX` fuer die Gegenprobe), `table.s` `cr72`/`cr74` (ohne Schalter), `table_z8k.s`.
+* Betroffen waren `ls`, `adb`, `uucico`, `hack`; der Kernel nicht (Codevergleich, 0 geaenderte Module).
+* Test: `tests/test_plus_c1call.py`.  Werkzeug: `tools/plus/c1vergleich.py`.
+
+## Ausgelieferte Bibliotheken und Programme (Plan 71 A3, 2026-12-27)
+
+* `libc.a` (A1, `sbrk`, `nlist` mit E810/E831, `modf`/`frexp`/`ldexp`, `ecvt`/`gcvt`), `libm.a` und `c1` (A2) baut `tools/plus/libcbau.py`; eingecheckt, auf Platte und `v7erg5`.
+* Betroffene Programme neu gebunden (Platte, `v7erg6`, Ergaenzungen, E810; `tools/plus/neubind.py`).
+* Die Gleitkommaglieder der `libc.a` verweisen nicht mehr auf `fltused` (sonst band `scanf` ohne Gleitkomma nicht).
+* `adb` fuellt Spalten jetzt richtig (A2); seine Probe gegen das Original weicht nur in Leerraeumen ab.
+* Die usr-Diskette ist voll: fuer die neue `libc.a` und `c1` muss `/usr/lib/mcrt0.o` weichen (`bauangaben_v7erg5.yaml`).
+* Kernel beider Ziele mit der neuen Kette bytegleich zum bisherigen Stand.  Test: `tests/test_plus_a3.py`.
+
+## Reste aus Plan 68 (Plan 71 B, 2026-12-27)
+
+* `as`: Laenge der Speicherform von `ldm` in Pass 0 berichtigt (vorher `ld: internal error: symbol not found`).  `mutos8000/` hat den Fehler wie das Original.
+* `cc`: nennt Signalnummer und Core-Dump eines abgebrochenen Durchgangs (Schalter `CC_UNFIXED` fuer `xcc.py tokcheck`).
+* EM256-Kernel ab `plus-p8` (sha256 `c0dcffcd...`): `sigret` und `ptrace` wie auf der EM1024, kein Weg mehr in den Systembetrieb.  EM1024-Kernel unveraendert.
+* `m1erg1` wird wieder als FM geschrieben (`bau_m1erg.py`).
+* Pruefstand: kregress Stufe 2 gegen `plus-p8` 73 Tests, eine Abweichung im Vergleicher (`b6`, Sekundenziffer), behoben; danach nur Gruppe `s1` wiederholt (27, keine Abweichung).
+
+## 8 MHz (Plan 71 C1 = Plan 70 P1, 2026-12-27)
+
+* `putchar` wartet bis zu 1 000 000 Runden statt 10 000.  Die alte Grenze verlor auch bei 4 MHz Zeichen (*gemessen* mit `plus-p8`: 394 Abbrueche bei 4 MHz, 1029 bei 8 MHz, Wartezeit bis 0,8 s).
+* `RTCWAIT` 1 200 000, INT-16-Impuls 40 Takte (*gerechnet* 5 us bei 8 MHz; der Emulator prueft die Breite nicht).  U880-Seite unveraendert.
+* Kernel `plus-p9` (sha256 `473d4e95...`) und `plus-m8-em1024` (`b3597f0a...`).  Test: `tests/test_plus_takt8.py`; kregress Option `--em-mhz`.
+* Bei 8 MHz wich in Stufe 2 nur `b6` ab (Uhrzeit); nach der Maske wurde nur Gruppe `s1` wiederholt.
+
+## U880-Seite fuer 4 MB (Plan 71 C3, 2026-12-27)
+
+`EM_BUS` adressiert 64 Segmente (B0H Bit 0/1 = Segmentbit 2/3, Bit 3/4 = `MA20`/`MA21`), ab 64 fatal `S`; auf 1 MB spiegeln 16..63.  `mutoscpa` schreibt neben `mc_nseg` (4/16) das Feld `mc_nmb`
+(EBAAH: 1 oder 4 MB, 0 auf EM256).  Die Kopien mit Auftragssegment loeschen das Latch vor der Busfreigabe (`EM_KOPIE`), sonst laeuft ein U8001 ohne Mapper im anderen Megabyte weiter.
+Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a5120emu` (`cpa_export.py`) sind nicht erneuert.
+
+## 4 MB (Plan 71 C4, 2026-12-28)
+
+* EM1024-Kernel: Seitennummern mit 10 Bit, Groessenpruefung beim Start, `proc`/`coremap`/`swapmap` unter der Textlaenge (`em1024.md` §26).
+* `ps` erkennt Warteadressen in `proc[]` auch, wenn `proc` unter `_max_pro` liegt (vorher Hexzahl statt Name).
+
+## Plattencache (Plan 71 C5, 2026-12-28)
+
+* EM1024-Kernel: zweiter Cache im Zusatzspeicher, write-through (`em1024.md` §27); `mem =` ist um ihn kleiner.  Exporttabelle mit `ce_kc` und drei Zaehlern mehr (`ce_ncnt` 8); `kstat` zeigt sie.
+
+## Restliche V7-Programme (Plan 71 E1, 2026-12-29)
+
+* `dump`, `dumpdir`, `restor`: Baender in Stuecken bis 4096 Byte (Grenze von `physio`); `dump` liest die Platte ueber einen ausgerichteten 512-Byte-Puffer
+  (rohe Geraete nehmen nur ganze Bloecke), bricht bei Schreibfehlern ab (V7 ignoriert sie) und nimmt ohne Angabe `/dev/rrk4`.
+* `at` ist nicht set-uid: seine Auftragsdatei muss dem Aufrufer gehoeren, `atrun` (set-uid) fuehrt sie unter diesem Eigentuemer aus.  `/usr/spool/at` ist
+  dafuer fuer alle beschreibbar.  `mail` ist set-uid.
+* `cron` wird nicht gestartet; `/etc/rc` enthaelt die Zeile `: /etc/cron`, zum Einschalten den Doppelpunkt entfernen.
+* `/usr/adm/wtmp` ist jetzt angelegt, An- und Abmeldungen werden also mitgeschrieben; die Datei waechst, bis sie jemand leert.
+* `ac` trennt `console` und `tty1` (in V7 derselbe Platz).  `arithmetic`, `backgammon`, `fish` und `wump` enden bei Dateiende (`char` ist hier vorzeichenlos,
+  der V7-Vergleich mit EOF trifft nie zu).
+* **Neu geschrieben, kein V7-Text:** `words1` (V7 liefert nur das PDP-11-Binaerprogramm; Verhalten aus dessen Zeichenketten und dem Skript `words` erschlossen)
+  und das Skript `/usr/bin/calendar` (nur die Form ohne Argument, ohne den Versand mit `-`).
+
+## Tabellen und Grenzen (Plan 71 C6, 2026-12-29)
+
+* Beide Kernel: `MAXUPRC` = `NPROC` statt 15 (der letzte Platz bleibt root), `NMOUNT` 10 statt 5.
+* `MAPSIZ` 32 statt `NPROC/2` (EM256), `SMAPSIZ` 180 statt 60 (EM1024).  Die EM256-Swapliste kann *gerechnet* bis 61 Luecken haben; ueber 32 geht Swap-Platz bis zum
+  naechsten Start verloren.
+* Volle Speicher- oder Swapliste: Warnung und Verlust der kleinsten Luecke statt `panic("map overflow")`; das V7-Ueberschreiben des Elements hinter der Liste entfaellt damit.
+* Kernel `plus-p10` (sha256 `f3f72a7c...`) und `plus-m12-em1024` (`e0881fd0...`).  Test: `tests/test_plus_c6.py`.
+
+## Grosse V7-Programme und Handbuch (Plan 71 E2, 2026-12-29)
+
+* Abweichungen vom V7-Text stehen in den Quellen als `Differs from V7`: `awk` mit kleineren Scannertabellen und Umgehung zweier `c1`-Fehler, `spell` mit byteweise getauschten
+  Hashlisten (PDP-11 -> Z8000), `structure` und `lint1` getrennt gebunden (E811).
+* E811-Programme liegen unter `/m1/bin` und `/m1/lib`; die Skripte `spell`, `lint` und `struct` zeigen dorthin.
+* `man` zeigt vorgesetzte Seiten mit `more`, einem eigenen Programm (V7 hat keinen Pager).
+
+## Dynamischer Plattencache (Plan 71 C7, 2026-12-29)
+
+* EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
+  die Summe schwankt, solange er eingeschaltet ist.

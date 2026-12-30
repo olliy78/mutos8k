@@ -1,0 +1,3 @@
+Every line is a fault built into t.c, reported as lint(1) describes it (unused argument and variable, use before set,
+pointer/integer, unreachable statement, set but not used, mixed return, argument count, value of a void function, unused
+global).  The llib-lc check of the call of printf gives no message.

@@ -2,11 +2,11 @@
 SRC = /mnt
 CFLAGS = -O -I$(SRC)
 
-objs1: alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o malloc.o nami.o pipe.o prf.o rdwri.o sig.o sys3.o text.o
+objs1: alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o nami.o pipe.o prf.o rdwri.o sig.o sys3.o text.o
 	cat /dev/null
 
 alloc.o: $(SRC)/alloc.c $(SRC)/param.h
-	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/alloc.c
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/alloc.c
 bio.o: $(SRC)/bio.c $(SRC)/param.h
 	xcc -XQRLNU -O -DPLUSCFG -Dusrseg=usegm -I$(SRC) -c $(SRC)/bio.c
 clock.o: $(SRC)/clock.c $(SRC)/param.h
@@ -16,13 +16,11 @@ dev0.o: $(SRC)/dev0.c $(SRC)/param.h
 fio.o: $(SRC)/fio.c $(SRC)/param.h
 	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/fio.c
 iget.o: $(SRC)/iget.c $(SRC)/param.h
-	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/iget.c
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/iget.c
 lp.o: $(SRC)/lp.c $(SRC)/param.h
 	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/lp.c
-malloc.o: $(SRC)/malloc.c $(SRC)/param.h
-	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/malloc.c
 nami.o: $(SRC)/nami.c $(SRC)/param.h
-	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/nami.c
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/nami.c
 pipe.o: $(SRC)/pipe.c $(SRC)/param.h
 	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/pipe.c
 prf.o: $(SRC)/prf.c $(SRC)/param.h

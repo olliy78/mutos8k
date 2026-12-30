@@ -1,0 +1,1 @@
+at.c: file name yy.ddd.hhmm.uu, ddd = day of the year from 0 (6 March 1987 = 64, a Friday); a time today that has passed means tomorrow; a weekday means the next such day, 'week' adds seven.

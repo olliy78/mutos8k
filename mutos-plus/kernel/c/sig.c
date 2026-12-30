@@ -484,10 +484,10 @@ procxmt()
 		/* the floating point save area (V7: u_fps .. u_fpregs[6]); MUTOS: u_fparea, 0x90 bytes */
 		if (p >= (int *)u.u_fparea && p < (int *)&u.u_fparea[0x90])
 			goto ok;
-#ifdef EM1024
+#ifdef PLUSCFG
 		/*
-		 * plan 68 M4a: the registers of the user by name: r0..r7 and SP (ar0[0..8]), r8..r14 (saved by csv of trap(),
-		 * ar0[-10..-4]), PC (ar0[12]) and the FCW (ar0[10], flags only).  Not the segment word, the mapper context or
+		 * plan 68 M4a (EM256: plan 71 B): the registers of the user by name: r0..r7 and SP (ar0[0..8]), r8..r14 (saved by csv of
+		 * trap(), ar0[-10..-4]), PC (ar0[12]) and the FCW (ar0[10], flags only).  Not the segment word, the mapper context or
 		 * anything else.  (The loop over regloc[] below reads 8 bytes beyond its 8 entries, max_proc and the start of
 		 * icode: it gave access to kernel addresses, and to other frame words depending on the value of max_proc.)
 		 */

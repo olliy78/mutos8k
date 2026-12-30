@@ -13,10 +13,17 @@ committed), never on the kernel being built.  --diskette takes the floppy way de
 without that kernel or without the CP/M tool chain, for --k1 and for a compiler profile (MUTOS_USR_DISK).
 The Python function bauen() is the floppy build, bauen_platte() the one on the hard disk.
 
+bauen --host (plan 72, bauen_host()) builds the same sources with the same makefile and tools on the host under m8krun, in
+about 30 s, and applies the same checks; the result is byte by byte that of the guest.  Finished kernels are kept in a store
+addressed by the checksum of everything that determines them (tools/plus/kernelablage.py, work/kernelablage).  The tests
+build their kernels this way unless MUTOS_GASTBAU=1; fixpunkt builds in the guest and compares with the host build.
+
   python3 -I tools/plus/gastbau.py bauen --arbeit DIR            build in the guest
                                                                  (hard disk; fixpunkt there: K1, K2 with K1 as build kernel,
                                                                  K1 == K2?, then the work tests on K1)
   python3 -I tools/plus/gastbau.py bauen --arbeit DIR --diskette the same with floppies
+  python3 -I tools/plus/gastbau.py bauen --arbeit DIR --host     on the host (--ohne-ablage: build even when the store has it)
+  python3 -I tools/plus/gastbau.py ablage [--leeren]             show / empty the store of host-built kernels
   python3 -I tools/plus/gastbau.py boot  --arbeit DIR --kernel F boot F, run the work tests b1..b11
   python3 -I tools/plus/gastbau.py alles --arbeit DIR            build, compare with the host cut, boot
   python3 -I tools/plus/gastbau.py fixpunkt --arbeit DIR         build with the original kernel (K1), then boot K1, build again (K2), K1 == K2?
@@ -41,6 +48,7 @@ import re
 import struct
 import subprocess
 import sys
+import time
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -112,8 +120,11 @@ VARIANTEN = {
 # in the job la: 7256H, chain 18; measured in the WCH column of its pstat -p) and only `runout` moves with the padding.  Plan 68 F1:
 # the f8lage kernel without padding has text+data 8F38H (measured), chain 18 for pad 752..783.
 # Plan 68 M7c: text+data B406H without padding (computed from the measured B706H), chain 18 for pad 1570..1601.
+# Plan 71 C4: +34 B text (computed: B428H), chain 18 for pad 1536..1567.
+# Plan 71 C5/C6: text+data BDE6H without padding (host build), runout was in chain 32 with 1552; chain 18 for pad 1090..1120.
+# Plan 71 C7: text+data C360H without padding, `runout` moved to offset 1016 of the BSS (f8_runout_spaeter); chain 18 for pad 744..775.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1584", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=760", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -130,12 +141,16 @@ SLOT_VARIANTEN = ("uslbas", "uslbasx")
 # mk2 (objs2) and into OBJS
 _FUELL = ("\tld\t@r4,#%0000", "\tld\t@r4,#%7FEE")      # probe: "sc #%EE" into the old text instead of zeros (no tables there on em256)
 # plan 68 M1: the probes are built from the EM256 sources, which address the process segments directly: (D,0,F) stays physical
-# page F and segments 1..14 stay mapped 1:1 (the EM1024 kernel has the u page of process 0 and invalid entries there)
-_EINSZUEINS = (("\tld\tr6,#%E003\nmitext:", "mitext:"),
-    ("! segments 1..14 stay invalid until mresume !\n", "\tld\tr7,r0\n\tsll\tr7,#4\n\tadd\tr7,r1\n\tsll\tr7,#8\n\tinc\tr7,#3\n\tld\tr6,r7\n"))
+# page F and segments 1..15 stay mapped 1:1 (the EM1024 kernel has the u page of process 0 and invalid entries there)
+_EINSZUEINS = (("\tld\tr6,r9\n\tadd\tr6,#%0010\n\tsll\tr6,#8\n\tinc\tr6,#3\nmitext:", "mitext:"),
+    ("! segments 1..15 stay invalid until mresume !\n", "\tld\tr7,r0\n\tsll\tr7,#4\n\tadd\tr7,r1\n\tsll\tr7,#8\n\tinc\tr7,#3\n\tld\tr6,r7\n"))
+# plan 71 C4: the EM1024 kernel has its text in block 1.  The probes (EM256 sources: processes in the segments 1..3) keep it in
+# segment 15.
+_BLOCK15 = (("\tld\tr6,#%0100\t\t! text: block 1 !\n", "\tld\tr6,#%0F00\n"),
+    ("\tadd\tr7,#%0010\t\t! text: page of block 1 !\n", "\tadd\tr7,#%00F0\n"))
 MODULE_DAZU = {
-    "mapprobe": (MAPDIR, "mapinit", (_FUELL,) + _EINSZUEINS),
-    "mapbad": (MAPDIR, "mapinit", _EINSZUEINS + (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
+    "mapprobe": (MAPDIR, "mapinit", (_FUELL,) + _EINSZUEINS + _BLOCK15),
+    "mapbad": (MAPDIR, "mapinit", _EINSZUEINS + _BLOCK15 + (_FUELL, ("\nmiput:\n", "\nmiput:\n\tcp\tr0,#%0000\n\tjr\tne,misto\n\tcp\tr1,#%0003\n\tjr\tne,misto\n\tld\tr7,#%F401\nmisto:\n"))),
 }
 # Plan 68 M1: controls of the EM1024 kernel that need another line of its MMU module (probe/mapinit.s): {name: ((old, new), ...)}, only with
 # --ziel em1024.  seg2offen/winoffen: user mode reaches another segment; invpage: page 7 of the user segment stays invalid (a test setup, the
@@ -148,6 +163,9 @@ ASM_VARIANTEN = {
     "ufest": (("\tld\tr3,#%F000\n\tld\t@r2,r1\n", "\tld\tr3,#%F000\n"),),
     # plan 68 M4e: the fast path of sc #80H does not write the instruction words of the u page (mresume loads old ones)
     "ovproto": (("ovnew:\n\tld\t@r6,r1\n", "ovnew:\n"), ("ovclr:\n\tld\t@r6,r1\n", "ovclr:\n")),
+    # plan 71 C4 (see QUELL_VARIANTEN)
+    "hibits": (("\tandb\trl1,#%03\n\tsllb\trl1,#3\n", "\tclrb\trl1\n"),),
+    "ovcarry": (("\taddb\trl1,#%08\n", ""),),
     # plan 68 M2, controls of the segment trap: the warning is taken as a violation / the warning is ignored (the stack never grows)
     "warnviol": (("\tjr\tne,stwarn\n\tbit\tr0,#12\n\tjr\tne,stwarn\n", "\tbit\tr0,#12\n"),),
     "nogrow": (("\tld\t%FC56,r1\n", ""),),
@@ -198,7 +216,28 @@ QUELL_VARIANTEN = {
     # plan 68 M3, controls of the shared text (EM1024): every exec loads its own text; the text is mapped writable; the last
     # user of a text does not free its core
     "noshare": ("text.c", "if (xp->x_iptr == ip && (xp->x_flag & XTRC) == 0)", "if (0)"),
-    "textrw": ("ureg.c", "v = (((xp->x_caddr >> 4) + i) << 8) | 1;", "v = (((xp->x_caddr >> 4) + i) << 8) | 3;"),
+    "textrw": ("ureg.c", "v = MAPW((xp->x_caddr >> 4) + i, 1);", "v = MAPW((xp->x_caddr >> 4) + i, 3);"),
+    # plan 71 C4, controls of the 4 MB kernel (EM1024): the page bits 8, 9 are dropped in the words C builds (sureg, /dev/mem)
+    # / also in the assembler (hibits); the fast path of sc #80H loses the carry from page 255 to 256 (ovcarry)
+    # test setup, not a control: with 4 MB coremap gets the last 228 pages only (as many as on the 1 MB card), so the
+    # regression set puts the same pressure on memory above page 795
+    "hochmem": ("machdep.c", "first = UCLICK0 + PGCL;", "first = memseg > 16 ? 0x31C0 : UCLICK0 + PGCL;"),
+    # plan 71 C5, controls of the disk cache (rk.c, EM1024): no new generation at open and close (kcmedia); raw writes do
+    # not drop their blocks (kcraw); a failed write is stored (kcwerr); the page bits 8, 9 of the cache pages are lost
+    # (kcpage); two units of one drive are two (kcalias)
+    "kcmedia": ("rk.c", "#ifndef KREGV_MW\n\t\tkcgone", "#define KREGV_MW\n#ifndef KREGV_MW\n\t\tkcgone"),
+    "kcraw": ("rk.c", "#ifndef KREGV_RW\n", "#define KREGV_RW\n#ifndef KREGV_RW\n"),
+    "kcwerr": ("rk.c", "#ifndef KREGV_WE\n", "#define KREGV_WE\n#ifndef KREGV_WE\n"),
+    "kcpage": ("rk.c", "kcdp = g - (s + 1) * PGCL;", "kcdp = (g - (s + 1) * PGCL) & 0x0FFF;"),
+    "kcalias": ("rk.c", "#ifndef KREGV_AL\n", "#define KREGV_AL\n#ifndef KREGV_AL\n"),
+    # plan 71 C7, controls of the dynamic cache: the region gives no pages back (kcshrk); a split leaves the old entry
+    # (kcsplit); every set is filled whatever the hit rate (kcrule); new memory of a process is not cleared (kcnoclr)
+    "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)"),
+    "kcsplit": ("rk.c", "#ifndef KREGV_SP\n", "#define KREGV_SP\n#ifndef KREGV_SP\n"),
+    "kcrule": ("rk.c", "#ifndef KREGV_NB\n", "#define KREGV_NB\n#ifndef KREGV_NB\n"),
+    "kcnoclr": ("slp.c", "\twhile (n--)\n\t\tclearseg(a++);", "\t;"),
+    "hisureg": ("param.h", "| (((pg) >> 5) & 030) ", ""),
+    "hibits": ("param.h", "| (((pg) >> 5) & 030) ", ""),
     # plan 68 M2b: swfull() counts a process that waits for an inode lock as progress (standstill in exec with memory and swap full)
     "swpinod": ("slp.c", " && rp->p_pri != PINOD) {", ") {"),
     # plan 68 M2c: the growth from a warning waits like a real demand; exece panics without swap blocks for the arguments
@@ -258,6 +297,14 @@ def fpemu_ziel(text):
             raise Fehler("fpemu.s: %r not found once" % alt)
         text = text.replace(alt.encode("ascii"), neu.encode("ascii"))
     return text
+
+
+def f8_runout_spaeter(bss_s):
+    """The F8 control of the EM1024 kernel: `runout` must share a sleep hash chain with the pipe channel of inode 34.  Since plan 71 C7 the
+    reserve above the BSS (1052 B) is too small to get there with the padding alone: move `runout` behind `_file` in bss.s of the control."""
+    zeile = re.search(rb"(?m)^G\t_runout\tA\[%2 B\]\r?\n", bss_s).group(0)
+    nach = re.search(rb"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\r?\n", bss_s.replace(zeile, b"")).group(0)
+    return bss_s.replace(zeile, b"").replace(nach, nach + zeile)
 
 
 def zusatzmodul():
@@ -337,9 +384,11 @@ def _cmd_programme(arbeit, namen):
     os.makedirs(d, exist_ok=True)
     aus = {}
     for n in namen:
+        pf = os.path.join(d, "bin", n)
+        if os.path.exists(pf):      # disktool does not overwrite; a second build in the same folder
+            os.unlink(pf)
         r = subprocess.run([gast_as.disktool(), "get", gast_as.disk(CMD_HFE), "bin/" + n, "--to", d],
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        pf = os.path.join(d, "bin", n)
         if r.returncode or not os.path.exists(pf):
             raise Fehler("disktool get %s: %s" % (n, r.stdout.decode("latin-1")))
         aus[n] = open(pf, "rb").read()
@@ -353,9 +402,14 @@ def make_programm():
         mk = pfade.ort("userspace", "make")
         return {"make": open(os.path.join(mk, "make.bin"), "rb").read(),
                 "make.fileinfo": open(os.path.join(mk, "make.bin.fileinfo"), "r").read()}
-    if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):
-        raise Fehler("erg.py bau vmake failed")
-    return {"vmake": open(VMAKE_BIN, "rb").read()}
+    import fcntl
+    os.makedirs(os.path.join(G.WURZEL, "work"), exist_ok=True)
+    with open(os.path.join(G.WURZEL, "work", ".vmake.lock"), "w") as sperre:     # erg.py rewrites VMAKE_BIN: concurrent builds
+        fcntl.flock(sperre, fcntl.LOCK_EX)
+        if subprocess.run([sys.executable, "-I", ERG_PY, "bau", "vmake"]).returncode or not os.path.isfile(VMAKE_BIN):
+            raise Fehler("erg.py bau vmake failed")
+        with open(VMAKE_BIN, "rb") as f:
+            return {"vmake": f.read()}
 
 
 MAKEDATEIEN = ("mk1", "mk2", "Makefile")     # one per source disk, in the order they are built (plan 51 P5: three disks)
@@ -407,11 +461,11 @@ def quellen(arbeit):
         disks.append(d)
     if VARIANTE in QUELL_VARIANTEN:
         datei, *paare = QUELL_ZIEL.get(ZIEL, {}).get(VARIANTE) or QUELL_VARIANTEN[VARIANTE]
-        d = next(d for d in disks if datei in d)
-        for alt, neu in zip(paare[::2], paare[1::2]):
-            if d[datei].count(alt.encode("ascii")) != 1:
-                raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
-            d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
+        for d in [d for d in disks if datei in d]:      # a header is on every source disk
+            for alt, neu in zip(paare[::2], paare[1::2]):
+                if d[datei].count(alt.encode("ascii")) != 1:
+                    raise Fehler("variant %s: %r not found once in %s" % (VARIANTE, alt, datei))
+                d[datei] = d[datei].replace(alt.encode("ascii"), neu.encode("ascii"))
     # the other files of kernel/asm go to the disk whose makefile names them; the rest (daten.c, ...) to the last disk
     for n in sorted(os.listdir(PLUS)):
         if n in NICHT_AUF_DISK or n in MAKEDATEIEN:
@@ -425,6 +479,8 @@ def quellen(arbeit):
     schalter = seg0karte.schalter()
     disks[1]["abs.s"] = seg0karte.abs_s_erzeugen(schalter, basis=uslot_basis(), ziel=ZIEL).encode("ascii")
     disks[1]["bss.s"] = seg0karte.bss_s_fuer(schalter, ziel=ZIEL).encode("ascii")
+    if ZIEL == "em1024" and VARIANTE == "f8lage":
+        disks[1]["bss.s"] = f8_runout_spaeter(disks[1]["bss.s"])
     if zusatzmodul():
         ordner, mod, ersetze = zusatzmodul()
         text = lies(os.path.join(G.WURZEL, "mutos-plus", ordner, mod + ".s"), False)
@@ -599,6 +655,47 @@ def _ergebnis(arbeit, erg, disks):
     return erg
 
 
+def bauen_host(arbeit, parallel=None, ablage=True):
+    """Plan 72 H2: build on the host under m8krun (hostbau.py).  -> as bauen(), plus erg["_abgelegt"] (taken from the kernel
+    store).  parallel: modules compiled at the same time (default env MUTOS_HOSTBAU_PARALLEL, else 4).  Uses the module
+    globals (variant, target, parameters) like bauen(): concurrent builds need a process each."""
+    import hostbau
+    import m8krun
+    if emu.fehlt():
+        raise gast_as.Fehlt("emulator project (K1520EMU): the host build needs its Z8000 core and disk tool")
+    try:
+        m8krun.programm()
+    except m8krun.Fehlt as e:          # the emulator is there: a failed compilation is an error, not a skip
+        raise Fehler(str(e))
+    disks, _ = quellen(arbeit)
+    parallel = parallel or int(os.environ.get("MUTOS_HOSTBAU_PARALLEL") or min(4, os.cpu_count() or 1))
+    t0 = time.time()
+    try:
+        e = hostbau.bauen(arbeit, ZIEL, parallel, sources=platten_dateien(disks), ablage=ablage)
+    except hostbau.Fehler as x:
+        raise Fehler(str(x))
+    erg = {"mutos_1216": e["mutos_1216"], "lk": e["lk"], "make.log": e["log"].encode("latin-1"), "_takte": 0,
+           "_dauer": time.time() - t0, "_abgelegt": e["abgelegt"]}
+    print("host build (m8krun): %.0f s%s%s" % (erg["_dauer"], ", taken from the kernel store" if e["abgelegt"] else "",
+                                             ", key %s" % e["schluessel"][:16] if e["schluessel"] else ""))
+    return _ergebnis(arbeit, erg, disks)
+
+
+def hostvergleich(arbeit, gast):
+    """compare the guest build `gast` with a fresh host build (without the store) -> list of failures"""
+    print("=== host build of the same sources (plan 72)")
+    host = bauen_host(arbeit, ablage=False)
+    f = ["host build differs from the guest build: %s" % n for n in ("lk", "mutos_1216") if host[n] != (gast.get(n) or b"")]
+    print("host build: %s sha256 %s" % ("differs" if f else "byte identical with the guest build,",
+                                        hashlib.sha256(host["mutos_1216"]).hexdigest()))
+    return f
+
+
+def weg_argumente():
+    """arguments of `gastbau.py bauen` for tests and tools that only need a kernel: the host build, unless MUTOS_GASTBAU=1"""
+    return [] if os.environ.get("MUTOS_GASTBAU") == "1" else ["--host"]
+
+
 def fixpunkt_platte(arbeit, baukernel=None, em=None):
     """K1 built on the hard disk on `baukernel`, K2 built the same way on K1, then the work tests (boot()) on K1;
     -> True when both builds pass pruefen(), K1 == K2 and the work tests show no failure."""
@@ -618,6 +715,9 @@ def fixpunkt_platte(arbeit, baukernel=None, em=None):
     k1, k2 = e1["mutos_1216"], e2.get("mutos_1216") or b""
     print("K1 sha256 %s (%d B)\nK2 sha256 %s (%d B)" % (hashlib.sha256(k1).hexdigest(), len(k1), hashlib.sha256(k2).hexdigest(), len(k2)))
     ok = not f and gleich(k1, k2)
+    for x in hostvergleich(os.path.join(arbeit, "host"), e2):
+        print("FAILURE:", x)
+        ok = False
     print("=== work tests on K1")
     if ZIEL == "em1024":         # only now: the hard disk builds above refuse MUTOS_USR_DISK, `cc -O` of b9 needs the c2 of mutos-plus
         import basisbau
@@ -875,6 +975,9 @@ def fixpunkt(arbeit, k1_datei=None):
         m = [i for i in range(min(len(k1), len(k2))) if k1[i] != k2[i]]
         print("FAILURE: K1 != K2: %d differing bytes (length %d/%d); first offsets: %s" % (
             len(m) + abs(len(k1) - len(k2)), len(k1), len(k2), " ".join("%04X" % i for i in m[:20])))
+    for x in hostvergleich(os.path.join(arbeit, "host"), e2):
+        print("FAILURE:", x)
+        ok = False
     if not auswerten(e2):
         ok = False
     print("FIXPUNKT:", "ja" if ok else "NEIN")
@@ -883,20 +986,36 @@ def fixpunkt(arbeit, k1_datei=None):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("bauen", "boot", "alles", "fixpunkt"))
-    ap.add_argument("--arbeit", required=True)
+    ap.add_argument("cmd", choices=("bauen", "boot", "alles", "fixpunkt", "ablage"))
+    ap.add_argument("--arbeit")
     ap.add_argument("--kernel")
     ap.add_argument("--make", choices=("vmake", "make"), default="vmake", help="guest make program (default vmake, the V7 make)")
     ap.add_argument("--var", choices=sorted(set(VARIANTEN) | set(QUELL_VARIANTEN) | set(ASM_VARIANTEN)), default="none", help="plan 60 R7: build a deliberately spoiled kernel (see VARIANTEN)")
     weg = ap.add_mutually_exclusive_group()
     weg.add_argument("--platte", action="store_true", help="bauen/alles/fixpunkt on the GIDE hard disk (the default)")
     weg.add_argument("--diskette", action="store_true", help="bauen/alles/fixpunkt with floppies")
+    weg.add_argument("--host", action="store_true", help="bauen/alles on the host under m8krun (plan 72)")
+    ap.add_argument("--ohne-ablage", action="store_true", help="--host: do not use the kernel store")
+    ap.add_argument("--leeren", action="store_true", help="ablage: remove every entry")
     ap.add_argument("--ziel", choices=seg0karte.ZIELE, default="em256", help="plan 61: kernel for the EM256 (default) or the EM1024 with mapper")
     ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p6)")
     ap.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="hard disk only: board of the guest that runs --baukernel")
     ap.add_argument("--param", action="append", default=[], metavar="NAME=VALUE", help="--ziel em1024: other value in param.h")
     ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
     a = ap.parse_args(argv)
+    if a.cmd == "ablage":
+        import kernelablage
+        if a.leeren:
+            print("%d entries removed" % kernelablage.leeren())
+        e = kernelablage.eintraege()
+        print("%s: %d kernels, %.1f MB" % (kernelablage.ordner(), len(e), sum(g for _, g, _ in e) / 1e6))
+        return 0
+    if not a.arbeit:
+        ap.error("--arbeit is required")
+    if a.host and a.cmd not in ("bauen", "alles"):
+        ap.error("--host is for bauen and alles")
+    if a.ohne_ablage and not a.host:
+        ap.error("--ohne-ablage needs --host")
     global MAKE, VARIANTE, ZIEL
     MAKE = a.make
     VARIANTE = a.var
@@ -911,7 +1030,7 @@ def main(argv=None):
         ap.error("--ziel %s fixpunkt: only on the hard disk" % ZIEL)
     if ZIEL != "em256" and VARIANTE in MODULE_DAZU:
         ap.error("--var %s already links mapinit: not with --ziel %s" % (VARIANTE, ZIEL))
-    a.platte = not a.diskette
+    a.platte = not a.diskette and not a.host
     if a.baukernel and not a.platte:
         ap.error("--baukernel is for the hard disk build, not with --diskette")
     if a.em and not a.platte:
@@ -926,7 +1045,10 @@ def main(argv=None):
         if a.cmd == "fixpunkt":
             ok = fixpunkt_platte(a.arbeit, a.baukernel, a.em) if a.platte else fixpunkt(a.arbeit, a.k1)
             return 0 if ok else 1
-        erg = bauen_platte(a.arbeit, a.baukernel, em=a.em) if a.platte else bauen(a.arbeit)
+        if a.host:
+            erg = bauen_host(a.arbeit, ablage=not a.ohne_ablage)
+        else:
+            erg = bauen_platte(a.arbeit, a.baukernel, em=a.em) if a.platte else bauen(a.arbeit)
         f = pruefen(erg)
         for x in f:
             print("FAILURE:", x)

@@ -1,0 +1,39 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "em1024": true,
+ "ldflags": "-i",
+ "dateien": [
+  "manifest",
+  "mfile1",
+  "lmanifest",
+  "macdefs",
+  "common"
+ ],
+ "module": [
+  "cgram.c",
+  "xdefs.c",
+  "scan.c",
+  "comm1.c",
+  "pftn.c",
+  "trees.c",
+  "optim.c",
+  "lint.c"
+ ],
+ "noopt": [
+  "cgram.c"
+ ],
+ "werkzeuge": [
+  "lint2",
+  "sort"
+ ],
+ "install": {
+  "m1/lib/lint1": "bin:lint1",
+  "m1/lib/lint2": "bin:lint2",
+  "usr/lib/llib-lc": "llib-lc",
+  "usr/lib/llib-port": "v7:usr/lib/llib-port",
+  "m1/bin/lint": "lint.sh"
+ },
+ "quelle": "original/unix-v7/usr/src/cmd/lint/ and mip/ (cgram.c generated: tools/userspace/erg_gross.py)"
+}

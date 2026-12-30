@@ -1,0 +1,76 @@
+--- empty mailbox
+No mail.
+rc=0
+--- two letters, newest first with -p
+From root DATE
+second letter
+
+From root DATE
+first letter
+>From here
+end
+
+--- -r: oldest first
+From root DATE
+first letter
+>From here
+end
+
+From root DATE
+second letter
+
+--- interactive: delete the newest, quit
+From root DATE
+second letter
+
+? From root DATE
+first letter
+>From here
+end
+
+? 
+From root DATE
+first letter
+>From here
+end
+
+--- x leaves the box unchanged
+From root DATE
+second letter
+
+From root DATE
+first letter
+>From here
+end
+
+--- s saves the newest with header
+From root DATE
+second letter
+
+--- s took it out of the box
+From root DATE
+first letter
+>From here
+end
+
+--- -f reads another file
+From root DATE
+second letter
+
+--- w drops the header and the empty line
+second letter
+--- a line with a single dot ends the input
+From root DATE
+before the dot
+
+--- letter to bob: his file, his owner
+-rw-r--r-- bob
+--- m forwards
+second letter
+>From root DATE forwarded
+second letter
+--- unknown user: message, dead.letter, status 1
+mail: can't send to nobody
+Mail saved in dead.letter
+rc=1
+second letter

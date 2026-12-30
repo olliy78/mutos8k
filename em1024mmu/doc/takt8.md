@@ -133,3 +133,5 @@ Stiftleiste 2 x 3 zwischen U403 und U509, zwei Kurzschlussbrücken.  Der Oszilla
 3. CLK an TP704 ansehen (saubere Flanken, 0 bis VCC).
 4. EMTEST, auch im Dauerlauf, danach MUTOS mit Plattenarbeit.
 5. Erst dann 32 MHz einsetzen und 3. und 4. wiederholen.
+
+Nachtrag 2026-12-27: `INT16`-Impuls ab `plus-p9` / `plus-m8-em1024` mit vier `nop`, bei 8 MHz 5,0 us (*gerechnet*).

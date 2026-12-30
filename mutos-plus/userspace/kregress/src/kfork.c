@@ -1,6 +1,7 @@
 /* kfork.c -- Plan 60 R2, group PROC: fork up to the limits.  Root is limited by the process table (NPROC 30) or by free
- * swap space (fork reserves swap for the image first, ENOMEM); a non-root user additionally by MAXUPRC (15, sys1.c:
- * u_uid != 0 && (table full || count > MAXUPRC)).  A kernel that hands out memory as it is used (plan 68 M2, NPROC 50)
+ * swap space (fork reserves swap for the image first, ENOMEM); a non-root user additionally by MAXUPRC (15, since
+ * plan 71 C6 NPROC on the plus kernel) and by the last table entry (sys1.c: u_uid != 0 && (p2 == &proc[NPROC-1] ||
+ * count > MAXUPRC)).  A kernel that hands out memory as it is used (plan 68 M2, NPROC 50)
  * runs into the process table.  On the original kernel the swap limit comes first (measured 12
  * children as root, 11 as user: ENOMEM, not EAGAIN), so NPROC/MAXUPRC themselves are not reached.
  *
@@ -98,8 +99,8 @@ char **argv;
 	w = wait(&st);
 	chk("fork_again", pid > 0 && w == pid && st == 0, 1);
 
-	/* phase 2: a non-root user (setuid in a child, plan 60 section 8 item 2) is limited by MAXUPRC 15 (EAGAIN) or, as
-	   above, by the swap (ENOMEM).  The child reports through its exit status: bit 0 = limit errno was 11 or 12,
+	/* phase 2: a non-root user (setuid in a child, plan 60 section 8 item 2) is limited by MAXUPRC or the last table entry
+	   (EAGAIN) or, as above, by the swap (ENOMEM).  The child reports through its exit status: bit 0 = limit errno was 11 or 12,
 	   bit 1 = all children left cleanly, bit 2 = errno was 11, bits 3.. = number of children. */
 	pid = fork();
 	if (pid == 0) {
@@ -116,7 +117,7 @@ char **argv;
 	euser = st & 4 ? 11 : 12;
 	chk("fork_user_limit", st & 1, 1);
 	chk("fork_user_reaped", (st & 2) >> 1, 1);
-	chk("fork_user_count", nuser >= 5 && nuser <= 15, 1);	/* up to MAXUPRC, see fork(): a > MAXUPRC */
+	chk("fork_user_count", nuser >= 5 && nuser < 50, 1);	/* 50 = NPROC of the largest kernel; MAXUPRC: test_plus_c6.py */
 
 	/* the counts go to stderr (info file, not compared) */
 	fprintf(stderr, "root: %d children, limit errno %d; user: %d children, limit errno %d\n", nroot, eroot, nuser, euser);

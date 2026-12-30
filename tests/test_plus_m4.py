@@ -10,6 +10,11 @@
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain.  The kernel is built in the guest unless
 $K1520_PLUS_EM1024DIR holds em1024/mutos_1216 already.  The control uses mutos-plus/disks/gebaut/mutos_1216.plus-m2-em1024
 (skipped without it).
+
+Plan 71 B, the same in the EM256 kernel:
+          test_gast_falsch_em256  the forged frames and the ptrace writes on em256; kernel $K1520_B71_KERNEL, else
+                                  mutos-plus/disks/gebaut/mutos_1216.plus-p8; control plus-p7
+          test_gast_signal_em256  normal signal returns on em256
 """
 import os
 import re
@@ -19,11 +24,13 @@ import pytest
 from conftest import PROJECT_ROOT
 
 from test_plus_cpa_lader import _need  # noqa: E402
-from test_plus_em1024 import _lauf  # noqa: E402
+from test_plus_em1024 import EM, _lauf  # noqa: E402
 from test_plus_m2 import _k, _usr_c2  # noqa: E402
 
 gast = pytest.mark.gast
 M2_KERN = PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-m2-em1024"
+P7_KERN = PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p7"
+P8_KERN = PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p8"
 
 # forge(fcw, pc, seg)  sc #0 with a frame built by hand
 # gapsc(sp)            sc #0 with this stack pointer; -> 1 if the process goes on
@@ -394,13 +401,13 @@ main()
 """
 
 
-def _lauf4(tmp_path, kern, name, quelle, frist=1_500_000_000):
+def _lauf4(tmp_path, kern, name, quelle, frist=1_500_000_000, em=EM):
     """compile quelle.c with m4a.s (cc -O) and run it on the kernel -> (output, debugger log, hang)"""
     usr = _usr_c2()
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("MUTOS_USR_DISK", usr)
         erg, aus, log = _lauf(tmp_path, kern, ["cc -O -o /tmp/%s %s.c m4a.s >/tmp/cc.log 2>&1" % (name, name), "/tmp/%s >/tmp/out 2>&1" % name],
-                              ["cc.log", "out"], quellen={name + ".c": quelle, "m4a.s": ASM_S}, frist=frist)
+                              ["cc.log", "out"], quellen={name + ".c": quelle, "m4a.s": ASM_S}, frist=frist, em=em)
     t = (erg.get("out") or b"").decode("latin-1")
     t = t + ("" if t else (erg.get("cc.log") or b"").decode("latin-1")[-1500:])
     return t, log, aus["haenger"]
@@ -450,3 +457,43 @@ def test_gast_rahmen(tmp_path):
     assert z == ["luecke 11", "rand 11", "ungerade 11", "umlauf 11", "umlauf2 11", "fang 144", "fang2 144", "ignor 133",
                  "zurueck 133",
                  "danach 1", "ende", ""], z
+
+
+def _p8():
+    k = os.environ.get("K1520_B71_KERNEL") or str(P8_KERN)
+    if not os.path.isfile(k):
+        pytest.skip("needs %s" % k)
+    return k
+
+
+def _ohne_seg(zeilen):
+    """on the EM256 the segment word of a process depends on its memory segment"""
+    return [re.sub(r" seg \w+$", " seg *", x) for x in zeilen]
+
+
+def _programm_em256(tmp_path, kern, name, quelle):
+    t, log, haenger = _lauf4(tmp_path, kern, name, quelle, em="em256")
+    assert not haenger, (haenger, t, log[-3000:])
+    assert "panic" not in log, (t, log[-3000:])
+    return t.split("\n")
+
+
+@gast
+def test_gast_signal_em256(tmp_path):
+    _need()
+    z = _programm_em256(tmp_path, _p8(), "si", SIGNAL_C)
+    assert z[:9] == ["flags 7 0", "nest 7 0", "zahl 4 2", "read -1 4 3", "kind 100", "alarm -1 4 1", "sprung 30 1234 7", "ende", ""], z
+
+
+@gast
+def test_gast_falsch_em256(tmp_path):
+    _need()
+    z = _programm_em256(tmp_path / "a", _p8(), "fa", FALSCH_C)
+    assert _ohne_seg(z) == _ohne_seg(FALSCH_SOLL), z
+    if not P7_KERN.is_file():
+        pytest.skip("control needs %s" % P7_KERN)
+    kurz = "\n".join(x for x in FALSCH_C.split("\n") if "/* SEGMENT */" not in x)
+    t, log, haenger = _lauf4(tmp_path / "b", str(P7_KERN), "fa", kurz, em="em256")
+    print(t)
+    assert "fall 0 stop 5 fcw 0 " in t, (t, haenger, log[-3000:])
+    assert "pfcw B7FF" in t and "pkern 0" in t, t

@@ -1,0 +1,2 @@
+From the description in more.c: runs of empty lines become one, no pauses when the output is not a terminal.
+The paging itself is checked on the screen by tests/test_plus_man.py.

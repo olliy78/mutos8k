@@ -17,6 +17,7 @@ constant
 	LV	:= lval
 	L	:= label
 X	csv	PR
+X	cret	PR
 X	cerror	PR;
 ! ovl.o -- runtime of the overlay programs E831 (plan 68 M4, mutos-plus). MUTOS own text; the scheme (thunk in the root, !
 ! common handler, switch by a system call) follows 2.11BSD: usr/src/lib/libc/pdp/csu/csv.s (ovhndlr1) and !
@@ -44,9 +45,8 @@ X	cerror	PR;
 ! handler that switched or did longjmp inside itself leaves no wrong cache behind sigret. !
 ! longjmp frees all entries deeper than the frame of the setjmp caller (key < its r14) and maps the k of the !
 ! innermost entry left, 0 if none. !
-! longjmp takes SP from the jmp_buf in every case. Differs from libc setjmp.s, which lets cret take down the frame !
-! found under the setjmp caller: SP then depends on the argument count of that callee, and if a signal hit the setjmp !
-! caller itself (ovcom and ovret included) that frame is the one of the handler and SP stays below the signal frame. !
+! longjmp takes SP from the jmp_buf in every case, as libc setjmp.s does since plan 71 A1 (the original let cret take !
+! down the frame found under the setjmp caller). The frame is one of csv: signal() here uses csv/cret like all libc stubs. !
 ! From the frame only r8..r13 are taken, while SP is still deep, so a signal cannot overwrite them before. !
 G	ovcom	PR
 E
@@ -136,8 +136,7 @@ end ovfail
 G	_signal	PR
 E
 _signal:
-	push	@r15,r14
-	ld	r14,r15
+	call	csv
 	ldm	r0,%0004(r14),#2
 	ld	r4,#%0016
 	cp	r0,#%0014
@@ -157,8 +156,7 @@ $1:
 	jr	eq,$2
 	ld	r2,r4
 $2:
-	pop	r14,@r15
-	ret
+	jp	cret
 tvect:
 	calr	asyncex
 	calr	asyncex

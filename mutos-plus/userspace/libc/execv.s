@@ -1,4 +1,5 @@
 ! RECONSTRUCTED (W8): instruction text from the program image variant in userspace/libc_alt, labels and declaration order from the shipped libc.a member, not V7 text (the V7 sources are PDP-11 assembler) !
+! MUTOS-plus (plan 71 A1): the frame is made by csv/cret, not by push r14, so that longjmp() finds r8..r13, see setjmp.s. !
 execv_ module
 $NONSEGMENTED
 constant
@@ -16,13 +17,13 @@ constant
 	WV	:= wval
 	LV	:= lval
 	L	:= label
+X	csv	PR;
 X	cerror	PR;
 X	_environ	A[%2 B]
 G	_execv	PR
 E
 _execv:
-	push	@r15,r14
-	ld	r14,r15
+	call	csv
 	ldm	r0,%0004(r14),#2
 	ld	r2,_environ
 	sc	#%3B

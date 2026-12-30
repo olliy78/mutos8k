@@ -30,6 +30,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_aout import _zahlen, bau as aoutbau  # noqa: E402,F401
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_e810 import _pad_s, _werkzeug  # noqa: E402
 from test_plus_em1024 import _kern, _lauf  # noqa: E402
@@ -785,6 +786,7 @@ BAUTEN = {
     "solo2": ("last psolo", 1), "solo3": ("last psolo", 0), "kopfh": ("kopfh", 7), "pt10": ("pt", 0), "pt11": ("pt", 1),
     "swm": ("swp", 7), "sw0": ("swp psw", 1), "sw1": ("swp psw", 0), "sw2": ("swp psw", 1), "sw3": ("swp psw", 0),
     "sw4": ("swp psw", 1), "sw5": ("swp psw", 0),
+    "kcf": ("kcf", 7),
 }
 ART = {7: "", 0: "-n", 1: "-i"}
 ERWARTET_BIG = None
@@ -801,7 +803,11 @@ def bau(tmp_path_factory):
         dateien = {"b/ld.c": pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes()}
         b = ["cd /b && cc -O -s -o /tmp/ldn ld.c >/tmp/ld.log 2>&1"]
         for o in objs:
-            if o in QUELLEN:
+            if o == "kcf":      # plan 71 C7: switches the disk cache off (imported here: test_plus_m4c imports this module)
+                from test_plus_m4c import KCFREI_C
+                dateien["b/kcf.c"] = KCFREI_C
+                b.append("cd /b && cc -O -c kcf.c >/tmp/cc_kcf.log 2>&1")
+            elif o in QUELLEN:
                 dateien["b/%s.c" % o] = QUELLEN[o]
                 b.append("cd /b && cc -O -c %s.c >/tmp/cc_%s.log 2>&1" % (o, o))
             else:
@@ -812,8 +818,7 @@ def bau(tmp_path_factory):
             objekte, art = BAUTEN[n]
             b.append("cd /b && /tmp/ldn %s -X /usr/lib/crt0.o -o /tmp/%s %s -lc" % (ART[art], n,
                                                                                  " ".join(o + ".o" for o in objekte.split())))
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, fehlt)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, fehlt)
         assert all(erg[n] is not None for n in fehlt), fehlt
         os.makedirs(fertig, exist_ok=True)
         for n in fehlt:
@@ -837,8 +842,11 @@ def _variante(tmp_path, var):
     return os.path.join(_kern(tmp_path, var), "mutos_1216")
 
 
-def _gast(tmp_path, kern, bau, programme, befehle, rueck=("out",), frist=3_000_000_000):
-    """run the commands (cwd /mnt, output to /tmp/out) with the built programs on /mnt"""
+def _gast(tmp_path, kern, bau, programme, befehle, rueck=("out",), frist=3_000_000_000, ohne_kc=False):
+    """run the commands (cwd /mnt, output to /tmp/out) with the built programs on /mnt; ohne_kc: the disk cache is switched off
+    first (plan 71 C7: tests that add up coremap and the processes, between which the cache would grow or give pages back)"""
+    if ohne_kc:
+        programme, befehle = list(programme) + ["kcf"], ["./kcf"] + befehle
     erg, aus, log = _lauf(tmp_path, kern, befehle, list(rueck), quellen={n: bau[n] for n in programme}, ausfuehrbar=list(programme),
                           frist=frist)
     t = (erg.get("out") or b"").decode("latin-1")
@@ -857,7 +865,7 @@ def _teil(t):
 @pytest.mark.parametrize("name", ["teil10", "teil11"])
 def test_gast_teilen(tmp_path, bau, name):
     _need()
-    t = _gast(tmp_path, _neu(), bau, [name], ["./%s >/tmp/out 2>&1" % name])
+    t = _gast(tmp_path, _neu(), bau, [name], ["./%s >/tmp/out 2>&1" % name], ohne_kc=True)
     m = _teil(t)
     assert m.group(1) == "1" and re.search(r"count 9 ccount 9 ", m.group(2)) and m.group(3) == "9" and m.group(4) == "8", t
     assert m.group(5) == m.group(7) and m.group(5) == m.group(6), t       # nothing lost, the sum holds while they run
@@ -934,7 +942,7 @@ def test_gast_gross(tmp_path, bau):
 def test_gast_last(tmp_path, bau):
     _need()
     namen = ["kopfh", "last0", "last1", "solo0", "solo1", "solo2", "solo3"][1:]
-    t = _gast(tmp_path, _neu(), bau, namen, ["./last0 >/tmp/out 2>&1"])
+    t = _gast(tmp_path, _neu(), bau, namen, ["./last0 >/tmp/out 2>&1"], ohne_kc=True)
     assert "gleichzeitig 2\ngleichzeitig 8\n" in t, t
     m = re.search(r"abbrueche (\d+)\nnach signalen texte (\d+)\n((?:fork 12\n)*)ausgelagert (\d)\nlast gut (\d+)\ntexte (\d+)\nsumme (\d+) (\d+)\nende", t)
     assert m, t
@@ -958,7 +966,7 @@ def test_gast_last_gegenprobe(tmp_path, bau):
 @gast
 def test_gast_kopf(tmp_path, bau):
     _need()
-    t = _gast(tmp_path, _neu(), bau, ["kopfh"], ["./kopfh >/tmp/out 2>&1"])
+    t = _gast(tmp_path, _neu(), bau, ["kopfh"], ["./kopfh >/tmp/out 2>&1"], ohne_kc=True)
     assert t.split("\n")[:9] == ["leer 8", "schief 8", "kurz 8", "kurzd 8", "riesig 8", "bss 12", "voll 12", "texte 0",
                                  t.split("\n")[8]], t
     m = re.search(r"summe (\d+) (\d+)\nende", t)
@@ -1014,8 +1022,7 @@ def yaccbau(tmp_path_factory):
             # without -O: cc -O of y1.c with the MEDIUM tables did not end within 40 minutes in the guest (not looked into)
             b.append("cd /%s && cc -c y1.c y2.c y3.c y4.c >/tmp/cc_%s.log 2>&1" % (n, n))
             b.append("cd /%s && /tmp/ldn %s -s -X /usr/lib/crt0.o -o /tmp/%s y1.o y2.o y3.o y4.o -lc" % (n, art, n))
-        erg = hdrun.lauf(os.path.join(wurzel, "bauy"), dateien, b, namen)
-        os.remove(os.path.join(wurzel, "bauy", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bauy"), dateien, b, namen)
         assert all(erg[n] is not None for n in namen), namen
         os.makedirs(fertig, exist_ok=True)
         for n in namen:
@@ -1070,7 +1077,7 @@ def test_gast_adb(tmp_path, aoutbau):
 
 def _swapvoll(tmp_path, kern, bau):
     namen = ["swm"] + ["sw%d" % i for i in range(6)]
-    t = _gast(tmp_path, kern, bau, namen, ["./swm >/tmp/out"], frist=24_000_000_000)     # swapping on floppy is slow
+    t = _gast(tmp_path, kern, bau, namen, ["./swm >/tmp/out"], frist=24_000_000_000, ohne_kc=True)     # swapping on floppy is slow
     z = [tuple(map(int, x)) for x in
          re.findall(r"(?m)^bilanz swap (\d+) (\d+) (\d+) core (\d+) (\d+) text (\d+)", t)]
     return t, z

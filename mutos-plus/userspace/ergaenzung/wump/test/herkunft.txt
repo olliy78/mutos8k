@@ -1,0 +1,1 @@
+wump.c: the instruction text from the source (NROOM 20, NTUNN 3); room 99 is never a neighbour; the game ends at the end of the input.

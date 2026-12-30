@@ -20,6 +20,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_cpa_lader import _need  # noqa: E402
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_e810 import _werkzeug  # noqa: E402
 from test_plus_m3 import _DRAUSSEN, _SWM, GEBAUT, _gast, _u_offsets, _variante  # noqa: E402
 
@@ -173,8 +174,7 @@ def bau(tmp_path_factory):
         for n in fehlt:
             obj, art = BAUTEN[n]
             b.append("cd /b && /tmp/ldn %s -X /usr/lib/crt0.o -o /tmp/%s %s.o -lc" % (art, n, obj))
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, fehlt)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, fehlt)
         assert all(erg[n] is not None for n in fehlt), fehlt
         os.makedirs(fertig, exist_ok=True)
         for n in fehlt:

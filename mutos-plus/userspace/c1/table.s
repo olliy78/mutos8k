@@ -549,8 +549,8 @@ cr72:
 	ldB1	A1,R
 
 %a,n
-	F
 	SS
+	F
 	XI	U-,@
 	inc	W,#12
 	ldB1	A1,R
@@ -597,8 +597,8 @@ cr74:
 	ldB1	A1,R-
 
 %a,n
-	F
 	SS
+	F
 	XI	U-,@
 	inc	W,#12
 	ldB1	A1,R-

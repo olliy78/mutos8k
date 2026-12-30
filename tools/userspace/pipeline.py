@@ -4,6 +4,8 @@
   python3 -I tools/userspace/pipeline.py karte   NAME [--ablegen]          # map + listing + libc names + strings
   python3 -I tools/userspace/pipeline.py bau     NAME [--quelle V=FILE]... [--flags "-O -s"] [--asm] [--c2emu] [--xcc] [--libc alt]   (guest, minutes)
   MUTOS_SYSTEM=plus ... bau|alles NAME[,NAME...] --hd   # build on the GIDE hard disk, all in one session (plan 67 H4)
+  Plan 72 H3: `bau` compiles under m8krun on the host for MUTOS-plus (same commands and tool disks as in the guest);
+  mutos8000 builds in the guest unless --host is given; MUTOS_GASTBAU=1 forces the guest.
   python3 -I tools/userspace/pipeline.py vergleich NAME [--ist VARIANTE]   # report against the original
   python3 -I tools/userspace/pipeline.py xccalle [--nur A,B] [--ausgabe FILE]   # W10al: xcc regression over all xcc-identical programs
   python3 -I tools/userspace/pipeline.py alles   NAME [--quelle V=FILE]... # holen, karte, bau, vergleich
@@ -474,7 +476,8 @@ def cmd_xccalle(a):
     for n in namen:
         base = [sys.executable, "-I", os.path.abspath(__file__)]
         var = XCC_VARIANTE.get(n)
-        b = subprocess.run(base + ["bau", n, "--xcc", "--libc", "alt"] + (["--variante", var] if var else []), capture_output=True, text=True)
+        b = subprocess.run(base + ["bau", n, "--xcc", "--libc", "alt"] + (["--variante", var] if var else []) + (["--host"] if a.host else []),
+                           capture_output=True, text=True)
         print("== bau %s rc=%d\n%s" % (n, b.returncode, (b.stdout + b.stderr)[-600:]), flush=True)
         v = subprocess.run(base + ["vergleich", n, "--ist", var or "neu_x"], capture_output=True, text=True)
         z = xcc_zeile(n, v.stdout, v.returncode if b.returncode == 0 else 1)
@@ -719,7 +722,10 @@ def main(argv=None):
     ap.add_argument("--voll", action="store_true", help="print the full report")
     ap.add_argument("--hd", action="store_true",
                     help="bau/alles (MUTOS_SYSTEM=plus only): build on the GIDE hard disk in one session; NAME may be a list a,b,c (default: floppies)")
+    ap.add_argument("--host", action="store_true",
+                    help="build under m8krun on the host instead of in the emulator guest (the default for MUTOS-plus; MUTOS_GASTBAU=1 forces the guest)")
     a = ap.parse_args(argv)
+    U.HOST_ERZWUNGEN = a.host
     if a.hd and (a.cmd not in ("bau", "alles") or a.check):
         ap.error("--hd goes with bau and alles only")
     namen = a.name.split(",")

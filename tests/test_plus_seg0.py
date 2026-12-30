@@ -86,8 +86,8 @@ def test_lk_pruefen_grenze():
         gastbau.lk_pruefen(lk(ok + 2), bss_s, _abs_s(), _ureg())
 
 
-# mapinit.s: %E003 = entry "physical page E0, V and W" (u pages of segment 14), %DC00 = the u area in the window page UWIN
-MAPINIT_WERTE = ("#%E003", "#%DC00")
+# mapinit.s: %DC00 = the u area in the window page UWIN
+MAPINIT_WERTE = ("#%DC00",)
 
 
 def test_keine_festen_adressen_im_quelltext():
@@ -107,7 +107,7 @@ def test_keine_festen_adressen_im_quelltext():
             for m in muster.finditer(zeile):
                 if 0xD200 <= int(m.group(1), 16) < 0xEB80 and "u_ex[0]" not in zeile:      # E707/E807: a.out magic numbers
                     funde.append("%s:%d: %s" % (q.name, n, zeile.strip()))
-    assert (seg0karte.param("UCLICK0", "em1024") >> 4 << 8 | 3, seg0karte.param("UWIN", "em1024") + 0xC00) == (0xE003, 0xDC00)
+    assert seg0karte.param("UWIN", "em1024") + 0xC00 == 0xDC00
     assert [f.split(": ", 1)[1] for f in funde] == ["#define MBX\t((struct rkmbx *)0xD532)"] and funde[0].startswith("rk.c:"), funde
     low = (PLUS / "low.s").read_text()
     sym = seg0karte.abs_symbole(_abs_s())
@@ -184,6 +184,8 @@ def test_messung_standardbereich_folgt_dem_layout():
     assert vor_rtc - vor_l4 == 0x1C + 0x80
     # plan 51: rkmnt grew from 4 to 8 bytes; the kernels below have the 4 byte one
     vor_l4, vor_rtc = vor_l4 - 4, vor_rtc - 4
+    # plan 71 C6: coremap and swapmap 16 -> 33 entries, NMOUNT 5 -> 10 (+68 +68 +30 bytes of BSS): the kernels below have the old sizes
+    vor_l4, vor_rtc = vor_l4 - 166, vor_rtc - 166
     for name, ende, summe in (("l1o", 0xCD14, vor_l4), ("l1kopt", 0xC8C6, vor_l4), ("l4kopt", 0xCAB4, vor_rtc)):
         p = pfade.pfad("disks", "gebaut") / ("mutos_1216.plus-" + name)
         if p.is_file():

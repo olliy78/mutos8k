@@ -1,0 +1,30 @@
+--- letters eat
+a
+at
+ate
+e
+eat
+eta
+tea
+--- letters ttae
+a
+at
+ate
+att
+e
+eat
+eta
+tat
+tea
+tat
+teat
+--- letters tee
+e
+tee
+--- the sed program of words1
+#n
+/\([ab]\).*\1.*\1/d
+s/-//g
+/./p
+--- usage
+rc=1

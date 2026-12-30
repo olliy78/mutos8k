@@ -311,18 +311,20 @@ def pruefe_formatsegment():
 
 
 def pruefe_speicherangabe(marke=None):
-    """Plan 61 M2: MC_NSEG of mutoscpa.mac is the address of mc_nseg of kernel/h/m8kc.h (TABADR of m8kboot.mac + 8 + 8 units x 4);
+    """Plan 61 M2 / 71 C3: MC_NSEG, MC_NMB of mutoscpa.mac are the addresses of mc_nseg, mc_nmb of kernel/h/m8kc.h (TABADR of m8kboot.mac + 8 + 8 units x 4);
     the segments of mutoscpa.mac end below what follows them (M80 .PHASE overlaps them silently).  Error texts."""
     f = []
     m = marken() if marke is None else marke
     h = open(pfade.ort('kernel', 'h', 'm8kc.h', system='plus'), encoding='ascii').read()
     s = re.search(r'struct m8kc \{(.*?)\n\};', h, re.S)
     feld = [x for x in re.findall(r'^\t(?:struct m8kcu|char|unsigned|int)\s+(\w+)', s.group(1) if s else '', re.M)]
-    if feld[-2:] != ['mc_u', 'mc_nseg']:
-        return ["struct m8kc of m8kc.h does not end with mc_u, mc_nseg"]
+    if feld[-3:] != ['mc_u', 'mc_nseg', 'mc_nmb']:
+        return ["struct m8kc of m8kc.h does not end with mc_u, mc_nseg, mc_nmb"]
     soll = equ('TABADR') + 8 + 8 * 4
     if m.get('MC_NSEG') != soll:
         f.append("MC_NSEG of mutoscpa.mac is %r, mc_nseg of m8kc.h lies at %04XH" % (m.get('MC_NSEG'), soll))
+    if m.get('MC_NMB') != soll + 2:
+        f.append("MC_NMB of mutoscpa.mac is %r, mc_nmb of m8kc.h lies at %04XH" % (m.get('MC_NMB'), soll + 2))
     q = open(os.path.join(HIER, 'src', 'mutoscpa.mac'), 'r', encoding='ascii').read()
     wert = lambda n: int(re.search(r'^%s\s+EQU\s+0?([0-9A-F]+)H' % n, q, re.M).group(1), 16)
     grenzen = {'SEG9000E': wert('SEG2_BASE'), 'SEG9400E': wert('SEG3_BASE'), 'SEGA400E': wert('V_NACHR'),

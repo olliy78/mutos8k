@@ -18,7 +18,7 @@ STAYS = ("nulldev", "nodev", "nullsys")          # their addresses stand in the 
 PLUSCFG_MODULES = ("fio", "sig", "lp", "sys4", "text", "ureg", "dev0", "slp", "sys1", "trap", "main", "machdep", "sys3")
 # measured on the O2 kernel (doc/plus/kopt.md section 3): text + data of the guest-built kernel; a new c2 rule or a new module may lower it,
 # anything above means a saving was lost.
-TEXT_DATA_MAX = 35780
+TEXT_DATA_MAX = 35786   # plan 70 P1: +6 (waits for 8 MHz)
 
 
 def _gcc32():

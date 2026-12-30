@@ -43,6 +43,8 @@ FERTIG_DIR = pfade.ort("userspace", "kregress", "fertig")
 SRC_DIR = pfade.ort("userspace", "kregress", "src")
 SKIP = 77
 WANDUHR = 3600          # wall-clock limit of one guest run (s)
+# plan 71 C4: expected outputs that differ only on the 4 MB card (--em em1024+mapper+4m, the memory line of the boot screen)
+SOLL_4M = "em1024-4m"
 
 
 # ---- normalisation (plan 60 section 2.4): mask only what legitimately differs between runs --------------------------------
@@ -56,6 +58,18 @@ def _zeit(t):
 def _sekunde(t):
     """Last digit of the seconds of a `date` line: a kernel that starts 0.3 s later may be on the other side of the second (plan 68 M7c)."""
     return re.sub(r"\b(\d\d:\d\d:\d)\d\b", r"\1<S>", t)
+
+
+def _tageszeit(t):
+    """plan 70 P1, only for runs whose U8001 does not have 4 MHz: the guest time at which a `date` line is printed depends on the work done before,
+    which takes less time on a faster CPU (measured 8 MHz: 5..10 s earlier): the whole time of day is masked (input: after `_sekunde`)."""
+    return re.sub(r"\b\d\d:\d\d:\d<S>", "<TIME>", t)
+
+
+def _anderer_takt():
+    """True when MUTOS_EMOPT sets a U8001 clock other than 4 MHz."""
+    m = re.findall(r"--em-mhz[ =](\d+)", os.environ.get("MUTOS_EMOPT", ""))
+    return bool(m) and m[-1] != "4"
 
 
 def _adressen(t):
@@ -309,7 +323,7 @@ def stufe0(katalog=None):
     # expected-output files without a catalog entry
     if os.path.isdir(SOLL_DIR):
         for ref in sorted(os.listdir(SOLL_DIR)):
-            if ref not in kat.REFERENZEN:
+            if ref not in kat.REFERENZEN + (SOLL_4M,):
                 f.append("soll/%s: unknown reference" % ref)
                 continue
             for fn in sorted(os.listdir(os.path.join(SOLL_DIR, ref))):
@@ -479,7 +493,7 @@ def bau_regel(text):
 
 
 def last_regel(text):
-    """LAST (job ergA, ergB, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
+    """LAST (jobs ergA, ergB, xcc): every program `RESULT <group> <name> ok`, the last line of the tool `LAST <group>: n ok, 0 FAIL`, and as many
     results as programs expected (a command killed at its wall clock limit has no LAST line)."""
     z = [x for x in text.replace("\r", "").split("\n") if x.strip()]
     res = [x for x in z if x.startswith("RESULT ")]
@@ -522,13 +536,20 @@ def bewerten_test(t, referenz, erg, lage=False):
     # 156 bytes: init's LINK in `pstat -p` became nonzero), so the address-derived columns are masked as for LAGE
     lage = lage or referenz != "original"
     ist = normalisieren(t, text, lage)
-    for r in kat.RUECKFALL[referenz]:
+    refs = kat.RUECKFALL[referenz]
+    if referenz == "em1024" and os.environ.get("MUTOS_EM", "").endswith("+4m"):
+        refs = (SOLL_4M,) + refs
+    for r in refs:
         p = soll_pfad(r, t["soll_von"] or t["name"])
         if os.path.isfile(p):
             break
     if not os.path.isfile(p):
         return "ABWEICHUNG", "soll", ["expected output missing: %s" % os.path.relpath(p, WURZEL)] + regel, ""
     soll = open(p, encoding="latin-1").read()
+    if "sekunde" in t["normal"]:                 # the reference holds the seconds of the recorded run (b6): mask them like the output
+        soll = _sekunde(soll)
+        if _anderer_takt():
+            soll, ist = _tageszeit(soll), _tageszeit(ist)
     if "pstat_p" in t["normal"]:                   # the reference holds the raw TI (p_time) of the recorded run: mask it like the actual output
         soll = _pstat_p_zeit(soll.rstrip("\n")) + "\n"
     if lage and "pstat_p" in t["normal"]:          # the expected output is compared under the same extra masks (_pstat_p_lage)
@@ -634,8 +655,9 @@ def lage_varianten(a):
 
 def cmd_lauf3(a, tests, kern):
     """Stage 3 (plan 60 R6): everything of stage 2 for the candidate, plus BAU (self-build fixpoint), LAST (V7 additions, xcc subset) and LAGE: the kernel
-    variants with the BSS moved (gastbau.VARIANTEN pad*) are BUILT in the guest, then each runs the jobs s1 (stage 1 against the Soll) and la (work tests
+    variants with the BSS moved (gastbau.VARIANTEN pad*) are BUILT (on the host, plan 72; MUTOS_GASTBAU=1: in the guest), then each runs the jobs s1 (stage 1 against the Soll) and la (work tests
     + swap load in one session).  All commands side by side, at most 4 emulator processes, the longest first.  Report per kernel."""
+    import gastbau
     import kregress_lauf as L
     arbeit = os.path.abspath(a.arbeit)
     jobs = L.jobs_von(tests)
@@ -651,7 +673,7 @@ def cmd_lauf3(a, tests, kern):
         else:
             pf = os.path.join(arbeit, "lage", "bau_" + v, "mutos_1216")
             vk[v] = pf
-            items.append({"name": "bau_" + v, "argv": L.GASTBAU + ["bauen", "--arbeit", os.path.dirname(pf), "--var", v]
+            items.append({"name": "bau_" + v, "argv": L.GASTBAU + ["bauen", "--arbeit", os.path.dirname(pf), "--var", v] + gastbau.weg_argumente()
                           + (["--ziel", ziel] if ziel != "em256" else []),
                           "deps": [], "limit": 3600, "log": os.path.join(arbeit, "lage", "bau_%s.log" % v)})
     for j, ts in jobs:
@@ -703,6 +725,11 @@ def c2_platte(a):
     if kat.ziel_fuer(a.referenz) == "em1024":
         import basisbau
         basisbau.usr_em1024(a.arbeit)
+
+
+def emopt_takt(mhz, alt):
+    """MUTOS_EMOPT (more emulator options, read by cpa_lauf/hdrun; the job processes inherit it) with the U8001 clock `mhz`."""
+    return ((alt + " ") if alt else "") + "--em-mhz %d" % mhz
 
 
 def cmd_lauf(a):
@@ -880,7 +907,8 @@ def main(argv=None):
         p.add_argument("--kernel", required=True, help="'original' or a kernel file")
         p.add_argument("--referenz", choices=kat.REFERENZEN, default="original")
         p.add_argument("--arbeit", required=True)
-        p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="emulator board of the guest sessions (default em256, plan 61)")
+        p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper", "em1024+mapper+4m"), help="emulator board of the guest sessions (default em256, plan 61)")
+        p.add_argument("--em-mhz", type=int, choices=range(1, 21), metavar="MHZ", help="clock of the U8001 in the guest sessions (default 4, plan 70)")
         p.add_argument("--nur", help="comma separated groups")
         p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
@@ -908,6 +936,8 @@ def main(argv=None):
         a.em = kat.BOARD_EM1024               # plan 61: the EM1024 kernel runs on the board with the mapper only
     if getattr(a, "em", None):
         os.environ["MUTOS_EM"] = a.em          # cpa_lauf reads it, the job processes inherit it
+    if a.cmd in ("lauf", "soll") and a.em_mhz:
+        os.environ["MUTOS_EMOPT"] = emopt_takt(a.em_mhz, os.environ.get("MUTOS_EMOPT"))
     try:
         if a.cmd == "stufe0":
             return cmd_stufe0(a)

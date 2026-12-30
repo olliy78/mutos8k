@@ -1,0 +1,1 @@
+hangman.c: with a dictionary of one word of 7 letters that word is chosen; after it 'errors/words' is printed (0 errors in 1 word; then 7 misses + 2 for the lost word = 9 errors in 2 words = 4.50).

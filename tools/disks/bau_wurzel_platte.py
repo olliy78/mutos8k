@@ -59,8 +59,10 @@ ISIZE = 642             # first data block: boot, super block, 640 blocks = 5120
 NICFREE = 50
 MTIME = 536457600       # 1987-01-01
 QUELLEN = ("root", "cmd", "usr", "nroff")       # a5120_mutos8000_<name>_mfm.hfe
-NEU = {"date": "bin/date", "ncheck": "etc/ncheck", "mkfs": "etc/mkfs",           # changed programs of mutos-plus, built in the guest
+NEU = {"ncheck": "etc/ncheck", "mkfs": "etc/mkfs",           # changed programs of mutos-plus, built in the guest
        "ps": "bin/ps", "pstat": "bin/pstat"}                                     # plan 61; checked in (pipeline.FERTIG)
+# plan 71 A3: the delivered library chain (checked in, tools/plus/libcbau.py): path on the image -> (component, mode)
+KETTE = {"usr/lib/libc.a": ("libc", 0o644), "usr/lib/libm.a": ("libm", 0o644), "usr/lib/c1": ("c1", 0o755)}
 IFDIR, IFREG, IFCHR, IFBLK = 0o040000, 0o100000, 0o020000, 0o060000
 SKIP = 77
 # the disk root mounts no floppy; /etc/mtab starts empty at every boot, /usr2 (unit 5) is mounted when it is there
@@ -124,6 +126,57 @@ def ergaenzen(fs, programme_em1024=None):
         raise Fehler(str(e))
     # /m1/bin before /bin; hack and vi need TERM (on the EM256 the programs of /m1/bin are refused with `too big`)
     fs.datei(".profile", PROFILE.replace(b"PATH=:", b"PATH=:/m1/bin:") + b"TERM=console\nexport TERM\n", 0o644, 0, 1)
+
+
+def grossprog_dateien(em1024=False):
+    """plan 71 E2: {path: (bytes, mode)} of the programs which are only on the hard disk (erg.json "platte": true).  em1024:
+    those which need the EM1024 (erg.json "em1024", E811): they belong to the supplement (/m1, plan 68 section 5.1); else
+    the others, in /v7/bin.  A program installed somewhere else by an "install" entry is not put into bin as well."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+    import erg
+    namen = [n for n in pfade.eintraege("userspace", "ergaenzung")
+             if os.path.isfile(erg.pfad(n, "erg.json")) and erg.konfig(n).get("platte")
+             and bool(erg.konfig(n).get("em1024")) == em1024]
+    woanders = {q[4:] for n in namen for q in erg.konfig(n).get("install", {}).values() if q.startswith("bin:")}
+    ordner = "m1/bin/" if em1024 else "v7/bin/"
+    dateien = {}
+    for n in namen:
+        if erg.fertig_stand(n) != "aktuell":
+            raise Fehler("%s: fertig/ is missing or old (erg.py bau, ablegen)" % erg.pfad(n))
+        if n not in woanders:
+            with open(erg.pfad(n, erg.FERTIG, n + ".bin"), "rb") as f:
+                dateien[ordner + n] = (f.read(), 0o755)
+        dateien.update(erg.installiert(n))
+    if em1024:
+        dateien["usr/dict/spellhist"] = (b"", 0o666)
+    return dateien
+
+
+def grossprog(fs, em1024=False):
+    """the files of grossprog_dateien() into `fs`"""
+    fs.mkdir("usr/tmp", mode=0o777)                              # lint, spell
+    for pfad, (daten, mode) in sorted(grossprog_dateien(em1024).items()):
+        _anlegen(fs, pfad, daten, mode)
+
+
+def handbuch(fs):
+    """plan 55: man(1) and /usr/man for the programs which are on the image"""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+    import manbau
+    for pfad, (daten, mode) in sorted(manbau.dateien(programmpfade(fs), lambda p: fs.inodes[fs.pfade[p]]["data"]).items()):
+        _anlegen(fs, pfad, daten, mode)
+
+
+def _anlegen(fs, pfad, daten, mode):
+    teile = pfad.split("/")
+    for i in range(1, len(teile)):
+        fs.mkdir("/".join(teile[:i]))
+    fs.datei(pfad, daten, mode, 0, 1)
+
+
+def programmpfade(fs):
+    """{path: True for an executable regular file}"""
+    return {p: fs.inodes[n]["mode"] & 0o170111 > 0o100000 for p, n in fs.pfade.items()}
 
 
 class Dateisystem:
@@ -350,7 +403,7 @@ def fuellen(fs, neu, ausgabe=print):
     import bau_v7erg
     fs.mkdir("v7")
     n = 0
-    for nr in bau_v7erg.SCHEIBEN:
+    for nr in bau_v7erg.SCHEIBEN[:4]:               # v7erg5/6 = liefern(): the files are at their places on this image
         for pfad, daten, mode in bau_v7erg.inhalt(nr, bau_v7erg.bauangaben(nr), userbin=False):
             fs.mkdir("v7/" + os.path.dirname(pfad))
             fs.datei("v7/" + pfad, daten, mode)
@@ -359,6 +412,8 @@ def fuellen(fs, neu, ausgabe=print):
     for name, ziel in NEU.items():
         if name in neu:                                     # else the original of the MUTOS disks stays
             fs.datei(ziel, neu[name], 0o755, 0, 1)
+    liefern(fs)
+    liefern_e1(fs)
     with open(pfade.ort("userspace", "ergaenzung", "fsck", "fertig", "fsck.bin"), "rb") as f:
         fs.datei("etc/fsck", f.read(), 0o755, 0, 1)
     # device nodes of the hard disk units; /dev/swap is the root unit (ps reads swapped processes through it)
@@ -366,10 +421,72 @@ def fuellen(fs, neu, ausgabe=print):
         fs.knoten("dev/rk%d" % k, "b", 4, k)
         fs.knoten("dev/rrk%d" % k, "c", 13, k)
     fs.knoten("dev/swap", "b", 4, 4)
-    fs.datei("etc/rc", RC, 0o644, 0, 1)
+    fs.datei("etc/rc", RC + CRON_HINT, 0o644, 0, 1)
     fs.datei("etc/checklist", CHECKLIST, 0o644, 0, 1)
     fs.datei("etc/mtab", bytes(256), 0o664, 0, 1)
     fs.datei(".profile", PROFILE, 0o644, 0, 1)
+
+
+# plan 71 E1: the rest of V7 (plan 56) at its V7 places.  folder of userspace/ergaenzung -> (path on the image, mode);
+# at is not set-uid: its spool file must belong to the caller, atrun runs the job as that owner
+E1 = {"random": ("usr/bin/random", 0o755), "ptx": ("usr/bin/ptx", 0o755), "calendar": ("usr/lib/calendar", 0o755),
+      "cron": ("etc/cron", 0o755), "at": ("usr/bin/at", 0o755), "atrun": ("usr/lib/atrun", 0o4755), "mail": ("bin/mail", 0o4755),
+      "ac": ("etc/ac", 0o755), "units": ("usr/bin/units", 0o755), "dump": ("etc/dump", 0o755), "dumpdir": ("etc/dumpdir", 0o755),
+      "restor": ("etc/restor", 0o755), "arith": ("usr/games/arithmetic", 0o755), "backgam": ("usr/games/backgammon", 0o755),
+      "fish": ("usr/games/fish", 0o755), "fortune": ("usr/games/fortune", 0o755), "hangman": ("usr/games/hangman", 0o755),
+      "quiz": ("usr/games/quiz", 0o755), "wump": ("usr/games/wump", 0o755), "words1": ("usr/games/words1", 0o755)}
+V7USR = os.path.join(WURZEL, "original", "unix-v7", "usr")
+# V7 /usr/lib/crontab without dmesg (no message buffer the kernel exports) and calendar - (no mail form of the script)
+CRONTAB = b"0,5,10,15,20,25,30,35,40,45,50,55 * * * * /usr/lib/atrun\n"
+# cron is not started: remove the leading colon (a no-op command of sh, which has no comments)
+CRON_HINT = b": /etc/cron\n"
+
+
+def liefern_e1(fs):
+    """plan 71 E1: the programs (checked-in builds), their data and the spool directories"""
+    import erg
+
+    def v7(pfad):
+        with open(os.path.join(V7USR, pfad), "rb") as f:
+            return f.read()
+
+    for d, mode in (("usr/games", 0o755), ("usr/games/lib", 0o755), ("usr/games/quiz.k", 0o755), ("usr/dict", 0o755),
+                    ("usr/spool", 0o755), ("usr/spool/at", 0o777), ("usr/spool/at/past", 0o777), ("usr/spool/mail", 0o755),
+                    ("usr/adm", 0o755)):
+        fs.mkdir(d, mode=mode)
+    for name, (ziel, mode) in E1.items():
+        with open(erg.bereitstellen(name), "rb") as f:
+            fs.datei(ziel, f.read(), mode, 0, 1)
+    for name, ziel in (("calendar.sh", "usr/bin/calendar"), ("words", "usr/games/words")):
+        fs.datei(ziel, erg.libdatei(name), 0o755, 0, 1)
+    for n in sorted(os.listdir(os.path.join(V7USR, "games", "quiz.k"))):
+        fs.datei("usr/games/quiz.k/" + n, v7("games/quiz.k/" + n), 0o644, 0, 1)
+    fs.datei("usr/games/lib/fortunes", v7("games/lib/fortunes"), 0o644, 0, 1)
+    fs.datei("usr/dict/words", v7("dict/words"), 0o644, 0, 1)
+    fs.datei("usr/lib/units", v7("lib/units"), 0o644, 0, 1)
+    fs.datei("usr/lib/eign", v7("lib/eign"), 0o644, 0, 1)
+    fs.datei("usr/lib/crontab", CRONTAB, 0o644, 0, 1)
+    fs.datei("etc/ddate", b"", 0o644, 0, 1)
+    fs.datei("usr/adm/wtmp", b"", 0o644, 0, 1)
+    # ptx calls /bin/sort, calendar and words call egrep (also from cron, whose PATH has no /v7/bin)
+    for alt, neu in (("v7/bin/sort", "bin/sort"), ("v7/bin/egrep", "usr/bin/egrep")):
+        if neu not in fs.pfade:
+            fs.link(alt, neu)
+
+
+def liefern(fs):
+    """plan 71 A3: libc.a, libm.a, c1, math.h and the programs linked again with that libc.a (all checked in)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(HIER), "plus"))
+    import libcbau
+    import neubind
+    for ziel, (teil, mode) in KETTE.items():
+        with open(libcbau.fertig_pfad(teil), "rb") as f:
+            fs.datei(ziel, f.read(), mode, 0, 1)
+    with open(pfade.ort("userspace", "libm", "math.h"), "rb") as f:
+        fs.datei("usr/include/math.h", f.read(), 0o644, 0, 1)
+    for name, ziel in neubind.NEUBIND.items():
+        if ziel:
+            fs.datei(ziel, neubind.lesen(name), 0o755, 0, 1)
 
 
 def start_com(com, lw_root, lw_usr2):
@@ -468,6 +585,10 @@ def bauen(ziel, programm_ordner, basis=None, lw_root="F", lw_usr2="G", ausgabe=p
         ersetzen(wurzel, programm_ordner)
     if ergaenzungen:
         ergaenzen(wurzel, programme_em1024)
+    grossprog(wurzel)
+    if ergaenzungen:
+        grossprog(wurzel, em1024=True)
+    handbuch(wurzel)
     for pfad, (daten, mode) in sorted((zusatz or {}).items()):
         teile = pfad.split("/")
         for i in range(1, len(teile)):

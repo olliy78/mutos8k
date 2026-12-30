@@ -1,0 +1,18 @@
+--- fraction 1: every line passes
+one
+two
+three
+--- fraction 0: every line passes (0 < 1)
+one
+two
+three
+--- -r (unbuffered) with fraction 1
+one
+two
+three
+--- default fraction 2: about half of 200 lines
+ok
+--- -e: exit status, fraction 1 -> 0
+0
+--- -e 3: status 0, 1 or 2
+ok

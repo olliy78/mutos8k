@@ -180,22 +180,45 @@ class Roh:
         self.schreibe_inode(ziel, ino)
 
 
+def imd_fuellen(imd, roh):
+    """IMD image (bytes) with the sector data taken from the raw image `roh` (single sided, 26 x 128 B per track).  The IMD
+    file keeps the recording (FM / MFM) of every track; a raw image does not."""
+    i = imd.index(b"\x1a") + 1
+    aus = bytearray(imd[:i])
+    while i < len(imd):
+        modus, zyl, kopf, anz, groesse = imd[i:i + 5]
+        if groesse != 0 or anz != 26 or kopf != 0:
+            raise Fehler("unexpected track in the IMD image: cylinder %d" % zyl)
+        ids = imd[i + 5:i + 5 + anz]
+        aus += imd[i:i + 5 + anz]
+        i += 5 + anz
+        for sek in ids:
+            art = imd[i]
+            if art == 0:
+                raise Fehler("missing sector %d on cylinder %d" % (sek, zyl))
+            i += 1 + (128 if art % 2 else 1)
+            v = (zyl * 26 + sek - 1) * 128
+            aus += bytes((1,)) + roh[v:v + 128]
+    return bytes(aus)
+
+
 def verweise(hfe, links):
-    """Add the hard links [(new name, existing name)] to the image and check it."""
+    """Add the hard links [(new name, existing name)] to the image and check it; the recording stays as it is."""
     with tempfile.TemporaryDirectory(prefix="m1erg_ln_") as tmp:
         img = os.path.join(tmp, "a.img")
+        imd = os.path.join(tmp, "a.imd")
         bau_aus_archiv.disktool("save-as", hfe, img)
+        bau_aus_archiv.disktool("save-as", hfe, imd)
         with open(img, "rb") as f:
             fs = Roh(f.read())
         for neu, alt in links:
             fs.link(alt, neu)
-        with open(img, "wb") as f:
-            f.write(fs.d)
+        with open(imd, "rb") as f:
+            b = imd_fuellen(f.read(), bytes(fs.d))
+        with open(imd, "wb") as f:
+            f.write(b)
         neu_hfe = os.path.join(tmp, "a.hfe")
-        fsname = bauangaben("1")["fs_mfm" if hfe.endswith("mfm.hfe") else "fs"]
-        bau_aus_archiv.disktool("create", neu_hfe, "--fs", fsname)
-        # sector by sector into the empty medium of the same recording: the DiskTool converts a raw image back
-        bau_aus_archiv.disktool("save-as", img, neu_hfe)
+        bau_aus_archiv.disktool("save-as", imd, neu_hfe)
         bau_aus_archiv.disktool("check", neu_hfe, "--full")
         shutil.copyfile(neu_hfe, hfe)
 

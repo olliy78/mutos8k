@@ -115,7 +115,12 @@ len1:
 			break;
 		case 61:
 			g90e2 = g90b0[1];
+			g9046 += 2;
+			goto len1;
 		case 62:
+			/* mutos-plus (plan 71 B): in the store form `ldm addr,r1,#n` the address is operand 0 (the original takes
+			   the register and so counts no address word: all following offsets are wrong, ld: "symbol not found") */
+			g90e2 = g90b0[0];
 		case 101: case 102: case 105: case 106: case 109:
 		case 115: case 116: case 119:
 			g9046 += 2;

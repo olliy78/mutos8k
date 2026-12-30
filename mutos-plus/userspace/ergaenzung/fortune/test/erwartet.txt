@@ -1,0 +1,8 @@
+--- one fortune
+only one
+rc=0
+--- one of three lines
+ok
+--- no file
+Memory fault -- core dumped
+rc=1

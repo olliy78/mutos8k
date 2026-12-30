@@ -1,0 +1,21 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "em1024": true,
+ "ldflags": "-i",
+ "gemeinsam": "lint1",
+ "dateien": [
+  "manifest",
+  "lmanifest",
+  "macdefs"
+ ],
+ "module": [
+  "lpass2.c"
+ ],
+ "quelle": "original/unix-v7/usr/src/cmd/lint/lpass2.c",
+ "werkzeuge": [
+  "lint1",
+  "sort"
+ ]
+}

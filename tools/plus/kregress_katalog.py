@@ -279,12 +279,22 @@ def stufe2():
 
 # ---- AP R6: stage 3 ---------------------------------------------------------------------------------------------------------------
 
-# programs of userspace/ergaenzung are split over two guest sessions (every second one): erg tests are independent single boots of ~30 s each
+# LAST tests the kernel, not the programs: of the about 100 programs of userspace/ergaenzung only those that use different parts of it
+# (project owner 2026-12-30).  All of them: tests/test_erg.py, when a program, the libc or the compiler changes.
+ERG_AUSWAHL = {
+    "at": "chmod, popen, spool directory", "atrun": "set-uid, setgid/setuid, exec", "awk": "big program, sbrk, floating point",
+    "cron": "background, wait, signals", "cu": "serial line, alarm, pause, kill, ioctl", "dump": "raw disk in big transfers",
+    "find": "chdir through the tree, fork/exec", "format": "ioctl of the disk driver", "fsck": "raw file system, sbrk, sync",
+    "gkermit": "serial line, stty, alarm with longjmp", "kstat": "export table, /dev/kmem", "lpd": "daemon, link, spool", "lpr": "set-uid, link, unlink",
+    "mail": "lock files, chown, umask, system", "newgrp": "setgid/setuid, exec", "nice": "priority", "restor": "raw disk written, chown",
+    "sort": "memory and temporary files", "time": "times", "vmake": "many processes, file times",
+}
 ERG_JOBS = ("ergA", "ergB")
 
 
 def erg_teilung(namen):
-    """The program names of the V7 additions split over ERG_JOBS (sorted list, every second one)."""
+    """The programs of ERG_AUSWAHL split over ERG_JOBS (erg tests are independent single boots of 1 to 5 minutes each)."""
+    namen = [n for n in namen if n in ERG_AUSWAHL]
     return {j: namen[i::len(ERG_JOBS)] for i, j in enumerate(ERG_JOBS)}
 
 

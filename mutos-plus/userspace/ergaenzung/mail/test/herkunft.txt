@@ -1,0 +1,1 @@
+mail.c: letters are appended to /usr/spool/mail/user as 'From sender date', text ('From ' lines get '>'), empty line; an emptied box stays as an empty file, so mail prints nothing then; reading prints the newest first; copylet(FORWARD) keeps the text of the From line up to the newline and replaces the newline by ' forwarded'.

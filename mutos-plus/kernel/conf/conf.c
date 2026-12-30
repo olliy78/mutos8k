@@ -120,9 +120,11 @@ struct cfem {
 	int	ce_ntext;		/* 4: entries of the text table, their address and size */
 	struct text *ce_text;
 	int	ce_tsize;
+	int	*ce_kc;			/* plan 71 C5: state of the disk cache (struct kcst of rk.c), word 0 = on */
 };
 extern struct cfem cf_em;
 extern char coremap[];
+extern int kccf[];
 struct cfem *cf_x8b8[6] = { &cf_em, 0, 0, 0, 0, 0 };
 #else
 int cf_x8b8[6] = { 0, 0, 0, 0, 0, 0 };		/* 88B8 */
@@ -130,5 +132,5 @@ int cf_x8b8[6] = { 0, 0, 0, 0, 0, 0 };		/* 88B8 */
 struct proc *cf_proctop = (struct proc *)&max_proc;	/* 88C4; ps reads the ADDRESS of max_proc from nlist[28] (a name, not 0x8A8C: it moves with the build) */
 #ifdef EM1024
 struct cfem cf_em = { 4, UCLOFF, 0, NPROC, NINODE, NFILE, NBUF, KC_N, kcnt, sizeof(struct proc), coremap,
-	NTEXT, text, sizeof(struct text) };
+	NTEXT, text, sizeof(struct text), kccf };
 #endif

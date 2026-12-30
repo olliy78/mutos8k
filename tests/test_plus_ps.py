@@ -366,10 +366,12 @@ def test_gast_ps(tmp_path, monkeypatch, fall):
         # kstat: the totals just before the dump; the difference around a command
         z = [int(x) for x in re.findall(r"(?m)^[a-z ]+?\s+(\d+)", t["ks"])]
         d = a.zaehler()
-        assert len(z) == 5 and all(x <= y <= x + 200 for x, y in zip(z, d)) and 0 < z[1] <= z[0], (z, d)
+        # plan 71 C5: behind the five counters of the buffer cache the three of the disk cache and its size in pages
+        assert len(z) == 9 and all(x <= y <= x + 200 for x, y in zip(z[:5], d)) and 0 < z[1] <= z[0], (z, d)
+        assert 0 < z[6] <= z[5] and z[8] > 0 and re.search(r"(?m)^disk cache +\d+ pages on$", t["ks"]), t["ks"]
         assert re.search(r"cache hits\s+\d+\s+\d+%", t["ks"]), t["ks"]
         k = [int(x) for x in re.findall(r"(?m)^[a-z ]+?\s+(\d+)", t["ksc"])]
-        assert len(k) == 5 and 0 < k[0] < z[0] // 2, t["ksc"]
+        assert len(k) == 9 and 0 < k[0] < z[0] // 2, t["ksc"]
     else:
         assert a.export is None and len(drin) < n, (a.export, drin)          # some children are swapped out
         assert t["ks"].strip() == "kstat: this kernel exports no counters", t["ks"]

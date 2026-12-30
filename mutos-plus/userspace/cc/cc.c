@@ -401,7 +401,11 @@ char f[], *v[];
 		;
 	if (t = status&0377) {
 		if (t!=SIGINT) {
+#ifdef CC_UNFIXED
 			printf("Fatal error in %s\n", f);
+#else
+			printf("Fatal error in %s: signal %d%s\n", f, t&0177, t&0200 ? ", core dumped" : "");	/* plan 71 B */
+#endif
 			eflag = 8;
 		}
 		dexit();

@@ -52,6 +52,8 @@ def usr_bild(arbeit, c1=None, libc=None):
         os.makedirs(os.path.dirname(os.path.join(d, pf)), exist_ok=True)
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel, pf], check=True, capture_output=True)
+    if libc:        # plan 71 A3: the new libc.a and c1 need the 2 blocks of the profiling start file (nothing here profiles)
+        subprocess.run([dt, "rm", ziel, "lib/mcrt0.o"], capture_output=True)
     if dateien:
         subprocess.run([dt, "put", ziel, d], check=True, capture_output=True)
         for pf in dateien:
@@ -97,6 +99,24 @@ def cmd_programme(arbeit):
     """ps and pstat (from the cmd disk) as source files for drive D"""
     import gastbau
     return gastbau._cmd_programme(arbeit, ("ps", "pstat"))
+
+
+def bauen(arbeit, quellen, befehle, rueck, c1=C1_FLTUSED, libc=LIBC_FFLTPR, frist=3_000_000_000, ausgabe=None):
+    """gast() for pure compile sessions (plan 72 H3): the same usr disk copy and commands, under m8krun when uspace.host_weg();
+    else gast(), so a caller that has replaced gast() (libcbau: the build kernel) keeps its choice."""
+    import gast_as
+    import uspace as U
+    if not U.host_weg():
+        return gast(arbeit, quellen, befehle, rueck, c1=c1, libc=libc, frist=frist, ausgabe=ausgabe)
+    arbeit = os.path.abspath(arbeit)
+    os.makedirs(arbeit, exist_ok=True)
+    usr = usr_bild(arbeit, c1, libc)
+    orig = gast_as.disk
+    gast_as.disk = lambda n: usr if n == gast_as.PLATTEN["usr.hfe"] else orig(n)
+    try:
+        return U.befehle_lauf(arbeit, quellen, befehle, rueck, ausgabe=ausgabe)
+    finally:
+        gast_as.disk = orig
 
 
 # ------------------------------------------------------------------ host models of the V7 library (the expected values of the guest tests)

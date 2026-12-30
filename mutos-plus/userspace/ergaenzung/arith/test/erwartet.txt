@@ -1,0 +1,46 @@
+--- addition, a wrong answer is asked again
+rc=0
+0 + 0 =   Right!
+0 + 0 =   What?
+Right!
+0 + 0 =   
+--- subtraction
+rc=0
+0 - 0 =   Right!
+0 - 0 =   
+--- multiplication
+rc=0
+0 x 0 =   Right!
+0 x 0 =   
+--- score after 20 problems
+rc=0
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+0 + 0 =   Right!
+
+
+Rights 20; Wrongs 0; Score 100%
+TIME
+
+
+0 + 0 =   
+--- range too large
+Range is too large.
+rc=0

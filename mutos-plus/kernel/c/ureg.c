@@ -138,18 +138,18 @@ register struct proc *p;
 	for (i = 0; i < 16; i++) {
 		v = 0;
 		if (i < db)
-			v = (((xp->x_caddr >> 4) + i) << 8) | 1;
+			v = MAPW((xp->x_caddr >> 4) + i, 1);
 		else if (i < db + pd)
-			v = (((p->p_daddr >> 4) + i - db) << 8) | 3;
+			v = MAPW((p->p_daddr >> 4) + i - db, 3);
 		else if (i >= 16 - ps)
-			v = (((p->p_saddr >> 4) + i - (16 - ps)) << 8) | 3;
+			v = MAPW((p->p_saddr >> 4) + i - (16 - ps), 3);
 		up[i + 16] = v;
 		if (ps && i == 16 - ps && db + pd + ps < 15)
 			v |= 4;
 		up[i] = v;
 		if (p == u.u_procp && u.u_xload) {
 			w = u.u_xload - 1 + i;
-			up[i] = i < 8 && w < pt ? (((xp->x_caddr >> 4) + w) << 8) | 3 : 0;
+			up[i] = i < 8 && w < pt ? MAPW((xp->x_caddr >> 4) + w, 3) : 0;
 		}
 	}
 	if (x) {
@@ -163,7 +163,8 @@ register struct proc *p;
 
 /*
  * plan 68 M4e: the table of the fast path of sc #80H (_ovfast, mapinit.s), behind the 32 mapper words of the u page (up):
- *   up[32..47] (F040H)  overlay k: first physical page << 8 | pages; 0: the program has no overlay k (up[32] = 0: none)
+ *   up[32..47] (F040H)  overlay k: first click of its first physical page (page << 4) | pages; 0: the program has no overlay k
+ *                       (up[32] = 0: none)
  *   up[48]     (F060H)  address of the instruction word of the first page behind the root (F020H + 2 * root pages)
  *   up[49]     (F062H)  mapper window offset of that entry (root pages << 12 | 800H); 0: the program has no overlays
  * It lives as long as the instruction words: sureg() writes both after every change of the pieces, the text or u_ovn.
@@ -185,7 +186,7 @@ register unsigned *up;
 	pg = (xp->x_caddr >> 4) + rp;
 	for (k = 1; k < 16; k++) {
 		n = ovpg(q, k);
-		up[k + 32] = n ? (pg << 8) | n : 0;
+		up[k + 32] = n ? (pg << 4) | n : 0;
 		pg += n;
 	}
 }
@@ -204,13 +205,13 @@ register unsigned *up;
 	rp = (up[48] - 0xF020) >> 1;
 	k = q->u_curov;
 	w = up[k + 32];			/* entry 0 is empty */
-	n = w & 255;
-	w = (w >> 8) - rp;		/* text page of instruction page i >= rp: w + i */
+	n = w & 15;
+	w = (w >> 4) - rp;		/* text page of instruction page i >= rp: w + i */
 	for (i = 0; i < 16; i++)
 		if (i < rp)
-			up[i + 16] = ((pg + i) << 8) | 1;
+			up[i + 16] = MAPW(pg + i, 1);
 		else if (i < rp + n)
-			up[i + 16] = ((w + i) << 8) | 1;
+			up[i + 16] = MAPW(w + i, 1);
 		else
 			up[i + 16] = 0;
 }

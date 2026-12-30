@@ -1,0 +1,11 @@
+{
+ "header": [],
+ "flags": "-O -s",
+ "platte": true,
+ "quelle": "original/unix-v7/usr/src/cmd/prof.c",
+ "werkzeuge": [
+  "sed",
+  "rm"
+ ],
+ "gleitkomma": true
+}

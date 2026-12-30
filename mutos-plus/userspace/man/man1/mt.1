@@ -1,0 +1,46 @@
+.TH MT 1 MUTOS
+.SH NAME
+mt \- magnetic tape manipulation
+.SH SYNOPSIS
+.B mt
+[
+.B \-t
+tape ]
+command [ count ]
+.SH DESCRIPTION
+.I Mt
+positions a tape.
+The default
+.I tape
+is /dev/nrmt0.
+The command names may be abbreviated; with a
+.I count
+the operation is done that many times.
+.TP 10
+.B eof
+write end-of-file marks
+.TP
+.B fsf
+space forward over files
+.TP
+.B bsf
+space backward over files
+.TP
+.B fsr
+space forward over records
+.TP
+.B bsr
+space backward over records
+.TP
+.B rewind
+rewind the tape
+.TP
+.B offline
+rewind and set the drive off line
+.SH "SEE ALSO"
+dd(1), tar(1), tp(1)
+.SH DIAGNOSTICS
+`what's ...' for an unknown command; the text of the system error when the
+tape cannot be opened or the operation fails.
+.SH BUGS
+The system needs a tape driver; without one the tape cannot be opened.

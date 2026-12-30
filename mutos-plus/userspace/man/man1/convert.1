@@ -1,0 +1,26 @@
+.TH CONVERT 1 MUTOS
+.SH NAME
+convert \- change the byte order of a file system
+.SH SYNOPSIS
+.B convert
+special
+.BR to | from
+.SH DESCRIPTION
+.I Convert
+rewrites the file system on the block device
+.I special
+in place between the byte order of MUTOS (Z8000, big-endian) and the order
+of PDP-11 V7 (the bytes of every 16-bit word swapped).
+.B to
+turns a MUTOS file system into the PDP-11 form,
+.B from
+turns it back.
+Super block, free list, inodes, indirect blocks and directory entry numbers
+are converted; the contents of ordinary files are not.
+.PP
+The file system must not be mounted.
+.SH "SEE ALSO"
+dd(1), filsys(5)
+.SH BUGS
+An interrupted conversion leaves a file system which is neither one nor the
+other; keep a copy.

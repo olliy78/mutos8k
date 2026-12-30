@@ -968,8 +968,12 @@ def _bilanzen(t):
 STILL = "'grund': 'cap'"       # the record of a standstill in the message of _programm()
 
 
+GEMELDET = []       # the "mem = " of the last _programm(): what the kernel of that run has for processes
+
+
 def _stimmt(z, n):
-    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == 228 * 16 for a, b, c, d, e in z), z      # mem = 933888: the M3 kernel is one page bigger
+    frei = GEMELDET[-1] // 4096                       # pages; the EM1024 kernel takes the disk cache off before (plan 71 C5)
+    assert len(z) == n and all(a + b == 244 and c == 0 and d + e == frei * 16 for a, b, c, d, e in z), (frei, z)
 
 
 def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
@@ -982,6 +986,7 @@ def _programm(tmp_path, kern, name, quelle, extra=(), frist=3_000_000_000):
     t = (erg.get("out") or b"").decode("latin-1")
     assert not aus["haenger"], (aus["haenger"], t, (erg.get("cc.log") or b"")[-1500:], log[-3000:])
     assert "panic" not in log, log[-3000:]
+    GEMELDET.append(int(re.search(r"mem = (\d+) MUTOS-PLUS", log).group(1)))
     return t
 
 
@@ -1082,7 +1087,14 @@ def test_gast_rohea(tmp_path):
     t = _programm(tmp_path / "a", _k(tmp_path, "em1024"), "ro", ROHEA_C)
     assert "oben -1 14" in t, t
     assert "bloecke 1" in t and [z for z in t.split("\n") if z.startswith(("lesen", "schreiben"))] == soll, t
-    t = _programm(tmp_path / "b", _k(tmp_path, "nosplit"), "ro", ROHEA_C)
+    # control: the transfer wraps to the start of the 64 KB block.  In block 1 that is the kernel text (plan 71 C4): the kernel
+    # dies with a trap; in another block the program sees wrong data
+    try:
+        t = _programm(tmp_path / "b", _k(tmp_path, "nosplit"), "ro", ROHEA_C)
+    except AssertionError:
+        log = (tmp_path / "b" / "lauf" / "boot" / "lauf.log").read_text(errors="replace")
+        assert "trap type 6" in log, log[-3000:]
+        return
     assert "grenze" in t and [z for z in t.split("\n") if z.startswith(("lesen", "schreiben"))] != soll, t
 
 

@@ -6,7 +6,7 @@
   basisbau.py bauen  [--nur A,B] [--aus DIR] [--arbeit DIR] [--c2 FILE] [--parallel N]
                                                       build the programs of pipeline.PROGRAMME with `cc -O -s` whose c2 is our c2;
                                                       DIR/NAME = binary; one summary line per program
-  basisbau.py libc   [--arbeit DIR]                   assemble userspace/libc/sbrk.s in the guest (`as -u`), replace ONLY the member sbrk.o of the shipped
+  basisbau.py libc   [--arbeit DIR]                   assemble the changed userspace/libc/*.s in the guest (`as -u`), replace these members of the shipped
                                                       libc.a -> ARBEIT/libc/libc_sbrk.a (then `bauen --libc sbrk` links against it)
   basisbau.py bauen ... --libc ffltpr [--c1 FILE]     plan 63 B2: libc.a with fltpr before doprnt and the ffltpr stub (ffltpr.py archiv, doc/plus/fltused.md) and, with
                                                       --c1, the c1 that emits `X fltused` -- both on the usr copy (libc.a first)
@@ -33,6 +33,7 @@ HIER = os.path.dirname(os.path.abspath(__file__))
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "userspace"))
+sys.path.insert(0, HIER)        # libcbau (python -I does not add it)
 import uspace as U       # noqa: E402
 import pipeline as P     # noqa: E402
 
@@ -132,6 +133,10 @@ def usr_mit_c2(ziel_hfe, c2bin, libc=None, extra=None):
     for pf, q, _m in dateien:
         shutil.copyfile(q, os.path.join(d, pf))
         subprocess.run([dt, "rm", ziel_hfe, pf], check=True, capture_output=True)     # frees the blocks first (usr has ca. 4 KB free)
+    if libc:        # plan 71 A3: room for the new libc.a and c1 (profiling is not used by these builds)
+        # no program built with --libc includes math.h; ar.h (vmake, ranlib of erg.py) goes only when our c2 takes the room
+        for weg in ("lib/mcrt0.o", "include/math.h") + (("include/ar.h",) if c2bin else ()):
+            subprocess.run([dt, "rm", ziel_hfe, weg], capture_output=True)
     subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
     for pf, _q, m in dateien:
         subprocess.run([dt, "attr", ziel_hfe, pf, "--mode", m, "--mtime", MTIME_1987], check=True, capture_output=True)
@@ -216,30 +221,52 @@ def cmd_c2(a):
     return 0
 
 
+# float members that the other steps of the libc.a build replace (ffltpr.py, ecvtfix.py, libm.py)
+LIBC_GLEITK = ("atof", "ecvt", "ffltpr", "fltpr", "frexp", "ldexp")
+
+
+def libc_quellen():
+    """Member names (without .o) of the assembler sources mutos-plus has changed: every userspace/libc/*.s of mutos-plus that differs
+    from the one of mutos8000, without the float members (LIBC_GLEITK)."""
+    plus = os.path.join(WURZEL, "mutos-plus", "userspace", "libc")
+    orig = os.path.join(WURZEL, "mutos8000", "userspace", "libc")
+    namen = []
+    for f in sorted(os.listdir(plus)):
+        if not f.endswith(".s") or f[:-2] in LIBC_GLEITK:
+            continue
+        o = os.path.join(orig, f)
+        if not os.path.isfile(o) or open(o, "rb").read() != open(os.path.join(plus, f), "rb").read():
+            namen.append(f[:-2])
+    return namen
+
+
 def cmd_libc(a):
-    """Assemble userspace/libc/sbrk.s with the guest `as -u` and replace the member sbrk.o of the shipped libc.a."""
+    """Assemble the changed userspace/libc/*.s (libc_quellen) with the guest `as -u` and replace these members of the shipped libc.a
+    (plan 53 B2a: sbrk; plan 71 A1: csv, setjmp and the system call stubs).  The result keeps the name libc_sbrk.a (input of ffltpr.py)."""
     U.pruefe()
     U.emu.build()
-    import gast_as
     ar = os.path.abspath(a.arbeit)
     ld = os.path.join(ar, "libc")
     os.makedirs(ld, exist_ok=True)
-    quelle = open(pfade.ort("userspace", "libc", "sbrk.s"), "rb").read()
+    namen = libc_quellen()
+    quellen = {n + ".s": open(os.path.join(WURZEL, "mutos-plus", "userspace", "libc", n + ".s"), "rb").read() for n in namen}
     # the same command line as wk_w8.py sbau (the shipped members were built that way)
-    bef = ["cd /tmp;>asm.out;as -u /mnt/sbrk.s >sbrk.err 2>&1;cat asm.out >sbrk.o;cd /mnt"]
+    bef = ["cd /tmp;>asm.out;as -u /mnt/%s.s >%s.err 2>&1;cat asm.out >%s.o;cd /mnt" % (n, n, n) for n in namen]
     t0 = time.time()
-    r = gast_as.gast_befehle(os.path.join(ld, "gast"), {"sbrk.s": quelle}, bef, ["sbrk.o", "sbrk.err"], frist=6_000_000_000)
-    obj, err = r.get("sbrk.o"), (r.get("sbrk.err") or b"").decode("latin-1").strip()
-    if not obj:
-        print("libc: no sbrk.o from the guest as: %s" % err[:300])
-        return 1
+    r = U.befehle_lauf(os.path.join(ld, "gast"), quellen, bef, [n + e for n in namen for e in (".o", ".err")], frist=40_000_000_000)
     ship = U.libc_archiv(ld)
-    neu = libc_ersetzen(ship, b"sbrk.o", obj)
-    open(os.path.join(ld, "sbrk.o"), "wb").write(obj)
+    neu = ship
+    for n in namen:
+        obj, err = r.get(n + ".o"), (r.get(n + ".err") or b"").decode("latin-1").strip()
+        if not obj or err:
+            print("libc: %s.s: no object from the guest as: %s" % (n, err[:300]))
+            return 1
+        open(os.path.join(ld, n + ".o"), "wb").write(obj)
+        neu = libc_ersetzen(neu, (n + ".o").encode(), obj)
     open(os.path.join(ld, "libc_ship.a"), "wb").write(ship)
     open(os.path.join(ld, "libc_sbrk.a"), "wb").write(neu)
-    print("libc: sbrk.o %d B (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s%s" % (
-        len(obj), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ship, neu)) or "none", "; as: " + err[:100] if err else ""))
+    print("libc: %d members assembled (%d s); libc_sbrk.a %d B (shipped %d B); members differing from the shipped archive: %s" % (
+        len(namen), time.time() - t0, len(neu), len(ship), ", ".join(libc_unterschied(ship, neu)) or "none"))
     return 0
 
 
@@ -276,6 +303,10 @@ def cmd_bauen(a):
             print("no %s (ffltpr.py archiv --basis libc_sbrk.a --arbeit %s first)" % (libc, os.path.join(ar, "ffltpr")))
             return 1
     extra = {}
+    if a.libc == "plus":        # plan 71 A3: the delivered chain, libc.a and the c1 that needs it
+        import libcbau
+        libc = libcbau.fertig_pfad("libc")
+        extra["lib/c1"] = libcbau.fertig_pfad("c1")
     if a.c1:        # plan 63 B2: the c1 that emits the fltused reference; it needs the libc.a with fltused (--libc ffltpr), the same usr copy carries both
         if a.libc != "ffltpr":
             print("--c1 needs --libc ffltpr (a float module compiled by it does not link against a libc.a without fltused)")
@@ -296,7 +327,7 @@ def cmd_bauen(a):
     def eins(name):
         t0 = time.time()
         try:
-            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc in ("sbrk", "ffltpr") else a.libc))
+            b, meld = pipeline_bau(name, os.path.join(ar, "w", name), extra=("--libc", "disk" if a.libc in ("sbrk", "ffltpr", "plus") else a.libc))
         except U.Fehlt:
             raise
         except Exception as e:      # one failed program must not stop the others
@@ -341,7 +372,7 @@ def main(argv=None):
     ap.add_argument("--aus", default=None, help="bauen: result folder (DIR/NAME); default ARBEIT/o")
     ap.add_argument("--nur", help="bauen: comma separated program names")
     ap.add_argument("--c2", help="bauen: c2 binary to install, `-` = keep the shipped c2 (default ARBEIT/c2/stage<--c2-stufe>.bin)")
-    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk", "ffltpr"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals); ffltpr = ARBEIT/ffltpr/libc_ffltpr.a (plan 63, tools/plus/ffltpr.py archiv)")
+    ap.add_argument("--libc", default="disk", choices=["disk", "alt", "sbrk", "ffltpr", "plus"], help="bauen: shipped libc.a (disk, profile o), sbrk = libc_sbrk.a from `libc` put on the usr copy or libc_alt (size comparison with the originals); ffltpr = ARBEIT/ffltpr/libc_ffltpr.a (plan 63, tools/plus/ffltpr.py archiv); plus = the delivered libc.a and c1 (tools/plus/libcbau.py, plan 71 A3)")
     ap.add_argument("--c1", help="bauen: c1 binary that replaces /usr/lib/c1 on the usr copy (plan 63: emits the fltused reference; only with --libc ffltpr)")
     ap.add_argument("--c2-stufe", default="2", choices=["1", "2"])
     ap.add_argument("--stufen", default="2", choices=["1", "2"], help="c2: number of stages")

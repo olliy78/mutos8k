@@ -9,12 +9,12 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
           test_gast_f9[exswap,f9]      fault F9 (swapped out during exec, forced): right with the correction, wrong without it
           test_gast_druck              more processes than memory: every exec gets its turn, nobody is killed
-          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p7
+          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p10
 Memory full, swapping of all processes and their data (test_gast_voll until plan 68 M2: "the segments 1..13 are full" no longer
 exists): tests/test_plus_m4c.py test_gast_swap with its control swapseg, test_gast_gross, tests/test_plus_m2.py test_gast_dick.
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|
 physseg|exswap|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
-is plus-p7 since plan 68 F1 (E810): $K1520_PLUS_KERNEL_P7 or mutos-plus/disks/gebaut/mutos_1216.plus-p7.
+is the current one, plus-p10 since plan 71 C6: $K1520_PLUS_KERNEL_SOLL or mutos-plus/disks/gebaut/mutos_1216.plus-p10.
 """
 import hashlib
 import os
@@ -350,7 +350,7 @@ def test_param_und_quellvarianten():
     with pytest.raises(gastbau.Fehler):
         gastbau.param_anwenden(t, {"MAXUPRC": 9})
     for name, (datei, *paare) in gastbau.QUELL_VARIANTEN.items():
-        q = gastbau.pfade.pfad("kernel", "c", datei).read_text(encoding="latin-1")
+        q = gastbau.pfade.pfad("kernel", "h" if datei.endswith(".h") else "c", datei).read_text(encoding="latin-1")
         assert len(paare) % 2 == 0 and all(q.count(alt) == 1 for alt in paare[::2]), name
 
 
@@ -535,15 +535,15 @@ def _gastbau(*args):
 def test_gast_fixpunkt(tmp_path):
     """the EM1024 kernel builds itself byte by byte and builds the EM256 kernel byte by byte"""
     _need()
-    p7 = os.environ.get("K1520_PLUS_KERNEL_P7") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p7")
-    if not os.path.isfile(p7):
-        pytest.skip("plus-p7 missing")
+    soll = os.environ.get("K1520_PLUS_KERNEL_SOLL") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p10")
+    if not os.path.isfile(soll):
+        pytest.skip("plus-p10 missing")
     out = _gastbau("fixpunkt", "--ziel", "em1024", "--arbeit", str(tmp_path / "fix"))
     assert "FIXPUNKT: ja" in out, out[-3000:]
     k1 = str(tmp_path / "fix" / "lauf1" / "mutos_1216")
     _gastbau("bauen", "--arbeit", str(tmp_path / "em256"), "--baukernel", k1, "--em", "em1024+mapper")
     assert gastbau.laeuft_als_em1024(str(tmp_path / "em256" / "platte" / "lauf.log"))
-    with open(tmp_path / "em256" / "mutos_1216", "rb") as a, open(p7, "rb") as b:
+    with open(tmp_path / "em256" / "mutos_1216", "rb") as a, open(soll, "rb") as b:
         assert hashlib.sha256(a.read()).hexdigest() == hashlib.sha256(b.read()).hexdigest()
 
 

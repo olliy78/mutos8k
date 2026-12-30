@@ -26,17 +26,30 @@
 #define	NBUF	48
 #define	NINODE	100
 #define	NFILE	100
+#define	KCTHRF	0		/* plan 71 C7: the disk cache takes new blocks only in its sample sets when fewer than 1 of 2^KCTHR */
+#define	KCTHRH	2		/* lookups there hit (floppy, hard disk; 0 = never), rk.c */
 #else
 #define	NBUF	20		/* size of buffer cache */
 #define	NINODE	50		/* number of in core inodes */
 #define	NFILE	50		/* number of in core file structures */
 #endif
+/* plan 71 C6 (mutos-plus): 10 mount slots; no limit per user below the table itself (the last entry stays root's, sys1.c);
+ * the core and swap maps hold 32 holes (bound: one hole more than pieces, NPROC + 1), see mfree() for a full map */
+#ifndef PLUSCFG
 #define	NMOUNT	5		/* number of mountable file systems */
-#define	MAXMEM	64		/* max core per process (guessed) */
 #define	MAXUPRC	15		/* max processes per user */
+#else
+#define	NMOUNT	10		/* number of mountable file systems */
+#define	MAXUPRC	NPROC		/* max processes per user */
+#endif
+#define	MAXMEM	64		/* max core per process (guessed) */
 #define	SSIZE	5		/* initial stack size (guessed) */
 #define	NOFILE	20		/* max open files per process */
+#ifndef PLUSCFG
 #define	MAPSIZ	(NPROC/2)	/* size of core/swap allocation area (the maps hold MAPSIZ+1 = 16 entries, coremap A09C, swapmap A0DC) */
+#else
+#define	MAPSIZ	32		/* holes of the core and of the swap map (MAPSIZ+1 entries with the end mark) */
+#endif
 #define	NCALL	9		/* max simultaneous time callouts (callout CE58..CE8E, 6 bytes per entry) */
 #ifdef EM1024
 #define	NPROC	50
@@ -72,6 +85,13 @@
 #define	NTTY	4
 #endif
 
+/* plan 68 M4a, plan 71 B (both kernels): the only FCW a user program runs with: normal mode, not segmented, VI on (start code
+ * of main: ldps); FCWFLAG = C Z S P/V D H, the only bits sigret and ptrace take over, STEPBIT = single step, set by the kernel
+ * only (ptrace 9) */
+#define	USERFCW	0x1000
+#define	STEPBIT	0x0800
+#define	FCWFLAG	0x00FC
+
 /*
  * plan 61: two kernels from one source tree.  EM1024 (only together with PLUSCFG, on the cc line of EVERY module:
  * gastbau.py --ziel em1024) builds the kernel for the EM1024 with mapper; without it the EM256 kernel.
@@ -91,16 +111,20 @@
 #define	PGCL	16		/* clicks per mapper page */
 #define	PGUP(c)	(((c) + 15) & ~15)	/* clicks rounded up to whole pages */
 #define	UCLOFF	12		/* click of the u area inside the u page */
-#define	UCLICK0	0x0E00		/* u page of process 0: segment 14, page 0 (mapinit.s) */
-#define	CMAPSIZ	120		/* entries of coremap, more than the holes 230 pages can have */
-#define	SMAPSIZ	60		/* entries of swapmap */
+#define	TEXTCL	0x0100		/* click of the kernel text: physical block 1 (mapinit.s, plan 71 C4) */
+#define	UCLICK0	(TEXTCL + ((((unsigned)etext + 0x0FFF) >> 12) << 4))	/* u page of process 0: behind the text */
+/* entries of coremap: a list has at most one hole more than allocations, and at most 3 pieces per process (u page, data,
+ * stack), NTEXT texts and a piece being moved exist at a time (3 * NPROC + NTEXT + 4 = 178) */
+#define	CMAPSIZ	180
+/* plan 71 C4: the word of the mapper table for physical page pg (10 bits, 4 MB) with the protection v (1 valid, 2 write,
+ * 4 warning): page bits 0..7 are the frame byte, bits 8 and 9 go to bits 3 and 4 of the protection byte.  The only place in
+ * C that puts a page into such a word; asm/mapinit.s does the same in pgword.  pg is evaluated twice. */
+#define	MAPW(pg,v)	(((pg) << 8) | (((pg) >> 5) & 030) | (v))
+/* plan 71 C6: swap holds per process an image and the arguments of its exece, and NTEXT text copies (2 * NPROC + NTEXT + 1
+ * = 125 holes) */
+#define	SMAPSIZ	180		/* entries of swapmap */
 #define	UWIN	0xD000
 #define	USEG	0x0100
-/* plan 68 M4a: the only FCW a user program runs with: normal mode, not segmented, VI on (start code of main: ldps); FCWFLAG =
- * C Z S P/V D H, the only bits sigret and ptrace take over, STEPBIT = single step, set by the kernel only (ptrace 9) */
-#define	USERFCW	0x1000
-#define	STEPBIT	0x0800
-#define	FCWFLAG	0x00FC
 #define	resume	mresume
 #define	copyseg	mcopyseg
 #define	clearseg	mclrseg

@@ -52,13 +52,19 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 **Plan 68 ist umgesetzt (K0 bis M7, 2026-12-26)**, M6 entfaellt nach Messung: Speicher in Seiten, geteilter und getrennter Text, Overlays, `ex`/`vi`, `csh`, `hack`, neun Grundprogramme als `E810`
 (`plan/68_prozessspeicher.md` §11, `em1024.md` §11 bis §24).  Kernel: Tabelle in §1.  Offen aus Plan 68: FM-Fassungen von `m1erg1`..`m1erg4` im Gast, echte Hardware.
 
+**Plan 71 B erledigt (2026-12-27):** FM-Disketten, `as`/`ld`-Fehler, Signalmeldung in `cc`, `sigret`/`ptrace` im EM256 (Kernel `plus-p8`).  Offen aus Plan 68 damit nur die echte Hardware.
+
 1. Zuerst `sleep`/`longjmp` der libc (§3), dann **Plan 69** (`plan/69_jobsteuerung.md`, Entwurf): Jobsteuerung (`Strg-Z`, `fg`, `bg`) fuer `csh` und `vi`.
+   **Behoben in Plan 71 A2** (`abweichungen.md`); betroffen waren `ls`, `adb`, `uucico`, `hack`, sie werden in A3 neu gebaut.  Stand davor:
    Ebenfalls danach, eigenes Paket **`c1`-Fehler**: ein Funktionsergebnis als Faktor oder Dividend (`f(x) * 3`, `v * f(x)`, `f(x) % n`, `c *= f()`, `c /= f()`) wird aus dem falschen
    Register genommen (*gemessen* mit dem Original-`c1` auf dem Host).  In `ex`, `hack` und `csh` umgangen; der Kernel enthaelt das Muster nicht (Quellensuche).  Verdaechtig: `dc` (`dc1.c`, `dc2.c`, `dc3.c`),
    `uuclean.c:52`, `uucico/pk1.c:366`, `gkermit.c:631`, `dd.c:407`, `ls.c:423`, `adb/output.c:263`; ob dort falscher Code entsteht, ist nicht geprueft.  Im plus-`c1` beheben, betroffene Programme neu bauen.
    Dazu `times` in der libc: gibt `EFAULT` nicht weiter.
-2. Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
+2. **Erledigt (Plan 71 A3):** `libc`/`c1`/`libm` und Neubinden; aus Plan 53 offen: B2a Schritt 3, B3 bis B5, Rest von B6.  Stand davor:
+   Daneben: Plan 53 B3-B6 (neue `libc.a` mit `ecvt`/`gcvt`/`modf`, neuer `c1`, `libm` auf die Disketten; `libc.a` vor dem `c1`; danach den fpanw-Test
    `test_libc_modf_ab_2hoch63_gibt_sigfpt_bekannt_bis_u6` anpassen), Plan 56 Reste (`cron`/`at`, `mail`, `awk`, ...), Plan 55 (`man`).
+   **Plan 70** (`plan/70_4mb_8mhz.md`, Entwurf 2026-12-27): EM1024 mit 4 MB und 8 MHz.
+   **Reihenfolge und Stand aller Pakete: `plan/71_fahrplan.md`** (ersetzt die Reihenfolge dieses Abschnitts).
 3. Plan 62 O5-O7 nur bei Platzbedarf; vorgemerkte Reduzierungen: `seg0_studie.md` Nr. 5 (Init-Code als Puffer, erste Wahl) und Nr. 6 (`i_addr` packen).
 4. Diskettensatz fuer die echte A5120.16 (ohne GIDE) an einem Meilenstein; erst danach das Emulatorprojekt aktualisieren.
 
@@ -67,6 +73,7 @@ Der Baukernel (`tools/plus/hdrun.py` `BAUKERNEL`) ist seit 2026-12-23 `plus-p6`.
 * **Emulator:** die volle Regression von `a5120emu` lief vor dem letzten Merge (N5); auf `daacf324`/`a0209767` nur eine Auswahl.
 * **EM256-Kernel, Schutzluecken** (*gelesen*, nicht getestet; fuer EM1024 in Plan 68 M4a behoben): `sigret` uebernimmt FCW und PC ungeprueft vom Benutzerstapel, auch ueber
   `backup` nach einer Segmentverletzung; `ptrace` liest `regloc[]` 8 Bytes ueber das Ende hinaus.  Im EM256 zu beheben kostet Text; nach Plan 68 entscheiden.
+* **Behoben in Plan 71 A1 (2026-12-27), wirkt nach dem Neubinden (A3)** -- der folgende Punkt und sein Unterpunkt:
 * **libc, `longjmp`** (*gemessen* in Plan 68 M4c, `em1024.md` §20): SP wandert je Ruecksprung um einige Byte, und nach einem Signal in `kill` oder `signal` sind die Registervariablen des
   `setjmp`-Rufers unbrauchbar.  Fuer Overlayprogramme ist der erste Fehler in `ovl.o` behoben; die libc von plus nach Plan 68 (danach alle Programme mit `longjmp` neu binden).
   **Folge in jedem Programm mit `sleep`:** nach der Rueckkehr steht der Handler von `SIGALRM` auf 0100 und ein Wecker auf 418 s (`em1024.md` §24); daher zuerst beheben.

@@ -1,0 +1,1 @@
+arithmetic.c with range argument 0 has only the operand 0, so the problems and answers are fixed; after 20 answers the score; the end of the input ends the game.

@@ -26,6 +26,7 @@ import basisbau  # noqa: E402
 import erg  # noqa: E402
 import hdrun  # noqa: E402
 import pipeline as P  # noqa: E402
+import uspace as U  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
 AUS = os.path.join(WURZEL, "mutos-plus", "arbeit", "e810")
@@ -69,9 +70,18 @@ def _b(x):
 def schluessel(name, c2):
     text, koepfe, noopt = quellen(name)
     h = hashlib.sha256(c2)
+    if c2:          # the object cache: the image compiles with the delivered c1 (plan 71 A3); "" = source hash only
+        import libcbau
+        with open(libcbau.fertig_pfad("c1"), "rb") as f:
+            h.update(f.read())
     for n, t in list(text.items()) + sorted(koepfe.items()):
         h.update(("%s %d %d\n" % (n, len(_b(t)), n in noopt)).encode() + _b(t))
     return h.hexdigest()
+
+
+def libc_summe():
+    import neubind
+    return neubind.libc_summe()
 
 
 def ablegen(aus):
@@ -88,7 +98,7 @@ def ablegen(aus):
         with open(os.path.join(FERTIG, n + ".bin"), "wb") as f:
             f.write(b)
         with open(os.path.join(FERTIG, n + ".quelle"), "w") as f:
-            f.write("%s %s\n" % (schluessel(n, b""), hashlib.sha256(b).hexdigest()))
+            f.write("%s %s libc %s\n" % (schluessel(n, b""), hashlib.sha256(b).hexdigest(), libc_summe()))
         print("%s %d bytes" % (n, len(b)))
 
 
@@ -139,9 +149,9 @@ def sitzung(gruppe, aus, arbeit, c2):
         rueck.append(log)
         plan.append((name, key, alt, namen))
     ausg = {}
-    erg_ = hdrun.lauf(os.path.join(arbeit, "-".join(gruppe)), dateien, befehle, rueck, ausfuehrbar=("usr/lib/c2",),
-                      programme=False, ausgabe=ausg)
-    os.remove(ausg["bild"])
+    erg_ = U.platte_lauf(os.path.join(arbeit, "-".join(gruppe)), dateien, befehle, rueck, ausfuehrbar=("usr/lib/c2",), ausgabe=ausg)
+    if ausg["bild"]:
+        os.remove(ausg["bild"])
     print("session %s: %d s wall clock, %d s machine" % ("+".join(gruppe), ausg["dauer"], ausg["takte"] / hdrun.HZ), flush=True)
     r = {}
     for name, key, alt, namen in plan:

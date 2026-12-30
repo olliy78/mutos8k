@@ -1,0 +1,21 @@
+plain before
+.EQ
+x sup 2 + y sub 1 over z
+.EN
+.EQ
+sqrt { a over b } ~=~ sum from i=0 to n x sub i
+.EN
+.EQ
+delim $$
+.EN
+text $alpha + beta$ more and $int from 0 to inf e sup { - t } dt$ end
+.EQ
+matrix { ccol { a above b } ccol { c above d } } left ( pile { 1 above 2 } right )
+.EN
+.EQ
+gsize 10 define half "1 over 2" x = half bar + dot y + hat z vec w
+.EN
+.EQ
+{ partial f } over { partial t } = lim from { x -> 0 } prod size 8 { e sub k } fat r roman s italic t
+.EN
+plain after

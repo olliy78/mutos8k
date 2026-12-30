@@ -44,19 +44,21 @@ def test_ergaenzung_ordner_vollstaendig():
 
 @pytest.mark.skipif(pfade.system() != "plus", reason="V7 additions and their builds: mutos-plus only (plan 66)")
 def test_v7erg_bauangaben_verteilen_jedes_programm_einmal():
-    """Host-only (plan 45 E6): tools/disks/bauangaben_v7erg{1,2,3,4}.yaml name every program directory exactly once
+    """Host-only (plan 45 E6): tools/disks/bauangaben_v7erg{1,2,3,4,7}.yaml name every program directory exactly once
     (diffh as /v7/lib/diffh), and every lib file of erg.json exists in erg.LIBDATEIEN."""
     import json
     sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
     import erg
     gelistet = []
-    for n in "1234":
+    for n in "12347":          # v7erg7: plan 71 E1 (v7erg5/6 carry the library chain, no program folders)
         for z in (PROJECT_ROOT / "tools" / "disks" / ("bauangaben_v7erg%s.yaml" % n)).read_text().splitlines():
             if z.startswith("bin:"):
                 gelistet += z[4:].split()
             if z.startswith("lib:"):
                 gelistet += [l for l in z[4:].split() if l == "diffh"]
-    ordner = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n).is_dir()]
+    # plan 71 E2: erg.json "platte" programs do not fit on the floppies, they are only on the hard disk (bau_wurzel_platte.py)
+    ordner = [n for n in pfade.eintraege("userspace", "ergaenzung") if pfade.pfad("userspace", "ergaenzung", n).is_dir()
+              and not erg.konfig(n).get("platte")]
     assert sorted(gelistet) == ordner
     for p in (pfade.pfad("userspace", "ergaenzung", n, "erg.json") for n in pfade.eintraege("userspace", "ergaenzung")
               if pfade.pfad("userspace", "ergaenzung", n, "erg.json").is_file()):

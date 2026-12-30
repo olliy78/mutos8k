@@ -31,6 +31,7 @@ from conftest import PROJECT_ROOT
 sys.path.insert(0, str(PROJECT_ROOT / "tools" / "plus"))
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 from test_plus_aout import V7INC, _quelle  # noqa: E402
+from kernbau import uebersetzen  # noqa: E402
 from test_plus_cpa_lader import _need  # noqa: E402
 from test_plus_e810 import _werkzeug  # noqa: E402
 from test_plus_m2 import _u_offsets  # noqa: E402
@@ -137,14 +138,16 @@ h10()
 	rawsw(1 + n10 % 2);
 }
 
+/* scharf first: h10 may come in anywhere here and ignores SIGALRM; its scharf = 0 has to survive (plan 71 C4: with scharf = 1
+ * at the end the alarm was lost for good) */
 arm()
 {
+	scharf = 1;
 	signal(14, h14);
 	alarm(1);
-	scharf = 1;
 }
 
-/* longjmp() of h15 may cut this handler anywhere: the loop arms the alarm again then */
+/* longjmp() of h15 may cut this handler (or arm()) anywhere: the loop arms the alarm again then */
 h14()
 {
 	scharf = 0;
@@ -158,8 +161,7 @@ h15()
 	signal(15, h15);
 	n15++;
 	pruef(n15 + 7);
-	bestaet();
-	longjmp(jb, 1);
+	longjmp(jb, 1);		/* o1loop() acknowledges: a second SIGTERM before the longjmp would cut two handlers at once */
 }
 
 h1()
@@ -251,8 +253,11 @@ o1loop()
 {
 	int n, k, r;
 
-	if (setjmp(jb))
+	if (setjmp(jb)) {
 		nlj++;
+		scharf = 0;
+		bestaet();
+	}
 	while (fertig == 0) {
 		if (scharf == 0)
 			arm();
@@ -344,7 +349,8 @@ o3h()
 # lj0.c is the root, lj1.c / lj2.c are overlays. Each kind of longjmp() runs in its own process and stops at the first
 # return from setjmp() with another stack pointer (address of a local of probe()) or with damaged variables.
 # Kind 4 (signal inside the libc stub kill()) does not check the register variable: the stub builds a frame of r14
-# only, longjmp() reads r8..r13 from below it (libc setjmp.s does the same).  Kind 6 is the same without that frame.
+# only, longjmp() reads r8..r13 from below it (the libc.a of the disks; the one of plan 71 A1 uses csv, test_plus_libc_a1).
+# Kind 6 is the same without that frame.
 LJ0_C = r"""
 #include <stdio.h>
 #include <signal.h>
@@ -492,7 +498,7 @@ def test_gast_longjmp(tmp_path):
     hdrun = _werkzeug()
     ovl = pfade.pfad("userspace", "ovl", "ovl.s", system="plus").read_text()
     assert ovl.count(LJ_NEU) == 1
-    alt = ovl.replace(LJ_NEU, LJ_ALT).replace("X\tcsv\tPR\n", "X\tcsv\tPR\nX\tcret\tPR\n")
+    alt = ovl.replace(LJ_NEU, LJ_ALT)
     dateien = {"b/ld.c": pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes(), "b/ovl.s": ovl.encode(),
                "b/ovla.s": alt.encode(), "b/ovkr.s": M.OVKR_S, "b/lj0.c": LJ0_C, "b/lj1.c": LJ1_C, "b/lj2.c": LJ2_C, "b/lj3.s": LJ3_S}
     ld = "/tmp/ldn -u _etext " + OV.LINK
@@ -505,7 +511,7 @@ def test_gast_longjmp(tmp_path):
     b.append("cc -s -o /tmp/ljp lj0.o lj1.o lj2.o lj3.o >>/tmp/cc.log 2>&1")
     progs = ["lj", "lja", "ljp"]
     kern = _neu()
-    erg = hdrun.lauf(str(tmp_path / "bau"), dateien, b, progs + ["cc.log"], frist=20_000_000_000)     # build kernel
+    erg = uebersetzen(str(tmp_path / "bau"), dateien, b, progs + ["cc.log"], frist=20_000_000_000)
     assert all(erg[n] is not None for n in progs), (erg["cc.log"] or b"").decode("latin-1")[-2000:]
     rueck = [n + ".out" for n in progs]
     erg = hdrun.lauf(str(tmp_path / "lauf"), {"b/" + n: erg[n] for n in progs},
@@ -794,8 +800,9 @@ char **argv;
 	for (nov = 0; argv[6][nov]; nov++)
 		gr[nov + 1] = argv[6][nov] - '0';
 	lang = zahlein(argv[7]) << 10;
-	dat = sbrk(lang);
-	if ((int)dat == -1) {
+	/* in two steps: sbrk() takes an int, 32 KB and more at once are a negative one (ENOMEM since plan 53 B2a) */
+	dat = sbrk(lang / 2);
+	if ((int)dat == -1 || (int)sbrk(lang - lang / 2) == -1) {
 		write(rep, "m", 1);
 		_exit(2);
 	}
@@ -1256,8 +1263,7 @@ def bau(tmp_path_factory):
                 continue
             b.append("%s -i -o /tmp/%s %s %s >>/tmp/cc.log 2>&1" % (ld, name, objs, ovl))
         b += ["cc -s -o /tmp/%s %s.c >>/tmp/cc.log 2>&1" % (n, n) for n in ("ctl", "gc") if n in fehlt]
-        erg = hdrun.lauf(os.path.join(wurzel, "bau"), dateien, b, fehlt + ["cc.log"], frist=40_000_000_000)
-        os.remove(os.path.join(wurzel, "bau", "platte.img.gz"))
+        erg = uebersetzen(os.path.join(wurzel, "bau"), dateien, b, fehlt + ["cc.log"], frist=40_000_000_000)
         assert all(erg[n] is not None for n in fehlt), (erg["cc.log"] or b"").decode("latin-1")[-3000:]
         os.makedirs(fertig, exist_ok=True)
         for n in fehlt:
@@ -1375,13 +1381,47 @@ def _bilanz(st, sw):
     assert st[-1][1][5] == 0 and st[-1][2] == [], st
 
 
+# the controller is sized for the whole memory of a 1 MB board and counts every page of coremap: the disk cache (plan 71
+# C7, it takes free pages and gives them back on demand) is switched off, so that it holds none
+KCFREI_C = r"""/* switch the disk cache off */
+long lseek();
+int fk;
+char buf[512];
+
+kr(a, b, n)
+unsigned a;
+char *b;
+{
+	lseek(fk, (long)a, 0);
+	read(fk, b, n);
+}
+
+main()
+{
+	unsigned w, tab, kc;
+
+	fk = open("/dev/kmem", 2);
+	kr(0x23C, (char *)&w, 2);
+	kr(w + 2 + 22 * 2, (char *)&tab, 2);
+	kr(tab + 14 * 2, (char *)&kc, 2);
+	w = 0;
+	lseek(fk, (long)kc, 0);
+	write(fk, (char *)&w, 2);
+	read(open("/dev/rrk0", 0), buf, 512);	/* the next request of a disk gives the pages back */
+	exit(0);
+}
+"""
+
+
 def _swap(tmp_path, kern, bau):
     """-> (output, console log) of the controller on the hard disk (swap area of 2048 blocks)"""
     hdrun = _werkzeug()
     namen = ["ctl", "wa", "wb"]
     aus = {}
     try:
-        erg = hdrun.lauf(str(tmp_path / "hd"), {"b/" + n: bau[n] for n in namen}, ["cd /b && ./ctl >/tmp/out 2>&1"], ["out"],
+        dateien = {"b/" + n: bau[n] for n in namen}
+        dateien["b/kcf.c"] = KCFREI_C
+        erg = hdrun.lauf(str(tmp_path / "hd"), dateien, ["cd /b && cc -o kcf kcf.c && ./kcf && ./ctl >/tmp/out 2>&1"], ["out"],
                          kernel=kern, ausfuehrbar=["b/" + n for n in namen], em="em1024+mapper", frist=40_000_000_000,
                          ausgabe=aus)
     finally:
@@ -1440,8 +1480,10 @@ def _gross(tmp_path, kern, bau, zweit):
     # the second big program is a copy that gc makes (another file, another text): both do not fit on the source disk,
     # and the guest has no cp
     befehl = "./gc %s>/tmp/out 2>&1" % ("x " if zweit else "")
-    erg, aus, log = M._lauf(tmp_path, kern, [befehl], ["out"],
-                            quellen={n: bau[n] for n in namen}, ausfuehrbar=namen, frist=30_000_000_000)
+    quellen = {n: bau[n] for n in namen}
+    quellen["kcf.c"] = KCFREI_C                  # sized for the whole memory, as the swap controller above
+    erg, aus, log = M._lauf(tmp_path, kern, ["cc -o /tmp/kcf kcf.c >/tmp/kcf.log 2>&1 && /tmp/kcf", befehl], ["out"],
+                            quellen=quellen, ausfuehrbar=namen, frist=30_000_000_000)
     return (erg.get("out") or b"").decode("latin-1"), aus, log
 
 
@@ -1560,10 +1602,9 @@ def adbbau(tmp_path_factory):
         for h in ("types.h", "param.h", "dir.h", "reg.h", "user.h"):
             dateien["b/adb/" + h] = _quelle("kernel", "h", h)
         dateien["b/adb/setjmp.h"] = (V7INC / "setjmp.h").read_bytes()
-        erg = hdrun.lauf(os.path.join(wurzel, "bauadb"), dateien,
+        erg = uebersetzen(os.path.join(wurzel, "bauadb"), dateien,
                          ["cd /b/adb && cc -O -s -I. -o /tmp/adb *.c >/tmp/adb.log 2>&1"], ["adb", "adb.log"],
                          frist=40_000_000_000)
-        os.remove(os.path.join(wurzel, "bauadb", "platte.img.gz"))
         assert erg["adb"] is not None, (erg["adb.log"] or b"").decode("latin-1")[-3000:]
         os.makedirs(os.path.dirname(ziel), exist_ok=True)
         with open(ziel, "wb") as f:

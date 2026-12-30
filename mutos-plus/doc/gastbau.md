@@ -464,3 +464,21 @@ eingecheckte Datei ist die des `em256` (`tests/test_plus_schalter.py`).  Einzelh
 * `--var swapseg|physseg|f9`: Gegenproben der Lasttests.  Sie aendern eine Zeile nur in der Kopie auf der Quelldiskette (`QUELL_VARIANTEN`).
 * Behoben: `hdrun.programm_cache()` brach seit T6 in einem frischen Baum ab (`ps`/`pstat` sind eingecheckt und hinterlassen keine Datei), und
   jeder Lauf baute vorher die uebrigen Programme neu im Gast.
+
+## 24. Plan 72 H2: Host-Bau `--host` (2026-12-29)
+
+* `bauen --host [--ziel ..] [--var ..] [--param ..]` baut dieselben Quellen mit demselben Makefile und denselben Werkzeugen unter `m8krun` (rund 20 bis 40 s) und prueft wie der Gastbau.
+  Ohne Emulatorprojekt Status 77; nie ersatzweise ein Gastbau.
+* **Ablage:** fertige Kernel liegen nach Pruefsumme (Ziel, Quellen, Gastwurzel, `m8krun` samt Z8000-Kern, `hostbau.py`) unter `work/kernelablage` (`tools/plus/kernelablage.py`).
+  Ort `MUTOS_KERNELABLAGE`, Grenze `MUTOS_ABLAGE_MB` (200), aus mit `--ohne-ablage` oder `MUTOS_ABLAGE=0`, leeren mit `gastbau.py ablage --leeren`.
+  `MUTOS_HOSTBAU_PARALLEL` (4): Module gleichzeitig.  Gleichzeitige Bauten brauchen je einen eigenen Prozess.
+* **Tests** bauen Kernel und Testprogramme ueber `tests/kernbau.py`; `MUTOS_GASTBAU=1` erzwingt den Gast.  Die LAGE-Varianten von kregress Stufe 3 entstehen ebenso.
+* **Massstab bleibt der Gast:** `fixpunkt` vergleicht `lk` und Kernel mit einem frischen Host-Bau ohne Ablage; der `--diskette`-Vergleich vor einem Merge bleibt.
+
+## 25. Plan 72 H3: Host-Bau der Anwenderprogramme (2026-12-29)
+
+* `pipeline.py bau`, `erg.py bau`, `erg_yacc.py`, `vmake_gram.py`, `ovbau.py`, `e810bau.py` und die libc-Kette (`basisbau.py`, `libcbau.py`, `libm.py`, `ecvtfix.py`, `ffltpr.py`) fuehren dieselben
+  Befehle wie im Gast unter `m8krun` aus (`uspace.befehle_lauf`, `platte_lauf`).  Vorgabe bei MUTOS-plus; mutos8000 baut im Gast, ausser mit `--host`; `MUTOS_GASTBAU=1` erzwingt den Gast.
+* Die Gastwurzel entsteht aus den Platten, die `gast_as.disk()` liefert, also mit denselben ersetzten Werkzeugen (c2, c1, `libc.a`, xcc); der Weg `--hd` nimmt die gelieferte Kette wie das Festplattenabbild.
+* Ohne Emulatorprojekt Status 77, nie ersatzweise ein Gastbau.  Programmtests laufen weiter im Gast.
+* **Seit Plan 71 A3 verschieden:** `pipeline.py bau` ohne `--hd` bindet die ausgelieferte `libc.a`, mit `--hd` die neue.  Das gilt im Gast wie auf dem Host.
