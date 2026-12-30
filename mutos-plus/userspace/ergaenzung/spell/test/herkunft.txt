@@ -1,0 +1,3 @@
+Expectations from spell(1): the misspelled words only (deroff skips the request line), sorted folding case; American
+list by default, -b British (colour accepted, color flagged).  The American result was checked with a host build of the
+V7 spell.c on the unswapped V7 hash lists.

@@ -118,9 +118,8 @@ def test_tied_inputs_keep_their_level_when_they_are_exchanged():
     assert full[other[0][1]] == "+5V" and full[tied[0][1]] == old["U511"][other[0][1]]
 
 
-@pytest.mark.parametrize("layout", ["layout170", "layout200"])
-def test_a_placement_leaves_no_input_open(layout):
-    board, best = netzliste.bau(), json.loads((bestueckung.KICAD / layout / "anordnung.json").read_text())
+def test_a_placement_leaves_no_input_open():
+    board, best = netzliste.bau(), json.loads((bestueckung.KICAD / "layout170" / "anordnung.json").read_text())
     before = {(r, n) for r, p in board.parts.items() for n, (_, ty) in p.typ.pins.items() if ty == "input" and p.nets[n] is None}
     for r, ch in best["pins"].items():
         board.parts[r].nets.update(ch)

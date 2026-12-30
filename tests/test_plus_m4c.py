@@ -178,7 +178,7 @@ sender(pp, fd)
 
 	for (i = 0; i <= NSIGS; i++) {
 		k = (i * 131) % 211;
-		for (j = 0; j < k * 24; j++)
+		for (j = 0; j < k * 26; j++)
 			;
 		kill(pp, i == NSIGS ? 1 : (i % 4 == 3 ? 15 : 2));
 		if (read(fd, &c, 1) != 1)

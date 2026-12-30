@@ -302,6 +302,38 @@ def test_abbruch(bau, tmp_path, sig, wie):
             pass
 
 
+@pytest.mark.parametrize("args", [["/bin/sh", "-c", "/bin/sh -c 'while :; do :; done' & while :; do :; done"],
+                                  ["/bin/sh", "-c", "/bin/cat | /bin/cat | /bin/cat"]], ids=["loop", "read"])
+def test_aufseher_getoetet(bau, tmp_path, args):
+    """SIGKILL of m8krun alone (timeout of subprocess.run) ends the guest processes, grandchildren and waiting ones too"""
+    p = subprocess.Popen([m8krun.programm(), "-r", bau] + args, cwd=str(tmp_path), stdin=subprocess.PIPE, start_new_session=True)
+    try:
+        time.sleep(1)
+        assert p.poll() is None
+        p.kill()
+        p.wait(timeout=10)
+        for _ in range(50):
+            try:
+                os.killpg(p.pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(0.1)
+        pytest.fail("guest processes ran on without their supervisor")
+    finally:
+        p.stdin.close()
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def test_kind_ueberlebt_elternprozess(bau, tmp_path):
+    """a guest child goes on when its guest parent ends"""
+    r = subprocess.run([m8krun.programm(), "-r", bau, "/bin/sh", "-c", "(for i in 1 2 3 4 5 6 7 8 9; do /bin/date >/dev/null; done; echo spaet) & exit 0"], cwd=str(tmp_path),
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+    assert r.stdout == b"spaet\n", r
+
+
 def test_signal_beim_start(bau, tmp_path):
     """SIGTERM while m8krun is still starting is not lost (was: delivered when unblocked, before the supervisor waited)"""
     for n in range(400):

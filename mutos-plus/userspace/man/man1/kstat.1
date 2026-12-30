@@ -1,0 +1,20 @@
+.TH KSTAT 1 MUTOS
+.SH NAME
+kstat \- counters of the EM1024 kernel
+.SH SYNOPSIS
+.B kstat
+[ command [ argument ] ... ]
+.SH DESCRIPTION
+.I Kstat
+prints the counters of the buffer cache and of swapping since the start of the
+system; with a
+.I command
+it runs the command and prints the differences to the standard error output.
+A kernel with a disk cache adds three counters of the cache and its size.
+.PP
+The counters belong to the whole system, so a difference contains what other
+processes did meanwhile.
+.SH FILES
+/dev/kmem
+.SH DIAGNOSTICS
+`this kernel exports no counters' on the kernel for the EM256.

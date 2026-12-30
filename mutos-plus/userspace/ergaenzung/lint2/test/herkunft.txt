@@ -1,0 +1,1 @@
+lint2 is the second pass: cross checks of the information lint1 writes (main is never reported as unused, lpass2.c).

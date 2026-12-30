@@ -1,0 +1,41 @@
+.TH FSCK 1M MUTOS
+.SH NAME
+fsck \- file system consistency check and repair
+.SH SYNOPSIS
+.B fsck
+[
+.B \-y
+] [
+.B \-n
+] [
+.BI \-s X
+] [
+.BI \-S X
+] [
+.B \-t
+file ] [ filesystem ] ...
+.SH DESCRIPTION
+.I Fsck
+(from the V7 addenda) checks the file systems, by default those listed in
+/etc/checklist, and repairs what is inconsistent after asking.
+.TP 6
+.B \-y
+answer yes to all questions
+.TP
+.B \-n
+answer no, write nothing
+.TP
+.B \-s
+rebuild the free list
+.TP
+.B \-S
+rebuild the free list only if nothing else was wrong
+.TP
+.B \-t
+scratch file for large file systems
+.PP
+Check the root only on a quiet system, and the others unmounted.
+.SH FILES
+/etc/checklist
+.SH "SEE ALSO"
+icheck(1M), dcheck(1M), ncheck(1M), filsys(5)

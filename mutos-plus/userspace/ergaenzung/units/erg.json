@@ -9,5 +9,5 @@
  "lib": [
   "units"
  ],
- "platte": true
+ "hdtest": true
 }

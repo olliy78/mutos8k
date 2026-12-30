@@ -1,0 +1,32 @@
+.TH MAN 1 MUTOS
+.SH NAME
+man \- print sections of this manual
+.SH SYNOPSIS
+.B man
+[ option ... ] [ chapter ] title ...
+.SH DESCRIPTION
+.I Man
+shows the manual pages of the given titles with more(1).
+The pages have been set with nroff when the disk was made (/usr/man/cat?);
+with options, or when a set page is missing, nroff sets them again.
+On the EM1024 kernel nroff ends with a memory fault on pages longer than one
+sheet.
+A
+.I chapter
+from 1 to 8 restricts the search; else all chapters present in /usr/man are
+searched.
+.TP 6
+.B \-w
+print the names of the files only
+.TP
+.B \-ne
+run neqn(1) before nroff
+.PP
+Other options are passed to nroff.
+The typesetter options of V7 are not there.
+.SH FILES
+/usr/man/man?/* \- sources
+.br
+/usr/man/cat?/* \- set pages
+.SH "SEE ALSO"
+nroff(1), more(1)

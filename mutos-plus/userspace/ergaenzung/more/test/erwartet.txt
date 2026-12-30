@@ -1,0 +1,20 @@
+a
+
+b
+
+c
+d
+e
+
+== n
+a
+
+b
+
+c
+d
+== p
+e
+
+== x
+more: cannot open nofile

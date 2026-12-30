@@ -231,4 +231,5 @@ void fd_init_std();
 // tty.cpp
 void tty_init();
 void tty_restore();
+void lifeline();                            // main.cpp: this process ends with the supervisor
 int tty_ioctl(int hfd, uint16_t cmd, uint16_t addr);       // -> V7 errno

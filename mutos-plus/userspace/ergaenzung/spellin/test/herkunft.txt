@@ -1,0 +1,1 @@
+spell(1): spellin adds the words to the hash list, spellout prints the words missing from it (-d: present), in input order.

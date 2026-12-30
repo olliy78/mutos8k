@@ -1,0 +1,34 @@
+.TH FORMAT 1 MUTOS
+.SH NAME
+format \- format a floppy disk
+.SH SYNOPSIS
+.B format
+[
+.B \-y
+] [
+.B \-t
+3 ] [
+.B \-b
+blocks ] /dev/rrkN
+.SH DESCRIPTION
+.I Format
+formats the floppy in unit
+.I N
+track by track through its raw device.
+The disk type and the recording are those configured for the unit with M8KCFG.
+It asks before it destroys the data;
+.B \-y
+answers the question.
+.B \-t
+3 writes the 160 tracks of a disk of type 3 (9 sectors of 512 bytes), else 77
+tracks are written.
+Afterwards the first 494 blocks (1440 with
+.BR "\-t 3" )
+are read once;
+.B \-b
+gives another number (608 for type 2).
+The file system is made afterwards with mkfs(1M).
+.SH "SEE ALSO"
+mkfs(1M)
+.SH DIAGNOSTICS
+The kernel refuses the root and a mounted unit.

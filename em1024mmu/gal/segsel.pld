@@ -12,7 +12,7 @@ NAS   SG3 IDX8 MAPACT SG1 LA11 SG2 SG0   NOEBYP MAPEN WIN   VCC
 ; The U8001 holds SN0..SN6 only until 20 ns after the start of T2.  Whatever depends on SN is therefore a transparent latch:
 ; open while NAS = L, afterwards the output holds itself (feedback).  Three terms per latch:
 ;   /NAS*x   transparent     NAS*Q   hold     x*Q   bridges the edge of NAS (without it: glitch)
-; MEMC in the terms of MAPACT ends its hold with the cycle.  WIN and SG0..3 hold until the next /AS instead.
+; MEMC in the terms of MAPACT ends its hold with the cycle.  WIN, SG2, SG3 (and SG0, SG1 for the table window) hold until the next /AS instead.
 ; [Z9] WIN and the first line of SG0..3 are NOT tied to MEMC: MEMC comes from GAL STATUS one delay after the address, and the latch must be
 ; settled before /AS closes it.  Without MEMC both start with the address itself (reserve 17 ns instead of 2.7 at 4 MHz; 8 MHz needs it).
 ; WIN may therefore be H outside memory cycles (I/O, internal, U880 on the bus).  Whoever uses WIN must gate it with MEMC: MAPCTL does,
@@ -30,13 +30,15 @@ IDX8   = WIN*LA11 + /WIN*INSTR                  ; I/D bit of the mapper index
 
 ; segment number, one line per source; SG2 and SG3 are L in the modes 0 and 1
 ;   line 1: table window, SN stored; opened with /NS*SN6 instead of WIN, which comes one delay later ([Z9]: without MEMC)
-;   line 2: mode 2 (B7=1, B6=1), SN stored; not tied to MEMC, the RAMs are not selected outside memory cycles
+;   line 2: mode 2 (B7=1, B6=1), SN stored; the opening term is not tied to MEMC, the RAMs are not selected outside memory cycles.
+;           [Z11] The two hold terms of SG0 and SG1 need MEMC: while A33 is written its bits arrive one after the other, line 3 can give a short
+;           pulse, and without MEMC the feedback would catch it and let it circulate until the next /AS.  SG2 and SG3 have no line 3, no pulse
 ;   line 3: mode 0 (B7=0): A33 bits 5, 6;  mode 1 (B7=1, B6=0): INSTR, NS.  No SN, so nothing to store
 SG0 = /NS*SN6*/NAS*SN0 + WIN*NAS*SG0 + WIN*SN0*SG0
-    + A33B7*A33B6*/NAS*SN0 + A33B7*A33B6*NAS*SG0 + A33B7*A33B6*SN0*SG0
+    + A33B7*A33B6*/NAS*SN0 + MEMC*A33B7*A33B6*NAS*SG0 + MEMC*A33B7*A33B6*SN0*SG0
     + /WIN*/A33B7*A33B5 + /WIN*A33B7*/A33B6*INSTR
 SG1 = /NS*SN6*/NAS*SN1 + WIN*NAS*SG1 + WIN*SN1*SG1
-    + A33B7*A33B6*/NAS*SN1 + A33B7*A33B6*NAS*SG1 + A33B7*A33B6*SN1*SG1
+    + A33B7*A33B6*/NAS*SN1 + MEMC*A33B7*A33B6*NAS*SG1 + MEMC*A33B7*A33B6*SN1*SG1
     + /WIN*/A33B7*A33B6 + /WIN*A33B7*/A33B6*NS
 SG2 = /NS*SN6*/NAS*SN2 + WIN*NAS*SG2 + WIN*SN2*SG2
     + A33B7*A33B6*/NAS*SN2 + A33B7*A33B6*NAS*SG2 + A33B7*A33B6*SN2*SG2

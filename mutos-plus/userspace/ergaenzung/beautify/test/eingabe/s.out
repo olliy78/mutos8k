@@ -1,0 +1,31 @@
+subroutine sort(a,n)
+integer a(n),t
+i=1
+WHILE(!(i.ge.n)) {
+	j=i+1
+	WHILE(!(j.gt.n)) {
+		IF(!(a(i).le.a(j))) {
+			t=a(i)
+			a(i)=a(j)
+			a(j)=t
+			}
+		j=j+1
+		}
+	i=i+1
+	}
+write(6,10) (a(k),k=1,n)
+DO k=1,n
+	IF(a(k).eq.0)
+		 a(k)=1
+SWITCH(n) {
+	CASE 1:
+
+		return
+	CASE 2:
+
+	CASE 3:
+
+	}
+stop
+~10 format(5hsort ,10i5)
+END

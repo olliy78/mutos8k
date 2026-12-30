@@ -7,6 +7,7 @@
 
 #define NB	8
 #define HOGS	3
+#define MAXHOG	40	/* the process table has 50 entries: with 4 MB nslot() alone would ask for more */
 
 extern int errno;
 extern char *sbrk();
@@ -278,12 +279,18 @@ main()
 		unlink("/tmp/kphys.end");
 		pipe(stop);
 		n = HOGS + nslot() - 4;
+		if (n > MAXHOG)
+			n = MAXHOG;
 		for (i = 0; i < n; i++)
 			if (fork() == 0)
 				hog(stop);
 		if ((pid = fork()) == 0) {
 			worker(isize);
 			exit(0);
+		}
+		if (pid == -1) {	/* no worker: without this the hogs would never end */
+			say("fork", 1);
+			close(creat("/tmp/kphys.end", 0644));
 		}
 		while ((w = wait(&st)) != pid && w != -1)
 			;

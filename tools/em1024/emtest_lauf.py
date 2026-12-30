@@ -4,7 +4,8 @@
   emtest_lauf.py --arbeit DIR [--em em1024+mapper] [--gide] [--diag] [--vor 'emstoer dbit 3'] -- Z8001 A /N
 
 The arguments behind `--` are the command line of EMTEST.  `--vor` lines are debugger commands executed before
-EMTEST is started (emstoer, emdiag, f ...).  Prints the last screen.  The emulator needs the commands `emdiag` and
+EMTEST is started (emstoer, emdiag, f ...).  Prints the last screen.  `--em em1024+mapper+4m` is the board
+with 4 MB; a faster U8001 is an option of the debugger, not of this script (tests: `--em-mhz`).  The emulator needs the commands `emdiag` and
 `emstoer` and the diagnostic bits of B0H (branch emtest of a5120emu; set K1520EMU).
 """
 import argparse

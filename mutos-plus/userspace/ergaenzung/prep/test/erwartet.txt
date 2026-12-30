@@ -1,0 +1,72 @@
+the
+dog'
+bone
+times
+hyphenated
+word
+and
+hyphe
+nated
+words'
+end
+the
+end
+and
+the
+end
+== d
+     1 the
+     2 dog'
+     3 bone
+     4 times
+     5 hyphenated
+     6 word
+     7 and
+     8 hyphe
+     9 nated
+    10 words'
+    11 end
+    12 the
+    13 end
+    14 and
+    15 the
+    16 end
+== i
+dog'
+bone
+times
+hyphenated
+word
+hyphe
+nated
+words'
+end
+end
+end
+== o
+the
+and
+the
+and
+the
+== p
+the
+dog'
+bone
+times
+.
+hyphenated
+word
+and
+hyphe
+n
+nated
+words'
+end
+the
+end
+,
+and
+the
+end
+!

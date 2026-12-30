@@ -285,7 +285,7 @@
 	(embedded_fonts no)))
 (symbol (lib_id "em1024:GAL_GIDE") (at 71.12 30.48 0) (unit 1) (exclude_from_sim no) (in_bom yes) (on_board yes) (dnp no) (uuid "7eb0f70f-f97d-5eba-aa8e-2db18f250ffd")
 	(property "Reference" "U601" (at 60.96 24.94 0) (effects (font (size 1.5 1.5)) (justify left)))
-	(property "Value" "ATF22V10C-15 GIDE" (at 60.96 26.84 0) (effects (font (size 1.2 1.2)) (justify left)))
+	(property "Value" "ATF22V10C-10 GIDE" (at 60.96 26.84 0) (effects (font (size 1.2 1.2)) (justify left)))
 	(property "Footprint" "Package_DIP:DIP-24_W7.62mm_Socket" (at 71.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
 	(property "Datasheet" "" (at 71.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))
 	(property "Description" "ATF22V10C-15 programmed with gide.pld" (at 71.12 30.48 0) (effects (font (size 1.27 1.27)) (hide yes)))

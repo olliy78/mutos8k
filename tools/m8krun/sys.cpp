@@ -431,6 +431,7 @@ void do_fork(Ret& r) {
     block_signals(&old);
     pid_t h = fork();
     if (h == 0) {                           // child: resumes behind the sc with the pid of the parent
+        lifeline();
         uint16_t parent = me.pid;
         P->slot = slot;
         P->me().hostpid = getpid();

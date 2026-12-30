@@ -197,13 +197,13 @@ def _layout(p):
     """Drawing units of a part, {unit number: Unit}, and the name of the library symbol."""
     t, nm = p.typ, {n: a for n, (a, _) in p.typ.pins.items()}
     pw = {"top": [n for n, _, _ in t.top], "bottom": [n for n, _, _ in t.bottom]}
-    if p.ref in ("X1", "X2"):
+    if p.ref in ("X1", "X2", "X11"):
         used = [n for n in anordnung.PLUG[p.ref]]
         nm = {n: plain(p.nets[n] or "NC") for n in t.pins}
         right = by_net(p, used)
         nc = [n for n, v in p.nets.items() if v is None]
         half = (len(nc) + 1) // 2
-        return {1: Unit("box", (), right, names=nm, w=4, long=1), 2: Unit("box", nc[:half], nc[half:], names=nm, w=4, long=1)}, f"EFS58_{p.ref}"
+        return {1: Unit("box", (), right, names=nm, w=4, long=1), 2: Unit("box", nc[:half], nc[half:], names=nm, w=4, long=1)}, f"{p.typ.name}_{p.ref}"
     if t.name == "IDE40":
         nm = {n: plain(p.nets[n] or "NC") for n in t.pins}
         return {1: Unit("box", by_net(p, anordnung.PLUG["X3"]) + [n for n, v in p.nets.items() if v is None], (), names=nm, w=4)}, t.name
@@ -299,7 +299,7 @@ def lib_symbol(name, p, units):
     for k, u in units.items():
         out.append(f"(symbol {q(f'{short}_{k}_1')} " + " ".join(body(u)))
         for n, (x, y, d) in u.pins.items():
-            nm = "~" if u.shape in ("INV", "PWR") or name.endswith(("EFS58_X1", "EFS58_X2")) and u.names[n] == "NC" else nice(u.names[n])
+            nm = "~" if u.shape in ("INV", "PWR") or name.endswith(("EFS58_X1", "EFS58_X2", "DIN64B_X11")) and u.names[n] == "NC" else nice(u.names[n])
             if u.shape == "FF":
                 nm = {"1D": "D", "1C": "~", "/1S": "~{S}", "/1R": "~{R}", "2D": "D", "2C": "~", "/2S": "~{S}", "/2R": "~{R}",
                       "1Q": "Q", "/1Q": "~{Q}", "2Q": "Q", "/2Q": "~{Q}"}[u.names[n]]
@@ -757,6 +757,28 @@ def wurzel(sheets):
 
 
 # ---------------------------------------------------------------- footprint of the K1520 connector
+def din41612():
+    """Footprint of X11: DIN 41612 type C male, rows a and c, angled (Harting 09 03 164 series, board drillings as for type B).
+    a1 at the origin, component side view with the plug face towards -y.  No holes for a1 and a32: they would cut into the fixing holes
+    of plug X1."""
+    o = [f"(footprint \"DIN41612_C_2x32_Horizontal_X11\" (version 20241229) (generator \"em1024_schaltplan\") (generator_version \"9.0\") (layer \"F.Cu\")",
+         "(descr \"DIN 41612 C 2 x 32 male angled, rows a and c without a1 and a32; alternative to plug X1\") (tags \"DIN41612 K1520\")"]
+
+    def pr(name, val, y, layer, hide=False):
+        return (f"(property \"{name}\" \"{val}\" (at 39.37 {y} 0) (layer \"{layer}\") {'(hide yes) ' if hide else ''}(uuid \"{uid('din', name)}\") "
+                "(effects (font (size 1 1) (thickness 0.15))))")
+    o += [pr("Reference", "REF**", 2, "F.SilkS"), pr("Value", "DIN41612 C", -8, "F.Fab"), pr("Datasheet", "", 0, "F.Fab", True),
+          pr("Description", "", 0, "F.Fab", True), "(attr through_hole)"]
+    for layer, w, box in (("F.Fab", 0.1, (-7.63, -12.74, 86.37, 0)), ("F.CrtYd", 0.05, (-8.13, -13.23, 86.87, 6.4))):
+        o.append(f"(fp_rect (start {box[0]} {box[1]}) (end {box[2]} {box[3]}) (stroke (width {w}) (type solid)) (fill no) (layer \"{layer}\") (uuid \"{uid('din', layer)}\"))")
+    for x in (-5.08, 83.82):
+        o.append(f"(pad \"\" np_thru_hole circle (at {x} -2.54) (size 2.85 2.85) (drill 2.85) (layers \"*.Cu\" \"*.Mask\") (uuid \"{uid('din', 'hole', x)}\"))")
+    for row, y in (("a", 0), ("c", 5.08)):
+        for k in range(2 if row == "a" else 1, 32 if row == "a" else 33):
+            o.append(f"(pad \"{row}{k}\" thru_hole circle (at {round((k - 1) * 2.54, 2)} {y}) (size 1.55 1.55) (drill 1) (layers \"*.Cu\" \"*.Mask\") (uuid \"{uid('din', row, k)}\"))")
+    return "\n\t".join(o) + "\n)\n"
+
+
 def efs():
     """Plug 304-58 TGL 29331/03, angled, rows a and c: pitch 2.5, rows 5 apart, fixing holes 82.5 apart, body 77.5 wide.
     Origin = middle between the fixing holes, contact side towards -y.  A29 on the left, component side view."""
@@ -903,6 +925,7 @@ def dateien(verbose=False):
     out[f"{LIB}.kicad_sym"] = ("(kicad_symbol_lib (version 20241209) (generator \"em1024_schaltplan\") (generator_version \"9.0\")\n"
                               + "\n".join([t for _, t in sorted(used.items())] + [power_symbol(n, n) for n in POWER]) + ")\n")
     out[f"{LIB}.pretty/EFS_304-58_TGL29331-03.kicad_mod"] = efs()
+    out[f"{LIB}.pretty/DIN41612_C_2x32_Horizontal_X11.kicad_mod"] = din41612()
     out[f"{LIB}.pretty/TE_171826-4_P2.50mm_Horizontal.kicad_mod"] = te4()
     out[f"{LIB}.pretty/BatteryHolder_CR2032_CR1632_flat.kicad_mod"] = halter()
     out[f"{LIB}.pretty/RAM_ExtraPin_D1.0mm.kicad_mod"] = rampin()

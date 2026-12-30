@@ -59,6 +59,7 @@
   "C": {"shape": "C", "top": ["1"], "bottom": ["2"]},
   "CP": {"shape": "CP", "top": ["1"], "bottom": ["2"]},
   "D": {"shape": "D", "left": ["2"], "right": ["1"]},
+  "DIN64B": {"shape": "box", "left": ["a2", "a3", "a4", "a5", "a6", "a7", "a8", "a9", "a10", "a11", "a12", "a13", "a14", "a15", "a16", "a17", "a18", "a19", "a20", "a21", "a22", "a23", "a24", "a25", "a26", "a27", "a28", "a29", "a30", "a31"], "right": ["c1", "c2", "c3", "c4", "c5", "c6", "c7", "c8", "c9", "c10", "c11", "c12", "c13", "c14", "c15", "c16", "c17", "c18", "c19", "c20", "c21", "c22", "c23", "c24", "c25", "c26", "c27", "c28", "c29", "c30", "c31", "c32"]},
   "EFS58": {
    "shape": "box",
    "left": [
@@ -78,6 +79,8 @@
   "JP2x2": {"shape": "box", "left": ["1", "3"], "right": ["2", "4"]},
   "JP2x3": {"shape": "box", "left": ["1", "3", "5"], "right": ["2", "4", "6"]},
   "JP3": {"shape": "box", "left": ["1", "3"], "right": ["2"]},
+  "SJ2C": {"shape": "box", "left": ["1"], "right": ["2"]},
+  "SJ2O": {"shape": "box", "left": ["1"], "right": ["2"]},
   "JP3S": {"shape": "box", "left": ["1", "3"], "right": ["2"]},
   "LED": {"shape": "LED", "left": ["2"], "right": ["1"]},
   "OSC14": {"shape": "box", "left": ["1"], "right": ["8"], "top": ["14"], "bottom": ["7"]},
@@ -113,7 +116,11 @@
  "PLUG": {
   "X1": [
    "DB0", "DB1", "DB2", "DB3", "DB4", "DB5", "DB6", "DB7", "-", "AB0", "AB1", "AB2", "AB3", "AB4", "AB5", "AB6", "AB7", "AB8", "AB9", "AB10", "AB11",
-   "AB12", "AB13", "AB14", "AB15", "-", "NIORQ", "NM1", "NRD", "NWR", "NMREQ", "NRFSH", "NRDY", "NRST", "TAKT", "-", "X1_NMEMDI", "X1_NIODI",
+   "AB12", "AB13", "AB14", "AB15", "-", "NIORQ", "NM1", "NRD", "NWR", "NMREQ", "NRFSH", "X1_NRDY", "NRST", "TAKT", "-", "X1_NMEMDI", "X1_NIODI",
+   "X1_NINT", "X1_NIEI", "X1_NIEO", "X1_NBAI", "X1_NBAO", "-", "+5V*", "-", "P12V*", "-", "GND*"],
+  "X11": [
+   "DB0", "DB1", "DB2", "DB3", "DB4", "DB5", "DB6", "DB7", "-", "AB0", "AB1", "AB2", "AB3", "AB4", "AB5", "AB6", "AB7", "AB8", "AB9", "AB10", "AB11",
+   "AB12", "AB13", "AB14", "AB15", "-", "NIORQ", "NM1", "NRD", "NWR", "NMREQ", "NRFSH", "X1_NRDY", "NRST", "TAKT", "-", "X1_NMEMDI", "X1_NIODI",
    "X1_NINT", "X1_NIEI", "X1_NIEO", "X1_NBAI", "X1_NBAO", "-", "+5V*", "-", "P12V*", "-", "GND*"],
   "X2": ["X2_NIEI1", "X2_NIEO1", "-", "X2_A17", "X2_C17", "-", "+5V*", "-", "GND*"],
   "X3": [
@@ -122,6 +129,7 @@
  "PINS": {"U102": ["NIORQ", "NM1", "NRD", "NWR", "NMREQ", "NRFSH", "-", "CARDIO", "NGIDERD", "M8", "PEN", "WEA", "NRAMEN", "-", "NIEI", "PIOIEO", "NMDI"]},
  "TEXT": {
   "X1.2": "X1: contacts not used",
+  "X11.2": "X11: contacts not used",
   "X2.2": "X2: contacts not used",
   "U204.1": "attribute write data",
   "U205.1": "read back: attribute",
@@ -136,12 +144,14 @@
   "U509.2": "VT samples a violation"},
  "SHEETS": {
   "bus": {
-   "paper": "A3",
+   "paper": "A2",
    "parts": {
     "X1": [12, 11],
     "X1.2": [12, 78],
     "X2": [12, 91],
     "X2.2": [78, 84],
+    "X11": [190, 11],
+    "X11.2": [190, 78],
     "U103": [62, 11],
     "U101": [100, 11],
     "U102": [100, 37],
@@ -152,6 +162,7 @@
     "JP102": [62, 70],
     "JP103": [44, 62],
     "JP105": [44, 73],
+    "JP110": [176, 100], "JP111": [176, 108],
     "JP104": [44, 82],
     "JP109": [44, 92]},
    "flags": [["KD", 140, 8, "R"], ["AB", 140, 6, "R"], ["DB", 140, 33, "R"]]},

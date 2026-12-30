@@ -30,6 +30,12 @@
    "stelle": "p.5 4.5 switching, CL=50pF, 4.5V, -40..85C",
    "url": "https://www.ti.com/lit/gpn/sn74hct240"
   },
+  "AHCT240": {
+   "hersteller": "Texas Instruments",
+   "dokument": "SN74AHCT240 SCLS252P",
+   "stelle": "p.7 5.6 switching, CL=50pF, -40..85C",
+   "url": "https://www.ti.com/lit/gpn/sn74ahct240"
+  },
   "HCT244": {
    "hersteller": "Texas Instruments",
    "dokument": "SN74HCT244 SCLS175I",
@@ -274,6 +280,69 @@
     "min": 0,
     "max": 44,
     "quelle": "HCT240"
+   }
+  },
+  "74AHCT240": {
+   "pd": {
+    "min": 1,
+    "max": 9.5,
+    "quelle": "AHCT240"
+   },
+   "ea": {
+    "min": 1,
+    "max": 13,
+    "quelle": "AHCT240"
+   },
+   "er": {
+    "min": 1,
+    "max": 13,
+    "quelle": "AHCT240"
+   }
+  },
+  "ATF22V10C-10": {
+   "pd": {
+    "min": 3,
+    "max": 10,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "co": {
+    "min": 2,
+    "max": 6.5,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "ea": {
+    "min": 3,
+    "max": 10,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "er": {
+    "min": 3,
+    "max": 9,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "su": {
+    "wert": 4.5,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "h": {
+    "wert": 0,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "tw": {
+    "wert": 3,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
+   },
+   "twr": {
+    "wert": 8,
+    "quelle": "ATF",
+    "notiz": "-10 column, p.4"
    }
   },
   "74HCT244": {
@@ -618,7 +687,7 @@
     "notiz": "tW(W) p.8"
    }
   },
-  "U855": {
+  "UA855D": {
    "rd": {
     "min": 0,
     "max": 440,
@@ -1231,11 +1300,11 @@
    "titel": "U8001 side at 7.3728 MHz: Z8001 of the 10 MHz grade, oscillator 14.7456 MHz, JP401 on 8 MHz",
    "teiler": 2,
    "teile": {
-    "U204": "74ACT240",
     "U301": "ATF22V10C-7",
     "U409": "ATF22V10C-7",
     "U414": "74ACT574",
     "U501": "ATF22V10C-7",
+    "U502": "ATF22V10C-7",
     "U507": "74ACT245",
     "U508": "74ACT245"
    },
@@ -1480,11 +1549,11 @@
    "titel": "U8001 side at 8 MHz: Z8001 of the 10 MHz grade, oscillator 16 MHz, JP401 on 8 MHz",
    "teiler": 2,
    "teile": {
-    "U204": "74ACT240",
     "U301": "ATF22V10C-7",
     "U409": "ATF22V10C-7",
     "U414": "74ACT574",
     "U501": "ATF22V10C-7",
+    "U502": "ATF22V10C-7",
     "U507": "74ACT245",
     "U508": "74ACT245"
    },
