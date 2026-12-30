@@ -937,3 +937,16 @@ Stufe 3 prueft den Kernel, nicht die Programme: jetzt 20 Programme, die verschie
 Reine Textfilter, Spiele und Rechenprogramme entfallen.  **Alle Programme** laufen weiter mit `tests/test_erg.py` (Gast), wenn sich ein Programm, die libc oder der Compiler aendert;
 mit einem bestimmten Kernel: `kregress_last.py erg --kernel DATEI --arbeit DIR` ohne Namen.
 `phys` begrenzt die Last seit demselben Tag auf 40 Prozesse (mit 4 MB forderte sie 61 bei `NPROC` 50, und der Test wartete endlos).
+
+## Abnahme von `plus-p10` und `plus-m13-em1024` (Plan 71 C8, 2026-12-30, *gemessen*)
+
+| Pruefung | `plus-p10` (EM256, `f3f72a7c...`) | `plus-m13-em1024` (`eb525a16...`) |
+|---|---|---|
+| Stufe 3, Kandidat | 110 Tests gleich; `t3` und `xcc` einzeln wiederholt (Rechner ueberlastet, Bauartefakte fehlten) | 108 von 110 gleich, dazu die Programme (`ergA`/`ergB`) einzeln |
+| Programme (LAST) | alle 102 | die 20 der Auswahl; `kstat` mit ergaenztem Muster (Zeilen des Plattencaches) |
+| Selbstbau, Host-Bau, Diskettenbau | bytegleich | bytegleich; baut auch `plus-p10` bytegleich |
+| `pad2` `pad16` `pad64` `pad256` | je 44 Tests, 0 Abweichungen | je 44 Tests, 0 Abweichungen |
+| Kontrolle `f8lage` | rot (`la_swap`) | rot (`la_swap`, dazu `pf`, `proc`, `fork`: die umgebaute Kontrolle haengt frueher) |
+| Stufe 2 mit 4 MB | - | `umem`, `sleep`, `ptrace` nur mit `hochmem` gleich, `b6` (Uhrzeit) einige Sekunden spaeter, sonst gleich |
+
+Emulator (Zweig `plan71-em4mb`): Regression 5 251 Faelle gruen (ein Fall nach Zeitablauf unter Last wiederholt), Diskettentests 101 gruen; P8000/WEGA, Formatmatrix und Windows-Bau nicht gelaufen.
