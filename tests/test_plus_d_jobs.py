@@ -7,7 +7,9 @@ SIGCHLD, wait3.
           test_gast_<fall>  one per transition, see FAELLE; all run in one boot of the kernel under test
           test_gast_overlay an E831 program: handlers in overlay 2, the interrupted code in overlay 1
 Kernel: built on the host, or $K1520_D_KERNEL.  Counter checks: $K1520_D_KERNEL = an older kernel (all red), or
-$K1520_D_VAR = a spoiled variant of gastbau.py (jwait jorphan jtrace jcont jkill jstopc jchld; ovsig for the overlay).
+$K1520_D_VAR = a spoiled variant of gastbau.py (jwait jorphan jtrace jcont jkill jstopc jchld).
+The overlay case has no variant of its own, it is red with m13 only: the trampoline of ovl.o maps the interrupted
+overlay itself, so ovsig stays green.
 $K1520_D_ARBEIT keeps programs and screen outputs.
 """
 import os
@@ -46,8 +48,8 @@ FAELLE = {
     "b": ("schlafend", zeilen("stop %d" % STOP, "angehalten keine", "ende 0", "gelesen 1 120 0", "stop %d" % TSTP,
                               "wartet 0 keine", "ende 0", "gelesen 1 121 0", "stop %d" % STOP, "angehalten 0 keine",
                               "ende 0", "wecker 1 2 3")),
-    "c": ("ausgelagert", zeilen("opfer r", "stop %d" % STOP, "aus -6 -1", "opfer ende 0", "schlaefer aus 1",
-                                "stop %d" % STOP, "zustand 6", "zustand 1", "fertig 1")),
+    "c": ("ausgelagert", zeilen("opfer r", "stop %d" % STOP, "aus -6", "zustand 1", "aus -1", "stop %d" % STOP, "zustand 6",
+                                "opfer ende 0")),
     "d": ("sigstop_fest", zeilen("fangen -1 22", "ignorieren -1 22", "kill -1 22", "zuhoch -1", "alt 0", "alt 1",
                                  "ignoriert 0", "stop %d" % STOP, "stop %d" % TTIN, "stop %d" % TTOU, "ende 0",
                                  "gefangen 1 0 0")),
@@ -58,7 +60,7 @@ FAELLE = {
     "g": ("altes_wait", zeilen("wait 1 1280", "wait -1 4", "melden %d" % STOP)),
     "h": ("sigchld", zeilen("chld 0", "stop %d" % STOP, "chld 1", "chld 1", "tot 9", "chld 2", "read 1 0", "chld 2")),
     "i": ("ptrace", zeilen("halt 1 %d" % INT, "lesen 4711", "halt 1 %d" % STOP, "bleibt 0", "lesen 4711",
-                           "halt 1 %d" % STOP, "ende 1 1792", "stop %d" % STOP, "fremd -1 3", "tot 9")),
+                           "halt 1 %d" % TSTP, "ende 1 1792", "stop %d" % STOP, "fremd -1 3", "tot 9")),
     "j": ("elternende", zeilen("weg -1 3", "da 0 laeuft 1", "tstp laeuft 1", "ttin laeuft 1")),
     "k": ("kill", zeilen("stop %d" % STOP, "bleibt 0 laeuft 0", "tot 15", "stop %d" % STOP, "tot 9")),
 }
@@ -125,12 +127,16 @@ def _lies(erg, n):
 def lauf(ablage, kern, programme):
     """all cases in one boot -> {letter: output}"""
     _need()
-    befehle = ["./jt %s >/tmp/%s 2>&1" % (c, c) for c in FAELLE] + ["./ovj >/tmp/ovj 2>&1 || cat /dev/null"]
-    rueck = list(FAELLE) + ["ovj"]
+    wahl = os.environ.get("K1520_D_FAELLE") or "".join(FAELLE) + "o"     # o = the overlay program
+    befehle = ["./jt %s >/tmp/%s 2>&1" % (c, c) for c in FAELLE if c in wahl]
+    rueck = [c for c in FAELLE if c in wahl]
+    if "o" in wahl:
+        befehle.append("./ovj >/tmp/ovj 2>&1 || cat /dev/null")
+        rueck.append("ovj")
     from pathlib import Path
     erg, aus, log = _lauf(Path(ablage), kern, befehle, rueck, quellen=programme, ausfuehrbar=list(programme),
                           frist=30_000_000_000)
-    t = {n: _lies(erg, n) for n in rueck}
+    t = {n: _lies(erg, n) for n in list(FAELLE) + ["ovj"]}
     for n in rueck:
         with open(os.path.join(ablage, "aus_" + n), "w") as f:
             f.write(t[n])

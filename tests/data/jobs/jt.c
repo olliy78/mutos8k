@@ -288,8 +288,8 @@ kopen()
 
 	km = open("/dev/kmem", 0);
 	w = rdw(0x23c);
-	prtab = rdw(w);
-	x = rdw(w + 44);
+	prtab = rdw(w + 2);	/* as ps: the table begins behind the word at w */
+	x = rdw(w + 2 + 2 * 22);
 	nproc = rdw(x + 6);
 	psize = rdw(x + 18);
 }
@@ -332,83 +332,94 @@ good(a, n)
 char *a;
 {
 	register char *q;
-	register char c;
 
-	for (q = a; q < a + n * 4096; q += 64) {
-		c = (int)q >> 6;
-		if (*q != c)
+	/* no "register char" for the pattern: cc does not cut it back to a byte */
+	for (q = a; q < a + n * 4096; q += 64)
+		if (*q != (char)((int)q >> 6))
 			return(0);
-	}
 	return(1);
 }
 
+/* what the process list shows for a stopped or sleeping process, without the sign of "swapped out" */
+zustand(pid)
+{
+	register s;
+
+	s = pstate(pid);
+	return(s < 0 ? -s : s);
+}
+
+/*
+ * Fill the memory until the process v is swapped out, then kill the fillers again (v stays out: nothing brings in a
+ * stopped or sleeping process).  A sleeping filler is never swapped out itself: the swapper only makes room for a
+ * runnable process, and takes the oldest sleepers for it.  -> pstate(v)
+ */
+druck(v)
+{
+	int r[2], n, i, s;
+	char c;
+
+	pipe(r);
+	for (n = 0; n < NHOG && pstate(v) >= 0;) {
+		if ((hog[n] = fork()) == 0) {
+			write(r[1], grab(10) ? "r" : "f", 1);
+			pause();
+			exit(0);
+		}
+		if (hog[n] < 0)
+			break;
+		n++;
+		read(r[0], &c, 1);
+	}
+	for (i = 0; i < n; i++)
+		kill(hog[i], SIGKILL);
+	for (i = 0; i < n; i++)
+		while (wait(&s) < 0 && errno == 4)
+			;
+	close(r[0]);
+	close(r[1]);
+	return(pstate(v));
+}
+
+/*
+ * The swap area of the floppy system has 244 blocks, so only one large process is kept out at a time.  Nothing here
+ * writes to the console: it stops after a page until a key is typed.
+ */
 lager()
 {
-	int p[2], r[2], v, s, n, i, h;
+	int p[2], r[2], v, i;
 	char c, *a;
 
 	kopen();
 	pipe(p);
 	pipe(r);
 	if ((v = fork()) == 0) {
-		a = grab(13);
+		a = grab(12);
 		write(r[1], a ? "r" : "f", 1);
 		read(p[0], &c, 1);
-		exit(good(a, 13) ? 0 : 1);
+		exit(good(a, 12) ? 0 : 1);
 	}
 	read(r[0], &c, 1);
 	printf("opfer %c\n", c);
 	nap(1);
+	/* swapped out while it is stopped; continued it sleeps on */
 	kill(v, SIGSTOP);
 	printf("stop %d\n", st(v, WUNTR));
-	h = -1;
-	for (n = 0; n < NHOG; n++) {
-		if ((hog[n] = fork()) == 0) {
-			a = grab(10);
-			write(r[1], a ? "r" : "f", 1);
-			pause();
-			exit(0);
-		}
-		if (hog[n] < 0)
-			break;
-		read(r[0], &c, 1);
-		if (pstate(v) < 0)
-			for (i = 0; i <= n; i++)
-				if (pstate(hog[i]) == -1) {
-					h = hog[i];
-					break;
-				}
-		if (h > 0) {
-			n++;
-			break;
-		}
-	}
-	printf("aus %d %d\n", pstate(v), h > 0 ? pstate(h) : 0);
+	printf("aus %d\n", druck(v));
+	kill(v, SIGCONT);
+	/* it comes back by itself; from the swap floppy that takes a while */
+	for (i = 0; i < 200 && pstate(v) < 0; i++)
+		nap(1);
+	nap(2);
+	printf("zustand %d\n", zustand(v));
+	/* swapped out while it sleeps; it comes in to stop */
+	printf("aus %d\n", druck(v));
+	kill(v, SIGSTOP);
+	printf("stop %d\n", st(v, WUNTR));
+	printf("zustand %d\n", zustand(v));
 	kill(v, SIGCONT);
 	write(p[1], "x", 1);
 	printf("opfer ende %d\n", st(v, 0));
-	/* and stop one that is swapped out while it sleeps */
-	h = -1;
-	for (i = 0; i < n; i++)
-		if (pstate(hog[i]) == -1) {
-			h = hog[i];
-			break;
-		}
-	printf("schlaefer aus %d\n", h > 0);
-	kill(h, SIGSTOP);
-	printf("stop %d\n", st(h, WUNTR));
-	s = pstate(h);
-	printf("zustand %d\n", s < 0 ? -s : s);
-	kill(h, SIGCONT);
-	nap(2);
-	s = pstate(h);
-	printf("zustand %d\n", s < 0 ? -s : s);
-	for (i = 0; i < n; i++)
-		kill(hog[i], SIGKILL);
-	for (i = 0; i < n; i++)
-		while (wait(&s) < 0 && errno == 4)
-			;
-	printf("fertig %d\n", n > 2);
 }
 
 /* ---- d: what can be caught or ignored ---- */
@@ -641,7 +652,7 @@ trace()
 	nap(2);
 	printf("bleibt %d\n", poll(WUNTR));
 	printf("lesen %d\n", ptrace(2, pid, (int)&spur, 0));
-	ptrace(7, pid, 1, SIGSTOP);	/* handed on: a traced process is not stopped by job control */
+	ptrace(7, pid, 1, SIGSTOP);	/* handed on: dropped, not stopped by job control; next halt: TSTP */
 	r = wait(&s);
 	printf("halt %d %d\n", r == pid, s);
 	ptrace(7, pid, 1, 0);
@@ -759,7 +770,7 @@ char **argv;
 		exit(0);
 	}
 	signal(SIGALRM, timeout);
-	alarm(c == 'c' ? 900 : 150);
+	alarm(c == 'c' ? 1800 : 150);
 	while (wait(&s) != worker)
 		;
 	exit(0);
