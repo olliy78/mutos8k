@@ -53,3 +53,82 @@ Programme und Shells ohne Jobsteuerung (`sh`) verhalten sich wie bisher.
 * **Aufrufe:** `wait3` (`union wait`, `WNOHANG`, `WUNTRACED`, `struct rusage`), `getpgrp(pid)`, `setpgrp(pid, pgrp)`, `killpg`, `gettimeofday`, `getrusage`, `setpriority`.
 * **ioctl:** `TIOCGPGRP`, `TIOCSPGRP`, `TIOCGETD`, `TIOCSETD` (`NTTYDISC`), `FIOCLEX`, `FIONBIO`; `errno` `EWOULDBLOCK`.
 * **Semantik:** `^Z` und `^C` gehen an die Vordergrundgruppe des Terminals; Anhalten wird dem Elternprozess gemeldet, `SIGCHLD` bei jedem Zustandswechsel eines Kindes; Lesen und Schreiben aus dem Hintergrund haelt an.
+
+## Entwurf und Stand J0/J1 (2026-12-30, nur EM1024)
+
+J1 fertig auf dem Zweig `plan71-d` (`tests/test_plus_d_jobs.py`, 12 Gasttests; Gegenproben `jwait jorphan jtrace jcont jkill jstopc jchld` und `plus-m13`); Abnahme des Kernels (Stufe 3) einmal am Ende von D.
+Entscheidung der Hauptsitzung zu ^Z (Inhaber kann sie aendern): `t_suspc` ist beim Oeffnen aus; nur `csh` setzt `t_suspc` = ^Z und `t_eofc` = ^D, `sh` bleibt unveraendert.
+
+Befunde der Durchsicht, in J2/J3 zu beachten:
+
+* `sleep()` kehrt bei einem anliegenden, verworfenen Signal frueh zurueck.  Alle Aufrufer pruefen in Schleifen, **ausser `lpclose()`** (`lp.c`): der Drucker galt dann mitten im Druck als geschlossen, der Rest geht verloren.  Auf Schleife umstellen, mit Test.
+* J3: ein gesperrtes, haengiges Signal darf `sleep()` **nicht** frueh zurueckkehren lassen, sonst kreisen die Schleifen der Aufrufer ohne zu schlafen.
+
+### 1. Anforderungen (gelesen)
+
+* csh `JOBCTL`: SIGTSTP/TTIN/TTOU/CONT/STOP/CHLD; `sigvec`/`sigblock`/`sigsetmask`/`sigpause` (long-Masken, Handler bleiben); `wait3(&union wait, WNOHANG|WUNTRACED, &rusage)`;
+  `getpgrp(pid)`, `setpgrp(pid,pgrp)`, `killpg`; ioctl `TIOCGPGRP/TIOCSPGRP/TIOCGETD/TIOCSETD`; `gettimeofday`, `getrusage`, `setpriority` (J4: durch V7 ersetzen oder in der libc nachbilden).
+* ex/vi (`#ifdef SIGTSTP`): `signal(SIGTSTP, onsusp)`, in `onsusp` `sigsetmask(0L)`, `signal(SIGTSTP,SIG_DFL)`, `kill(0,SIGTSTP)`; `TIOCGWINSZ` nur mit SIGWINCH (wird nicht definiert).
+* 2.11BSD weicht ab: `p_sigignore/p_sigcatch/p_sigmask` in `proc`, verkettete Kinderlisten, `tsleep`; MUTOS uebernimmt nur die Semantik.
+
+### 2. Signalnummern und Aufrufe
+
+| Nr. | Name | Grundzustand | AP |
+|---|---|---|---|
+| 17 | SIGSTOP | anhalten, nicht fangbar/ignorierbar | J1 |
+| 18 | SIGTSTP | anhalten | J1 (Terminal J2) |
+| 19 | SIGCONT | fortsetzen, sonst nichts | J1 |
+| 20 | SIGCHLD | nichts | J1 |
+| 21, 22 | SIGTTIN, SIGTTOU | anhalten | J1 (Terminal J2) |
+
+`NSIG` bleibt 17 (Grenze von `p_sig`/`u_signal`), neu `NSIGX` 23.  Nummern wie 2.11BSD; 16 (SIGURG) und ab 23 gibt es nicht (csh nennt sie nur in der Namenstabelle).
+
+| sc | Aufruf | AP |
+|---|---|---|
+| 39 | setpgrp(pid, pgrp) (Platz war reserviert) | J2 |
+| 49 | wait3(options) -> r4 pid (0 mit WNOHANG), r5 Status; WNOHANG 1, WUNTRACED 2 | J1 |
+| 50 | sigblock(lo, hi) | J3 |
+| 51 | sigsetmask(lo, hi) | J3 |
+| 52 | sigpause(lo, hi) | J3 |
+| 53 | killpg(pgrp, sig) | J2 |
+| 57 | getpgrp(pid) | J2 |
+| 58 | sigvec-Schalter "Handler bleiben" (Maske der Signale) | J3 |
+
+Status: Ende wie V7; angehalten `(sig<<8)|0177`.  `rusage` kennt der Kernel nicht (libc/csh rechnen mit `times()`).
+
+### 3. Strukturen (in J1 einmal festgelegt)
+
+* `struct proc` unveraendert (ps, pstat, adb, Exporttabelle bleiben; alte `ps` braechen an groesserem `ce_psize` ab).
+* Neu `struct pjob pjob[NPROC]` (8 B: `pj_sig` Signale 17.., `pj_stop`, `pj_flag` PJWTD|PJCHLD, `pj_mask`, `pj_mask2` J3), 400 B unterhalb der Textlaenge (`abs.s`).
+* `struct user` (+1EC, hinter dem FP-Bereich 0x90): `u_sig2[6]`, `u_jres[4]` (J3: Handler bleiben, Maske fuer sigpause/sigret).  Freier Raum fuer den Kernelstapel 532 -> 508 B (groesste frueher gemessene Tiefe 332 B).
+* Platz: Text waechst um 1038 B und zehrt die BSS-Reserve bis D000 fast auf (1056 -> 18 B).  Deshalb wandern `file[]` (800 B) und `text[]` (288 B) aus dem BSS unter die Textlaenge: Reserve 1106 B (frei unter der Textlaenge danach 10 156 B).
+
+### 4. Uebergaenge
+
+| Zustand des Ziels | Stop-Signal (Grundaktion) | SIGCONT | SIGKILL |
+|---|---|---|---|
+| laufend/bereit | haengig; haelt in `issig()` beim Verlassen des Kerns | loescht haengige Stops | V7 |
+| Schlaf unterbrechbar (pri > PZERO) | wird geweckt, haelt in `sleep()`; nach SIGCONT kehrt `sleep()` zurueck, der Aufrufer prueft und schlaeft weiter (kein EINTR) | Grundaktion: fruehes Aufwachen ohne Wirkung | V7 |
+| Schlaf ununterbrechbar | haengig bis zur Rueckkehr aus dem Kern | - | V7 |
+| angehalten (SSTOP ohne STRC) | bleibt | laeuft wieder, Handler falls vorhanden | laeuft und endet |
+| angehalten, anderes Signal (TERM ...) | bleibt haengig bis SIGCONT | | |
+| ausgelagert | wie oben; Einlagern durch `setrun` wie ueblich, angehaltene sind bevorzugte Opfer von `sched` | | |
+| `ptrace` (STRC) | wie jedes Signal an den Tracer (V7-Weg), nie Jobstopp; SIGCONT setzt ihn nicht fort; `ptrace` verlangt jetzt STRC | | |
+
+* Anhalten passiert immer im Kontext des Prozesses selbst; `sleep()` nimmt ihn vorher aus der Schlafschlange (kein Eingriff in `wakeup`).
+* Stop loescht haengiges SIGCONT, SIGCONT haengige Stops.  pid 0 und 1 halten nie; TSTP/TTIN/TTOU halten kein Kind von `init` an (2.11BSD).
+* Elternmeldung: `wakeup(parent)`; SIGCHLD nur, wenn der Elternprozess es faengt (`PJCHLD`), damit alte Programme keine neuen Frueh-Aufweckungen bekommen.  Bei Stopp und Ende, nicht beim Fortsetzen.
+* Elternende: angehaltene, nicht verfolgte Kinder bekommen SIGHUP und SIGCONT.  Waehrend `exit()` sind die neuen Signale ignoriert.
+* `wait()`: meldet angehaltene nur unter `ptrace`; `wait3(WUNTRACED)` jeden Stopp einmal.
+* Overlay: `sendsig`/`sigret` sind nummernunabhaengig.  `signal()` in `ovl.s` kann nur < 20 (18, 19 ja; SIGCHLD erst mit J3).
+
+### 5. Vorschau J2/J3
+
+* J2 braucht keine neuen Felder (`p_pgrp`, `t_pgrp`); `t_suspc` in `struct tty`/`tc` (Groesse vorher rechnen: BSS), beim Oeffnen aus, `csh` schaltet es ein; `kill` erlaubt SIGCONT an eigene Kinder auch bei fremder uid.
+* J3: Masken in `pj_mask/pj_mask2`, `issig` ueberspringt gesperrte; `psignal` weckt fuer gesperrte Signale nicht.  libc: `jsignal.s`, `wait3.s` und `ovl.s` in `libc.a`/Laufzeit (libc-Kette neu).
+
+### 6. Strg-Z an der Konsole
+
+*Gemessen* (`work/d/strgz/messen.py`, EM1024, Kernel J1, Konsole ueber CP/A): die Tasten `'A^ZB'` erreichen das Programm als `A B` (oktal `101 102`); das 1AH fehlt.
+Strg-Z kommt also als 032 im Terminaltreiber an und wird dort verbraucht, denn **032 ist auf diesem System das Dateiende** (`CEOT`, `h/tty.h`; `t_eofc`), nicht ^D.
+Folge fuer J2: `t_suspc` = ^Z kollidiert mit dem Dateiende.  *Vorschlag:* `t_suspc` beim Oeffnen aus; `csh` setzt beim Einschalten `t_suspc` = ^Z **und** `t_eofc` = ^D.  `sh` bleibt wie bisher.
