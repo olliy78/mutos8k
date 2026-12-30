@@ -7,6 +7,7 @@
  *   wait() of V7 instead of SIGCHLD and wait3(): pchild() is called by those who wait, pjwait() and dowait();
  *   times() for the time figures; no job control (no fg, bg, stop, notify, process groups); kill %job signals the
  *   processes of the job.
+ *   Plan 69 J4: with JOBCTL wait3() of the MUTOS-plus kernel (status is an int), times and nice as without.
  */
 
 #if	!defined(lint) && defined(DOSCCS)
@@ -16,11 +17,6 @@ static char *sccsid = "@(#)sh.proc.c	5.5.1 (2.11BSD) 1996/3/20";
 #include "sh.h"
 #include "sh.dir.h"
 #include "sh.proc.h"
-#ifdef JOBCTL
-#include <string.h>
-#include <sys/wait.h>
-#include <sys/ioctl.h>
-#endif
 
 /*
  * C Shell - functions that manage processes, handling hanging, termination
@@ -49,20 +45,21 @@ pchild()
 	register struct process	*fp;
 	register int pid;
 #ifdef JOBCTL
-	union wait w;
+	int w;				/* plan 69: status of wait3(), stopped: (signal << 8) | 0177 */
 	int jobflags;
-	struct rusage ru;
+	long utime, stime;
 
 loop:
-	pid = wait3(&w, (setintr ? WNOHANG|WUNTRACED:WNOHANG), &ru);
+	pid = wait3(&w, (setintr ? WNOHANG|WUNTRACED:WNOHANG));
 	if (pid <= 0) {
-		if (errno == EINTR) {
+		if (pid < 0 && errno == EINTR) {
 			errno = 0;
 			goto loop;
 		}
 		pnoprocesses = pid == -1;
 		return;
 	}
+	chtimes(&utime, &stime);
 	for (pp = proclist.p_next; pp != PNULL; pp = pp->p_next)
 		if (pid == pp->p_pid)
 			goto found;
@@ -94,21 +91,22 @@ found:
 #ifdef JOBCTL
 	if (WIFSTOPPED(w)) {
 		pp->p_flags |= PSTOPPED;
-		pp->p_reason = w.w_stopsig;
+		pp->p_reason = (w >> 8) & 0377;
 	} else {
 		if (pp->p_flags & (PTIME|PPTIME) || adrof("time"))
-			(void) gettimeofday(&pp->p_etime, (struct timezone *)0);
-		pp->p_rusage = ru;
-		if (WIFSIGNALED(w)) {
-			if (w.w_termsig == SIGINT)
+			(void) time(&pp->p_etime);
+		pp->p_utime = utime;
+		pp->p_stime = stime;
+		if (w & 0177) {
+			if ((w & 0177) == SIGINT)
 				pp->p_flags |= PINTERRUPTED;
 			else
 				pp->p_flags |= PSIGNALED;
-			if (w.w_coredump)
+			if (w & 0200)
 				pp->p_flags |= PDUMPED;
-			pp->p_reason = w.w_termsig;
+			pp->p_reason = w & 0177;
 		} else {
-			pp->p_reason = w.w_retcode;
+			pp->p_reason = (w >> 8) & 0377;
 			if (pp->p_reason != 0)
 				pp->p_flags |= PAEXITED;
 			else
@@ -140,7 +138,7 @@ found:
 	do {
 		if ((fp->p_flags & (PPTIME|PRUNNING|PSTOPPED)) == 0 &&
 		    !child && adrof("time") &&
-#ifdef JOBCTL
+#ifdef BSD42
 		    fp->p_rusage.ru_utime.tv_sec+fp->p_rusage.ru_stime.tv_sec >=
 		     atoi(value("time")))
 #else
@@ -511,7 +509,7 @@ palloc(pid, t)
 	}
 	pp->p_next = proclist.p_next;
 	proclist.p_next = pp;
-#ifdef JOBCTL
+#ifdef BSD42
 	(void) gettimeofday(&pp->p_btime, (struct timezone *)0);
 #else
 	(void) time(&pp->p_btime);
@@ -748,7 +746,7 @@ prcomd:
 		if (pp->p_flags&PPTIME && !(status&(PSTOPPED|PRUNNING))) {
 			if (linp != linbuf)
 				printf("\n\t");
-#ifdef JOBCTL
+#ifdef BSD42
 			{ static struct rusage zru;
 			  prusage(&zru, &pp->p_rusage, &pp->p_etime,
 			    &pp->p_btime);
@@ -778,7 +776,7 @@ prcomd:
 ptprint(tp)
 	register struct process *tp;
 {
-#ifdef JOBCTL
+#ifdef BSD42
 	struct timeval tetime, diff;
 	static struct timeval ztime;
 	struct rusage ru;
@@ -1261,7 +1259,7 @@ pfork(t, wanttty)
 		if (t->t_dflg & FNOHUP)
 			(void) signal(SIGHUP, SIG_IGN);
 		if (t->t_dflg & FNICE)
-#ifdef JOBCTL
+#ifdef BSD42
 			(void) setpriority(PRIO_PROCESS, 0, t->t_nice);
 #else
 			(void) nice(t->t_nice);

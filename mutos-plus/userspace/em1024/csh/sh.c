@@ -6,6 +6,7 @@
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/bin/csh/sh.c:
  *   signals: signal() of V7 and sh.mutos.c instead of sigvec(); no job control, so no terminal process groups,
  *   line disciplines, SIGTSTP/SIGTTIN/SIGTTOU/SIGCHLD/SIGXCPU/SIGXFSZ.
+ *   Plan 69 J4: job control without line disciplines; the terminal characters are set and put back.
  */
 
 #if	!defined(lint) && defined(DOSCCS)
@@ -13,11 +14,7 @@ static char *sccsid = "@(#)sh.c	5.3 (Berkeley) 3/29/86";
 #endif
 
 #include "sh.h"
-#ifdef JOBCTL
-#include <sys/ioctl.h>
-#else
 #include <sgtty.h>
-#endif
 /*
  * C Shell
  *
@@ -122,8 +119,6 @@ main(c, av)
 	parterm = osv.sv_handler;
 	if (loginsh) {
 		(void) signal(SIGHUP, phup);	/* exit processing on HUP */
-		(void) signal(SIGXCPU, phup);	/* ...and on XCPU */
-		(void) signal(SIGXFSZ, phup);	/* ...and on XFSZ */
 	}
 #else
 	parintr = signal(SIGINT, SIG_IGN);	/* parents interruptibility */
@@ -302,24 +297,12 @@ main(c, av)
 retry:
 			if (ioctl(f, TIOCGPGRP, (char *)&tpgrp) == 0 &&
 			    tpgrp != -1) {
-				int ldisc;
 				if (tpgrp != shpgrp) {
 					int (*old)() = signal(SIGTTIN, SIG_DFL);
 					(void) kill(0, SIGTTIN);
 					(void) signal(SIGTTIN, old);
 					goto retry;
 				}
-				if (ioctl(f, TIOCGETD, (char *)&oldisc) != 0) 
-					goto notty;
-				if (oldisc != NTTYDISC) {
-#ifdef DEBUG
-					printf("Switching to new tty driver...\n");
-#endif DEBUG
-					ldisc = NTTYDISC;
-					(void) ioctl(f, TIOCSETD,
-						(char *)&ldisc);
-				} else
-					oldisc = -1;
 				opgrp = shpgrp;
 				shpgrp = getpid();
 				tpgrp = shpgrp;
@@ -327,6 +310,7 @@ retry:
 				(void) setpgrp(0, shpgrp);
 				(void) ioctl(dcopy(f, FSHTTY), FIOCLEX,
 					(char *)0);
+				jtset(FSHTTY);	/* plan 69: ^Z suspends, ^D ends */
 			} else {
 notty:
   printf("Warning: no access to tty; thus no job control in this shell...\n");
@@ -398,14 +382,9 @@ untty()
 {
 
 	if (tpgrp > 0) {
+		jtrest(FSHTTY);		/* plan 69: the characters we found */
 		(void) setpgrp(0, opgrp);
 		(void) ioctl(FSHTTY, TIOCSPGRP, (char *)&opgrp);
-		if (oldisc != -1 && oldisc != NTTYDISC) {
-#ifdef DEBUG
-			printf("\nReverting to old tty driver...\n");
-#endif DEBUG
-			(void) ioctl(FSHTTY, TIOCSETD, (char *)&oldisc);
-		}
 	}
 #endif
 }
@@ -910,7 +889,7 @@ mailchk()
 	for (; *vp; vp++) {
 		if (stat(*vp, &stb) < 0)
 			continue;
-#ifdef JOBCTL
+#ifdef BSD42
 		new = stb.st_mtime > time0.tv_sec;
 #else
 		new = stb.st_mtime > time0;

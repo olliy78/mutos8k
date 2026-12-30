@@ -117,7 +117,6 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * `times()` und `ftime()` melden `EFAULT` (nur EM1024, die EM256 hat keinen Speicherschutz) und liefern sonst 0.
 * Test: `tests/test_plus_libc_a1.py`.
 
-
 ## `c1`: Funktionsergebnis als Faktor und Dividend (Plan 71 A2, 2026-12-27)
 
 * Original: nach einem Aufruf wird nicht ins Operatorregister umgeladen; `f(x)*3`, `v*f(x)`, `f(x)%n`, `c /= f()`, `fi()*x` rechnen mit dem falschen Register.
@@ -198,3 +197,17 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 * EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
   die Summe schwankt, solange er eingeschaltet ist.
 * C7b (2026-12-30): Prozesse nehmen dem Cache hoechstens alles bis auf 28 Seiten, ausser die Texte in Benutzung belegen mehr als die Haelfte des Speichers (`em1024.md` §29.1).
+
+## Jobsteuerung im Kernel (Plan 69 J1 bis J3, 2026-12-30, nur EM1024)
+
+* Signale 17 bis 22 (`SIGSTOP`, `SIGTSTP`, `SIGCONT`, `SIGCHLD`, `SIGTTIN`, `SIGTTOU`), `wait3`; Prozessgruppen (`setpgrp`, `getpgrp`, `killpg`, Terminalgruppe), Stoppzeichen `t_suspc`
+  (beim Oeffnen aus), `SIGCONT` an eigene Kinder auch bei fremder uid; Signalmasken (`sigblock`, `sigsetmask`, `sigpause`) und bleibende Handler (`sigstay`, darauf `sigvec` der `libjobs`).
+* `signal()` behaelt das V7-Verhalten; vom Terminal angehalten wird nur, wessen Gruppe mit `setpgrp` gesetzt wurde.
+* `lpclose()` wartet in einer Schleife, bis der Drucker fertig ist (vorher ging nach fruehem Aufwachen der Rest verloren).  Ein **gefangenes** Signal waehrend des Schliessens springt wie in V7 heraus.
+* `signal()` der Overlay-Laufzeit (`ovl.s`) nimmt Signale bis 22.
+* EM256-Kernel bytegleich `plus-p10`.  Test: `tests/test_plus_d_jobs.py`.
+* **J4:** `csh` mit Jobsteuerung (`jobs`, `fg`, `bg`, `stop`, `notify`, `suspend`, `kill %n`), ohne `getrusage`/`gettimeofday`/`setpriority` (`time`, `times`, `nice`).  Waehrend `csh` laeuft, ist ^D das Dateiende und ^Z das
+  Stoppzeichen, auch fuer ein daraus gestartetes `sh`; beim Verlassen gilt wieder der alte Stand.  `suspend` verweigert, wenn die aufrufende Shell keine Jobsteuerung hat (sonst steht das Terminal, *gemessen*).
+  `ex`/`vi` erkennen die Jobsteuerung an `t_suspc` statt an der Line Discipline.  `setpgrp(pid, 0)` loescht die Jobmarke.  `adb` nennt die Signale 16 bis 22.
+* `ps` (beide Kernel): als eigene Zeile erscheint auch, wer eine Prozessgruppe ungleich 0 hat und dessen Elternprozess in einer anderen ist (Original: nur Gruppenfuehrer und Kinder von `init`);
+  sonst fehlten Pipelineglieder ab dem zweiten (*gemessen*).

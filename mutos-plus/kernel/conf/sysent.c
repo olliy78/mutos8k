@@ -69,6 +69,16 @@ int	umask();
 int	unlink();
 int	utime();
 int	wait();
+#ifdef EM1024
+int	wait3();	/* plan 69 */
+int	setpgrp();
+int	getpgrp();
+int	killpg();
+int	sigblock();
+int	sigsetmask();
+int	sigpause();
+int	sigstay();
+#endif
 int	write();
 
 struct sysent sysent[64] =
@@ -112,7 +122,11 @@ struct sysent sysent[64] =
 	0, 0, sync,	/* 36 = sync */
 	2, 0, kill,	/* 37 = kill */
 	0, 0, nullsys,	/* 38 = switch; inoperative */
+#ifdef EM1024
+	2, 0, setpgrp,	/* 39 = setpgrp (plan 69) */
+#else
 	0, 0, nullsys,	/* 39 = setpgrp (not in yet) */
+#endif
 	1, 0, nosys,	/* 40 = tell (obsolete) */
 	2, 0, dup,	/* 41 = dup */
 	0, 0, pipe,	/* 42 = pipe */
@@ -122,16 +136,38 @@ struct sysent sysent[64] =
 	1, 0, setgid,	/* 46 = setgid */
 	0, 0, getgid,	/* 47 = getgid */
 	2, 0, ssig,	/* 48 = sig */
+#ifdef EM1024
+	1, 0, wait3,	/* 49 = wait3 (plan 69) */
+#else
 	0, 0, nosys,	/* 49 = reserved for USG */
+#endif
+#ifdef EM1024
+	2, 0, sigblock,	/* 50 = sigblock (plan 69) */
+	2, 0, sigsetmask,	/* 51 = sigsetmask (plan 69) */
+	2, 0, sigpause,	/* 52 = sigpause (plan 69) */
+#else
 	0, 0, nosys,	/* 50 = reserved for USG */
 	0, 0, nosys,	/* 51 = unused */
 	0, 0, nosys,	/* 52 = unused */
+#endif
+#ifdef EM1024
+	2, 0, killpg,	/* 53 = killpg (plan 69) */
+#else
 	0, 0, nosys,	/* 53 = unused */
+#endif
 	3, 0, ioctl,	/* 54 = ioctl */
 	0, 0, nosys,	/* 55 = readwrite (in abeyance) */
 	0, 0, nosys,
+#ifdef EM1024
+	1, 0, getpgrp,	/* 57 = getpgrp (plan 69) */
+#else
 	0, 0, nosys,	/* 57 = reserved for USG */
+#endif
+#ifdef EM1024
+	3, 0, sigstay,	/* 58 = sigvec switch (plan 69) */
+#else
 	0, 0, nosys,	/* 58 = reserved for USG */
+#endif
 	3, 0, exece,	/* 59 = exece */
 	1, 0, umask,	/* 60 = umask */
 	1, 0, chroot,	/* 61 = chroot */

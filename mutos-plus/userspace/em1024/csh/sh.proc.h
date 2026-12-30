@@ -31,7 +31,7 @@ struct process	{
 	int	p_pid;
 	int	p_jobid;		/* pid of job leader */
 	/* if a job is stopped/background p_jobid gives its pgrp */
-#ifdef JOBCTL
+#ifdef BSD42
 	struct	timeval p_btime;	/* begin time */
 	struct	timeval p_etime;	/* end time */
 	struct	rusage p_rusage;

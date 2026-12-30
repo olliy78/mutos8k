@@ -40,10 +40,14 @@
   "ex_io"
  ],
  "defs": [
-  "-DFASTTAG"
+  "-DFASTTAG",
+  "-DJOBCTL"
  ],
  "libs": [
   "termlib"
  ],
- "grosse_werkzeuge": true
+ "grosse_werkzeuge": true,
+ "jobs": [
+  "sigsetm.s"
+ ]
 }

@@ -2,6 +2,7 @@
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex_subr.c:
  *   merror1(): the messages stay in the data segment (no mkstr), so copy the string; before, every message
  *   was printed as "ERROR"
+ *   Plan 69 J4: onsusp() without window size.
  */
 /*
  * Copyright (c) 1980 Regents of the University of California.
@@ -906,7 +907,9 @@ onsusp()
 {
 	ttymode f;
 	int omask;
+#ifdef TIOCGWINSZ
 	struct winsize win;
+#endif
 
 	f = setty(normf);
 	vnfl();
@@ -925,10 +928,12 @@ onsusp()
 	if (!inopen)
 		error(0);
 	else {
+#ifdef TIOCGWINSZ
 		if (ioctl(0, TIOCGWINSZ, &win) >= 0)
 			if (win.ws_row != winsz.ws_row ||
 			    win.ws_col != winsz.ws_col)
 				winch();
+#endif
 		if (vcnt < 0) {
 			vcnt = -vcnt;
 			if (state == VISUAL)

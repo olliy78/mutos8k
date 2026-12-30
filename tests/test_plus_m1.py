@@ -40,10 +40,10 @@ TEXTCL = seg0karte.param("TEXTCL", "em1024")
 
 def test_parameter():
     # plan 68 M2: no fixed process segments any more; 71 C4: the text and the u page of process 0 in block 1
-    assert (TEXTCL, seg0karte.param("PGCL", "em1024"), seg0karte.param("UWIN", "em1024")) == (0x0100, 16, 0xD000)
-    seg0karte.fenster_pruefen(0xD000)
+    assert (TEXTCL, seg0karte.param("PGCL", "em1024"), seg0karte.param("UWIN", "em1024")) == (0x0100, 16, 0xB000)
+    seg0karte.fenster_pruefen(0xC000)          # plan 69: the data start behind the window page
     with pytest.raises(ValueError, match="window"):
-        seg0karte.fenster_pruefen(0xD001)
+        seg0karte.fenster_pruefen(0xBFFF)
 
 
 def test_asm_varianten_passen():
@@ -542,9 +542,9 @@ def test_gast_tabelle(tmp_path, monkeypatch):
         if textp:
             text = struct.unpack_from(">2H", em, textp + 2) + (em[textp + 10],)
         soll = mapper_soll(seiten, upage, teile, text)
-        # page D of segment 0 is the window of uwin(): 1:1 until the first swap, then some u page
+        # page B of segment 0 is the window of uwin(): 1:1 until the first swap, then some u page
         # the copy windows (page 0 of the data segments 3 and 4) are open while fork() copies: then they show some click
-        falsch = {k: (tab[k], soll[k]) for k in soll if tab[k] != soll[k] and k != ("D", 0, 13)
+        falsch = {k: (tab[k], soll[k]) for k in soll if tab[k] != soll[k] and k != ("D", 0, 11)
                   and not (k in (("D", 3, 0), ("D", 4, 0)) and tab[k][1:] == (1, 1, 0) and 16 <= tab[k][0] < 256)}
         assert not falsch, (i, upage, sorted(falsch.items())[:10])
         laufend.append(upage)

@@ -4,7 +4,8 @@
 
 ovbau.json: "root" and "overlays" (module names, link order of `ld -Z`), "noopt" (modules compiled without -O),
 "defs" (cpp options), "libs" (["termlib"]), "grosse_werkzeuge" (true: cpp and c0 with larger tables are built first), "xstr" (functions whose
-literal first argument goes into the message file NAME.strings, xstr.py).
+literal first argument goes into the message file NAME.strings, xstr.py), "jobs" (plan 69: files of
+userspace/libjobs linked into the root; its headers become <jsignal.h> and <jobctl.h>).
 One session on the GIDE hard disk (hdrun): the tools, then every module pass by pass, then
 `ld -i -X -s ... -Z ... -Y ovl.o -lc` with the ld of mutos-plus.
 
@@ -146,13 +147,24 @@ def dateien(namen, cache=None):
         k = json.loads(lesen(os.path.join(src, "ovbau.json")))
         for f, t in quellen(name, k)[0].items():
             d["h/%s/%s" % (name, f)] = t
+        jobs = k.get("jobs", [])
+        if jobs:        # plan 69: job control of the EM1024 kernel, not yet in libc.a
+            jdir = ordner("libjobs")
+            d["h/inc/jsignal.h"] = lesen(os.path.join(jdir, "include", "signal.h"))
+            d["h/inc/jobctl.h"] = lesen(os.path.join(jdir, "include", "jobctl.h"))
+            for f in jobs:
+                t = lesen(os.path.join(jdir, f))
+                if f.endswith(".c"):
+                    t = t.replace(b"#include <signal.h>", b"#include <jsignal.h>")
+                d["h/%s/%s" % (name, f)] = t
         kopf = "/tmp/cpp -I/h/inc %s $2/$1.c t.i && /tmp/c0 t.i t.1 t.2 && /usr/lib/c1 t.1 t.2 t.5" % " ".join(k["defs"])
         d["h/m_" + name] = (kopf + " && /usr/lib/c2 t.5 t.3 && /usr/bin/as -u -o $1.o t.3\nrm -f t.i t.1 t.2 t.3 t.5\n").encode("ascii")
         d["h/n_" + name] = (kopf + " && /usr/bin/as -u -o $1.o t.5\nrm -f t.i t.1 t.2 t.5\n").encode("ascii")
         d["tmp/o/%s/.d" % name] = b""
         b += ["cd /tmp/o/" + name, ": >%s.log" % name]
         libs = ["termcap", "tgoto", "tputs"] if "termlib" in k["libs"] else []
-        mods = k["root"] + [m for o in k["overlays"] for m in o]
+        jmods = [f[:-2] for f in jobs if f.endswith(".c")]
+        mods = k["root"] + jmods + [m for o in k["overlays"] for m in o]
         for m, ordner_, art in [(m, "h/tl", "m") for m in libs] + [(m, "h/" + name, "n" if m in k["noopt"] else "m") for m in mods]:
             key = schluessel(d, "%s/%s.c" % (ordner_, m), ordner_, d["h/%s_%s" % (art, name)], werkzeuge)
             alt = os.path.join(cache, key + ".o")
@@ -161,9 +173,12 @@ def dateien(namen, cache=None):
             else:
                 objekte["o/%s/%s.o" % (name, m)] = alt
                 b.append("echo == %s >>%s.log; sh /h/%s_%s %s /%s >>%s.log 2>&1" % (m, name, art, name, m, ordner_, name))
+        for f in jobs:
+            if f.endswith(".s"):
+                b.append("as -u -o %s.o /h/%s/%s >>%s.log 2>&1" % (f[:-2], name, f, name))
         obj = lambda ms: " ".join(m + ".o" for m in ms)
         b.append("/tmp/ldn -i -X -s -o /tmp/%s /usr/lib/crt0.o %s %s %s -Y /tmp/ovl.o -lc >>%s.log 2>&1 || :"
-                 % (name, obj(k["root"]), obj(libs),
+                 % (name, obj(k["root"] + [f[:-2] for f in jobs]), obj(libs),
                     " ".join("-Z " + obj(o) for o in k["overlays"]), name))
         b.append("cp %s.log /tmp/%s.log" % (name, name))
         rueck += [name, name + ".log"]

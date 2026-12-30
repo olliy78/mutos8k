@@ -14,8 +14,7 @@ static char *sccsid = "@(#)sh.sem.c	5.4.1 (2.11BSD GTE) 12/9/94";
 #include "sh.h"
 #include "sh.proc.h"
 #ifdef JOBCTL
-#include <fcntl.h>
-#include <sys/ioctl.h>
+#include <sgtty.h>
 #endif
 
 /*

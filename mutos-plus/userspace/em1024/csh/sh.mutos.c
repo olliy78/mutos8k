@@ -7,6 +7,9 @@
  *   opendir()	a V7 directory is a file of 16 byte entries.
  */
 #include "sh.h"
+#ifdef JOBCTL
+#include <sgtty.h>
+#endif
 
 #ifndef JOBCTL
 int	inthld, intpnd;
@@ -185,6 +188,77 @@ syserrlst(e)
 		return (sys_errlist[e]);
 	return ("Unknown error");
 }
+
+#ifdef JOBCTL
+int (*
+bsdsig(n, h))()
+	int (*h)();
+{
+	struct sigvec v, o;
+
+	v.sv_handler = h;
+	v.sv_mask = 0L;
+	v.sv_onstack = 0;
+	if (sigvec(n, &v, &o) < 0)
+		return ((int (*)()) -1);
+	return (o.sv_handler);
+}
+
+/*
+ * The terminal characters of job control (the MUTOS kernel keeps them per terminal): at the open the stop character
+ * is off and ^Z ends the input.  A shell with job control sets ^Z to stop and ^D to end, and puts back what it
+ * found when it leaves -- so a csh in a csh leaves the outer one its characters.
+ */
+static struct tchars jt_old;
+static struct ltchars jl_old;
+static int jt_set;
+
+jtset(fd)
+{
+	struct tchars t;
+	struct ltchars l;
+
+	if (ioctl(fd, TIOCGETC, (char *)&t) < 0 || ioctl(fd, TIOCGLTC, (char *)&l) < 0)
+		return;
+	if (!jt_set) {
+		jt_old = t;
+		jl_old = l;
+	}
+	jt_set = 1;
+	t.t_eofc = '\004';
+	l.t_suspc = '\032';
+	(void) ioctl(fd, TIOCSETC, (char *)&t);
+	(void) ioctl(fd, TIOCSLTC, (char *)&l);
+}
+
+jtrest(fd)
+{
+
+	if (!jt_set)
+		return;
+	(void) ioctl(fd, TIOCSETC, (char *)&jt_old);
+	(void) ioctl(fd, TIOCSLTC, (char *)&jl_old);
+}
+
+/* did we get the terminal from a shell with job control?  Without one the suspend character was off */
+jtpar()
+{
+
+	return (jt_set && (jl_old.t_suspc & 0377) != 0377);
+}
+
+/* before the shell is replaced by another program: terminal and stop signals as we found them */
+jexec()
+{
+
+	if (tpgrp <= 0)
+		return;
+	untty();
+	(void) signal(SIGTSTP, SIG_DFL);
+	(void) signal(SIGTTIN, SIG_DFL);
+	(void) signal(SIGTTOU, SIG_DFL);
+}
+#endif
 
 #ifndef JOBCTL
 /* job control: the V7 terminal driver and the kernel have none */
