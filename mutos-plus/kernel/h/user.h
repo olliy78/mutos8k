@@ -36,6 +36,9 @@
  */
 
 #define	EXCLOSE	01	/* close-on-exec flag in u_pofile (Hippe/V7 user.h) */
+#ifdef EM1024
+#define	JPAUSE	0x8000	/* plan 69: in u_jres[0], the sign bit; SBIT() uses bits 0..5 only */
+#endif
 
 struct	user
 {
@@ -114,7 +117,9 @@ struct	user
 #ifdef EM1024
 	char	u_fparea[0x90];			/* FP area */	/* 15C */
 	int	u_sig2[NSIGX - NSIG];		/* plan 69: disposition of the signals NSIG.. */	/* 1EC */
-	int	u_jres[4];			/* plan 69 J3: handlers that stay, mask to restore */	/* 1F8 */
+	/* plan 69 J3: [0] high and [1] low word of the signals whose handler stays (sigstay), bit JPAUSE of [0] = the mask
+	 * of sigpause() is pending restore; [2], [3] that mask (high, low) */
+	int	u_jres[4];						/* 1F8 */
 	char	u_kstk[0x3FC - 0x200];		/* room of the kernel stack, growing down */	/* 200.. */
 #else
 	char	u_fparea[0x3FC - 0x15C];	/* FP area up to the kernel stack */	/* 15C.. */

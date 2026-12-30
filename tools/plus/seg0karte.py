@@ -340,10 +340,16 @@ def slots_pruefen(basis, block, bss_ende=0, n=4):
         raise ValueError("slots %04X..%04X reach into the live u (%04X)" % (basis, ende, U_ADRESSE))
 
 
-def fenster_pruefen(bss_ende, ziel="em1024"):
-    """Plan 68 M1: the BSS ends below the window page UWIN of the EM1024 kernel (uwin() maps another u page there)."""
-    if bss_ende > param("UWIN", ziel):
-        raise ValueError("the BSS ends at %04X, inside the window page %04X" % (bss_ende, param("UWIN", ziel)))
+def fenster_pruefen(text, ziel="em1024"):
+    """Plan 68 M1, 69 J2: the window page UWIN of the EM1024 kernel (uwin() maps another u page there) lies between the
+    tables below the end of the text and the data, which begin at the text length `text`; no data and no BSS in it.  The
+    BSS itself is bounded by the fixed objects (lk_pruefen)."""
+    fenster = param("UWIN", ziel)
+    unten_ende = max([a + g for _, a, g in unten(ziel)] or [0])
+    if unten_ende > fenster:
+        raise ValueError("the tables below the text end at %04X, inside the window page %04X" % (unten_ende, fenster))
+    if text < fenster + 0x1000:
+        raise ValueError("the data begin at %04X, inside or below the window page %04X" % (text, fenster))
 
 
 def main():

@@ -50,9 +50,10 @@ poll(opt)
 	return(wait3(&s, opt | WNOHANG));
 }
 
+/* at least n seconds: the alarm clock counts whole ticks, sleep(1) may return at once */
 nap(n)
 {
-	sleep(n);
+	sleep(n + 1);
 }
 
 long

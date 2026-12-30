@@ -124,8 +124,9 @@ VARIANTEN = {
 # Plan 71 C5/C6: text+data BDE6H without padding (host build), runout was in chain 32 with 1552; chain 18 for pad 1090..1120.
 # Plan 71 C7: text+data C360H without padding, `runout` moved to offset 1016 of the BSS (f8_runout_spaeter); chain 18 for pad 744..775.
 # Plan 69 J1: text+data C76AH without padding (host build), `_file` left bss.s (`runout` now in front of `_cf_a464`); chain 18 for pad 510..541.
+# Plan 69 J2/J3: text+data D108H without padding (host build); chain 18 for pad 96..127.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=525", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=112", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -276,6 +277,16 @@ QUELL_VARIANTEN = {
     "jkill": ("sig.c", "(sig == SIGCONT || sig == SIGKIL)", "(sig == SIGCONT)"),
     "jstopc": ("sys4.c", "a < NSIGX && a != SIGSTOP", "a < NSIGX"),
     "jchld": ("sig.c", "\t\tpsignal(pp, SIGCHLD);", "\t\t;"),
+    # plan 69 J2: every process of the terminal group gets the stop character; no SIGTTIN; no SIGTTOU
+    "jsusp": ("sig.c", "if (p->p_pgrp == pg && (pjof(p)->pj_flag & PJJOB))", "if (p->p_pgrp == pg)"),
+    "jttin": ("sig.c", "\twhile (jbg(tp)) {", "\twhile (0) {"),
+    "jttou": ("sig.c", "if (jbg(tp) == 0 || jdeaf(SIGTTOU)", "if (1 || jdeaf(SIGTTOU)"),
+    # plan 69 J3: a blocked pending signal ends sleep() early (the callers' loops spin); the mask is not looked at when a
+    # signal is taken; a staying handler is reset like a V7 one; sigpause() lets the signal in before it sleeps
+    "jsleep": ("slp.c", "if(jpend(rp)) {", "if(rp->p_sig || pjof(rp)->pj_sig) {"),
+    "jmask": ("sig.c", "\tn &= ~pjof(p)->pj_mask;\n", ""),
+    "jstay": ("sig.c", "if (stay == 0) {", "if (1) {"),
+    "jpause": ("sys4.c", "jsetmk(uap->hi, uap->lo);\n\tfor(;;)", "jsetmk(uap->hi, uap->lo);\n\tif (issig())\n\t\tpsig();\n\tfor(;;)"),
 }
 # the same controls where the line of the target differs
 QUELL_ZIEL = {
@@ -544,8 +555,8 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     if slot is None:
         raise Fehler("_uslot not in abs.s")
     try:
-        if ZIEL == "em1024":        # plan 68 M1: no slots; the BSS must end below the window page of uwin()
-            seg0karte.fenster_pruefen(bende)
+        if ZIEL == "em1024":        # plan 68 M1: no slots; the window page of uwin() holds neither tables nor data
+            seg0karte.fenster_pruefen(text)
         else:
             seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende, seg0karte.param("NSLOT", ziel=ZIEL))
         seg0karte.unten_pruefen(abs_s, text, ZIEL)
@@ -802,8 +813,8 @@ def pruefen(erg):
         "u window at" if ufenster else "u slots at", ufenster or seg0karte.abs_symbole(erg["_abs_s"])["_uslot"]))
     u = seg0karte.unten(ZIEL)
     if u:
-        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free); reserve above the BSS %d B (up to the window)" % (
-            u[0][1], u[-1][1] + u[-1][2], text, text - u[-1][1] - u[-1][2], ufenster - bende))
+        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free below the window); reserve above the BSS %d B (up to the fixed objects)" % (
+            u[0][1], u[-1][1] + u[-1][2], text, ufenster - u[-1][1] - u[-1][2], basis.BSS_GRENZE - bende))
     if not kern:
         return ["mutos_1216 not produced"]
     if len(kern) % 512 or not kern:

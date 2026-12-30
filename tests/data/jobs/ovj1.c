@@ -3,6 +3,7 @@ extern int errno;
 extern int ntstp, ncont;
 int	(*signal())();
 int	htstp(), hcont();
+long	sigblock();
 
 o1wert(x)
 {
@@ -33,4 +34,15 @@ ov1()
 		r = wait3(&s, 0);
 	} while (r < 0 && errno == 4);
 	printf("ende %d %d wert %d\n", r == pid, s, o1wert(4));
+	/* J3: the frame of sigpause() carries the mask, the overlay comes back all the same */
+	if ((pid = fork()) == 0) {
+		signal(19, hcont);
+		sigblock(1L << 18);
+		kill(getpid(), 19);
+		r = sigpause(0L);
+		printf("pause %d %d %d\n", r, o1wert(5), ncont);
+		exit(0);
+	}
+	while (wait(&s) != pid)
+		;
 }

@@ -197,3 +197,12 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 
 * EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
   die Summe schwankt, solange er eingeschaltet ist.
+
+## Jobsteuerung im Kernel (Plan 69 J1 bis J3, 2026-12-30, nur EM1024)
+
+* Signale 17 bis 22 (`SIGSTOP`, `SIGTSTP`, `SIGCONT`, `SIGCHLD`, `SIGTTIN`, `SIGTTOU`), `wait3`; Prozessgruppen (`setpgrp`, `getpgrp`, `killpg`, Terminalgruppe), Stoppzeichen `t_suspc`
+  (beim Oeffnen aus), `SIGCONT` an eigene Kinder auch bei fremder uid; Signalmasken (`sigblock`, `sigsetmask`, `sigpause`) und bleibende Handler (`sigstay`, darauf `sigvec` der `libjobs`).
+* `signal()` behaelt das V7-Verhalten; vom Terminal angehalten wird nur, wessen Gruppe mit `setpgrp` gesetzt wurde.
+* `lpclose()` wartet in einer Schleife, bis der Drucker fertig ist (vorher ging nach fruehem Aufwachen der Rest verloren).  Ein **gefangenes** Signal waehrend des Schliessens springt wie in V7 heraus.
+* `signal()` der Overlay-Laufzeit (`ovl.s`) nimmt Signale bis 22.
+* EM256-Kernel bytegleich `plus-p10`.  Test: `tests/test_plus_d_jobs.py`.

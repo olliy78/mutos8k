@@ -69,7 +69,7 @@ def test_bss_je_ziel():
 def test_parameter_je_ziel():
     werte = lambda z: [seg0karte.param(n, z) for n in ("NBUF", "NINODE", "NFILE", "NPROC", "NSLOT", "USLBAS")]
     assert werte("em256") == [20, 50, 50, 30, 4, 0xEC00]
-    assert werte("em1024") == [48, 100, 100, 50, 14, 0xD000]
+    assert werte("em1024") == [48, 100, 100, 50, 14, 0xB000]
     assert seg0karte.param("UWIN", "em1024") + 0x1000 <= seg0karte.block_start(seg0karte.schalter())
 
 
@@ -381,9 +381,9 @@ def test_gast_mappertabelle(tmp_path, monkeypatch):
            for m in re.finditer(r"(?m)^ *([ID]) seg +(\d+) off ([0-9A-F])000 -> Seite ([0-9A-F]{2}) .*V=(\d) W=(\d) X=(\d)", log)}
     assert len(ist) == 512, log[-3000:]
     soll = mapper_soll((mapprobe.textlaenge(os.path.join(d, "lk")) + 0xFFF) >> 12)
-    # page D of segment 0 is the window of uwin(): after the boot it shows the u page last looked at, any page of coremap
-    fenster = ("D", 0, 13)
-    assert ist[fenster][1:] == (1, 1, 0) and (ist[fenster][0] == 13 or 0x10 <= ist[fenster][0] < 0x100), ist[fenster]
+    # page B of segment 0 is the window of uwin(): after the boot it shows the u page last looked at, any page of coremap
+    fenster = ("D", 0, 11)
+    assert ist[fenster][1:] == (1, 1, 0) and (ist[fenster][0] == 11 or 0x10 <= ist[fenster][0] < 0x100), ist[fenster]
     soll[fenster] = ist[fenster]
     falsch = {k: (ist[k], soll[k]) for k in soll if ist[k] != soll[k]}
     assert not falsch, "%d entries differ (is, should): %r" % (len(falsch), sorted(falsch.items())[:20])

@@ -337,7 +337,10 @@ ssig()
 	if (a >= NSIG && a < NSIGX && a != SIGSTOP) {	/* plan 69 */
 		u.u_r.r_val1 = u.u_sig2[a-NSIG];
 		u.u_sig2[a-NSIG] = uap->fun;
-		clrsig(u.u_procp, a);
+		/* plan 69 J3: signal() is V7, the handler does not stay; a blocked pending signal is only dropped when ignored */
+		u.u_jres[0] &= ~SBIT(a);
+		if (jmasked(u.u_procp, a) == 0 || (uap->fun & 1))
+			clrsig(u.u_procp, a);
 		if (a == SIGCHLD) {
 			if (uap->fun && (uap->fun & 1) == 0)
 				pjof(u.u_procp)->pj_flag |= PJCHLD;
@@ -357,6 +360,10 @@ ssig()
 	}
 	u.u_r.r_val1 = u.u_signal[a];
 	u.u_signal[a] = uap->fun;
+#ifdef EM1024
+	u.u_jres[1] &= ~(1<<(a-1));
+	if (jmasked(u.u_procp, a) == 0 || (uap->fun & 1))
+#endif
 	u.u_procp->p_sig &= ~(1<<(a-1));
 }
 
@@ -387,7 +394,12 @@ kill()
 			continue;
 		if(a==0 && ((p->p_pgrp!=q->p_pgrp&&priv==0) || p<=&proc[1]))
 			continue;
+#ifdef EM1024
+		/* plan 69 J2: SIGCONT to an own child, whatever its user (2.11BSD) */
+		if(u.u_uid != 0 && u.u_uid != p->p_uid && (uap->signo != SIGCONT || p->p_ppid != q->p_pid))
+#else
 		if(u.u_uid != 0 && u.u_uid != p->p_uid)
+#endif
 			continue;
 		f++;
 		psignal(p, uap->signo);
@@ -397,6 +409,178 @@ kill()
 		u.u_error = ESRCH;
 #endif
 }
+
+#ifdef EM1024
+extern struct proc *jfind();
+
+/*
+ * plan 69 J2: setpgrp(pid, pgrp), pid 0 = self (2.11BSD).  The process (itself, a child, one of the same user, any for
+ * the super user) joins group pgrp; from then on it is under job control (PJJOB, inherited by fork).
+ */
+setpgrp()
+{
+	register struct proc *p;
+	register struct a {
+		int	pid;
+		int	pgrp;
+	} *uap;
+
+	uap = (struct a *)u.u_ap;
+	if ((p = uap->pid ? jfind(uap->pid) : u.u_procp) == 0) {
+		u.u_error = ESRCH;
+		return;
+	}
+	if (p != u.u_procp && u.u_uid && p->p_uid != u.u_uid && p->p_ppid != u.u_procp->p_pid) {
+		u.u_error = EPERM;
+		return;
+	}
+	p->p_pgrp = uap->pgrp;
+	pjof(p)->pj_flag |= PJJOB;
+}
+
+getpgrp()
+{
+	register struct proc *p;
+	register struct a {
+		int	pid;
+	} *uap;
+
+	uap = (struct a *)u.u_ap;
+	if ((p = uap->pid ? jfind(uap->pid) : u.u_procp) == 0)
+		u.u_error = ESRCH;
+	else
+		u.u_r.r_val1 = p->p_pgrp;
+}
+
+/*
+ * plan 69 J3: signal masks.  A mask is the long of the program, high word first: hi = signals NSIG.. (bit 0 = SIGSTOP),
+ * lo = signals 1..16.  sigblock(), sigsetmask() and sigstay() return the old mask.
+ */
+jretmk()
+{
+	register struct pjob *q;
+
+	q = pjof(u.u_procp);
+	u.u_r.r_val1 = q->pj_mask2;
+	u.u_r.r_val2 = q->pj_mask;
+}
+
+sigblock()
+{
+	register struct pjob *q;
+	register struct a {
+		int	hi;
+		int	lo;
+	} *uap;
+
+	uap = (struct a *)u.u_ap;
+	q = pjof(u.u_procp);
+	jretmk();
+	jsetmk(q->pj_mask2 | uap->hi, q->pj_mask | uap->lo);
+}
+
+sigsetmask()
+{
+	register struct a {
+		int	hi;
+		int	lo;
+	} *uap;
+
+	uap = (struct a *)u.u_ap;
+	jretmk();
+	jsetmk(uap->hi, uap->lo);
+}
+
+/*
+ * sigpause(mask): set the mask and sleep in one step, until a signal is caught; the old mask comes back behind the
+ * handler (frame, jpsig) or here without one.  -> -1, EINTR.
+ */
+sigpause()
+{
+	register struct pjob *q;
+	register struct a {
+		int	hi;
+		int	lo;
+	} *uap;
+
+	uap = (struct a *)u.u_ap;
+	q = pjof(u.u_procp);
+	u.u_jres[2] = q->pj_mask2;
+	u.u_jres[3] = q->pj_mask;
+	u.u_jres[0] |= JPAUSE;
+	jsetmk(uap->hi, uap->lo);
+	for(;;)
+		sleep((caddr_t)&u, PSLEP);
+}
+
+/*
+ * sigstay(mask, on): the handlers of the signals of mask stay (on 1) or are V7 one shot handlers again (on 0); the
+ * signal of a staying handler is blocked while it runs.  on 2: mask is a signal number, -> its disposition (low word).
+ */
+sigstay()
+{
+	register struct a {
+		int	hi;
+		int	lo;
+		int	on;
+	} *uap;
+	register n;
+
+	uap = (struct a *)u.u_ap;
+	if (uap->on == 2) {
+		n = uap->lo;
+		if (uap->hi || n <= 0 || n >= NSIGX) {
+			u.u_error = EINVAL;
+			return;
+		}
+		u.u_r.r_val1 = 0;
+		u.u_r.r_val2 = sigfun(n);
+		return;
+	}
+	u.u_r.r_val1 = u.u_jres[0] & ~JPAUSE;
+	u.u_r.r_val2 = u.u_jres[1];
+	if (uap->on) {
+		u.u_jres[0] |= uap->hi & ~(JPAUSE | SBIT(SIGSTOP));
+		u.u_jres[1] |= uap->lo & ~(1<<(SIGKIL-1));
+	} else {
+		u.u_jres[0] &= ~(uap->hi & ~JPAUSE);
+		u.u_jres[1] &= ~uap->lo;
+	}
+}
+
+/* plan 69 J2: signal all processes of group pgrp (0 = own group), permission as kill(); never init or the swapper */
+killpg()
+{
+	register struct proc *p, *q;
+	register f;
+	register struct a {
+		int	pgrp;
+		int	signo;
+	} *uap;
+	int pg;
+
+	uap = (struct a *)u.u_ap;
+	if ((unsigned)uap->signo >= NSIGX) {
+		u.u_error = EINVAL;
+		return;
+	}
+	q = u.u_procp;
+	f = 0;
+	if ((pg = uap->pgrp) == 0)
+		pg = q->p_pgrp;
+	if (pg)
+		for (p = &proc[2]; p <= MAX_PROC; p++) {
+			if (p->p_stat == NULL || p->p_pgrp != pg)
+				continue;
+			if (u.u_uid != 0 && u.u_uid != p->p_uid && (uap->signo != SIGCONT || p->p_ppid != q->p_pid))
+				continue;
+			f++;
+			psignal(p, uap->signo);
+		}
+	if (f == 0)
+		u.u_error = ESRCH;
+}
+#endif
 
 /* KERNEL 50B0 */
 times()

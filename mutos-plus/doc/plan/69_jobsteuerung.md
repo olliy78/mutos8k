@@ -1,6 +1,6 @@
 # Plan 69: Jobsteuerung (`Strg-Z`, `fg`, `bg`)
 
-**Stand 2026-12-25: Entwurf, eingeplant nach Plan 68 (Projektinhaber 2026-12-25).  Nichts umgesetzt.**  Gilt nur fuer `mutos-plus`.
+**Stand 2026-12-25: Entwurf, eingeplant nach Plan 68 (Projektinhaber 2026-12-25).  J0 bis J3 umgesetzt (2026-12-30, Zweig `plan71-d`), siehe unten.**  Gilt nur fuer `mutos-plus`.
 Aussagen sind *gelesen* (Fundstelle), *abgeleitet* oder *Annahme*.  Vorlage: 2.11BSD (`sys/kern_sig.c`, `kern_exit.c`, `kern_prot.c`, `tty.c`; vor Beginn zu lesen).
 
 ## 1. Ziel
@@ -132,3 +132,26 @@ Status: Ende wie V7; angehalten `(sig<<8)|0177`.  `rusage` kennt der Kernel nich
 *Gemessen* (`work/d/strgz/messen.py`, EM1024, Kernel J1, Konsole ueber CP/A): die Tasten `'A^ZB'` erreichen das Programm als `A B` (oktal `101 102`); das 1AH fehlt.
 Strg-Z kommt also als 032 im Terminaltreiber an und wird dort verbraucht, denn **032 ist auf diesem System das Dateiende** (`CEOT`, `h/tty.h`; `t_eofc`), nicht ^D.
 Folge fuer J2: `t_suspc` = ^Z kollidiert mit dem Dateiende.  *Vorschlag:* `t_suspc` beim Oeffnen aus; `csh` setzt beim Einschalten `t_suspc` = ^Z **und** `t_eofc` = ^D.  `sh` bleibt wie bisher.
+
+## Stand J2/J3 (2026-12-30)
+
+Fertig auf `plan71-d`, Kernel `ec0ca996...`, EM256 bytegleich `plus-p10`.  *Gemessen* an diesem Kernel: `test_plus_d_jobs` 25, `test_plus_m3` 17, `test_plus_m4b` 11, `test_plus_m4c -k sturm` 2,
+`test_plus_overlay_ld` 27, alle gruen; kregress Stufe 1: 27 Tests, 2 Abweichungen durch die zusaetzliche Textseite (`bootmsg` mem 925 696, `pp` verschobene Adressen).
+Gegenproben rot: J1-Kernel, `jsusp jttin jttou jsleep jmask jstay jpause` (gelaufen vor der Aenderung von `nap()` im Testprogramm, nicht wiederholt).
+
+**Offen fuer den zusammengefuehrten Stand:** Sollwerte `bootmsg`/`pp`; die angepassten Gasttests `test_gast_mappertabelle` (`em1024`) und `test_gast_tabelle` (`m1`) sind noch nicht gelaufen;
+Stufe 2/3, Selbstbau, Diskettenbau, `./mk test`.  libc und Header werden mit E3b ausgeliefert.
+
+### Schnittstelle, wie gebaut (Vorgabe fuer J4)
+
+* Masken sind `long`, **hohes Wort zuerst** (Signale 17..22; tiefes Wort 1..16); die Tabelle oben nennt noch `(lo, hi)`.
+* `sigstay(long mask, int on)` = 58: 0 aus, 1 Handler bleiben, 2 Disposition des Signals `mask` abfragen.  `sigvec` steht in `userspace/libjobs/sigvec.c`.
+* ioctl `('t'<<8)|n`: `TIOCGLTC` 116, `TIOCSLTC` 117, `TIOCSPGRP` 118, `TIOCGPGRP` 119, `TIOCLGET` 124, `TIOCLSET` 125, `TIOCLBIC` 126, `TIOCLBIS` 127; `LTOSTOP` 0100.  Aus `struct ltchars` gilt nur `t_suspc`.
+* `SIGTTIN`: `EIO`, wenn ignoriert, gesperrt oder Kind von `init`.  `SIGTTOU`: bei aendernden ioctls immer, bei `write` nur mit `LTOSTOP`.
+* `struct proc` unveraendert; `_pjob` 8 B je Prozess; `struct tty`: `t_suspc` 35H, `t_lmode` 3BH.  `adb`: Rahmen mit Maske, `em1024.md` §30.
+
+### Befunde
+
+* `setpgrp(pid, 0)` setzt die Jobmarke `PJJOB` ebenfalls; loeschen waere sauberer (Entscheidung in J4, eine Zeile in `sys4.c`).
+* `sigvec`: ein Signal aus `sv_mask`, das vor dem `sigblock()` im Vorschalthandler eintrifft, kommt noch durch.
+* Druckerleitung: gelegentlich ein doppelter Buchstabe, auch mit dem J1-Kernel; Ursache (U880-Seite oder Emulator) nicht untersucht.  Der Test prueft deshalb nur, ob alle Zeilen ankommen.

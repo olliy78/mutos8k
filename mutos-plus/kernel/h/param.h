@@ -123,7 +123,12 @@
 /* plan 71 C6: swap holds per process an image and the arguments of its exece, and NTEXT text copies (2 * NPROC + NTEXT + 1
  * = 125 holes) */
 #define	SMAPSIZ	180		/* entries of swapmap */
-#define	UWIN	0xD000
+/*
+ * plan 69: page B (until then D): the BSS of job control passed D000.  B is the page below the data: they start at the
+ * text length (at least UWIN + 1000H), the tables below the text end at UWIN at most (or skip the page); the BSS may grow
+ * up to the fixed objects (E672H).  A lower page would take room below the text away from buffers (plan D2).
+ */
+#define	UWIN	0xB000
 #define	USEG	0x0100
 #define	resume	mresume
 #define	copyseg	mcopyseg
@@ -136,7 +141,7 @@
 #define	USLBAS	0xD400
 #else
 #ifdef EM1024
-#define	USLBAS	0xD000		/* only for _uslot of abs.s, used by the resume of low.s which this kernel does not call */
+#define	USLBAS	0xB000		/* only for _uslot of abs.s, used by the resume of low.s which this kernel does not call */
 #else
 #define	USLBAS	0xEC00
 #endif

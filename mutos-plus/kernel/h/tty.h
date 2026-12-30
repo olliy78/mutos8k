@@ -80,11 +80,19 @@ struct tty {
 	struct chan *t_chan;	/* 30 destination channel (unused) */
 	caddr_t	t_linep;	/* 32 aux line discipline pointer (unused) */
 	char	t_line;		/* 34 line discipline (ttioccomm: linesw[t_line], 20 bytes per entry) */
+#ifdef EM1024
+	char	t_suspc;	/* 35 plan 69: stop character (SIGTSTP), 0377 = off */
+#else
 	char	t_x35;		/* 35 */
+#endif
 	int	t_ocnt;		/* 36 MUTOS: length of the pending output */
 	struct rkmbx *t_hwp;	/* 38 MUTOS: mailbox entry of the line */
 	char	t_hwf;		/* 3A MUTOS */
+#ifdef EM1024
+	char	t_lmode;	/* 3B plan 69: LTOSTOP */
+#else
 	char	t_x3b;		/* 3B */
+#endif
 };
 extern struct tty ttyt[4];	/* A530 */
 
@@ -198,6 +206,18 @@ struct	ttiocb {
 #define	TIOCGETC	(('t'<<8)|18)
 #define	DIOCGETP	(('d'<<8)|8)
 #define	DIOCSETP	(('d'<<8)|9)
+#ifdef EM1024
+/* plan 69 J2: job control, the low bytes are the numbers of 4.3BSD */
+#define	TIOCGLTC	(('t'<<8)|116)	/* struct ltchars: 6 characters, only the first (suspend) is kept */
+#define	TIOCSLTC	(('t'<<8)|117)
+#define	TIOCSPGRP	(('t'<<8)|118)	/* process group of the terminal (int) */
+#define	TIOCGPGRP	(('t'<<8)|119)
+#define	TIOCLGET	(('t'<<8)|124)	/* local mode word (int), only LTOSTOP */
+#define	TIOCLSET	(('t'<<8)|125)
+#define	TIOCLBIC	(('t'<<8)|126)
+#define	TIOCLBIS	(('t'<<8)|127)
+#define	LTOSTOP		0100		/* stop background jobs that write */
+#endif
 #define	FIOCLEX		(('f'<<8)|1)
 #define	FIONCLEX	(('f'<<8)|2)
 

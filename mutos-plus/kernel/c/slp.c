@@ -76,7 +76,7 @@ caddr_t chan;
 		 * plan 69: issig() may stop the process, so it leaves the sleep queue first; without a signal to act on
 		 * it returns early (callers check the reason for sleeping)
 		 */
-		if(rp->p_sig || pjof(rp)->pj_sig) {
+		if(jpend(rp)) {
 			rp->p_wchan = 0;
 			rp->p_stat = SRUN;
 			slpque[h] = rp->p_link;
@@ -713,7 +713,7 @@ retry:
 		q = pjof(rpp);
 		q->pj_sig = 0;
 		q->pj_stop = 0;
-		q->pj_flag = pjof(rip)->pj_flag & PJCHLD;
+		q->pj_flag = pjof(rip)->pj_flag & (PJCHLD|PJJOB);
 		q->pj_mask = pjof(rip)->pj_mask;
 		q->pj_mask2 = pjof(rip)->pj_mask2;
 	}

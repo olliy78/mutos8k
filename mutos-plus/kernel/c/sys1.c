@@ -572,6 +572,8 @@ setregs()
 		if ((*rp & 1) == 0)
 			*rp = 0;
 	pjof(u.u_procp)->pj_flag &= ~PJCHLD;
+	u.u_jres[0] = 0;	/* plan 69 J3: no handler stays; the mask (pj_mask) is kept */
+	u.u_jres[1] = 0;
 #endif
 	for (cp = &regloc[0]; cp < &regloc[8]; )	/* MUTOS: 8 entries (V7: 6) */
 		u.u_ar0[*cp++] = 0;

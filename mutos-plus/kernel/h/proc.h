@@ -65,6 +65,7 @@ struct pjob {
 
 #define	PJWTD	01		/* the stop was reported to wait3 */
 #define	PJCHLD	02		/* SIGCHLD is caught, only then it is sent */
+#define	PJJOB	04		/* J2: the group was made with setpgrp (job control): stopped by the terminal */
 
 extern struct pjob pjob[];
 extern struct pjob *pjof();	/* sig.c */
