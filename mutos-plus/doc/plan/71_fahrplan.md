@@ -44,7 +44,7 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | M1 | Merge nach `main`, erster Meilenstein (Inhaber 2026-12-29), Ablauf §5 | C8 gruen: Stufe 3 beider Kernel, `--diskette` bytegleich, Emulator-Regression; Tests am Stand mit `main` | offen, nach C8 |
 | D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | in Arbeit seit 2026-12-29 neben C7 und C8 (Inhaber): J0 und J1, Zweig `plan71-d` auf dem eingefrorenen Stand `plus-m13` (cfc81551); kommt erst nach M1 in `plus-plattenbau` |
 | D2 | EM1024: Pufferzahl beim Start bemessen (Inhaber 2026-12-28), nach C7 und D: der Kernel legt so viele V7-Puffer an, wie unter `etext` in Segment 0 noch passen (`NBUF` wird Variable, Untergrenze 48; je Puffer 536 B, *geschaetzt* rund 13 mehr); Tabellen fuer C6 und D gehen vor | `ce_nbuf` = gerechnete Zahl, `fsck` nach Last, Messung gegen 48 Puffer; ohne messbaren Gewinn entfaellt es | offen |
-| E | Plan 56 Reste, Plan 55, `sbrk` ab 32 KB mit Neubinden | dort | **E1 erledigt 2026-12-29** (20 kleine Programme, Plan 56 §4, Diskette v7erg7; `accton`/`sa`, `dmesg`, `bas` entfallen); **E2 erledigt 2026-12-29** (`awk`, `tbl`, `neqn`, `spell`, `lint` ..., `man`; Plan 55 §6, Plan 56 §4); in Arbeit: E3a Fehler in `c1`, `sbrk`, `cc -p`, `nroff` (Zweig `plan71-e3`, noch ohne Neubinden); E3b Neubinden erst nach D |
+| E | Plan 56 Reste, Plan 55, `sbrk` ab 32 KB mit Neubinden | dort | **E1 erledigt 2026-12-29** (20 kleine Programme, Plan 56 §4, Diskette v7erg7; `accton`/`sa`, `dmesg`, `bas` entfallen); **E2 erledigt 2026-12-29** (`awk`, `tbl`, `neqn`, `spell`, `lint` ..., `man`; Plan 55 §6, Plan 56 §4); **E3a fertig 2026-12-30** (Zweig `plan71-e3`, `test_plus_e3a.py`; `c1`, `c2`, `sbrk`, `cc -p`; nicht zusammengefuehrt, denn ohne Neubinden sind 20 Pruefungen auf aktuelle Bauten rot); E3b: einmal neu binden, zusammen mit den libc-Aenderungen aus D, danach E3a mit E3b zusammenfuehren |
 
 Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
 
@@ -60,6 +60,11 @@ Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
   *Gemessen* an `test_plus_m4c.py` (Arbeitsprogramme mit 52 KB hingen; Testprogramm fordert jetzt in zwei Schritten).  Betroffen sein koennen `malloc` ab 32 KB und `fsck` (nimmt dann weniger Speicher; *nicht gemessen*).
   Vorschlag: ohne Uebertrag als Wachstum werten, denn unter 0 schrumpfen ist nie gueltig; braucht neues Binden, daher in E.
 * **Nach libc-Aenderungen auch `test_plus_m4c.py` laufen lassen:** A1/A3 hatten ihn nicht wiederholt, so blieb das bis C4 unbemerkt.
+* **Stand nach E3a (2026-12-30):** die Befunde zu `c1`, `c2`, `cc -p` und `sbrk` oben sind im Zweig `plan71-e3` behoben.  Fuer E3b bleibt:
+  * **Das bisherige plus-`c2` schneidet `as/0` still ab** (354 statt 16 898 Byte, Status 0; *gemessen*, vermutlich Speichermangel ohne Fehlerstatus): neues `c2` so binden, dass `as/0` vollstaendig ist, und bei Speichermangel einen Fehlerstatus liefern.
+  * `nroff`: Ursache ist der `c1`-Fehler aus A2, in das ausgelieferte Programm einuebersetzt (`dilook`, `digram`); erprobter Binaerpatch, als eigene Komponente aufnehmen.
+  * Zu binden: sh, init, login, rm, ed, date, cpp, adb, tar; list, find, gkermit, kstat, lpd, nice, sleep, time, update, uucico, uucp, uulog, uux, uuxqt, vmake, wall, write, cu; `fsck` wegen des groesseren Speichers; die E810-Programme.
+  * Nicht geprueft: 13 Gasttests von `libm` und `ecvt` (Kernel `plus-u3`, `work/ffltpr`, `work/u6` fehlten).
 
 ## 5. Merge nach `main` (Inhaber 2026-12-29)
 
