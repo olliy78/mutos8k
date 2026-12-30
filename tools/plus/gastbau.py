@@ -232,7 +232,12 @@ QUELL_VARIANTEN = {
     "kcalias": ("rk.c", "#ifndef KREGV_AL\n", "#define KREGV_AL\n#ifndef KREGV_AL\n"),
     # plan 71 C7, controls of the dynamic cache: the region gives no pages back (kcshrk); a split leaves the old entry
     # (kcsplit); every set is filled whatever the hit rate (kcrule); new memory of a process is not cleared (kcnoclr)
-    "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)"),
+    # C7b: processes take the whole region (kcmin); the shrink that reaches the floor loses one click of memory (kclost);
+    # the floor does not give way to a large text (kcfirm)
+    "kcmin": ("param.h", "#define\tKCMIN\t28", "#define\tKCMIN\t0"),
+    "kclost": ("rk.c", "\tmfree(coremap, kccf.kc_low - c, c);", "\tmfree(coremap, kccf.kc_low - c - (kccf.kc_npage == KCMIN), c);"),
+    "kcfirm": ("rk.c", "#ifndef KREGV_FL\n", "#define KREGV_FL\n#ifndef KREGV_FL\n"),
+    "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0 ||", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0 ||"),
     "kcsplit": ("rk.c", "#ifndef KREGV_SP\n", "#define KREGV_SP\n#ifndef KREGV_SP\n"),
     "kcrule": ("rk.c", "#ifndef KREGV_NB\n", "#define KREGV_NB\n#ifndef KREGV_NB\n"),
     "kcnoclr": ("slp.c", "\twhile (n--)\n\t\tclearseg(a++);", "\t;"),
