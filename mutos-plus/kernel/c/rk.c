@@ -359,10 +359,10 @@ caddr_t addr;
  *
  * The region (C7) is what the processes do not need, but not less than KCMIN pages once it has them (C7b): one
  * piece at the top of memory, kc_low .. kc_top, only its lower end moves, so coremap stays whole (processes are
- * placed first fit from below)..  It grows by a page at a time, on demand, when the memory below it is free, and
+ * placed first fit from below).  It grows by a page at a time, on demand, when the memory below it is free, and
  * gives pages back at once when malloc()/mallocat() of coremap would fail without them (kcroom(), kcat()); write
- * through, so nothing has to be written then..  They never take it below KCMIN pages (C7b): measured on 1 MB with 12
- * cc, an empty cache costs more (reads) than the processes swapped out for those pages..  The floor holds only while
+ * through, so nothing has to be written then.  They never take it below KCMIN pages (C7b): measured on 1 MB with 12
+ * cc, an empty cache costs more (reads) than the processes swapped out for those pages.  The floor holds only while
  * processes can go to swap instead (kcfloor()).
  * Layout: groups from the top downwards, one directory page and 64 data pages behind it (below it); one data page is one
  * set of 8 blocks, the directory has 64 B per set: 8 words block number, 8 words key (0 = empty, else 8000h | unit << 12 |

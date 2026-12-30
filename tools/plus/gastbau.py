@@ -237,11 +237,11 @@ QUELL_VARIANTEN = {
     # plan 71 C7, controls of the dynamic cache: the region gives no pages back (kcshrk); a split leaves the old entry
     # (kcsplit); every set is filled whatever the hit rate (kcrule); new memory of a process is not cleared (kcnoclr)
     # C7b: processes take the whole region (kcmin); the shrink that reaches the floor loses one click of memory (kclost);
-    # the floor does not give way to a large text (kcfirm),
+    # the floor never gives way (kcfirm),
     # holds with swap full (kcswfr), is not lifted by a stuck sched() (kcnolift), both (kcbare)
     "kcmin": ("param.h", "#define\tKCMIN\t28", "#define\tKCMIN\t0"),
     "kclost": ("rk.c", "\tmfree(coremap, kccf.kc_low - c, c);", "\tmfree(coremap, kccf.kc_low - c - (kccf.kc_npage == KCMIN), c);"),
-    "kcfirm": ("rk.c", "#ifndef KREGV_FL\n", "#define KREGV_FL\n#ifndef KREGV_FL\n"),
+    "kcfirm": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_FL\n#define KREGV_SW\n#define KREGV_LF\n#ifndef KREGV_SW\n"),
     "kcswfr": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_SW\n#ifndef KREGV_SW\n"),
     "kcnolift": ("rk.c", "#ifndef KREGV_LF\n", "#define KREGV_LF\n#ifndef KREGV_LF\n"),
     "kcbare": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_SW\n#define KREGV_LF\n#ifndef KREGV_SW\n"),

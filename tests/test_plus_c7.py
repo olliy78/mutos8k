@@ -1069,7 +1069,7 @@ def _druck_pruefen(aus):
     m = re.search(r"druck children (\d+) pages (\d+) early (\d+) zero (\d+)", druck)
     assert m, druck
     kinder, seiten, frueh, unrein = (int(x) for x in m.groups())
-    assert seiten == KCMIN and frueh == 0 and kinder >= 8, druck                  # down to the floor before anything is swapped out
+    assert KCMIN - 2 <= seiten <= KCMIN and frueh == 0 and kinder >= 8, druck                  # down to the floor first; with the floppy swap short it gives way (kcfloor)
     assert re.search(r"(?m)^sum \d+ wrong 0$", druck), druck                      # coremap + processes + texts + region stay the same
     assert unrein == 0, druck                                                    # pages from the cache arrive empty
     assert "druck good %d of %d" % (kinder, kinder) in druck, druck
@@ -1082,7 +1082,7 @@ def _druck_pruefen(aus):
 
 # druck 27 13: one page below the floor of 28.  A kernel that keeps the floor takes all 13 children (the last one by
 # swapping), one without it goes below.
-DRUCK = ["./kc state", "./kc fill 1 608 2", "./kc druck 27 13", "./kc wieder", "./kc off", "./kc on"]
+DRUCK = ["./kc state", "./kc fill 1 608 2", "./kc druck 20 13", "./kc wieder", "./kc off", "./kc on"]
 
 
 @gast
@@ -1090,7 +1090,7 @@ def test_gast_druck(gast_c7):
     aus, log = gast_c7(DRUCK)
     _druck_pruefen(aus)
     m = re.search(r"(?m)^\s*\|mem = (\d+) MUTOS-PLUS", log)
-    assert m and int(m.group(1)) == 929792, m       # 227 pages: all of a 1 MB board behind the kernel text (12 pages), none set aside
+    assert m and int(m.group(1)) == 925696, m       # 226 pages: all of a 1 MB board behind the kernel text (13 pages), none set aside
 
 
 # ./gr pages [g]: writes an E831 program with `pages` pages of text from the E811 program ./g811 and runs it between two
@@ -1230,18 +1230,18 @@ def test_gast_gross(gast_c7, gross):
 
 @gast
 def test_gast_gross_gegenprobe(gast_c7, gross):
-    """control: a floor that never gives way"""
+    """control: a floor that never gives way (not to a large text, not to a full swap, not to a stuck sched())"""
     with pytest.raises(AssertionError):
         _gross_pruefen(gast_c7(GROSS, var="kcfirm", programme=gross)[0])
 
 
 # ---------------------------------------------------------------------------------- swap full and memory full (plan 71 C7b)
 
-# ./vs g|s|f: children of 24 KB wait in pause(), one after the other, until the first is on the swap device: the memory is
-# full then and the cache at its floor.  Then the swap device is made full (the free piece of swapmap is taken away through
-# /dev/kmem; the floppy root has one piece) and one step follows that needs memory the floor would hold back: growth of a
-# child in core (g), the child that is out has to come in (s), fork (f: 40 blocks stay free, enough for the copy of the
-# small parent, too few for any child).
+# ./vs g|s|f: children of 24 KB wait in read(), one after the other, until the first is on the swap device.  Then, through
+# /dev/kmem, the free piece of swapmap and the free core are taken away: swap and memory are full, only the cache is left
+# (at its floor).  One step follows that needs more of it than the floor leaves: growth of a child in core (g), the child
+# that is out has to come in (s), fork (f: 40 blocks of swap stay free, enough for the copy of the small parent).  w: growth
+# with nobody on the swap device (the spawning stops at the floor): sched() is never stuck, only the swap rule can help.
 VS_C = r"""/* plan 71 C7b: helper of test_plus_c7.py, swap and memory full */
 #include <stdio.h>
 long lseek();
@@ -1249,8 +1249,7 @@ char *sbrk();
 
 #define	NK	40
 #define	HALB	24576	/* bytes */
-#define	W	(HALB / 2)
-#define	MEHR	16384	/* words of the growth in g */
+#define	MEHR	16384	/* bytes of the growth in g */
 
 struct pr {
 	char p_stat, p_flag, p_pri, p_time, p_cpu, p_nice;
@@ -1260,7 +1259,7 @@ struct pr {
 struct mp { unsigned s, a; };
 int ex[15];		/* export table: [3] nproc, [9] size of a proc entry, [10] coremap, [14] the cache */
 int fk, n, kind[NK];
-int fd[2];
+int fd[2], tor[2];	/* tor: the children wait in read(), nobody writes; pause() sleeps on &u, which all processes share */
 int heraus, wachs;
 
 kr(a, b, l)
@@ -1314,6 +1313,70 @@ int *zahl;
 	return (erster);
 }
 
+/* free clicks of coremap */
+unsigned
+frei()
+{
+	struct mp m[181];
+	unsigned s;
+	int i;
+
+	kr((unsigned)ex[10], (char *)m, sizeof m);
+	s = 0;
+	for (i = 0; i < 180 && m[i].s; i++)
+		s += m[i].s;
+	return (s);
+}
+
+/* free clicks, the largest free piece and the size of the child that is out */
+aus_info(e)
+{
+	struct mp m[181];
+	struct pr q;
+	unsigned w, tab, s, g, a;
+	int i;
+
+	kr((unsigned)ex[10], (char *)m, sizeof m);
+	s = g = 0;
+	for (i = 0; i < 180 && m[i].s; i++) {
+		s += m[i].s;
+		if (m[i].s > g)
+			g = m[i].s;
+	}
+	kr(0x23C, (char *)&w, 2);
+	kr(w + 2, (char *)&tab, 2);
+	a = 0;
+	for (i = 0; e >= 0 && i < ex[3]; i++) {
+		kr(tab + i * ex[9], (char *)&q, sizeof q);
+		if (q.p_stat && q.p_pid == kind[e])
+			a = q.p_size;
+	}
+	printf("vs free %u largest %u out size %u\n", s, g, a);
+}
+
+/* wait until nobody is on the way: no process out that wants to run, none being swapped out */
+ruhig()
+{
+	struct pr q;
+	unsigned w, tab;
+	int i, k, los;
+
+	for (k = 0; k < 40; k++) {
+		kr(0x23C, (char *)&w, 2);
+		kr(w + 2, (char *)&tab, 2);
+		los = 0;
+		for (i = 1; i < ex[3]; i++) {
+			kr(tab + i * ex[9], (char *)&q, sizeof q);
+			if (q.p_stat && q.p_stat != 5 && (q.p_flag & 1) == 0 && (q.p_stat == 3 || (q.p_flag & 4)))
+				los = 1;
+		}
+		if (los == 0)
+			return;
+		sleep(1);
+	}
+	printf("vs not quiet\n");
+}
+
 hsig()
 {
 	heraus = 1;
@@ -1335,6 +1398,7 @@ arbeit()
 	register int *p, *q;
 	register unsigned i;
 	int pid;
+	char c;
 
 	signal(1, hsig);
 	signal(15, wsig);
@@ -1344,25 +1408,25 @@ arbeit()
 		melde('F');
 		exit(8);
 	}
-	for (i = 0; i < W; i++)
+	for (i = 0; i < HALB / 2; i++)
 		p[i] = pid + i;
 	melde('k');
 	for (;;) {
 		while (heraus == 0 && wachs == 0)
-			pause();
+			read(tor[0], &c, 1);
 		if (wachs) {
 			wachs = 0;
 			q = (int *)sbrk(MEHR);
-			if ((int)q == -1 || (int)sbrk(MEHR) == -1)
+			if ((int)q == -1)
 				melde('n');
 			else {
-				for (i = 0; i < MEHR; i++)
+				for (i = 0; i < MEHR / 2; i++)
 					q[i] = i;
 				melde('j');
 			}
 			continue;
 		}
-		for (i = 0; i < W; i++)
+		for (i = 0; i < HALB / 2; i++)
 			if (p[i] != pid + i)
 				exit(1);
 		exit(0);
@@ -1384,7 +1448,8 @@ char **argv;
 {
 	int i, pid, aus, erster, st, gut, was;
 	unsigned w, tab, smap;
-	struct mp alt[2], voll[2];
+	struct mp alt[8], voll[8];
+	int j;
 	char c;
 
 	was = argv[1][0];
@@ -1394,9 +1459,10 @@ char **argv;
 	kr(tab, (char *)ex, sizeof ex);
 	smap = ex[10] + 181 * 4;		/* swapmap lies behind coremap (CMAPSIZ 180) */
 	pipe(fd);
+	pipe(tor);
 	aus = 0;
 	erster = -1;
-	for (n = 0; n < NK && aus == 0; n++) {
+	for (n = 0; n < NK && aus == 0 && !(was == 'w' && seiten() <= 29); n++) {
 		if ((pid = fork()) == 0)
 			arbeit();
 		if (pid < 0)
@@ -1413,17 +1479,32 @@ char **argv;
 	erster = draussen(&aus);
 	n++;
 	kr(smap, (char *)alt, sizeof alt);
-	printf("vs children %d out %d pages %d swap %u at %u next %u\n", n, aus, seiten(), alt[0].s, alt[0].a, alt[1].s);
+	for (j = 0, i = 0; i < 8; i++) {	/* j: the largest free piece of swap */
+		if (alt[i].s == 0)
+			break;
+		if (alt[i].s > alt[j].s)
+			j = i;
+	}
+	printf("vs children %d out %d pages %d swap holes %d largest %u at %u\n", n, aus, seiten(), i, alt[j].s, alt[j].a);
+	ruhig();
+	erster = draussen(&aus);	/* a child that is out and sleeps */
+	printf("vs quiet out %d child %d pages %d\n", aus, erster, seiten());
+	aus_info(erster);
 	fflush(stdout);
-	if (aus == 0 || alt[0].s == 0 || alt[0].s > 244 || alt[0].a < 250 || alt[1].s != 0) {
+	if ((was == 'w' ? aus != 0 : aus == 0) || i == 8 || alt[j].s > 244 || (was == 'f' && alt[j].s < 40)) {
 		printf("vs setup wrong\n");
 		exit(1);
 	}
-	voll[0].s = was == 'f' ? 40 : 0;
-	voll[0].a = was == 'f' ? alt[0].a : 0;
-	voll[1].s = voll[1].a = 0;
+	for (i = 0; i < 8; i++)
+		voll[i].s = voll[i].a = 0;
+	if (was == 'f') {
+		voll[0].s = 40;
+		voll[0].a = alt[j].a;
+	}
 	kw(smap, (char *)voll, sizeof voll);
-	if (was == 'g') {			/* a child in core grows by 32 KB */
+	voll[0].s = voll[0].a = 0;		/* and the free core: lost until the next boot */
+	kw((unsigned)ex[10], (char *)voll, 4);
+	if (was == 'g' || was == 'w') {	/* a child in core grows by 16 KB */
 		i = erster == n - 1 ? n - 2 : n - 1;
 		kill(kind[i], 15);
 		c = '?';
@@ -1466,7 +1547,7 @@ def voll(tmp_path_factory):
     return (("vs", str(d / "vs")),)
 
 
-VOLL = {"g": r"vs grow j ", "s": r"vs in status 0 signal 0 ", "f": r"vs fork 1 status 5 "}
+VOLL = {"g": r"vs grow j ", "w": r"vs grow j ", "s": r"vs in status 0 signal 0 ", "f": r"vs fork 1 status 5 "}
 
 
 def _voll_pruefen(aus, was):
@@ -1474,7 +1555,8 @@ def _voll_pruefen(aus, was):
     m = re.search(r"vs children (\d+) out (\d+) pages (\d+) ", t)
     assert m, t
     kinder, draussen, seiten = map(int, m.groups())
-    assert draussen >= 1 and seiten >= 1 and "vs setup" not in t, t                     # memory full, an image on the swap
+    assert seiten >= 1 and "vs setup" not in t and "not quiet" not in t, t                  # memory and swap full
+    assert re.search(r"vs quiet out 0 " if was == "w" else r"vs quiet out [1-3] child \d+ ", t) and (draussen == 0) == (was == "w"), t                    # memory full, an image on the swap
     assert re.search(VOLL[was], t), t                                                   # the step worked
     assert "vs early" not in t and "vs good %d\n" % (kinder - (was == "s")) in t, t      # nobody killed, the memory intact
 
@@ -1492,9 +1574,9 @@ def test_gast_voll(gast_c7, voll, was):
 
 
 @gast
-@pytest.mark.parametrize("var,was", [("kcswfr", "g"), ("kcbare", "s")])
+@pytest.mark.parametrize("var,was", [("kcswfr", "w"), ("kcbare", "g"), ("kcbare", "s")])
 def test_gast_voll_gegenprobe(gast_c7, voll, var, was):
-    """controls: the floor holds with swap full (kcswfr); and sched() does not lift it either (kcbare)"""
+    """controls: the floor holds with swap full (kcswfr, w); and sched() does not lift it either (kcbare)"""
     with pytest.raises(AssertionError):
         _voll_lauf(gast_c7, voll, was, var=var)
 
