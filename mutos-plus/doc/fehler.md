@@ -95,3 +95,6 @@ Kernel-Optimierung ist Plan 62.
 * Ob die Programme heute im Gast noch bytegleich bauen (letzte Messung: `xccalle` 55/55 am 2026-12-10, `wk_w9b.md`; seitdem nur `mutos-plus`-Kernel- und Plan-60-Arbeiten, *Annahme*: keine Wirkung auf `userspace/*` ausser `mutos-plus/userspace/kregress`).
 * Welche Programme F2 (Nullzeigerlesen im c2) tatsaechlich treffen: unbekannt, solange der c2 keinen Zaehler hat.
 * Ob `xcc`/`c2x` den F6-Fehler in weiteren Programmen als `djnz`-Unterschied zeigen: nur `sh/fault` bekannt (Host).
+* **Verhungern bei Ueberlast (V7-Verhalten, offen):** `setrq()` stellt einen lauffaehigen Prozess vorn in `runq`, `swtch()` nimmt bei gleicher Prioritaet den vordersten.  Wollen die Prozesse im Speicher
+  zusammen mehr als den ganzen Prozessor, kommt der hinterste nicht mehr dran.  *Gemessen* 2026-12-30 (`plus-m15-em1024`, 4 MB, `kphys` mit 40 Lastprozessen): kein Schritt des Pruefprozesses in rund 1 000 s;
+  mit `<=` statt `<` in `swtch()` (Versuchskernel) kommt er in rund 500 s durch.  `plus-m13` und `plus-m14` zeigen dasselbe.  Nicht geaendert.

@@ -955,3 +955,8 @@ Emulator (Zweig `plan71-em4mb`): Regression 5 251 Faelle gruen (ein Fall nach Ze
 
 `cpa_system.py` baut CP/A aus dem Commit `WB_STAND` der CPA_Workbench (`git archive`), nicht mehr aus deren Arbeitsbaum.  Ein Umbau dort hatte waehrend einer Stufe 3 alle spaeter gestarteten
 Sitzungen beendet ("@OS.COM differs").  `CPA_WORKBENCH` nimmt weiterhin den genannten Baum, wie er ist.
+
+## `phys`: hoechstens 16 Lastprozesse (2026-12-30)
+
+Mit 4 MB blieben alle 40 Lastprozesse im Speicher und ueberlasteten den Prozessor; der Pruefprozess verhungerte (`fehler.md` §4).  Ob `phys` durchlief, hing vom zeitlichen Ablauf ab.
+Mit `MAXHOG` 16 *gemessen*: `plus-m15-em1024` auf 4 MB 325 Mio. Takte, auf 1 MB unveraendert 697 Mio. (dort forderte der Test nie mehr als 16), `plus-p10` ohne Abweichung.
