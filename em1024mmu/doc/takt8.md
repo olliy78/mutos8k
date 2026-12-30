@@ -131,7 +131,8 @@ Volle Karte, 1 MB, 8 MHz, alle acht GALs ATF22V10C-7 (2026-12-30).  **Geschätzt
 * **Spannungsabfall auf der Platine** (*gerechnet*, `layout/messen.py`, `em1024_versorgung.kicad_pcb`): mit den Strömen aus `strom.py` (GAL 90 mA, zusammen 2,2 A) 151 mV auf +5 V und 14 mV auf Masse;
   mit 150 mA je GAL (2,7 A) 182 und 18 mV.  Bei 3,2 A *überschlagen* zusammen 0,24 V.
 * **Am Busstecker** sind deshalb im ungünstigsten Fall 5,0 V nötig, bei typischem Strom rund 4,9 V: GALs und CPU verlangen mindestens 4,75 V.  Unter Last an U502 nachmessen.
-* **X1 hat zwei +5-V-Kontakte**, bei 3,2 A also 1,6 A je Kontakt.  Ob das Netzteil des A5120 so viel übrig hat, ist *nicht geprüft*.
+* **+5 V liegt an vier Kontakten** (X1 A29, C29; X2 A1, C1), bei 3,2 A also im Mittel 0,8 A.  Der Spannungsabfall oben ist nur mit der Einspeisung an X1 gerechnet.
+  Das Netzteil des A5120 ist *nicht geprüft*; das Original-EM256 nimmt laut Handbuch 2,05 A auf (`einbau_a5120.md`).
 
 ## Zwischen 4 und 8 MHz wechseln: JP401
 
