@@ -1,6 +1,6 @@
 /*
  * MUTOS-plus (plan 69): <signal.h> with the job control signals and the signal masks of the EM1024 kernel.  1..15 as
- * V7; the numbers 17..22 are those of 2.11BSD.  Not installed yet (libc.a and /usr/include come with E3b).
+ * V7; the numbers 17..22 are those of 2.11BSD.
  */
 #define NSIG 17		/* V7: the signals 1..16 */
 #define NSIGX 23	/* with job control */

@@ -11,6 +11,7 @@ checked build kernel of the guest build.  Exit 77 without the emulator project."
 import argparse
 import atexit
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -221,12 +222,21 @@ def _vorlage_diskette():
     platten = [(n, gast_as.disk(f)) for n, f in namen]
     if all(os.path.abspath(p) == os.path.abspath(str(emu.mutos_disk(f))) for (_, p), (_, f) in zip(platten, namen)):
         return wurzel_vorlage(platten)
-    key = "".join(_datei_summe(p) for _, p in platten)
+    nachtrag = []       # plan 71 E3b: files that do not fit onto the floppy copy (basisbau.usr_mit_c2 host=True)
+    for n, p in platten:
+        if os.path.isfile(p + ".extra"):
+            with open(p + ".extra") as f:
+                nachtrag += [(n, pf, q, m) for pf, q, m in json.load(f)]
+    key = "".join(_datei_summe(p) for _, p in platten) + "".join("%s=%s" % (pf, _datei_summe(q)) for _n, pf, q, _m in nachtrag)
     with _EIGENE_SPERRE:
         if key not in _EIGENE:
             d = tempfile.mkdtemp(prefix="hostbau-root-")
             atexit.register(shutil.rmtree, d, True)
-            _EIGENE[key] = wurzel(os.path.join(d, "root"), platten)
+            r = wurzel(os.path.join(d, "root"), platten)
+            for n, pf, q, m in nachtrag:
+                with open(q, "rb") as g:
+                    schreiben(os.path.join(r, "usr" if n == "usr" else "", pf), g.read(), m, 536457600)
+            _EIGENE[key] = r
         return _EIGENE[key]
 
 

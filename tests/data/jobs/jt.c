@@ -1,5 +1,5 @@
 /* jt.c -- plan 69 J1 (tests/test_plus_d_jobs.py): job control of the EM1024 kernel.  jt X [file] runs case X in a
- * child under a time limit and prints one line per check.  Link with jsignal.o and wait3.o (userspace/libjobs). */
+ * child under a time limit and prints one line per check.  Link with libc.a (plan 71 E3b). */
 
 #include <stdio.h>
 

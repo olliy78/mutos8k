@@ -143,7 +143,8 @@ def usr_mit(ziel_hfe, dateien):
     if "lib/libc.a" in dateien:     # plan 71 A3: room for the new libc.a and c1 (profiling is not used here)
         for weg in ("lib/mcrt0.o", "include/sgtty.h"):      # c1 does not include sgtty.h; stage 1 is 1.5 KB larger than 2
             subprocess.run([dt, "rm", ziel_hfe, weg], capture_output=True)
-    subprocess.run([dt, "put", ziel_hfe, d], check=True, capture_output=True)
+    import basisbau
+    basisbau.einspielen(dt, ziel_hfe, d)
     for pf in dateien:
         subprocess.run([dt, "attr", ziel_hfe, pf, "--mode", "0755", "--mtime", "536457600"], check=True, capture_output=True)
     shutil.rmtree(d, ignore_errors=True)

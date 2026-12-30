@@ -59,6 +59,8 @@ LIBDATEIEN = {
     "c1": ("fertig", "c1"),
     "cpp": ("neubind", "cpp"),
     "math.h": ("plus", "userspace/libm/math.h"),
+    "signal.h": ("plus", "userspace/libc/include/signal.h"),    # plan 71 E3b (v7erg5): job control of plan 69, with libc.a
+    "jobctl.h": ("plus", "userspace/libc/include/jobctl.h"),
     "gkermit.gpl": "gkermit/COPYING",   # licence of bin/gkermit (GPL), goes with the binary (plan 65 L5)
     "calendar.sh": "calendar/calendar.sh",     # the command /usr/bin/calendar (plan 71 E1)
     "units": ("orig", "lib/units"),            # V7 data files, relative to original/unix-v7/usr/
@@ -393,7 +395,7 @@ def _plus_usr(ordner):
     import libcbau
     os.makedirs(ordner, exist_ok=True)
     usr = os.path.join(ordner, "usr_plus.hfe")
-    basisbau.usr_mit_c2(usr, None, libcbau.fertig_pfad("libc"), {"lib/c1": libcbau.fertig_pfad("c1")})
+    basisbau.usr_mit_c2(usr, None, libcbau.fertig_pfad("libc"), {"lib/c1": libcbau.fertig_pfad("c1")}, host=U.host_weg())
     basisbau.umleiten(usr)
     _PLUS_USR.append(usr)
 

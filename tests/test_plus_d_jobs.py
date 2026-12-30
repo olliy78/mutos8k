@@ -3,7 +3,8 @@ SIGCHLD, wait3; process groups, the terminal (stop character, SIGTTIN, SIGTTOU);
 
   host    test_tabellen     the tables of h/proc.h, h/user.h and seg0karte agree; the EM256 has none of it
   guest   over CP/A on em1024+mapper, the programs tests/data/jobs (jt.c and the overlay program ovj*.c), built on the
-          host by the guest tools (kernbau.uebersetzen) with userspace/libjobs
+          host by the guest tools (kernbau.uebersetzen) and linked with the delivered libc.a (plan 71 E3b; before:
+          userspace/libjobs)
           test_gast_<fall>  one per transition, see FAELLE; all run in one boot of the kernel under test
           test_gast_overlay an E831 program: handlers in overlay 2, the interrupted code in overlay 1
           jsig.c (cases l..t) process groups and signal masks, same boot
@@ -85,8 +86,8 @@ FAELLE = {
 }
 OVERLAY = ("stop 1 %d wert 1003\n" % STOP, "kind weiter 1001 cont 2002\n", "kind tstp 1002 2001\n",
            "ende 1 0 wert 1004\n", "pause -1 1005 2002\n", "ende\n")
-LIBJOBS = ("jsignal.s", "wait3.s", "setpgrp.s", "getpgrp.s", "killpg.s", "sigblock.s", "sigsetm.s", "sigpause.s", "sigstay.s")
-OBJEKTE = " ".join(n[:-1] + "o" for n in LIBJOBS)
+# the job control members of the delivered libc.a and its headers
+LIBJOBS = ("wait3.s", "setpgrp.s", "getpgrp.s", "killpg.s", "sigblock.s", "sigsetm.s", "sigpause.s", "sigstay.s", "sigvec.c")
 JSIG = "lmnopqrst"
 
 
@@ -98,15 +99,15 @@ def test_tabellen():
     h = pfade.pfad("kernel", "h", "proc.h", system="plus").read_text(encoding="latin-1")
     body = re.search(r"struct pjob \{(.*?)\n\};", h, re.S).group(1)
     assert 2 * len(re.findall(r"unsigned", body)) + len(re.findall(r"\tchar\t", body)) == 8
-    for name in LIBJOBS + ("sigvec.c", "include/signal.h", "include/jobctl.h"):
-        pfade.pfad("userspace", "libjobs", name, system="plus").read_bytes().decode("ascii")
+    for name in LIBJOBS + ("signal.s", "include/signal.h", "include/jobctl.h"):
+        pfade.pfad("userspace", "libc", name, system="plus").read_bytes().decode("ascii")
     # the codes and numbers of the headers are those of the kernel
     tty = pfade.pfad("kernel", "h", "tty.h", system="plus").read_text(encoding="latin-1")
-    kopf = pfade.pfad("userspace", "libjobs", "include", "jobctl.h", system="plus").read_text()
+    kopf = pfade.pfad("userspace", "libc", "include", "jobctl.h", system="plus").read_text()
     for n in ("TIOCGLTC", "TIOCSLTC", "TIOCSPGRP", "TIOCGPGRP", "TIOCLGET", "TIOCLSET", "TIOCLBIC", "TIOCLBIS"):
         werte = [re.search(r"#define\s+%s\s+(\S+)" % n, t).group(1) for t in (tty, kopf)]
         assert werte[0] == werte[1], n
-    sig = pfade.pfad("userspace", "libjobs", "include", "signal.h", system="plus").read_text()
+    sig = pfade.pfad("userspace", "libc", "include", "signal.h", system="plus").read_text()
     for n in ("NSIGX", "SIGSTOP", "SIGTSTP", "SIGCONT", "SIGCHLD", "SIGTTIN", "SIGTTOU"):
         assert int(re.search(r"#define\s+%s\s+(\d+)" % n, sig).group(1)) == seg0karte.param(n, "em1024"), n
 
@@ -136,21 +137,16 @@ def kern(ablage):
 def programme(ablage):
     """jt, jsig, jtty, jlp and ovj, built on the host by the guest tools"""
     dateien = {"b/" + p.name: p.read_bytes() for p in sorted(DATEN.iterdir()) if p.suffix == ".c"}
-    for n in LIBJOBS + ("sigvec.c", "include/signal.h", "include/jobctl.h"):
-        dateien["b/" + n.split("/")[-1]] = pfade.pfad("userspace", "libjobs", n, system="plus").read_bytes()
-    # sigvec.c includes <signal.h> of plan 69, taken from the source folder
-    dateien["b/sigvec.c"] = dateien["b/sigvec.c"].replace(b"#include <signal.h>", b'#include "signal.h"')
     dateien["b/ld.c"] = pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes()
     dateien["b/ovl.s"] = pfade.pfad("userspace", "ovl", "ovl.s", system="plus").read_bytes()
-    b = ["cd /b && cc -O -c sigvec.c >/tmp/as.log 2>&1"]
-    b += ["as -u -o %so %s >>/tmp/as.log 2>&1" % (n[:-1], n) for n in LIBJOBS + ("ovl.s",)]
-    b += ["cc -O -s -o /tmp/ldn ld.c >/tmp/ld.log 2>&1",
-          "cc -O -s -o /tmp/jt jt.c jsignal.o wait3.o >/tmp/cc.log 2>&1",
-          "cc -O -s -o /tmp/jsig jsig.c sigvec.o %s >>/tmp/cc.log 2>&1" % OBJEKTE,
-          "cc -O -s -o /tmp/jtty jtty.c %s >>/tmp/cc.log 2>&1" % OBJEKTE,
-          "cc -O -s -o /tmp/jlp jlp.c jsignal.o >>/tmp/cc.log 2>&1",
-          "cc -O -c ovj0.c ovj1.c ovj2.c >>/tmp/cc.log 2>&1",
-          "/tmp/ldn -u _etext %s -i -o /tmp/ovj ovj0.o wait3.o sigblock.o sigpause.o -Z ovj1.o -Z ovj2.o -Y ovl.o -lc" % OV.LINK]
+    b = ["cd /b && as -u -o ovl.o ovl.s >/tmp/as.log 2>&1",
+         "cc -O -s -o /tmp/ldn ld.c >/tmp/ld.log 2>&1",
+         "cc -O -s -o /tmp/jt jt.c >/tmp/cc.log 2>&1",
+         "cc -O -s -o /tmp/jsig jsig.c >>/tmp/cc.log 2>&1",
+         "cc -O -s -o /tmp/jtty jtty.c >>/tmp/cc.log 2>&1",
+         "cc -O -s -o /tmp/jlp jlp.c >>/tmp/cc.log 2>&1",
+         "cc -O -c ovj0.c ovj1.c ovj2.c >>/tmp/cc.log 2>&1",
+         "/tmp/ldn -u _etext %s -i -o /tmp/ovj ovj0.o -Z ovj1.o -Z ovj2.o -Y ovl.o -lc" % OV.LINK]
     namen = ["jt", "jsig", "jtty", "jlp", "ovj"]
     erg = uebersetzen(os.path.join(ablage, "bau"), dateien, b, namen + ["cc.log", "as.log"], frist=40_000_000_000)
     assert all(erg.get(n) for n in namen), (_lies(erg, "cc.log"), _lies(erg, "as.log"))

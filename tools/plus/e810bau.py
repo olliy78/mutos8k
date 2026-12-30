@@ -40,6 +40,15 @@ GRUPPEN = (("c1", "sh"), ("c0", "vmake", "ed", "cc"), ("as", "cpp", "c2", "ld"))
 # delivered programs (checked in, tools/disks: hard disk image for the EM1024 and disk m1erg4); not ld: 5.7 KB left for its stack
 FERTIG = pfade.ort("userspace", "em1024", "e810", "fertig")
 GELIEFERT = ("sh", "ed", "vmake", "cc", "cpp", "c0", "c1", "c2", "as")
+# delivered in the format E807 (plan 71 E3b): with the text filled up to 4 KB c2 lacks 3.4 KB and ends with "out of space" on
+# the largest module (as/0, 16898 bytes of output); flat it compiles it, as the c2 of the MUTOS disks does
+FLACH = ("c2",)
+
+
+def format_(name):
+    return "e807" if name in FLACH else "e810"
+
+
 LINK = "-s -X /usr/lib/crt0.o"
 
 
@@ -93,7 +102,7 @@ def ablegen(aus):
         with open(os.path.join(aus, "obj", n, "KEY")) as f:
             if f.read() != schluessel(n, c2):
                 raise SystemExit("%s: the finished program is not from the current sources, build it first" % n)
-        with open(os.path.join(aus, n + ".e810"), "rb") as f:
+        with open(os.path.join(aus, n + "." + format_(n)), "rb") as f:
             b = f.read()
         with open(os.path.join(FERTIG, n + ".bin"), "wb") as f:
             f.write(b)

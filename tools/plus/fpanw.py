@@ -22,12 +22,17 @@ WURZEL = os.path.dirname(os.path.dirname(HIER))
 for p in (HIER, os.path.join(os.path.dirname(HIER), "kernel"), os.path.join(os.path.dirname(HIER), "userspace"), os.path.join(os.path.dirname(HIER))):
     sys.path.insert(0, p)
 
+# the sessions test c1 and libc, not the kernel: plus-u3 when it is there, else (plan 71 E3b) $K1520_FP_KERNEL or the EM256
+# kernel of the run ($K1520_PLUS_KERNEL)
 KERNEL = pfade.ort("disks", "gebaut", "mutos_1216.plus-u3")
+if not os.path.isfile(KERNEL):
+    KERNEL = os.environ.get("K1520_FP_KERNEL") or os.environ.get("K1520_PLUS_KERNEL") or KERNEL
 M0B = pfade.ort("disks", "gebaut", "mutos_1216.plus-m0b")
 # c1 and libc.a under test: `python3 -I tools/plus/ffltpr.py c1 --arbeit work/ffltpr` builds them (stage1 = shipped c1, stage2/3 = the self-built c1 with the libc of plan 63;
 # ~11 min per stage); tests skip without them.  The shipped c1 (red evidence) is c1=None.
 C1_DIR = os.path.join(WURZEL, "work", "ffltpr", "c1")
-C1_FLTUSED = os.path.join(C1_DIR, "stage2.bin")
+# $K1520_FP_C1: another c1 under test, e.g. the delivered one (plan 71 E3b)
+C1_FLTUSED = os.environ.get("K1520_FP_C1") or os.path.join(C1_DIR, "stage2.bin")
 C1_STAGE1 = os.path.join(C1_DIR, "stage1.bin")
 LIBC_FFLTPR = os.path.join(C1_DIR, "libc_ffltpr.a")
 MTIME_1987 = "536457600"
@@ -55,7 +60,12 @@ def usr_bild(arbeit, c1=None, libc=None):
     if libc:        # plan 71 A3: the new libc.a and c1 need the 2 blocks of the profiling start file (nothing here profiles)
         subprocess.run([dt, "rm", ziel, "lib/mcrt0.o"], capture_output=True)
     if dateien:
-        subprocess.run([dt, "put", ziel, d], check=True, capture_output=True)
+        import basisbau
+        try:
+            basisbau.einspielen(dt, ziel, d)
+        except subprocess.CalledProcessError:       # plan 71 E3b: libc.a and c1 together also need the room of c2 (these sessions
+            subprocess.run([dt, "rm", ziel, "lib/c2"], check=True, capture_output=True)     # compile without -O; cc -O would fail)
+            basisbau.einspielen(dt, ziel, d)
         for pf in dateien:
             subprocess.run([dt, "attr", ziel, pf, "--mode", "0755", "--mtime", MTIME_1987], check=True, capture_output=True)
     shutil.rmtree(d, ignore_errors=True)

@@ -1,5 +1,5 @@
 ! MUTOS-plus (plan 69 J1): wait3(&status, options), system call 49 of the EM1024 kernel.  -> pid, 0 with WNOHANG and
-  nothing to report, -1 and errno.  status is only stored with a pid.  Link it in front of -lc; J3 puts it into libc.a. !
+  nothing to report, -1 and errno.  status is only stored with a pid.  !
 wait3_ module
 $NONSEGMENTED
 constant
