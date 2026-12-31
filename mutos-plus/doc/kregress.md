@@ -974,6 +974,8 @@ Stufe 1, eigene Sitzung, nur plus-Kernel.  8 Prozesse rechnen 45 s lang; keiner 
 
 **Grenze:** fuer den EM256-Kernel gibt es keinen Test, der ohne die Aenderung rot ist.  *Vermutung:* dort sind zu wenige Prozesse zugleich im Speicher, und das Auslagern mischt die Reihenfolge.  Mehr Prozesse gehen nicht:
 bei 10 scheiterte auf beiden EM256-Kerneln ein `fork`.
+Grund ist der Swap, nicht `NPROC` 30: der EM256-Kernel haelt 4 Prozesse im Speicher (`NSLOT`), alle weiteren liegen im Swap, auf der Diskettenwurzel (Typ 1) 244 Bloecke.  *Gemessen* mit einem kleineren Programm:
+12 Kinder, das 13. `fork` liefert `ENOMEM`; ob die Kinder schlafen oder rechnen, aendert nichts.  Mit der Wurzel auf der Festplatte sind es 2048 Swapbloecke (`rk.c`, `swapcfg`), dort *nicht gemessen*.
 
 ## Startsystem aus der Ablage (2026-12-31)
 
