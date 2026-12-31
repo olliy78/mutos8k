@@ -1,6 +1,6 @@
 # EM1024/MMU: Bauteile, Preise, Lieferanten (BOM)
 
-Stand: 2026-12-28 (schnellere Teile, X11, R303/R304), zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
+Stand: 2026-12-30 (**Bestückung für 8 MHz**, U880 bis 4 MHz: alle GALs -7PX, 74ACT245, 74ACT574, Z8001 10 MHz), zu `konzept_v2.md`.  Mengen und Funktion der Bausteine: `stueckliste.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 **Beleg:** A = Preis auf der Händlerseite gelesen; B = nur aus Suchergebnissen, Preis und Bestand können veraltet sein; C = Schätzung.  **Vor dem Bestellen jede Position beim Händler prüfen.**
 Bestelllisten für drei Karten und der Vergleich mit LCSC (lohnt nicht): `bestellung.md`.
@@ -11,30 +11,30 @@ Preise in EUR der deutschen Händler enthalten 19 % MwSt.; Mouser und die USD-Pr
 
 | Umfang | etwa |
 |---|---|
-| Schaltkreise, Komplettsystem | 100 EUR |
+| Schaltkreise, Komplettsystem (mit CPU) | 118 EUR |
 | Fassungen, passive Teile, Stecker | 30 EUR |
 | Leiterplatte (zweilagig, 5 Stück, grobe Schätzung) | 30 EUR |
-| **Komplettsystem (K Z I)** | **158 EUR** |
-| Z8001-System ohne GIDE/RTC (K Z) | 139 EUR |
-| GIDE, RTC, RAM-Disk (K I) | 106 EUR |
-| nur RAM-Disk (K) | 86 EUR |
+| **Komplettsystem (K Z I)** | **176 EUR** |
+| Z8001-System ohne GIDE/RTC (K Z) | 156 EUR |
+| GIDE, RTC, RAM-Disk (K I) | 107 EUR |
+| nur RAM-Disk (K) | 87 EUR |
 
-Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs aus alten Hauptplatinen etwa 8 EUR weniger, mit AS7C256C-15PCN etwa 38 EUR mehr.
+Ohne PIO und K1520-Stecker, die schon vorhanden sind; die CPU (10-MHz-Sorte, 13 EUR) ist in K Z enthalten.  Mit Cache-SRAMs aus alten Hauptplatinen etwa 8 EUR weniger, mit AS7C256C-15PCN etwa 38 EUR mehr.
 
 ## Schaltkreise
 
 | Bauteil | Bauform | K | Z | I | Menge | Einzelpreis | Summe | Lieferant | Beleg | Alternative |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ATF22V10C-15PU (GAL) | DIP-24 schmal | 2 | 4 |  | 6 | 2,26 USD | 13,56 | [Newark](https://www.newark.com/microchip/atf22v10c-15pu/spld-logic-eepld-15ns-10-macrocells/dp/68T2462) | B | [Arrow](https://www.arrow.com/en/products/atf22v10c-15pu/microchip-technology.html) 2,04..2,34 USD, 902 St. |
-| ATF22V10C-10PU (GAL U102, U601) | DIP-24 schmal | 1 |  | 1 | 2 | 2,50 EUR | 5,00 | DigiKey oder Mouser; Preis geschaetzt | C | -- |
-| Z8001 / UB8001 | DIP-48 |  | 1 |  | 1 | -- | -- | **vorhanden** | - | eBay: Z8001APS 10..30 USD, UB8001C 25 EUR + 15 EUR Versand |
+| ATF22V10C-7PX (GAL, alle acht) | DIP-24 schmal | 3 | 4 | 1 | 8 | 2,52 EUR netto (ab 25) | 20,16 | [DigiKey](https://www.digikey.de/en/products/detail/microchip-technology/ATF22V10C-7PX/1007479) 165 St. | A | einzeln 2,75 EUR; 0 bis 70 °C, 5 V ±5 % |
+| Z8001 **10 MHz**: Z0800110PSC (alt Z8001BPS) | DIP-48 |  | 1 |  | 1 | 13 USD | 13,00 | eBay, dazu etwa 9 USD Versand | B | UB8001 und 6-MHz-Typen genügen für 8 MHz nicht |
 | PIO 4 MHz: UA855D oder Z84C2006 | DIP-40 | 1 |  |  | 1 | -- | -- | **vorhanden** | - | [MOS-Electronic](https://www.mos-electronic-shop.de/ub-855-d---z-80-b-pio--p-462.html) UB855D 4,20 EUR ist eine 2,5-MHz-Ausfuehrung, fuer 4 MHz nicht geeignet; vorhandene PIO pruefen |
 | AS6C4008-55PCN | DIP-32 breit | 2 |  |  | 2 | 12,50 EUR | 25,00 | [Darisus](https://shop.darisusgmbh.de/en/Active-Components/Integrated-Circuit/Memories/Static-RAMs/Low-Power/AS6C4008-55PCN-SRAM-LLPower-5V-512kx8-55ns-DIP32::70833.html) | A | [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS6C4008-55PCN/4234586) 12,22 USD, 1592 St. (A) |
 | 71256SA15TPG oder Cache-SRAM, s. u. | DIP-28 schmal | 1 | 2 |  | 3 | 2,79 EUR | 8,37 | [Mouser](https://eu.mouser.com/Search/Refine?Keyword=IDT71256) | B | DigiKey 4,22 USD, 81 St.; AS7C256C-15PCN: [DigiKey](https://www.digikey.com/en/products/detail/alliance-memory-inc/AS7C256C-15PCN/24420873) 15,40 USD, 2 St. (A) |
-| SN74HCT245N (U507, U508) | DIP-20 |  | 2 |  | 2 | 0,94 EUR | 1,88 | [DigiKey](https://www.digikey.it/en/products/detail/texas-instruments/SN74HCT245N/277258) | B | [RS](https://de.rs-online.com/web/p/bus-transceiver/0526228) 0,585 EUR netto, Stange zu 20 |
+| SN74ACT245N (U507, U508) | DIP-20 |  | 2 |  | 2 | 2,39 EUR | 4,78 | [DigiKey](https://www.digikey.de/en/products/result?keywords=SN74ACT245N); **läuft aus**, letzte Bestellung 2027-10-05 | B | -- |
 | SN74ABT245BN | DIP-20 | 3 | 2 |  | 5 | 1,31 USD | 6,55 | [DigiKey](https://www.digikey.com/en/products/base-product/texas-instruments/296/74ABT245/3941) | B | Mouser, 1101 St. |
 | 74HCT244 | DIP-20 | 4 | 1 |  | 5 | 1,18 EUR | 5,90 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-244-p3355.html) | B | Mouser 1,40 USD |
-| 74HCT574 | DIP-20 |  | 5 |  | 5 | 2,10 EUR | 10,50 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-574-p3424.html) | A | Mouser etwa 1,48 USD |
+| 74HCT574 | DIP-20 |  | 4 |  | 4 | 2,10 EUR | 8,40 | [Reichelt](https://reichelt.com/de/en/ic-circuit-74hct-574-p3424.html) | A | Mouser etwa 1,48 USD |
+| CD74ACT574E (U414) | DIP-20 |  | 1 |  | 1 | 2,51 EUR | 2,51 | [DigiKey](https://www.digikey.de/en/products/result?keywords=CD74ACT574E) | B | -- |
 | SN74ACT573N | DIP-20 | 1 |  |  | 1 | 1,20 EUR | 1,20 | [DigiKey](https://www.digikey.de/en/products/detail/texas-instruments/SN74ACT573N/375878) | B | CD74ACT573E, 1,80 EUR; Zeiten vorher vergleichen |
 | 74HCT573 | DIP-20 |  | 2 |  | 2 | 1,21 EUR | 2,42 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-573-p3423.html) | A | Mouser etwa 1,16 USD |
 | 74HCT273 | DIP-20 | 1 | 2 |  | 3 | 0,80 EUR | 2,40 | [Reichelt](https://www.reichelt.com/de/en/ic-circuit-74hct-273-p3363.html) | B | Mouser 0,85 USD, 1527 St. |
@@ -44,19 +44,7 @@ Ohne Z8001, PIO und K1520-Stecker, die schon vorhanden sind.  Mit Cache-SRAMs au
 | RTC 72421 | DIP-18 |  |  | 1 | 1 | 2,99 USD | 2,99 | [eBay](https://www.ebay.com/itm/363247937718) | B | [Radwell](https://www.radwell.com/Buy/EPSON/EPSON/RTC-72421A) 11..17 USD |
 | Oszillator 16 MHz, 5 V, HCMOS | DIP-14 |  | 1 |  | 1 | 5,26 EUR | 5,26 | [RS](https://de.rs-online.com/web/p/quarz-oszillatoren/7960514) | B | -- |
 
-## Zusätzlich für 7,37 oder 8 MHz
-
-Nicht in den Summen oben.  Die ersetzten Teile entfallen dann (4 x ATF22V10C-15, 74HCT574, 2 x 74HCT245).  Stand 2026-12-29, netto.
-
-| Bauteil | Plätze | Menge | Einzelpreis | Summe | Lieferant | Beleg |
-|---|---|---|---|---|---|---|
-| ATF22V10C-7PX | U301, U409, U501, U502 | 4 | 2,99 USD | 11,96 | [DigiKey](https://www.digikey.com/en/products/detail/microchip-technology/ATF22V10C-7PX/1007479) 165 St.; [Mouser](https://www.mouser.com/ProductDetail/Microchip-Technology-Atmel/ATF22V10C-7PX?qs=sGAEpiMZZMthvwgFTdD1o9t%252BZNO20aGm) 2,99 USD (B) | A |
-| SN74ACT245N | U507, U508 | 2 | 2,60 USD | 5,20 | [DigiKey](https://www.digikey.com/en/products/detail/texas-instruments/SN74ACT245N/277106) 1176 St.; **läuft aus**, letzte Bestellung 2027-10-05 | A |
-| CD74ACT574E | U414 | 1 | 1,50 USD | 1,50 | [TI](https://www.ti.com/product/CD74ACT574): lieferbar, auch als PDIP-20; Händler, Bestellnummer und Preis nicht belegt | C |
-| Z8001 10 MHz, DIP-48: Z0800110PSC (alte Bezeichnung Z8001BPS) | U401 | 1 | 13 USD | 13,00 | eBay, Angebotspreis, dazu etwa 9 USD Versand; Z8001APS ist die 6-MHz-Sorte und genügt nicht | B |
-| Oszillator 14,7456 MHz, nur für 7,37 MHz | U402 | 1 | 3,00 EUR | 3,00 | nicht gesucht | C |
-
-Für 8 MHz zusammen etwa 32 USD netto.
+Nur für 7,37 MHz: Oszillator 14,7456 MHz an U402 (nicht gesucht).
 
 ## Fassungen, passive Teile, Mechanik
 
@@ -111,7 +99,7 @@ Möglich sind damit Cache-SRAMs alter 386/486-Hauptplatinen (nur 5-V-Typen, Ausb
 
 1. **Zuerst:** 74HCT646 in DIP (drei Stück, einer Reserve), RTC 72421 und 71256SA15TPG (alle abgekündigt, nur Restbestand).  RTC von eBay möglichst doppelt; Fälschungen kommen vor.
 2. **Reichelt:** 74HCT-Reihe, Fassungen, passive Teile.
-3. **Mouser oder DigiKey:** GALs, 74ABT245, 74ACT74, schnelle SRAMs.  Den GAL-Preis dort habe ich nicht gelesen.
+3. **DigiKey:** GALs -7PX, 74ABT245, 74ACT-Typen, schnelle SRAMs.
 4. **Darisus:** AS6C4008.  Erst ab Baustufe 4 nötig.
 5. **Leiterplatte** erst nach Schaltplan und Layout.
 

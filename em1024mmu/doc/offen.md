@@ -122,7 +122,7 @@ Nichts offen.  Das 200-mm-Layout ist gelöscht (Inhaber, 2026-12-29); gültig is
 * **Fertigungsdaten:** `tools/em1024/fertigung.py export` schreibt Gerber- und Bohrdateien nach `out/em1024mmu_fertigung/` und vergleicht sie mit der Schaltung (Stand 2026-12-29 mit X11: 1555 Anschlüsse auf beiden Lagen, JP301 nur auf der Lötseite, 4439 + 8 Löcher,
   kleinste Bohrung 0,3 mm, 215 x 170 mm, kein Fehler).  Kurzschlüsse prüft nur die Regelprüfung in KiCad.  KiCad 10.0.9 meldet keine offene Verbindung, aber 18 Masse-Lötaugen mit nur einem Steg zur Fläche
   (`starved_thermal`); sie sind verbunden.
-* **Preise:** Summen in `bom.md` berichtigt (eine Karte 158 EUR), `bestellung.md` drei Karten 434 EUR, Zusatz für 8 MHz 114 EUR.
+* **Preise und Bestückung (2026-12-30):** Die Listen sind auf 8 MHz umgestellt, alle GALs -7PX (25 Stück für drei Karten), kein -10 mehr.  Eine Karte 176 EUR (`bom.md`), drei Karten 508 EUR (`bestellung.md`).  Schaltplan, Netzliste und Bestückungsdruck nennen noch die alten Typen.
 * **Laufzeit von `/MEMDI`:** U202 muss ein 74ACT573 sein, kein HCT-Typ.
 
 ## Neu seit 2026-12-27: X11 und Neuverlegung

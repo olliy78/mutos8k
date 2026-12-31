@@ -1,22 +1,22 @@
 # EM1024/MMU: Stückliste
 
-Stand: 2026-12-28 (schnellere Teile fuer 4 MHz, `busstecker_alternative.md`; X11; R303, R304 mit 680 Ohm; U502 für 8 MHz), zu `konzept_v2.md` (acht GALs, 47 Gehäuse).  Schaltkreise folgen aus dem Konzept.  Widerstände, Kondensatoren und Steckverbinder sind **Planungswerte** und
+Stand: 2026-12-30 (**Bestückung für 8 MHz**: U8001 8 MHz, U880 bis 4 MHz; alle GALs ATF22V10C-7), zu `konzept_v2.md` (acht GALs, 47 Gehäuse).  Schaltkreise folgen aus dem Konzept.  Widerstände, Kondensatoren und Steckverbinder sind **Planungswerte** und
 werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  Blöcke: K = Kern (RAM-Disk), Z = U8001 mit MMU, I = GIDE + RTC.
 
 ## Schaltkreise
 
 | Typ | Gehäuse | K | Z | I | Summe | Funktion |
 |---|---|---|---|---|---|---|
-| ATF22V10C-15 | DIP-24 schmal | 2 | 4 | | **6** | K: IODEC, RAMCTL; Z: STATUS, SEGSEL, MAPCTL, MODE |
-| ATF22V10C-10 | DIP-24 schmal | 1 | | 1 | **2** | K: KCTL (U102); I: GIDE (U601) |
-| Z8001 / UB8001 | DIP-48 | | 1 | | **1** | CPU |
+| ATF22V10C-7PX | DIP-24 schmal | 3 | 4 | 1 | **8** | K: IODEC, KCTL, RAMCTL; Z: STATUS, SEGSEL, MAPCTL, MODE; I: GIDE |
+| Z8001, 10-MHz-Sorte (Z0800110PSC / Z8001BPS) | DIP-48 | | 1 | | **1** | CPU |
 | PIO 4 MHz: UA855D oder Z84C2006 | DIP-40 | 1 | | | **1** | Steuer-PIO |
 | AS6C4008-55 | DIP-32 breit | 2 | | | **2** | Hauptspeicher 2 x 512 KB |
 | SRAM 32K x 8 oder 8K x 8, <= 25 ns, 5 V (71256SA15, AS7C256C-15, Cache-SRAM) | DIP-28 schmal | 1 | 2 | | **3** | K: Attributspeicher; Z: Abbildung, Schutz |
 | 74ABT245 | DIP-20 | 3 | 2 | | **5** | K: K1520-Datentreiber, 2 x U880-Speicherdaten; Z: 2 x AD-Puffer |
-| 74HCT245 | DIP-20 | | 2 | | **2** | 2 x Tabellenfenster (U507, U508) |
+| 74ACT245 | DIP-20 | | 2 | | **2** | 2 x Tabellenfenster (U507, U508) |
 | 74HCT244 | DIP-20 | 4 | 1 | | **5** | K: 3 x U880-Adressen, Rücklesen Attribut und B0H; Z: Durchreiche |
-| 74HCT574 | DIP-20 | | 5 | | **5** | A34 Vektor, A35 Status-16, A36 Status-8, 2 x Fehlerlatch |
+| 74HCT574 | DIP-20 | | 4 | | **4** | A34 Vektor, A35 Status-16, A36 Status-8, 1 x Fehlerlatch |
+| 74ACT574 | DIP-20 | | 1 | | **1** | 1 x Fehlerlatch (U414) |
 | 74ACT573 | DIP-20 | 1 | | | **1** | K: Seitenlatch U202; kein HCT, sonst kommt `/MEMDI` zu spät |
 | 74HCT573 | DIP-20 | | 2 | | **2** | Z: Adresslatch U8001 |
 | 74HCT273 | DIP-20 | 1 | 2 | | **3** | K: Latch B0H; Z: A33 Steuer-16, Mapperregister |
@@ -27,7 +27,7 @@ werden erst mit dem Schaltplan endgültig.  Preise und Lieferanten: `bom.md`.  B
 | Quarzoszillator 16 MHz, 5 V | DIP-14/8 | | 1 | | **1** | Takt U8001 |
 | **Summe** | | **18** | **25** | **4** | **47** | |
 
-**Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74HCT245, 1 x 74HCT244, 2 x 74HCT574, 1 x 74HCT273, 1 x 74ACT74
+**Variante `em256`** (256 KB, ohne MMU, ohne Block I): 33 Schaltkreise.  Gegenüber K und Z entfallen 1 x ATF22V10C, 2 x schnelles SRAM, 2 x 74ACT245, 1 x 74HCT244, 2 x 74HCT574/74ACT574, 1 x 74HCT273, 1 x 74ACT74
 und zehn 100 nF; Haupt-RAM wahlweise 2 x AS6C1008 (DIP-32, 128K x 8).  Dazu neun Drähte, Lötbrücke JP301: `em256.md`.
 
 **Mit 4 MB** (`voll4m`, Entwurf): die beiden AS6C4008 entfallen.  Dafür eine RAM-Platine mit 2 x LY62W20488ML-55LLI, 2 x 100 nF (SMD 0805) und 44 Stiften, auf der Hauptplatine R303 und R304 (je 680 Ohm), dazu MAPCTL in eigener Fassung: `ram4m.md`.
@@ -79,15 +79,8 @@ Mindestens GALs, CPU, PIO, SRAMs, RTC und Oszillator gehören in Fassungen (GAL 
 | Leiterplatte 215 x 170 mm, zweilagig | K | 1 |
 | Drahtbrücke W401 auf der Lötseite: Schaltlitze oder Draht 0,5 mm², isoliert, 19 mm (+5 V, U401 Pin 11 nach C721/C746) | Z | 1 |
 
-**Für 7,37 oder 8 MHz** kommen andere Teile in sieben Fassungen, dazu die CPU; JP401 schaltet um (`takt8.md`):
-
-| Teil für 7,37 oder 8 MHz | Plätze | Anzahl | ersetzt |
-|---|---|---|---|
-| ATF22V10C-7 | U301, U409, U501, U502 | 4 (`em256`: 3, ohne U502) | ATF22V10C-15; es bleiben 2 (U101, U410) |
-| 74ACT574 | U414 | 1 | 74HCT574 |
-| 74ACT245 | U507, U508 | 2 (`em256`: 0) | 74HCT245 |
-| Z8001, 10-MHz-Sorte | U401 | 1 | Z8001 (4 MHz) |
-| Oszillator 14,7456 MHz, nur für 7,37 MHz | U402 | 1 | Oszillator 16 MHz |
+**Takt:** Diese Bestückung läuft mit JP401 bei 4 und 8 MHz (`takt8.md`); in Betrieb genommen wird zuerst mit 4 MHz.  Nur für 7,37 MHz käme an U402 ein Oszillator 14,7456 MHz statt 16 MHz.
+Die Werte in Schaltplan und Netzliste nennen noch die 4-MHz-Typen (GALs -15/-10, U414 74HCT574, U507/U508 74HCT245); **für den Einkauf gilt diese Liste.**
 
 ## Beim Beschaffen beachten
 
