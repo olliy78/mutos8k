@@ -1,6 +1,6 @@
 # Plan 73: Installationsmedien und erster Lauf auf echter Hardware
 
-**Stand 2026-12-31: Entwurf, nichts begonnen.**  Einstieg fuer eine neue Sitzung; Vorgaenger ist Plan 71 (abgeschlossen, `main` = `89e0e5c1`, Tag `plus-m16`).
+**Stand 2026-12-31: AP 0 erledigt bis auf das Loeschen (Rueckfrage beim Inhaber); weiter mit AP 1.**  Einstieg fuer eine neue Sitzung; Vorgaenger ist Plan 71 (abgeschlossen, `main` = `89e0e5c1`, Tag `plus-m16`).
 
 **Ziel:** Aus dem Stand `plus-m16` wird ein System, das man auf einer A5120.16 einrichten kann: ein Satz Disketten, eine Installation auf die Festplatte und
 eine Pruefliste fuer die echte Maschine.
@@ -65,6 +65,8 @@ eine Pruefliste fuer die echte Maschine.
 * `naechste_schritte.md` auf `plus-m16` bringen (nennt noch `plus-p7`/`plus-m7`) und kuerzen; Baukernel (`hdrun.BAUKERNEL`, `messung.PLUS_KERNEL`, noch `plus-p6`) pruefen und nachziehen oder den Grund festhalten.
 * Aufraeumen, **nach Rueckfrage**: Zweig `plus-plattenbau`, Worktrees `mutos8k-t1`, `-c6`, `-d`, `-e2`, `work/m14`, alte Abbilder und Kernelstaende.  Vorher `mutos8k-e2/work/e3b/prog` sichern: der Abbildbau braucht es.
 * **Abnahme:** `./mk test` gruen; das Abbild laesst sich nach dem Aufraeumen byteweise gleich neu bauen.
+* **Stand 2026-12-31:** `naechste_schritte.md` neu; Baukernel ist `plus-p11` (Nachweis `gastbau.md` §20); `e3b/prog` gesichert in `mutos-plus/arbeit/em1024-e3b`, Abbild daraus
+  bytegleich (Aufruf: `naechste_schritte.md` §1.1).  Geloescht ist nichts; nach dem Aufraeumen ist der Abbildbau zu wiederholen.
 
 ### AP 1: Eine Inhaltsliste fuer alle Medien
 

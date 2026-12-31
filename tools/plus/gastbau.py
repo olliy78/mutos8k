@@ -8,7 +8,7 @@ The host only CHECKS (lk header, end of BSS, kernel file length) and never chang
 
 bauen, alles and fixpunkt run on the GIDE hard disk by default (plan 67, tools/plus/hdrun.py; --platte says the same): all
 sources in /mnt of the root disk, ONE Makefile made of the rules of mk1, mk2 and Makefile, no disk change, the same tools
-(vmake, xcc, c2xkopt from the checked-in builds).  The guest runs on --baukernel (default: the checked mutos_1216.plus-p6, not
+(vmake, xcc, c2xkopt from the checked-in builds).  The guest runs on --baukernel (default: the checked mutos_1216.plus-p11, not
 committed), never on the kernel being built.  --diskette takes the floppy way described above (same bytes, measured): needed
 without that kernel or without the CP/M tool chain, for --k1 and for a compiler profile (MUTOS_USR_DISK).
 The Python function bauen() is the floppy build, bauen_platte() the one on the hard disk.
@@ -1057,7 +1057,7 @@ def main(argv=None):
     ap.add_argument("--ohne-ablage", action="store_true", help="--host: do not use the kernel store")
     ap.add_argument("--leeren", action="store_true", help="ablage: remove every entry")
     ap.add_argument("--ziel", choices=seg0karte.ZIELE, default="em256", help="plan 61: kernel for the EM256 (default) or the EM1024 with mapper")
-    ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p6)")
+    ap.add_argument("--baukernel", help="hard disk only: the kernel the build runs on (default mutos-plus/disks/gebaut/mutos_1216.plus-p11)")
     ap.add_argument("--em", choices=("em256", "em1024", "em1024+mapper"), help="hard disk only: board of the guest that runs --baukernel")
     ap.add_argument("--param", action="append", default=[], metavar="NAME=VALUE", help="--ziel em1024: other value in param.h")
     ap.add_argument("--k1", help="fixpunkt --diskette: use this file as K1 instead of building it (repeat run 2 only)")
