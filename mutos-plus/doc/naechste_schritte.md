@@ -1,5 +1,7 @@
 # `mutos-plus`: Stand und naechste Schritte (Uebergabe 2026-12-27)
 
+**Ueberholt (Stand 2026-12-31: `plus-m16`): Einstieg ist jetzt `plan/73_medien_installation.md`; dieses Dokument wird dort in AP 0 nachgezogen.**
+
 Einstieg fuer eine neue Sitzung.  Alles nur im Emulator gemessen, **nichts an echter Hardware**.  Massgeblich sind die Stand-Tabellen der Plaene;
 hier nur Ueberblick, Reihenfolge und offene Punkte.  Was MUTOS-plus fuer den Anwender anders macht: `neuerungen.md`; jede Abweichung: `abweichungen.md`.
 

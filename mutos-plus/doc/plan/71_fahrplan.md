@@ -1,6 +1,6 @@
 # Plan 71: Fahrplan nach Plan 68
 
-**Stand 2026-12-27.**  Auftrag (Projektinhaber 2026-12-27): die Pakete nacheinander selbstaendig mit Agenten abarbeiten, mit Abnahme- und Regressionstests, jedes abgeschlossene Paket committen.
+**Abgeschlossen 2026-12-31 (M2, Tag `plus-m16`); weiter mit `73_medien_installation.md`.**  **Stand 2026-12-27.**  Auftrag (Projektinhaber 2026-12-27): die Pakete nacheinander selbstaendig mit Agenten abarbeiten, mit Abnahme- und Regressionstests, jedes abgeschlossene Paket committen.
 Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den genannten Plaenen.
 
 ## 1. Entscheidungen (vom Ausfuehrenden getroffen, aenderbar)
@@ -61,7 +61,7 @@ Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
   `p += strlen(p)` und `x.fp = popen()`; Beispiel (`f1() { int m; m = gf(1); }  f2() { float u; int t; if (t == 1) u = (float) strlen(gs(t)); else u = 2.0; gf(u); }`).
   Ausserdem `extern int x; char *p = "In"; int x;` -> "syntax error" in `as`.  Beide **vor dem Neubinden in E3** beheben, betroffene Programme im Codevergleich suchen.
 * **`c2` (E2):** Endlosschleife bei einem Initialisierer mit 777 Eintraegen (776 gehen); eine zerstoerte `switch`-Tabelle in `tbl/tu.c` (umgangen: ohne `-O`; nicht eingegrenzt).
-* **`nroff` auf der EM1024 (E2):** SIGSEGV bei Seiten ueber ein Blatt (Lesen bei D7F5H, pc 6318H, auch unter `m8krun` ohne `--em256`); auf der EM256 unauffaellig.  Nicht behoben.
+* **`nroff` auf der EM1024 (E2):** SIGSEGV bei Seiten ueber ein Blatt (Lesen bei D7F5H, pc 6318H, auch unter `m8krun` ohne `--em256`); auf der EM256 unauffaellig.  **Behoben mit E3b** (Binaerpatch, `abweichungen.md`).
 * **`cc -p` bindet nicht (E2):** `mcount.o` und `mcrt0.o` definieren beide `countbas`; in E3 beheben.
 * **`sbrk` ab 32 KB am Stueck** (2026-12-28): das Argument ist `int`; seit Plan 53 B2a liefert `sbrk(n)` mit n >= 32768 bei kleinem Break `ENOMEM` statt zu wachsen, seit A3 in der ausgelieferten `libc.a`.
   *Gemessen* an `test_plus_m4c.py` (Arbeitsprogramme mit 52 KB hingen; Testprogramm fordert jetzt in zwei Schritten).  Betroffen sein koennen `malloc` ab 32 KB und `fsck` (nimmt dann weniger Speicher; *nicht gemessen*).
