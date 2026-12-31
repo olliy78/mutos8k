@@ -182,15 +182,18 @@ def schluessel(ziel, dateien, ausfuehrbar, root):
     return h.hexdigest()
 
 
+FRIST = 7200        # seconds of wall clock for one command (a script that builds `ex` took more than 1800 s on a loaded machine)
+
+
 def lauf(root, befehl, cwd, zeit=None, optionen=()):
     """one guest command under m8krun -> output; a status != 0 raises Fehler"""
     cmd = [m8krun.programm(), "-r", root, "--em256"] + list(optionen)
     if zeit is not None:
         cmd += ["--time", str(zeit)]
     try:
-        r = subprocess.run(cmd + befehl, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1800)
+        r = subprocess.run(cmd + befehl, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=FRIST)
     except subprocess.TimeoutExpired:
-        raise Fehler("%s: no end after 1800 s" % " ".join(befehl))
+        raise Fehler("%s: no end after %d s" % (" ".join(befehl), FRIST))
     aus = r.stdout.decode("latin-1")
     if r.returncode:
         raise Fehler("%s: status %d\n%s" % (" ".join(befehl), r.returncode, aus[-3000:]))
