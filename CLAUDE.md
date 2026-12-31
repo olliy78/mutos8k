@@ -139,7 +139,7 @@ of the self-build).  Plan: `doc/plan/47_mutos_plus.md`.
   (`--stufe 2`, timeout 3000, ~8 min); before a merge or delivery stage 3 (`timeout 14400 python3 -I tools/plus/kregress.py lauf --stufe 3 --kernel FILE --referenz plus --lage-kontrolle --arbeit DIR`, ~1 h; builds the LAGE variants in the guest, `--lage-kernel DIR` reuses built ones; a hang ends the job at the first missing marker).  Stage 0 (host: `pytest -m "not gast"`, `build.py --check`, round trip
   without `-DPLUSCFG`) always.  A kernel change brings at least one new test (plan 60 section 6).  Effectiveness shown with spoiled kernels (`gastbau.py bauen --var`, kregress.md section 10).
 * **Kernel build (plan 67, `mutos-plus/doc/gastbau.md` section 20):** `tools/plus/gastbau.py bauen|alles|fixpunkt` builds on the GIDE hard disk by default, on the
-  last merged kernel (`--baukernel`, default `mutos_1216.plus-p6`), never on the one being built.  **Before every merge that changes the kernel or its build one build
+  last merged kernel (`--baukernel`, default `mutos_1216.plus-p11`), never on the one being built.  **Before every merge that changes the kernel or its build one build
   with `--diskette`, compared byte by byte** with the hard disk build; otherwise the hard disk way only checks itself.
 * **Two kernels from the same sources (plan 61, `mutos-plus/doc/em1024.md`):** `gastbau.py --ziel em256` (default, `MUTOS.SYS`) and `--ziel em1024` (`-DEM1024`,
   `MUTOS1M.SYS`, runs only on `--em em1024+mapper`: kernel text in segment 15, data in segment 0).  A kernel change is built and tested for both: the kregress

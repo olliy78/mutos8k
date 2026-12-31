@@ -420,8 +420,9 @@ Bau je Variante mit `gastbau.bauen` (Quellstand dieses Abschnitts, nur `fdpad` a
 * **Gastlauf** (`tools/plus/hdrun.py`): Hostdateien in ein frisch gebautes Abbild, Start ueber CP/A und `M8KBOOT`, alle Befehle in **einem** Skript, Ergebnisse aus `/tmp`
   des Abbilds.  Fehler eines Befehls, Haenger und Zeitueberschreitung brechen mit `HdRunError` ab (Gegentests in `tests/test_plus_hdrun.py`).
 * **Ein Makefile:** `einzel_makefile` setzt es im Speicher aus `mk1`, `mk2` und `Makefile` zusammen; die drei bleiben die einzige Quelle.
-* **Baukernel:** `--baukernel`, Vorgabe `mutos-plus/disks/gebaut/mutos_1216.plus-p6` (bis 2026-12-23 `plus-p5`) (nicht eingecheckt), nie der gerade gebaute.  Fehlt er, bricht der Bau mit Hinweis auf
+* **Baukernel:** `--baukernel`, Vorgabe `mutos-plus/disks/gebaut/mutos_1216.plus-p11` (seit 2026-12-31; davor `plus-p6`) (nicht eingecheckt), nie der gerade gebaute.  Fehlt er, bricht der Bau mit Hinweis auf
   `--diskette` ab, ohne stillen Wechsel.  Nach einem Merge mit neuem Kernel ist die Vorgabe (`hdrun.BAUKERNEL`) nachzuziehen.
+  *Gemessen* 2026-12-31 (Plan 73 AP 0): auf `plus-p11` entstehen im Gast `plus-p11` (`e5a5198e...`) und `plus-m16-em1024` (`41f9e3e8...`) bytegleich.
 * **Bytegleich** (*gemessen*, `work/p67/`): ohne Schalter `a1f3d4c1...` (= `plus-p5`), `--var f8lage` `d720eb28...`, jeweils Platte = Diskette.  Fixpunkt auf beiden Wegen ja.
   Auf der Platte vergleicht der Host K1 und K2; die Arbeitstests auf K1 laufen danach von Diskette.
 * **Dauer** (*gemessen*, je ein Lauf nacheinander, Rechner durch fremde Prozesse belastet, Last bis 9; die Wanduhr ist also nur ein Anhaltspunkt):
