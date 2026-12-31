@@ -994,4 +994,4 @@ Diskettensitzung benutzt; `/mnt` bleibt Diskette (auch verlegt nur 147 statt 151
 * **Fristen** der Platte: `tests/kregress/fristen-platte.json` (`kregress.py fristen ORDNER --schreiben` trennt nach `medium` in `job.json`).
 
 *Gemessen* mit `plus-p11`, Mio. Maschinentakte Diskette -> Platte: `s1` 4567 -> 1670, `la` 4534 -> 1317, `mm` 2281 -> 1125, `exec` 1285 -> 490, `um` 832 -> 453, `fair` 680 -> 512, `fp` 816 -> 702, `mem` 460 -> 388.
-Von der Platte 0 Abweichungen: `plus-p11` und `plus-m16-em1024` in allen Sitzungen ausser `fpa`, das unten steht; 4 MB `s1 fair bt`.  Weiter rot: `bmap`, `pipew`, `kill`, `f8lage` und `plus-m15-em1024` in `fair`.
+Von der Platte 0 Abweichungen: `plus-p11` und `plus-m16-em1024` in allen neun Sitzungen und `bt`; 4 MB `s1 fair bt`.  Weiter rot: `bmap`, `pipew`, `kill`, `f8lage` (beide Kernel) und `plus-m15-em1024` in `fair`.
