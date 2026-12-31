@@ -458,7 +458,8 @@ def _muster(tmp_path, kern, grenzen=GRENZEN):
 
 def _pruefe_muster(t, log, haenger, grenzen=GRENZEN):
     assert not haenger and "panic" not in log, (haenger, t, log[-3000:])
-    assert _mem(log) == 4075520, log[-3000:]                   # all pages behind the kernel text; the cache sets none aside (C7)
+    # all pages behind the kernel text (12 pages with plus-m13, 13 from plus-m14 on); the cache sets none aside (C7)
+    assert _mem(log) in (4075520, 4071424), log[-3000:]
     r = _runden(t["alle"])
     assert "good 40 of 40" in t["alle"] and r, t
     assert r[0]["inn"] >= 41 and r[0]["out"] == 0 and r[0]["max"] > 0x2000 and r[0]["high"] >= 20, t

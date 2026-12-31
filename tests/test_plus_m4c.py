@@ -178,7 +178,7 @@ sender(pp, fd)
 
 	for (i = 0; i <= NSIGS; i++) {
 		k = (i * 131) % 211;
-		for (j = 0; j < k * 24; j++)
+		for (j = 0; j < k * 26; j++)
 			;
 		kill(pp, i == NSIGS ? 1 : (i % 4 == 3 ? 15 : 2));
 		if (read(fd, &c, 1) != 1)
@@ -1413,7 +1413,7 @@ main()
 """
 
 
-def _swap(tmp_path, kern, bau):
+def _swap(tmp_path, kern, bau, frist=40_000_000_000):
     """-> (output, console log) of the controller on the hard disk (swap area of 2048 blocks)"""
     hdrun = _werkzeug()
     namen = ["ctl", "wa", "wb"]
@@ -1422,7 +1422,7 @@ def _swap(tmp_path, kern, bau):
         dateien = {"b/" + n: bau[n] for n in namen}
         dateien["b/kcf.c"] = KCFREI_C
         erg = hdrun.lauf(str(tmp_path / "hd"), dateien, ["cd /b && cc -o kcf kcf.c && ./kcf && ./ctl >/tmp/out 2>&1"], ["out"],
-                         kernel=kern, ausfuehrbar=["b/" + n for n in namen], em="em1024+mapper", frist=40_000_000_000,
+                         kernel=kern, ausfuehrbar=["b/" + n for n in namen], em="em1024+mapper", frist=frist,
                          ausgabe=aus)
     finally:
         bild = tmp_path / "hd" / "platte.img.gz"
@@ -1466,7 +1466,8 @@ def test_gast_swap_gegenprobe(tmp_path, bau, var):
     _need()
     hdrun = _werkzeug()
     try:
-        t, log = _swap(tmp_path, M._variante(tmp_path, var), bau)
+        # a spoiled kernel may hang: the run of the sound one needs 1.5e9 cycles (measured), so the cap ends it after 5 times that
+        t, log = _swap(tmp_path, M._variante(tmp_path, var), bau, frist=8_000_000_000)
     except hdrun.HdRunError as e:
         print(str(e)[-1500:])
         return

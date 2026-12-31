@@ -5,3 +5,5 @@ fs_mfm: mutos8k_26x128_mfm
 inodes: 32
 bloecke: 494
 neubind: sh init login rm ed date adb tar
+# nroff: der gepatchte Textformatierer (userspace/nroff, Plan 71 E3b), nach /usr/bin
+nroff: ja

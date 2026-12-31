@@ -192,7 +192,7 @@ def marken(quelle=None):
         with open(os.path.join(tmp, 'MUTOSCPA.MAC'), 'wb') as f:
             f.write(text.encode('ascii'))
         shutil.copy2(os.path.join(cpm_bau.CPA_TOOLS, 'm80.com'), tmp)
-        subprocess.run([cpm_bau._cparun(), 'm80', 'MUTOSCPA,MUTOSCPA=MUTOSCPA'], cwd=tmp, capture_output=True, timeout=120)
+        subprocess.run([cpm_bau._cparun(), 'm80', 'MUTOSCPA,MUTOSCPA=MUTOSCPA'], cwd=tmp, capture_output=True, timeout=900)
         prn = [f for f in os.listdir(tmp) if f.lower() == 'mutoscpa.prn']
         if not prn:
             raise RuntimeError("M80 produced no listing")
@@ -224,7 +224,7 @@ def pruefe_lader_anordnung():
         with open(os.path.join(tmp, 'M8KBOOT.MAC'), 'wb') as f:
             f.write(text.encode('ascii'))
         shutil.copy2(os.path.join(cpm_bau.CPA_TOOLS, 'm80.com'), tmp)
-        subprocess.run([cpm_bau._cparun(), 'm80', 'M8KBOOT,M8KBOOT=M8KBOOT'], cwd=tmp, capture_output=True, timeout=120)
+        subprocess.run([cpm_bau._cparun(), 'm80', 'M8KBOOT,M8KBOOT=M8KBOOT'], cwd=tmp, capture_output=True, timeout=900)
         prn = [f for f in os.listdir(tmp) if f.lower() == 'm8kboot.prn']
         if not prn:
             return ["M80 produced no listing of m8kboot.mac"]

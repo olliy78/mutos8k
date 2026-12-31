@@ -204,12 +204,13 @@ def lauf_ueberwacht(cmd, lf, log, wanduhr=None, takt=1.0):
 
 
 def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist=FRIST, ausgabe=None, schirm=False,
-         wanduhr=None, haenger=False, em=None, gide=None):
+         wanduhr=None, haenger=False, em=None, gide=None, nachher=None):
     """Like gastlauf.lauf, but the guest boots over CP/A.  em: emulator board ("em256", "em1024" or "em1024+mapper", plan 61; default: env MUTOS_EM, else
     em256; env MUTOS_EMZUFALL = seed of --em-zufall, MUTOS_EMOPT = more emulator options, e.g. "--em-mhz 8 --em-schatten=zufall").  boot_hfe: CP/A boot disk (default: original kernel).
     wanduhr: wall-clock limit of the emulator run in seconds (subprocess.TimeoutExpired, the emulator is killed).
     gide: GIDE hard disk image (gzip) to start from (plan 51: second boot); default: the one of the emulator project.  The run
     writes into the copy <arbeit>/platte.img.gz.
+    nachher: called with `arbeit` after the emulator run, before the result files are fetched (plan 71 T1: kregress on the hard disk).
     haenger: watch the log (lauf_ueberwacht): the first gscreen whose cap runs out ends the run; ausgabe["haenger"] then holds the record
     (the result files are fetched all the same: what the guest had written to /tmp by then); the wall-clock limit ends it the same way."""
     if cpa.fehlt(werkzeug=True):
@@ -245,6 +246,8 @@ def lauf(arbeit, disketten, befehle, rueck, boot_hfe=None, ausfuehrbar=(), frist
         ausgabe["dauer"] = time.time() - t0
         ausgabe["log"] = log
         ausgabe["haenger"] = h
+    if nachher:
+        nachher(arbeit)
     holen = os.path.join(arbeit, "zurueck")
     shutil.rmtree(holen, ignore_errors=True)
     os.makedirs(holen)

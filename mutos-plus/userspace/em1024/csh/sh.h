@@ -8,24 +8,21 @@
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/bin/csh/sh.h:
  *   4BSD headers replaced by V7 ones and sh.mutos.h; the start time is a time_t.
  *   No vfork (VFORK is not defined).
+ *   Plan 69 J4: JOBCTL takes the job control of the MUTOS-plus kernel; what needs more of 4.2BSD is under
+ *   BSD42, which is never defined.
  */
 
-#ifdef JOBCTL
-#include <sys/time.h>
-#include <sys/resource.h>
-#include <sys/param.h>
-#include <sys/stat.h>
-#include <sys/signal.h>
-#include <errno.h>
-#include <setjmp.h>
-#else
 #include <sys/param.h>		/* includes sys/types.h, which may only be read once */
 #include <sys/stat.h>
+#ifdef JOBCTL
+#include <signal.h>		/* plan 69: userspace/libc/include */
+#include <jobctl.h>
+#else
 #include <signal.h>
+#endif
 #include <errno.h>
 #include <setjmp.h>
 #include "sh.mutos.h"
-#endif
 #include "sh.local.h"
 #include "sh.char.h"
 
@@ -76,7 +73,7 @@ char	*file;			/* Name of shell file for $0 */
 char	*err;			/* Error message from scanner/parser */
 int	errno;			/* Error from C library routines */
 char	*shtemp;		/* Temp name for << shell files in /tmp */
-#ifdef JOBCTL
+#ifdef BSD42
 struct	timeval time0;		/* Time at which the shell started */
 struct	rusage ru0;
 #else

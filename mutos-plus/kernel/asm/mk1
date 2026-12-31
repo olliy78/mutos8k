@@ -2,7 +2,7 @@
 SRC = /mnt
 CFLAGS = -O -I$(SRC)
 
-objs1: alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o nami.o pipe.o prf.o rdwri.o sig.o sys3.o text.o
+objs1: alloc.o bio.o clock.o dev0.o fio.o iget.o lp.o nami.o pipe.o prf.o rdwri.o sys3.o text.o
 	cat /dev/null
 
 alloc.o: $(SRC)/alloc.c $(SRC)/param.h
@@ -27,8 +27,6 @@ prf.o: $(SRC)/prf.c $(SRC)/param.h
 	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/prf.c
 rdwri.o: $(SRC)/rdwri.c $(SRC)/param.h
 	xcc -XQRCLNU -O -I$(SRC) -c $(SRC)/rdwri.c
-sig.o: $(SRC)/sig.c $(SRC)/param.h
-	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/sig.c
 # sys3.c is on disk 1 since plan 54a K6.2c: disk 2 had no room left for the fixpoint run
 sys3.o: $(SRC)/sys3.c $(SRC)/param.h
 	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys3.c

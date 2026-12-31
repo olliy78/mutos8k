@@ -23,7 +23,7 @@ constant
 ! Context 0 (plan 68 M1): instruction entries of segment 0 = text pages in block 1, pages 10h.. (V); data entries 0..E of !
 ! segment 0 = segment 0 1:1 (V W); data entry F = u page of process 0 (the page of block 1 behind the text, param.h UCLICK0; !
 ! the build checks that text and this page fit into 64 KB), V W; ALL OTHER entries invalid.  Segment 1 !
-! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page D !
+! is loaded by mresume (the running process), segments 3 and 4 are copy windows of mcopyseg, mclrseg and memwin, page B !
 ! of segment 0 (data) is the window of uwin.  Needs a SEGSEL that maps the data cycles of the system too (plan 68 M0); !
 ! mapinit stops with a message when it does not. !
 ! Table window: segment 64+s, offset page*1000h, +800h = instruction entry; word = page number, protection (V 1, W 2). !
@@ -513,7 +513,7 @@ _mclrseg:
 	ldctl	fcw,r0
 	ret
 end _mclrseg
-! uwin(pg): page D of segment 0 shows the u page in physical page pg; returns the address of the u area in it (%DC00) !
+! uwin(pg): page B of segment 0 shows the u page in physical page pg; returns the address of the u area in it (%BC00) !
 G	_uwin	PR
 E
 _uwin:
@@ -525,10 +525,10 @@ _uwin:
 	ld	r3,#%C000
 	ldctl	fcw,r3
 	ld	r2,#%4000
-	ld	r3,#%D000
+	ld	r3,#%B000
 	ld	@r2,r1
 	ldctl	fcw,r0
-	ld	r2,#%DC00
+	ld	r2,#%BC00
 	ret
 end _uwin
 ! mpeek(click, off): the word at byte off (even) of the 256 bytes at click (physical), through the window segment 3 !

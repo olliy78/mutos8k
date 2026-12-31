@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Build the MUTOS CP/A variant (4 floppies A:-D:, GIDE from E:, RTC) in a fresh copy of the CPA_Workbench (plan 48 C2.2); stdlib only.
 
-The Workbench (env CPA_WORKBENCH, default ~/projects/CPA_Workbench) is only READ.  Every build copies it afresh to <arbeit>/wb/
+The Workbench (env CPA_WORKBENCH, default ~/projects/CPA_Workbench) is only READ.  Every build takes its commit WB_STAND (with CPA_WORKBENCH set: that tree as it is) and copies it afresh to <arbeit>/wb/
 (its builder skips up-to-date targets, so a reused copy would hide changes) and never starts the GUI (cpa_workbench.py).
 The settings that differ from the variant default are in mutos_io/cpa/system/konfig.txt.
 
 API:
-  os_com(arbeit)          build; returns the bytes of @OS.COM (checks size/SHA-1)
+  os_com(arbeit)          returns the bytes of @OS.COM (checks size/SHA-1): from the store work/cpaablage, else built
   systemdiskette(arbeit)  boot disk <arbeit>/sys4.hfe = copy of cpa.GIDE_SYS with the new @OS.COM; returns the path
   systemdiskette_8z(arbeit)  8" FM boot disk <arbeit>/sys8.hfe of the 3-drive variant (plan 58; A: MF3200, B:/C: K5601)
   pruefen(arbeit)         builds and boots it; returns (all ok, report lines)
@@ -19,11 +19,13 @@ import pfade  # noqa: E402
 import argparse
 import hashlib
 import importlib.util
+import io
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 
 HIER = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HIER)
@@ -32,6 +34,7 @@ import cpa  # noqa: E402
 import emu  # noqa: E402
 
 SKIP = 77
+REPO_HIER = os.path.dirname(os.path.dirname(HIER))
 REPO = emu.repo()
 KONFIG = pfade.ort("mutos_io", "cpa", "system", "konfig.txt")
 KONFIG_8Z = pfade.ort("mutos_io", "cpa", "system", "konfig_8z.txt")
@@ -39,6 +42,7 @@ VARIANTE = "gide_a5120"
 WB_STAND = "0045dc6"                    # Workbench commit the SHA-1 below was measured with
 OS_SHA1 = "97bbdca995953cc928e5b09cc0d3ae32d9a2ef45"
 OS_GROESSE = 16768
+FRIST = 900                             # seconds per command of the build
 # Second system variant (plan 58): A: = 8" MF3200 (FM only, BIOS type 00877), B:, C: = K5601, anzdisk = 3.
 # The drive types are literals in bios.mac (diskA equ 11580 ...), not Workbench options, so the build patches the copy.
 # SHA-1/size measured 2026-12-09 (Workbench 0045dc6; two builds gave the same SHA-1).
@@ -77,6 +81,17 @@ def _stand(wb):
     return r.stdout.strip() if r.returncode == 0 else None
 
 
+def _auspacken(wb0, wb):
+    """The commit WB_STAND of the Workbench into wb -> True; False when its repository does not have it.  The working tree is not
+    used: somebody may be changing it while a long test run builds its boot disks (happened 2026-12-30)."""
+    r = subprocess.run(["git", "-C", wb0, "archive", "--format=tar", WB_STAND], capture_output=True)
+    if r.returncode:
+        return False
+    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as tar:
+        tar.extractall(wb, filter="data")
+    return True
+
+
 def _baue(arbeit, variante="vier"):
     """Fresh copy + build; returns (path of @os.com, report lines).  variante: key of VARIANTEN."""
     v = VARIANTEN[variante]
@@ -86,13 +101,13 @@ def _baue(arbeit, variante="vier"):
     if not emu.cpm_bau().werkzeugkette_da():
         raise Fehlt("CP/M tool chain (CPA_TOOLS) missing")
     rep = []
-    stand = _stand(wb0)
-    if stand != WB_STAND:
-        rep.append("WARNUNG Workbench at %s, expected %s" % (stand, WB_STAND))
     wb = os.path.join(os.path.abspath(arbeit), "wb")
     shutil.rmtree(wb, ignore_errors=True)
     os.makedirs(wb)
-    for n in KOPIE:
+    fest = not os.environ.get("CPA_WORKBENCH") and _auspacken(wb0, wb)
+    if not fest and _stand(wb0) != WB_STAND:
+        rep.append("WARNUNG Workbench at %s, expected %s" % (_stand(wb0), WB_STAND))
+    for n in () if fest else KOPIE:
         s = os.path.join(wb0, n)
         if os.path.isdir(s):
             shutil.copytree(s, os.path.join(wb, n), symlinks=True)
@@ -104,6 +119,8 @@ def _baue(arbeit, variante="vier"):
         spec = importlib.util.spec_from_file_location("cpa_builder", os.path.join(wb, "tools", "cpa_builder.py"))
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
+        run = m.CPABuilder._run         # its limit of 120 s per command is too short on a loaded machine
+        run.__defaults__ = tuple(FRIST if x == 120 else x for x in run.__defaults__)
         b = m.CPABuilder(wb)
         cfgp = os.path.join(wb, ".config")      # our own, never the one of the Workbench (other variant)
         with open(cfgp, "w") as f:
@@ -154,8 +171,41 @@ def _kommando(wb, text):
         f.write(t)
 
 
-def os_com(arbeit, variante="vier"):
+def ablage(sha1):
+    """File of a finished @OS.COM: work/cpaablage/<sha1>.  Every guest session boots from one and used to build it anew."""
+    return os.path.join(os.environ.get("MUTOS_CPAABLAGE") or os.path.join(REPO_HIER, "work", "cpaablage"), sha1)
+
+
+def _aus_ablage(v):
+    """The stored bytes when they have the pinned size and SHA-1 (so an entry can never be stale or damaged), else None."""
+    if not v["sha1"] or os.environ.get("CPA_WORKBENCH") or os.environ.get("MUTOS_ABLAGE") == "0":
+        return None
+    try:
+        with open(ablage(v["sha1"]), "rb") as f:
+            b = f.read()
+    except OSError:
+        return None
+    return b if len(b) == v["groesse"] and hashlib.sha1(b).hexdigest() == v["sha1"] else None
+
+
+def _in_ablage(sha1, b):
+    p = ablage(sha1)
+    try:
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open("%s.%d" % (p, os.getpid()), "wb") as f:
+            f.write(b)
+        os.replace("%s.%d" % (p, os.getpid()), p)
+    except OSError:
+        pass                    # only a store
+
+
+def os_com(arbeit, variante="vier", neu=False):
+    """The bytes of @OS.COM; neu: build it in any case (the check of the build itself)."""
     v = VARIANTEN[variante]
+    b = None if neu else _aus_ablage(v)
+    if b is not None:
+        os.makedirs(arbeit, exist_ok=True)
+        return b
     p, _ = _baue(arbeit, variante)
     with open(p, "rb") as f:
         b = f.read()
@@ -164,12 +214,14 @@ def os_com(arbeit, variante="vier"):
         print("NOTE variant %s: %d bytes, SHA-1 %s (not pinned yet)" % (variante, len(b), h), file=sys.stderr)
     elif h != v["sha1"] or len(b) != v["groesse"]:
         raise RuntimeError("@OS.COM differs: %d bytes, SHA-1 %s (expected %d, %s)" % (len(b), h, v["groesse"], v["sha1"]))
+    else:
+        _in_ablage(h, b)
     return b
 
 
-def systemdiskette(arbeit):
+def systemdiskette(arbeit, neu=False):
     """Boot disk <arbeit>/sys4.hfe: the system tracks hold the fixed loader, @OS.COM comes from the file system (c1_8 sec.3)."""
-    b = os_com(arbeit)
+    b = os_com(arbeit, neu=neu)
     return cpa.diskette(arbeit, "sys4.hfe", cpa.GIDE_SYS, {"@OS.COM": b})
 
 
@@ -202,7 +254,7 @@ def systemdiskette_8z(arbeit):
 def _bau_oder_skip(arbeit):
     if cpa.fehlt(werkzeug=True):
         raise Fehlt("emulator or CP/M tool chain missing")
-    return systemdiskette(arbeit)
+    return systemdiskette(arbeit, neu=True)
 
 
 def pruefen(arbeit):
@@ -262,7 +314,7 @@ def main(argv):
     try:
         if a.cmd == "bauen":
             if a.variante == "vier-m8k":
-                os_com(a.arbeit, a.variante)
+                os_com(a.arbeit, a.variante, neu=True)
                 print("built", os.path.join(os.path.abspath(a.arbeit), "wb", "build", "@os.com"))
                 return 0
             if a.variante == "acht":

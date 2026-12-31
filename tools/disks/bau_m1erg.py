@@ -77,8 +77,8 @@ def inhalt(n, ordner=None):
     r = [(z, programm(q, ordner), 0o755 if q.endswith(".bin") else 0o644) for z, q in paare(a.get("prog", ""))]
     for z, q in paare(a.get("grund", "")):
         b = quelle(q)
-        if b[:2] != b"\xe8\x10":
-            raise Fehler("%s is not an E810 program" % q)
+        if b[:2] != (b"\xe8\x07" if z == "lib/c2" else b"\xe8\x10"):      # c2 is delivered flat (e810bau.FLACH)
+            raise Fehler("%s is not an E810 program (lib/c2: E807)" % q)
         r.append((z, b, 0o755))
     r += [(z, quelle(q), 0o644) for z, q in paare(a.get("dat", ""))]
     r += [(z, b"", 0o666) for z in a.get("leer", "").split()]

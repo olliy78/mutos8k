@@ -87,7 +87,7 @@ def baue(quelle=QUELLE, k8x512=False):
             f.write(text.encode('ascii', errors='replace'))
         shutil.copy2(os.path.join(cpm_bau.CPA_TOOLS, 'm80.com'), os.path.join(tmp, 'lst'))
         subprocess.run([cpm_bau._cparun(), 'm80', 'MUTOSIO,MUTOSIO=MUTOSIO'],
-                       cwd=os.path.join(tmp, 'lst'), capture_output=True, timeout=60)
+                       cwd=os.path.join(tmp, 'lst'), capture_output=True, timeout=900)
         prn = [f for f in os.listdir(os.path.join(tmp, 'lst')) if f.lower() == 'mutosio.prn']
         if not prn:
             raise RuntimeError("M80 hat kein Listing erzeugt")

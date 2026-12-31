@@ -4,6 +4,7 @@ Host: the model (tools/plus/ecvtfix.py) against the V7 model of fpanw.py.  Guest
 with the two new members (libc_ecvt.a: green); `python3 -I tools/plus/ecvtfix.py bauen` builds the latter (work/ecvt/bau).  Work folder work/ecvt/t_<name>."""
 import pfade  # plan 66 (tools/ is on sys.path through conftest.py)
 import os
+import pathlib
 import sys
 
 import pytest
@@ -16,7 +17,8 @@ sys.path.insert(0, str(PROJECT_ROOT / "tools" / "userspace"))
 import ecvtfix as E  # noqa: E402
 import fpanw as F  # noqa: E402
 
-ARB = PROJECT_ROOT / "work" / "ecvt"
+# $K1520_ECVT_ARBEIT: another work folder; its bau/libc_ecvt.a is the libc.a under test
+ARB = pathlib.Path(os.environ.get("K1520_ECVT_ARBEIT") or PROJECT_ROOT / "work" / "ecvt")
 BAU = ARB / "bau"
 FMT = (("f", None), ("f", 3), ("f", 0), ("e", None), ("g", None), ("g", 12), ("e", 3))
 

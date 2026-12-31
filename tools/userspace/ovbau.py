@@ -4,7 +4,8 @@
 
 ovbau.json: "root" and "overlays" (module names, link order of `ld -Z`), "noopt" (modules compiled without -O),
 "defs" (cpp options), "libs" (["termlib"]), "grosse_werkzeuge" (true: cpp and c0 with larger tables are built first), "xstr" (functions whose
-literal first argument goes into the message file NAME.strings, xstr.py).
+literal first argument goes into the message file NAME.strings, xstr.py).  <signal.h> and <jobctl.h> are those of
+userspace/libc/include (plan 71 E3b; the functions of job control are in the delivered libc.a).
 One session on the GIDE hard disk (hdrun): the tools, then every module pass by pass, then
 `ld -i -X -s ... -Z ... -Y ovl.o -lc` with the ld of mutos-plus.
 
@@ -119,6 +120,8 @@ def dateien(namen, cache=None):
             d["h/inc/" + os.path.relpath(os.path.join(w, f), comp)] = lesen(os.path.join(w, f))
     for f in V7INC:
         d["h/inc/" + f] = lesen(os.path.join(ROOT, "original", "unix-v7", "usr", "include", f))
+    for f in ("signal.h", "jobctl.h"):     # plan 71 E3b: the headers delivered with libc.a, ahead of /usr/include
+        d["h/inc/" + f] = lesen(os.path.join(ordner("libc", "include"), f))
     for comp_, files in (("cpp", ("cpp.c", "cpy.c", "yylex.c")), ("c0", ("c00.c", "c01.c", "c02.c", "c03.c", "c04.c", "c05.c", "c0.h"))):
         for f in files:
             t = lesen(os.path.join(ROOT, "mutos8000", "userspace", comp_, f)).decode("latin-1")

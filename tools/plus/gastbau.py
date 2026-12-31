@@ -123,8 +123,12 @@ VARIANTEN = {
 # Plan 71 C4: +34 B text (computed: B428H), chain 18 for pad 1536..1567.
 # Plan 71 C5/C6: text+data BDE6H without padding (host build), runout was in chain 32 with 1552; chain 18 for pad 1090..1120.
 # Plan 71 C7: text+data C360H without padding, `runout` moved to offset 1016 of the BSS (f8_runout_spaeter); chain 18 for pad 744..775.
+# Plan 69 J1: text+data C76AH without padding (host build), `_file` left bss.s (`runout` now in front of `_cf_a464`); chain 18 for pad 510..541.
+# Plan 69 J4: text+data D11AH without padding (host build); chain 18 for pad 78..109.
+# Merge of plan 69 and plan 71 C7b: text+data D16EH without padding (host build), pad 10 -> D178H.
+# Plan 71 C7b (floor gives way): text+data D25CH without padding, the window D168H..D187H is below; next one (+800H), pad 1820 -> D978H.
 VARIANTEN_ZIEL = {
-    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=760", ())}},
+    "em1024": {"f8lage": {"slp": ("KREGV_F8", ()), "daten": ("KREG_PAD=1820", ())}},
 }
 # inode table entry of the pipe on which the children of the swap load sleep in the job la (the history of the session fixes it)
 F8_EINTRAG = {"em256": 46, "em1024": 34}
@@ -232,7 +236,16 @@ QUELL_VARIANTEN = {
     "kcalias": ("rk.c", "#ifndef KREGV_AL\n", "#define KREGV_AL\n#ifndef KREGV_AL\n"),
     # plan 71 C7, controls of the dynamic cache: the region gives no pages back (kcshrk); a split leaves the old entry
     # (kcsplit); every set is filled whatever the hit rate (kcrule); new memory of a process is not cleared (kcnoclr)
-    "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0)"),
+    # C7b: processes take the whole region (kcmin); the shrink that reaches the floor loses one click of memory (kclost);
+    # the floor never gives way (kcfirm),
+    # holds with swap full (kcswfr), is not lifted by a stuck sched() (kcnolift), both (kcbare)
+    "kcmin": ("param.h", "#define\tKCMIN\t28", "#define\tKCMIN\t0"),
+    "kclost": ("rk.c", "\tmfree(coremap, kccf.kc_low - c, c);", "\tmfree(coremap, kccf.kc_low - c - (kccf.kc_npage == KCMIN), c);"),
+    "kcfirm": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_FL\n#define KREGV_SW\n#define KREGV_LF\n#ifndef KREGV_SW\n"),
+    "kcswfr": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_SW\n#ifndef KREGV_SW\n"),
+    "kcnolift": ("rk.c", "#ifndef KREGV_LF\n", "#define KREGV_LF\n#ifndef KREGV_LF\n"),
+    "kcbare": ("rk.c", "#ifndef KREGV_SW\n", "#define KREGV_SW\n#define KREGV_LF\n#ifndef KREGV_SW\n"),
+    "kcshrk": ("rk.c", "#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0 ||", "#define KREGV_NS\n#ifndef KREGV_NS\n\tif (kccf.kc_npage == 0 ||"),
     "kcsplit": ("rk.c", "#ifndef KREGV_SP\n", "#define KREGV_SP\n#ifndef KREGV_SP\n"),
     "kcrule": ("rk.c", "#ifndef KREGV_NB\n", "#define KREGV_NB\n#ifndef KREGV_NB\n"),
     "kcnoclr": ("slp.c", "\twhile (n--)\n\t\tclearseg(a++);", "\t;"),
@@ -265,6 +278,29 @@ QUELL_VARIANTEN = {
                 "\t\tbreak;\n\n\t/* write u */"),                                                     # ptrace: poke of data is lost
     "coreu": ("sig.c", "u.u_count = 0x400;", "u.u_count = 0x3F0;"),                                        # core: wrong size of the u area
     "iomodd": ("rdwri.c", "((int)u.u_base&(NBPW-1)) == 0) {", "1) {"),                                      # odd user address copied as words
+    # plan 69 J1, controls of job control (EM1024, tests/test_plus_d_jobs.py): wait() reports job stops too; the stopped
+    # child of an ending parent is only set running; a traced process is stopped by job control; SIGCONT / SIGKILL do not
+    # run a stopped process; SIGSTOP can be caught; the parent gets no SIGCHLD
+    "jwait": ("sys1.c", "if ((options & WUNTRACED) && (q->pj_flag & PJWTD) == 0) {", "if ((q->pj_flag & PJWTD) == 0) {"),
+    "jorphan": ("sys1.c", "psignal(q, SIGHUP);\n\t\t\t\t\tpsignal(q, SIGCONT);", ";"),
+    "jtrace": ("sig.c", "if (p->p_flag&STRC)\n\t\t\treturn(n);\n", ""),
+    "jcont": ("sig.c", "(sig == SIGCONT || sig == SIGKIL)", "(sig == SIGKIL)"),
+    "jkill": ("sig.c", "(sig == SIGCONT || sig == SIGKIL)", "(sig == SIGCONT)"),
+    "jstopc": ("sys4.c", "a < NSIGX && a != SIGSTOP", "a < NSIGX"),
+    "jchld": ("sig.c", "\t\tpsignal(pp, SIGCHLD);", "\t\t;"),
+    # plan 69 J2: every process of the terminal group gets the stop character; no SIGTTIN; no SIGTTOU
+    "jpgrp": ("sys4.c", "if (uap->pgrp)\n\t\tpjof(p)->pj_flag |= PJJOB;", "if (1)\n\t\tpjof(p)->pj_flag |= PJJOB;"),
+    "jsusp": ("sig.c", "if (p->p_pgrp == pg && (pjof(p)->pj_flag & PJJOB))", "if (p->p_pgrp == pg)"),
+    "jttin": ("sig.c", "\twhile (jbg(tp)) {", "\twhile (0) {"),
+    "jttou": ("sig.c", "if (jbg(tp) == 0 || jdeaf(SIGTTOU)", "if (1 || jdeaf(SIGTTOU)"),
+    # plan 71 S1: swtch() takes the first process of the best priority as V7 does: the ones at the back starve (kregress fair)
+    "lifo": ("slp.c", "if(p->p_pri <= n) {", "if(p->p_pri < n) {"),
+    # plan 69 J3: a blocked pending signal ends sleep() early (the callers' loops spin); the mask is not looked at when a
+    # signal is taken; a staying handler is reset like a V7 one; sigpause() lets the signal in before it sleeps
+    "jsleep": ("slp.c", "if(jpend(rp)) {", "if(rp->p_sig || pjof(rp)->pj_sig) {"),
+    "jmask": ("sig.c", "\tn &= ~pjof(p)->pj_mask;\n", ""),
+    "jstay": ("sig.c", "if (stay == 0) {", "if (1) {"),
+    "jpause": ("sys4.c", "jsetmk(uap->hi, uap->lo);\n\tfor(;;)", "jsetmk(uap->hi, uap->lo);\n\tif (issig())\n\t\tpsig();\n\tfor(;;)"),
 }
 # the same controls where the line of the target differs
 QUELL_ZIEL = {
@@ -301,10 +337,12 @@ def fpemu_ziel(text):
 
 def f8_runout_spaeter(bss_s):
     """The F8 control of the EM1024 kernel: `runout` must share a sleep hash chain with the pipe channel of inode 34.  Since plan 71 C7 the
-    reserve above the BSS (1052 B) is too small to get there with the padding alone: move `runout` behind `_file` in bss.s of the control."""
+    reserve above the BSS is too small to get there with the padding alone: move `runout` in bss.s of the control to the place behind the
+    block device tables, in front of `_cf_a464` (until plan 69 J1 behind `_file`, which is in abs.s now)."""
     zeile = re.search(rb"(?m)^G\t_runout\tA\[%2 B\]\r?\n", bss_s).group(0)
-    nach = re.search(rb"(?m)^G\t_file\tA\[%[0-9A-F]+ B\]\r?\n", bss_s.replace(zeile, b"")).group(0)
-    return bss_s.replace(zeile, b"").replace(nach, nach + zeile)
+    rest = bss_s.replace(zeile, b"")
+    nach = re.search(rb"(?m)^G\t_cf_a464\tA\[%[0-9A-F]+ B\]\r?\n", rest).group(0)
+    return rest.replace(nach, zeile + nach)
 
 
 def zusatzmodul():
@@ -531,8 +569,8 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     if slot is None:
         raise Fehler("_uslot not in abs.s")
     try:
-        if ZIEL == "em1024":        # plan 68 M1: no slots; the BSS must end below the window page of uwin()
-            seg0karte.fenster_pruefen(bende)
+        if ZIEL == "em1024":        # plan 68 M1: no slots; the window page of uwin() holds neither tables nor data
+            seg0karte.fenster_pruefen(text)
         else:
             seg0karte.slots_pruefen(slot, basis.BSS_GRENZE, bende, seg0karte.param("NSLOT", ziel=ZIEL))
         seg0karte.unten_pruefen(abs_s, text, ZIEL)
@@ -541,18 +579,34 @@ def lk_pruefen(lk, bss_s, abs_s, ureg_c):
     return text, data, bss, cfree_lage(abs_s, ureg_c), bende
 
 
+# plan 71: with job control objects and lk (54 KB) no longer fit on drive A together ("ld: output error", 2.5 KB short).  These two
+# (27 KB) wait on the root disk (40 KB free) while ld runs
+BINDE_AUF_ROOT = ("rk.o", "sys1.o")
+
+
+def binde_skript(makefile):
+    """floppy build, --ziel em1024: the shell script `binde` on the last source disk (a typed line holds only 256 characters).
+    Objects, link, kernel file; the objects are emptied after the link (plan 68 M3b: they and the kernel file do not fit; no rm on
+    the PATH of this session).  It stops at the first failure, so a cut lk gives no kernel file."""
+    objs = re.search(r"(?m)^OBJS = (.*)$", makefile).group(1).split()
+    regel = re.search(r"(?m)^mutos_1216: lk\n\t(.*)$", makefile).group(1)
+    weg = [o for o in BINDE_AUF_ROOT if o in objs]
+    z = ["cd /tmp", "/mnt/%s -f /mnt/%s %s || exit 1" % (MAKE, MAKEDATEIEN[-1], " ".join(objs))]
+    z += ["cat %s >/%s || exit 1\ncat /dev/null >%s" % (o, o, o) for o in weg]
+    z += ["echo ld -s -o lk", "ld -s -o lk %s || exit 1" % " ".join("/" + o if o in weg else o for o in objs),
+          "for i in *.o %s; do cat /dev/null >$i; done" % " ".join("/" + o for o in weg), regel]       # the V7 sh does not redirect ":"
+    return "\n".join(z) + "\n"
+
+
 def bau_befehle():
     befehle = []
     for i, f in enumerate(MAKEDATEIEN):
         if i:
             befehle.append(("wechsel", i))
-        bau = "/mnt/%s -f /mnt/%s" % (MAKE, f)
+        bau = "cd /tmp; /mnt/%s -f /mnt/%s" % (MAKE, f)
         if ZIEL == "em1024" and f == MAKEDATEIEN[-1]:
-            # plan 68 M3b: objects, lk and kernel file together do not fit on drive A any more.  The objects are emptied after
-            # the link (no rm on the PATH of this session); vmake would then link again, so the rule of mutos_1216 is run here
-            regel = re.search(r"(?m)^mutos_1216: lk\n\t(.*)$", open(pfade.ort("kernel", "plus", f), encoding="ascii").read()).group(1)
-            bau += " lk; for i in *.o; do cat /dev/null >$i; done; " + regel      # the V7 sh does not redirect ":"
-        befehle.append("(cd /tmp; %s) >/tmp/make%d.log 2>&1" % (bau, i + 1))
+            bau = "sh /mnt/binde"
+        befehle.append("(%s) >/tmp/make%d.log 2>&1" % (bau, i + 1))
     return befehle + ["ls -l /tmp >/tmp/ls.log 2>&1"]
 
 
@@ -748,6 +802,9 @@ def bauen(arbeit, boot_hfe=None, extra=None, frist=6_000_000_000, dtest=None, ru
     usr = kprofil.default_usr(arbeit, [d[f] for f, d in zip(MAKEDATEIEN, disks)])
     if usr:
         print("usr disk with xcc and c2xkopt: %s" % usr)
+    if ZIEL == "em1024":
+        mk = disks[-1][MAKEDATEIEN[-1]]
+        disks[-1]["binde"] = binde_skript(mk.decode("ascii") if isinstance(mk, bytes) else mk)
     for i, d in enumerate(disks, 1):
         print("disk %d: %d files, %d bytes" % (i, len(d), basis.laenge(d)))
     befehle = bau_befehle() + list(extra or [])
@@ -783,14 +840,16 @@ def pruefen(erg):
     except Fehler as e:
         return [str(e)]
     print("lk: text %d data %d bss %d  sha256 %s" % (text, data, bss, hashlib.sha256(lk).hexdigest()))
+    if len(lk) < 16 + text + data:
+        return ["lk is cut: %d bytes, the header says %d (disk full while linking? see make3.log)" % (len(lk), 16 + text + data)]
     ufenster = seg0karte.param("UWIN", ZIEL) if ZIEL == "em1024" else None
     print("kernel %s: text+data %d = %04X; BSS %04X..%04X (limit %04X); cfree %04X..%04X; %s %04X" % (
         ZIEL, text + data, text + data, text + data, bende, basis.BSS_GRENZE, cf[0], cf[1],
         "u window at" if ufenster else "u slots at", ufenster or seg0karte.abs_symbole(erg["_abs_s"])["_uslot"]))
     u = seg0karte.unten(ZIEL)
     if u:
-        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free); reserve above the BSS %d B (up to the window)" % (
-            u[0][1], u[-1][1] + u[-1][2], text, text - u[-1][1] - u[-1][2], ufenster - bende))
+        print("tables below the end of the text: %04X..%04X, text ends at %04X (%d B free below the window); reserve above the BSS %d B (up to the fixed objects)" % (
+            u[0][1], u[-1][1] + u[-1][2], text, ufenster - u[-1][1] - u[-1][2], basis.BSS_GRENZE - bende))
     if not kern:
         return ["mutos_1216 not produced"]
     if len(kern) % 512 or not kern:

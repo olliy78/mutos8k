@@ -220,5 +220,30 @@ def test_diskettenweg_em1024_macht_platz(monkeypatch):
     monkeypatch.setattr(gastbau, "ZIEL", "em1024")
     neu = gastbau.bau_befehle()
     assert len(neu) == len(alt) and [i for i in range(len(alt)) if alt[i] != neu[i]] == [len(alt) - 2]
-    lk, leer, dd = neu[-2].index("Makefile lk;"), neu[-2].index("do cat /dev/null >$i; done"), neu[-2].index("/mnt/dd if=lk")
-    assert lk < leer < dd and "of=mutos_1216" in neu[-2]
+    s = gastbau.binde_skript((PLUS / "Makefile").read_text())       # since plan 71 the steps are in a script on the third disk
+    assert "sh /mnt/binde" in neu[-2]
+    assert s.index("\nld -s -o lk ") < s.index("do cat /dev/null >$i; done") < s.index("/mnt/dd if=lk") and "of=mutos_1216" in s
+
+
+def test_diskettenbau_bindeskript(monkeypatch):
+    """plan 71: floppy build of the EM1024 kernel: all objects in the order of the Makefile, the big ones from the root disk"""
+    import gastbau
+    monkeypatch.setattr(gastbau, "ZIEL", "em1024")
+    mk = pfade.pfad("kernel", "plus", "Makefile").read_text()
+    objs = re.search(r"(?m)^OBJS = (.*)$", mk).group(1).split()
+    s = gastbau.binde_skript(mk)
+    ld = re.search(r"(?m)^ld -s -o lk (.*) \|\| exit 1$", s).group(1).split()
+    assert [x.lstrip("/") for x in ld] == objs and [x[1:] for x in ld if x[0] == "/"] == list(gastbau.BINDE_AUF_ROOT)
+    assert "of=mutos_1216" in s.split("\n")[-2] and s.isascii()
+    assert "(sh /mnt/binde) >/tmp/make3.log 2>&1" in gastbau.bau_befehle()
+    monkeypatch.setattr(gastbau, "ZIEL", "em256")
+    assert not any("binde" in b for b in gastbau.bau_befehle())
+
+
+def test_abgeschnittenes_lk_wird_erkannt(monkeypatch):
+    """a full disk while linking gave a cut lk and kernel file, and the build said ok (2026-12-30)"""
+    import gastbau
+    lk = b"\xe8\x07" + bytes(14) + bytes(1000)
+    monkeypatch.setattr(gastbau, "lk_pruefen", lambda *a: (900, 200, 0, (0xE860, 0xEB70), 0x500))
+    erg = {"lk": lk, "mutos_1216": bytes(1024), "_bss_s": b"", "_abs_s": pfade.pfad("kernel", "plus", "abs.s").read_text(), "_ureg_c": ""}
+    assert gastbau.pruefen(erg)[0].startswith("lk is cut: 1016 bytes, the header says 1116")

@@ -35,6 +35,11 @@ KOPF = {
 #define BSHIFT 9
 #define KCTHRF 0
 #define KCTHRH 2
+#define NTEXT 24
+#ifndef KCMIN
+#define KCMIN 28
+#endif
+#define FLOOR 28		/* the floor the kernel has to keep (param.h) */
 #define caddr_t char *
 #define daddr_t long
 """,
@@ -66,6 +71,14 @@ HARNESS = r"""
 #define KC_CINV	2
 
 struct map coremap[CMAPSIZ + 2], swapmap[CMAPSIZ + 2];
+struct text { char x_count; unsigned x_size; int x_daddr; } text[NTEXT];
+struct proc { char p_stat, p_flag; unsigned p_size; struct text *p_textp; } proc[NPROC], *max_proc = &proc[0];
+#define MAX_PROC max_proc
+#define SZOMB	5
+#define SLOAD	01
+#define SSYS	02
+#define ctod(x)	(((x) + 1) >> 1)
+int maxmem;
 int runin;
 long ktime = 100;
 long kcnt[8];
@@ -296,6 +309,7 @@ io(u, bn, what, nblk)
 check(all)
 {
 	static char seen[MAXTOP];
+	static int vorher;
 	register struct map *m;
 	register c, i;
 	int s, w, k, bn, u, last;
@@ -317,6 +331,10 @@ check(all)
 	for (c = FIRST; c < top; c++)
 		if (seen[c] != 1)
 			fail("memory not tiled", c, seen[c]);
+	/* processes never take the region below the floor (switched off it goes back at once) */
+	if (kccf.kc_on && kccf.kc_npage < vorher && kccf.kc_npage < FLOOR)
+		fail("below the floor", kccf.kc_npage, vorher);
+	vorher = kccf.kc_npage;
 	if (kccf.kc_top != top || kccf.kc_low != top - kccf.kc_npage * PGCL || kccf.kc_nset != kccf.kc_npage - (kccf.kc_npage + 64) / 65)
 		fail("geometry", kccf.kc_npage, kccf.kc_nset);
 	if (kccf.kc_nset ? kccf.kc_half > kccf.kc_nset || kccf.kc_half * 2 <= kccf.kc_nset || (kccf.kc_half & (kccf.kc_half - 1)) : kccf.kc_half)
@@ -391,8 +409,8 @@ prozess(big)
 				if (m->m_addr + m->m_size == kccf.kc_low)
 					h = m->m_size;
 			}
-			if (h + kccf.kc_npage * PGCL >= n)
-				fail("no memory although the cache has it", n, h + kccf.kc_npage * PGCL);
+			if (kccf.kc_npage > KCMIN && h + (kccf.kc_npage - KCMIN) * PGCL >= n)
+				fail("no memory although the cache has it", n, h + (kccf.kc_npage - KCMIN) * PGCL);
 		}
 	} else if (zuf(2)) {
 		o = pr[i].n;
@@ -420,6 +438,7 @@ char **argv;
 	ktime = 100;
 	coremap[0].m_addr = FIRST;
 	coremap[0].m_size = top - FIRST;
+	maxmem = top - FIRST;
 	kcinit(top);
 	big = (top - FIRST) / PGCL / 12;
 	for (n = 0; n < nsteps; n++) {
@@ -540,7 +559,8 @@ def test_host_modell(tmp_path, top):
         assert w["maxpages"] > (40 if top == 0x1000 else 70) and w["empty"] > 0 and w["hits"] > 1000, (seed, t)
 
 
-@pytest.mark.parametrize("flag,was", [("KREGV_SP", "split"), ("KREGV_CL", "newset"), ("KREGV_NS", "shrink"), ("KREGV_WE", "write")])
+@pytest.mark.parametrize("flag,was", [("KREGV_SP", "split"), ("KREGV_CL", "newset"), ("KREGV_NS", "shrink"), ("KREGV_WE", "write"),
+                                      ("KCMIN=0", "floor")])
 def test_host_gegenprobe(tmp_path, flag, was):
     """each measure is needed: without it the model fails"""
     p = host_bauen(str(tmp_path), flags=["-D" + flag])
@@ -769,16 +789,70 @@ kind(rfd, gfd)
 	exit(0);
 }
 
+struct pr {
+	char p_stat, p_flag, p_pri, p_time, p_cpu, p_nice;
+	int p_sig, p_uid, p_pgrp, p_pid, p_ppid;
+	unsigned p_addr, p_size;
+};
+struct tx { int x_daddr; unsigned x_caddr, x_size; char *x_iptr; char x_count, x_ccount, x_flag; };
+
+/* free clicks + loaded processes + texts in core + region of the cache: all of the memory, constant */
+unsigned
+summe()
+{
+	struct pr q;
+	struct tx t;
+	unsigned n, tab;
+	int i, h;
+
+	n = frei(&h);
+	look();
+	n += kc.k_top - kc.k_low;
+	kr(0x23C, (char *)&tab, 2);
+	kr(tab + 2, (char *)&tab, 2);
+	for (i = 0; i < ex.nproc; i++) {
+		kr(tab + i * ex.psize, (char *)&q, sizeof q);
+		if (q.p_stat && q.p_stat != 5 && (q.p_flag & 1))
+			n += q.p_size;
+	}
+	for (i = 0; i < ex.ntext; i++) {
+		kr(ex.text + i * ex.tsize, (char *)&t, sizeof t);
+		if (t.x_iptr && t.x_ccount)
+			n += t.x_size;
+	}
+	return (n);
+}
+
+/* 1: the sum is `soll`; a swap on the way may hold memory that is in no table yet, so look again */
+gleich(soll)
+unsigned soll;
+{
+	register i;
+	unsigned n;
+
+	for (i = 0; i < 4; i++) {
+		if ((n = summe()) == soll)
+			return (1);
+		sleep(1);
+	}
+	printf("sum %u expected %u\\n", n, soll);
+	return (0);
+}
+
 /* children of 24 KB, one after the other, until the region has at most `ziel` pages or `max` are there */
 druck(ziel, max)
 {
 	int rfd[2], gfd[2];
 	int n, st, gut, unrein, pid, frueh;
 	long aus;
+	unsigned soll;
+	int falsche;
 	char c;
 
 	pipe(rfd);
 	pipe(gfd);
+	soll = summe();
+	falsche = 0;
 	unrein = frueh = 0;
 	look();
 	aus = cn[3];
@@ -795,8 +869,9 @@ druck(ziel, max)
 			break;
 		read(rfd[0], &c, 1);
 		unrein |= c - '0';
+		falsche += !gleich(soll);
 		look();
-		if (kc.k_npage > 0 && cn[3] != aus)
+		if (kc.k_npage > 28 && cn[3] != aus)
 			frueh = 1;		/* somebody went out although the cache had pages */
 	}
 	look();
@@ -808,6 +883,8 @@ druck(ziel, max)
 		if (st == 0)
 			gut++;
 	printf("druck good %d of %d\n", gut, n);
+	falsche += !gleich(soll);
+	printf("sum %u wrong %d\n", soll, falsche);
 }
 
 /* a chunk of kb KB of new memory, -> 1 it is not empty; the program ends without it (status 8) */
@@ -979,6 +1056,9 @@ def gast_c7(tmp_path, monkeypatch, plus_c2):
     return run
 
 
+KCMIN = 28
+
+
 def _druck_pruefen(aus):
     """start, fill, pressure, again"""
     start, voll, druck, wieder, aus_, an = aus
@@ -989,7 +1069,8 @@ def _druck_pruefen(aus):
     m = re.search(r"druck children (\d+) pages (\d+) early (\d+) zero (\d+)", druck)
     assert m, druck
     kinder, seiten, frueh, unrein = (int(x) for x in m.groups())
-    assert seiten == 0 and frueh == 0 and kinder >= 8, druck                      # down to nothing before anything is swapped out
+    assert KCMIN - 2 <= seiten <= KCMIN and frueh == 0 and kinder >= 8, druck                  # down to the floor first; with the floppy swap short it gives way (kcfloor)
+    assert re.search(r"(?m)^sum \d+ wrong 0$", druck), druck                      # coremap + processes + texts + region stay the same
     assert unrein == 0, druck                                                    # pages from the cache arrive empty
     assert "druck good %d of %d" % (kinder, kinder) in druck, druck
     w = _zustand(wieder, "again")
@@ -999,7 +1080,9 @@ def _druck_pruefen(aus):
     assert _zustand(an, "on")["on"] == 1, an
 
 
-DRUCK = ["./kc state", "./kc fill 1 608 2", "./kc druck 0 30", "./kc wieder", "./kc off", "./kc on"]
+# druck 27 13: one page below the floor of 28.  A kernel that keeps the floor takes all 13 children (the last one by
+# swapping), one without it goes below.
+DRUCK = ["./kc state", "./kc fill 1 608 2", "./kc druck 20 13", "./kc wieder", "./kc off", "./kc on"]
 
 
 @gast
@@ -1007,7 +1090,501 @@ def test_gast_druck(gast_c7):
     aus, log = gast_c7(DRUCK)
     _druck_pruefen(aus)
     m = re.search(r"(?m)^\s*\|mem = (\d+) MUTOS-PLUS", log)
-    assert m and int(m.group(1)) == 929792, m       # 227 pages: all of a 1 MB board behind the kernel text (12 pages), none set aside
+    assert m and int(m.group(1)) == 925696, m       # 226 pages: all of a 1 MB board behind the kernel text (13 pages), none set aside
+
+
+# ./gr pages [g]: writes an E831 program with `pages` pages of text from the E811 program ./g811 and runs it between two
+# states of ./kc.  Own programs, so that ./kc and with it the sizes `druck` is made for stay as they are.
+GR_C = r"""/* plan 71 C7b: helper of test_plus_c7.py, an E831 program whose overlays are holes of the file */
+#include <stdio.h>
+#define	NCODE	8192
+
+char *sbrk();
+long lseek();
+int hd[24];
+
+kc()
+{
+	int st;
+
+	if (fork() == 0) {
+		execl("kc", "kc", "state", 0);
+		exit(9);
+	}
+	wait(&st);
+}
+
+main(argc, argv)
+char **argv;
+{
+	register char *code;
+	int f, g, i, n, ts, ds, tp, rest, st, pid, pages;
+
+	pages = atoi(argv[1]);
+	code = sbrk(NCODE);
+	if ((f = open("g811", 0)) < 0 || read(f, (char *)hd, 16) != 16 || hd[0] != 0xE811) {
+		printf("no g811\n");
+		exit(1);
+	}
+	ts = hd[1];
+	ds = hd[2];
+	tp = ((unsigned)ts + 4095) >> 12;
+	if ((unsigned)ts + ds > NCODE || read(f, code, ts + ds) != ts + ds) {
+		printf("g811 too large\n");
+		exit(1);
+	}
+	close(f);
+	hd[0] = 0xE831;
+	hd[1] = tp << 12;
+	rest = pages - tp;
+	for (i = 9; i < 24; i++) {	/* longest overlay in hd[8], then the lengths */
+		n = rest < 16 - tp ? rest : 16 - tp;
+		rest -= n;
+		hd[i] = n << 12;
+		if ((unsigned)hd[i] > (unsigned)hd[8])
+			hd[8] = hd[i];
+	}
+	g = creat("big", 0755);
+	write(g, (char *)hd, 48);
+	write(g, code, ts);
+	lseek(g, 48L + pages * 4096L, 0);
+	write(g, code + ts, ds);
+	for (i = 0; i < 16; i++)
+		code[i] = 0;
+	write(g, code, 16);
+	close(g);
+	sync();
+	kc();
+	if ((pid = fork()) == 0) {
+		execl("big", "big", argc > 2 ? argv[2] : "s", 0);
+		exit(9);
+	}
+	while (wait(&st) != pid)
+		;
+	printf("gross %d left %d status %d signal %d\n", pages, rest, st >> 8, st & 0177);
+	fflush(stdout);
+	kc();
+}
+"""
+
+# the root of that program: with g it takes 56 KB more data, writes and checks them; ends with status 7
+G811_C = r"""/* plan 71 C7b: helper of test_plus_c7.py, root of the overlay program of ./gr */
+char *sbrk();
+
+main(argc, argv)
+char **argv;
+{
+	register char *p;
+	register unsigned i;
+
+	if (argc > 1 && argv[1][0] == 'g') {
+		p = sbrk(28672);
+		if ((int)p == -1 || (int)sbrk(28672) == -1)
+			exit(2);
+		for (i = 0; i < 56; i++)
+			p[i << 10] = i + 1;
+		for (i = 0; i < 56; i++)
+			if (p[i << 10] != i + 1)
+				exit(3);
+	}
+	exit(7);
+}
+"""
+
+
+@pytest.fixture(scope="module")
+def gross(tmp_path_factory):
+    """the programs ./g811 (E811, linked with the ld of mutos-plus) and ./gr -> `programme` of the guest run"""
+    import test_plus_overlay_ld as OV
+    from kernbau import uebersetzen
+    dateien = {"b/ld.c": pfade.pfad("userspace", "ld", "ld.c", system="plus").read_bytes(), "b/g.c": G811_C, "b/gr.c": GR_C}
+    bef = ["cd /b && cc -O -s -o /tmp/ldn ld.c >/tmp/ld.log 2>&1", "cc -O -c g.c >/tmp/cc.log 2>&1",
+           "/tmp/ldn -u _etext %s -i -o /tmp/g811 g.o -lc" % OV.LINK, "cc -s -o /tmp/gr gr.c >/tmp/gr.log 2>&1"]
+    d = tmp_path_factory.mktemp("gross")
+    erg = uebersetzen(str(d / "bau"), dateien, bef, ["g811", "gr"], frist=20_000_000_000)
+    for n in ("g811", "gr"):
+        assert erg[n] is not None, n
+        (d / n).write_bytes(erg[n])
+    return tuple((n, str(d / n)) for n in ("g811", "gr"))
+
+
+# 1 MB: 227 pages, floor 28, the other processes about 22.  The three texts are more than half of memory, so the floor gives
+# way.  176 pages: grown to 60 KB of data the program fits beside an empty cache, not beside the floor.  192 pages stay
+# below 227 - 28, 210 pages do not.
+GROSS = ["./kc fill 1 608 2", "./gr 176 g", "./kc fill 1 608 2", "./gr 192", "./kc fill 1 608 2", "./gr 210"]
+
+
+def _gross_pruefen(aus):
+    for k, seiten in ((1, 176), (3, 192), (5, 210)):
+        assert _zustand(aus[k - 1], "filled")["pages"] > 100, aus[k - 1]
+        assert _zustand(aus[k], "now")["pages"] >= 28, aus[k]                 # the region holds its floor or more
+        assert "gross %d left 0 status 7 signal 0" % seiten in aus[k], aus[k]    # loaded and run, neither ENOMEM nor stuck
+
+
+@gast
+def test_gast_gross(gast_c7, gross):
+    aus, log = gast_c7(GROSS, programme=gross)
+    _gross_pruefen(aus)
+    assert "panic" not in log
+
+
+@gast
+def test_gast_gross_gegenprobe(gast_c7, gross):
+    """control: a floor that never gives way (not to a large text, not to a full swap, not to a stuck sched())"""
+    with pytest.raises(AssertionError):
+        _gross_pruefen(gast_c7(GROSS, var="kcfirm", programme=gross)[0])
+
+
+# ---------------------------------------------------------------------------------- swap full and memory full (plan 71 C7b)
+
+# ./vs g|s|f: children of 24 KB wait in read(), one after the other, until the first is on the swap device.  Then, through
+# /dev/kmem, the free piece of swapmap and the free core are taken away: swap and memory are full, only the cache is left
+# (at its floor).  One step follows that needs more of it than the floor leaves: growth of a child in core (g), the child
+# that is out has to come in (s), fork (f: 40 blocks of swap stay free, enough for the copy of the small parent).  w: growth
+# with nobody on the swap device (the spawning stops at the floor): sched() is never stuck, only the swap rule can help.
+VS_C = r"""/* plan 71 C7b: helper of test_plus_c7.py, swap and memory full */
+#include <stdio.h>
+long lseek();
+char *sbrk();
+
+#define	NK	40
+#define	HALB	24576	/* bytes */
+#define	MEHR	16384	/* bytes of the growth in g */
+
+struct pr {
+	char p_stat, p_flag, p_pri, p_time, p_cpu, p_nice;
+	int p_sig, p_uid, p_pgrp, p_pid, p_ppid;
+	unsigned p_addr, p_size;
+};
+struct mp { unsigned s, a; };
+int ex[15];		/* export table: [3] nproc, [9] size of a proc entry, [10] coremap, [14] the cache */
+int fk, n, kind[NK];
+int fd[2], tor[2];	/* tor: the children wait in read(), nobody writes; pause() sleeps on &u, which all processes share */
+int heraus, wachs;
+
+kr(a, b, l)
+unsigned a;
+char *b;
+{
+	lseek(fk, (long)a, 0);
+	read(fk, b, l);
+}
+
+kw(a, b, l)
+unsigned a;
+char *b;
+{
+	lseek(fk, (long)a, 0);
+	write(fk, b, l);
+}
+
+/* pages of the cache */
+seiten()
+{
+	int k[2];
+
+	kr((unsigned)ex[14], (char *)k, 4);
+	return (k[1]);
+}
+
+/* the first child that is out (p_stat set, SLOAD clear) -> its number, -1: none; *zahl: how many are */
+draussen(zahl)
+int *zahl;
+{
+	struct pr q;
+	unsigned w, tab;
+	int i, j, erster;
+
+	kr(0x23C, (char *)&w, 2);
+	kr(w + 2, (char *)&tab, 2);
+	erster = -1;
+	*zahl = 0;
+	for (i = 0; i < ex[3]; i++) {
+		kr(tab + i * ex[9], (char *)&q, sizeof q);
+		if (q.p_stat == 0 || q.p_stat == 5 || (q.p_flag & 1))
+			continue;
+		for (j = 0; j <= n && j < NK; j++)
+			if (kind[j] == q.p_pid) {
+				(*zahl)++;
+				if (erster < 0)
+					erster = j;
+			}
+	}
+	return (erster);
+}
+
+/* free clicks of coremap */
+unsigned
+frei()
+{
+	struct mp m[181];
+	unsigned s;
+	int i;
+
+	kr((unsigned)ex[10], (char *)m, sizeof m);
+	s = 0;
+	for (i = 0; i < 180 && m[i].s; i++)
+		s += m[i].s;
+	return (s);
+}
+
+/* free clicks, the largest free piece and the size of the child that is out */
+aus_info(e)
+{
+	struct mp m[181];
+	struct pr q;
+	unsigned w, tab, s, g, a;
+	int i;
+
+	kr((unsigned)ex[10], (char *)m, sizeof m);
+	s = g = 0;
+	for (i = 0; i < 180 && m[i].s; i++) {
+		s += m[i].s;
+		if (m[i].s > g)
+			g = m[i].s;
+	}
+	kr(0x23C, (char *)&w, 2);
+	kr(w + 2, (char *)&tab, 2);
+	a = 0;
+	for (i = 0; e >= 0 && i < ex[3]; i++) {
+		kr(tab + i * ex[9], (char *)&q, sizeof q);
+		if (q.p_stat && q.p_pid == kind[e])
+			a = q.p_size;
+	}
+	printf("vs free %u largest %u out size %u\n", s, g, a);
+}
+
+/* wait until nobody is on the way: no process out that wants to run, none being swapped out */
+ruhig()
+{
+	struct pr q;
+	unsigned w, tab;
+	int i, k, los;
+
+	for (k = 0; k < 40; k++) {
+		kr(0x23C, (char *)&w, 2);
+		kr(w + 2, (char *)&tab, 2);
+		los = 0;
+		for (i = 1; i < ex[3]; i++) {
+			kr(tab + i * ex[9], (char *)&q, sizeof q);
+			if (q.p_stat && q.p_stat != 5 && (q.p_flag & 1) == 0 && (q.p_stat == 3 || (q.p_flag & 4)))
+				los = 1;
+		}
+		if (los == 0)
+			return;
+		sleep(1);
+	}
+	printf("vs not quiet\n");
+}
+
+hsig()
+{
+	heraus = 1;
+}
+
+wsig()
+{
+	wachs = 1;
+}
+
+melde(c)
+char c;
+{
+	write(fd[1], &c, 1);
+}
+
+arbeit()
+{
+	register int *p, *q;
+	register unsigned i;
+	int pid;
+	char c;
+
+	signal(1, hsig);
+	signal(15, wsig);
+	pid = getpid();
+	p = (int *)sbrk(HALB);
+	if ((int)p == -1) {
+		melde('F');
+		exit(8);
+	}
+	for (i = 0; i < HALB / 2; i++)
+		p[i] = pid + i;
+	melde('k');
+	for (;;) {
+		while (heraus == 0 && wachs == 0)
+			read(tor[0], &c, 1);
+		if (wachs) {
+			wachs = 0;
+			q = (int *)sbrk(MEHR);
+			if ((int)q == -1)
+				melde('n');
+			else {
+				for (i = 0; i < MEHR / 2; i++)
+					q[i] = i;
+				melde('j');
+			}
+			continue;
+		}
+		for (i = 0; i < HALB / 2; i++)
+			if (p[i] != pid + i)
+				exit(1);
+		exit(0);
+	}
+}
+
+/* wait for child pid -> its status word; the others that die on the way are reported */
+warte(pid)
+{
+	int p, st;
+
+	while ((p = wait(&st)) != pid && p != -1)
+		printf("vs early %d status %d signal %d\n", p, st >> 8, st & 0177);
+	return (p == -1 ? -1 : st);
+}
+
+main(argc, argv)
+char **argv;
+{
+	int i, pid, aus, erster, st, gut, was;
+	unsigned w, tab, smap;
+	struct mp alt[8], voll[8];
+	int j;
+	char c;
+
+	was = argv[1][0];
+	fk = open("/dev/kmem", 2);
+	kr(0x23C, (char *)&w, 2);
+	kr(w + 2 + 22 * 2, (char *)&tab, 2);
+	kr(tab, (char *)ex, sizeof ex);
+	smap = ex[10] + 181 * 4;		/* swapmap lies behind coremap (CMAPSIZ 180) */
+	pipe(fd);
+	pipe(tor);
+	aus = 0;
+	erster = -1;
+	for (n = 0; n < NK && aus == 0 && !(was == 'w' && seiten() <= 29); n++) {
+		if ((pid = fork()) == 0)
+			arbeit();
+		if (pid < 0)
+			break;
+		kind[n] = pid;
+		read(fd[0], &c, 1);
+		if (c != 'k')
+			break;
+		sleep(1);
+		erster = draussen(&aus);
+	}
+	sleep(3);
+	n--;
+	erster = draussen(&aus);
+	n++;
+	kr(smap, (char *)alt, sizeof alt);
+	for (j = 0, i = 0; i < 8; i++) {	/* j: the largest free piece of swap */
+		if (alt[i].s == 0)
+			break;
+		if (alt[i].s > alt[j].s)
+			j = i;
+	}
+	printf("vs children %d out %d pages %d swap holes %d largest %u at %u\n", n, aus, seiten(), i, alt[j].s, alt[j].a);
+	ruhig();
+	erster = draussen(&aus);	/* a child that is out and sleeps */
+	printf("vs quiet out %d child %d pages %d\n", aus, erster, seiten());
+	aus_info(erster);
+	fflush(stdout);
+	if ((was == 'w' ? aus != 0 : aus == 0) || i == 8 || alt[j].s > 244 || (was == 'f' && alt[j].s < 40)) {
+		printf("vs setup wrong\n");
+		exit(1);
+	}
+	for (i = 0; i < 8; i++)
+		voll[i].s = voll[i].a = 0;
+	if (was == 'f') {
+		voll[0].s = 40;
+		voll[0].a = alt[j].a;
+	}
+	kw(smap, (char *)voll, sizeof voll);
+	voll[0].s = voll[0].a = 0;		/* and the free core: lost until the next boot */
+	kw((unsigned)ex[10], (char *)voll, 4);
+	if (was == 'g' || was == 'w') {	/* a child in core grows by 16 KB */
+		i = erster == n - 1 ? n - 2 : n - 1;
+		kill(kind[i], 15);
+		c = '?';
+		read(fd[0], &c, 1);
+		printf("vs grow %c pages %d\n", c, seiten());
+	} else if (was == 's') {		/* the child that is out has to come in */
+		kill(kind[erster], 1);
+		st = warte(kind[erster]);
+		printf("vs in status %d signal %d pages %d\n", st >> 8, st & 0177, seiten());
+		kind[erster] = 0;
+	} else {
+		if ((pid = fork()) == 0)
+			exit(5);
+		st = pid < 0 ? -1 : warte(pid);
+		printf("vs fork %d status %d pages %d\n", pid > 0, st >> 8, seiten());
+	}
+	kw(smap, (char *)alt, sizeof alt);
+	fflush(stdout);
+	gut = 0;
+	for (i = 0; i < n; i++)
+		if (kind[i]) {
+			kill(kind[i], 1);
+			if (warte(kind[i]) == 0)
+				gut++;
+		}
+	printf("vs good %d\n", gut);
+}
+"""
+
+
+@pytest.fixture(scope="module")
+def voll(tmp_path_factory):
+    """the program ./vs -> `programme` of the guest run"""
+    from kernbau import uebersetzen
+    d = tmp_path_factory.mktemp("voll")
+    erg = uebersetzen(str(d / "bau"), {"b/vs.c": VS_C}, ["cd /b && cc -s -o /tmp/vs vs.c >/tmp/vs.log 2>&1"], ["vs"],
+                      frist=20_000_000_000)
+    assert erg["vs"] is not None
+    (d / "vs").write_bytes(erg["vs"])
+    return (("vs", str(d / "vs")),)
+
+
+VOLL = {"g": r"vs grow j ", "w": r"vs grow j ", "s": r"vs in status 0 signal 0 ", "f": r"vs fork 1 status 5 "}
+
+
+def _voll_pruefen(aus, was):
+    t = aus[1]
+    m = re.search(r"vs children (\d+) out (\d+) pages (\d+) ", t)
+    assert m, t
+    kinder, draussen, seiten = map(int, m.groups())
+    assert seiten >= 1 and "vs setup" not in t and "not quiet" not in t, t                  # memory and swap full
+    assert re.search(r"vs quiet out 0 " if was == "w" else r"vs quiet out [1-3] child \d+ ", t) and (draussen == 0) == (was == "w"), t                    # memory full, an image on the swap
+    assert re.search(VOLL[was], t), t                                                   # the step worked
+    assert "vs early" not in t and "vs good %d\n" % (kinder - (was == "s")) in t, t      # nobody killed, the memory intact
+
+
+def _voll_lauf(gast_c7, voll, was, var=None):
+    aus, log = gast_c7(["./kc fill 1 400 2", "./vs " + was], programme=voll, var=var)
+    assert "panic" not in log and "out of swap" not in log
+    _voll_pruefen(aus, was)
+
+
+@gast
+@pytest.mark.parametrize("was", sorted(VOLL))
+def test_gast_voll(gast_c7, voll, was):
+    _voll_lauf(gast_c7, voll, was)
+
+
+@gast
+@pytest.mark.parametrize("var,was", [("kcswfr", "w"), ("kcbare", "g"), ("kcbare", "s")])
+def test_gast_voll_gegenprobe(gast_c7, voll, var, was):
+    """controls: the floor holds with swap full (kcswfr, w); and sched() does not lift it either (kcbare)"""
+    with pytest.raises(AssertionError):
+        _voll_lauf(gast_c7, voll, was, var=var)
+
+
+@gast
+def test_gast_voll_sched(gast_c7, voll):
+    """sched() alone brings the child in: without the swap rule of kcfloor() it lifts the floor itself"""
+    _voll_lauf(gast_c7, voll, "s", var="kcswfr")
 
 
 def _verfall_pruefen(aus):
@@ -1058,7 +1635,8 @@ def test_gast_misch(gast_c7):
 
 @gast
 @pytest.mark.parametrize("var,befehle,pruefen", [("kcshrk", DRUCK, _druck_pruefen), ("kcsplit", ["./kc verfall"], _verfall_pruefen),
-                                                 ("kcrule", ["./kc quote"], _quote_pruefen), ("kcnoclr", DRUCK, _druck_pruefen)])
+                                                 ("kcrule", ["./kc quote"], _quote_pruefen), ("kcnoclr", DRUCK, _druck_pruefen),
+                                                 ("kcmin", DRUCK, _druck_pruefen), ("kclost", DRUCK, _druck_pruefen)])
 def test_gast_gegenprobe(var, befehle, pruefen, gast_c7):
     """every measure is needed: the kernel without it fails"""
     with pytest.raises(AssertionError):

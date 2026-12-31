@@ -950,3 +950,64 @@ mit einem bestimmten Kernel: `kregress_last.py erg --kernel DATEI --arbeit DIR` 
 | Stufe 2 mit 4 MB | - | `umem`, `sleep`, `ptrace` nur mit `hochmem` gleich, `b6` (Uhrzeit) einige Sekunden spaeter, sonst gleich |
 
 Emulator (Zweig `plan71-em4mb`): Regression 5 251 Faelle gruen (ein Fall nach Zeitablauf unter Last wiederholt), Diskettentests 101 gruen; P8000/WEGA, Formatmatrix und Windows-Bau nicht gelaufen.
+
+## Startsystem aus einem festen Stand der Workbench (2026-12-30)
+
+`cpa_system.py` baut CP/A aus dem Commit `WB_STAND` der CPA_Workbench (`git archive`), nicht mehr aus deren Arbeitsbaum.  Ein Umbau dort hatte waehrend einer Stufe 3 alle spaeter gestarteten
+Sitzungen beendet ("@OS.COM differs").  `CPA_WORKBENCH` nimmt weiterhin den genannten Baum, wie er ist.
+
+## `phys`: hoechstens 16 Lastprozesse (2026-12-30)
+
+Mit 4 MB blieben alle 40 Lastprozesse im Speicher und ueberlasteten den Prozessor; der Pruefprozess verhungerte (`fehler.md` §4).  Ob `phys` durchlief, hing vom zeitlichen Ablauf ab.
+Mit `MAXHOG` 16 *gemessen*: `plus-m15-em1024` auf 4 MB 325 Mio. Takte, auf 1 MB unveraendert 697 Mio. (dort forderte der Test nie mehr als 16), `plus-p10` ohne Abweichung.
+
+## `fair`: rechnende Prozesse kommen alle dran (Plan 71 S1, 2026-12-31, *gemessen*)
+
+Stufe 1, eigene Sitzung, nur plus-Kernel.  8 Prozesse rechnen 45 s lang; keiner darf weniger als ein Viertel des Durchschnitts schaffen (Runden je Prozess in `fair_i`).
+
+| Kernel | Runden je Prozess | Ergebnis |
+|---|---|---|
+| `plus-m15-em1024` | 189 151 **18** 264 264 264 264 264 | rot |
+| `plus-m16-em1024` (`41f9e3e8...`) | 189 189 189 206 226 226 226 226 | gruen |
+| `plus-p10` | 188 244 293 263 239 236 230 222 | gruen |
+| `plus-p11` (`e5a5198e...`) | 181 260 287 257 250 251 215 212 | gruen |
+
+**Grenze:** fuer den EM256-Kernel gibt es keinen Test, der ohne die Aenderung rot ist.  *Vermutung:* dort sind zu wenige Prozesse zugleich im Speicher, und das Auslagern mischt die Reihenfolge.  Mehr Prozesse gehen nicht:
+bei 10 scheiterte auf beiden EM256-Kerneln ein `fork`.
+Grund ist der Swap, nicht `NPROC` 30: der EM256-Kernel haelt 4 Prozesse im Speicher (`NSLOT`), alle weiteren liegen im Swap, auf der Diskettenwurzel (Typ 1) 244 Bloecke.  *Gemessen* mit einem kleineren Programm:
+12 Kinder, das 13. `fork` liefert `ENOMEM`; ob die Kinder schlafen oder rechnen, aendert nichts.  Mit der Wurzel auf der Festplatte sind es 2048 Swapbloecke (`rk.c`, `swapcfg`), *gemessen* 25 Kinder, dann `EAGAIN`: mit den 5 anderen
+Prozessen ist die Tabelle (`NPROC` 30) voll.
+
+## Startsystem aus der Ablage (2026-12-31)
+
+Jede Gastsitzung baute CP/A neu; auf einem ueberlasteten Rechner brach das an der 120-s-Grenze des Workbench-Baus ab.  `cpa_system.os_com()` nimmt jetzt `work/cpaablage/<sha1>`, nur mit der festgeschriebenen Groesse und
+SHA-1; `cpa_system.py pruefen`/`bauen` bauen immer neu, ebenso ein gesetztes `CPA_WORKBENCH` und `MUTOS_ABLAGE=0`.  Grenze je Baubefehl jetzt 900 s.
+
+## Abnahme von `plus-p11` und `plus-m16-em1024` (Plan 71 S1, 2026-12-31, *gemessen*)
+
+Gilt auch fuer C7b, D und E: der EM1024-Kernel enthaelt sie, seine Vorgaenger `plus-m14` und `plus-m15` wurden nicht ausgeliefert.
+
+| Pruefung | `plus-p11` (EM256, `e5a5198e...`) | `plus-m16-em1024` (`41f9e3e8...`) |
+|---|---|---|
+| Stufe 3, Kandidat | 111 Tests gleich | 111 Tests gleich |
+| `pad2` `pad16` `pad64` `pad256` | je 44 Tests, 0 Abweichungen | je 44 Tests, 0 Abweichungen |
+| Kontrolle `f8lage` | rot (`la_swap`, 3 Tests) | rot (17 Tests) |
+| Host-Bau, Selbstbau, Diskettenbau | bytegleich | bytegleich |
+| 4 MB: `s1`, `fair`, `mm`; `um` und `mm` mit `hochmem` | - | mit `hochmem` alles gleich; ohne: `sleep`, `ptrace` (zu wenig Speicherdruck) und `b6` (Uhrzeit), wie bei `plus-m13`.  Ganze Stufe 2 mit 4 MB: zuletzt `plus-m15` |
+| Start vom Plattenabbild `wurzel_start_2026-12-31_m16.img.gz` | Anmeldung, `cc`, 25 Kinder, Dateisystem fehlerfrei | ebenso mit 1 MB, 40 Kinder |
+| Jobsteuerung `test_plus_d_jobs.py`, `test_plus_jobs_csh.py` | - | 24 und 15 gruen |
+| `test_plus_em1024.py`, `_m0`, `_4m`; `test_plus_m4c.py` | - | 24 gruen; 15 gruen, 1 erwarteter Fehlschlag |
+| `test_plus_em1024_last.py`, `_auslieferung.py` | - | 12 gruen (zwei nach Berichtigung der freien Seiten: der Kerneltext braucht seit `plus-m14` 13 Seiten) |
+
+## Sitzungen von der Festplatte (Plan 71 T1, 2026-12-31)
+
+`s1 um fair mm mem exec fp fpa la` starten mit Wurzel, Swap (Einheit 4), `/usr` (5) und `/tmp` (6) auf der GIDE-Platte (`tools/plus/kregress_platte.py`).  Die Einheiten sind blockgenaue Kopien der Disketten, die die
+Diskettensitzung benutzt; `/mnt` bleibt Diskette (auch verlegt nur 147 statt 151 s bei `s1`).  Auf Diskette bleiben `g2 sw t2 t3 sw3` und die neue Sitzung `bt` (`boot`, `bootmsg`): sie pruefen die Diskette selbst.
+`--medium diskette` stellt alle Sitzungen um; der Originalkernel laeuft immer von Diskette.
+
+* **Sollwerte** werden von Diskette aufgezeichnet.  `platte_angleichen` gleicht nur an, was am Medium liegt: Uhrzeiten (`b5 b6 b9`), CPU-Spalte von `ps` (`b10`), Geraetenummern und Reihenfolge der Inodetabelle (`pi`),
+  Swapbereich (`la_swap`).
+* **Fristen** der Platte: `tests/kregress/fristen-platte.json` (`kregress.py fristen ORDNER --schreiben` trennt nach `medium` in `job.json`).
+
+*Gemessen* mit `plus-p11`, Mio. Maschinentakte Diskette -> Platte: `s1` 4567 -> 1670, `la` 4534 -> 1317, `mm` 2281 -> 1125, `exec` 1285 -> 490, `um` 832 -> 453, `fair` 680 -> 512, `fp` 816 -> 702, `mem` 460 -> 388.
+Von der Platte 0 Abweichungen: `plus-p11` und `plus-m16-em1024` in allen neun Sitzungen und `bt`; 4 MB `s1 fair bt`.  Weiter rot: `bmap`, `pipew`, `kill`, `f8lage` (beide Kernel) und `plus-m15-em1024` in `fair`.

@@ -71,6 +71,22 @@ caddr_t chan;
 	rp->p_link = slpque[h];
 	slpque[h] = rp;
 	if(pri > PZERO) {
+#ifdef EM1024
+		/*
+		 * plan 69: issig() may stop the process, so it leaves the sleep queue first; without a signal to act on
+		 * it returns early (callers check the reason for sleeping)
+		 */
+		if(jpend(rp)) {
+			rp->p_wchan = 0;
+			rp->p_stat = SRUN;
+			slpque[h] = rp->p_link;
+			spl0();
+			if(issig())
+				goto psig;
+			splx(s);
+			return;
+		}
+#else
 		if(issig()) {
 			rp->p_wchan = 0;
 			rp->p_stat = SRUN;
@@ -78,6 +94,7 @@ caddr_t chan;
 			spl0();
 			goto psig;
 		}
+#endif
 		spl0();
 		if(runin != 0) {
 			runin = 0;
@@ -418,6 +435,8 @@ loop:
 			xswap(p, 1, a);
 			goto loop;
 		}
+		if (kclift())		/* plan 71 C7b: the disk cache gives up its floor first (rk.c) */
+			goto loop;
 		if (maxsize >= 0)
 			swfull();
 #else
@@ -427,6 +446,8 @@ loop:
 #endif
 	}
 #ifdef EM1024
+	if ((fest && maxsize < 0 || p == NULL) && kclift())	/* plan 71 C7b: no victim at all */
+		goto loop;
 	if (fest && maxsize < 0)	/* M4c: no sleeper fits */
 		swfull();
 #endif
@@ -604,7 +625,13 @@ loop:
 	 */
 	for(p=runq; p!=NULL; p=p->p_link) {
 		if((p->p_stat==SRUN) && (p->p_flag&SLOAD)) {
+#ifdef PLUSCFG
+			/* plan 71 S1: of equal ones the last, i.e. the one that waits longest (setrq() puts a process at the
+			 * front); V7 took the first, and under load the ones at the back never ran */
+			if(p->p_pri <= n) {
+#else
 			if(p->p_pri < n) {
+#endif
 				pp = p;
 				pq = q;
 				n = p->p_pri;
@@ -689,6 +716,18 @@ retry:
 	rpp->p_ppid = rip->p_pid;
 	rpp->p_time = 0;
 	rpp->p_cpu = 0;
+#ifdef EM1024
+	{	/* plan 69: nothing pending; catching SIGCHLD and the mask are inherited */
+		register struct pjob *q;
+
+		q = pjof(rpp);
+		q->pj_sig = 0;
+		q->pj_stop = 0;
+		q->pj_flag = pjof(rip)->pj_flag & (PJCHLD|PJJOB);
+		q->pj_mask = pjof(rip)->pj_mask;
+		q->pj_mask2 = pjof(rip)->pj_mask2;
+	}
+#endif
 
 	/*
 	 * make duplicate entries

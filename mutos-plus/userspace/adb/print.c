@@ -96,6 +96,14 @@ STRING		signals[] {
 		"broken pipe",
 		"alarm call",
 		"terminated",
+		"signal 16",
+		/* mutos-plus (plan 69 J4): job control of the EM1024 kernel */
+		"stop",
+		"tty stop",
+		"continued",
+		"child status",
+		"tty input",
+		"tty output",
 };
 
 

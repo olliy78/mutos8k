@@ -32,6 +32,7 @@
 #include "mbx.h"
 #ifdef EM1024
 #include "map.h"
+#include "text.h"
 #endif
 
 struct rkt {
@@ -356,10 +357,13 @@ caddr_t addr;
  * Plan 71 C5/C7: a second cache below the V7 buffer cache, in pages of the extended memory (write through).  Only the
  * buffers of the pool go through it; swap and raw I/O do not.
  *
- * The region (C7) is what the processes do not need: one piece at the top of memory, kc_low .. kc_top, only its lower end
- * moves, so coremap stays whole (processes are placed first fit from below).  It grows by a page at a time, on demand, when
- * the memory below it is free, and gives pages back at once when malloc()/mallocat() of coremap would fail without them
- * (kcroom(), kcat()); write through, so nothing has to be written then.  It may shrink to nothing.
+ * The region (C7) is what the processes do not need, but not less than KCMIN pages once it has them (C7b): one
+ * piece at the top of memory, kc_low .. kc_top, only its lower end moves, so coremap stays whole (processes are
+ * placed first fit from below).  It grows by a page at a time, on demand, when the memory below it is free, and
+ * gives pages back at once when malloc()/mallocat() of coremap would fail without them (kcroom(), kcat()); write
+ * through, so nothing has to be written then.  They never take it below KCMIN pages (C7b): measured on 1 MB with 12
+ * cc, an empty cache costs more (reads) than the processes swapped out for those pages.  The floor holds only while
+ * processes can go to swap instead (kcfloor()).
  * Layout: groups from the top downwards, one directory page and 64 data pages behind it (below it); one data page is one
  * set of 8 blocks, the directory has 64 B per set: 8 words block number, 8 words key (0 = empty, else 8000h | unit << 12 |
  * generation of the unit), 1 word round robin.
@@ -375,6 +379,8 @@ caddr_t addr;
  * for the root unit; raw writes drop their blocks.  Switched off (kc_on = 0) nothing is found or stored, and the region goes
  * back to coremap with the next request of a disk.
  */
+extern int maxmem;
+
 #define	KCWAY	8
 #define	KCGEN	0x0FFF
 #define	KCKEY(u)	(0x8000 | ((u) << 12) | kccf.kc_gen[u])
@@ -400,6 +406,7 @@ unsigned kcdc = 0, kcdo = 0, kcdp = 0, kcsno = 0;	/* kcset(): directory click an
 int	kcndir = 0;		/* directory pages */
 int	kchd = 0;		/* units that are hard disks */
 int	kcwant = 0;		/* a set was full: grow */
+char	kclifted = 0;		/* sched() is stuck: no floor until every process is in core again (C7b) */
 long	kctime = 0;		/* when pages were given back */
 int	kclook[2] = { 0, 0 }, kchits[2] = { 0, 0 };	/* sample of floppy and hard disk */
 
@@ -755,17 +762,84 @@ kchole()
 	return (0);
 }
 
+/*
+ * -> pages the processes do not take away.  The cache must never be the reason that a process cannot run, grow, fork or
+ * be started, so the floor KCMIN holds only while processes can go to swap instead.  None
+ * - after sched() was stuck (kclift()), until every process is in core again;
+ * - when no free piece of swap takes the largest loaded image with its text copy (expand, exec, fork would then wait and
+ *   fail, or a victim could not leave);
+ * - while the texts in use take more than half of memory: such a text often cannot go to swap (measured: 192 and 210 of
+ *   227 pages on 1 MB).
+ */
+kcfloor()
+{
+	register struct text *xp;
+	register struct proc *p;
+	register struct map *bp;
+	register unsigned n, sum;
+
+	if (kclifted) {
+		for (p = &proc[1]; p <= MAX_PROC; p++)
+			if (p->p_stat && p->p_stat != SZOMB && (p->p_flag & SLOAD) == 0)
+				return (0);
+		kclifted = 0;
+	}
+#ifndef KREGV_SW
+	sum = 0;		/* blocks of the largest image */
+	for (p = &proc[1]; p <= MAX_PROC; p++) {
+		if (p->p_stat == 0 || p->p_stat == SZOMB || (p->p_flag & (SLOAD|SSYS)) != SLOAD)
+			continue;
+		n = ctod(p->p_size);
+		if ((xp = p->p_textp) && xp->x_daddr == 0)
+			n += ctod(xp->x_size);
+		if (n > sum)
+			sum = n;
+	}
+	if (sum) {
+		for (bp = swapmap; bp->m_size; bp++)
+			if ((unsigned)bp->m_size >= sum)
+				break;
+		if (bp->m_size == 0)
+			return (0);
+	}
+#endif		/* control kcswfr: the floor holds also when swap is full */
+	sum = 0;
+#ifndef KREGV_FL
+	for (xp = &text[0]; xp < &text[NTEXT]; xp++)
+		if (xp->x_count)
+			if ((sum += xp->x_size) > (unsigned)maxmem >> 1)
+				return (0);
+#endif		/* control kcfirm: the floor never gives way to a large text */
+	return (KCMIN);
+}
+
+/*
+ * sched() finds no core for a process that is out, and no victim or no swap for it: the floor goes before swfull() kills.
+ * -> 1: it was still up, try again
+ */
+kclift()
+{
+#ifndef KREGV_LF
+	if (kclifted == 0 && kccf.kc_npage) {
+		kclifted = 1;
+		return (1);
+	}
+#endif		/* control kcnolift: sched() never lifts the floor */
+	return (0);
+}
+
 /* malloc(coremap, size) found nothing: with the region there is room -> pages given back, 1: try again */
 kcroom(size)
 unsigned size;
 {
 	register unsigned f;
+	register n;
 
 #ifndef KREGV_NS
-	if (kccf.kc_npage == 0)
+	if (kccf.kc_npage == 0 || (n = kccf.kc_npage - kcfloor()) <= 0)
 		return (0);
 	f = kchole();
-	if (size <= f || size > f + kccf.kc_npage * PGCL)
+	if (size <= f || size > f + n * PGCL)
 		return (0);
 	kcshrink((int)((size - f + PGCL - 1) / PGCL));
 	return (1);
@@ -779,14 +853,17 @@ kcat(a, size)
 unsigned a, size;
 {
 	register unsigned e;
+	register n;
 
 	e = a + size;
 	if (e <= kccf.kc_low || a > kccf.kc_low || e > kccf.kc_top)
 		return;
 	if (a < kccf.kc_low && kccf.kc_low - a > kchole())
 		return;
+	n = (e - kccf.kc_low + PGCL - 1) / PGCL;
 #ifndef KREGV_NS
-	kcshrink((int)((e - kccf.kc_low + PGCL - 1) / PGCL));
+	if (n <= kccf.kc_npage - kcfloor())
+		kcshrink(n);
 #endif
 }
 

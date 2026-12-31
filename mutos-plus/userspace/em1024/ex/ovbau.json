@@ -40,7 +40,8 @@
   "ex_io"
  ],
  "defs": [
-  "-DFASTTAG"
+  "-DFASTTAG",
+  "-DJOBCTL"
  ],
  "libs": [
   "termlib"

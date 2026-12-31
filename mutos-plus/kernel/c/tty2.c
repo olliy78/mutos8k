@@ -145,6 +145,10 @@ register struct tty *tp;
 	tp->t_kill = CKILL;
 	tp->t_width = 0;
 	tp->t_length = 0;
+#ifdef EM1024
+	tp->t_suspc = CBRK;	/* plan 69: off until a shell with job control sets it (^Z is CEOT) */
+	tp->t_lmode = 0;
+#endif
 }
 
 /*
@@ -220,7 +224,59 @@ caddr_t addr;
 		short	ioc_flags;
 	};
 
+#ifdef EM1024
+	/* plan 69 J2: a background job is stopped before it changes the terminal (2.11BSD ttioctl) */
+	if(com == TIOCSETD || com == TIOCFLUSH || com == TIOCSETP || com == TIOCSETN || com == TIOCSETA || com == TIOCSETC
+	    || com == TIOCSLTC || com == TIOCLBIS || com == TIOCLBIC || com == TIOCLSET || com == TIOCSPGRP)
+		while(jttou(tp));
+#endif
 	switch(com){
+#ifdef EM1024
+	case TIOCGPGRP:
+		t = tp->t_pgrp;
+		if(copyout((caddr_t)&t, addr, sizeof(t)))
+			u.u_error = EFAULT;
+		break;
+	case TIOCSPGRP:
+		/* plan 69 (2.11BSD): only on the own controlling terminal, not the group of another user */
+		if(u.u_uid && u.u_ttyp != tp){
+			u.u_error = EPERM;
+			break;
+		}
+		if(copyin(addr, (caddr_t)&t, sizeof(t))){
+			u.u_error = EFAULT;
+			break;
+		}
+		if(jalien(t))
+			u.u_error = EPERM;
+		else
+			tp->t_pgrp = t;
+		break;
+	case TIOCGLTC:
+	case TIOCSLTC:
+		jltc(com, tp, addr);
+		break;
+	case TIOCLGET:
+		t = tp->t_lmode;
+		if(copyout((caddr_t)&t, addr, sizeof(t)))
+			u.u_error = EFAULT;
+		break;
+	case TIOCLSET:
+	case TIOCLBIS:
+	case TIOCLBIC:
+		if(copyin(addr, (caddr_t)&t, sizeof(t))){
+			u.u_error = EFAULT;
+			break;
+		}
+		t &= LTOSTOP;
+		if(com == TIOCLSET)
+			tp->t_lmode = t;
+		else if(com == TIOCLBIS)
+			tp->t_lmode |= t;
+		else
+			tp->t_lmode &= ~t;
+		break;
+#endif
 	/*
 	 * get discipline number
 	 */
@@ -347,6 +403,30 @@ caddr_t addr;
 	return(1);
 }
 
+#ifdef EM1024
+/* plan 69 J2: get or set the job control characters; 4.3BSD struct ltchars, only t_suspc (the first) is kept */
+jltc(com, tp, addr)
+register struct tty *tp;
+caddr_t addr;
+{
+	char l[6];
+	register i;
+
+	if(com == TIOCSLTC){
+		if(copyin(addr, l, sizeof(l)))
+			u.u_error = EFAULT;
+		else
+			tp->t_suspc = l[0];
+		return;
+	}
+	for(i = 1; i < sizeof(l); i++)
+		l[i] = CBRK;
+	l[0] = tp->t_suspc;
+	if(copyout(l, addr, sizeof(l)))
+		u.u_error = EFAULT;
+}
+#endif
+
 /*
  * Wait for output to drain, then flush input waiting.
  */
@@ -452,7 +532,11 @@ register struct tty *tp;
 				tp->t_lnum = tp->t_length-1;
 			else
 				tp->t_lnum = 0;
+#ifdef EM1024
+			if(c != tun.t_quitc && c != tun.t_intrc && c != tp->t_suspc)
+#else
 			if(c != tun.t_quitc && c != tun.t_intrc)
+#endif
 				goto out3;
 		}
 		if(c == tun.t_quitc || c == tun.t_intrc){
@@ -463,6 +547,17 @@ register struct tty *tp;
 				ttstart(tp);
 			return;
 		}
+#ifdef EM1024
+		/* plan 69 J2: suspend, the typed ahead input is dropped (4.3BSD) */
+		if(c == tp->t_suspc){
+			while(getc(&tp->t_rawq) >= 0);
+			tp->t_delct = 0;
+			jsusp(tp->t_pgrp);
+			ttyecho('\n', tp);
+			ttstart(tp);
+			return;
+		}
+#endif
 		if(t_flags&CBREAK)
 			goto out0;
 		if(c == tp->t_erase){
@@ -744,6 +839,10 @@ register struct tty *tp;
 	}
 	if((c == tp->t_erase) || (c == tp->t_kill))
 		return(1);
+#ifdef EM1024
+	if(c == tp->t_suspc)
+		return(1);
+#endif
 	if((c == CRETYPE) || (c == CWORD) || ((c == CPAGE) && tp->t_length))
 		return(1);
 	return(0);
@@ -941,11 +1040,21 @@ register struct tty *tp;
 	if((tp->t_state&CARR_ON) == 0)
 		return(0);
 	spl5();
+#ifdef EM1024
+again:
+	if(jttin(tp)){		/* plan 69 J2: a background job is stopped before it reads */
+		spl0();
+		return(0);
+	}
+#endif
 	while(((tp->t_flags&(RAW|CBREAK)) == 0 && tp->t_delct == 0)
 	      || ((tp->t_flags&(RAW|CBREAK)) != 0 && tp->t_rawq.c_cc == 0)){
 		if((tp->t_state&CARR_ON) == 0)
 			return(tp->t_rawq.c_cc);
 		sleep((caddr_t)&tp->t_rawq, TTIPRI);
+#ifdef EM1024
+		goto again;
+#endif
 	}
 	spl0();
 	if(tp->t_flags&(RAW|CBREAK)){
@@ -988,6 +1097,9 @@ register struct tty *tp;
 	if((tp->t_state&CARR_ON) == 0)
 		return(NULL);
 	while(u.u_count){
+#ifdef EM1024
+		while((tp->t_lmode & LTOSTOP) && jttou(tp));
+#endif
 		spl5();
 		while(tp->t_outq.c_cc > TTHIWAT || (tp->t_xstate&XPAGE2)){
 			ttstart(tp);

@@ -117,7 +117,6 @@ Die Behebungen gelten fuer **alle** c2-Bauten auf `mutos-plus` (Bytegleichheit m
 * `times()` und `ftime()` melden `EFAULT` (nur EM1024, die EM256 hat keinen Speicherschutz) und liefern sonst 0.
 * Test: `tests/test_plus_libc_a1.py`.
 
-
 ## `c1`: Funktionsergebnis als Faktor und Dividend (Plan 71 A2, 2026-12-27)
 
 * Original: nach einem Aufruf wird nicht ins Operatorregister umgeladen; `f(x)*3`, `v*f(x)`, `f(x)%n`, `c /= f()`, `fi()*x` rechnen mit dem falschen Register.
@@ -193,7 +192,61 @@ Waechter: `tests/test_plus_cpa_m2.py`.  Offen: exportierte Datentraeger in `a512
 * E811-Programme liegen unter `/m1/bin` und `/m1/lib`; die Skripte `spell`, `lint` und `struct` zeigen dorthin.
 * `man` zeigt vorgesetzte Seiten mit `more`, einem eigenen Programm (V7 hat keinen Pager).
 
+## Compiler und libc (Plan 71 E3a, 2026-12-30)
+
+Quellen korrigiert, ausgeliefert erst mit dem Neubinden (E3b).  Tests mit Gegenproben: `tests/test_plus_e3a.py`.
+
+* `c1`: der Registerwunsch fuer ein Funktionsergebnis (`zf1`/`zf2`) wird bei jedem Aufruf verbraucht; im Original wirkte er in spaetere Aufrufe, das Ergebnis landete im falschen Register (`C1_NO_ZFFIX`).
+  Vor String-Labels nach `.comm` steht ein Abschnittsbuchstabe, sonst meldete `as` "syntax error" (`C1_NO_XSECTFIX`).  Codevergleich ueber 704 Module: kein geaenderter Code.
+* `c2`: F7, `backjmp` fasst keine Direktiven (`$CODE` nach Sprungtabellen) zusammen; F8, `dest()` verwirft Registereintraege anderer Groesse (vorher Endlosschleife).
+  `c2xkopt` neu gebaut, beide Kernel bytegleich.  9 grosse Module enden weiter mit "out of space" (das Original schafft 12 nicht).
+* libc: `sbrk(n)` ab 32 768 ist Wachstum, wenn ein Schrumpfen unter 0 ginge (aendert Plan 53 B2a: `sbrk(-0x7000)` unter 0 ist kein `ENOMEM` mehr).  `countbas` ist in `mcount.o` nur noch common, `cc -p` bindet wieder.
+* Das `nroff` der Originaldiskette traegt den `c1`-Fehler aus A2 einuebersetzt (`dilook`, `digram`); behoben mit E3b, naechster Abschnitt.
+
+## libc mit Jobsteuerung, `c2` F9, `nroff`, neu gebundene Programme (Plan 71 E3b, Plan 69 J5, 2026-12-30)
+
+* `libc.a`: `setpgrp getpgrp killpg sigblock sigsetmask sigpause sigstay sigvec wait3` (vorher `userspace/libjobs`), `signal()` bis 22; 1 bis 15 wie V7.
+  `signal.h` und `jobctl.h` werden aus `userspace/libc/include` ausgeliefert, `NSIG` bleibt 17.
+* `c2` F9: `alloc()` bricht mit "out of space" und Status 1 ab, wenn die Halde umlaeuft oder in den Stapel laeuft; vorher still gekuerzte Ausgabe mit
+  Status 0 (`-DC2_UNFIXED_F9` = alter Text).  Nicht in `c2xkopt` (dessen Symboltabelle ist an der Grenze des `as`).
+* `c2` F10: die Zeilen vor der ersten Funktion (`E`) enthalten nie Code und gehen direkt in die Ausgabe (`-DC2_UNFIXED_F10` = alter Text; nicht in
+  `c2xkopt`).  Vorher lagen sie als Knoten im Speicher: `as_y.c` und `as_tab.c` (Tabellen, ueber 2000 Zeilen) endeten mit "out of space", `cc` nahm den
+  unoptimierten Code.  Jetzt uebersetzt `cc -O` alle neun Module des Assemblers.  *Gemessen* an 65 Quellen: 59 mit unveraendertem Text, 3 neu moeglich (dazu `awkg`),
+  3 weiterhin zu gross (`awklx`, `bc`, `dc1`: dort reicht der Speicher auch mit F10 nicht; Meldung, `cc` nimmt den unoptimierten Code).
+* Jedes Plattenabbild mit den Programmen von MUTOS-plus traegt dieses `c2` (`bau_wurzel_platte.py`, `C2_AKTUELL`), auch das fuer den EM256 allein;
+  vorher lag dort das `c2` der MUTOS-Disketten.  Test: `test_plus_c2_as.py`.
+* EM1024: `/usr/lib/c2` ist flach (E807) statt E810.  *Gemessen:* als E810 fehlen 3,4 KB, `as/0` ergibt 354 statt 16898 Byte.  Preis: kein geteilter Text
+  (etwa 20 KB je weiterem gleichzeitigen Lauf).
+* `nroff`: Binaerpatch (`userspace/nroff/patch.py`), kein rekonstruierter Quelltext.  Das Original trennt falsch und endet auf dem EM1024 bei mehr als einem
+  Blatt mit SIGSEGV.  Auf der Platte und auf `v7erg6`.
+* Neu gebunden: 9 MUTOS-Programme (`neubind`), 18 Ergaenzungen und `fsck`, der E810-Satz, `csh`, `ex`.  Beide Kernel sind mit den neuen Werkzeugen bytegleich.
+* **Bekannte Grenzen:** Die neue Kette passt nicht mehr auf die Original-usr-Diskette (rund 2 KB fehlen, `bauangaben_v7erg5.yaml`); gearbeitet wird auf der Festplatte (Plan 71 §2).  `cc -O` meldet den Abbruch
+  des `c2`, nimmt den unoptimierten Code und endet mit Status 0 (wie bisher).
+* `test_plus_libm.py::test_groessen_ohne_gleitkomma` verglich mit einer Arbeits-libc aus Plan 63 und wurde durch jede andere libc-Aenderung rot.  Er vergleicht jetzt die
+  ausgelieferte `libc.a` mit derselben ohne die Gleitkommaglieder: das Programm ohne Gleitkomma ist bytegleich, eines mit Gleitkomma nicht (Gegenprobe).
+* Tests: `test_plus_e3b.py`, `test_plus_d_jobs.py`, `test_plus_jobs_csh.py`.
+
 ## Dynamischer Plattencache (Plan 71 C7, 2026-12-29)
 
 * EM1024-Kernel `plus-m13-em1024`: der Cache belegt nur freien Speicher und waechst und schrumpft (C5: feste Groesse), `em1024.md` §29.  Programme, die `coremap` und Prozessgroessen addieren, sehen ihn nicht:
   die Summe schwankt, solange er eingeschaltet ist.
+* C7b (2026-12-30): Prozesse nehmen dem Cache hoechstens alles bis auf 28 Seiten, ausser die Texte in Benutzung belegen mehr als die Haelfte des Speichers oder es kann nicht mehr ausgelagert werden (Swap voll, `sched()` haengt fest; `em1024.md` §29.1).
+
+## Jobsteuerung im Kernel (Plan 69 J1 bis J3, 2026-12-30, nur EM1024)
+
+* Signale 17 bis 22 (`SIGSTOP`, `SIGTSTP`, `SIGCONT`, `SIGCHLD`, `SIGTTIN`, `SIGTTOU`), `wait3`; Prozessgruppen (`setpgrp`, `getpgrp`, `killpg`, Terminalgruppe), Stoppzeichen `t_suspc`
+  (beim Oeffnen aus), `SIGCONT` an eigene Kinder auch bei fremder uid; Signalmasken (`sigblock`, `sigsetmask`, `sigpause`) und bleibende Handler (`sigstay`, darauf `sigvec` der `libc.a`).
+* `signal()` behaelt das V7-Verhalten; vom Terminal angehalten wird nur, wessen Gruppe mit `setpgrp` gesetzt wurde.
+* `lpclose()` wartet in einer Schleife, bis der Drucker fertig ist (vorher ging nach fruehem Aufwachen der Rest verloren).  Ein **gefangenes** Signal waehrend des Schliessens springt wie in V7 heraus.
+* `signal()` der Overlay-Laufzeit (`ovl.s`) nimmt Signale bis 22.
+* EM256-Kernel bytegleich `plus-p10`.  Test: `tests/test_plus_d_jobs.py`.
+* **J4:** `csh` mit Jobsteuerung (`jobs`, `fg`, `bg`, `stop`, `notify`, `suspend`, `kill %n`), ohne `getrusage`/`gettimeofday`/`setpriority` (`time`, `times`, `nice`).  Waehrend `csh` laeuft, ist ^D das Dateiende und ^Z das
+  Stoppzeichen, auch fuer ein daraus gestartetes `sh`; beim Verlassen gilt wieder der alte Stand.  `suspend` verweigert, wenn die aufrufende Shell keine Jobsteuerung hat (sonst steht das Terminal, *gemessen*).
+  `ex`/`vi` erkennen die Jobsteuerung an `t_suspc` statt an der Line Discipline.  `setpgrp(pid, 0)` loescht die Jobmarke.  `adb` nennt die Signale 16 bis 22.
+* `ps` (beide Kernel): als eigene Zeile erscheint auch, wer eine Prozessgruppe ungleich 0 hat und dessen Elternprozess in einer anderen ist (Original: nur Gruppenfuehrer und Kinder von `init`);
+  sonst fehlten Pipelineglieder ab dem zweiten (*gemessen*).
+
+## Scheduler: bei gleicher Prioritaet der am laengsten wartende (Plan 71 S1, 2026-12-31)
+
+* `swtch()` (`slp.c`, `-DPLUSCFG`, beide Kernel) nimmt unter gleich guten Prozessen den hintersten der `runq` (V7 und Original: den vordersten; `setrq()` stellt vorn an).  Gegenprobe `gastbau.py --var lifo`.
+  Test: kregress `fair` (Stufe 1).

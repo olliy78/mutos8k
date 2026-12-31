@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(HIER))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "kernel"))
 sys.path.insert(0, os.path.join(os.path.dirname(HIER), "disks"))
 import kregress_katalog as kat  # noqa: E402
+import kregress_platte  # noqa: E402
 import seg0karte  # noqa: E402
 
 WURZEL = os.path.dirname(os.path.dirname(HIER))
@@ -216,7 +217,8 @@ def haenger_bericht(h, zuordnung, boot):
 class Patch:
     """Context: patches cpa_lauf (vorspann, skript, and for the second boot _disks) for one boot; restored on exit."""
 
-    def __init__(self, wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von=None, caps=None, kern=None):
+    def __init__(self, wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von=None, caps=None, kern=None, platte=False):
+        self.platte = platte   # plan 71 T1: root, /usr, /tmp on the hard disk (kregress_platte)
         self.args = (wurzel_img, wurzel_fmt, wpa, wurzel, evict, kopie_von)
         self.caps = caps or {}
         self.kern = kern       # kernel image: the disk mailbox lies elsewhere in the original kernel (seg0karte.postfach)
@@ -239,10 +241,13 @@ class Patch:
 
         caps = self.caps
         kern = self.kern
+        platte = self.platte
 
         def skript(*a, **k):
             t, nr = os_(*a, **k)
             t = skript_flicken(t, wurzel, evict)
+            if platte:
+                t = kregress_platte.skript(t)
             # per-command deadline (plan 60 R6): the cap of the marker `gscreen "END<n>"` instead of the one cap for all
             t = re.sub(r'(?m)^(gscreen "END(\d+)") \d+$', lambda m: "%s %d" % (m.group(1), caps[int(m.group(2))]) if int(m.group(2)) in caps else m.group(0), t)
             return t, nr
@@ -256,10 +261,23 @@ class Patch:
                         shutil.copyfile(os.path.join(kopie_von, n), os.path.join(arbeit, n))
                 return os.path.join(arbeit, "tmp.hfe")
             cpa_lauf._disks = disks
+        if platte:
+            holen = cpa_lauf._disks
+
+            def mit_platte(arbeit, *a):
+                tmp = holen(arbeit, *a)
+                kregress_platte.bild_bauen(arbeit)
+                return tmp
+            cpa_lauf._disks = mit_platte
         return self
 
     def __exit__(self, *a):
         self.cl.vorspann, self.cl.skript, self.cl._disks = self.orig
+
+
+def ist_plus(kern):
+    """A mutos-plus kernel carries its identification string at 023E (m8kc.h M8KID); only those take a root on the hard disk."""
+    return kern[0x23E:0x249] == b"MUTOS-PLUS "
 
 
 def wurzel_bild(wurzel, arbeit):
@@ -287,6 +305,8 @@ def lauf_job(job, tests, kern, arbeit, host):
     t1 = [t for t in tests if t["boot"] == 1]
     t2 = [t for t in tests if t["boot"] == 2]
     quellen = bereitstellen(arbeit, tests)
+    for n in cfg.get("auffuellen", ()):
+        quellen.setdefault(n, b"")
     ausfuehrbar = [n for n in quellen if not re.search(r"\.[chs]$", n)]
     befehle, namen, evict = befehle_uebersetzen([b for t in t1 for b in t["befehle"]])
     disketten = [quellen] + [dict(platten_inhalt(n), **platten_programme(n, arbeit)) for n in namen[1:]]
@@ -295,16 +315,24 @@ def lauf_job(job, tests, kern, arbeit, host):
     for t in t1:
         rueck += [r for r in t["rueck"] if r not in rueck]
     wimg, wfmt, com = wurzel_bild(cfg["wurzel"], arbeit)
+    medium = kat.medium(job, ist_plus(kern))
+    platte = medium == "platte"
+    if platte:
+        assert cfg["wurzel"] == 1, "job %s: only a type 1 root can be copied to the hard disk" % job
+        com = kregress_platte.konfig(konfig((1, 1, 1, 1)))
     d1 = os.path.join(arbeit, "boot")
-    erg, ctx = {}, {"arbeit": arbeit, "wurzel": cfg["wurzel"], "wurzel_img": wimg, "job": job, "dirs": [d1], "log2": None}
+    erg, ctx = {}, {"arbeit": arbeit, "wurzel": cfg["wurzel"], "wurzel_img": wimg, "job": job, "dirs": [d1], "log2": None, "platte": platte}
+
+    def nur_platte(d):          # arguments of cpa_lauf.lauf for a session on the hard disk
+        return {"gide": os.path.join(d, kregress_platte.START), "nachher": kregress_platte.zurueckschreiben} if platte else {}
     t0 = time.time()
     boot = cpa_disk.bootdiskette(arbeit, kernel=kern, com=com)
     aus = {}
     z1 = marken_zuordnung(t1)
-    gem = kat.fristen_gemessen()
-    with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], evict, caps=marken_caps(z1, gem), kern=kern):
+    gem = kat.fristen_gemessen(medium)
+    with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], evict, caps=marken_caps(z1, gem), kern=kern, platte=platte):
         erg.update(cpa_lauf.lauf(d1, disketten, befehle, rueck, boot_hfe=boot, ausfuehrbar=ausfuehrbar, frist=FRIST, ausgabe=aus, schirm=True,
-                                 wanduhr=cfg["wanduhr"], haenger=True))
+                                 wanduhr=cfg["wanduhr"], haenger=True, **nur_platte(d1)))
     ctx["log"] = aus["log"]
     ctx["platten"] = namen
     print("job %s boot 1: %.0f s, log %s" % (job, aus["dauer"], aus["log"]), flush=True)
@@ -324,9 +352,9 @@ def lauf_job(job, tests, kern, arbeit, host):
         boot2 = cpa_disk.bootdiskette(os.path.join(arbeit, "b2"), kernel=kern, com=com)
         aus2 = {}
         z2 = marken_zuordnung(t2)
-        with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], [], kopie_von=d1, caps=marken_caps(z2, gem), kern=kern):
+        with Patch(wimg, wfmt, cfg["wpa"], cfg["wurzel"], [], kopie_von=d1, caps=marken_caps(z2, gem), kern=kern, platte=platte):
             erg.update(cpa_lauf.lauf(d2, [{}], b2, rueck2, boot_hfe=boot2, frist=FRIST, ausgabe=aus2, schirm=True, wanduhr=cfg["wanduhr"],
-                                     haenger=True))
+                                     haenger=True, **nur_platte(d2)))
         ctx["log2"] = aus2["log"]
         ctx["dirs"].append(d2)
         print("job %s boot 2: %.0f s, log %s" % (job, aus2["dauer"], aus2["log"]), flush=True)
@@ -345,7 +373,7 @@ def lauf_job(job, tests, kern, arbeit, host):
     for k, v in erg.items():
         if v is not None:
             open(os.path.join(ed, k), "wb").write(v)
-    json.dump({"job": job, "dauer_s": round(dauer, 1), "tests": [t["name"] for t in tests], "zyklen": zyk, "haenger": haenger},
+    json.dump({"job": job, "medium": medium, "dauer_s": round(dauer, 1), "tests": [t["name"] for t in tests], "zyklen": zyk, "haenger": haenger},
               open(os.path.join(arbeit, "job.json"), "w"), indent=1)
     return erg, dauer, haenger
 

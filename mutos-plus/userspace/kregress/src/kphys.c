@@ -7,7 +7,8 @@
 
 #define NB	8
 #define HOGS	3
-#define MAXHOG	40	/* the process table has 50 entries: with 4 MB nslot() alone would ask for more */
+#define MAXHOG	16	/* with 4 MB nslot() asks for 61, and all of them stay in core: 40 want more than the whole CPU, and the
+			 * scheduler (last in, first out at equal priority, as V7) then never runs the worker (2026-12-30) */
 
 extern int errno;
 extern char *sbrk();

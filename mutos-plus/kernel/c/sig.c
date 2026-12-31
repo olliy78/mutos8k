@@ -28,6 +28,7 @@
 #include "reg.h"
 #ifdef EM1024
 #include "buf.h"
+#include "tty.h"
 #endif
 
 /*
@@ -51,6 +52,270 @@ struct ipc {
 	int	ip_addr;	/* MUTOS: int (V7: int *), user addresses are 16 bit */
 	int	ip_data;
 } ipc;
+
+#ifdef EM1024
+/* plan 69: the job control entry of p */
+struct pjob *
+pjof(p)
+struct proc *p;
+{
+	return(&pjob[p - proc]);
+}
+
+/* -> the process pid, 0: none */
+struct proc *
+jfind(pid)
+register pid;
+{
+	register struct proc *p;
+
+	for (p = &proc[0]; p <= MAX_PROC; p++)
+		if (p->p_stat && p->p_pid == pid)
+			return(p);
+	return(0);
+}
+
+/* -> 1: process group pg is led by a process of another user that is not a child */
+jalien(pg)
+{
+	register struct proc *p;
+
+	if (u.u_uid == 0 || (p = jfind(pg)) == 0 || p->p_pgrp != pg)
+		return(0);
+	return(p->p_uid != u.u_uid && p->p_ppid != u.u_procp->p_pid);
+}
+
+/* J2: the stop character: SIGTSTP to the job control processes of the terminal group (called at interrupt level) */
+jsusp(pg)
+register pg;
+{
+	register struct proc *p;
+
+	if (pg == 0)
+		return;
+	for (p = &proc[0]; p <= MAX_PROC; p++)
+		if (p->p_pgrp == pg && (pjof(p)->pj_flag & PJJOB))
+			psignal(p, SIGTSTP);
+}
+
+/* J2: -> 1: the current process is in a background job of its controlling terminal tp */
+jbg(tp)
+register struct tty *tp;
+{
+	register struct proc *p;
+
+	p = u.u_procp;
+	return(tp == u.u_ttyp && p->p_pgrp != tp->t_pgrp && (pjof(p)->pj_flag & PJJOB));
+}
+
+/* J2: -> 1: signal n of the current process would have no effect (ignored or blocked) */
+jdeaf(n)
+{
+	return((sigfun(n) & 1) || jmasked(u.u_procp, n));
+}
+
+/*
+ * J2 (2.11BSD ttread): a background job that reads its terminal gets SIGTTIN, EIO if it would not stop (ignored, or
+ * orphaned: a child of init).  Waits on lbolt, sleep() stops the process.  -> 1: the read fails.
+ */
+jttin(tp)
+register struct tty *tp;
+{
+	while (jbg(tp)) {
+		if (jdeaf(SIGTTIN) || u.u_procp->p_ppid == 1) {
+			u.u_error = EIO;
+			return(1);
+		}
+		signal(u.u_procp->p_pgrp, SIGTTIN);
+		sleep((caddr_t)&lbolt, TTIPRI);
+	}
+	return(0);
+}
+
+/*
+ * J2 (2.11BSD): SIGTTOU before a background job changes or (LTOSTOP) writes the terminal; deaf or orphaned: go on.
+ * -> 1: it was sent, the caller asks again (LTOSTOP may be off by then).
+ */
+jttou(tp)
+register struct tty *tp;
+{
+	if (jbg(tp) == 0 || jdeaf(SIGTTOU) || u.u_procp->p_ppid == 1)
+		return(0);
+	signal(u.u_procp->p_pgrp, SIGTTOU);
+	sleep((caddr_t)&lbolt, TTOPRI);
+	return(1);
+}
+
+/*
+ * plan 69 J3, signal masks: pj_mask holds the signals 1..16 (bit n-1), pj_mask2 the signals NSIG.. (SBIT).  A blocked
+ * signal stays pending: it does not wake a sleeper, sleep() does not return early for it, issig() does not see it.
+ */
+jmasked(p, n)
+register struct proc *p;
+register n;
+{
+	if (n < NSIG)
+		return(pjof(p)->pj_mask & (1<<(n-1)));
+	return(pjof(p)->pj_mask2 & SBIT(n));
+}
+
+/* -> nonzero: a pending signal of p is not blocked */
+jpend(p)
+register struct proc *p;
+{
+	register struct pjob *q;
+
+	q = pjof(p);
+	return((p->p_sig & ~q->pj_mask) | (q->pj_sig & ~q->pj_mask2));
+}
+
+/* set the mask of the current process (hi: signals NSIG.., lo: 1..16); SIGKILL and SIGSTOP cannot be blocked */
+jsetmk(hi, lo)
+{
+	register struct pjob *q;
+
+	q = pjof(u.u_procp);
+	q->pj_mask2 = hi & ~SBIT(SIGSTOP);
+	q->pj_mask = lo & ~(1<<(SIGKIL-1));
+}
+
+/* leave sigpause(): its old mask again */
+jrest()
+{
+	if (u.u_jres[0] & JPAUSE) {
+		u.u_jres[0] &= ~JPAUSE;
+		jsetmk(u.u_jres[2], u.u_jres[3]);
+	}
+}
+
+/* a blocked signal of a fault (trap) would fault for ever: unblock it and take the default action */
+jfault(n)
+register n;
+{
+	register struct pjob *q;
+
+	if (n == 0 || n >= NSIG || jmasked(u.u_procp, n) == 0)
+		return;
+	q = pjof(u.u_procp);
+	q->pj_mask &= ~(1<<(n-1));
+	u.u_signal[n] = 0;
+	u.u_jres[1] &= ~(1<<(n-1));
+}
+
+/*
+ * plan 69: psig() of the EM1024 kernel.  Calls the handler of the pending signal and returns 0, else the signal whose
+ * default action psig() takes.  A handler set by sigstay() (sigvec of the libc) stays and its signal is blocked while it
+ * runs; then, and after sigpause(), the signal frame carries the mask that sigret restores.
+ */
+jpsig(n)
+register n;
+{
+	register struct proc *rp;
+	register struct pjob *q;
+	int p, stay, ext, hi, lo;
+
+	rp = u.u_procp;
+	q = pjof(rp);
+	if (n == 0) {
+		jrest();
+		return(0);
+	}
+	stay = n < NSIG ? u.u_jres[1] & (1<<(n-1)) : u.u_jres[0] & SBIT(n);
+	p = sigfun(n);
+	if (n >= NSIG && p == 0) {
+		/* no core, no exit.  Traced: dropped; else it stays for issig() (it arrived just now) */
+		if (rp->p_flag&STRC)
+			clrsig(rp, n);
+		jrest();
+		return(0);
+	}
+	clrsig(rp, n);
+	if (p == 0) {
+		jrest();
+		return(n);
+	}
+	if (n >= NSIG && (p & 1)) {
+		jrest();
+		return(0);
+	}
+	u.u_error = 0;
+	if (stay == 0) {
+		if (n >= NSIG) {
+			u.u_sig2[n-NSIG] = 0;
+			if (n == SIGCHLD)
+				q->pj_flag &= ~PJCHLD;
+		} else if (n != SIGINS && n != SIGTRC)
+			u.u_signal[n] = 0;
+	}
+	ext = stay;
+	hi = q->pj_mask2;
+	lo = q->pj_mask;
+	if (u.u_jres[0] & JPAUSE) {
+		u.u_jres[0] &= ~JPAUSE;
+		ext = 1;
+		hi = u.u_jres[2];
+		lo = u.u_jres[3];
+	}
+	if (stay) {
+		if (n < NSIG)
+			q->pj_mask |= 1<<(n-1);
+		else
+			q->pj_mask2 |= SBIT(n);
+	}
+	sendsig((caddr_t)p, n, ext, hi, lo);
+	return(0);
+}
+
+/* take signal n off the pending ones of p */
+clrsig(p, n)
+register struct proc *p;
+register n;
+{
+	if (n < NSIG)
+		p->p_sig &= ~(1<<(n-1));
+	else
+		pjof(p)->pj_sig &= ~SBIT(n);
+}
+
+/* disposition of signal n of the current process */
+sigfun(n)
+register n;
+{
+	return(n < NSIG ? u.u_signal[n] : u.u_sig2[n-NSIG]);
+}
+
+/*
+ * plan 69: stop the current process (job control, no trace).  The parent is woken (wait3) and gets SIGCHLD if it
+ * catches it.  SIGCONT and SIGKIL set it running again (psignal).  Callers must not be on a sleep queue: p_link would
+ * be used twice and a wakeup would run the stopped process.
+ */
+jstop(n)
+{
+	register struct proc *p, *pp;
+	register struct pjob *q;
+
+	p = u.u_procp;
+	q = pjof(p);
+	q->pj_stop = n;
+	q->pj_flag &= ~PJWTD;
+	p->p_stat = SSTOP;
+	for (pp = &proc[0]; pp <= MAX_PROC; pp++)
+		if (pp->p_pid == p->p_ppid) {
+			wakeup((caddr_t)pp);
+			jchild(pp);
+			break;
+		}
+	swtch();
+}
+
+/* tell the parent pp about a change of a child */
+jchild(pp)
+register struct proc *pp;
+{
+	if (pjof(pp)->pj_flag & PJCHLD)
+		psignal(pp, SIGCHLD);
+}
+#endif
 
 /*
  * Send the specified signal to
@@ -82,10 +347,32 @@ register struct proc *p;
 register sig;
 {
 
+#ifdef EM1024
+	register struct pjob *q;
+
+	if((unsigned)sig >= NSIGX)
+		return;
+	if(sig >= NSIG) {
+		/* plan 69: a continue cancels pending stops, a stop a pending continue */
+		q = pjof(p);
+		if (sig == SIGCONT)
+			q->pj_sig &= ~STOPSET;
+		else if (SBIT(sig) & STOPSET)
+			q->pj_sig &= ~SBIT(SIGCONT);
+		q->pj_sig |= SBIT(sig);
+	} else if(sig)
+		p->p_sig |= 1<<(sig-1);
+	/* plan 69: only these two run a process stopped by job control (a traced one is run by ptrace) */
+	if (p->p_stat == SSTOP && (p->p_flag&STRC) == 0 && (sig == SIGCONT || sig == SIGKIL))
+		setrun(p);
+	if (sig && jmasked(p, sig))	/* J3: it stays pending, the sleeper is not woken */
+		return;
+#else
 	if((unsigned)sig >= NSIG)
 		return;
 	if(sig)
 		p->p_sig |= 1<<(sig-1);
+#endif
 	if(p->p_pri > PUSER)
 		p->p_pri = PUSER;
 	if(p->p_stat == SSLEEP && p->p_pri > PZERO)
@@ -108,6 +395,28 @@ issig()
 {
 	register n;
 	register struct proc *p;
+#ifdef EM1024
+	register struct pjob *q;
+	register d;
+
+	p = u.u_procp;
+	q = pjof(p);
+	while(jpend(p)) {
+		n = fsig(p);
+		if (p->p_flag&STRC)
+			return(n);
+		d = sigfun(n);
+		if ((d&1) == 0 && (n < NSIG || d))
+			return(n);
+		clrsig(p, n);
+		/*
+		 * plan 69: default action of the job control signals: stop, or nothing (SIGCONT, SIGCHLD).  A child
+		 * of init is not stopped from the terminal (nobody would continue it), init and the swapper never.
+		 */
+		if (d == 0 && n >= NSIG && (SBIT(n) & STOPSET) && p->p_pid > 1 && (n == SIGSTOP || p->p_ppid != 1))
+			jstop(n);
+	}
+#else
 
 	p = u.u_procp;
 	while(p->p_sig) {
@@ -116,6 +425,7 @@ issig()
 			return(n);
 		p->p_sig &= ~(1<<(n-1));
 	}
+#endif
 	return(0);
 }
 
@@ -166,6 +476,10 @@ psig()
 	if (rp->p_flag&STRC)
 		stop();
 	n = fsig(rp);
+#ifdef EM1024
+	if ((n = jpsig(n)) == 0)	/* plan 69: handlers, the mask; 0: nothing left to do */
+		return;
+#else
 	if (n==0)
 		return;
 	rp->p_sig &= ~(1<<(n-1));
@@ -176,6 +490,7 @@ psig()
 		sendsig((caddr_t)p, n);
 		return;
 	}
+#endif
 	switch(n) {
 
 	case SIGQUIT:
@@ -204,11 +519,23 @@ struct proc *p;
 	register n, i;
 
 	n = p->p_sig;
+#ifdef EM1024
+	n &= ~pjof(p)->pj_mask;
+#endif
 	for(i=1; i<NSIG; i++) {
 		if(n & 1)
 			return(i);
 		n >>= 1;
 	}
+#ifdef EM1024
+	n = pjof(p)->pj_sig;
+	n &= ~pjof(p)->pj_mask2;
+	for(i=NSIG; i<NSIGX; i++) {
+		if(n & 1)
+			return(i);
+		n >>= 1;
+	}
+#endif
 	return(0);
 }
 
@@ -360,6 +687,9 @@ ptrace()
 	}
 	for (p=proc; p <= MAX_PROC; p++)	/* MUTOS: MAX_PROC (V7: p < &proc[NPROC]) */
 		if (p->p_stat==SSTOP
+#ifdef EM1024
+		 && (p->p_flag&STRC)	/* plan 69: not a process stopped by job control */
+#endif
 		 && p->p_pid==uap->pid
 		 && p->p_ppid==u.u_procp->p_pid)
 			goto found;
@@ -521,7 +851,13 @@ procxmt()
 	case 7:
 		if ((int)ipc.ip_addr != 1)
 			u.u_ar0[12] = ipc.ip_addr;	/* MUTOS: V7 u_ar0[PC] */
+#ifdef EM1024
+		/* plan 69 J3: blocked signals stay pending */
+		u.u_procp->p_sig &= pjof(u.u_procp)->pj_mask;
+		pjof(u.u_procp)->pj_sig &= pjof(u.u_procp)->pj_mask2;
+#else
 		u.u_procp->p_sig = 0;
+#endif
 		if (ipc.ip_data)
 			psignal(u.u_procp, ipc.ip_data);
 		return(1);

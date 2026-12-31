@@ -1,6 +1,7 @@
 /*
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/ucb/ex/ex.h:
  *   void defined as int (no void in the MUTOS cc); MAXBSIZE 512
+ *   Plan 69 J4: with JOBCTL the signals and terminal calls of job control.
  */
 /*
  * Copyright (c) 1980 Regents of the University of California.
@@ -57,7 +58,12 @@
 #define MAXBSIZE 512
 #include <ctype.h>
 #include <errno.h>
+#ifdef JOBCTL
+#include <signal.h>		/* plan 69: userspace/libc/include */
+#include <jobctl.h>
+#else
 #include <signal.h>
+#endif
 #include <setjmp.h>
 #include <sys/stat.h>
 

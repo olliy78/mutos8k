@@ -3,10 +3,15 @@
 SRC = /mnt
 CFLAGS = -O -I$(SRC)
 
-objs2: malloc.o machdep.o main.o rk.o low.o shim.o fpemu.o bss.o abs.o ureg.o
+objs2: malloc.o machdep.o main.o rk.o low.o shim.o fpemu.o bss.o abs.o ureg.o sig.o sys4.o
 	cat /dev/null
 
 # ureg.c is on disk 2 since plan 68 M4e: disk 3 was at its limit of 450 blocks
+# sig.c and sys4.c are on disk 2 since plan 69 J1: disk 1 was at, disk 3 over its limit of 450 blocks
+sig.o: $(SRC)/sig.c $(SRC)/param.h
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/sig.c
+sys4.o: $(SRC)/sys4.c $(SRC)/param.h
+	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/sys4.c
 ureg.o: $(SRC)/ureg.c $(SRC)/param.h
 	xcc -XQRCLNU -O -DPLUSCFG -I$(SRC) -c $(SRC)/ureg.c
 # malloc.c is on disk 2 since plan 71 C6: disk 1 was over its limit of 450 blocks

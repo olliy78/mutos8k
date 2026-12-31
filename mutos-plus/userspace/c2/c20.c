@@ -854,6 +854,13 @@ char **argv;
 	exit(0);
 }
 
+/* F10 (plan 71), not in c2x: it shares strings on the heap (xih); old: -DC2_UNFIXED_F10 */
+#ifndef C2X
+#ifndef C2_UNFIXED_F10
+#define F10
+#endif
+#endif
+
 input()
 {
 	register struct node *p, *lastp;
@@ -861,6 +868,9 @@ input()
 	register char *cp, *s, *np;
 	int *cc;
 	static char cbuf[10];
+#ifdef F10
+	static int infunc;	/* an E was read: functions from here on */
+#endif
 
 	lastp = &first;
 	for (;;) {
@@ -943,6 +953,19 @@ input()
 		lastp->forw = p;
 		lastp = p;
 		p->ref = 0;
+#ifdef F10
+		/* Not V7: nothing before the first E (entry) is code, so these lines go out at once.  Kept as nodes, the tables of
+		 * as_y.c and as_tab.c (more than 2000 lines) need more than the 64 KB segment: "out of space" */
+		if (!infunc && oper!=END) {
+			if (oper==EROU)
+				infunc++;
+			output();
+			lasta = firstr;
+			lastp = &first;
+			first.forw = 0;
+			continue;
+		}
+#endif
 		if (oper==EROU)
 			return(1);
 		if (oper==END)
@@ -1558,6 +1581,12 @@ struct node *ap1, *ap2;
 	for(;;) {
 		while ((p1 = p1->back) && p1->op==LABEL);
 		p2 = p2->back;
+#ifndef C2_UNFIXED_F7
+		/* F7 (plan 71 E3a): never merge across a directive ($CODE after a switch table): equop() calls two `$CODE' equal, the label
+		   for the merged tail went in front of the first one (into the data segment) and the second one was deleted.  As xjump(). */
+		if (p1 && p1->op>=CODE && p1->op<=CMT)
+			return;
+#endif
 		if (equop(p1, p2)) {
 			p3 = insertl(p1);
 			delnode(p2);

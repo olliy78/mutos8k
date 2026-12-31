@@ -6,6 +6,7 @@
  * mutos-plus (plan 68 M5), changed against 2.11BSD usr/bin/csh/sh.exec.c:
  *   the hash of a command name through a variable (c1 fault with a function result as multiplicand).
  *   directories of V7 (sh.mutos.c); the signal mask is an int.
+ *   Plan 69 J4: exec gives the terminal back.
  */
 
 #if	!defined(lint) && defined(DOSCCS)
@@ -237,6 +238,9 @@ execash(t, kp)
 {
 
 	rechist();
+#ifdef JOBCTL
+	jexec();		/* plan 69: the program that replaces the shell gets the terminal as we found it */
+#endif
 	(void) signal(SIGINT, parintr);
 	(void) signal(SIGQUIT, parintr);
 	(void) signal(SIGTERM, parterm);	/* if doexec loses, screw */

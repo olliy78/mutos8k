@@ -8,7 +8,7 @@
  *   time in whole seconds, no memory and i/o figures; nice() instead of setpriority().
  */
 
-#ifdef JOBCTL
+#ifdef BSD42
 #include "sh.h"
 
 /*
