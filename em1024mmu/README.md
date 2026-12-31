@@ -11,6 +11,7 @@ das Emulatorprojekt k1520emu; hier liegen Studie, Schaltung, Bauteilliste und di
 * [`doc/ram4m.md`](doc/ram4m.md) -- **4 MB**: kleine RAM-Platine in den Fassungen von U302/U303, GAL-Fassung `voll4m` (Entwurf, nicht gebaut)
 * [`doc/takt8.md`](doc/takt8.md) -- **7,37 und 8 MHz** auf der 16-Bit-Seite: andere Teile, JP401, Reserven, Simulationsläufe
 * [`doc/einbau_a5120.md`](doc/einbau_a5120.md) -- **Einbau in den A5120**: Kartenplatz, Interruptkette, Rückverdrahtung
+* [`doc/einbau_k8915.md`](doc/einbau_k8915.md) -- **Machbarkeit im K8915**: Ports B8H, Brücken, Speicherfenster über A8H, offene Software
 * [`doc/gal_zeitterme.md`](doc/gal_zeitterme.md) -- GAL-Terme `[Z1]` bis `[Z11]`, die nur wegen des Zeitverhaltens da sind
 * [`doc/busstecker_alternative.md`](doc/busstecker_alternative.md) -- X11 (DIN 41612 C) statt der EFS-Stecker, Betrieb am 8-Bit-Bus mit 4 MHz
 * [`doc/bestellung.md`](doc/bestellung.md) -- Bestelllisten für drei Karten
