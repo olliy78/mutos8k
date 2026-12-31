@@ -77,6 +77,8 @@ Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
 
 **M1 ausgefuehrt 2026-12-30:** `main` = `b91177bf`, Tag `plus-m13`, gepusht.
 
+**M2 ausgefuehrt 2026-12-31** (Inhaber hat Merge und Push freigegeben): Tag `plus-m16`, Kernel `plus-p11` und `plus-m16-em1024`; vor dem Merge beide Kernel frisch gebaut, bytegleich.
+
 Zwei Meilensteine: **M1** nach C8 (entschieden, mit Push), **M2** nach E3b (vorgeschlagen, vorher nachfragen).  Immer `--no-ff`, kein Squash, kein Rebase: die Plaene
 zitieren Commit-Hashes, und die Historie des Umbaus soll Paket fuer Paket erhalten bleiben.
 
