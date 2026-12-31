@@ -245,3 +245,8 @@ Quellen korrigiert, ausgeliefert erst mit dem Neubinden (E3b).  Tests mit Gegenp
   `ex`/`vi` erkennen die Jobsteuerung an `t_suspc` statt an der Line Discipline.  `setpgrp(pid, 0)` loescht die Jobmarke.  `adb` nennt die Signale 16 bis 22.
 * `ps` (beide Kernel): als eigene Zeile erscheint auch, wer eine Prozessgruppe ungleich 0 hat und dessen Elternprozess in einer anderen ist (Original: nur Gruppenfuehrer und Kinder von `init`);
   sonst fehlten Pipelineglieder ab dem zweiten (*gemessen*).
+
+## Scheduler: bei gleicher Prioritaet der am laengsten wartende (Plan 71 S1, 2026-12-31)
+
+* `swtch()` (`slp.c`, `-DPLUSCFG`, beide Kernel) nimmt unter gleich guten Prozessen den hintersten der `runq` (V7 und Original: den vordersten; `setrq()` stellt vorn an).  Gegenprobe `gastbau.py --var lifo`.
+  Test: kregress `fair` (Stufe 1).

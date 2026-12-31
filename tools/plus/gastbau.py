@@ -293,6 +293,8 @@ QUELL_VARIANTEN = {
     "jsusp": ("sig.c", "if (p->p_pgrp == pg && (pjof(p)->pj_flag & PJJOB))", "if (p->p_pgrp == pg)"),
     "jttin": ("sig.c", "\twhile (jbg(tp)) {", "\twhile (0) {"),
     "jttou": ("sig.c", "if (jbg(tp) == 0 || jdeaf(SIGTTOU)", "if (1 || jdeaf(SIGTTOU)"),
+    # plan 71 S1: swtch() takes the first process of the best priority as V7 does: the ones at the back starve (kregress fair)
+    "lifo": ("slp.c", "if(p->p_pri <= n) {", "if(p->p_pri < n) {"),
     # plan 69 J3: a blocked pending signal ends sleep() early (the callers' loops spin); the mask is not looked at when a
     # signal is taken; a staying handler is reset like a V7 one; sigpause() lets the signal in before it sleeps
     "jsleep": ("slp.c", "if(jpend(rp)) {", "if(rp->p_sig || pjof(rp)->pj_sig) {"),

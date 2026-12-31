@@ -625,7 +625,13 @@ loop:
 	 */
 	for(p=runq; p!=NULL; p=p->p_link) {
 		if((p->p_stat==SRUN) && (p->p_flag&SLOAD)) {
+#ifdef PLUSCFG
+			/* plan 71 S1: of equal ones the last, i.e. the one that waits longest (setrq() puts a process at the
+			 * front); V7 took the first, and under load the ones at the back never ran */
+			if(p->p_pri <= n) {
+#else
 			if(p->p_pri < n) {
+#endif
 				pp = p;
 				pq = q;
 				n = p->p_pri;

@@ -178,11 +178,14 @@ def katalog():
 # numbers that other tests expect (b1, pi).  Job um: the one test of stage 1, side by side with s1; job mm: stage 2.
 JOBS["um"] = {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 1500}
 JOBS["mm"] = {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 2400}
-JOB_REIHE = JOB_REIHE + ("mm", "um")
+# fair (plan 71 S1): 8 computing processes, all get the processor; plus kernels only (the original starves some, as V7 does)
+JOBS["fair"] = {"wurzel": 1, "wpa": False, "kern": "plus", "wanduhr": 900}
+JOB_REIHE = JOB_REIHE + ("mm", "um", "fair")
 
 
 def stufe_p68():
-    k = [test("umem", "MEM", 1, ["/mnt/kumem >/tmp/umem 2>&1"], fertig=("kumem",), regel="zeilen", job="um", seit="Plan 68")]
+    k = [test("umem", "MEM", 1, ["/mnt/kumem >/tmp/umem 2>&1"], fertig=("kumem",), regel="zeilen", job="um", seit="Plan 68"),
+         test("fair", "PROC", 1, ["/mnt/kfair >/tmp/fair 2>/tmp/fair_i"], fertig=("kfair",), rueck=["fair", "fair_i"], regel="zeilen", job="fair", seit="Plan 71")]
     for name, gruppe, progs in (("sleep", "PROC", ("ksleep",)), ("grow", "MEM", ("kgrow",)), ("args", "PROC", ("kargs", "kxs")),
                                 ("badptr", "MEM", ("kbad",)), ("ptrace", "PROC", ("kpt",)), ("corefile", "SIG", ("kcore",)),
                                 ("phys", "DEV", ("kphys",))):

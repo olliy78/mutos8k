@@ -9,12 +9,12 @@ and reads the disk requests of the run (tools/plus/messung.py): mb_seg of a swap
           test_gast_physseg            control: --var physseg (physio() sends segment n to n & 3) must fail
           test_gast_f9[exswap,f9]      fault F9 (swapped out during exec, forced): right with the correction, wrong without it
           test_gast_druck              more processes than memory: every exec gets its turn, nobody is killed
-          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p10
+          test_gast_fixpunkt           gastbau.py fixpunkt --ziel em1024 (K1 == K2), then K1 builds the EM256 kernel = plus-p11
 Memory full, swapping of all processes and their data (test_gast_voll until plan 68 M2: "the segments 1..13 are full" no longer
 exists): tests/test_plus_m4c.py test_gast_swap with its control swapseg, test_gast_gross, tests/test_plus_m2.py test_gast_dick.
 Guest tests need the emulator with the mapper (K1520EMU) and the CP/M tool chain; $K1520_PLUS_EM1024DIR/<em1024|
 physseg|exswap|f9>/mutos_1216 saves the kernel builds, $K1520_PLUS_KERNEL names plus-p6.  The EM256 kernel the fixpoint is compared with
-is the current one, plus-p10 since plan 71 C6: $K1520_PLUS_KERNEL_SOLL or mutos-plus/disks/gebaut/mutos_1216.plus-p10.
+is the current one, plus-p11 since plan 71 S1: $K1520_PLUS_KERNEL_SOLL or mutos-plus/disks/gebaut/mutos_1216.plus-p11.
 """
 import hashlib
 import os
@@ -535,9 +535,9 @@ def _gastbau(*args):
 def test_gast_fixpunkt(tmp_path):
     """the EM1024 kernel builds itself byte by byte and builds the EM256 kernel byte by byte"""
     _need()
-    soll = os.environ.get("K1520_PLUS_KERNEL_SOLL") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p10")
+    soll = os.environ.get("K1520_PLUS_KERNEL_SOLL") or str(PROJECT_ROOT / "mutos-plus" / "disks" / "gebaut" / "mutos_1216.plus-p11")
     if not os.path.isfile(soll):
-        pytest.skip("plus-p10 missing")
+        pytest.skip("plus-p11 missing")
     out = _gastbau("fixpunkt", "--ziel", "em1024", "--arbeit", str(tmp_path / "fix"))
     assert "FIXPUNKT: ja" in out, out[-3000:]
     k1 = str(tmp_path / "fix" / "lauf1" / "mutos_1216")

@@ -287,7 +287,7 @@ def test_stufe0_r5_jobs_und_gruppen():
     import kregress_katalog as kat
     k = {t["name"]: t for t in kat.katalog()}
     assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM", "FP", "PROC", "SIG"}
-    assert all(t["job"] in ("s1", "um") and t["boot"] == 1 and t["kern"] == "alle" for t in k.values() if t["stufe"] == 1)     # stage 1: one boot each, side by side
+    assert all(t["job"] in ("s1", "um", "fair") and t["boot"] == 1 and t["kern"] == ("plus" if t["job"] == "fair" else "alle") for t in k.values() if t["stufe"] == 1)     # stage 1: one boot each, side by side
     assert all(k[n]["kern"] == "plus" for n in k if k[n]["job"] in ("t3", "sw3"))          # the original kernel cannot boot a type 3 root
     assert all(k[n]["boot"] == 2 for n in ("kons2", "t2kons2", "t3kons2"))
     # stage N contains stage 1 ... N; plus-only tests drop out for the original kernel

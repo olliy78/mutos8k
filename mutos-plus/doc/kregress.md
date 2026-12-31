@@ -960,3 +960,22 @@ Sitzungen beendet ("@OS.COM differs").  `CPA_WORKBENCH` nimmt weiterhin den gena
 
 Mit 4 MB blieben alle 40 Lastprozesse im Speicher und ueberlasteten den Prozessor; der Pruefprozess verhungerte (`fehler.md` §4).  Ob `phys` durchlief, hing vom zeitlichen Ablauf ab.
 Mit `MAXHOG` 16 *gemessen*: `plus-m15-em1024` auf 4 MB 325 Mio. Takte, auf 1 MB unveraendert 697 Mio. (dort forderte der Test nie mehr als 16), `plus-p10` ohne Abweichung.
+
+## `fair`: rechnende Prozesse kommen alle dran (Plan 71 S1, 2026-12-31, *gemessen*)
+
+Stufe 1, eigene Sitzung, nur plus-Kernel.  8 Prozesse rechnen 45 s lang; keiner darf weniger als ein Viertel des Durchschnitts schaffen (Runden je Prozess in `fair_i`).
+
+| Kernel | Runden je Prozess | Ergebnis |
+|---|---|---|
+| `plus-m15-em1024` | 189 151 **18** 264 264 264 264 264 | rot |
+| `plus-m16-em1024` (`41f9e3e8...`) | 189 189 189 206 226 226 226 226 | gruen |
+| `plus-p10` | 188 244 293 263 239 236 230 222 | gruen |
+| `plus-p11` (`e5a5198e...`) | 181 260 287 257 250 251 215 212 | gruen |
+
+**Grenze:** fuer den EM256-Kernel gibt es keinen Test, der ohne die Aenderung rot ist.  *Vermutung:* dort sind zu wenige Prozesse zugleich im Speicher, und das Auslagern mischt die Reihenfolge.  Mehr Prozesse gehen nicht:
+bei 10 scheiterte auf beiden EM256-Kerneln ein `fork`.
+
+## Startsystem aus der Ablage (2026-12-31)
+
+Jede Gastsitzung baute CP/A neu; auf einem ueberlasteten Rechner brach das an der 120-s-Grenze des Workbench-Baus ab.  `cpa_system.os_com()` nimmt jetzt `work/cpaablage/<sha1>`, nur mit der festgeschriebenen Groesse und
+SHA-1; `cpa_system.py pruefen`/`bauen` bauen immer neu, ebenso ein gesetztes `CPA_WORKBENCH` und `MUTOS_ABLAGE=0`.  Grenze je Baubefehl jetzt 900 s.
