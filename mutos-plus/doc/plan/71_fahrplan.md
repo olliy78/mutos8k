@@ -23,6 +23,10 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 * **Gearbeitet wird auf der Festplatte, nicht von Diskette** (Inhaber 2026-12-30).  Auf der Platte liegt immer das aktuelle `c2`, das auch den Assembler uebersetzt (`test_plus_c2_as.py`).
   Die Aufteilung der Disketten und der Installationsmedien fuer die Platte wird erst geplant, wenn MUTOS-plus einen brauchbaren Stand hat; bis dahin ist Platzmangel auf einer Diskette kein Fehler.
 
+* **Tests und Messungen hauptsaechlich auf der Festplatte** (Inhaber 2026-12-31): Diskettenlaeufe sind im Emulator sehr langsam.  Neue Gasttests und Messungen starten von der Festplatte (Wurzel, `/tmp` und Swap dort).
+  Von Diskette laeuft nur, was die Diskette selbst betrifft: Start, Formate, Diskettentreiber und Medienwechsel, Swap auf der Diskettenwurzel, dazu der Vergleichsbau `--diskette` vor einem Merge.
+  Bis T1 fertig ist, startet kregress noch von Diskette.
+
 ## 3. Pakete und Stand
 
 | Nr. | Paket | Abnahme (Kern) | Stand |
@@ -46,7 +50,8 @@ Dieses Dokument fuehrt Reihenfolge und Stand; Inhalt der Pakete steht in den gen
 | M1 | Merge nach `main`, erster Meilenstein (Inhaber 2026-12-29), Ablauf §5 | C8 gruen: Stufe 3 beider Kernel, `--diskette` bytegleich, Emulator-Regression; Tests am Stand mit `main` | **erledigt 2026-12-30** (§5) |
 | D | Plan 69 J0 bis J5: Jobsteuerung | Plan 69 §4 | **J0 bis J4 erledigt 2026-12-30** (Plan 69, `test_plus_d_jobs.py`, `test_plus_jobs_csh.py`), zusammengefuehrt; **J5 (Auslieferung) mit E3b fertig 2026-12-30**, kregress Stufe 3 steht mit der Abnahme des neuen Kernels aus (C7b) |
 | S1 | Scheduler: bei gleicher Prioritaet kommt der am laengsten wartende Prozess dran, beide Kernel (Inhaber 2026-12-31, vor M2) | kregress `fair` rot mit `plus-m15-em1024`; neue Abnahme beider Kernel, darin auch die fuer C7b, D und E | **eingebaut 2026-12-31** (Kernel `plus-p11`, `plus-m16-em1024`; `--var lifo` ergibt bytegleich die Vorgaenger; `abweichungen.md`, `kregress.md`); Abnahme steht aus |
-| D2 | EM1024: Pufferzahl beim Start bemessen (Inhaber 2026-12-28), nach C7 und D: der Kernel legt so viele V7-Puffer an, wie unter `etext` in Segment 0 noch passen (`NBUF` wird Variable, Untergrenze 48; je Puffer 536 B, *geschaetzt* rund 13 mehr); Tabellen fuer C6 und D gehen vor | `ce_nbuf` = gerechnete Zahl, `fsck` nach Last, Messung gegen 48 Puffer; ohne messbaren Gewinn entfaellt es | offen |
+| T1 | kregress von der Festplatte (Inhaber 2026-12-31): die Sitzungen `s1`, `um`, `fair`, `mm`, `mem`, `exec`, `fp`, `fpa`, `la`, `g2` starten von der GIDE-Platte statt von einer Typ-1-Diskette; auf Diskette bleiben die Pruefungen aus §2 | gleiche Testergebnisse wie von Diskette, wo sie nicht vom Medium abhaengen (Sollwerte mit Begruendung); verdorbene Kernel werden weiter rot; Laufzeit vorher und nachher | offen, nach der Abnahme von S1 |
+| D2 | EM1024: Pufferzahl beim Start bemessen (Inhaber 2026-12-28), nach C7 und D: der Kernel legt so viele V7-Puffer an, wie unter `etext` in Segment 0 noch passen (`NBUF` wird Variable, Untergrenze 48; je Puffer 536 B, *geschaetzt* rund 13 mehr); Tabellen fuer C6 und D gehen vor | `ce_nbuf` = gerechnete Zahl, `fsck` nach Last, Messung gegen 48 Puffer; ohne messbaren Gewinn auf der Festplatte entfaellt es | Messung laeuft (L2, L4 auf der Platte ohne Gewinn, L5 3 %; L3 fehlt) |
 | E | Plan 56 Reste, Plan 55, `sbrk` ab 32 KB mit Neubinden | dort | **E1 erledigt 2026-12-29** (20 kleine Programme, Plan 56 §4, Diskette v7erg7; `accton`/`sa`, `dmesg`, `bas` entfallen); **E2 erledigt 2026-12-29** (`awk`, `tbl`, `neqn`, `spell`, `lint` ..., `man`; Plan 55 §6, Plan 56 §4); **E3a fertig 2026-12-30** (`test_plus_e3a.py`; `c1`, `c2`, `sbrk`, `cc -p`); **E3b fertig 2026-12-30** (`test_plus_e3b.py`, `abweichungen.md`: libc mit Jobsteuerung, `c2` F9, `nroff`, alles neu gebunden), beide zusammengefuehrt; offen: `./mk test` am gemeinsamen Stand und ein neues Plattenabbild (das vorhandene traegt noch das E810-`c2`) |
 
 Nicht Teil: echte Hardware, Plan 62 O5-O7 (nur bei Platzmangel).
