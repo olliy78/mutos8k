@@ -160,6 +160,37 @@ def _pstat_p_lage(t):
 NORMAL = {"zeit": _zeit, "sekunde": _sekunde, "adressen": _adressen, "laufzeit": _laufzeit, "uhr": _uhr, "ps": _ps, "pstat_p": _pstat_p, "pstat_f": _pstat_f}
 
 
+def platte_angleichen(name, text):
+    """Plan 71 T1: what a session on the hard disk shows differently for reasons of the medium, mapped to the diskette form.  Applied to
+    the normalised actual output; where a column is only masked also to the expected output (both directions give the same text).
+      b5 b9   the file times: the guest clock runs with the emulated time and less of it passes waiting for the disk
+      b6      likewise the time of day of `date`
+      b10     whether `ps` shows a CPU share for a process, and the width of the columns before it: depends on the time spent
+      pi      the root is unit 4 (not 2) and /tmp unit 6 (not 0); /usr holds two device nodes more (64 bytes instead of 32); the order
+              of the in-core inode table depends on the order of the mounts
+      la_swap the swap area of a hard disk root (rk.c swapcfg: 13952, 2048 blocks) instead of the one of the floppy
+    Anything else must be equal."""
+    if name in ("b5", "b9"):
+        return _zeit(text)
+    if name == "b6":
+        return _tageszeit(_sekunde(text))
+    if name == "b10":
+        return re.sub(r" +", " ", text.replace("<CPU>", ""))
+    if name == "pi":
+        aus = []
+        for z in text.split("\n"):
+            m = re.match(r"(<ADR>[ A-Z]+\d+  )(4,  [0-9])(.*)$", z)
+            if m:
+                z = m.group(1) + {"4,  4": "4,  2", "4,  6": "4,  0"}.get(m.group(2), m.group(2)) + m.group(3)
+                if "M" in m.group(1)[5:]:
+                    z = re.sub(r" +\d+$", " <SIZE>", z)
+            aus.append(z)
+        return "\n".join(aus[:2] + sorted(x for x in aus[2:] if x) + [""])
+    if name == "la_swap":
+        return text.replace("swplo=13951 nswap=2048", "swplo=249 nswap=244")
+    return text
+
+
 def normalisieren(test, text, lage=False):
     """Normalise one result text: CR removed, trailing blanks stripped, empty lines dropped, then the masks of the test."""
     t = text.replace("\r", "")
@@ -317,9 +348,9 @@ def stufe0(katalog=None):
     for t in k:
         if t["soll_von"] and t["soll_von"] not in namen:
             f.append("%s: soll_von %s is no test" % (t["name"], t["soll_von"]))
-    for n in kat.fristen_gemessen():
+    for n in kat.fristen_gemessen("platte"):
         if n not in namen:
-            f.append("fristen.json: %s is no test of the catalog" % n)
+            f.append("fristen.json / fristen-platte.json: %s is no test of the catalog" % n)
     # expected-output files without a catalog entry
     if os.path.isdir(SOLL_DIR):
         for ref in sorted(os.listdir(SOLL_DIR)):
@@ -381,11 +412,11 @@ def _host_swapreq(ctx, t):
     """Host extractor `swapreq`: every disk request of the root unit seen at the mailbox (watched in the job with `wpa`) lies in the buffer cache
     or inside the swap area of the root's disk type; the load did swap (tools/plus/swap_last.pruefe_zugriffe, the logic of test_plus_cpa_k65.py)."""
     import swap_last
-    fmt = ctx["wurzel"]
+    fmt, unit = (4, 4) if ctx.get("platte") else (ctx["wurzel"], 2)
     anf = swap_last.anfragen(open(ctx["log"], errors="replace").read())
     z = []
     try:
-        schreiben, ende = swap_last.pruefe_zugriffe(anf, fmt)
+        schreiben, ende = swap_last.pruefe_zugriffe(anf, fmt, unit)
         z.append("swap_requests: ok")
         ab, zahl = swap_last.SWAP[fmt]
         z.append("swap_beyond_old_area: ok" if fmt != 3 or ende > ab + 244 else "swap_beyond_old_area: FAIL end=%d" % ende)
@@ -518,6 +549,11 @@ EIGENE_REGELN["kons_t2"] = lambda text: kons_regel(text, True)
 EIGENE_REGELN["diskcheck"] = diskcheck_regel
 
 
+def test_medium(t):
+    """The medium the session of test t ran on (set by sammle from job.json)."""
+    return t.get("medium", "diskette")
+
+
 def bewerten_test(t, referenz, erg, lage=False):
     """-> (status, modus, messages, diff).  status 'gleich' | 'ABWEICHUNG'."""
     import gastbau
@@ -554,6 +590,10 @@ def bewerten_test(t, referenz, erg, lage=False):
         soll = _pstat_p_zeit(soll.rstrip("\n")) + "\n"
     if lage and "pstat_p" in t["normal"]:          # the expected output is compared under the same extra masks (_pstat_p_lage)
         soll = _pstat_p_lage(soll.rstrip("\n")) + "\n"
+    if test_medium(t) == "platte":
+        if t["name"] != "la_swap":
+            soll = platte_angleichen(t["name"], soll)
+        ist = platte_angleichen(t["name"], ist)
     if soll == ist:
         return ("ABWEICHUNG" if regel else "gleich"), "soll", regel, ""
     d = "".join(difflib.unified_diff(soll.splitlines(True), ist.splitlines(True), "soll", "ist"))
@@ -591,7 +631,10 @@ def sammle(jobs, fertig, kern, arbeit, dauer):
         e = L.lies_ergebnis(jd, ts)
         h = None
         if os.path.isfile(os.path.join(jd, "job.json")):
-            h = json.load(open(os.path.join(jd, "job.json"))).get("haenger")
+            jj = json.load(open(os.path.join(jd, "job.json")))
+            h = jj.get("haenger")
+            for t in ts:
+                t["medium"] = jj.get("medium", "diskette")
         elif rc == 124:
             h = {"test": None, "marker": None, "cap": None, "grund": "wanduhr", "boot": 1, "muster": "job process"}
         if h:
@@ -628,7 +671,7 @@ def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad, dauern=
         hu = haenger_urteil(t, tests, haenger or {})
         if hu:
             s, modus, m, d = "ABWEICHUNG", "haenger", [hu], ""
-        res.append({"name": t["name"], "gruppe": t["gruppe"], "stufe": t["stufe"], "job": t["job"], "status": s, "modus": modus, "meldungen": m, "diff": d})
+        res.append({"name": t["name"], "gruppe": t["gruppe"], "stufe": t["stufe"], "job": t["job"], "medium": test_medium(t), "status": s, "modus": modus, "meldungen": m, "diff": d})
     for r in res:
         print("%-9s %-6s %-5s %-10s (%s)" % (r["name"], r["gruppe"], r["job"], r["status"], r["modus"]))
         for m in r["meldungen"]:
@@ -638,6 +681,7 @@ def bericht(kernel_arg, kern, referenz, stufe, tests, erg, dauer, jpfad, dauern=
     n = sum(1 for r in res if r["status"] != "gleich")
     print("kregress: %d tests, %d deviation(s) -- kernel %s, reference %s, stage %d, wall clock %.0f s%s" % (
         len(res), n, kernel_arg, referenz, stufe, dauer, "".join(", %s %.0f s" % (j, v) for j, v in sorted((dauern or {}).items()))))
+    print("on the hard disk: %s" % (" ".join(sorted({t["job"] for t in tests if test_medium(t) == "platte"})) or "no session"))
     json.dump({"kernel": kernel_arg, "sha256": hashlib.sha256(kern).hexdigest(), "referenz": referenz, "stufe": stufe,
                "dauer_s": round(dauer, 1), "job_dauer_s": {j: round(v, 1) for j, v in (dauern or {}).items()}, "abweichungen": n, "tests": res},
               open(jpfad, "w"), indent=1)
@@ -758,6 +802,7 @@ def cmd_soll(a):
     """Record expected outputs (deliberate: the diff is committed with a reason).  Only tests with soll True are written (--test NAME,...: only those; for
     the reference `plus` only the tests whose output differs wantedly from the original)."""
     c2_platte(a)
+    os.environ["MUTOS_KREGRESS_MEDIUM"] = "diskette"     # expected outputs are recorded from floppies (plan 71 T1: platte_angleichen)
     tests = [t for t in auswaehlen(a.stufe, a.nur, a.kernel, a.jobs) if t["soll"] and not t["soll_von"]]
     if a.test:
         w = {x.strip() for x in a.test.split(",")}
@@ -865,29 +910,40 @@ def cmd_bauen(a):
 def cmd_fristen(a):
     """Plan 60 R6: collect the measured marker times of healthy runs (<job>/job.json `zyklen`, below the folders given) -> tests/kregress/fristen.json
     (the longest time per test over all of them and the file as it was); the caps of the markers are kat.FRIST_FAKTOR x that (kat.frist_fuer)."""
-    gem = dict(kat.fristen_gemessen())
+    for medium in ("diskette", "platte"):
+        fristen_medium(a, medium)
+    return 0
+
+
+def fristen_medium(a, medium):
+    """`fristen` for the job.json files of one medium."""
+    datei = kat.fristen_datei(medium)
+    gem = json.load(open(datei))["gemessen"] if os.path.isfile(datei) else {}
     neu = {}
     for d in a.ordner:
         for dp, _, fn in os.walk(d):
             if "job.json" in fn:
                 j = json.load(open(os.path.join(dp, "job.json")))
+                if j.get("medium", "diskette") != medium:
+                    continue
                 if j.get("haenger"):
                     print("ignored (job ended at a hang): %s" % dp)
                     continue
                 for n, c in (j.get("zyklen") or {}).items():
                     neu[n] = max(neu.get(n, 0), c)
+    if not neu:
+        return
     for n in sorted(neu):
         gem[n] = max(gem.get(n, 0), neu[n])
-    print("%d tests measured in this run, %d in the file after merging; longest marker time:" % (len(neu), len(gem)))
+    print("%s: %d tests measured in this run, %d in the file after merging; longest marker time:" % (medium, len(neu), len(gem)))
     for n in sorted(gem, key=lambda x: -gem[x])[:12]:
         print("  %-12s %12d cycles -> cap %d" % (n, gem[n], kat.frist_fuer(n, gem)))
     if a.schreiben:
         json.dump({"hinweis": "longest time per test (cycles) of one marker in healthy runs; cap = FRIST_FAKTOR x this, at least FRIST_MIN "
                               "(tools/plus/kregress_katalog.py); written by `kregress.py fristen --schreiben`", "gemessen": {n: gem[n] for n in sorted(gem)}},
-                  open(kat.FRISTEN_DATEI, "w"), indent=1)
-        open(kat.FRISTEN_DATEI, "a").write("\n")
-        print("written:", os.path.relpath(kat.FRISTEN_DATEI, WURZEL))
-    return 0
+                  open(datei, "w"), indent=1)
+        open(datei, "a").write("\n")
+        print("written:", os.path.relpath(datei, WURZEL))
 
 
 def cmd_stufe0(a):
@@ -909,6 +965,8 @@ def main(argv=None):
         p.add_argument("--arbeit", required=True)
         p.add_argument("--em", choices=("em256", "em1024", "em1024+mapper", "em1024+mapper+4m"), help="emulator board of the guest sessions (default em256, plan 61)")
         p.add_argument("--em-mhz", type=int, choices=range(1, 21), metavar="MHZ", help="clock of the U8001 in the guest sessions (default 4, plan 70)")
+        p.add_argument("--medium", choices=("diskette", "platte"), help="platte (default): the sessions of kregress_katalog.PLATTE_JOBS start from "
+                       "the GIDE hard disk; diskette: every session from floppies (the original kernel always)")
         p.add_argument("--nur", help="comma separated groups")
         p.add_argument("--jobs", help="comma separated jobs (s1 g2 sw sw3 t2 t3 mem la bau ergA ergB xcc): only the tests of these guest sessions")
         p.add_argument("--json", help="JSON report path (default <arbeit>/kregress.json)")
@@ -936,6 +994,8 @@ def main(argv=None):
         a.em = kat.BOARD_EM1024               # plan 61: the EM1024 kernel runs on the board with the mapper only
     if getattr(a, "em", None):
         os.environ["MUTOS_EM"] = a.em          # cpa_lauf reads it, the job processes inherit it
+    if a.cmd in ("lauf", "soll") and a.medium:
+        os.environ["MUTOS_KREGRESS_MEDIUM"] = a.medium      # read by kat.medium, the job processes inherit it
     if a.cmd in ("lauf", "soll") and a.em_mhz:
         os.environ["MUTOS_EMOPT"] = emopt_takt(a.em_mhz, os.environ.get("MUTOS_EMOPT"))
     try:

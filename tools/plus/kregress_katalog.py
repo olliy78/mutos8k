@@ -38,7 +38,10 @@ import gastbau  # noqa: E402
 # 8 x 512 root DISK-ROOT, 3: root rebuilt for 9 x 512 with the swap behind the file system); wpa: watch the mailbox (swap requests);
 # kern: "plus" = the original kernel cannot do it; wanduhr: wall clock limit of one boot in seconds
 JOBS = {
-    "s1": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 1500},
+    # auffuellen: files without a test on /mnt, in place of the program and the two marker files of the boot tests that moved to bt: the
+    # size of /mnt stays what the expected outputs of b1 and pi show
+    "s1": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 1500, "auffuellen": ("kboot", "pad1", "pad2")},
+    "bt": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 900},
     "g2": {"wurzel": 1, "wpa": False, "kern": "alle", "wanduhr": 2400},
     "sw": {"wurzel": 1, "wpa": True, "kern": "alle", "wanduhr": 2400},
     # mem: its own session, because one more program on /mnt would change the expected file and block counts of the tests of g2
@@ -61,10 +64,10 @@ JOBS = {
     "ergB": {"extern": True, "kern": "plus", "wanduhr": 5400},
     "xcc": {"extern": True, "kern": "plus", "wanduhr": 5400},
 }
-JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa")       # start order: the longest first
+JOB_REIHE = ("bau", "ergA", "ergB", "xcc", "sw3", "t3", "g2", "la", "sw", "t2", "s1", "mem", "exec", "fp", "fpa", "bt")       # start order: the longest first
 # stage 3 LAGE: kernel variants (gastbau.VARIANTEN) with the BSS moved by n bytes; each gets the jobs s1 (stage 1, compared with the Soll) and la
 LAGE_VARIANTEN = ("pad2", "pad16", "pad64", "pad256")
-LAGE_JOBS = ("s1", "la")
+LAGE_JOBS = ("s1", "bt", "la")
 # the control of the method: the kernel WITHOUT the F8 fix (original wakeup) with the BSS at 8FD8H (doc/plus/gastbau.md 17) must turn red
 LAGE_KONTROLLE = ("f8lage",)
 
@@ -105,17 +108,25 @@ ALT_DATEIEN = ("t.c", "t2.c", "prf.c", "ps", "pstat")
 # (tests/kregress/fristen.json, written by `kregress.py fristen` from job.json files of healthy runs), at least FRIST_MIN; a test without a
 # measurement gets FRIST_STANDARD.  The runner ends a job at the first marker whose cap runs out and reports `hang at <test>` (cpa_lauf.lauf_ueberwacht).
 FRISTEN_DATEI = os.path.join(os.path.dirname(os.path.dirname(HIER)), "tests", "kregress", "fristen.json")
+FRISTEN_PLATTE_DATEI = os.path.join(os.path.dirname(FRISTEN_DATEI), "fristen-platte.json")
 FRIST_FAKTOR = 2
 FRIST_MIN = 400_000_000         # ~35 s wall clock: tests that take less than a second of machine time still get slack
 FRIST_STANDARD = 3_000_000_000
 
 
-def fristen_gemessen():
-    """-> {test name: longest measured marker time in cycles} (empty without the file)."""
+def fristen_datei(medium="diskette"):
+    return FRISTEN_PLATTE_DATEI if medium == "platte" else FRISTEN_DATEI
+
+
+def fristen_gemessen(medium="diskette"):
+    """-> {test name: longest measured marker time in cycles} (empty without the file).  The hard disk has its own file (plan 71 T1);
+    a test that is not in it yet takes the (longer) time of the diskette."""
     import json
-    if not os.path.isfile(FRISTEN_DATEI):
-        return {}
-    return json.load(open(FRISTEN_DATEI))["gemessen"]
+    g = {}
+    for m in ("diskette", medium):
+        if os.path.isfile(fristen_datei(m)):
+            g.update(json.load(open(fristen_datei(m)))["gemessen"])
+    return g
 
 
 def frist_fuer(name, gemessen=None):
@@ -124,6 +135,20 @@ def frist_fuer(name, gemessen=None):
     if name not in g:
         return FRIST_STANDARD
     return max(FRIST_MIN, FRIST_FAKTOR * g[name])
+
+
+# plan 71 T1: the session starts with root, swap, /usr and /tmp on the GIDE hard disk (kregress_platte); /mnt and the other floppies stay.
+# The other sessions test the floppy itself: g2 (media change, mount, raw devices, icheck/dcheck of the four floppies), sw (swap on the
+# floppy root), t2, t3, sw3 (root disk types), bt (boot screen and unit table of a floppy start).
+PLATTE_JOBS = ("s1", "um", "fair", "mm", "mem", "exec", "fp", "fpa", "la")
+
+
+def medium(job, plus=True):
+    """-> "platte" | "diskette" for the session `job`.  The original kernel cannot start from the hard disk (plus False);
+    env MUTOS_KREGRESS_MEDIUM=diskette (kregress.py --medium) puts every session back on floppies."""
+    if not plus or os.environ.get("MUTOS_KREGRESS_MEDIUM") == "diskette" or job not in PLATTE_JOBS:
+        return "diskette"
+    return "platte"
 
 
 def test(name, gruppe, stufe, befehle, dateien=(), rueck=None, normal=(), soll=True, regel=None, fertig=(), seit="Plan 60", extern=None, host=None,
@@ -159,9 +184,11 @@ def katalog():
     prog("fsb", "FS", "kfb")
     prog("fsa", "FS", "kfa")
     prog("dev", "DEV", "kdev", "2>/tmp/dev_i")
-    prog("boot", "BOOT", "kboot", "2>/tmp/boot_i")
+    # plan 71 T1: they check the start from a floppy (unit table, root unit 2), so they have their own floppy session bt
+    k.append(test("boot", "BOOT", 1, ["/mnt/kboot >/tmp/boot 2>/tmp/boot_i"], rueck=["boot", "boot_i"], regel="zeilen", fertig=("kboot",),
+                  job="bt", seit="Plan 60 R3"))
     # the boot screen at the login prompt (host extractor "bootschirm"): no guest command of its own (`sync` is harmless)
-    k.append(test("bootmsg", "BOOT", 1, ["sync"], regel="bootmsg", host="bootschirm", normal=("uhr",), seit="Plan 60 R3"))
+    k.append(test("bootmsg", "BOOT", 1, ["sync"], regel="bootmsg", host="bootschirm", normal=("uhr",), job="bt", seit="Plan 60 R3"))
     # uname (V7 addition, userspace/ergaenzung/uname): the mutos-plus kernel answers with its identification string, the original
     # kernel with "not a mutos-plus kernel": a wanted difference between the references (plan 60 section 2, rule 1)
     k.append(test("uname", "BOOT", 1, ["/mnt/uname -a >/tmp/uname 2>&1"], regel="uname", seit="Plan 60 R3",
@@ -257,7 +284,7 @@ def stufe2():
     k.append(test("kons1", "KONS", 2, kons_befehle(""), dateien=cmds, job="g2", seit="Plan 60 R5", normal=("zeit",), regel="kons"))
     k.append(test("kons2", "KONS", 2, kons2_befehle(""), dateien=cmds, job="g2", boot=2, seit="Plan 60 R5", normal=("zeit",), regel="kons"))
     # -- host check of all floppy images of a job after its last boot (the independent counterpart of icheck/dcheck: k1520disktool check --full)
-    for j in ("s1", "g2", "sw", "t2", "t3", "sw3", "mem"):
+    for j in ("s1", "g2", "sw", "t2", "t3", "sw3", "mem", "bt"):
         k.append(test("kh_" + j, "KONS", 2, [], host="diskcheck", regel="diskcheck", soll=True, job=j, seit="Plan 60 R5"))
     # -- job sw / sw3: the swap load of tests/test_plus_cpa_k65.py (tools/plus/swap_last.py), type 1 and type 3 root
     for j, p, nk in (("sw", "", 4), ("sw3", "3", 8)):      # children: 4 on the 244 swap blocks of type 1 (as test_plus_cpa_k65 format0; 8 children halt the machine there), 8 on type 3

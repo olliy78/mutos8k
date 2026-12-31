@@ -982,3 +982,16 @@ Prozessen ist die Tabelle (`NPROC` 30) voll.
 
 Jede Gastsitzung baute CP/A neu; auf einem ueberlasteten Rechner brach das an der 120-s-Grenze des Workbench-Baus ab.  `cpa_system.os_com()` nimmt jetzt `work/cpaablage/<sha1>`, nur mit der festgeschriebenen Groesse und
 SHA-1; `cpa_system.py pruefen`/`bauen` bauen immer neu, ebenso ein gesetztes `CPA_WORKBENCH` und `MUTOS_ABLAGE=0`.  Grenze je Baubefehl jetzt 900 s.
+
+## Sitzungen von der Festplatte (Plan 71 T1, 2026-12-31)
+
+`s1 um fair mm mem exec fp fpa la` starten mit Wurzel, Swap (Einheit 4), `/usr` (5) und `/tmp` (6) auf der GIDE-Platte (`tools/plus/kregress_platte.py`).  Die Einheiten sind blockgenaue Kopien der Disketten, die die
+Diskettensitzung benutzt; `/mnt` bleibt Diskette (auch verlegt nur 147 statt 151 s bei `s1`).  Auf Diskette bleiben `g2 sw t2 t3 sw3` und die neue Sitzung `bt` (`boot`, `bootmsg`): sie pruefen die Diskette selbst.
+`--medium diskette` stellt alle Sitzungen um; der Originalkernel laeuft immer von Diskette.
+
+* **Sollwerte** werden von Diskette aufgezeichnet.  `platte_angleichen` gleicht nur an, was am Medium liegt: Uhrzeiten (`b5 b6 b9`), CPU-Spalte von `ps` (`b10`), Geraetenummern und Reihenfolge der Inodetabelle (`pi`),
+  Swapbereich (`la_swap`).
+* **Fristen** der Platte: `tests/kregress/fristen-platte.json` (`kregress.py fristen ORDNER --schreiben` trennt nach `medium` in `job.json`).
+
+*Gemessen* mit `plus-p11`, Mio. Maschinentakte Diskette -> Platte: `s1` 4567 -> 1670, `la` 4534 -> 1317, `mm` 2281 -> 1125, `exec` 1285 -> 490, `um` 832 -> 453, `fair` 680 -> 512, `fp` 816 -> 702, `mem` 460 -> 388.
+Von der Platte 0 Abweichungen: `plus-p11` und `plus-m16-em1024` in allen Sitzungen ausser `fpa`, das unten steht; 4 MB `s1 fair bt`.  Weiter rot: `bmap`, `pipew`, `kill`, `f8lage` und `plus-m15-em1024` in `fair`.

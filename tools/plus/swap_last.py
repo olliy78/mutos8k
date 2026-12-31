@@ -14,7 +14,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import seg0karte  # noqa: E402
 
-SWAP = {3: (1026, 414), 2: (352, 256), 1: (250, 244)}      # disk type of the root -> (first swap block, swap blocks)
+# disk type of the root -> (first swap block, swap blocks); 4 = root on a hard disk unit (rk.c swapcfg)
+SWAP = {4: (13952, 2048), 3: (1026, 414), 2: (352, 256), 1: (250, 244)}
 
 SWL_C = """/* load: n children with 12 KB of data each; they wait on a pipe until the parent has run ps and pstat (so all of them
    exist then, however slow the swapping is), then check their data.  On a kernel with more than 4 memory segments (it exports
@@ -228,17 +229,17 @@ def anfragen(log):
     return aus
 
 
-def pruefe_zugriffe(anfragen, fmt):
+def pruefe_zugriffe(anfragen, fmt, unit=2):
     """Root unit: buffer cache requests (segment 0, 512 B) anywhere on the disk; every other request is swap I/O and must
     lie inside the swap area.  -> (swap writes, highest swap block + 1)."""
     ab, zahl = SWAP[fmt]
-    platte = [r for r in anfragen if r[0] == 2]
+    platte = [r for r in anfragen if r[0] == unit]
     swap = [r for r in platte if not (r[2] == 0 and r[4] == 512)]
     schreiben = [r for r in swap if r[1] == 1]
     lesen = [r for r in swap if r[1] == 0]
     enden = [r[5] + (r[4] + 511) // 512 for r in swap]
-    print("requests unit 2: %d, swap writes %d, swap reads %d, swap blocks %s..%s, highest block of all %d" % (
-        len(platte), len(schreiben), len(lesen), min((r[5] for r in swap), default=None), max(enden, default=None),
+    print("requests root unit %d: %d, swap writes %d, swap reads %d, swap blocks %s..%s, highest block of all %d" % (
+        unit, len(platte), len(schreiben), len(lesen), min((r[5] for r in swap), default=None), max(enden, default=None),
         max(r[5] for r in platte)))
     assert len(schreiben) > 20 and len(lesen) > 20, "swap was not used"
     assert min(r[5] for r in swap) >= ab, [r for r in swap if r[5] < ab][:5]

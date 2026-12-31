@@ -287,7 +287,7 @@ def test_stufe0_r5_jobs_und_gruppen():
     import kregress_katalog as kat
     k = {t["name"]: t for t in kat.katalog()}
     assert {t["gruppe"] for t in k.values() if t["stufe"] == 2} == {"GRENZ", "MOUNT", "DEV", "SWAP", "KONS", "TYPEN", "MEM", "FP", "PROC", "SIG"}
-    assert all(t["job"] in ("s1", "um", "fair") and t["boot"] == 1 and t["kern"] == ("plus" if t["job"] == "fair" else "alle") for t in k.values() if t["stufe"] == 1)     # stage 1: one boot each, side by side
+    assert all(t["job"] in ("s1", "um", "fair", "bt") and t["boot"] == 1 and t["kern"] == ("plus" if t["job"] == "fair" else "alle") for t in k.values() if t["stufe"] == 1)     # stage 1: one boot each, side by side
     assert all(k[n]["kern"] == "plus" for n in k if k[n]["job"] in ("t3", "sw3"))          # the original kernel cannot boot a type 3 root
     assert all(k[n]["boot"] == 2 for n in ("kons2", "t2kons2", "t3kons2"))
     # stage N contains stage 1 ... N; plus-only tests drop out for the original kernel
@@ -295,10 +295,10 @@ def test_stufe0_r5_jobs_und_gruppen():
     s2 = kregress.auswaehlen(2)
     assert [t["name"] for t in s2[:len(s1)]] == [t["name"] for t in s1]
     assert not [t for t in kregress.auswaehlen(2, None, "original") if t["kern"] == "plus"]
-    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "um", "g2", "sw", "t2", "mem", "mm"}
+    assert {t["job"] for t in kregress.auswaehlen(2, None, "original")} == {"s1", "um", "bt", "g2", "sw", "t2", "mem", "mm"}
     assert {t["job"] for t in kregress.auswaehlen(2)} == set(kat.JOBS) - {"la", "bau", "ergA", "ergB", "xcc", "fpa"}      # stage 3 adds these
     assert {t["job"] for t in kregress.auswaehlen(3)} == set(kat.JOBS)
-    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "um", "g2", "sw", "t2", "mem", "mm", "la"}      # BAU, LAST, type 3: plus only
+    assert {t["job"] for t in kregress.auswaehlen(3, None, "original")} == {"s1", "um", "bt", "g2", "sw", "t2", "mem", "mm", "la"}      # BAU, LAST, type 3: plus only
     assert kregress.stufe0() == [] or all("expected output missing" in x for x in kregress.stufe0())
 
 
@@ -815,3 +815,117 @@ def test_em1024_kstat_bekannter_unterschied():
                      "r=0\ncmd r=0\n"):
         assert KL.bekannt("kstat", schlecht, "em1024+mapper") is None
     assert KL.bekannt("uname", KL.BEKANNT_PLUS["uname"], None)
+
+
+# ---- plan 71 T1: sessions on the GIDE hard disk ---------------------------------------------------------------------------
+
+def test_medium_je_sitzung(monkeypatch):
+    import kregress_katalog as kat
+    import kregress_lauf as L
+    monkeypatch.delenv("MUTOS_KREGRESS_MEDIUM", raising=False)
+    assert set(kat.PLATTE_JOBS) <= set(kat.JOBS) and all(kat.JOBS[j]["wurzel"] == 1 for j in kat.PLATTE_JOBS)
+    assert kat.medium("s1") == kat.medium("la") == "platte"
+    for j in ("g2", "sw", "sw3", "t2", "t3", "bt"):                     # they test the floppy itself
+        assert kat.medium(j) == "diskette"
+    assert kat.medium("s1", plus=False) == "diskette"                   # the original kernel cannot start from the hard disk
+    monkeypatch.setenv("MUTOS_KREGRESS_MEDIUM", "diskette")
+    assert all(kat.medium(j) == "diskette" for j in kat.JOBS)
+    assert L.ist_plus(b"\0" * 0x23E + b"MUTOS-PLUS 1.0 4") and not L.ist_plus(b"\0" * 0x300)
+
+
+def test_platte_konfig_skript_und_knoten():
+    import struct
+    import gastlauf
+    import kregress_lauf as L
+    import kregress_platte as P
+    com = P.konfig(L.konfig((1, 1, 1, 1)))
+    i = com.find(b"M8KCFG")
+    blk = com[i:i + 128]
+    assert list(blk[52:56]) == [5, 6, 7, 0] and list(blk[56:61]) == [4, 4, 4, 0, 4] and sum(blk) % 256 == 0
+    assert blk[35] == 0                                                 # the operator mask stays
+    text, _ = gastlauf.skript("/x", [{}], ["true"], 1000)
+    t = P.skript(text.replace(" udos_ss77", ""))
+    assert "/dev/rk1" not in t and "/dev/rk0" not in t and "/dev/rk3\\s/mnt" in t
+    assert t.index("/usr/hdt\\s/tmp") < t.index("/usr/hdu\\s/usr")      # both nodes lie in /usr
+    with pytest.raises(RuntimeError):
+        P.skript("keys nothing\\r\n")
+    # a file system of 16 blocks: isize 4, directory /usr = inode 3 with "." and ".."
+    d = bytearray(16 * 512)
+    struct.pack_into(">HI", d, 512, 4, 16)
+
+    def inode(n, mode, size, block):
+        o = 1024 + (n - 1) * 64
+        struct.pack_into(">HHHHI", d, o, mode, 2, 0, 0, size)
+        d[o + 12:o + 15] = block.to_bytes(3, "big")
+    for n in (1, 2, 3):
+        inode(n, 0o040755 if n > 1 else 0o100000, {1: 0, 2: 48, 3: 32}[n], {1: 0, 2: 8, 3: 9}[n])
+    for o, n, name in ((8 * 512, 2, b"."), (8 * 512 + 16, 2, b".."), (8 * 512 + 32, 3, b"usr"), (9 * 512, 3, b"."), (9 * 512 + 16, 2, b"..")):
+        struct.pack_into(">H14s", d, o, n, name)
+    struct.pack_into(">HHH", d, 512 + 208, 2, 4, 5)            # s_ninode, s_inode: 4 and 5 are in the cache
+    struct.pack_into(">H", d, 512 + 422, 13)                    # s_tinode
+    neu = P.knoten_anlegen(bytes(d), "/usr", {"hdu": 5, "hdt": 6})
+    assert struct.unpack_from(">H", neu, 512 + 422)[0] == 11
+    assert sorted(i for i, n, _, _ in P._Fs(neu).entries(3) if n.startswith("hd")) == [15, 16]
+    fs = P._Fs(neu)
+    w = fs.walk()
+    assert fs.inode(w["/usr"])[2] == 64
+    assert [fs.inode(w["/usr/" + n])[3][0] for n in ("hdu", "hdt")] == [4 << 8 | 5, 4 << 8 | 6]
+
+
+def test_platte_blockzuordnung_des_26x128_abbilds():
+    """logical sectors: interleave 2, 6 sectors shift per track, tracks from cylinder 1 (emulator Mutos8kDev)"""
+    import kregress_platte as P
+    assert [P._ort(l) // 128 - 26 for l in (0, 1, 12, 13, 25)] == [0, 2, 24, 1, 25]
+    assert P._ort(26) // 128 == 2 * 26 + 6
+    assert len({P._ort(l) for l in range(P.BLOCKS * 4)}) == P.BLOCKS * 4
+
+
+def test_platte_angleichen_nur_das_mediumbedingte():
+    import kregress
+    import kregress_katalog as kat
+    k = {t["name"]: t for t in kat.katalog()}
+    soll = {n: open(kregress.soll_pfad("original", n)).read().encode("latin-1") for n in ("b5", "b6", "b9", "b10", "pi")}
+
+    def urteil(name, text, medium="platte"):
+        return kregress.bewerten_test(dict(k[name], medium=medium, regel=None), "original", {name: text})[0]
+    frueher = soll["b5"].replace(b"13:05", b"13:02")
+    assert urteil("b5", frueher) == "gleich" and urteil("b5", frueher, "diskette") != "gleich"
+    assert urteil("b5", frueher.replace(b"164", b"166")) != "gleich"
+    pi = soll["pi"].decode("latin-1")
+    platte = pi.replace("4,  2", "4,  4").replace("4,  0", "4,  6").replace("97   41FF   2   0        32", "97   41FF   2   0        64")
+    assert platte != pi and urteil("pi", platte.encode("latin-1")) == "gleich"
+    assert urteil("pi", platte.encode("latin-1"), "diskette") != "gleich"
+    assert urteil("pi", platte.replace("2192   1", "2192   2").encode("latin-1")) != "gleich"      # a link count stays visible
+    assert urteil("pi", platte.replace("4,  3", "4,  5").encode("latin-1")) != "gleich"            # another device too
+    la = dict(k["la_swap"], medium="platte")
+    hd = b"swplo=13951 nswap=2048\nchildren 4 good 4 bad 0\n-rw-rw-r-- 1 root     3139 Oct 26 13:00 /tmp/pip\n"
+    assert kregress.bewerten_test(la, "plus", {"la_swap": hd})[0] == "gleich"
+    assert kregress.bewerten_test(la, "plus", {"la_swap": hd.replace(b"good 4", b"good 3")})[0] != "gleich"
+    assert kregress.bewerten_test(la, "plus", {"la_swap": hd.replace(b"2048", b"1024")})[0] != "gleich"
+
+
+def test_platte_swapanfragen_der_festplattenwurzel():
+    import swap_last
+    anf = [(4, d, 1, 0, 4096, 13952 + 8 * i) for d in (0, 1) for i in range(25)] + [(4, 0, 0, 0, 512, 7), (2, 1, 1, 0, 4096, 10)]
+    assert swap_last.pruefe_zugriffe(anf, 4, 4) == (25, 14152)
+    with pytest.raises(AssertionError):
+        swap_last.pruefe_zugriffe(anf + [(4, 1, 1, 0, 4096, 500)], 4, 4)
+
+
+def test_platte_fristen_getrennt(monkeypatch, tmp_path):
+    import kregress_katalog as kat
+    (tmp_path / "d.json").write_text('{"gemessen": {"b1": 900000000, "b2": 800000000}}')
+    (tmp_path / "p.json").write_text('{"gemessen": {"b1": 300000000}}')
+    monkeypatch.setattr(kat, "FRISTEN_DATEI", str(tmp_path / "d.json"))
+    monkeypatch.setattr(kat, "FRISTEN_PLATTE_DATEI", str(tmp_path / "p.json"))
+    assert kat.fristen_gemessen() == {"b1": 900000000, "b2": 800000000}
+    assert kat.fristen_gemessen("platte") == {"b1": 300000000, "b2": 800000000}
+
+
+def test_platte_s1_mnt_behaelt_seine_groesse():
+    """boot and bootmsg left s1: their program and their two marker files are replaced, so /mnt (b1, pi) stays as recorded"""
+    import kregress_katalog as kat
+    bt = [t for t in kat.katalog() if t["job"] == "bt" and t["name"] in ("boot", "bootmsg")]
+    dateien = {n for t in bt for n in t["fertig"]}
+    assert len(kat.JOBS["s1"]["auffuellen"]) == len(dateien) + sum(len(t["befehle"]) for t in bt)
+    assert dateien <= set(kat.JOBS["s1"]["auffuellen"])
