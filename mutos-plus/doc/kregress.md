@@ -998,3 +998,16 @@ Gilt auch fuer C7b, D und E: der EM1024-Kernel enthaelt sie, seine Vorgaenger `p
 | Jobsteuerung `test_plus_d_jobs.py`, `test_plus_jobs_csh.py` | - | 24 und 15 gruen |
 | `test_plus_em1024.py`, `_m0`, `_4m`; `test_plus_m4c.py` | - | 24 gruen; 15 gruen, 1 erwarteter Fehlschlag |
 | `test_plus_em1024_last.py`, `_auslieferung.py` | - | 12 gruen (zwei nach Berichtigung der freien Seiten: der Kerneltext braucht seit `plus-m14` 13 Seiten) |
+
+## Sitzungen von der Festplatte (Plan 71 T1, 2026-12-31)
+
+`s1 um fair mm mem exec fp fpa la` starten mit Wurzel, Swap (Einheit 4), `/usr` (5) und `/tmp` (6) auf der GIDE-Platte (`tools/plus/kregress_platte.py`).  Die Einheiten sind blockgenaue Kopien der Disketten, die die
+Diskettensitzung benutzt; `/mnt` bleibt Diskette (auch verlegt nur 147 statt 151 s bei `s1`).  Auf Diskette bleiben `g2 sw t2 t3 sw3` und die neue Sitzung `bt` (`boot`, `bootmsg`): sie pruefen die Diskette selbst.
+`--medium diskette` stellt alle Sitzungen um; der Originalkernel laeuft immer von Diskette.
+
+* **Sollwerte** werden von Diskette aufgezeichnet.  `platte_angleichen` gleicht nur an, was am Medium liegt: Uhrzeiten (`b5 b6 b9`), CPU-Spalte von `ps` (`b10`), Geraetenummern und Reihenfolge der Inodetabelle (`pi`),
+  Swapbereich (`la_swap`).
+* **Fristen** der Platte: `tests/kregress/fristen-platte.json` (`kregress.py fristen ORDNER --schreiben` trennt nach `medium` in `job.json`).
+
+*Gemessen* mit `plus-p11`, Mio. Maschinentakte Diskette -> Platte: `s1` 4567 -> 1670, `la` 4534 -> 1317, `mm` 2281 -> 1125, `exec` 1285 -> 490, `um` 832 -> 453, `fair` 680 -> 512, `fp` 816 -> 702, `mem` 460 -> 388.
+Von der Platte 0 Abweichungen: `plus-p11` und `plus-m16-em1024` in allen neun Sitzungen und `bt`; 4 MB `s1 fair bt`.  Weiter rot: `bmap`, `pipew`, `kill`, `f8lage` (beide Kernel) und `plus-m15-em1024` in `fair`.
