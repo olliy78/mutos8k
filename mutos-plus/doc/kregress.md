@@ -995,4 +995,6 @@ Gilt auch fuer C7b, D und E: der EM1024-Kernel enthaelt sie, seine Vorgaenger `p
 | Host-Bau, Selbstbau, Diskettenbau | bytegleich | bytegleich |
 | 4 MB: `s1`, `fair`, `mm`; `um` und `mm` mit `hochmem` | - | mit `hochmem` alles gleich; ohne: `sleep`, `ptrace` (zu wenig Speicherdruck) und `b6` (Uhrzeit), wie bei `plus-m13`.  Ganze Stufe 2 mit 4 MB: zuletzt `plus-m15` |
 | Start vom Plattenabbild `wurzel_start_2026-12-31_m16.img.gz` | Anmeldung, `cc`, 25 Kinder, Dateisystem fehlerfrei | ebenso mit 1 MB, 40 Kinder |
-| Jobsteuerung `test_plus_d_jobs.py` | - | 24 gruen |
+| Jobsteuerung `test_plus_d_jobs.py`, `test_plus_jobs_csh.py` | - | 24 und 15 gruen |
+| `test_plus_em1024.py`, `_m0`, `_4m`; `test_plus_m4c.py` | - | 24 gruen; 15 gruen, 1 erwarteter Fehlschlag |
+| `test_plus_em1024_last.py`, `_auslieferung.py` | - | 12 gruen (zwei nach Berichtigung der freien Seiten: der Kerneltext braucht seit `plus-m14` 13 Seiten) |

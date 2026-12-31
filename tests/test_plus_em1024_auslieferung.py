@@ -38,8 +38,8 @@ from test_plus_gide_werkzeuge import FS  # noqa: E402
 
 gast = pytest.mark.gast
 MEM256 = r"(?m)^\s*\|?mem = 196608 MUTOS-PLUS \S+ \d\s*\|?\s*$"
-# plan 71 C7: all 227 pages behind the kernel text (12 pages); the disk cache takes only free ones and is not set aside
-MEM1024 = r"(?m)^\s*\|?mem = 929792 MUTOS-PLUS \S+ \d EM1024"
+# plan 71: all 226 pages behind the kernel text (13 pages from plus-m14 on, 12 before); the disk cache takes only free ones and is not set aside
+MEM1024 = r"(?m)^\s*\|?mem = 925696 MUTOS-PLUS \S+ \d EM1024"
 FRAGE = "any key cancels"
 
 
