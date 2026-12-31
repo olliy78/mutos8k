@@ -982,3 +982,17 @@ Prozessen ist die Tabelle (`NPROC` 30) voll.
 
 Jede Gastsitzung baute CP/A neu; auf einem ueberlasteten Rechner brach das an der 120-s-Grenze des Workbench-Baus ab.  `cpa_system.os_com()` nimmt jetzt `work/cpaablage/<sha1>`, nur mit der festgeschriebenen Groesse und
 SHA-1; `cpa_system.py pruefen`/`bauen` bauen immer neu, ebenso ein gesetztes `CPA_WORKBENCH` und `MUTOS_ABLAGE=0`.  Grenze je Baubefehl jetzt 900 s.
+
+## Abnahme von `plus-p11` und `plus-m16-em1024` (Plan 71 S1, 2026-12-31, *gemessen*)
+
+Gilt auch fuer C7b, D und E: der EM1024-Kernel enthaelt sie, seine Vorgaenger `plus-m14` und `plus-m15` wurden nicht ausgeliefert.
+
+| Pruefung | `plus-p11` (EM256, `e5a5198e...`) | `plus-m16-em1024` (`41f9e3e8...`) |
+|---|---|---|
+| Stufe 3, Kandidat | 111 Tests gleich | 111 Tests gleich |
+| `pad2` `pad16` `pad64` `pad256` | je 44 Tests, 0 Abweichungen | je 44 Tests, 0 Abweichungen |
+| Kontrolle `f8lage` | rot (`la_swap`, 3 Tests) | rot (17 Tests) |
+| Host-Bau, Selbstbau, Diskettenbau | bytegleich | bytegleich |
+| 4 MB: `s1`, `fair`, `mm`; `um` und `mm` mit `hochmem` | - | mit `hochmem` alles gleich; ohne: `sleep`, `ptrace` (zu wenig Speicherdruck) und `b6` (Uhrzeit), wie bei `plus-m13`.  Ganze Stufe 2 mit 4 MB: zuletzt `plus-m15` |
+| Start vom Plattenabbild `wurzel_start_2026-12-31_m16.img.gz` | Anmeldung, `cc`, 25 Kinder, Dateisystem fehlerfrei | ebenso mit 1 MB, 40 Kinder |
+| Jobsteuerung `test_plus_d_jobs.py` | - | 24 gruen |
